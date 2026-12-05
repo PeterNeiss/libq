@@ -79,10 +79,11 @@ github.com/PeterNeiss/libq.
   - `parse` 37 instructions fewer: its plain-decimal fast path is always
     inline;
   - `parse<Q>` of a quantity with its unit: in its own unit ("12.345 km/h")
-    6.1 µs → 17 ns, in another one (m/s into km/h) 5.6 µs → 0.2 µs. The
+    6.1 µs → 17 ns, in another one (m/s into km/h) 5.6 µs → 0.17 µs. The
     factor and the number are read in one limb where they fit, instead of the
-    width every readable unit could need; a symbol is compared only with the
-    units it could be, by its last byte and its length; and a number in the
+    width every readable unit could need, and their product is stored as a
+    64-bit rational where it is one; a symbol is compared only with the units
+    it could be, by its last byte and its length; and a number in the
     quantity's own unit (in unit one, or in a unit named in code that
     converts by a factor of 1) needs no lookup and is read by the num's
     parser. The error codes are the same as before.
