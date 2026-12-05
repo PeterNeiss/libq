@@ -1247,11 +1247,11 @@ summed pass over 4096 values, repeated 20{,}000 times, with no throws.
 \toprule
 Implementation & ns/op & vs.\ unchecked & enforces? & vs.\ safe native \\
 \midrule
-\code{native unchecked}   & 0.445 & 100.0\% & no  & --- \\
-\code{native clamped}     & 0.501 &  88.9\% & yes & 100.0\% \\
-\code{native checked}     & 0.532 &  83.6\% & yes &  94.2\% \\
-\code{num<checked>}    & 0.624 &  71.3\% & yes & \textbf{80.2\%} \\
-\code{num<unsafe>}     & 0.446 &  99.9\% & no  & --- \\
+\code{native unchecked}   & 0.442 & 100.0\% & no  & --- \\
+\code{native clamped}     & 0.491 &  90.0\% & yes & 100.0\% \\
+\code{native checked}     & 0.530 &  83.4\% & yes &  92.6\% \\
+\code{num<checked>}    & 0.537 &  82.3\% & yes & \textbf{91.4\%} \\
+\code{num<unsafe>}     & 0.447 &  98.9\% & no  & --- \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1259,11 +1259,10 @@ Implementation & ns/op & vs.\ unchecked & enforces? & vs.\ safe native \\
 \noindent
 \emph{Mean of three runs pinned to one core; GCC 16.0.1, \code{-std=c++26 -O2}, x86-64.}
 
-The guarantee itself costs 11--16\% in plain C++. \code{num<checked>} runs at
-85.3\% of the hand-rolled checked struct. The difference is the reporting: the
-struct's \code{throw} never returns, so the compiler drops the failure path from
-the loop, while a check that reports into an \code{error} continues with a
-defined value and keeps the channel's address live.
+The guarantee itself costs 10--17\% in plain C++. \code{num<checked>} runs at
+98.7\% of the hand-rolled checked struct: the same three checks per element,
+each a compare and a branch to a failure path outside the loop, and the sum of
+two small values added in 32 bits, as the struct adds it.
 \code{num<unsafe>} matches unchecked native. This is a favourable pattern:
 a tight, predictable loop. It shows that the gap is small \emph{when you
 compare against code doing the same work}, not that \code{libq} is free
@@ -1306,15 +1305,15 @@ chain. \code{libq} lets intermediates widen and checks only the final store.
 \toprule
 Implementation & ns/op & vs.\ unchecked & runtime checks \\
 \midrule
-\code{native unchecked}  & 0.886 & 100.0\% & 0 \\
-\code{native checked}    & 1.073 &  82.6\% & 3 \\
-\code{num<checked>}   & 0.884 & \textbf{100.2\%} & \textbf{0} \\
+\code{native unchecked}  & 0.882 & 100.0\% & 0 \\
+\code{native checked}    & 1.080 &  81.7\% & 3 \\
+\code{num<checked>}   & 0.882 & \textbf{100.0\%} & \textbf{0} \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent
-\code{num<checked>} is \textbf{21\% faster than the native checked type}
+\code{num<checked>} is \textbf{22\% faster than the native checked type}
 and within noise of no checking at all. The sum provably fits $[0,200]$, so the
 function is the same two \code{add}s and an \code{lea} as the unchecked
 version. The native one has three \code{cmp}/\code{jg} pairs and spills. If the
@@ -1335,39 +1334,39 @@ within 10\%, the rest within 1.5$\times$, and instruction counts within
 \end{sloppypar}
 
 \begin{benchtablec}{construct (u8 [0,200])}
-  100.0\% & 0.30 & 7.00 & no & \texttt{native uint8} \\
-  72.4\% & 0.41 & 13.00 & yes & \texttt{native clamped} \\
-  90.8\% & 0.33 & 9.00 & yes & \texttt{native checked (exceptions)} \\
-  100.8\% & 0.29 & 7.00 & no & \texttt{num<unsafe>} \\
+  100.0\% & 0.29 & 7.00 & no & \texttt{native uint8} \\
+  71.2\% & 0.41 & 13.00 & yes & \texttt{native clamped} \\
+  88.4\% & 0.33 & 9.00 & yes & \texttt{native checked (exceptions)} \\
+  99.4\% & 0.30 & 7.00 & no & \texttt{num<unsafe>} \\
 \end{benchtablec}
 
 \begin{benchtablec}{add (u8 [0,200])}
   100.0\% & 0.41 & 11.00 & no & \texttt{native uint8} \\
-  55.5\% & 0.74 & 15.00 & yes & \texttt{native clamped} \\
-  79.7\% & 0.51 & 17.00 & yes & \texttt{native checked (exceptions)} \\
-  100.0\% & 0.41 & 10.00 & no & \texttt{num<unsafe>} \\
+  37.1\% & 1.10 & 15.00 & yes & \texttt{native clamped} \\
+  72.3\% & 0.57 & 17.00 & yes & \texttt{native checked (exceptions)} \\
+  98.9\% & 0.41 & 10.00 & no & \texttt{num<unsafe>} \\
 \end{benchtablec}
 
 \begin{benchtable}{accumulate 1000 (u32 [0,200000], per element)}
   100.0\% & 0.05 & 1.03 & \texttt{native loop} \\
-  99.8\% & 0.05 & 1.03 & \texttt{num<unsafe> loop} \\
-  15.6\% & 0.33 & 8.01 & \texttt{num<checked> loop} \\
-  96.5\% & 0.05 & 1.08 & \texttt{q::sum<checked> (bulk check)} \\
-  100.2\% & 0.05 & 1.03 & \texttt{std::accumulate native} \\
-  98.9\% & 0.05 & 1.03 & \texttt{std::accumulate num} \\
+  99.3\% & 0.05 & 1.03 & \texttt{num<unsafe> loop} \\
+  20.3\% & 0.26 & 9.01 & \texttt{num<checked> loop} \\
+  220.9\% & 0.02 & 0.53 & \texttt{q::sum<checked> (bulk check)} \\
+  99.3\% & 0.05 & 1.03 & \texttt{std::accumulate native} \\
+  100.4\% & 0.05 & 1.03 & \texttt{std::accumulate num} \\
 \end{benchtable}
 
 \noindent
-A checked element-wise loop reports each element's store into an \code{error}
-(\code{acc.on\_error(ec) += v}) and so cannot vectorise.
-\code{q::sum} checks the total instead and is 6.2$\times$ faster.
+A checked running total (\code{acc.on\_error(ec) += v}) cannot vectorise:
+whether a step fails depends on the steps before it.
+\code{q::sum} checks the total instead and is 10.9$\times$ faster.
 Without the check, both loops vectorise like native code.
 
 \begin{benchtable}{comparison ==}
   100.0\% & 0.53 & 12.00 & \texttt{native int16} \\
-  100.3\% & 0.53 & 12.00 & \texttt{num same grid} \\
-  129.7\% & 0.41 & 9.00 & \texttt{num == int scalar (value raw)} \\
-  130.3\% & 0.41 & 9.00 & \texttt{num Q8.8 == int scalar (index raw)} \\
+  100.8\% & 0.53 & 12.00 & \texttt{num same grid} \\
+  129.5\% & 0.41 & 9.00 & \texttt{num == int scalar (value raw)} \\
+  129.9\% & 0.41 & 9.00 & \texttt{num Q8.8 == int scalar (index raw)} \\
 \end{benchtable}
 
 \noindent
@@ -1375,9 +1374,9 @@ The grid lets a comparison against a scalar run on raw storage, which takes
 fewer instructions than native.
 
 \begin{benchtable}{rational add (continuous grid)}
-  100.0\% & 5.00 & 99.20 & \texttt{native fraction} \\
-  861.6\% & 0.58 & 12.00 & \texttt{std double (reference)} \\
-  205.8\% & 2.43 & 56.62 & \texttt{num (continuous)} \\
+  100.0\% & 4.71 & 99.20 & \texttt{native fraction} \\
+  818.1\% & 0.58 & 12.00 & \texttt{std double (reference)} \\
+  193.5\% & 2.44 & 56.62 & \texttt{num (continuous)} \\
 \end{benchtable}
 
 \noindent
