@@ -77,7 +77,15 @@ github.com/PeterNeiss/libq.
   - `to_string` of a quantity 715 → 264 instructions; `std::format` of a
     num that is no integer 7–14 % fewer;
   - `parse` 37 instructions fewer: its plain-decimal fast path is always
-    inline.
+    inline;
+  - `parse<Q>` of a quantity with its unit about 50 times faster ("12.345
+    km/h": 6.1 µs → 0.12 µs): the factor and the number are read in one limb
+    where they fit, instead of the width every readable unit could need, a
+    symbol is compared only with the units it could be, and the quantity's own
+    unit needs no lookup.
+- A unit's text is read at compile time in a third of the operations (the
+  syntax tells an ASCII character from a superscript at once), so code that
+  names many unit types compiles faster.
 - The benchmarks (`libq.bench`, docs/performance.md, tools/perf_gate) are
   measured by a harness of the repository's own, tests/bench_harness.hpp,
   instead of nanobench: the same method (11 epochs of about 1 ms, medians,

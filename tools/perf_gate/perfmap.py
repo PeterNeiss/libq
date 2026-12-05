@@ -602,6 +602,17 @@ def f_text():
     m = "quantity<si::metre, num<{{0, 100000}, per<100>}>>"
     yield Pair(F, "to_string/quantity", [("qn", m)], "return to_string(a);",
                "auto s = to_string(a); s += \" m\"; return s;", "num")
+    # A quantity's text with its unit ("12.345 km/h"); the twin reads the number and compares the unit's text.
+    kh = "quantity<si::kilo(si::metre) / si::hour, num<{{0, 100000}, per<1000>}>>"
+    yield Pair(F, "parse/quantity", [("custom", ("std::string_view a", "std::string_view a",
+                                                 f"std::vector<std::string> xa(1024); for (auto& e : xa) e = to_string(qsample<{kh}>(g));",
+                                                 "xa[j]", "xa[j]"))],
+               f"return parse<{kh}>(a);",
+               "const char* e = a.data() + a.size(); const char* sp = std::find(a.data(), e, ' '); long long ip = 0, fp = 0, sc = 1; "
+               "auto r = std::from_chars(a.data(), sp, ip); if (r.ptr != sp && *r.ptr == '.') { for (const char* p = r.ptr + 1; p != sp; ++p) "
+               "{ fp = fp * 10 + (*p - '0'); sc *= 10; } } if (sp == e || std::string_view(sp + 1, e) != \"km/h\") "
+               "return std::expected<long long, int>{std::unexpect, 1}; return std::expected<long long, int>{(ip * sc + fp) * 1000 / sc};",
+               "from_chars", note="ideal reads the number and compares the unit's text")
 
 
 # --- grids past 64 bits ---------------------------------------------------------

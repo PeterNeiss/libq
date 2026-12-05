@@ -1159,7 +1159,8 @@ namespace q
         t.Exp = static_cast<std::int8_t>(t.Exp * sign);
         unit_add(a, t);
       }
-      a.Scale = sign > 0 ? a.Scale * b.Scale : a.Scale / b.Scale;
+      if (!b.Scale.is_one()) // (a symbol's unit has none: no product of grid numbers then)
+        a.Scale = sign > 0 ? a.Scale * b.Scale : a.Scale / b.Scale;
       return a;
     }
 
