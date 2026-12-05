@@ -151,6 +151,28 @@ namespace q::detail
     }
     static constexpr std::array<text_atom, S.Size> atoms = atoms_of();
 
+    // The bits of each unit's ratio and of a point's shift into the target, for a text's bound below.
+    static consteval std::array<int, S.Size> atom_bits_of(bool shift)
+    {
+      std::array<int, S.Size> b{};
+      for (std::size_t a = 0; a < S.Size; ++a)
+        b[a] = ratio_bits(shift ? atoms[a].Shift : atoms[a].Ratio);
+      return b;
+    }
+    static constexpr std::array<int, S.Size> atom_bits  = atom_bits_of(false);
+    static constexpr std::array<int, S.Size> shift_bits = atom_bits_of(true);
+
+    // The last byte of each unit's symbol and of its ASCII one, which match_exact looks at first.
+    static consteval std::array<char, S.Size> last_bytes_of(bool ascii)
+    {
+      std::array<char, S.Size> b{};
+      for (std::size_t a = 0; a < S.Size; ++a)
+        b[a] = (ascii ? atoms[a].U->ascii() : atoms[a].U->Utf8).back();
+      return b;
+    }
+    static constexpr std::array<char, S.Size> last_utf8  = last_bytes_of(false);
+    static constexpr std::array<char, S.Size> last_ascii = last_bytes_of(true);
+
     // The width of the exact factor: the powers of the units (each with a prefix up to 10^30), the scale, the
     // target's magnitude and a point's shift.
     static consteval int factor_bits()
@@ -175,14 +197,18 @@ namespace q::detail
     };
     // The unit a symbol names, a whole one (units/detail/unit_key.hpp's rule): the first group's one unit that has
     // it; none when no unit has it, or when two of one group do.
+    // (The last byte first, as unit_key.hpp's lookup does: most units are told apart there, before a comparison.)
     static constexpr symbol_match match_exact(std::string_view w)
     {
+      if (w.empty())
+        return {};
+      const char  last{w.back()};
       std::size_t begin{0};
       for (std::size_t g = 0; g < S.Groups; ++g)
       {
         symbol_match m;
         for (std::size_t a = begin; a < S.Ends[g]; ++a)
-          if (names_unit(atoms[a].U, atoms[a].Prefix, w))
+          if ((last_utf8[a] == last || last_ascii[a] == last) && names_unit(atoms[a].U, atoms[a].Prefix, w))
           {
             if (m.Atom != std::string_view::npos)
               return {};
@@ -249,22 +275,44 @@ namespace q::detail
 
     // ---- Converting ----
 
+    // A bound on the bits of u's factor and shift, numerator and denominator alike: the bits of each unit's ratio
+    // and prefix times its exponent, the scale's, the target's and a point's shift. Most texts take one limb
+    // (km/h into m/s is 5/18), which KF, every readable unit's width, exceeds by far.
+    static constexpr int factor_bits(const read_unit_text& u)
+    {
+      int bits{bit_width_of(u.Scale.Num) + bit_width_of(u.Scale.Den) + 2 * ratio_bits(target_mag.Ratio)};
+      for (std::size_t k = 0; k < u.Size; ++k)
+      {
+        const text_term& t{u.Terms[k]};
+        bits += (t.Exp < 0 ? -t.Exp : t.Exp) * (atom_bits[t.Atom] + (t.Prefix < 0 ? -t.Prefix : t.Prefix) * 10 / 3 + 1);
+      }
+      if constexpr (Point)
+      {
+        const bool single{u.Size == 1 && u.Terms[0].Exp == 1 && !u.Scaled};
+        bits = std::max(bits, single ? shift_bits[u.Terms[0].Atom] : ratio_bits(implicit_shift));
+      }
+      return bits;
+    }
+
+    template <std::size_t K>
     struct conversion
     {
-      wide_rational<KF> Factor{1, 1};
-      wide_rational<KF> Shift{0, 1};
+      wide_rational<K> Factor{1, 1};
+      wide_rational<K> Shift{0, 1};
     };
-    static constexpr wide_rational<KF> power_of_ten(int p)
+    template <std::size_t K>
+    static constexpr wide_rational<K> power_of_ten(int p)
     {
-      wide_sint<KF> t{1};
+      wide_sint<K> t{1};
       for (int k = 0; k < (p < 0 ? -p : p); ++k)
-        t = t * wide_sint<KF>{10};
-      return p < 0 ? wide_rational<KF>{wide_sint<KF>{1}, t} : wide_rational<KF>{t, wide_sint<KF>{1}};
+        t = t * wide_sint<K>{10};
+      return p < 0 ? wide_rational<K>{wide_sint<K>{1}, t} : wide_rational<K>{t, wide_sint<K>{1}};
     }
-    // The factor from the text's unit to the target's, and a point's shift; incompatible_unit when the dimensions
-    // or the powers of π differ, a single unit's kind does not add to the target's, or a point's origin has
-    // another absolute origin.
-    static constexpr std::expected<conversion, error> convert(const read_unit_text& u)
+    // The factor from the text's unit to the target's, and a point's shift, in K limbs (factor_bits fits them);
+    // incompatible_unit when the dimensions or the powers of π differ, a single unit's kind does not add to the
+    // target's, or a point's origin has another absolute origin.
+    template <std::size_t K>
+    static constexpr std::expected<conversion<K>, error> convert(const read_unit_text& u)
     {
       std::array<int, B> d{};
       int                pi{u.ScalePi};
@@ -283,21 +331,21 @@ namespace q::detail
       const bool single{u.Size == 1 && u.Terms[0].Exp == 1 && !u.Scaled};
       if (single && !atoms[u.Terms[0].Atom].KindOk)
         return std::unexpected{error::incompatible_unit};
-      conversion c;
-      c.Factor = wide_rational<KF>{u.Scale};
+      conversion<K> c;
+      c.Factor = {static_cast<wide_sint<K>>(u.Scale.Num), static_cast<wide_sint<K>>(u.Scale.Den)}; // (factor_bits)
       for (std::size_t k = 0; k < u.Size; ++k)
       {
-        const text_term&        t{u.Terms[k]};
-        const wide_rational<KF> a{exact_of<KF>(atoms[t.Atom].Ratio) * power_of_ten(t.Prefix)};
+        const text_term&       t{u.Terms[k]};
+        const wide_rational<K> a{exact_of<K>(atoms[t.Atom].Ratio) * power_of_ten<K>(t.Prefix)};
         for (int n = 0; n < (t.Exp < 0 ? -t.Exp : t.Exp); ++n)
           c.Factor = t.Exp < 0 ? c.Factor / a : c.Factor * a;
       }
-      c.Factor = reduced(c.Factor / exact_of<KF>(target_mag.Ratio));
+      c.Factor = reduced(c.Factor / exact_of<K>(target_mag.Ratio));
       if constexpr (Point)
       {
         if (single ? !atoms[u.Terms[0].Atom].OriginOk : !implicit_origin_ok)
           return std::unexpected{error::incompatible_unit};
-        c.Shift = exact_of<KF>(single ? atoms[u.Terms[0].Atom].Shift : implicit_shift);
+        c.Shift = exact_of<K>(single ? atoms[u.Terms[0].Atom].Shift : implicit_shift);
       }
       return c;
     }
@@ -320,20 +368,16 @@ namespace q::detail
     static constexpr bool       point  = true;
   };
 
-  // The number read exactly, times the factor, plus the shift, stored by the target's number type.
-  template <class Q, policy_flag F, bool Exact, std::size_t KF>
-  constexpr std::expected<Q, error> store_quantity_text(std::string_view number, const wide_rational<KF>& factor,
+  // The number, times the factor, plus the shift, stored by the target's number type.
+  template <class Q, policy_flag F, bool Exact, std::size_t KN, std::size_t KF>
+  constexpr std::expected<Q, error> store_quantity_text(const wide_rational<KN>& n, const wide_rational<KF>& factor,
                                                         const wide_rational<KF>& shift)
   {
     using T   = typename text_target<Q>::type;
     using Rep = typename T::rep;
-    constexpr std::size_t KN{std::max(exact_limbs<Rep>, parse_limbs)};
-    constexpr std::size_t K{KN + 2 * KF + 1};
-    const auto            n{parse_exact<KN>(number.data(), number.data() + number.size())};
-    if (!n)
-      return std::unexpected{n.error()};
-    const wide_rational<K> v{reduced(wide_rational<K>{*n} * wide_rational<K>{factor} + wide_rational<K>{shift})};
-    const auto             r{store_text_value<Rep, F, Exact>(v)};
+    constexpr std::size_t  K{KN + 2 * KF + 1};
+    const wide_rational<K> v{reduced(wide_rational<K>{n} * wide_rational<K>{factor} + wide_rational<K>{shift})};
+    const auto r{store_text_value<Rep, F, Exact>(v)};
     if (!r)
       return std::unexpected{r.error()};
     const T q{quantity_access::make<T>(*r)};
@@ -343,12 +387,44 @@ namespace q::detail
       return q;
   }
 
+  // The number read exactly, in one limb where it fits (most texts), else in the width of every value it may be
+  // (parse_limbs, past 4000 bits), then stored: the same value either way.
+  template <class Q, policy_flag F, bool Exact, std::size_t KF>
+  constexpr std::expected<Q, error> store_quantity_text(std::string_view number, const wide_rational<KF>& factor,
+                                                        const wide_rational<KF>& shift)
+  {
+    if (const auto n{parse_exact<1>(number.data(), number.data() + number.size())}; n)
+      return store_quantity_text<Q, F, Exact>(*n, factor, shift);
+    else if (n.error() != error::overflow)
+      return std::unexpected{n.error()};
+    constexpr std::size_t KN{std::max(exact_limbs<typename text_target<Q>::type::rep>, parse_limbs)};
+    const auto            n{parse_exact<KN>(number.data(), number.data() + number.size())};
+    if (!n)
+      return std::unexpected{n.error()};
+    return store_quantity_text<Q, F, Exact>(*n, factor, shift);
+  }
+
+  // A quantity's own unit as its type spells it (km/h, m/s^2), which reads back as that unit: a text in it needs no
+  // symbol looked up and converts by a factor of 1. Where that is so: a quantity (a point's unit may shift it), and
+  // for a single unit, one whose kind adds to the quantity's (as convert checks).
+  template <reference R>
+  inline constexpr unit_key own_unit_key = written_key_of<R.unit()>();
+  template <reference R>
+  inline constexpr bool own_unit_reads = []
+  {
+    const unit_value u{R.unit()};
+    return u.Scale.is_one() && (u.size() != 1 || u.Atoms[0].Exp != 1 || common_kind(reference_of(u), R).Ok);
+  }();
+
   // parse<Q>(number, unit text): the unit read and checked against the units S, then the number stored.
   template <class Q, policy_flag F, bool Exact, unit_set S>
   constexpr std::expected<Q, error> parse_quantity_text(std::string_view number, std::string_view unit)
   {
     using T     = typename text_target<Q>::type;
     using Facts = unit_text_facts<S, T::reference, text_target<Q>::origin, text_target<Q>::point>;
+    if constexpr (!text_target<Q>::point && own_unit_reads<T::reference>)
+      if (unit == own_unit_key<T::reference>.view())
+        return store_quantity_text<Q, F, Exact, 1>(number, wide_rational<1>{1, 1}, wide_rational<1>{0, 1});
     if (unit.empty())
     {
       // Only a quantity of unit one prints no unit.
@@ -360,7 +436,15 @@ namespace q::detail
     const auto u{Facts::read_unit(unit)};
     if (!u)
       return std::unexpected{u.error()};
-    const auto c{Facts::convert(*u)};
+    // The factor in one limb where it fits (most texts), else in every readable unit's width: the same factor.
+    if (Facts::factor_bits(*u) <= 62)
+    {
+      const auto c{Facts::template convert<1>(*u)};
+      if (!c)
+        return std::unexpected{c.error()};
+      return store_quantity_text<Q, F, Exact, 1>(number, c->Factor, c->Shift);
+    }
+    const auto c{Facts::template convert<Facts::KF>(*u)};
     if (!c)
       return std::unexpected{c.error()};
     return store_quantity_text<Q, F, Exact, Facts::KF>(number, c->Factor, c->Shift);
