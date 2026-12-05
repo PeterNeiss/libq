@@ -1316,6 +1316,23 @@ namespace q
         return std::unexpected{v.error()};
       return B::template try_make<F>(*v);
     }
+
+    // A rational read from text, stored as parse stores it (by B's policy and F), or as parse_exact does (only where
+    // B holds it exactly: out of range is overflow, off the grid rounding_error).
+    template <num_like B, policy_flag F, bool Exact>
+    constexpr std::expected<B, error> store_text_rational(const rational& v)
+    {
+      if constexpr (Exact)
+      {
+        if (conversion_overflows<B>(v))
+          return std::unexpected{error::overflow};
+        if (conversion_rounds<B>(v))
+          return std::unexpected{error::rounding_error};
+        return B::template try_make<snap>(v); // on the grid: nothing rounds
+      }
+      else
+        return B::template try_make<F>(v);
+    }
   } // namespace detail
 
   template <num_like B, policy_flag F = detail::none>
@@ -1355,13 +1372,7 @@ namespace q
     {
       const auto v{detail::parse_text(first, last)};
       if (v)
-      {
-        if (conversion_overflows<B>(*v))
-          return std::unexpected{error::overflow};
-        if (conversion_rounds<B>(*v))
-          return std::unexpected{error::rounding_error};
-        return B::template try_make<detail::snap>(*v); // on the grid: nothing rounds
-      }
+        return detail::store_text_rational<B, detail::none, true>(*v);
       if (v.error() != error::overflow)
         return std::unexpected{v.error()};
     }

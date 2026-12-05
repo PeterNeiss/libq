@@ -15,7 +15,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <meta>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -404,16 +406,42 @@ namespace q::detail
     static constexpr bool       point  = true;
   };
 
-  // The number, times the factor, plus the shift, stored by the target's number type.
+  // The number times the factor as a 64-bit rational, reduced, where both parts fit (none where they do not).
+  constexpr std::optional<rational> narrow_product(const wide_rational<1>& n, const wide_rational<1>& factor)
+  {
+    const std::int64_t a{static_cast<std::int64_t>(n.Num)};
+    const std::int64_t f{static_cast<std::int64_t>(factor.Num)};
+    std::uint64_t      num{}, den{};
+    if (mul_overflow(safe_abs(a), safe_abs(f), &num)
+        || mul_overflow(static_cast<std::uint64_t>(n.Den), static_cast<std::uint64_t>(factor.Den), &den)
+        || den > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+      return std::nullopt;
+    const bool negative{num != 0 && (a < 0) != (f < 0)};
+    return reduced_parts(num, negative ? -static_cast<std::int64_t>(den) : static_cast<std::int64_t>(den));
+  }
+
+  // The number, times the factor, plus the shift, stored by the target's number type: as the num's parser stores a
+  // 64-bit rational where the product is one (a number and a factor of one limb each, no shift: most texts), else
+  // exactly in the width of every value it may be. The same value and error either way (the_three_stores_agree).
   template <class Q, policy_flag F, bool Exact, std::size_t KN, std::size_t KF>
   constexpr std::expected<Q, error> store_quantity_text(const wide_rational<KN>& n, const wide_rational<KF>& factor,
                                                         const wide_rational<KF>& shift)
   {
     using T   = typename text_target<Q>::type;
     using Rep = typename T::rep;
-    constexpr std::size_t  K{KN + 2 * KF + 1};
-    const wide_rational<K> v{reduced(wide_rational<K>{n} * wide_rational<K>{factor} + wide_rational<K>{shift})};
-    const auto r{store_text_value<Rep, F, Exact>(v)};
+    std::expected<Rep, error> r;
+    std::optional<rational>   v;
+    if constexpr (KN == 1 && KF == 1)
+      if (shift.Num.is_zero())
+        v = narrow_product(n, factor);
+    if (v)
+      r = store_text_rational<Rep, F, Exact>(*v);
+    else
+    {
+      constexpr std::size_t K{KN + 2 * KF + 1};
+      r = store_text_value<Rep, F, Exact>(
+        reduced(wide_rational<K>{n} * wide_rational<K>{factor} + wide_rational<K>{shift}));
+    }
     if (!r)
       return std::unexpected{r.error()};
     const T q{quantity_access::make<T>(*r)};
@@ -444,8 +472,8 @@ namespace q::detail
   }
 
   // A number in the quantity's own unit (a factor of 1, no shift): the num's parser reads it into the number type,
-  // its plain decimals and lattices at once, and it is the quantity's number (the value and error of the exact store
-  // above, units_text.test's the_own_unit_reads_as_a_unit_of_factor_one).
+  // its plain decimals and lattices at once, and it is the quantity's number (the value and error of the stores
+  // above, units_text.test's the_three_stores_agree).
   template <class Q, policy_flag F, bool Exact>
   constexpr std::expected<Q, error> store_plain_number(std::string_view number)
   {
