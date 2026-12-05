@@ -344,8 +344,16 @@ namespace q::detail
                                   "kftm = si::kilo(ftm))");
         if (u.size() == static_cast<std::int8_t>(max_unit_atoms))
           return fail("at most 6 units in a product");
-        a.Exp = static_cast<std::int8_t>(p.Terms[k].Exp);
-        u     = unit_mul(u, unit_value{a}, p.Terms[k].Sign);
+        if (is_blade_atom(a) || has_blade_atoms(u)) // a basis vector's order holds: e₂e₁ is −e₁e₂
+        {
+          a.Exp = static_cast<std::int8_t>(p.Terms[k].Exp);
+          u     = unit_mul(u, unit_value{a}, p.Terms[k].Sign);
+        }
+        else
+        {
+          a.Exp = static_cast<std::int8_t>(p.Terms[k].Exp * p.Terms[k].Sign);
+          unit_add(u, a);
+        }
       }
       return true;
     }

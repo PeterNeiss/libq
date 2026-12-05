@@ -199,16 +199,20 @@ namespace q::detail
   }
 
   // A separator between a unit's factors at i: a space, '*' or the middle dot; its length in bytes, 0 for none.
+  // (The middle dot and the superscripts are two or three bytes from a lead byte past ASCII: a text is read a
+  // character at a time, and most of its characters are ASCII, which these tell at once.)
   constexpr std::size_t text_separator(std::string_view t, std::size_t i)
   {
     if (t[i] == ' ' || t[i] == '*')
       return 1;
-    return t.substr(i, 2) == "·" ? 2 : 0;
+    return static_cast<unsigned char>(t[i]) >= 0x80 && t.substr(i, 2) == "·" ? 2 : 0;
   }
 
   // A superscript at i: its digit, 10 for ⁻, -1 for none; len its bytes.
   constexpr int superscript_at(std::string_view t, std::size_t i, std::size_t& len)
   {
+    if (i >= t.size() || static_cast<unsigned char>(t[i]) < 0x80)
+      return -1;
     for (int d = 0; d < 11; ++d)
       if (t.substr(i, text_superscripts[d].size()) == text_superscripts[d])
       {
