@@ -80,20 +80,46 @@ namespace q::detail
     grid_number      Shift{0};        // a point: that origin into the target's, in the target's unit
   };
 
-  // What a word is checked against before it is compared with a unit's names, for each unit of a set: the last byte
-  // of its symbol and of its ASCII one (most units are told apart there), and the shortest and longest text that
-  // names it (names_unit's: each spelling of its prefix, µ, μ or u, before its ASCII symbol or its symbol). The same
-  // for every target, so once per set.
+  // Where a word is looked up among the units of a set: the units by the last byte of their symbol and of their
+  // ASCII one (a word names only a unit whose symbol ends it), and the shortest and longest text that names each
+  // (names_unit's: each spelling of its prefix, µ, μ or u, before its ASCII symbol or its symbol). The same for every
+  // target, so once per set.
   template <unit_set S>
   struct unit_set_names
   {
-    static consteval std::array<char, S.Size> last_bytes_of(bool ascii)
+    static constexpr std::size_t last_of(std::string_view symbol) { return static_cast<unsigned char>(symbol.back()); }
+
+    // The units that end in byte c are units_by_last[by_last_begin[c] .. by_last_begin[c + 1]), in the set's order
+    // (a unit once for each of its two last bytes, once where they are one).
+    static consteval std::array<std::size_t, 257> by_last_begin_of()
     {
-      std::array<char, S.Size> b{};
+      std::array<std::size_t, 257> b{};
       for (std::size_t a = 0; a < S.Size; ++a)
-        b[a] = (ascii ? S.Units[a]->ascii() : S.Units[a]->Utf8).back();
+      {
+        ++b[last_of(S.Units[a]->Utf8) + 1];
+        if (last_of(S.Units[a]->ascii()) != last_of(S.Units[a]->Utf8))
+          ++b[last_of(S.Units[a]->ascii()) + 1];
+      }
+      for (std::size_t c = 1; c < b.size(); ++c)
+        b[c] += b[c - 1];
       return b;
     }
+    static constexpr std::array<std::size_t, 257> by_last_begin = by_last_begin_of();
+    static consteval std::array<std::size_t, by_last_begin[256]> units_by_last_of()
+    {
+      std::array<std::size_t, by_last_begin[256]> u{};
+      std::array<std::size_t, 256>                 next{};
+      std::ranges::copy(by_last_begin.begin(), by_last_begin.end() - 1, next.begin());
+      for (std::size_t a = 0; a < S.Size; ++a)
+      {
+        u[next[last_of(S.Units[a]->Utf8)]++] = a;
+        if (last_of(S.Units[a]->ascii()) != last_of(S.Units[a]->Utf8))
+          u[next[last_of(S.Units[a]->ascii())]++] = a;
+      }
+      return u;
+    }
+    static constexpr std::array<std::size_t, by_last_begin[256]> units_by_last = units_by_last_of();
+
     static consteval std::array<std::size_t, S.Size> name_lengths_of(bool longest)
     {
       std::array<std::size_t, S.Size> n{};
@@ -117,8 +143,6 @@ namespace q::detail
       }
       return n;
     }
-    static constexpr std::array<char, S.Size>        last_utf8     = last_bytes_of(false);
-    static constexpr std::array<char, S.Size>        last_ascii    = last_bytes_of(true);
     static constexpr std::array<std::size_t, S.Size> shortest_name = name_lengths_of(false);
     static constexpr std::array<std::size_t, S.Size> longest_name  = name_lengths_of(true);
   };
@@ -231,30 +255,30 @@ namespace q::detail
     };
     // The unit a symbol names, a whole one (units/detail/unit_key.hpp's rule): the first group's one unit that has
     // it; none when no unit has it, or when two of one group do.
-    // (The last byte and the length first, unit_set_names: most units are told apart there, before a comparison.)
+    // (Only the units that end in its last byte, unit_set_names, in the set's order; the length first.)
     static constexpr symbol_match match_exact(std::string_view w)
     {
       using N = unit_set_names<S>;
       if (w.empty())
         return {};
-      const char  last{w.back()};
-      std::size_t begin{0};
-      for (std::size_t g = 0; g < S.Groups; ++g)
+      const std::size_t last{N::last_of(w)};
+      symbol_match      m;
+      std::size_t       group_end{0}; // the end of m's group
+      for (std::size_t i = N::by_last_begin[last]; i < N::by_last_begin[last + 1]; ++i)
       {
-        symbol_match m;
-        for (std::size_t a = begin; a < S.Ends[g]; ++a)
-          if ((N::last_utf8[a] == last || N::last_ascii[a] == last) && w.size() >= N::shortest_name[a]
-              && w.size() <= N::longest_name[a] && names_unit(atoms[a].U, atoms[a].Prefix, w))
-          {
-            if (m.Atom != std::string_view::npos)
-              return {};
-            m = {a, atoms[a].Prefix};
-          }
-        if (m.Atom != std::string_view::npos)
+        const std::size_t a{N::units_by_last[i]};
+        if (m.Atom != std::string_view::npos && a >= group_end)
           return m;
-        begin = S.Ends[g];
+        if (w.size() >= N::shortest_name[a] && w.size() <= N::longest_name[a]
+            && names_unit(atoms[a].U, atoms[a].Prefix, w))
+        {
+          if (m.Atom != std::string_view::npos)
+            return {};
+          m         = {a, atoms[a].Prefix};
+          group_end = *std::upper_bound(S.Ends, S.Ends + S.Groups, a);
+        }
       }
-      return {};
+      return m;
     }
 
     // A plain unit (unit_grammar.hpp's syntax), with a whole symbol tried first (unless the text holds what no
