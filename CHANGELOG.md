@@ -78,11 +78,14 @@ github.com/PeterNeiss/libq.
     num that is no integer 7–14 % fewer;
   - `parse` 37 instructions fewer: its plain-decimal fast path is always
     inline;
-  - `parse<Q>` of a quantity with its unit about 50 times faster ("12.345
-    km/h": 6.1 µs → 0.12 µs): the factor and the number are read in one limb
-    where they fit, instead of the width every readable unit could need, a
-    symbol is compared only with the units it could be, and the quantity's own
-    unit needs no lookup.
+  - `parse<Q>` of a quantity with its unit: in its own unit ("12.345 km/h")
+    6.1 µs → 17 ns, in another one (m/s into km/h) 5.6 µs → 0.2 µs. The
+    factor and the number are read in one limb where they fit, instead of the
+    width every readable unit could need; a symbol is compared only with the
+    units it could be, by its last byte and its length; and a number in the
+    quantity's own unit (in unit one, or in a unit named in code that
+    converts by a factor of 1) needs no lookup and is read by the num's
+    parser. The error codes are the same as before.
 - A unit's text is read at compile time in a third of the operations (the
   syntax tells an ASCII character from a superscript at once), so code that
   names many unit types compiles faster.

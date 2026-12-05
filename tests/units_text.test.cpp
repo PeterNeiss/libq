@@ -158,6 +158,17 @@ TEST(UnitsTextTest, the_number_type_stores) {
     EXPECT_EQ(to_string(*parse<metres, clamp>("200 km")), "100000.000 m");
 }
 
+// The quantity's own unit reads the number with the num's parser, any other unit with the exact store: the two agree
+// on every text, in value and in error (m*s/s converts by a factor of 1).
+TEST(UnitsTextTest, the_own_unit_reads_as_a_unit_of_factor_one) {
+    for (const std::string n : {"12.5", "", "-", ".", "1.", ".5", "1/0", "1/3", "1/4", "0x10", "1e3", "1e999", "-1",
+                                "200000", "100000.001", "1.0005", "200000.0005", "-1.0005", "12.5x", " 12", "inf"}) {
+        EXPECT_EQ(parse<metres>(n + " m"), parse<metres>(n + " m*s/s")) << n;
+        EXPECT_EQ(parse_exact<metres>(n + " m"), parse_exact<metres>(n + " m*s/s")) << n;
+        EXPECT_EQ((parse<metres, clamp>(n + " m")), (parse<metres, clamp>(n + " m*s/s"))) << n;
+    }
+}
+
 TEST(UnitsTextTest, points_shift_exactly) {
     EXPECT_EQ(to_string(*parse<celsius>("21.5 ℃")), "21.5 ℃");
     EXPECT_EQ(to_string(*parse<celsius>("21.5 deg_C")), "21.5 ℃");
