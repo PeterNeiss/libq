@@ -54,19 +54,21 @@ add_subdirectory(fail)
 # The differential oracle against Python Fraction (differential/check.py).
 add_subdirectory(differential)
 
-# The property fuzzer and the math accuracy sweep, as tests: a fixed seed
-# and few iterations per PR (a scheduled CI run takes a random seed and
+# The property fuzzer and the math accuracy sweep, as tests: with LIBQ_FUZZ
+# a fixed seed and few iterations (a scheduled CI run takes a random seed and
 # more, see fuzz.test.cpp), and every math result within half a notch.
 # The fuzzer runs in an optimized build only: its exact oracles take minutes
-# under a debug build's sanitizers. Every build compiles it.
-add_executable(libq.fuzz fuzz.test.cpp)
-target_link_libraries(
-    libq.fuzz
-    PRIVATE libq::libq libq.warnings GTest::gtest # (support.hpp's checks)
-)
-if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
-    add_test(NAME libq.tests.fuzz COMMAND libq.fuzz 1 300)
-    set_tests_properties(libq.tests.fuzz PROPERTIES LABELS "fuzz")
+# under a debug build's sanitizers.
+if(LIBQ_FUZZ)
+    add_executable(libq.fuzz fuzz.test.cpp)
+    target_link_libraries(
+        libq.fuzz
+        PRIVATE libq::libq libq.warnings GTest::gtest # (support.hpp's checks)
+    )
+    if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
+        add_test(NAME libq.tests.fuzz COMMAND libq.fuzz 1 300)
+        set_tests_properties(libq.tests.fuzz PROPERTIES LABELS "fuzz")
+    endif()
 endif()
 
 add_executable(libq.accuracy accuracy.test.cpp)

@@ -10,13 +10,20 @@
 # Not a ctest gate (wall time is noisy); docs/advanced/units-model.md records a run.
 #
 # Usage: units_compile_time.sh <cxx> <include-dir> [<std> [<N> [<flags>]]]
+#        units_compile_time.sh --sources <dir> [<N>]   (only writes the four TUs
+#        to <dir>, for tools/perf_gate/weekly_gate.sh)
 set -euo pipefail
 export LC_ALL=C
 
-CXX="${1:?compiler}"; INC="${2:?include dir}"; STD="${3:-26}"; N="${4:-200}"
-read -r -a FLAGS <<< "${5:-}"
-DIR="$(mktemp -d)"
-trap 'rm -rf "$DIR"' EXIT
+if [ "${1:-}" = --sources ]; then
+  DIR="${2:?directory}"; N="${3:-200}"
+  mkdir -p "$DIR"
+else
+  CXX="${1:?compiler}"; INC="${2:?include dir}"; STD="${3:-26}"; N="${4:-200}"
+  read -r -a FLAGS <<< "${5:-}"
+  DIR="$(mktemp -d)"
+  trap 'rm -rf "$DIR"' EXIT
+fi
 
 printf '#include <q/id.hpp>\nint main() {}\n' > "$DIR/base.cpp"
 printf '#include <q/units.hpp>\nint main() {}\n' > "$DIR/include.cpp"
@@ -67,6 +74,10 @@ printf '#include <q/units.hpp>\nint main() {}\n' > "$DIR/include.cpp"
   echo '    return s == 0;'
   echo '}'
 } > "$DIR/plain.cpp"
+
+if [ "${1:-}" = --sources ]; then
+  exit 0
+fi
 
 best() {
   local b=""
