@@ -42,9 +42,12 @@ namespace q::detail
         // Integer raws (a notched result has no continuous operand):
         // the values are added in a unit dividing both operands' (the result notch gcd(N_L, N_R) on anchored
         // grids), in int64 or by wrapping arithmetic (wide_value.hpp). Exact for every grid, at any width.
+        // A sum within 31 bits adds in int32: narrow raws need no widening, and a checked store after it compares
+        // in the same register (a product keeps int64, which its multiply prefers).
         static_assert(integer_storage<L> && integer_storage<R>);
         constexpr grid_number U{gcd(unit_of<L>, unit_of<R>)};
-        using W = index_work_t<result, L, U, R, U, U>;
+        using W = std::conditional_t<(index_work_bits<result, L, U, R, U, U> <= 31), std::int32_t,
+                                     index_work_t<result, L, U, R, U, U>>;
         return from_value_in_units<result, U>(value_in_units<W, U>(lhs) + value_in_units<W, U>(rhs));
       }
     }
