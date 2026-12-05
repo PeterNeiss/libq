@@ -36,6 +36,7 @@ ctest --test-dir build
 | `LIBQ_BUILD_TOOLS` | `OFF` | the benchmarks, the perf workload and the targets that regenerate `docs/performance.md` and `docs/accuracy.md` |
 | `LIBQ_CERTIFY_FULL` | `OFF` | the certify test checks every pair of `docs/certified.md` (up to 2³² inputs, minutes), not only those up to 2²⁰ |
 | `LIBQ_SLOW_TESTS` | `OFF` | the slow tests that need a Debug build (`find_grids`, which reads the examples' math instantiations) |
+| `LIBQ_FUZZ` | `OFF` | the property fuzzer (`tests/fuzz.test.cpp`, a minute to compile), run as a test in an optimized build |
 | `LIBQ_WARNINGS_AS_ERRORS` | `OFF` | `-Werror` for the tests and examples |
 | `LIBQ_MATH_NO_FP` | `OFF` | build without hardware floating point: the math engine's integer path computes every result |
 | `LIBQ_FMA` | `ON` | add `-mfma` on x86-64 to everything that links `libq::libq` |
@@ -56,7 +57,7 @@ math functions.
 | `proposal` | the programs the papers in `docs/proposal/` quote, and that the papers quote them verbatim |
 | `paper` | the programs of *int considered harmful* (`docs/int-considered-harmful/`): the `b*` and `m*` ones run, `x01` and `x02` keep their diagnostics (the others only compile) |
 | `compile-fail` | `tests/fail/`: ill-formed uses that must keep their diagnostics; each case names the expected message on its first line (`// EXPECT: …`) |
-| `fuzz` | the property fuzzer (in an optimized build only: `Release`, `RelWithDebInfo`, `MinSizeRel`) |
+| `fuzz` | the property fuzzer (with `-DLIBQ_FUZZ=ON`, in an optimized build: `Release`, `RelWithDebInfo`, `MinSizeRel`; the weekly CI run's `release-fuzz`) |
 | `differential` | the differential oracle (`tests/differential`, when Python 3 is found), which recomputes arithmetic, stores and conversions exactly in Python |
 | `accuracy` | the math accuracy sweep |
 | `certify` | the certified math pairs of `docs/certified.md` |
@@ -81,8 +82,9 @@ runs:
 1. **Run the configurations CI runs** (`.github/workflows/ci.yml`): Debug
    with sanitizers (`gcc-debug`), Release, `-DLIBQ_MATH_NO_FP=ON`, and
    Debug with `-DLIBQ_WARNINGS_AS_ERRORS=ON`. A weekly CI run adds the
-   slow tests (`-DLIBQ_SLOW_TESTS=ON`), `-DLIBQ_CERTIFY_FULL=ON` and
-   TSan.
+   slow tests (`-DLIBQ_SLOW_TESTS=ON`), `-DLIBQ_CERTIFY_FULL=ON`, TSan,
+   the fuzzer (`-DLIBQ_FUZZ=ON`) and the regression gate
+   (`tools/perf_gate/weekly_gate.sh`).
 2. **Update the docs and the changelog.** A user-visible change gets an entry
    under *Unreleased* in [CHANGELOG.md](CHANGELOG.md), and the pages that
    describe it change with it ([below](#documentation)).
@@ -136,12 +138,19 @@ refresh the baseline with `--update`.
 
 The scripts in `tools/perf_gate/` compare a change with a
 baseline, given as two include dirs (a baseline:
-`git archive HEAD include | tar -x -C <dir>`). They need g++-16, and write to
-`build/perf-gate/`. Each script's header says how to call it.
+`git archive HEAD include | tar -x -C <dir>`). They need g++-16 (or `$CXX`
+for `irgate.sh` and `weekly_gate.sh`), and write to `build/perf-gate/`. Each
+script's header says how to call it.
+
+The weekly CI run (`perf-gate` job) runs `weekly_gate.sh` against the commit
+in `tools/perf_gate/baseline`, and a failed weekly run opens an issue labelled
+`weekly-ci`. To accept a regression, or when the baseline's headers no longer
+build the current sources, set that file to a newer commit of main.
 
 | Script | Measures |
 |---|---|
-| `irgate.sh <a> <b>` | the cachegrind instruction count of the perf workload's 14 keys, before and after (needs valgrind) |
+| `irgate.sh <a> <b> [<threshold %>]` | the cachegrind instruction count of the perf workload's 14 keys, before and after (needs valgrind); with a threshold it exits 1 when a key grows by more |
+| `weekly_gate.sh <a> <b>` | the weekly CI gate: `irgate.sh` at most +1 % per key, and the compile time and peak memory of the units.hpp TUs of `tools/units_compile_time.sh` and three heavy examples at most +10 % each (needs valgrind and GNU time) |
 | `gate.sh <label> <inc>`, `instrdiff.py <a.md> <b.md>` | the benchmark table for one include dir; the rows whose instr/op moved |
 | `kern.sh <inc> <kernels.cpp>` | per `k_*` function: hot-path instructions, divisions, stack canary, calls |
 | `dyn.sh <inc> <driver.cpp>` | instructions per iteration of a loop, with `perf stat` |

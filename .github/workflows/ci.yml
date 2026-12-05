@@ -27,9 +27,9 @@ jobs:
       matrix:
         # Pull requests and pushes run the four main configurations; the weekly run
         # (and workflow_dispatch) adds the slow tests, the certify test over
-        # every certified pair, and TSan.
+        # every certified pair, TSan and the property fuzzer.
         config: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && '["debug-maxsan", "release", "release-nofp", "debug-werror", "debug-slow", "release-certify-full", "release-tsan"]'
+          && '["debug-maxsan", "release", "release-nofp", "debug-werror", "debug-slow", "release-certify-full", "release-tsan", "release-fuzz"]'
           || '["debug-maxsan", "release", "release-nofp", "debug-werror"]') }}
     steps:
       - uses: actions/checkout@v5
@@ -50,9 +50,55 @@ jobs:
             debug-slow)           args=(-DCMAKE_BUILD_TYPE=Debug -DLIBQ_SLOW_TESTS=ON) ;;
             release-certify-full) args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_CERTIFY_FULL=ON) ;;
             release-tsan)         args=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-fsanitize=thread) ;;
+            release-fuzz)         args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_FUZZ=ON) ;;
           esac
           cmake -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=26 "${args[@]}"
       - name: Build
         run: cmake --build build --target all all_verify_interface_header_sets
       - name: Test
         run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+
+  # The weekly regression gate: compile time and the perf workload's Ir against the committed baseline
+  # (tools/perf_gate/baseline, a commit), both built here with the same compiler.
+  perf-gate:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container:
+      image: gcc:16
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install valgrind, GNU time, Python
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends valgrind time python3
+      - name: Gate against the baseline
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p build/baseline
+          git archive "$(cat tools/perf_gate/baseline)" include | tar -x -C build/baseline
+          CXX=g++ tools/perf_gate/weekly_gate.sh build/baseline/include include
+
+  # A failed weekly run opens an issue (or comments on the open one), so it is seen.
+  report:
+    needs: [test, perf-gate]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the weekly-ci issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          n=$(gh issue list --label weekly-ci --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "The weekly run failed again: $RUN_URL"
+          else
+            gh label create weekly-ci --color B60205 --description "The weekly CI run failed" 2>/dev/null || true
+            gh issue create --title "Weekly CI failed" --label weekly-ci --body "The weekly run failed: $RUN_URL"
+          fi

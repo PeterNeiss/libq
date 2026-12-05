@@ -104,6 +104,15 @@ github.com/PeterNeiss/libq.
   with `LIBQ_BUILD_TOOLS=ON` and runs the new `tools_check` test.
   `tools/convert_ids.py` and `convert_ids_symbols.cpp` are gone: they rewrote
   0.11 spellings, and the v0.12.0 tag keeps them.
+- The weekly CI run gates performance against a committed baseline
+  (`tools/perf_gate/baseline`, a commit): `tools/perf_gate/weekly_gate.sh`
+  fails when a perf-workload key's instruction count grows by more than 1 %,
+  or the compile time or peak memory of the units TUs and three heavy
+  examples by more than 10 %. A failed weekly run opens an issue labelled
+  `weekly-ci`. `irgate.sh` takes a threshold as its third argument.
+- The property fuzzer is built only with the new option `LIBQ_FUZZ` (a minute
+  to compile in each configuration): the weekly CI run builds and runs it
+  (`release-fuzz`), pull requests no longer do.
 - The programs of *int considered harmful* use today's API and run as tests
   (`ctest -L paper`); the paper quotes their current output, today's
   benchmark figures and the current paths.

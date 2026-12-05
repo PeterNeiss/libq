@@ -33,7 +33,7 @@ option(
 # Benchmarks, the docs reports (performance.md, accuracy.md) and the
 # cachegrind perf workload: slow to compile and validating nothing an end user
 # compiles, so they are opt-in. (The accuracy sweep always runs as a test, the
-# fuzzer in an optimized build.)
+# fuzzer with LIBQ_FUZZ.)
 option(
     LIBQ_BUILD_TOOLS
     "Enable building benchmarks, the docs reports and the perf workload. Default: OFF. Values: { ON, OFF }."
@@ -56,6 +56,15 @@ option(
 option(
     LIBQ_SLOW_TESTS
     "Run the slow debug-only tests (find_grids). Default: OFF. Values: { ON, OFF }."
+    OFF
+)
+
+# The property fuzzer (tests/fuzz.test.cpp): a minute to compile in each
+# build, so the weekly CI run builds it (and runs it, in an optimized build,
+# with a random seed); every other build leaves it out.
+option(
+    LIBQ_FUZZ
+    "Build and run the property fuzzer. Default: OFF. Values: { ON, OFF }."
     OFF
 )
 
