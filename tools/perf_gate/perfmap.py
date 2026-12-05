@@ -613,6 +613,17 @@ def f_text():
                "{ fp = fp * 10 + (*p - '0'); sc *= 10; } } if (sp == e || std::string_view(sp + 1, e) != \"km/h\") "
                "return std::expected<long long, int>{std::unexpect, 1}; return std::expected<long long, int>{(ip * sc + fp) * 1000 / sc};",
                "from_chars", note="ideal reads the number and compares the unit's text")
+    # The same type read from a text in another unit ("3.25 m/s"): the symbols looked up, the number converted.
+    ms = "quantity<si::metre / si::second, num<{{0, 25000}, per<100>}>>"
+    yield Pair(F, "parse/quantity_convert", [("custom", ("std::string_view a", "std::string_view a",
+                                                         f"std::vector<std::string> xa(1024); for (auto& e : xa) e = to_string(qsample<{ms}>(g));",
+                                                         "xa[j]", "xa[j]"))],
+               f"return parse<{kh}>(a);",
+               "const char* e = a.data() + a.size(); const char* sp = std::find(a.data(), e, ' '); long long ip = 0, fp = 0, sc = 1; "
+               "auto r = std::from_chars(a.data(), sp, ip); if (r.ptr != sp && *r.ptr == '.') { for (const char* p = r.ptr + 1; p != sp; ++p) "
+               "{ fp = fp * 10 + (*p - '0'); sc *= 10; } } if (sp == e || std::string_view(sp + 1, e) != \"m/s\") "
+               "return std::expected<long long, int>{std::unexpect, 1}; return std::expected<long long, int>{(ip * sc + fp) * 3600 / sc};",
+               "from_chars", note="ideal reads the number, compares the unit's text and scales by 3.6")
 
 
 # --- grids past 64 bits ---------------------------------------------------------
