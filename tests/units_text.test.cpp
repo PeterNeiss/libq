@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace q::units::units_text_tests {
 using namespace q;
@@ -158,14 +159,19 @@ TEST(UnitsTextTest, the_number_type_stores) {
     EXPECT_EQ(to_string(*parse<metres, clamp>("200 km")), "100000.000 m");
 }
 
-// The quantity's own unit reads the number with the num's parser, any other unit with the exact store: the two agree
-// on every text, in value and in error (m*s/s converts by a factor of 1).
-TEST(UnitsTextTest, the_own_unit_reads_as_a_unit_of_factor_one) {
+// A number reaches the number type three ways: in the quantity's own unit by the num's parser, through a factor of
+// one limb as a 64-bit rational, and through a wider factor exactly (m*s/s and m*au/au convert by 1, km*au/au by
+// 1000). The three agree on every text, in value and in error.
+TEST(UnitsTextTest, the_three_stores_agree) {
+    constexpr std::pair<const char*, const char*> units[]{{" m", " m*s/s"}, {" m", " m*au/au"}, {" km", " km*au/au"}};
     for (const std::string n : {"12.5", "", "-", ".", "1.", ".5", "1/0", "1/3", "1/4", "0x10", "1e3", "1e999", "-1",
-                                "200000", "100000.001", "1.0005", "200000.0005", "-1.0005", "12.5x", " 12", "inf"}) {
-        EXPECT_EQ(parse<metres>(n + " m"), parse<metres>(n + " m*s/s")) << n;
-        EXPECT_EQ(parse_exact<metres>(n + " m"), parse_exact<metres>(n + " m*s/s")) << n;
-        EXPECT_EQ((parse<metres, clamp>(n + " m")), (parse<metres, clamp>(n + " m*s/s"))) << n;
+                                "200000", "100000.001", "1.0005", "200000.0005", "-1.0005", "12.5x", " 12", "inf",
+                                "0.0000005", "99.9999995", "-0.0000005"}) {
+        for (const auto& [a, b] : units) {
+            EXPECT_EQ(parse<metres>(n + a), parse<metres>(n + b)) << n << a;
+            EXPECT_EQ(parse_exact<metres>(n + a), parse_exact<metres>(n + b)) << n << a;
+            EXPECT_EQ((parse<metres, clamp>(n + a)), (parse<metres, clamp>(n + b))) << n << a;
+        }
     }
 }
 
