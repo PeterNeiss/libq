@@ -852,11 +852,17 @@ namespace q
     }
 
     // on_error(ec): a failure of this operation sets ec (the first one is kept) and leaves the value;
-    // on_error<F>(ec) adds the flags F.
+    // on_error(set) adds the failure's code to an error_set; on_error<F>(…) adds the flags F.
     template <policy_flag F = detail::none>
     [[nodiscard]] constexpr auto on_error(error& ec)
     {
       auto pol{make_policy<P | F>(ec)};
+      return detail::policy_ref<id, decltype(pol)>{*this, pol, {}};
+    }
+    template <policy_flag F = detail::none>
+    [[nodiscard]] constexpr auto on_error(error_set& set)
+    {
+      auto pol{make_policy<P | F>(set)};
       return detail::policy_ref<id, decltype(pol)>{*this, pol, {}};
     }
 

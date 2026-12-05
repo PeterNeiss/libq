@@ -1209,6 +1209,17 @@ namespace q::detail
           affine_map.Add + (static_cast<std::int64_t>(rhs.raw()) - raw_lo<R>) * affine_map.Mul, affine_map.Den);
     }
 
+    // A failure that goes into an error_set, with no hook, clamp or wrap to run: a store that needs no branch.
+    template <typename P, typename A>
+    static constexpr bool branch_free_failure = []
+    {
+      if constexpr (requires { plain_t<P>::records_branch_free; })
+        return plain_t<P>::records_branch_free && !clamp_action<plain_t<A>> && !wrap_action<plain_t<A>>
+            && !error_action<plain_t<A>> && !uses_flag<L, P, clamp> && !uses_flag<L, P, wrap>;
+      else
+        return false;
+    }();
+
     // wrap and clamp bring any value into range, so a disjoint rhs interval is fine for them
     // (as on the integral-rhs path); only strict policies reject it.
     template <typename P>
@@ -1232,7 +1243,17 @@ namespace q::detail
           // (A point L maps every raw onto its one raw: only the value tells whether it is in range.)
           if constexpr (is_integer_mapping && !point_storage<L>)
           {
-            if (std::int64_t mapped{map_raw(rhs.raw())}; mapped < raw_lo<L> || mapped > raw_hi<L>)
+            const std::int64_t mapped{map_raw(rhs.raw())};
+            const bool         out{mapped < raw_lo<L> || mapped > raw_hi<L>};
+            if constexpr (branch_free_failure<P, A>)
+            {
+              // Into an error_set, with no hook, clamp or wrap: no branch, so an element-wise checked loop
+              // vectorizes. A failed store leaves lhs (the select), and its code goes into the set.
+              lhs = L::from_raw(raw_cast<L>(out ? static_cast<std::int64_t>(lhs.raw()) : mapped), unsafe);
+              policy.record(out, error::overflow);
+              return lhs;
+            }
+            else if (out)
             {
               if constexpr (integer_out_of_range<P, A> && uses_flag<L, P, clamp>)
               {

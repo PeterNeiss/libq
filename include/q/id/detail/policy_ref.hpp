@@ -268,10 +268,11 @@ namespace q
       template <typename R>
       constexpr B& finalize_arith(R&& result)
       {
+        auto policy{compound_store_policy(Policy)};
         if constexpr (expected_like<R>)
-          return dispatch_assign(Ref, *result, Policy, Action);
+          return dispatch_assign(Ref, *result, policy, Action);
         else
-          return dispatch_assign(Ref, std::forward<R>(result), Policy, Action);
+          return dispatch_assign(Ref, std::forward<R>(result), policy, Action);
       }
     };
 #undef LIBQ_WHY_proxy_unproven

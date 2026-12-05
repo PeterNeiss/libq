@@ -738,6 +738,11 @@ namespace q
     {
       return detail::make_action_ref(*this, Value.template on_error<F>(ec));
     }
+    template <policy_flag F = q::detail::none>
+    [[nodiscard]] constexpr auto on_error(error_set& set)
+    {
+      return detail::make_action_ref(*this, Value.template on_error<F>(set));
+    }
 
     // Rep's try_make of a number and its unit:
     // id<quantity_key<si::metre, M>>::try_make(12.5, si::metre), an expected quantity.

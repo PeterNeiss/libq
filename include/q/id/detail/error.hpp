@@ -44,6 +44,27 @@ namespace q
                       // a factor of pi, another absolute origin)
   };
 
+  // The errors a run of checked operations met, each code once, not their order:
+  // x.on_error(set) = v and make_policy<F>(set) record into it as an error& does,
+  // and a store onto an integer grid does so without a branch (its value a select, the failure an or),
+  // so an element-wise checked loop vectorizes. (An error& keeps the first error, which takes a branch.)
+  class error_set
+  {
+  public:
+    constexpr error_set() = default;
+
+    [[nodiscard]] constexpr bool empty() const { return Bits == 0; }
+    constexpr explicit           operator bool() const { return Bits != 0; }
+    [[nodiscard]] constexpr bool contains(error e) const { return ((Bits >> static_cast<unsigned>(e)) & 1u) != 0; }
+
+    constexpr void insert(error e) { Bits |= 1u << static_cast<unsigned>(e); }
+    // e when failed, without a branch.
+    constexpr void record(bool failed, error e) { Bits |= static_cast<unsigned>(failed) << static_cast<unsigned>(e); }
+
+  private:
+    unsigned Bits{0};
+  };
+
   // The static, allocation-free message of a code, the one source for every error path:
   // a null-terminated literal, so it doubles as the default handler's text and an on_error message.
   constexpr const char* error_message(error e) noexcept

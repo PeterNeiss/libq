@@ -139,6 +139,27 @@ coarse.on_error<round_toward_zero>(ec) = fine; // rounds; ec only sees a range e
 The first error is kept; later ones do not overwrite it. A failed store
 leaves the previous value.
 
+An `error_set` records each error code that occurred, not their order, and is
+the channel for a checked loop over elements:
+
+```cpp
+error_set errors;
+for (std::size_t i = 0; i < n; ++i)
+    out[i].on_error(errors) = a[i] + b[i];   // a failed element keeps its value
+const bool all_fit{!errors.contains(error::overflow)};
+```
+
+A store onto an integer grid records into it without a branch (its value a
+select, the failure one bit), so the loop vectorizes where the compiler can
+see the arrays apart: at `-O3`, or at `-O2` when they cannot alias. There it
+runs about twice as fast as the same loop into an `error&`; where it stays
+scalar, the `error&` is faster. A compound op (`x.on_error(errors) += v`)
+records behind a branch, as an `error&` does, since each value feeds the next.
+
+A checked running total cannot vectorize, whichever channel: whether a step
+fails depends on the steps before it. `q::sum<T>(range)` checks the total
+instead, once, and vectorizes at `-O2` too.
+
 ## Construction that can fail: `try_make`
 
 `T::try_make(v)` returns `std::expected<T, error>`, and
