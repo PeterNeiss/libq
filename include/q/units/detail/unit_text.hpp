@@ -78,6 +78,49 @@ namespace q::detail
     grid_number      Shift{0};        // a point: that origin into the target's, in the target's unit
   };
 
+  // What a word is checked against before it is compared with a unit's names, for each unit of a set: the last byte
+  // of its symbol and of its ASCII one (most units are told apart there), and the shortest and longest text that
+  // names it (names_unit's: each spelling of its prefix, µ, μ or u, before its ASCII symbol or its symbol). The same
+  // for every target, so once per set.
+  template <unit_set S>
+  struct unit_set_names
+  {
+    static consteval std::array<char, S.Size> last_bytes_of(bool ascii)
+    {
+      std::array<char, S.Size> b{};
+      for (std::size_t a = 0; a < S.Size; ++a)
+        b[a] = (ascii ? S.Units[a]->ascii() : S.Units[a]->Utf8).back();
+      return b;
+    }
+    static consteval std::array<std::size_t, S.Size> name_lengths_of(bool longest)
+    {
+      std::array<std::size_t, S.Size> n{};
+      for (std::size_t a = 0; a < S.Size; ++a)
+      {
+        std::size_t lo{std::string_view::npos}, hi{0};
+        const auto  spelled = [&](std::size_t prefix)
+        {
+          for (const std::size_t sym : {S.Units[a]->ascii().size(), S.Units[a]->Utf8.size()})
+          {
+            lo = std::min(lo, prefix + sym);
+            hi = std::max(hi, prefix + sym);
+          }
+        };
+        if (S.Prefixes[a] == 0)
+          spelled(0);
+        for (const text_prefix& x : text_prefixes)
+          if (S.Prefixes[a] != 0 && x.Pow == S.Prefixes[a])
+            spelled(x.Sym.size());
+        n[a] = longest ? hi : lo;
+      }
+      return n;
+    }
+    static constexpr std::array<char, S.Size>        last_utf8     = last_bytes_of(false);
+    static constexpr std::array<char, S.Size>        last_ascii    = last_bytes_of(true);
+    static constexpr std::array<std::size_t, S.Size> shortest_name = name_lengths_of(false);
+    static constexpr std::array<std::size_t, S.Size> longest_name  = name_lengths_of(true);
+  };
+
   template <unit_set S, reference R, origin_ref O, bool Point>
   struct unit_text_facts
   {
@@ -162,17 +205,6 @@ namespace q::detail
     static constexpr std::array<int, S.Size> atom_bits  = atom_bits_of(false);
     static constexpr std::array<int, S.Size> shift_bits = atom_bits_of(true);
 
-    // The last byte of each unit's symbol and of its ASCII one, which match_exact looks at first.
-    static consteval std::array<char, S.Size> last_bytes_of(bool ascii)
-    {
-      std::array<char, S.Size> b{};
-      for (std::size_t a = 0; a < S.Size; ++a)
-        b[a] = (ascii ? atoms[a].U->ascii() : atoms[a].U->Utf8).back();
-      return b;
-    }
-    static constexpr std::array<char, S.Size> last_utf8  = last_bytes_of(false);
-    static constexpr std::array<char, S.Size> last_ascii = last_bytes_of(true);
-
     // The width of the exact factor: the powers of the units (each with a prefix up to 10^30), the scale, the
     // target's magnitude and a point's shift.
     static consteval int factor_bits()
@@ -197,9 +229,10 @@ namespace q::detail
     };
     // The unit a symbol names, a whole one (units/detail/unit_key.hpp's rule): the first group's one unit that has
     // it; none when no unit has it, or when two of one group do.
-    // (The last byte first, as unit_key.hpp's lookup does: most units are told apart there, before a comparison.)
+    // (The last byte and the length first, unit_set_names: most units are told apart there, before a comparison.)
     static constexpr symbol_match match_exact(std::string_view w)
     {
+      using N = unit_set_names<S>;
       if (w.empty())
         return {};
       const char  last{w.back()};
@@ -208,7 +241,8 @@ namespace q::detail
       {
         symbol_match m;
         for (std::size_t a = begin; a < S.Ends[g]; ++a)
-          if ((last_utf8[a] == last || last_ascii[a] == last) && names_unit(atoms[a].U, atoms[a].Prefix, w))
+          if ((N::last_utf8[a] == last || N::last_ascii[a] == last) && w.size() >= N::shortest_name[a]
+              && w.size() <= N::longest_name[a] && names_unit(atoms[a].U, atoms[a].Prefix, w))
           {
             if (m.Atom != std::string_view::npos)
               return {};
@@ -221,10 +255,12 @@ namespace q::detail
       return {};
     }
 
-    // A plain unit (unit_grammar.hpp's syntax), with a whole symbol tried first.
+    // A plain unit (unit_grammar.hpp's syntax), with a whole symbol tried first (unless the text holds what no
+    // symbol holds: a space, '*', '/', '^', a bracket or parenthesis, unit_symbol_of's rule).
     static constexpr bool read_plain(std::string_view t, read_unit_text& u)
     {
-      if (const symbol_match m{match_exact(t)}; m.Atom != std::string_view::npos)
+      if (const symbol_match m{t.find_first_of(" */^[]()") == std::string_view::npos ? match_exact(t) : symbol_match{}};
+          m.Atom != std::string_view::npos)
       {
         u.Terms[u.Size++] = {m.Atom, m.Prefix, 1};
         return true;
@@ -387,12 +423,15 @@ namespace q::detail
       return q;
   }
 
-  // The number read exactly, in one limb where it fits (most texts), else in the width of every value it may be
-  // (parse_limbs, past 4000 bits), then stored: the same value either way.
+  // The number read exactly: a plain decimal at once, else in one limb where it fits (most texts), else in the
+  // width of every value it may be (parse_limbs, past 4000 bits); then stored: the same value each way.
   template <class Q, policy_flag F, bool Exact, std::size_t KF>
   constexpr std::expected<Q, error> store_quantity_text(std::string_view number, const wide_rational<KF>& factor,
                                                         const wide_rational<KF>& shift)
   {
+    if (const plain_decimal_t d{plain_decimal(number.data(), number.data() + number.size())}; d.Ok)
+      return store_quantity_text<Q, F, Exact>(
+        wide_rational<1>{wide_sint<1>{d.Value}, wide_sint<1>{power_of_ten(d.Decimals)}}, factor, shift);
     if (const auto n{parse_exact<1>(number.data(), number.data() + number.size())}; n)
       return store_quantity_text<Q, F, Exact>(*n, factor, shift);
     else if (n.error() != error::overflow)
@@ -402,6 +441,30 @@ namespace q::detail
     if (!n)
       return std::unexpected{n.error()};
     return store_quantity_text<Q, F, Exact>(*n, factor, shift);
+  }
+
+  // A number in the quantity's own unit (a factor of 1, no shift): the num's parser reads it into the number type,
+  // its plain decimals and lattices at once, and it is the quantity's number (the value and error of the exact store
+  // above, units_text.test's the_own_unit_reads_as_a_unit_of_factor_one).
+  template <class Q, policy_flag F, bool Exact>
+  constexpr std::expected<Q, error> store_plain_number(std::string_view number)
+  {
+    using T   = typename text_target<Q>::type;
+    using Rep = typename T::rep;
+    const char* const first{number.data()};
+    const char* const last{first + number.size()};
+    std::expected<Rep, error> r;
+    if constexpr (Exact)
+      r = ::q::parse_exact<Rep>(first, last);
+    else
+      r = ::q::parse<Rep, F>(first, last);
+    if (!r)
+      return std::unexpected{r.error()};
+    const T q{quantity_access::make<T>(*r)};
+    if constexpr (text_target<Q>::point)
+      return Q{q};
+    else
+      return q;
   }
 
   // A quantity's own unit as its type spells it (km/h, m/s^2), which reads back as that unit: a text in it needs no
@@ -424,12 +487,12 @@ namespace q::detail
     using Facts = unit_text_facts<S, T::reference, text_target<Q>::origin, text_target<Q>::point>;
     if constexpr (!text_target<Q>::point && own_unit_reads<T::reference>)
       if (unit == own_unit_key<T::reference>.view())
-        return store_quantity_text<Q, F, Exact, 1>(number, wide_rational<1>{1, 1}, wide_rational<1>{0, 1});
+        return store_plain_number<Q, F, Exact>(number);
     if (unit.empty())
     {
       // Only a quantity of unit one prints no unit.
       if constexpr (T::reference.unit() == unit_value{})
-        return store_quantity_text<Q, F, Exact, 1>(number, wide_rational<1>{1, 1}, wide_rational<1>{0, 1});
+        return store_plain_number<Q, F, Exact>(number);
       else
         return std::unexpected{number.empty() ? error::invalid_format : error::missing_unit};
     }
@@ -475,8 +538,13 @@ namespace q::detail
     constexpr grid_number shift{text_target<Q>::point
                                   ? (offset_of(origin_of_unit(U)) - offset_of(text_target<Q>::origin)) / to.Ratio
                                   : grid_number{0}};
-    constexpr std::size_t KF{limbs_for_bits(2 * std::max(ratio_bits(factor), ratio_bits(shift)) + 8)};
-    return store_quantity_text<Q, F, Exact, KF>(number, exact_of<KF>(factor), exact_of<KF>(shift));
+    if constexpr (factor == grid_number{1} && shift == grid_number{0})
+      return store_plain_number<Q, F, Exact>(number);
+    else
+    {
+      constexpr std::size_t KF{limbs_for_bits(2 * std::max(ratio_bits(factor), ratio_bits(shift)) + 8)};
+      return store_quantity_text<Q, F, Exact, KF>(number, exact_of<KF>(factor), exact_of<KF>(shift));
+    }
   }
 } // namespace q::detail
 

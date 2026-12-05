@@ -183,6 +183,8 @@ namespace q::detail
       const std::string_view before{w.substr(0, w.size() - sym.size())};
       if (p == 0)
         return before.empty();
+      if (before.empty() || before.size() > 2) // a prefix's symbol: one or two bytes (da, µ)
+        return false;
       for (const text_prefix& x : text_prefixes)
         if (x.Pow == p && before == x.Sym)
           return true;
