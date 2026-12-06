@@ -129,6 +129,18 @@ namespace q::detail
   template <num_like Rep, policy_flag F, grid_number C, grid_number Shift = grid_number{0}>
   using level_lg_t =
     id<key{grid{{lower_of<Rep> * C + Shift, upper_of<Rep> * C + Shift}, notch_of<Rep> * C}, policy_of<Rep> | F}>;
+  // A level type's quantity: the type itself, or a point's quantity type.
+  template <class T>
+  struct level_quantity
+  {
+    using type = T;
+  };
+  template <class T>
+    requires is_quantity_point_v<T>
+  struct level_quantity<T>
+  {
+    using type = typename T::quantity_type;
+  };
   // f of a math result, or of its value when it is an expected (passed on).
   template <class R, class F>
   constexpr auto level_then(R&& r, F f)
@@ -139,6 +151,44 @@ namespace q::detail
       return f(std::forward<R>(r));
   }
 } // namespace q::detail
+
+namespace q::math::detail::engine
+{
+  // lg(10^x + 10^y) = max(x, y) + lg(1 + 10^−d), d = |x − y|: the level of two incoherent sources over 10 dB
+  // (units::power_sum). Never rational for rational x and y: 10^D + 1 = 10^W would make 10^(1/q) a root of
+  // t^n − t^m − 1, which its minimal polynomial t^q − 10 does not divide; so no exact results.
+  // Near max(x, y) for a large d, lg(1 + 10^−d) ≈ 10^−d / ln 10 takes 3.32·d bits to tell from it.
+  template <std::size_t E, int Mag>
+  struct lg_sum_core
+  {
+    wide_rational<E> X, Y;
+    static constexpr int deep_extra = std::max(deep_scaled(Mag + 1, 3322), 2 * fraction_bits<E>);
+    template <int W>
+    constexpr auto run() const
+    {
+      constexpr int S{W + 16};
+      using I = fixed_t<S + Mag + 16>;
+      constexpr std::size_t K{limbs_of<I>};
+      using F = wide_rational<2 * E + 1>;
+      const F  x{X}, y{Y};
+      const bool x_larger{!(x < y)};
+      const F  m{x_larger ? x : y};
+      const F  d{x_larger ? x + F{-y.Num, y.Den} : y + F{-x.Num, x.Den}};
+      // −d·ln 10 at scale S, within ⌊d⌋ + 3 units (to_q's ½, ln 10's unit times d, the product's 1).
+      const I             t {-mul_q(to_q<S, K>(d), static_cast<I>(ln10_q<S>), S)};
+      const std::uint64_t dt{static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                               rounded_div<round_mode::floor>(d.Num, d.Den)))
+                             + 3};
+      // 10^−d in (0, 1] at scale S; 1 + it; ln of that as an exact fraction, plus its error (d ln u = du / u, u ≥ 1).
+      const fixed_approx<K> e {rescale(exp_fixed<S>(t, dt, 1), S)};
+      const I               one{I{1} << S};
+      const fixed_approx<K> l {log_exact<S, K, S + 2>(wide_rational<K>{one + e.Value, one})};
+      // × log10 e (< 1, within a unit, and l < ln 2), the larger exactly at scale S (½).
+      const I lg{mul_q(l.Value, static_cast<I>(log10e_q<S>), S)};
+      return approx<K>{to_q<S, K>(m) + lg, S, l.Error + e.Error + 3};
+    }
+  };
+} // namespace q::math::detail::engine
 
 namespace q::units
 {
@@ -170,6 +220,50 @@ namespace q::units
       const auto x{level / (std::cw<s> * q::detail::reference_type<L::reference>{})}; // L / k: exact
       return q::detail::level_then(math::pow_base<10, R>(x), [](const R& r) { return Out{r}; });
     }
+  }
+
+  // power_sum<Out>(a, b): the level of two incoherent sources, whose powers add,
+  // 10·lg(10^(a / 10 dB) + 10^(b / 10 dB)), rounded once onto Out. a and b are power or field levels, or reference
+  // levels of Out's reference (taken from Out's origin). The sum lies at most 10·lg 2 ≈ 3.01 dB above the larger one:
+  // Out where its grid holds that range, else a std::expected<Out, error>; power_sum<Out, F> adds the flags F (clamp:
+  // always Out).
+  template <q::detail::convertible_level Out, policy_flag F = q::detail::none, class A, class B>
+  [[nodiscard]] constexpr auto power_sum(const A& a, const B& b)
+  {
+    constexpr bool point{q::detail::is_quantity_point_v<Out>};
+    using Q = typename q::detail::level_quantity<Out>::type;
+    // The levels over 10 dB, in lg (from Out's origin for reference levels): exact.
+    constexpr grid_number m{magnitude_of(Q::reference.unit()).Ratio};
+    static_assert(q::detail::grid_denominator(grid_number{10} / m) == 1,
+                  "levels: the level's unit is no whole lg step");
+    constexpr int s{static_cast<int>(static_cast<std::int64_t>(q::detail::grid_numerator(grid_number{10} / m)))};
+    const auto over = [](const auto& l)
+    {
+      if constexpr (point)
+        return (l.point_for(origin_t<Out::origin>{}).quantity_from_origin()
+                / (std::cw<s> * q::detail::reference_type<Q::reference>{}))
+          .numerical_value_in(one);
+      else
+        return (l / (std::cw<s> * q::detail::reference_type<Q::reference>{})).numerical_value_in(one);
+    };
+    const auto x{over(a)};
+    const auto y{over(b)};
+    using X = std::remove_cvref_t<decltype(x)>;
+    using Y = std::remove_cvref_t<decltype(y)>;
+    using R = q::detail::level_lg_t<typename Q::rep, F, m / grid_number{10}>;
+    namespace engine = math::detail::engine;
+    constexpr std::size_t E{std::max(engine::input_limbs<X>, engine::input_limbs<Y>)};
+    using G = q::detail::wide_rational<E>;
+    const engine::lg_sum_core<E, std::max(engine::in_mag<X>, engine::in_mag<Y>) + 1> core{
+      G{engine::exact_input(x)}, G{engine::exact_input(y)}};
+    const auto out = [](const R& r) { return Out{r * std::cw<s>, q::detail::reference_type<Q::reference>{}}; };
+    // Proven: R holds [max of the lower ends, max of the upper ends + lg 2] (lg 2 < 0.30103).
+    constexpr grid_number lo{lower_of<X> < lower_of<Y> ? lower_of<Y> : lower_of<X>};
+    constexpr grid_number hi{(upper_of<X> < upper_of<Y> ? upper_of<Y> : upper_of<X>) + 30103_g / 100000_g};
+    if constexpr (has_flag(policy_of<R>, clamp) || (lower_of<R> <= lo && hi <= upper_of<R>))
+      return out(engine::evaluate<R, engine::start_bits<R>>(core));
+    else
+      return engine::evaluate_checked<R, engine::start_bits<R>>(core).transform(out);
   }
 
   // to_level<Out>(x): the level k·lg x of a ratio x (a num), rounded once onto Out (a power or field level).

@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <string>
 
 namespace q::units::units_levels_tests {
@@ -107,5 +108,42 @@ TEST(UnitsLevelsTest, reference_levels_convert_to_their_quantities) {
     EXPECT_EQ(show(to_level<dbm>(milliwatts{100, si::milli(si::watt)})), "20.0 dBm");
     EXPECT_EQ(show(to_linear<volts>(dbuv{60, dBuV})), "0.001000 V");
     EXPECT_EQ(show(to_level<dbspl>(pascals{1, si::pascal})), "94.0 dBSPL");
+}
+// power_sum rounds once: each sum is the grid point nearest the exact 10·lg(10^(a/10) + 10^(b/10)) (a long double
+// reference, where it lies clearly off a midpoint), symmetric, within [max, max + 10·lg 2], and monotonic.
+TEST(UnitsLevelsTest, power_sum_rounds_once) {
+    using in  = id<"[-20..20] 1/2 [dB]{power_level} round_half_away">;
+    using sum = id<"[-20..24] 1/1000 [dB]{power_level} round_half_away">;
+    const auto L{isq::power_level[decibel]};
+    int        checked{0};
+    for (cursor<in, "1/2"_q> a; a != end(a); ++a)
+        for (cursor<in, "1/2"_q> b; b != end(b); ++b) {
+            const sum         s{power_sum<sum>(*a, *b)};
+            const long double x{(*a).numerical_value_in(decibel).to<long double>()};
+            const long double y{(*b).numerical_value_in(decibel).to<long double>()};
+            const long double exact{10 * std::log10(std::pow(10.0L, x / 10) + std::pow(10.0L, y / 10))};
+            const long double scaled{exact * 1000};
+            if (std::fabs(scaled - std::floor(scaled) - 0.5L) > 1e-9L) {
+                EXPECT_EQ(std::llround(s.numerical_value_in(decibel).to<long double>() * 1000), std::llround(scaled))
+                    << show(*a) << " ⊕ " << show(*b);
+                ++checked;
+            }
+            EXPECT_EQ(s, (power_sum<sum>(*b, *a)));
+            EXPECT_TRUE(s >= (*a < *b ? *b : *a)) << show(*a) << " ⊕ " << show(*b);
+            EXPECT_TRUE(s <= (*a < *b ? *b : *a) + "3.0103"_q * L) << show(*a) << " ⊕ " << show(*b);
+        }
+    EXPECT_GT(checked, 6000);
+    EXPECT_EQ(show(power_sum<sum>(in{0, L}, in{0, L})), "3.010 dB");
+    EXPECT_EQ(show(power_sum<sum>(in{-20, L}, in{20, L})), "20.000 dB");
+    EXPECT_TRUE(power_sum<sum>(in{1, L}, in{0, L}) < power_sum<sum>(in{"1.5"_q, L}, in{0, L}));
+}
+
+TEST(UnitsLevelsTest, power_sum_of_reference_levels_and_its_range) {
+    using dbm_sum = id<"[-30..34] 1/100 [dBm] @one_milliwatt round_half_away">;
+    using dbm_low = id<"[-30..30] 1/100 [dBm] @one_milliwatt round_half_away">; // no room for the + 3 dB
+    EXPECT_EQ(show(power_sum<dbm_sum>(dbm{10, dBm}, dbm{10, dBm})), "13.01 dBm");
+    EXPECT_EQ(show(power_sum<dbm_sum>(dbm{0, dBm}, dbw{-30, dBW})), "3.01 dBm"); // 1 mW + 1 mW
+    EXPECT_EQ(show(power_sum<dbm_low>(dbm{29, dBm}, dbm{29, dBm})), "error 3");  // 32 dBm: past the range
+    EXPECT_EQ(show(power_sum<dbm_low, clamp>(dbm{29, dBm}, dbm{29, dBm})), "30.00 dBm");
 }
 } // namespace q::units::units_levels_tests
