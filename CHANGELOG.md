@@ -111,6 +111,19 @@ github.com/PeterNeiss/libq.
   per element against 0.32 into an `error&`. In a loop that stays scalar, the
   `error&` is faster; a compound op records behind a branch, as an `error&`
   does.
+- Levels, `<q/units/levels.hpp>` (opt-in, ISO 80000-3): a power level and a
+  field level in dB and B, a logarithmic frequency range in oct, st and cent,
+  and reference levels as points (dBW, dBm; dBV, dBmV, dBµV; dBSPL).
+  `to_linear<Out>(L)` (10^(L / 10 dB) of a power level, 10^(L / 20 dB) of a
+  field level, a reference level's quantity), `to_level<Out>(x)` and
+  `power_sum<Out>(a, b)` (two incoherent sources) each round once onto Out.
+  A level is no plain number, and a power level does not convert into a field
+  level. Left out, as they do not convert exactly: the neper, the decade, dBu.
+  The examples that defined their own dB and octave use the catalog's.
+- A quantity's text no longer reads a unit whose kind is a sibling of the
+  target's: "-6 dBm" (a power level) is `incompatible_unit` for a field level,
+  as storing one is. A unit of a parent or child kind still reads (a metre
+  into a height).
 - A unit's text is read at compile time in a third of the operations (the
   syntax tells an ASCII character from a superscript at once), so code that
   names many unit types compiles faster.
