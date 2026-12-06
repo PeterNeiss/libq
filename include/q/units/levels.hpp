@@ -125,10 +125,10 @@ namespace q::detail
     static_assert(grid_denominator(s) == 1, "levels: the level's unit is no whole number of lg steps");
     return static_cast<int>(static_cast<std::int64_t>(grid_numerator(s)));
   }
-  // A level type's values as lg r: Rep's grid scaled by C and shifted by Shift.
-  template <num_like Rep, grid_number C, grid_number Shift = grid_number{0}>
+  // A level type's values as lg r: Rep's grid scaled by C and shifted by Shift, under Rep's policy and the call's F.
+  template <num_like Rep, policy_flag F, grid_number C, grid_number Shift = grid_number{0}>
   using level_lg_t =
-    id<key{grid{{lower_of<Rep> * C + Shift, upper_of<Rep> * C + Shift}, notch_of<Rep> * C}, policy_of<Rep>}>;
+    id<key{grid{{lower_of<Rep> * C + Shift, upper_of<Rep> * C + Shift}, notch_of<Rep> * C}, policy_of<Rep> | F}>;
   // f of a math result, or of its value when it is an expected (passed on).
   template <class R, class F>
   constexpr auto level_then(R&& r, F f)
@@ -145,8 +145,9 @@ namespace q::units
   // to_linear<Out>(L): the ratio a level stands for, 10^(L / k) with k = 10 dB for a power level and 20 dB for a
   // field level, rounded once onto Out (a num). A reference level (dBm, dBV, dBSPL) gives its quantity, the reference
   // times that ratio, rounded once onto Out (a quantity of the reference's dimension).
-  // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::pow_base.
-  template <class Out, q::detail::convertible_level L>
+  // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::pow_base;
+  // to_linear<Out, F> adds the flags F (clamp: always Out).
+  template <class Out, policy_flag F = q::detail::none, q::detail::convertible_level L>
   [[nodiscard]] constexpr auto to_linear(const L& level)
   {
     if constexpr (q::detail::is_quantity_point_v<L>)
@@ -156,7 +157,7 @@ namespace q::units
       using Rep = typename Out::rep;
       constexpr int         s{q::detail::level_steps<Q::reference>()};
       constexpr grid_number c{magnitude_of(Out::reference.unit()).Ratio / Ref::coherent};
-      using R = q::detail::level_lg_t<Rep, c>;
+      using R = q::detail::level_lg_t<Rep, F, c>;
       // The level from the absolute origin (0 dBm is −30 dBW), over k: exact.
       const auto x{level.point_for(origin_t<q::detail::absolute_of(L::origin)>{}).quantity_from_origin()
                    / (std::cw<s> * q::detail::reference_type<Q::reference>{})};
@@ -165,14 +166,17 @@ namespace q::units
     else
     {
       constexpr int s{q::detail::level_steps<L::reference>()};
-      return math::pow_base<10, Out>(level / (std::cw<s> * q::detail::reference_type<L::reference>{}));
+      using R = q::detail::level_lg_t<Out, F, grid_number{1}>;
+      const auto x{level / (std::cw<s> * q::detail::reference_type<L::reference>{})}; // L / k: exact
+      return q::detail::level_then(math::pow_base<10, R>(x), [](const R& r) { return Out{r}; });
     }
   }
 
   // to_level<Out>(x): the level k·lg x of a ratio x (a num), rounded once onto Out (a power or field level).
   // Into a reference level, x is a quantity of the reference's dimension: k·lg(x / reference).
-  // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::log10.
-  template <q::detail::convertible_level Out, class X>
+  // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::log10;
+  // to_level<Out, F> adds the flags F (clamp: always Out).
+  template <q::detail::convertible_level Out, policy_flag F = q::detail::none, class X>
   [[nodiscard]] constexpr auto to_level(const X& x)
   {
     if constexpr (q::detail::is_quantity_point_v<Out>)
@@ -187,7 +191,7 @@ namespace q::units
       static_assert(q::detail::grid_denominator(shift) == 1,
                     "levels: the origin is no whole number of lg steps from its reference");
       constexpr int sh{static_cast<int>(static_cast<std::int64_t>(q::detail::grid_numerator(shift)))};
-      using R = q::detail::level_lg_t<Rep, grid_number{1} / grid_number{s}, shift>;
+      using R = q::detail::level_lg_t<Rep, F, grid_number{1} / grid_number{s}, shift>;
       return q::detail::level_then(math::log10<R>(x / Ref::quantity), [](const R& r) {
         return Out{(r - std::cw<sh>) * std::cw<s>, q::detail::reference_type<Q::reference>{}};
       });
@@ -195,7 +199,7 @@ namespace q::units
     else
     {
       constexpr int s{q::detail::level_steps<Out::reference>()};
-      using R = q::detail::level_lg_t<typename Out::rep, grid_number{1} / grid_number{s}>;
+      using R = q::detail::level_lg_t<typename Out::rep, F, grid_number{1} / grid_number{s}>;
       return q::detail::level_then(math::log10<R>(x), [](const R& r) {
         return Out{r * std::cw<s>, q::detail::reference_type<Out::reference>{}};
       });
