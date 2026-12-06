@@ -88,6 +88,29 @@ github.com/PeterNeiss/libq.
     (in unit one, or in a unit named in code that converts by a factor of 1)
     needs no lookup and is read by the num's parser. The error codes are the
     same as before.
+- Checked loops (measured: docs/performance.md, the paper's p02 and p03):
+  - `q::sum` vectorizes at `-O2` too: it adds runs of 64 elements, a loop of
+    known length (a checked sum of 1000 `u32`: 0.214 → 0.069 ns per element at
+    `-O2`, 0.054 → 0.026 at `-O3`);
+  - a sum of two integers within 31 bits adds in `int32` instead of `int64`, so
+    a checked store after it needs no widening: the paper's p02 checked loop
+    0.62 → 0.54 ns per element, 98.7 % of a hand-written checked struct (was
+    85 %); instruction counts elsewhere unchanged (irgate);
+  - a checked compound op (`acc.on_error(ec) += v`) records its failure into
+    the `error&` out of line, so GCC no longer turns the record into a `cmov`
+    chain at `-O3`: a checked running total 0.69 → 0.22 ns per element at
+    `-O3` (the bench's checked accumulate 15.6 → 24.6 % of native). It stays
+    scalar, whichever channel: whether a step fails depends on the steps
+    before it. `q::sum`, which checks the total, is the fast checked sum.
+- `q::error_set`: a channel that keeps each error code that occurred, not their
+  order (`x.on_error(set) = v`, `make_policy<F>(set)`, `contains`, `empty`).
+  A store onto an integer grid records into it without a branch (its value a
+  select, the failure one bit), so an element-wise checked loop vectorizes
+  where the compiler sees the arrays apart (`-O3`, or `-O2` without possible
+  aliasing): `c[i].on_error(set) = a[i] + b[i]` onto `[0, 200]` takes 0.20 ns
+  per element against 0.32 into an `error&`. In a loop that stays scalar, the
+  `error&` is faster; a compound op records behind a branch, as an `error&`
+  does.
 - A unit's text is read at compile time in a third of the operations (the
   syntax tells an ASCII character from a superscript at once), so code that
   names many unit types compiles faster.

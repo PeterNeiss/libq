@@ -6,10 +6,10 @@
 //   q::id<"[0..300] [km/h]">* speed;                     // a quantity: its unit's text is kept, read later
 //   template <q::unit_key U> void f(q::unit_t<U>);     // a unit tag
 //
-// It holds id, key, grid, grid_number, interval, the policy flags and q::error (id/key.hpp), and unit_key,
-// reference_key, unit_t, reference_t, kind_t and origin_t (units/detail/keys.hpp). A key is a template argument
-// of class type, so it is complete here; the types it names are not. A unit's own text (unit_t<"km/h">) is read
-// by the units headers.
+// It holds id, key, grid, grid_number, interval, the policy flags, q::error and q::error_set (id/key.hpp), and
+// unit_key, reference_key, unit_t, reference_t, kind_t and origin_t (units/detail/keys.hpp). A key is a template
+// argument of class type, so it is complete here; the types it names are not. A unit's own text (unit_t<"km/h">) is
+// read by the units headers.
 #ifndef LIBQ_FWD_HPP
 #define LIBQ_FWD_HPP
 

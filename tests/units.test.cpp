@@ -1377,6 +1377,12 @@ TEST(NumberInAnotherUnitTest, run_time_numbers_take_a_channel) {
     const minutes m{n * 59, si::second, make_policy<checked>(ec)};
     EXPECT_NE(ec, error{});
     EXPECT_EQ(to_string(m), "0 min");
+    error_set set; // a quantity's store into an error_set
+    minutes   k{3, si::minute};
+    k.on_error(set) = minutes{2000, si::minute, clamp};
+    EXPECT_TRUE(set.empty());
+    k.on_error(set) += minutes{999, si::minute, clamp};
+    EXPECT_TRUE(set.contains(error::overflow));
 }
 } // namespace number_in_another_unit_tests
 

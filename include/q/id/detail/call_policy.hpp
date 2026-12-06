@@ -12,8 +12,8 @@
 #include <type_traits>
 
 // The run-time policy of a call or store:
-// detail::call_policy<F, E>, compile-time flags F plus an optional E holding a q::error& (empty by EBO otherwise);
-// make_policy<F>(); and with_flags<O>(pol), a call's policy under the flags O, keeping its error&.
+// detail::call_policy<F, E>, compile-time flags F plus an optional E holding a q::error& or a q::error_set& (empty by
+// EBO otherwise); make_policy<F>(); and with_flags<O>(pol), a call's policy under the flags O, keeping its channel.
 // The proxies of b.with<F>(), b.on_error(ec) and on_*() are in id/detail/policy_ref.hpp.
 namespace q
 {
@@ -29,13 +29,43 @@ namespace q
       constexpr error_ref(error& ec) : Code{ec} {}
       error& Code;
     };
+    // An error_set: a store may record its failure without a branch and select its value (Select), or report it
+    // behind one (a compound op, whose value feeds the next one: a select there would chain them).
+    template <bool Select>
+    struct error_set_ref
+    {
+      constexpr error_set_ref(error_set& s) : Set{s} {}
+      error_set& Set;
+    };
+    // A compound op's failure, recorded out of line and cold (compound_store_policy): the branch to it stays a
+    // branch. Inline, the record becomes a cmov (GCC at -O3 for an error&, at -O2 too for an error_set), and a
+    // running total through one chains its values: 3 to 4 times slower. A plain store keeps an error& inline:
+    // out of line, the caller's local channel has its address taken, which cost an element-wise loop 10 %.
+    struct error_ref_out_of_line : error_ref
+    {
+      using error_ref::error_ref;
+    };
+    [[gnu::cold]] [[gnu::noinline]] constexpr void record_first_failure(error& ec, error code)
+    {
+      if (ec == error{})
+        ec = code;
+    }
+    [[gnu::cold]] [[gnu::noinline]] constexpr void insert_failure(error_set& s, error code) { s.insert(code); }
+
+    template <typename E>
+    inline constexpr bool is_error_set_ref = false;
+    template <bool Select>
+    inline constexpr bool is_error_set_ref<error_set_ref<Select>> = true;
     template <policy_flag F = none, typename E = empty_ref>
     struct call_policy : E
     {
       constexpr call_policy() = default;
       constexpr call_policy(error& ec)
-        requires std::same_as<E, error_ref>
+        requires std::same_as<E, error_ref> || std::same_as<E, error_ref_out_of_line>
         : E(ec) {}
+      constexpr call_policy(error_set& s)
+        requires is_error_set_ref<E>
+        : E(s) {}
 
       static constexpr policy_flag Flags = F;
 
@@ -75,6 +105,10 @@ namespace q
           if (E::Code == error{})
             E::Code = code;
         }
+        else if constexpr (std::is_same_v<E, error_ref_out_of_line>)
+          record_first_failure(E::Code, code);
+        else if constexpr (is_error_set_ref<E>)
+          insert_failure(E::Set, code);
         else
         {
           if consteval
@@ -83,6 +117,15 @@ namespace q
           }
           raise(code);
         }
+      }
+
+      // An error_set records a store's failure without a branch (error_set::record):
+      // the integer stores then select their value instead of branching.
+      static constexpr bool records_branch_free = std::is_same_v<E, error_set_ref<true>>;
+      constexpr void        record(bool failed, error code) const
+        requires records_branch_free
+      {
+        E::Set.record(failed, code);
       }
     };
 
@@ -109,7 +152,9 @@ namespace q
     // A policy that reports into an error& (on_error(ec), make_policy<F>(ec)):
     // the free functions then report a failure into it as well as returning the std::unexpected.
     template <typename Pol>
-    inline constexpr bool reports_into_error = std::is_base_of_v<error_ref, std::remove_cvref_t<Pol>>;
+    inline constexpr bool reports_into_error = std::is_base_of_v<error_ref, std::remove_cvref_t<Pol>>
+                                            || std::is_base_of_v<error_set_ref<true>, std::remove_cvref_t<Pol>>
+                                            || std::is_base_of_v<error_set_ref<false>, std::remove_cvref_t<Pol>>;
   } // namespace detail
 
   template <policy_flag F = detail::none>
@@ -122,6 +167,11 @@ namespace q
   [[nodiscard]] constexpr auto make_policy(error& ec)
   {
     return detail::call_policy<F, detail::error_ref>{ec};
+  }
+  template <policy_flag F = detail::none>
+  [[nodiscard]] constexpr auto make_policy(error_set& s)
+  {
+    return detail::call_policy<F, detail::error_set_ref<true>>{s};
   }
 
   namespace detail
@@ -140,10 +190,27 @@ namespace q
     template <policy_flag O, class Pol>
     constexpr auto with_flags(Pol&& pol)
     {
-      if constexpr (reports_into_error<Pol>)
+      if constexpr (std::is_base_of_v<error_set_ref<true>, std::remove_cvref_t<Pol>>)
+        return call_policy<O, error_set_ref<true>>{pol.Set};
+      else if constexpr (std::is_base_of_v<error_set_ref<false>, std::remove_cvref_t<Pol>>)
+        return call_policy<O, error_set_ref<false>>{pol.Set};
+      else if constexpr (reports_into_error<Pol>)
         return call_policy<O, error_ref>{pol.Code};
       else
         return call_policy<O, empty_ref>{};
+    }
+
+    // The policy a compound op stores its result under: its channel records a failure out of line, behind a branch
+    // (each value feeds the next, so a select or a cmov would chain them); a policy without a channel as it is.
+    template <class Pol>
+    constexpr auto compound_store_policy(const Pol& pol)
+    {
+      if constexpr (std::is_base_of_v<error_set_ref<true>, Pol>)
+        return call_policy<Pol::Flags, error_set_ref<false>>{pol.Set};
+      else if constexpr (std::is_base_of_v<error_ref, Pol>)
+        return call_policy<Pol::Flags, error_ref_out_of_line>{pol.Code};
+      else
+        return pol;
     }
   } // namespace detail
 } // namespace q

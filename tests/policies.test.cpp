@@ -1248,6 +1248,44 @@ TEST(PolicyTest, on_error_fires_for_an_out_of_range_double_assignment) {
 // id/detail/call_policy.hpp — action-decorated operator-=(num_like) on the path that does
 // not fail (existing tests only exercise the failing arm).
 //---------------------------------------------------------------------------
+// An error_set records each failure's code (not their order), and a failed store leaves the value, as an error&
+// does: a plain store onto an integer grid without a branch (its value a select), a compound op behind one.
+TEST(PolicyTest, error_set_records_each_failed_code) {
+    using b200   = id<"[0..200]">;
+    using wide   = id<"[0..400]">;
+    using coarse = id<"[0..10] 2">;
+    error_set set;
+    EXPECT_TRUE(set.empty());
+    EXPECT_FALSE(set);
+    b200 c{7};
+    c.on_error(set) = wide{120}; // in range
+    EXPECT_EQ(c, 120);
+    EXPECT_TRUE(set.empty());
+    c.on_error(set) = wide{250}; // past 200: left, recorded
+    EXPECT_EQ(c, 120);
+    EXPECT_TRUE(set.contains(error::overflow));
+    c.on_error(set) += b200{100}; // a compound op
+    EXPECT_EQ(c, 120);
+    coarse k{4};
+    k.on_error(set) = 3.0; // off the notch
+    EXPECT_EQ(k, 4);
+    EXPECT_TRUE(set.contains(error::rounding_error));
+    EXPECT_TRUE(set.contains(error::overflow));
+    EXPECT_FALSE(set.contains(error::division_by_zero));
+    error_set built;
+    const b200 x{250, make_policy<checked>(built)}; // a run-time value through make_policy
+    EXPECT_TRUE(built.contains(error::overflow));
+    static_assert([] {
+        error_set s;
+        b200      v{7};
+        v.on_error(s) = wide{250};
+        v.on_error(s) += b200{100};
+        return v == 107 && s.contains(error::overflow);
+    }());
+    (void)x;
+}
+
+//---------------------------------------------------------------------------
 // on_error compound subtract that does not fail
 TEST(PolicyTest, on_error_compound_subtract_that_does_not_fail) {
     using c100 = id<"[0..100]">;

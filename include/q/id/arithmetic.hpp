@@ -732,7 +732,13 @@ namespace q
                 using L = std::conditional_t<detail::raw_lo_exact<B>.negative(), std::int32_t, std::uint32_t>;
                 const std::int64_t block{std::min<std::int64_t>(end - it, lanes)};
                 L                  a{0};
-                for (std::int64_t j = 0; j < block; ++j)
+                // Runs of 64 first: a loop of known length, which -O2's vectorizer takes (it declines one that
+                // needs a remainder loop); then the rest.
+                std::int64_t j{0};
+                for (; j + 64 <= block; j += 64)
+                  for (std::int64_t k = 0; k < 64; ++k)
+                    a += static_cast<L>(it[j + k].raw());
+                for (; j < block; ++j)
                   a += static_cast<L>(it[j].raw());
                 acc = static_cast<std::int64_t>(a);
                 it += block;

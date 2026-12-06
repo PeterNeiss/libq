@@ -80,6 +80,9 @@ y.on_error(ec) = n;               // ec == error::overflow; y keeps 50
   it always succeeds (a NaN aside).
 - `x.on_error(ec) = v` reports into an `error&`. The first error is kept, and a
   failed store leaves the old value.
+- `x.on_error(errors) = v` adds the code to an `error_set`, which keeps each
+  code that occurred: the channel for a loop over elements, which then
+  vectorizes ([Hooks and errors](../advanced/hooks-and-errors.md#error-codes)).
 - `x.on_error(f) = v` calls `f(x, error, message)`, which may store an
   alternative value.
 
@@ -143,7 +146,8 @@ bounded u{n, unsafe};                           // the fit is your precondition
 ```
 
 A loop that accumulates names the channel once: `acc.on_error(ec) += x` with
-one `error` checked after the loop, or an accumulator type with `clamp`. A
+one `error` checked after the loop, or an accumulator type with `clamp`.
+`q::sum<T>(range)` checks only the total, and is the fast checked sum. A
 `double` from outside needs a report channel (`try_make`, `on_error(ec)`,
 `on_error`) or `unsafe`, since NaN fits no clamp.
 

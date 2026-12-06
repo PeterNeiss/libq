@@ -386,6 +386,48 @@ static void bench_accumulate() {
 }
 
 //---------------------------------------------------------------------------
+// an element-wise checked store over 1000 elements, c[i] = a[i] + b[i] onto
+// [0, 200]: into an error& (the first error kept, a branch per element) and
+// into an error_set (a select and an or, which vectorize).
+//---------------------------------------------------------------------------
+static void bench_checked_map() {
+    constexpr std::size_t     SZ = 1000;
+    using u200_checked           = id<"[0..200]">;
+    std::vector<std::uint8_t> na(SZ), nb(SZ), nc(SZ);
+    std::vector<u200_checked> a(SZ), b(SZ), c(SZ);
+    for (std::size_t i = 0; i < SZ; ++i) {
+        na[i] = static_cast<std::uint8_t>(i % 90);
+        nb[i] = static_cast<std::uint8_t>((i * 7) % 90);
+        a[i]  = input<u200_checked>(static_cast<int>(na[i]));
+        b[i]  = input<u200_checked>(static_cast<int>(nb[i]));
+    }
+
+    auto bench = group("checked map 1000 (u8 [0,200], c = a + b, per element)", 300);
+    bench.batch(SZ);
+    bench.run("native clamped", [&] {
+        // (Through pointers: a store to a uint8_t may alias the vectors' own pointers, which would keep it scalar.)
+        const std::uint8_t* pa{na.data()};
+        const std::uint8_t* pb{nb.data()};
+        std::uint8_t*       pc{nc.data()};
+        for (std::size_t i = 0; i < SZ; ++i)
+            pc[i] = static_cast<std::uint8_t>(std::min(pa[i] + pb[i], 200));
+        do_not_optimize(pc);
+    });
+    bench.run("num<checked> into an error&", [&] {
+        for (std::size_t i = 0; i < SZ; ++i)
+            c[i].on_error(g_checked_ec) = a[i] + b[i];
+        do_not_optimize(c.data());
+    });
+    bench.run("num<checked> into an error_set", [&] {
+        error_set errors;
+        for (std::size_t i = 0; i < SZ; ++i)
+            c[i].on_error(errors) = a[i] + b[i];
+        do_not_optimize(c.data());
+        do_not_optimize(errors);
+    });
+}
+
+//---------------------------------------------------------------------------
 // signed scalar / accumulate ([-100k, 100k]) — negative values throughout.
 //---------------------------------------------------------------------------
 static void bench_signed() {
@@ -1624,11 +1666,13 @@ int main(int argc, char** argv) {
                   "whole number of notches, else takes the exact branch; a checked type's\n"
                   "element-wise loops report each element's store into an error\n"
                   "(`x.on_error(ec) += v`) —\n"
-                  "prefer `q::sum`'s bulk check, which validates the total instead.\n\n";
+                  "prefer `q::sum`'s bulk check, which validates the total instead;\n"
+                  "an element-wise loop into an `error_set` vectorizes.\n\n";
 
     bench_scalar_u8();
     bench_compound();
     bench_accumulate();
+    bench_checked_map();
     bench_signed();
     bench_fixed_point();
     bench_store_convert();
