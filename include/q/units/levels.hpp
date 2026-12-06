@@ -109,14 +109,18 @@ namespace q::detail
         return 20;
     return 0;
   }
+  // A level to_linear and to_level take: a power or a field level ([dB]{power_level}, [dB]{field_level}; a plain
+  // level has no k), or a reference level whose absolute origin has a level_reference.
+  template <class L>
+  concept convertible_level =
+    (is_quantity_v<L> && level_factor<L::reference>() != 0)
+    || (is_quantity_point_v<L> && level_factor<L::quantity_type::reference>() != 0
+        && requires { units::level_reference<absolute_of(L::origin)>::quantity; });
   // How many steps of lg one unit of the level is: k / m, the unit being m dB (1 for dB, 10 for B), a whole number.
   template <reference R>
   consteval int level_steps()
   {
-    constexpr int k{level_factor<R>()};
-    if constexpr (k == 0)
-      constexpr_error<"levels: a power level or a field level converts to linear, not a plain level "
-                      "([dB]{power_level}, [dB]{field_level})">();
+    constexpr int         k{level_factor<R>()};
     constexpr grid_number s{grid_number{k} / magnitude_of(R.unit()).Ratio};
     static_assert(grid_denominator(s) == 1, "levels: the level's unit is no whole number of lg steps");
     return static_cast<int>(static_cast<std::int64_t>(grid_numerator(s)));
@@ -142,8 +146,7 @@ namespace q::units
   // field level, rounded once onto Out (a num). A reference level (dBm, dBV, dBSPL) gives its quantity, the reference
   // times that ratio, rounded once onto Out (a quantity of the reference's dimension).
   // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::pow_base.
-  template <class Out, class L>
-    requires q::detail::is_quantity_v<L> || q::detail::is_quantity_point_v<L>
+  template <class Out, q::detail::convertible_level L>
   [[nodiscard]] constexpr auto to_linear(const L& level)
   {
     if constexpr (q::detail::is_quantity_point_v<L>)
@@ -169,8 +172,7 @@ namespace q::units
   // to_level<Out>(x): the level k·lg x of a ratio x (a num), rounded once onto Out (a power or field level).
   // Into a reference level, x is a quantity of the reference's dimension: k·lg(x / reference).
   // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::log10.
-  template <class Out, class X>
-    requires q::detail::is_quantity_v<Out> || q::detail::is_quantity_point_v<Out>
+  template <q::detail::convertible_level Out, class X>
   [[nodiscard]] constexpr auto to_level(const X& x)
   {
     if constexpr (q::detail::is_quantity_point_v<Out>)
