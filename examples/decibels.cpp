@@ -64,10 +64,15 @@ int main()
   const dbm p{20, dBm};
   println("\n{} = {} = {}", p, dbw{p.point_for(one_watt)}, to_linear<milliwatts>(p));
 
+  // Two incoherent sources add their powers: 20 dBm and 17 dBm make 21.8 dBm, rounded once.
+  using dbm_sum = id<"[-30..34] 1/10 [dBm] @one_milliwatt round_half_away">;
+  const dbm_sum both{power_sum<dbm_sum>(p, dbm{17, dBm})};
+  println("{} ⊕ {} = {}", p, dbm{17, dBm}, both);
+
   // Levels add; −6 dB is close to half the amplitude.
   if (decibels{-6, dB} + 3_q * dB != decibels{-3, dB}
       || db_to_linear(decibels{-6, dB}) != "50119/100000"_q
-      || to_linear<milliwatts>(p) != 100_q * si::milli(si::watt))
+      || to_linear<milliwatts>(p) != 100_q * si::milli(si::watt) || both != dbm_sum{"21.8"_q, dBm})
     return 1;
   return 0;
 }

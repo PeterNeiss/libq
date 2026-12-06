@@ -152,6 +152,10 @@ dbw{p.point_for(one_watt)};             // −10.0 dBW
 (p - dbm{14, dBm}).in(decibel);         // 6.0 dB, a difference of levels
 ```
 
+Two incoherent sources add their powers, not their levels:
+`power_sum<Out>(a, b)` is 10·lg(10^(a / 10 dB) + 10^(b / 10 dB)), rounded once
+(20 dBm and 17 dBm make 21.8 dBm); `+` adds levels, as gains in a chain do.
+
 A logarithmic frequency range is in octaves, semitones (1/12 oct) and cents
 (1/1200 oct). The neper, the decade and dBu are left out: their ratios to
 these units are irrational, and libq converts exactly. A reference of your
