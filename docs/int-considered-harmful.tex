@@ -1334,39 +1334,39 @@ within 10\%, the rest within 1.5$\times$, and instruction counts within
 \end{sloppypar}
 
 \begin{benchtablec}{construct (u8 [0,200])}
-  100.0\% & 0.29 & 7.00 & no & \texttt{native uint8} \\
-  71.2\% & 0.41 & 13.00 & yes & \texttt{native clamped} \\
-  88.4\% & 0.33 & 9.00 & yes & \texttt{native checked (exceptions)} \\
-  99.4\% & 0.30 & 7.00 & no & \texttt{num<unsafe>} \\
+  100.0\% & 0.30 & 7.00 & no & \texttt{native uint8} \\
+  72.0\% & 0.41 & 13.00 & yes & \texttt{native clamped} \\
+  90.3\% & 0.33 & 9.00 & yes & \texttt{native checked (exceptions)} \\
+  100.1\% & 0.29 & 7.00 & no & \texttt{num<unsafe>} \\
 \end{benchtablec}
 
 \begin{benchtablec}{add (u8 [0,200])}
   100.0\% & 0.41 & 11.00 & no & \texttt{native uint8} \\
-  37.1\% & 1.10 & 15.00 & yes & \texttt{native clamped} \\
-  72.3\% & 0.57 & 17.00 & yes & \texttt{native checked (exceptions)} \\
-  98.9\% & 0.41 & 10.00 & no & \texttt{num<unsafe>} \\
+  65.3\% & 0.63 & 15.00 & yes & \texttt{native clamped} \\
+  72.8\% & 0.56 & 17.00 & yes & \texttt{native checked (exceptions)} \\
+  99.9\% & 0.41 & 10.00 & no & \texttt{num<unsafe>} \\
 \end{benchtablec}
 
 \begin{benchtable}{accumulate 1000 (u32 [0,200000], per element)}
   100.0\% & 0.05 & 1.03 & \texttt{native loop} \\
-  99.3\% & 0.05 & 1.03 & \texttt{num<unsafe> loop} \\
-  20.3\% & 0.26 & 9.01 & \texttt{num<checked> loop} \\
-  220.9\% & 0.02 & 0.53 & \texttt{q::sum<checked> (bulk check)} \\
-  99.3\% & 0.05 & 1.03 & \texttt{std::accumulate native} \\
-  100.4\% & 0.05 & 1.03 & \texttt{std::accumulate num} \\
+  101.3\% & 0.05 & 1.03 & \texttt{num<unsafe> loop} \\
+  24.6\% & 0.21 & 8.01 & \texttt{num<checked> loop} \\
+  223.5\% & 0.02 & 0.53 & \texttt{q::sum<checked> (bulk check)} \\
+  100.0\% & 0.05 & 1.03 & \texttt{std::accumulate native} \\
+  101.4\% & 0.05 & 1.03 & \texttt{std::accumulate num} \\
 \end{benchtable}
 
 \noindent
 A checked running total (\code{acc.on\_error(ec) += v}) cannot vectorise:
 whether a step fails depends on the steps before it.
-\code{q::sum} checks the total instead and is 10.9$\times$ faster.
+\code{q::sum} checks the total instead and is 9.1$\times$ faster.
 Without the check, both loops vectorise like native code.
 
 \begin{benchtable}{comparison ==}
   100.0\% & 0.53 & 12.00 & \texttt{native int16} \\
-  100.8\% & 0.53 & 12.00 & \texttt{num same grid} \\
-  129.5\% & 0.41 & 9.00 & \texttt{num == int scalar (value raw)} \\
-  129.9\% & 0.41 & 9.00 & \texttt{num Q8.8 == int scalar (index raw)} \\
+  97.7\% & 0.54 & 12.00 & \texttt{num same grid} \\
+  130.0\% & 0.41 & 9.00 & \texttt{num == int scalar (value raw)} \\
+  130.0\% & 0.41 & 9.00 & \texttt{num Q8.8 == int scalar (index raw)} \\
 \end{benchtable}
 
 \noindent
@@ -1374,9 +1374,9 @@ The grid lets a comparison against a scalar run on raw storage, which takes
 fewer instructions than native.
 
 \begin{benchtable}{rational add (continuous grid)}
-  100.0\% & 4.71 & 99.20 & \texttt{native fraction} \\
-  818.1\% & 0.58 & 12.00 & \texttt{std double (reference)} \\
-  193.5\% & 2.44 & 56.62 & \texttt{num (continuous)} \\
+  100.0\% & 4.69 & 99.20 & \texttt{native fraction} \\
+  815.1\% & 0.58 & 12.00 & \texttt{std double (reference)} \\
+  193.0\% & 2.43 & 56.62 & \texttt{num (continuous)} \\
 \end{benchtable}
 
 \noindent

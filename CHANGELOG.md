@@ -96,9 +96,12 @@ github.com/PeterNeiss/libq.
     a checked store after it needs no widening: the paper's p02 checked loop
     0.62 → 0.54 ns per element, 98.7 % of a hand-written checked struct (was
     85 %); instruction counts elsewhere unchanged (irgate);
-  - a checked running total (`acc.on_error(ec) += v`) stays scalar, whichever
-    channel: whether a step fails depends on the steps before it. `q::sum`,
-    which checks the total, is the fast checked sum.
+  - a checked compound op (`acc.on_error(ec) += v`) records its failure into
+    the `error&` out of line, so GCC no longer turns the record into a `cmov`
+    chain at `-O3`: a checked running total 0.69 → 0.22 ns per element at
+    `-O3` (the bench's checked accumulate 15.6 → 24.6 % of native). It stays
+    scalar, whichever channel: whether a step fails depends on the steps
+    before it. `q::sum`, which checks the total, is the fast checked sum.
 - `q::error_set`: a channel that keeps each error code that occurred, not their
   order (`x.on_error(set) = v`, `make_policy<F>(set)`, `contains`, `empty`).
   A store onto an integer grid records into it without a branch (its value a
