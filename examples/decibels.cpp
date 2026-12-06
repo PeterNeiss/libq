@@ -20,8 +20,9 @@ namespace q::units
   inline constexpr auto dB         = unit<"dB", one, {.kind = level_kind}>;
 } // namespace q::units
 
-using decibels    = id<"[-24..12] 1/2 [dB] round_half_away">;                   // a fader: 0.5 dB steps
-using linear_gain = id<"[0x1p-8..4] 1/65536 round_half_away">;                  // 10^(dB/20) ≈ [0.063, 3.98]
+using decibels    = id<"[-60..60] 1/2 [dB] round_half_away">;                   // a fader: 0.5 dB steps
+//using linear_gain = id<"[0x1p-16..0x1p16] 1/65536 round_half_away">;                  // 10^(dB/20) ≈ [0.063, 3.98]
+using linear_gain = id<"(0..0x1p16] 1/100000 round_half_away">;                  // 10^(dB/20) ≈ [0.063, 3.98]
 
 // dB → linear: 10^(L / 20 dB).
 // The ratio is exact; pow_base rounds once (as in audio_mixer.cpp).
@@ -44,7 +45,7 @@ int main()
   println("dB → linear → dB round-trip:");
   println("    dB       linear         round-trip dB");
 
-  for (cursor<decibels, 3> n; n != end(n); ++n) // 3 dB steps over the whole range
+  for (cursor<decibels, 1_q> n; n != end(n); ++n) // 3 dB steps over the whole range
   {
     const decibels    db          {*n};
     const linear_gain lin         {db_to_linear(db)};
