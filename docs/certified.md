@@ -99,13 +99,15 @@ more inputs than exhaustion can compute.
 
 | function | input | output | inputs | guesses | fp ≠ integer | SHA-256 of the results | verdict |
 |:--|:--|:--|--:|--:|--:|:--|:--|
-| `log10` | `{[1/256, 4], 1/65536} round_half_away` | `{[-97/40, 5/8], 1/40} round_half_away` | 261889 | 0 | 0 | `cab0a8a7196c52b2fe919a6a61710bf86fa341bcaadb9403953dde31d9168621` | certified |
-| `pow_base<10>` | `{[-6/5, 3/5], 1/40} round_half_away` | `{[1/256, 4], 1/65536} round_half_away` | 73 | 0 | 0 | `95e86dcdd0125a5279739d77f143b4940caaedd20ab3cc7f1c2dae5572d6f96d` | certified |
+| `log10` | `{[1/100000, 65536], 1/100000} round_half_away` | `{[-3, 3], 1/40} round_half_away, clamp` | 6553600000 | – | – | – | skipped: 6.6 G inputs, over --max-slots (~27 min 11 s) |
+| `pow_base<10>` | `{[-3, 3], 1/40} round_half_away` | `{[1/100000, 65536], 1/100000} round_half_away` | 241 | 0 | 0 | `328f0a19804ee39f52b5c32b21c66016432ab7569a43cb565829d4588f4ea795` | certified |
+| `pow_base<10>` | `{[-6, 0], 1/100} round_half_away` | `{[1/1000000, 1], 1/1000000} round_half_away` | 601 | 0 | 0 | `5ad4c2557b772f03b171234172caf070fcf026fb7f4c18b7998b6e3040087830` | certified |
 
 ### audio_mixer.cpp
 
 | function | input | output | inputs | guesses | fp ≠ integer | SHA-256 of the results | verdict |
 |:--|:--|:--|--:|--:|--:|:--|:--|
+| `log10` | `{[1/1024, 1], 1/1024} round_half_away` | `{[-7/2, 0], 1/200} round_half_away` | 1024 | 0 | 0 | `54ba337b03c30915440e65dda3641c95b6465ef349aa7c49336bb3860af01795` | certified |
 | `pow_base<10>` | `{[-6/5, 3/5], 1/40} round_half_away` | `{[0, 4], 1/65536} round_half_away` | 73 | 0 | 0 | `95e86dcdd0125a5279739d77f143b4940caaedd20ab3cc7f1c2dae5572d6f96d` | certified |
 
 ### moon_rocket.cpp

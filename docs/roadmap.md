@@ -26,7 +26,7 @@ change, not an example workaround:
 - **A double tier for `tan` of a π-scaled angle**: it runs on the exact engine
   (sin, cos and the arcs into degrees have one).
 - The [differences from mp-units](advanced/units-model.md#differences-from-mp-units): no
-  representation other than a num, no logarithmic units. Vectors are
+  representation other than a num. Vectors are
   [multivectors](advanced/geometric-algebra.md), not vector characters.
 
 ### Geometric algebra

@@ -87,8 +87,9 @@ one: (21 kg) / (6 kg) is 3.5, (3 km) / (2 m) is 1500, and 8 % is 2/25;
 `q.to<T>()` reads it as a built-in, as on a num. An angle
 stays a quantity: radians and steradians are distinct kinds, and so is
 a π-scaled ratio; read their number with `numerical_value_in(u)`. A dimensionless
-kind of your own works the same way: a level in dB is no plain number, but
-L / (20 dB) is one.
+kind of your own works the same way, as the catalog's levels do
+(`<q/units/levels.hpp>`): a level in dB is no plain number, but L / (20 dB) is
+one.
 
 ## Sums run in the common unit
 
@@ -212,8 +213,8 @@ namespace q::units
   inline constexpr auto rankine = unit<"°R", "5/9"_q * si::kelvin, {.ascii = "deg_R", .origin = si::absolute_zero}>;
   inline constexpr auto rpm     = unit<"rpm", one / si::minute, {.kind = isq::frequency}>;
   inline constexpr auto turn    = unit<"tr", 2_q * pi * si::radian, {.space_before = false}>;
-  inline constexpr auto level   = kind<"level", isq::dimensionless, {.distinct = true}>;   // dB: no plain number
-  inline constexpr auto decibel = unit<"dB", one, {.kind = level}>;
+  inline constexpr auto stock   = kind<"stock", isq::dimensionless, {.distinct = true}>;   // no plain number
+  inline constexpr auto item    = unit<"item", one, {.kind = stock}>;
 }
 ```
 
@@ -399,9 +400,9 @@ num's arithmetic on those grids; units add about 22 ms per expression.
   no vector or tensor characters. Vectors are multivectors over basis vectors
   of your own instead ([geometric algebra](geometric-algebra.md)): 2 m·e₁ +
   1 m·e₂ is a sum of two quantities, each with its own grid.
-- No logarithmic units. A level such as dB is a dimensionless kind of your
-  own, which adds and subtracts; its conversion to a ratio is an explicit
-  `math::pow_base<10>`.
+- Levels (`<q/units/levels.hpp>`) are dimensionless kinds in dB, B and
+  octaves, whose conversions to and from a ratio (`to_linear`, `to_level`)
+  round once. Only units with exact ratios are there: no neper, no decade.
 - Conversions and mixed-unit sums are exact, and the result grids are
   inferred.
 - A unit's symbol is part of its identity: J and N·m are different units of

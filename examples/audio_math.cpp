@@ -8,17 +8,15 @@
 #include <q/id.hpp>
 #include <q/id/io.hpp>
 #include <q/units/io.hpp>
+#include <q/units/levels.hpp> // the octave: log₂ of a frequency ratio
 #include <q/units/math.hpp>
 
 using namespace q;
 
 namespace q::units
 {
-  inline constexpr auto level_kind = kind<"level", isq::dimensionless, {.distinct = true}>;
-  // an octave: log₂ of a frequency ratio
-  inline constexpr auto oct = unit<"oct", one, {.kind = level_kind}>;
   // full scale: a sample's peak
-  inline constexpr auto Pk  = base_unit<"Pk", "peak">;
+  inline constexpr auto Pk = base_unit<"Pk", "peak">;
 } // namespace q::units
 
 int main()
@@ -36,20 +34,20 @@ int main()
     std::cout << t << "\t" << math::exp<per<(1 << 14)>>(t / tau) << "\n";
   }
 
-  // 2. A sweep in half octaves from 20 Hz: an octave is a level, so the ratio 2^(e / 1 oct)
-  // rounds once onto 2^-14, and whole octaves double exactly.
+  // 2. A sweep in half octaves from 20 Hz: an octave is a logarithmic frequency range (no plain number),
+  // so the ratio 2^(e / 1 octave) rounds once onto 2^-14, and whole octaves double exactly.
   using octaves = id<"[0..4] 1/1024 [oct] round_half_away">;
   constexpr auto f0{20_q * si::hertz};
-  auto exp = [](octaves o) { return math::exp2<per<1 << 14>>(o / oct); };
+  auto exp = [](octaves o) { return math::exp2<per<1 << 14>>(o / octave); };
 
   std::cout << "\nsweep   frequency\n";
   for (cursor<octaves, per<2>> e; e != end(e); ++e)
     std::cout << *e << "\t" << f0 * exp(*e) << "\n";
 
-  if (f0 * exp(octaves{3, oct}) != 160_q * si::hertz)
+  if (f0 * exp(octaves{3, octave}) != 160_q * si::hertz)
     return 1;
 
-  if (exp(octaves{3, oct}) != 8 || exp(octaves{4, oct}) != 16)
+  if (exp(octaves{3, octave}) != 8 || exp(octaves{4, octave}) != 16)
     return 1;
 
   // 3. A tanh soft clip beside a hard clip, on samples in full scale (tanh takes the number x / 1 Pk),
@@ -71,14 +69,14 @@ int main()
       return 1;
   }
 
-  // 4. A frequency ratio in octaves, log2 of it times 1 oct, and a cube-root loudness curve of an intensity ratio:
+  // 4. A frequency ratio in octaves, log2 of it times 1 octave, and a cube-root loudness curve of an intensity ratio:
   // exact where the answer is.
   using frequency_ratio = id<"[0x1p-4..16] 1/1024 round_half_away">;
   using intensity_ratio = id<"[0..64] 1/256 round_half_away">;
-  std::cout << "\nratio 8 = "   << math::log2(frequency_ratio{8}) * oct
-            << ", ratio 0.5 = " << math::log2(frequency_ratio{0.5}) * oct
+  std::cout << "\nratio 8 = "   << math::log2(frequency_ratio{8}) * octave
+            << ", ratio 0.5 = " << math::log2(frequency_ratio{0.5}) * octave
             << ", cbrt(27) = "  << math::cbrt(intensity_ratio{27}) << "\n";
-  if (math::log2(frequency_ratio{8}) * oct != 3_q * oct || math::cbrt(intensity_ratio{27}) != 3)
+  if (math::log2(frequency_ratio{8}) * octave != 3_q * octave || math::cbrt(intensity_ratio{27}) != 3)
     return 1;
   return 0;
 }

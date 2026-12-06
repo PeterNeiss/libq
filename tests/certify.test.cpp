@@ -82,11 +82,16 @@ using cbrt_r   = id<"[0..4] 1/256 round_half_away">;
 // units.cpp
 using rad  = id<"[0..7] 1/1'000'000 round_half_away">; // angle
 using trig = id<"[-1..1] 1/1'000'000 round_half_away">;
-// decibels.cpp, audio_mixer.cpp
-using gain    = id<"[1/256..4] 1/65536 round_half_away">;            // decibels gain_t
-using gain0   = id<"[0..4] 1/65536 round_half_away">;                           // audio_mixer gain_t
-using db20    = id<"[-97/40..5/8] 1/40 round_half_away">; // log10<per<40>>'s
-using db_by20 = id<"[-6/5..3/5] 1/40 round_half_away">;   // db_t / 20 dB
+// decibels.cpp, audio_mixer.cpp (levels.hpp's to_linear and to_level: a level over k dB, in lg)
+using gain     = id<"(0..0x1p16] 1/100000 round_half_away">;            // decibels linear_gain
+using gain_lg  = id<"[-3..3] 1/40 round_half_away">;                     // decibels / 20 dB
+using gain_lgc = id<"[-3..3] 1/40 round_half_away|clamp">;               // to_level<decibels, clamp>'s
+using mw_ratio = id<"(0..1] 1/1'000'000 round_half_away">;               // milliwatts over 1 W
+using dbw_lg   = id<"[-6..0] 1/100 round_half_away">;                    // dbm from 1 W, over 10 dB
+using gain0    = id<"[0..4] 1/65536 round_half_away">;                   // audio_mixer linear_gain
+using db_by20  = id<"[-6/5..3/5] 1/40 round_half_away">;                 // audio_mixer decibels / 20 dB
+using peak     = id<"(0..1] 1/1024 round_half_away">;                    // audio_mixer amplitude over 1 FS
+using dbfs_lg  = id<"[-7/2..0] 1/200 round_half_away">;                  // to_level<dbfs>'s
 // moon_rocket.cpp: sqrt of the exhaust-velocity ratio, onto per<10^9>
 using v_ratio = id<"[977'000'000/1'993'002'209..979'500'000/1'993'002'209] 2500/1'993'002'209">;
 using fine9 =
@@ -179,9 +184,11 @@ void pairs(certify::runner& r) {
     CERTIFY(sin, trig, rad);
     CERTIFY(cos, trig, rad);
     r.section("### decibels.cpp");
-    CERTIFY(log10, db20, gain);
-    CERTIFY_POW10(gain, db_by20);
+    CERTIFY(log10, gain_lgc, gain);
+    CERTIFY_POW10(gain, gain_lg);
+    CERTIFY_POW10(mw_ratio, dbw_lg);
     r.section("### audio_mixer.cpp");
+    CERTIFY(log10, dbfs_lg, peak);
     CERTIFY_POW10(gain0, db_by20);
     r.section("### moon_rocket.cpp");
     CERTIFY(sqrt, fine9, v_ratio);
