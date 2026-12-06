@@ -37,8 +37,19 @@ namespace q
       constexpr error_set_ref(error_set& s) : Set{s} {}
       error_set& Set;
     };
-    // Out of line and cold: the branch to it stays a branch (an inline insert becomes a cmov, and a compound op
-    // through one chains its values: 4 times slower).
+    // A compound op's failure, recorded out of line and cold (compound_store_policy): the branch to it stays a
+    // branch. Inline, the record becomes a cmov (GCC at -O3 for an error&, at -O2 too for an error_set), and a
+    // running total through one chains its values: 3 to 4 times slower. A plain store keeps an error& inline:
+    // out of line, the caller's local channel has its address taken, which cost an element-wise loop 10 %.
+    struct error_ref_out_of_line : error_ref
+    {
+      using error_ref::error_ref;
+    };
+    [[gnu::cold]] [[gnu::noinline]] constexpr void record_first_failure(error& ec, error code)
+    {
+      if (ec == error{})
+        ec = code;
+    }
     [[gnu::cold]] [[gnu::noinline]] constexpr void insert_failure(error_set& s, error code) { s.insert(code); }
 
     template <typename E>
@@ -50,7 +61,7 @@ namespace q
     {
       constexpr call_policy() = default;
       constexpr call_policy(error& ec)
-        requires std::same_as<E, error_ref>
+        requires std::same_as<E, error_ref> || std::same_as<E, error_ref_out_of_line>
         : E(ec) {}
       constexpr call_policy(error_set& s)
         requires is_error_set_ref<E>
@@ -94,6 +105,8 @@ namespace q
           if (E::Code == error{})
             E::Code = code;
         }
+        else if constexpr (std::is_same_v<E, error_ref_out_of_line>)
+          record_first_failure(E::Code, code);
         else if constexpr (is_error_set_ref<E>)
           insert_failure(E::Set, code);
         else
@@ -187,13 +200,15 @@ namespace q
         return call_policy<O, empty_ref>{};
     }
 
-    // The policy a compound op stores its result under: an error_set channel reports behind a branch there
-    // (each value feeds the next, so a select would chain them); any other policy as it is.
+    // The policy a compound op stores its result under: its channel records a failure out of line, behind a branch
+    // (each value feeds the next, so a select or a cmov would chain them); a policy without a channel as it is.
     template <class Pol>
     constexpr auto compound_store_policy(const Pol& pol)
     {
       if constexpr (std::is_base_of_v<error_set_ref<true>, Pol>)
         return call_policy<Pol::Flags, error_set_ref<false>>{pol.Set};
+      else if constexpr (std::is_base_of_v<error_ref, Pol>)
+        return call_policy<Pol::Flags, error_ref_out_of_line>{pol.Code};
       else
         return pol;
     }
