@@ -201,8 +201,12 @@ namespace q::detail
     static consteval text_atom atom_of(const unit_def* u, std::int8_t p)
     {
       text_atom t{u, p, u->Mag.Ratio, u->Mag.Pi, false, false, grid_number{0}};
+      // A unit of its own kind reads into that kind's line only (its ancestors or descendants), as a store does:
+      // a dBm text (a power level) is no field level, although the two add.
       if (u->Dim == dimension_of(R.unit()))
-        t.KindOk = common_kind(reference_of(unit_value{*u}), R).Ok;
+        t.KindOk = common_kind(reference_of(unit_value{*u}), R).Ok
+                && (!has(u->Kind) || !has(R.kind()) || is_within_kind_ancestor(u->Kind, R.kind())
+                    || is_within_kind_ancestor(R.kind(), u->Kind));
       if constexpr (Point)
         if (target_mag.Pi == 0 && same(absolute_of(u->Origin), absolute_of(O)))
         {
