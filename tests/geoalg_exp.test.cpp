@@ -45,6 +45,8 @@ inline constexpr auto e3 = basis_vector<"e₃", geometric<+1>, {.ascii = "e3"}>;
 inline constexpr auto i = unit<"i", e1 * e2>;
 inline constexpr auto j = unit<"j", e3 * e1>;
 inline constexpr auto k = unit<"k", e2 * e3>;
+// i's blade, the other way round
+inline constexpr auto minus_i = unit<"negi", e2 * e1>;
 // A null vector, and spacetime: γ₀ (+1), γ₁ γ₂ (−1).
 inline constexpr auto eps = basis_vector<"ε", geometric<0>, {.ascii = "eps"}>;
 inline constexpr auto g0  = basis_vector<"γ₀", geometric<+1>, {.ascii = "g0"}>;
@@ -595,6 +597,93 @@ TEST(GeoalgSqrtTest, complex_quaternion_boost_and_exact_roots) {
                      !rounded_ok<O, round_half_away>(coef(std::get<1>(r->parts())), b / (p + q));
         }
     EXPECT_EQ(bad_h, 0);
+}
+
+// log and √ over a 1/16 grid, the fast path against IntegerOnly: the same values and the same errors.
+template <class Dom, class Cod, class Make>
+int closed_mismatches(int U, int V, int step, Make make) {
+#ifndef LIBQ_MATH_NO_FP
+    using tiers = detail::gaexp::closed_tiers<detail::gaexp::facts<Dom, Cod>>;
+    static_assert(tiers::fp_ok || tiers::dd_ok, "a fast tier applies");
+#endif
+    int bad = 0;
+    for (int u = -U; u <= U; u += step)
+        for (int v = -V; v <= V; v += step) {
+            const Dom x        = make(rational{u, 16}, rational{v, 16});
+            driver.IntegerOnly = false;
+            const auto l = math::log<Cod>(x);
+            const auto r = math::sqrt<Cod>(x);
+            driver.IntegerOnly = true;
+            bad += !(l == math::log<Cod>(x)) + !(r == math::sqrt<Cod>(x));
+            driver.IntegerOnly = false;
+        }
+    return bad;
+}
+
+TEST(GeoalgClosedTest, fast_path_equals_the_exact_engine) {
+    using I           = id<"[-4..4] 1/16 round_half_away">;
+    using O           = out_t<round_half_away>;
+    using D           = dec_t<round_floor>;
+    using F40         = fine_t<round_half_even>;
+    using N52         = p52_t<round_half_away>;
+    const auto before = driver.Guesses.load();
+    const auto st     = [](rational r) { return test::store<I>(r); };
+    // Complex numbers: the double tier (2^-20, 1/1000), then the dd tier after it (2^-40) and alone (2^-52).
+    using cdom       = multivector<I, id<quantity_key<i, I>>>;
+    const auto cplx  = [&](rational a, rational b) { return cdom{st(a) + st(b) * i}; };
+    EXPECT_EQ((closed_mismatches<cdom, multivector<O, id<quantity_key<i, O>>>>(64, 64, 2, cplx)), 0);
+    EXPECT_EQ((closed_mismatches<cdom, multivector<D, id<quantity_key<i, D>>>>(63, 63, 3, cplx)), 0);
+    EXPECT_EQ((closed_mismatches<cdom, multivector<F40, id<quantity_key<i, F40>>>>(64, 64, 4, cplx)), 0);
+    EXPECT_EQ((closed_mismatches<cdom, multivector<N52, id<quantity_key<i, N52>>>>(64, 64, 4, cplx)), 0);
+    // A part too narrow for some values (overflow), one that clamps, and a unit against its blade (−i).
+    using narrow = id<"[-1..1] 1/4096 round_ceil">;
+    using clamps = id<"[-1..1] 1/4096 round_half_away | clamp">;
+    using ncod   = multivector<narrow, id<quantity_key<i, narrow>>>;
+    EXPECT_EQ((closed_mismatches<cdom, ncod>(64, 64, 4, cplx)), 0);
+    EXPECT_EQ((closed_mismatches<cdom, multivector<clamps, id<quantity_key<i, clamps>>>>(64, 64, 4, cplx)), 0);
+    EXPECT_EQ((closed_mismatches<cdom, multivector<O, id<quantity_key<minus_i, O>>>>(64, 64, 4, cplx)), 0);
+    // Split-complex (z ≤ 0) and dual (z = 0) numbers, two vectors, and a mixed signature (z of both signs).
+    using hdom       = multivector<I, id<quantity_key<e1, I>>>;
+    using ndom       = multivector<I, id<quantity_key<eps, I>>>;
+    using vdom       = multivector<I, id<quantity_key<e1, I>>, id<quantity_key<e2, I>>>;
+    using mdom       = multivector<I, id<quantity_key<g0, I>>, id<quantity_key<g1, I>>>;
+    const auto split = [&](rational a, rational b) { return hdom{st(a) + st(b) * e1}; };
+    const auto dual  = [&](rational a, rational b) { return ndom{st(a) + st(b) * eps}; };
+    const auto plane = [&](rational a, rational b) { return vdom{I{3} + st(a) * e1 + st(b) * e2}; };
+    const auto mixed = [&](rational a, rational b) { return mdom{I{1} + st(a) * g0 + st(b) * g1}; };
+    const auto minus = [&](rational a, rational b) { return mdom{I{-1} + st(a) * g0 + st(b) * g1}; };
+    EXPECT_EQ((closed_mismatches<hdom, multivector<O, id<quantity_key<e1, O>>>>(63, 63, 3, split)), 0);
+    EXPECT_EQ((closed_mismatches<hdom, multivector<N52, id<quantity_key<e1, N52>>>>(60, 60, 5, split)), 0);
+    EXPECT_EQ((closed_mismatches<ndom, multivector<O, id<quantity_key<eps, O>>>>(64, 64, 4, dual)), 0);
+    using vcod = multivector<O, id<quantity_key<e1, O>>, id<quantity_key<e2, O>>>;
+    using mcod = multivector<O, id<quantity_key<g0, O>>, id<quantity_key<g1, O>>>;
+    using m52  = multivector<N52, id<quantity_key<g0, N52>>, id<quantity_key<g1, N52>>>;
+    EXPECT_EQ((closed_mismatches<vdom, vcod>(63, 63, 3, plane)), 0);
+    EXPECT_EQ((closed_mismatches<mdom, mcod>(63, 63, 3, mixed)), 0);
+    EXPECT_EQ((closed_mismatches<mdom, mcod>(63, 63, 3, minus)), 0);
+    EXPECT_EQ((closed_mismatches<mdom, m52>(60, 60, 5, mixed)), 0);
+    // Quaternions: a positive and a negative scalar part, and none.
+    using qdom     = multivector<I, id<quantity_key<i, I>>, id<quantity_key<j, I>>, id<quantity_key<k, I>>>;
+    using qcod     = multivector<O, id<quantity_key<i, O>>, id<quantity_key<j, O>>, id<quantity_key<k, O>>>;
+    using q52      = multivector<N52, id<quantity_key<i, N52>>, id<quantity_key<j, N52>>, id<quantity_key<k, N52>>>;
+    const auto pos = [&](rational a, rational b) { return qdom{I{2} + st(a) * i + st(b) * j + I{1} * k}; };
+    const auto neg = [&](rational a, rational b) { return qdom{I{-2} + st(a) * i + st(b) * j + I{0} * k}; };
+    const auto im  = [&](rational a, rational b) { return qdom{I{0} + st(a) * i + st(b) * j + I{-3} * k}; };
+    EXPECT_EQ((closed_mismatches<qdom, qcod>(64, 64, 4, pos)), 0);
+    EXPECT_EQ((closed_mismatches<qdom, qcod>(63, 63, 3, neg)), 0);
+    EXPECT_EQ((closed_mismatches<qdom, qcod>(64, 64, 4, im)), 0);
+    EXPECT_EQ((closed_mismatches<qdom, q52>(63, 63, 7, neg)), 0);
+    EXPECT_EQ(driver.Guesses.load(), before);
+}
+
+// Parts whose e^x overflows a double: the bounds of exp's result are not computed for log and √.
+TEST(GeoalgClosedTest, wide_parts) {
+    using I    = id<"[-1000..1000] 1/10 round_half_away">;
+    using hdom = multivector<I, id<quantity_key<e1, I>>>;
+    const auto r = math::sqrt<hdom>(hdom{I{900} + I{0} * e1});
+    ASSERT_TRUE(r.has_value());
+    EXPECT_TRUE(std::get<0>(r->parts()) == 30);
+    EXPECT_EQ(math::log<hdom>(hdom{I{1} + I{900} * e1}).error(), error::domain_error);
 }
 
 } // namespace q::units::geoalg_exp_tests
