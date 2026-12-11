@@ -23,8 +23,6 @@ C++20's transient [P0784]) has stalled.
 The gaps found while moving the examples to units. Each one is a library
 change, not an example workaround:
 
-- **A double tier for `tan` of a π-scaled angle**: it runs on the exact engine
-  (sin, cos and the arcs into degrees have one).
 - The [differences from mp-units](advanced/units-model.md#differences-from-mp-units): no
   representation other than a num. Vectors are
   [multivectors](advanced/geometric-algebra.md), not vector characters.
