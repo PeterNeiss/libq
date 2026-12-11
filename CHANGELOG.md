@@ -97,6 +97,11 @@ github.com/PeterNeiss/libq.
     by a shift, as on a coarser one, instead of by a division of wide
     fractions: `sin` onto 2^-64 360 → 160 ns, for every notch 2^-k and 10^-k to
     10^-27;
+  - the exact engine, which computes every result the faster tiers leave, is
+    faster: its series multiply without shifts and signs, a binary input is read
+    without a division, and `atan` divides once instead of twice. Onto 2^-64,
+    `sin` 160 → 89 ns, `exp` 166 → 98 ns, `atan` 190 → 118 ns; `log` and `tanh`
+    gain 22%, `asin` 14%, the roots nothing. The results are the same;
   - `tan` of an angle in a unit with a factor of π (°, a turn) has a double
     tier, as `sin` and `cos` have: the angle is reduced exactly in 64-bit
     integers, and the exact engine runs only where the double's interval
