@@ -15,9 +15,6 @@ auto p = a * b;   // id<"[0..65025]">: 20000
 auto q = a / b;   // std::expected (b's grid holds 0): exactly 1/2
 ```
 
-On integer grids `+ - *` compile to the native integer instructions, with no
-check at run time.
-
 ## Scalars need a grid
 
 A plain `int` or `double` says nothing about its range, so `a + 1` and
@@ -128,9 +125,6 @@ auto total   = sum<id<"[0..1'000'000]">>(v);     // 250020
 auto clipped = sum<id<"[0..100] clamp">>(v);     // 100: the total, clamped once
 ```
 
-A `total += x` loop checks at every step, which also stops the compiler from
-vectorizing it; `sum` runs at about half the speed of a native loop.
-
 Geometry needs no helpers: `ax * bx + ay * by` and `ax * by - ay * bx` widen
 the same way, so a dot or cross product cannot overflow. `lerp(a, b, t)`
 with `t` in [0, 1] lies between `a` and `b`, and its type says so.
@@ -179,4 +173,4 @@ To store the end of a chain, check it and store `*r`, or call
   policies are formed, the division paths, when a quotient is plain, and the
   bound of continuous grids.
 - [Arithmetic on quantities](../advanced/units-model.md#nums-algorithms-on-quantities).
-- [Performance](../performance.md): the measured cost of each operation.
+- [Writing fast code](fast-code.md): what each operation costs.

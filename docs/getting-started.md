@@ -199,4 +199,5 @@ are exact; step 4 is explicit because it gives that up.
 | loop over a grid, use the STL | [Ranges and the STL](guide/ranges.md) |
 | work with metres, ℃, currencies, your own units | [Units](guide/units.md) |
 | call sin, sqrt, exp | [Math](guide/math.md) |
+| make it fast | [Writing fast code](guide/fast-code.md) |
 | know more | the [advanced topics](README.md#advanced-topics) |

@@ -2,8 +2,8 @@
 
 If you think in Qm.n, libq will feel familiar: it *is* fixed point, with the
 scale and the range moved into the type so that the compiler tracks them. This
-page maps the Qm.n habits onto grids, says which grids are fast, and shows the
-same formats with physical units.
+page maps the Qm.n habits onto grids and shows the same formats with physical
+units.
 
 ## A grid is a fixed-point format
 
@@ -51,43 +51,6 @@ Any other format is one line: a signed Q1.14 sample is
 - **Exact by default.** A notched grid holds exact integer indices; only a
   continuous grid (an exact quotient) needs a fraction.
 
-## What storage costs
-
-| Raw | Holds | Cost | For |
-|---|---|---|---|
-| the value (whole-number grids) | the value as a plain integer | one integer | integer ranges, interop: `raw()` is the wire value |
-| an index (every other notched grid) | the 0-based notch index | one integer, plus an offset or shift to read the value | Q formats, dense serialization |
-| an exact fraction (continuous grids) | a fraction of two 64-bit integers | a gcd per operation | exact quotients |
-
-Integer raws are cheap. **The fraction is the slow one**: keep continuous grids
-out of hot loops ([Storage](storage.md#which-raw-a-grid-gets)).
-
-## Which grids are fast
-
-1. **Whole-number grids** (`id<key{grid{0, N}}>`, `id<key{grid{a, b}}>`): `+ − ×` run on
-   the raw integers, a product is one `imul`, and a division under a rounding mode is a
-   native `a / b`. Byte-wide loops without checks vectorize at the native lane
-   count.
-2. **Q-format grids** (notch 1/N, Lower 0): a power-of-two N makes scaling a
-   shift. Two same-notch operands divide as `(a·N) / b`, a shift and a divide
-   for a power-of-two N ([exact arithmetic](exact-arithmetic.md#division)).
-3. **Continuous grids** (notch 0): avoid in hot loops.
-
-For a bulk sum use `sum<Target>`, which checks the total once and keeps the
-loop vectorizable; a per-element checked `+=` pays a compare and branch per
-element.
-
-## Performance
-
-[performance.md](../performance.md) has the measured tables for Q8.8 and Q16.16
-construct, add, sub, mul, div, store and accumulate, and for the math
-functions, each against a native baseline with hardware counters (built by the
-`libq.perf_report` target). On the reference machine Q8.8 accumulation
-runs faster than the hand-written native code; construction and division
-match it; an add, a subtraction or a product costs a few instructions more
-(about 65–90% of native speed). A checked store adds a compare and branch; `unsafe`
-or `sum` removes it from a proven-safe inner loop.
-
 ## Q formats with units
 
 A unit puts a meaning on the same raw at no cost (see [Units](../guide/units.md)):
@@ -117,22 +80,11 @@ auto mm = d.in(si::milli(si::metre));                        // 7000000 mm: the 
 [`fixed_point.cpp`](../../examples/fixed_point.cpp) shows the formats table, exact
 products, `mul<uq8_8>` onto Q8.8, and the 0.5 °C grid as ℃ points.
 
-## Choosing a grid
-
-- **Hot integer or fixed-point math:** whole-number or Q-format grids;
-  `unsafe` in the proven-safe inner loop, then store the result into a checked
-  type.
-- **Transcendentals:** any grid; integer outputs are the fast ones
-  ([the math engine](math-engine.md#storage)).
-- **No rounding allowed:** choose a notch that holds every value (thirds:
-  `per<3>`); only a continuous grid pays for fractions.
-- **SIMD byte and halfword loops:** keep the range within the native type (the
-  `formats.hpp` aliases use the full range) so the raw stays native width.
-
 ## Where to go next
 
 | You want | Read |
 |---|---|
+| which formats are fast | [Writing fast code](../guide/fast-code.md) |
 | the full storage rules | [Storage](storage.md) |
 | the result grid of each operation | [Exact arithmetic](exact-arithmetic.md) |
 | policies and errors | [Policies](../guide/policies.md) |

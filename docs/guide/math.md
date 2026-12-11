@@ -184,18 +184,12 @@ math::pi` rounds π correctly onto `Out`, `radius * math::two_pi` takes 2π to
 constants are quantities in `q::constants`
 ([Constants](../advanced/constants.md)).
 
-## Speed
-
-Onto the grid deduced from the input, the functions run between about 2×
-slower and 3× faster than `<cmath>`; an input of at most 256 points is a
-table lookup. Onto grids as fine as a `double`, correct rounding costs a few
-times `<cmath>`. The [performance page](../performance.md) has the numbers.
-
 ## Details
 
 - [The math engine](../advanced/math-engine.md): how a result is rounded
   correctly, what is guaranteed, the paths, angles over many turns, building
   without floating point.
+- [Writing fast code](fast-code.md#math-functions): what a call costs.
 - [Certifying math](../advanced/certify.md): proving the results for the grids
   your program uses.
 - [Determinism](../advanced/determinism.md): the build rules behind "the same

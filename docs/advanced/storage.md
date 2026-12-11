@@ -14,15 +14,14 @@ except in the cases at the end of this table.
 |---|---|---|
 | Lower ≥ 0, a notch | the smallest `uint8_t` … `uint64_t` holding the index (Upper − Lower) / Notch; the value is Lower + raw · Notch | `id<"[0..100]">`: `uint8_t` (101 values); `id<"[0..5] 0.5">`: `uint8_t` |
 | whole numbers, notch 1 | the value itself, when its type is no wider than the index's | `id<"[5..100]">`: `uint8_t`, raw == value; `id<"[200..300]">`: a `uint8_t` index (300 would need 16 bits) |
-| Lower < 0, notch 1 | the smallest `int8_t` … `int64_t`, holding the value: native `int` speed | `id<"[-40..85]">`: `int8_t`; `id<"[-255..255]">`: `int16_t` |
+| Lower < 0, notch 1 | the smallest `int8_t` … `int64_t`, holding the value | `id<"[-40..85]">`: `int8_t`; `id<"[-255..255]">`: `int16_t` |
 | Lower < 0, a fractional notch | an unsigned offset index | `id<"[-5..5] 0.5">`: `uint8_t` |
 | more than 2⁶⁴ points | a library `wide_int` of as many 64-bit limbs as needed | `id<key{grid{{0, 1ull << 34}, per<(1ull << 32)>}}>`: 2 limbs |
 | a single point (`5_q`, `"2/3"_q`) | nothing: the value is in the type | `sizeof(5_q) == 1`, 0 bytes as a `[[no_unique_address]]` member |
 | notch 0 (continuous) | an exact fraction of two 64-bit integers, or past 64 bits a fraction of fixed-width integers sized from the bound | `id<"[-10..10] <1000>">`, and exact quotients |
 
 The selection uses each type's full range: `id<"[0..255]">` is a `uint8_t`
-and `id<"[-128..127]">` an `int8_t`, so a loop over them vectorizes with the
-same lane count as native bytes.
+and `id<"[-128..127]">` an `int8_t`.
 
 **Grids off the notch's multiples.** Lower need not be a multiple of the
 notch: `{{0.5, 255.5}, 1}` holds 0.5, 1.5, …, 255.5 (bin centres), and
@@ -47,8 +46,7 @@ static_assert(sizeof(voice) == 4);
 ```
 
 **A continuous grid** holds any fraction in its range up to its denominator
-bound, exactly, but is larger and slower than an integer raw: a gcd per
-operation. It comes from a notch of 0 or from an exact quotient (except a
+bound, exactly. It comes from a notch of 0 or from an exact quotient (except a
 division by a point, which scales the dividend's lattice).
 
 **Wide raws** behave like any other: compare, `+ - * / %`, negate, every
@@ -138,9 +136,6 @@ takes the geometric mean. Integer grids past 64 bits compute exactly in fixed-wi
 integers: [`rsa.cpp`](../../examples/rsa.cpp) runs textbook RSA-1024 on
 residues `id<key{grid{0, n - 1}}>`, where a product of two residues is a 2048-bit
 grid and `% id<key{grid{n, n}}>{}` brings it back as a plain residue.
-
-Big grid numbers cost compile time; grids within 64 bits take the 64-bit fast
-paths.
 
 ## Raw access
 

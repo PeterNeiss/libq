@@ -214,9 +214,6 @@ e^a, cos λ and sin λ / λ are computed once per call and each part is decided
 from its own error bound, in `double` for parts of up to 47 bits, else in
 double-double, and on the integer path where neither decides; the same
 integer path runs at compile time. So the result is the same in every build.
-A rotor of G(3,0) onto a grid of 2^-20 costs about what `std::sqrt`,
-`std::sin`, `std::cos` and three products in `double` cost
-([performance](../performance.md)).
 
 ## log and sqrt
 
@@ -248,9 +245,7 @@ math::log<roots>(cplx{part{3} + part{4} * i});    // an expected: 1.609375 + 0.9
 
 The parts are computed as `exp`'s are: in `double` where each has up to 47
 bits, else in double-double, and on the exact engine where that leaves a part
-undecided. Onto a grid of 2^-20, log of a complex number takes about 14 ns and
-√ 9 ns. An argument outside the domain is found on the exact engine, in
-microseconds.
+undecided. An argument outside the domain is found on the exact engine.
 
 ## Examples
 

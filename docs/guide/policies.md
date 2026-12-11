@@ -81,8 +81,8 @@ y.on_error(ec) = n;               // ec == error::overflow; y keeps 50
 - `x.on_error(ec) = v` reports into an `error&`. The first error is kept, and a
   failed store leaves the old value.
 - `x.on_error(errors) = v` adds the code to an `error_set`, which keeps each
-  code that occurred: the channel for a loop over elements, which then
-  vectorizes ([Hooks and errors](../advanced/hooks-and-errors.md#error-codes)).
+  code that occurred: the channel for a loop over elements
+  ([Hooks and errors](../advanced/hooks-and-errors.md#error-codes)).
 - `x.on_error(f) = v` calls `f(x, error, message)`, which may store an
   alternative value.
 

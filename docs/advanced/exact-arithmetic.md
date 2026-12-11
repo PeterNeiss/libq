@@ -54,8 +54,7 @@ mode). The operator `a / b` names none, so it always takes path C:
 | D: point | no rounding mode, the divisor a nonzero point, the dividend with a notch | nothing: the dividend's lattice scaled by 1/\|c\| | notch N/\|c\|, integer storage |
 | E: onto a's notch | a rounding mode, and any other dividend with a notch | the exact quotient rounded once onto the multiples of a's notch: one integer divide where the values fit 64 bits | a's notch; `grid(a) / grid(b)`'s limits rounded the same way |
 
-Both native paths divide in 32 bits when the operands fit, so `/` and `%` on
-small grids run at native speed.
+Both native paths divide in 32 bits when the operands fit.
 
 ```cpp
 using fp = id<"[0..255] 1/256 unsafe">;                    // Q8.8; unsafe rounds toward zero
@@ -153,9 +152,6 @@ policy, so it rounds and checks once. The right-hand side is a num
 (`x += 0.5_q`); a `double` and a `std::expected` are rejected (a builtin
 integer steps `+=`, `-=` and `*=`). A zero divisor in `/=` or `%=` goes to `on_error`, the `error&`
 or the handler like any failed store; under `unsafe` it is undefined.
-
-Under `unsafe`, `+=`, `-=` and `*=` run at the raw type's width: a loop of
-byte-wide `b += 1_q` vectorizes like native `uint8_t`.
 
 ## Bounded continuous grids
 
