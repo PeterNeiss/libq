@@ -529,7 +529,9 @@ static_assert(engine::iroot128<2>(~static_cast<unsigned __int128>(0)) == ~std::u
 
 // The one-pass decision against fast_index at both ends of the interval,
 // for notches p/q with p > 1 (the short division and the cell test) and
-// every rounding mode: whenever it decides, both ends give its slot.
+// every rounding mode: whenever it decides, both ends give its slot. And
+// fast_index against exact_index, for 64-bit notches and wide ones
+// (q = Q·2^Shift: 2^-64, 2^-100, 10^-24, 3/2^70).
 namespace {
 template <typename Out, std::size_t K>
 std::pair<int, int> decide_fast_failures() {
@@ -547,10 +549,14 @@ std::pair<int, int> decide_fast_failures() {
         for (std::size_t w = 0; w < K; ++w)
             y.Word[w] = next();
         y = y >> static_cast<int>(2 + next() % (64 * K - 2)); // every magnitude, both signs; y ± e fits
-        const int           S = 1 + static_cast<int>(next() % 140);
+        const int           S = engine::fast_notch<Out>.Shift + 1 + static_cast<int>(next() % 140);
         const std::uint64_t e = next() >> (next() % 64);
         if (e == 0)
             continue;
+        constexpr std::size_t KX = engine::decide_limbs<Out, K>;
+        if (!(detail::wide_sint<KX>{engine::fast_index<Out, M>(y, S)} ==
+              detail::wide_sint<KX>{detail::exact_index<Out, M>(engine::scaled_rational<KX>(y, S)).Index}))
+            ++bad;
         detail::wide_sint<K + 2> j;
         if (!engine::decide_fast<Out, M>(y, e, S, j))
             continue;
@@ -568,7 +574,17 @@ void check_decide_fast() {
     using B = id<key{grid{{-100, 100}, rational{5, 2}}, P}>;
     using C = id<key{grid{{-2000, 2000}, rational{1000, 3}}, P}>;
     using D = id<key{grid{{-64, 64}, rational{1, 1 << 20}}, P}>;
-    for (auto [bad, decided] : {decide_fast_failures<A, 1>(),
+    // wide notches
+    using E = id<key{grid{{-1, 1}, 0x1p-64_g}, P}>;
+    using F = id<key{grid{{-4, 4}, 0x1p-100_g}, P}>;
+    using G = id<key{grid{{-1, 1}, 1e-24_g}, P}>;
+    using H = id<key{grid{{-3, 3}, 0x3p-70_g}, P}>;
+    for (auto [bad, decided] : {decide_fast_failures<E, 2>(),
+                                decide_fast_failures<F, 2>(),
+                                decide_fast_failures<F, 3>(),
+                                decide_fast_failures<G, 2>(),
+                                decide_fast_failures<H, 2>(),
+                                decide_fast_failures<A, 1>(),
                                 decide_fast_failures<A, 2>(),
                                 decide_fast_failures<B, 1>(),
                                 decide_fast_failures<C, 2>(),

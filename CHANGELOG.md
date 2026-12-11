@@ -93,6 +93,10 @@ github.com/PeterNeiss/libq.
     (as before, a result spans at most 2^62 notches from 0): onto 2^-60 from
     2^-60, `sin` 180 → 22 ns, `sqrt` 234 → 16 ns, `pow` 680 → 53 ns. The results
     are the same.
+  - a math function's result on a notch past 64 bits (2^-64, 10^-20) is rounded
+    by a shift, as on a coarser one, instead of by a division of wide
+    fractions: `sin` onto 2^-64 360 → 160 ns, for every notch 2^-k and 10^-k to
+    10^-27;
   - `tan` of an angle in a unit with a factor of π (°, a turn) has a double
     tier, as `sin` and `cos` have: the angle is reduced exactly in 64-bit
     integers, and the exact engine runs only where the double's interval

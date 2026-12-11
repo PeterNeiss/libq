@@ -302,15 +302,32 @@ namespace q::math::detail::engine
     return {I{y}, I{1} << W};
   }
 
-  // The fast index: a notch p/q with p and q in 64 bits and a scale S ≥ 1.
-  // value/notch = Y·q/(p·2^S): split Y·q = A·2^S + R, then A = B·p + r with one-limb divisions;
-  // the rounding reads r and R exactly (see below).
+  // The fast index: a notch p/q with p in 64 bits and q = Q·2^Shift with Q in 64 bits (Shift = 0 where q is),
+  // which holds every notch 2^-k and 10^-k to 10^-27, and a scale past Shift.
+  // value/notch = Y·q/(p·2^Scale) = Y·Q/(p·2^S), S = Scale − Shift ≥ 1: split Y·Q = A·2^S + R,
+  // then A = B·p + r with one-limb divisions; the rounding reads r and R exactly (see below).
+  struct notch_factors
+  {
+    bool          Ok;
+    std::uint64_t P, Q;
+    int           Shift;
+  };
   template <num_like Out>
-  inline constexpr bool notch_fits64 = []
+  inline constexpr notch_factors fast_notch = []
   {
     static_assert(notched<Out>); // (decide and quick_slot: a notched Out's slots)
-    return grid_numerator(notch_of<Out>).fits_limb() && grid_denominator(notch_of<Out>).fits_limb();
+    const grid_int p{grid_numerator(notch_of<Out>)}, q{grid_denominator(notch_of<Out>)};
+    const int      shift{std::max(bit_width_of(q) - 64, 0)};
+    const auto     r{grid_int::divmod(q, grid_int::shl(grid_int{1}, shift))};
+    if (!p.fits_limb() || !r.Remainder.is_zero())
+      return notch_factors{};
+    return notch_factors{true, static_cast<std::uint64_t>(p), static_cast<std::uint64_t>(r.Quotient), shift};
   }();
+
+  // Whether the fast index applies to a K-limb approx: the notch, and Out's slots within its K + 2 limbs.
+  template <num_like Out, std::size_t K>
+  inline constexpr bool fast_slots = fast_notch<Out>.Ok && bit_width_of(slot_base<Out>) < 64 * static_cast<int>(K + 2) - 1
+                                  && bit_width_of(grid_of<Out>.step_count()) < 64 * static_cast<int>(K + 2) - 1;
 
   // v / d for a small positive d, truncating toward zero (series terms).
   template <std::size_t K>
@@ -343,16 +360,18 @@ namespace q::math::detail::engine
     return rounds_away(M, neg, c, (b0 & 1u) != 0);
   }
 
-  // Out's slot offset of y·2^-S (S ≥ 1) rounded by M, as value-index rounding (the sign rules of rounded_div).
+  // Out's slot offset of y·2^-Scale (Scale > fast_notch's Shift) rounded by M, as value-index rounding
+  // (the sign rules of rounded_div).
   template <num_like Out, round_mode M, std::size_t K>
-  constexpr wide_sint<K + 2> fast_index(const wide_sint<K>& y, int S) noexcept
+  constexpr wide_sint<K + 2> fast_index(const wide_sint<K>& y, int Scale) noexcept
   {
     // On limb arrays: |y|·q, the part above 2^S divided by p,
     // and the part below read as the half-unit bit (bit S−1) plus a sticky bit for the rest.
     using J = wide_sint<K + 2>;
     constexpr std::size_t   N  {K + 1};
-    constexpr std::uint64_t p  {static_cast<std::uint64_t>(grid_numerator(notch_of<Out>))};
-    constexpr std::uint64_t q  {static_cast<std::uint64_t>(grid_denominator(notch_of<Out>))};
+    constexpr std::uint64_t p  {fast_notch<Out>.P};
+    constexpr std::uint64_t q  {fast_notch<Out>.Q};
+    const int               S  {Scale - fast_notch<Out>.Shift};
     const bool              neg{y.negative()};
     const wide_uint<K>      mag{neg ? -y : y};
     std::uint64_t           a[N];
@@ -389,7 +408,7 @@ namespace q::math::detail::engine
     return (neg ? -m : m) - base;
   }
 
-  // The one-pass decision, for a notch p/q in 64 bits, a scale S ≥ 1 and an error e > 0.
+  // The one-pass decision, for fast_index's notches and scales and an error e > 0 (q for Q, S for Scale − Shift).
   // On the magnitude u = |y|·q (plus half a slot, p·2^(S−1), for the nearest modes)
   // the slot cells are [j·D, (j+1)·D), D = p·2^S.
   // When both ends u ∓ e·q lie strictly inside one cell, every value of the interval rounds to the same slot
@@ -399,12 +418,13 @@ namespace q::math::detail::engine
   // (Its limb loops stay written out: on limb::mul_1 / shift_right / div_1, shared with fast_index,
   // the math_integer workload grows by about 10%.)
   template <num_like Out, round_mode M, std::size_t K>
-  constexpr bool decide_fast(const wide_sint<K>& y, std::uint64_t e, int S, wide_sint<K + 2>& index) noexcept
+  constexpr bool decide_fast(const wide_sint<K>& y, std::uint64_t e, int Scale, wide_sint<K + 2>& index) noexcept
   {
     using J = wide_sint<K + 2>;
     constexpr std::size_t   N      {K + 1}; // |y|·q fits K + 1 limbs
-    constexpr std::uint64_t p      {static_cast<std::uint64_t>(grid_numerator(notch_of<Out>))};
-    constexpr std::uint64_t q      {static_cast<std::uint64_t>(grid_denominator(notch_of<Out>))};
+    constexpr std::uint64_t p      {fast_notch<Out>.P};
+    constexpr std::uint64_t q      {fast_notch<Out>.Q};
+    const int               S      {Scale - fast_notch<Out>.Shift};
     constexpr bool          nearest{M == round_mode::nearest || M == round_mode::half_even};
     const bool              neg    {y.negative()};
     const wide_uint<K>      mag{neg ? -y : y};
@@ -515,8 +535,8 @@ namespace q::math::detail::engine
     const wide_sint<K> e{a.Error};
     auto               index = [&](const wide_sint<K>& y) -> I
     {
-      if constexpr (notch_fits64<Out>)
-        if (a.Scale >= 1)
+      if constexpr (fast_slots<Out, K>)
+        if (a.Scale > fast_notch<Out>.Shift)
           return static_cast<I>(fast_index<Out, M>(y, a.Scale));
       return static_cast<I>(exact_index<Out, M>(scaled_rational<decide_limbs<Out, K>>(y, a.Scale)).Index);
     };
@@ -543,8 +563,8 @@ namespace q::math::detail::engine
   template <num_like Out, std::size_t K>
   constexpr bool quick_slot(const approx<K>& a, wide_sint<K + 2>& index) noexcept
   {
-    if constexpr (notch_fits64<Out>)
-      return a.Scale >= 1 && a.Error != 0 && a.Error != ~std::uint64_t{0}
+    if constexpr (fast_slots<Out, K>)
+      return a.Scale > fast_notch<Out>.Shift && a.Error != 0 && a.Error != ~std::uint64_t{0}
           && decide_fast<Out, out_rounding<Out>>(a.Value, a.Error, a.Scale, index);
     else
       return false;
