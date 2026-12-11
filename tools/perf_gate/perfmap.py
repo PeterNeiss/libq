@@ -552,6 +552,18 @@ def f_ga():
     yield Pair(F, "ga_squared_norm/complex", two[:1], "return squared_norm(a);",
                "return a[0] * a[0] + a[1] * a[1];", "num", note=pre)
     yield Pair(F, "ga_reverse/complex", two[:1], "return reverse(a);", "return std::pair{a[0], -a[1]};", "num", note=pre)
+    # exp, log and sqrt of a complex number a + b·e₁e₂ onto 2^-20, against std::complex<double>.
+    for name, lo in [("exp", "-4"), ("log", "1"), ("sqrt", "1")]:
+        Ps = f"num<{{{{{lo}, 4}}, per<64>}}, round_half_away>"
+        Pb = "num<{{-4, 4}, per<64>}, round_half_away>"
+        dom = f"multivector<{Ps}, quantity<e1 * e2, {Pb}>>"
+        O = "num<{{-64, 64}, per<(1 << 20)>}, round_half_away>"
+        cod = f"multivector<{O}, quantity<e1 * e2, {O}>>"
+        setup = (f"std::vector<{dom}> xa(1024); std::vector<std::complex<double>> ra(1024); "
+                 f"for (int j = 0; j < 1024; ++j) {{ const auto sa = sample<{Ps}>(g); const auto sb = sample<{Pb}>(g); "
+                 f"xa[j] = {dom}{{sa, sb * (e1 * e2)}}; ra[j] = {{sa.to<double>(), sb.to<double>()}}; }}")
+        yield Pair(F, f"ga_{name}/complex", [("custom", (f"{dom} a", "std::complex<double> a", setup, "xa[j]", "ra[j]"))],
+                   f"return math::{name}<{cod}>(a);", f"return std::{name}(a);", "glibc", note=pre)
     v_setup = (f"std::vector<{vec}> xa(1024), xb(1024); std::vector<std::array<{P}, 3>> ra(1024), rb(1024); "
                f"for (int j = 0; j < 1024; ++j) {{ for (int k = 0; k < 3; ++k) {{ ra[j][k] = sample<{P}>(g); rb[j][k] = sample<{P}>(g); }} "
                f"xa[j] = {vec}{{ra[j][0] * e1, ra[j][1] * e2, ra[j][2] * e3}}; xb[j] = {vec}{{rb[j][0] * e1, rb[j][1] * e2, rb[j][2] * e3}}; }}")
@@ -787,6 +799,11 @@ def f_math():
     yield Pair(F, "sin_degrees/2^-20", [("q", deg)], "return math::sin<per<(1 << 20)>>(a);",
                "return twin::store_double<num<{{-1, 1}, per<(1 << 20)>}, round_half_away>, twin::range::none, twin::mode::half_away>("
                "std::sin(static_cast<double>(a) * (std::numbers::pi / (64 * 180))));", "glibc")
+    # tan of a degree angle (no pole on the grid), beside sin_degrees.
+    degt = "quantity<si::degree, num<{{-80, 80}, per<64>}, round_half_away>>"
+    yield Pair(F, "tan_degrees/2^-20", [("q", degt)], "return math::tan<num<{{-8, 8}, per<(1 << 20)>}, round_half_away>>(a);",
+               "return twin::store_double<num<{{-8, 8}, per<(1 << 20)>}, round_half_away>, twin::range::none, twin::mode::half_away>("
+               "std::tan(static_cast<double>(a) * (std::numbers::pi / (64 * 180))));", "glibc")
     area = "quantity<si::metre * si::metre, num<{{0, 10000}, per<256>}, round_half_away>>"
     yield Pair(F, "sqrt_quantity/area", [("q", area)], "return math::sqrt(a);",
                "return twin::store_double<num<{{0, 100}, per<256>}, round_half_away>, twin::range::none, twin::mode::half_away>("
@@ -813,6 +830,7 @@ PRELUDE = r'''#include <q/id.hpp>
 #include "tools/perf_gate/twins.hpp"
 #include <array>
 #include <charconv>
+#include <complex>
 #include <cstring>
 #include <numbers>
 #include <tuple>
