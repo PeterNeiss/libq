@@ -7,7 +7,8 @@
 //   f = atan2(√z, s)/√z     for z > 0 (complex numbers, quaternions, rotors),
 //       atanh(√−z/s)/√−z    for z < 0 (boosts, split-complex; √−z < s),
 //       1/s                 for z = 0 (dual numbers, light-like y).
-// Every part is correctly rounded onto its own grid by its own mode, on the exact engine (the integer path).
+// Every part is correctly rounded onto its own grid by its own mode: in double, else in double-double, each part from
+// its error bound (closed_fast), and on the exact engine (closed_exact) where that leaves a part or the domain open.
 // The domain is s² + z > 0, and s > 0 where z ≤ 0, but for the principal value of a negative complex number,
 // log(−r) = log r + π i (one blade, squaring to −1). Where the argument's type proves the domain the result is plain,
 // else a std::expected with error::domain_error.
@@ -26,6 +27,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
+#include <tuple>
 #include <utility>
 
 namespace q::detail::gaexp
@@ -446,10 +449,286 @@ namespace q::detail::gaexp
     return part_holds<F, Q, m>();
   }
 
-  // log or √ onto CoDomain: CoDomain itself where the domain is proven and (Named) every part holds every value,
-  // else std::expected<CoDomain, error>.
+#ifndef LIBQ_MATH_NO_FP
+  // The fast tiers: every part in double (parts of up to ga_fp_limit bits), else in double-double, each decided onto
+  // its own grid from its error bound; where one part stays undecided, or the domain is not clear, the exact engine
+  // does the whole call.
+  //
+  // A tier's arithmetic: its real numbers; Op, at least every operation's relative error (a sum's is of |a| + |b|);
+  // log, atan2 and atanh with their absolute bounds; and Widen, the margin on a part's bound.
+  template <int T>
+  struct double_arithmetic
+  {
+    using real = double;
+    static constexpr double Op = fpk::unit_roundoff, Widen = 1 + 0x1p-16;
+    template <class In>
+    static constexpr double input_rel = eng::input_rel<In>;
+    template <class In>
+    static double read(const In& x)
+    {
+      return eng::input_double(x);
+    }
+    static double hi(double x) { return x; }
+    static double neg(double x) { return -x; }
+    static double add(double x, double y) { return x + y; }
+    static double mul(double x, double y) { return x * y; }
+    static double div(double x, double y) { return x / y; }
+    static double sqrt(double x) { return fpk::fp_sqrt(x); }
+    static double half(double x) { return 0.5 * x; }
+    static double log(double x, double& bound) { return fpk::log_k<T>::log(x, bound); }
+    static double atan2(double y, double x, double& bound) { return fpk::atan_k<T>::atan2(y, x, bound); }
+    static double atanh(double x, double& bound) { return fpk::log_k<T>::atanh(x, bound); }
+    template <class O>
+    static bool decide(double v, double bound, O& out)
+    {
+      return eng::fp_decide<O>(v, bound, out);
+    }
+  };
+  // The quotient is the least exact operation here (32U², as in dd.hpp).
+  struct dd_arithmetic
+  {
+    using real = ddk::dd;
+    static constexpr double Op = 32 * fpk::unit_roundoff2, Widen = 2;
+    template <class In>
+    static constexpr double input_rel = eng::dd_input_rel<In>;
+    template <class In>
+    static real read(const In& x)
+    {
+      return eng::dd_read(x);
+    }
+    static double hi(real x) { return x.Hi; }
+    static real   neg(real x) { return ddk::neg(x); }
+    static real   add(real x, real y) { return ddk::add(x, y); }
+    static real   mul(real x, real y) { return ddk::mul(x, y); }
+    static real   div(real x, real y) { return ddk::div(x, y); }
+    static real   sqrt(real x) { return ddk::sqrt(x); }
+    static real   half(real x) { return ddk::scale(x, -1); }
+    static real   log(real x, double& bound) { return ddk::log_lean(x, bound); }
+    static real   atan2(real y, real x, double& bound) { return ddk::atan2_lean(y, x, bound); }
+    static real   atanh(real x, double& bound) { return ddk::atanh_lean(x, bound); }
+    template <class O>
+    static bool decide(real v, double bound, O& out)
+    {
+      return eng::dd_decide<O>(v, bound, out);
+    }
+  };
+
+  // Whether a call onto CoDomain has a tier: every part that takes a value within it, and the inputs.
+  template <class F>
+  struct closed_tiers
+  {
+    template <template <class> class Takes>
+    static constexpr bool all_parts = []<std::size_t... P>(std::index_sequence<P...>)
+    {
+      return ((F::src[P].Kind == part_source::zero
+               || (Takes<num_t<std::tuple_element_t<P, typename F::CP>>>::value
+                   && ::q::detail::anchored<num_t<std::tuple_element_t<P, typename F::CP>>>))
+              && ...);
+    }(std::make_index_sequence<F::NC>{});
+    template <class O>
+    using takes_fp = std::bool_constant<part_fp<O>>;
+    template <class O>
+    using takes_dd = std::bool_constant<part_dd<O>>;
+    static constexpr bool fp_ok = eng::fp_tier_available && all_parts<takes_fp> && tier_facts<F>::inputs_fp;
+    static constexpr bool dd_ok = eng::fp_tier_available && all_parts<takes_dd> && tier_facts<F>::inputs_dd;
+    // The double kernels' target, as exp's.
+    static constexpr int T = []<std::size_t... P>(std::index_sequence<P...>)
+    {
+      const int b{std::max({0, part_fp_bits<num_t<std::tuple_element_t<P, typename F::CP>>>...})};
+      return std::min(std::max(b + 10, 24), fpk::full_bits);
+    }(std::make_index_sequence<F::NC>{});
+  };
+
+  // Every part of log x or √x in A's arithmetic: true with the parts in out, or false.
+  //
+  // With e = A::Op, and r a value's relative error bound:
+  // - z = Σ -sqⱼ·yⱼ² is N products and N − 1 sums, each within e·Σ yⱼ², and yⱼ's own 2rⱼ·yⱼ² (bz);
+  //   q = s² + z adds (e + 2rₛ)·s² and the sum (bq). Their signs count only past 2^20 bounds, so every relative
+  //   error below stays under 2^-19 and Widen covers the second-order terms (and the bounds' own roundings).
+  // - log q moves by bq/q; λ = √|z| is within rλ = ½·bz/|z| + e.
+  // - θ = atan2(λ, s) moves by |sin 2θ|/2 ≤ ½ of its arguments' relative errors (|∂θ/∂ln λ| = λ|s|/q).
+  // - atanh t, t = λ/s, moves by t/(1 − t²) = t·s²/q of t's.
+  // - m = √q within rm = ½·bq/q + e, so m + |s| (no cancellation) within rm + rₛ + e, and v = √((m + |s|)/2) within
+  //   half that and e more. For s ≥ 0, √x = v + y/2v; for s < 0 (z > 0), where s + m cancels, (s + m)/2 is
+  //   z/(2(m + |s|)) = (λ/2v)², so √x = λ/2v + y·v/λ.
+  // With one blade (N = 1) λ = |y|, and its part needs no λ: atan2(y, s), atanh(y/s), y/s; y/2v, ±v.
+  template <class A, class Domain, class CoDomain, closed_fn Fn, class Parts>
+  [[gnu::always_inline]] inline bool closed_fast(const typename facts<Domain, CoDomain>::DP& px, Parts& out)
+  {
+    using F    = facts<Domain, CoDomain>;
+    using L    = log_facts<Domain>;
+    using real = typename A::real;
+    constexpr std::size_t N{F::N};
+    constexpr double      e{A::Op}, sure{0x1p-20};
+    real                  s {};
+    double                rs{0};
+    if constexpr (F::has_scalar)
+    {
+      s  = A::read(anum<F>(px));
+      rs = A::template input_rel<std::remove_cvref_t<decltype(anum<F>(px))>>;
+    }
+    std::array<real, N>   y{};
+    std::array<double, N> ry{};
+    real                  z{};
+    double                yy{0}, yr{0}; // Σ yⱼ², Σ rⱼ·yⱼ² over z's terms
+    for_index<N>(
+      [&]<std::size_t J>()
+      {
+        const real r{A::read(ynum<F, J>(px))};
+        y[J]  = F::dsign[J] < 0 ? A::neg(r) : r;
+        ry[J] = A::template input_rel<std::remove_cvref_t<decltype(ynum<F, J>(px))>>;
+        if constexpr (F::sq[J] != 0)
+        {
+          const real y2{A::mul(r, r)};
+          z = A::add(z, F::sq[J] < 0 ? y2 : A::neg(y2));
+          yy += A::hi(y2);
+          yr += ry[J] * A::hi(y2);
+        }
+      });
+    const real   s2{A::mul(s, s)};
+    const real   q {A::add(s2, z)};
+    const double sh{A::hi(s)}, s2h{A::hi(s2)}, zh{A::hi(z)}, qh{A::hi(q)};
+    const double bz{static_cast<double>(N) * e * yy + 2 * yr + fpk::tiny};
+    const double bq{bz + (e + 2 * rs) * s2h + e * (s2h + yy)};
+    // The domain, clearly: q > 0, and s > 0 or z > 0 or the principal value.
+    if (!(bq <= sure * qh))
+      return false;
+    const bool z_pos{F::has_neg && bz <= sure * zh}, z_neg{F::has_pos && bz <= -sure * zh};
+    if (!(L::principal || sh > 0 || z_pos))
+      return false;
+
+    real   v, p{}, f{}; // the scalar part; the one blade part (N = 1), or the factor of every yⱼ
+    double bv, bp{0}, bf{0};
+    if constexpr (Fn == closed_fn::log)
+    {
+      double bl;
+      v  = A::half(A::log(q, bl));
+      bv = 0.5 * (bl + bq / qh);
+      // θ's bound from atanh's, for t = λ/s.
+      const auto atanh_of = [&](real l, double rl, double& b)
+      {
+        const real t{A::div(l, s)};
+        const real r{A::atanh(t, b)};
+        b += __builtin_fabs(A::hi(t)) * (rl + rs + e) * (s2h / qh);
+        return r;
+      };
+      if constexpr (N == 1)
+      {
+        if constexpr (F::sq[0] < 0)
+        {
+          p = A::atan2(y[0], s, bp);
+          bp += 0.5 * (ry[0] + rs);
+        }
+        else if constexpr (F::sq[0] > 0)
+          p = atanh_of(y[0], ry[0], bp);
+        else
+        {
+          p  = A::div(y[0], s);
+          bp = __builtin_fabs(A::hi(p)) * (ry[0] + rs + e);
+        }
+      }
+      else
+      {
+        if (!(z_pos || z_neg)) // also every blade null: the exact engine
+          return false;
+        const real   l {A::sqrt(z_pos ? z : A::neg(z))};
+        const double rl{0.5 * bz / __builtin_fabs(zh) + e};
+        real         th;
+        double       bt;
+        if (z_pos)
+        {
+          th = A::atan2(l, s, bt);
+          bt += 0.5 * (rl + rs);
+        }
+        else
+          th = atanh_of(l, rl, bt);
+        f  = A::div(th, l);
+        bf = bt / A::hi(l) + A::hi(f) * (rl + e);
+      }
+    }
+    else
+    {
+      const double rt{0.5 * bq / qh + 2 * e + rs};
+      const real   w {A::sqrt(A::half(A::add(A::sqrt(q), sh < 0 ? A::neg(s) : s)))}; // v above
+      const real   w2{A::add(w, w)};
+      const double rw{0.5 * rt + e};
+      if constexpr (N == 1 && F::sq[0] < 0)
+      {
+        const real   o {A::div(y[0], w2)};
+        const double ro{ry[0] + rw + e};
+        const bool   neg_y{A::hi(y[0]) < 0};
+        if (sh < 0)
+        {
+          v  = neg_y ? A::neg(o) : o;
+          bv = A::hi(v) * ro;
+          p  = neg_y ? A::neg(w) : w;
+          bp = A::hi(w) * rw;
+        }
+        else
+        {
+          v  = w;
+          bv = A::hi(w) * rw;
+          p  = o;
+          bp = __builtin_fabs(A::hi(o)) * ro;
+        }
+      }
+      else if (sh < 0)
+      {
+        const real   l {A::sqrt(z)}; // z > 0: the domain
+        const double rf{0.5 * bz / zh + rw + 2 * e};
+        v  = A::div(l, w2);
+        bv = A::hi(v) * rf;
+        f  = A::div(w, l);
+        bf = A::hi(f) * rf;
+      }
+      else
+      {
+        v  = w;
+        bv = A::hi(w) * rw;
+        f  = A::div(real{1}, w2);
+        bf = A::hi(f) * (rw + e);
+      }
+    }
+
+    bool done{true};
+    for_index<F::NC>(
+      [&]<std::size_t Q>()
+      {
+        using O = num_t<std::tuple_element_t<Q, typename F::CP>>;
+        if constexpr (F::src[Q].Kind == part_source::zero)
+          std::get<Q>(out) = O(0_q);
+        else
+        {
+          real   val{v};
+          double b  {bv};
+          if constexpr (F::src[Q].Kind == part_source::blade)
+          {
+            constexpr std::size_t j{F::src[Q].Blade};
+            constexpr bool        direct{N == 1 && (Fn == closed_fn::log || F::sq[0] < 0)};
+            if constexpr (direct)
+            {
+              val = p;
+              b   = bp;
+            }
+            else
+            {
+              val = A::mul(f, y[j]);
+              b   = __builtin_fabs(A::hi(y[j])) * bf + __builtin_fabs(A::hi(val)) * (ry[j] + e);
+            }
+            if constexpr (F::osign[Q] < 0)
+              val = A::neg(val);
+          }
+          done = done && A::template decide<O>(val, b * A::Widen + fpk::tiny, std::get<Q>(out));
+        }
+      });
+    return done;
+  }
+#endif
+
+  // log or √ onto CoDomain, on the exact engine: CoDomain itself where the domain is proven and (Named) every part
+  // holds every value, else std::expected<CoDomain, error>.
   template <class Domain, class CoDomain, bool Named, closed_fn Fn>
-  constexpr auto closed_run(const Domain& x)
+  constexpr auto closed_exact(const Domain& x)
   {
     using F  = facts<Domain, CoDomain>;
     using L  = log_facts<Domain>;
@@ -530,6 +809,51 @@ namespace q::detail::gaexp
         return CoDomain{part_of_number<std::tuple_element_t<Q, CP>>(*std::get<Q>(parts))...};
       }
     }(std::make_index_sequence<F::NC>{});
+  }
+
+  // log or √ onto CoDomain: the first fast tier inline, what it leaves out of line (the dd tier after the double
+  // one, then the exact engine); constant evaluation takes the exact engine.
+#ifndef LIBQ_MATH_NO_FP
+  template <class A, class Result, class Domain, class CoDomain, closed_fn Fn>
+  [[gnu::always_inline]] inline bool closed_try(const Domain& x, std::optional<Result>& r)
+  {
+    using CP = typename facts<Domain, CoDomain>::CP;
+    return [&]<std::size_t... Q>(std::index_sequence<Q...>)
+    {
+      std::tuple<num_t<std::tuple_element_t<Q, CP>>...> out{};
+      if (!closed_fast<A, Domain, CoDomain, Fn>(parts_view(x), out))
+        return false;
+      r.emplace(CoDomain{part_of_number<std::tuple_element_t<Q, CP>>(std::get<Q>(out))...});
+      return true;
+    }(std::make_index_sequence<std::tuple_size_v<CP>>{});
+  }
+#endif
+  template <class Domain, class CoDomain, bool Named, closed_fn Fn>
+  constexpr auto closed_run(const Domain& x)
+  {
+#ifndef LIBQ_MATH_NO_FP
+    using tiers = closed_tiers<facts<Domain, CoDomain>>;
+    if constexpr (tiers::fp_ok || tiers::dd_ok)
+      if !consteval
+      {
+        if (!eng::integer_only())
+        {
+          using result = decltype(closed_exact<Domain, CoDomain, Named, Fn>(x));
+          using first  = std::conditional_t<tiers::fp_ok, double_arithmetic<tiers::T>, dd_arithmetic>;
+          if (std::optional<result> r; closed_try<first, result, Domain, CoDomain, Fn>(x, r)) [[likely]]
+            return *r;
+          return eng::cold_call(
+            [&x]() -> result
+            {
+              if constexpr (tiers::fp_ok && tiers::dd_ok)
+                if (std::optional<result> r; closed_try<dd_arithmetic, result, Domain, CoDomain, Fn>(x, r))
+                  return *r;
+              return closed_exact<Domain, CoDomain, Named, Fn>(x);
+            });
+        }
+      }
+#endif
+    return closed_exact<Domain, CoDomain, Named, Fn>(x);
   }
 } // namespace q::detail::gaexp
 

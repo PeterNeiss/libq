@@ -92,6 +92,9 @@ github.com/PeterNeiss/libq.
     tier, as `sin` and `cos` have: the angle is reduced exactly in 64-bit
     integers, and the exact engine runs only where the double's interval
     leaves the rounding open (onto a 2^-20 grid: 120 → 6.3 ns).
+  - `log` and `sqrt` of a multivector have double and double-double tiers, as
+    `exp` has (a complex number onto a 2^-20 grid: log 1.7 µs → 14 ns, sqrt
+    1.8 µs → 9 ns). The results are the same.
 - Checked loops (measured: docs/performance.md, the paper's p02 and p03):
   - `q::sum` vectorizes at `-O2` too: it adds runs of 64 elements, a loop of
     known length (a checked sum of 1000 `u32`: 0.214 → 0.069 ns per element at
