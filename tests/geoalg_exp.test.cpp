@@ -688,4 +688,46 @@ TEST(GeoalgClosedTest, wide_parts) {
     EXPECT_EQ(math::log<hdom>(hdom{I{1} + I{900} * e1}).error(), error::domain_error);
 }
 
+// Parts whose grids do not pass through 0: exp reads them as the same values on a grid that does, and log and √ store
+// onto them.
+TEST(GeoalgExpTest, parts_off_the_notch) {
+    using off = id<"[-2.5..2.5] 1 round_half_away">; // -2.5, -1.5, …
+    using on  = id<"[-2.5..2.5] 0.5 round_half_away">;
+    using O   = out_t<round_half_away>;
+    using N52 = p52_t<round_half_away>;
+    const auto same = []<class C>(std::type_identity<C>, const auto& x, const auto& y) {
+        return unwrap(math::exp<C>(x)) == unwrap(math::exp<C>(y));
+    };
+    for (const auto a : values<off>)
+        for (const auto b : values<off>) {
+            using cx = multivector<off, id<quantity_key<i, off>>>;
+            using cy = multivector<on, id<quantity_key<i, on>>>;
+            const cx x{a + b * i};
+            const cy y{on{a} + on{b} * i};
+            EXPECT_TRUE(same(std::type_identity<multivector<O, id<quantity_key<i, O>>>>{}, x, y));
+            EXPECT_TRUE(same(std::type_identity<multivector<N52, id<quantity_key<i, N52>>>>{}, x * "1/2"_q, y * "1/2"_q));
+            EXPECT_TRUE(math::exp<per<(1 << 10)>>(x) == math::exp<per<(1 << 10)>>(y));
+            // One blade alone, and three.
+            EXPECT_TRUE(math::exp<O>(b * i) == math::exp<O>(on{b} * i));
+            EXPECT_TRUE(math::exp<O>(a * i + b * j + a * k) == math::exp<O>(on{a} * i + on{b} * j + on{a} * k));
+        }
+    EXPECT_NEAR(to<double>(std::get<0>(math::exp<O>(off{0.5} * i).parts())), std::cos(0.5), 1e-6);
+
+    using odd  = id<"[-64.5..64.5] 1 round_half_away">;
+    using P    = id<"[1..60] 1 round_half_away">;
+    using pdom = multivector<P, id<quantity_key<i, P>>>;
+    using ocod = multivector<odd, id<quantity_key<i, odd>>>;
+    for (const auto a : values<P>) {
+        const long double s = static_cast<long double>(to<double>(a));
+        const pdom        x{a + P{7} * i};
+        const auto        l = math::log<ocod>(x);
+        const auto        r = math::sqrt<ocod>(x);
+        const auto        w = std::sqrt(std::complex<long double>(s, 7));
+        EXPECT_LE(std::fabs(coef(std::get<0>(l.parts())) - 0.5L * std::log(s * s + 49)), 0.5L + 1e-12L);
+        EXPECT_LE(std::fabs(coef(std::get<1>(l.parts())) - std::atan2(7.0L, s)), 0.5L + 1e-12L);
+        EXPECT_LE(std::fabs(coef(std::get<0>(r.parts())) - w.real()), 0.5L + 1e-12L);
+        EXPECT_LE(std::fabs(coef(std::get<1>(r.parts())) - w.imag()), 0.5L + 1e-12L);
+    }
+}
+
 } // namespace q::units::geoalg_exp_tests

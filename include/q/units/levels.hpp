@@ -261,9 +261,9 @@ namespace q::units
     constexpr grid_number lo{lower_of<X> < lower_of<Y> ? lower_of<Y> : lower_of<X>};
     constexpr grid_number hi{(upper_of<X> < upper_of<Y> ? upper_of<Y> : upper_of<X>) + 30103_g / 100000_g};
     if constexpr (has_flag(policy_of<R>, clamp) || (lower_of<R> <= lo && hi <= upper_of<R>))
-      return out(engine::evaluate<R, engine::start_bits<R>>(core));
+      return out(math::detail::entry::anchoring::evaluate<R>(core));
     else
-      return engine::evaluate_checked<R, engine::start_bits<R>>(core).transform(out);
+      return math::detail::entry::anchoring::evaluate_checked<R>(core).transform(out);
   }
 
   // to_level<Out>(x): the level k·lg x of a ratio x (a num), rounded once onto Out (a power or field level).

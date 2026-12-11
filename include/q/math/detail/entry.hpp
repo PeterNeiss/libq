@@ -187,6 +187,18 @@ namespace q::math::detail::entry
       }
     }
 
+    // A core's result on any Out: the engine's where Out passes through 0, else by its brackets.
+    template <num_like Out, typename Core>
+    constexpr auto evaluate(const Core& core)
+    {
+      return via_anchored<Out>([&]<num_like O>() { return engine::evaluate<O, engine::start_bits<O>>(core); });
+    }
+    template <num_like Out, typename Core>
+    constexpr auto evaluate_checked(const Core& core)
+    {
+      return via_anchored<Out>([&]<num_like O>() { return engine::evaluate_checked<O, engine::start_bits<O>>(core); });
+    }
+
     // Whether a call needs via_anchored.
     template <num_like Out, num_like... Ins>
     inline constexpr bool unanchored_call = !anchored<Out> || (!anchored<Ins> || ...);

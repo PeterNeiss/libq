@@ -1559,6 +1559,62 @@ TEST(PiTierTest, tan_matches_the_exact_engine) {
     tan_sweep<grad, id<"[-1024..1024] 1/4096 round_half_even">>(gon);
     tan_sweep<grad, id<"[-1024..1024] 1/1000 round_half_away">>(gon);
 }
+
+// Grids that do not pass through 0, read and stored: the values of a grid that does, and the nearest point.
+template <class O>
+bool nearest_point(const O& got, long double want) {
+    const long double g = static_cast<long double>(got.template to<double>());
+    return std::fabs(g - want) <= static_cast<long double>(static_cast<double>(notch_of<O>)) / 2 + 1e-12L;
+}
+TEST(PiTierTest, inputs_off_the_notch) {
+    using deg = id<"[-180..180] 1/1000 [deg] round_half_away">;
+    using off = id<"[-0.75..0.75] 0.5 [1]">; // -0.75, -0.25, 0.25, 0.75
+    using on  = id<"[-0.75..0.75] 0.25 [1]">;
+    for (const auto v : values<typename off::rep>) {
+        const off x{v, one};
+        const on  y{x};
+        EXPECT_TRUE(math::asin<deg>(x) == math::asin<deg>(y)) << to_string(v);
+        EXPECT_TRUE(math::acos<deg>(x) == math::acos<deg>(y)) << to_string(v);
+        EXPECT_TRUE(math::atan<deg>(x) == math::atan<deg>(y)) << to_string(v);
+        for (const auto w : values<typename off::rep>) {
+            const off z{w, one};
+            EXPECT_TRUE(math::atan2<deg>(x, z) == math::atan2<deg>(y, on{z})) << to_string(v) << " " << to_string(w);
+        }
+    }
+    EXPECT_TRUE(math::asin<deg>(off{0.75, one}) == 48.590_q * si::degree);
+}
+TEST(PiTierTest, outputs_off_the_notch) {
+    using deg   = id<"[-40..40] 1/2 [deg]">;
+    using half  = id<"[-129/128..127/128] 1/64 round_half_away">; // odd multiples of 1/128
+    using floor = id<"[-129/128..127/128] 1/64 round_floor">;
+    using fine  = id<"[-4..4] 1/1073741824 round_half_away">;
+    const long double rad = 3.14159265358979323846264338327950288L / 180;
+    for (const auto v : values<typename deg::rep>) {
+        const deg         q{v, si::degree};
+        const long double a = static_cast<long double>(v.template to<double>()) * rad;
+        EXPECT_TRUE(nearest_point(math::sin<half>(q), std::sin(a))) << to_string(v);
+        EXPECT_TRUE(nearest_point(math::cos<id<"[1/128..129/128] 1/64 round_half_away">>(q), std::cos(a))) << to_string(v);
+        EXPECT_TRUE(nearest_point(value_cast<si::radian, half>(q).numerical_value_in(si::radian), a)) << to_string(v);
+        // tan's bound lets it pass this grid, which its values here do not: an expected.
+        const auto t = math::tan<half>(q);
+        static_assert(ud::is_expected_v<decltype(t)>);
+        ASSERT_TRUE(t.has_value()) << to_string(v);
+        EXPECT_TRUE(nearest_point(*t, std::tan(a))) << to_string(v);
+        // Rounded down: the last point at or below the value.
+        const auto f = math::sin<floor>(q);
+        const auto s = math::sin<fine>(q);
+        EXPECT_TRUE(f <= s && s - f < "1/64"_q) << to_string(v);
+    }
+    // The arcs into an offset grid of angles.
+    using odd = id<"[-180.5..180.5] 1 [deg] round_half_away">;
+    using len = id<"[-4..4] 1 [m]">;
+    for (const auto y : values<typename len::rep>)
+        for (const auto x : values<typename len::rep>) {
+            const odd got = math::atan2<odd>(len{y, si::metre}, len{x, si::metre});
+            const auto yd = static_cast<long double>(y.template to<double>()), xd = static_cast<long double>(x.template to<double>());
+            EXPECT_TRUE(nearest_point(got.numerical_value_in(si::degree), std::atan2(yd, xd) / rad)) << yd << " " << xd;
+        }
+}
 } // namespace pi_tier_tests
 
 // std::cw<v> is the point v for quantities and points too: v * unit, q * std::cw<2>, Q{std::cw<v>, u}.

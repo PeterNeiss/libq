@@ -186,6 +186,14 @@ github.com/PeterNeiss/libq.
   and writes `id<"…">` types (it wrote `num<…>`, which no longer exist).
 - `tools/perf_gate/perfmap.py` parses again (three rows held unescaped
   quotes since the `_q` literal).
+- Wrong results on a grid that does not pass through 0 (`[0.5..3.5] 1`: its
+  limits are no multiples of its notch). `exp` of a multivector, and `asin`,
+  `acos`, `atan` and `atan2` straight into degrees, read such an input as the
+  multiple of the notch below it (`exp` of 0.5 i was 1). `sin`, `cos`, `tan`
+  and `value_cast` of an angle in degrees, the arcs into degrees, `log` and
+  `sqrt` of a multivector and `power_sum` rounded onto such an output as if it
+  passed through 0, so they could miss the nearest point. Radian functions
+  were right.
 - `math::log` and `math::sqrt` of a multivector compile for parts past about
   ±709: they computed the bounds of `exp`'s result, which overflow there.
 
