@@ -893,9 +893,9 @@ def f_grid_choice():
                                 f"x{v}.data()", f"r{v}.data()")) for v in "ab"]
             yield Pair(F, f"grid/width/{op}1024/{name}", args, loop(t), loop(byte), "num")
 
-    # A math function's output notch, 2^-10 (the ideal) to 2^-60.
+    # A math function's output notch, 2^-10 (the ideal) to 2^-96.
     for fn, t in [("sin", num(-4, 4, "per<16384>")), ("exp", num(-1, 1, "per<16384>")), ("atan", num(-4, 4, "per<16384>"))]:
-        for k in [20, 30, 40, 44, 46, 48, 50, 52, 56, 60, 64, 80]:
+        for k in [20, 30, 40, 44, 46, 48, 50, 52, 56, 60, 64, 80, 96]:
             notch = f"per<(1 << {k})>" if k < 31 else f"per<(std::int64_t{{1}} << {k})>" if k < 63 else f"per<0x1p{k}_g>"
             yield pair(f"notch/{fn}/2^-{k}", (t,), f"math::{fn}<{notch}, round_half_away>(a)", (t,),
                        f"math::{fn}<per<(1 << 10)>, round_half_away>(a)")

@@ -89,19 +89,23 @@ github.com/PeterNeiss/libq.
     needs no lookup and is read by the num's parser. The error codes are the
     same as before.
   - a math function with a result finer than 2^-52 or 10^-15, or an input of
-    more than 53 bits, has the double-double tier too, down to 2^-62 and 10^-18
-    (as before, a result spans at most 2^62 notches from 0): onto 2^-60 from
-    2^-60, `sin` 180 → 22 ns, `sqrt` 234 → 16 ns, `pow` 680 → 53 ns. The results
-    are the same.
-  - a math function's result on a notch past 64 bits (2^-64, 10^-20) is rounded
+    more than 53 bits, has the double-double tier too: a result of up to 2^94
+    notches from 0 (was 2^62 and no finer than 2^-52), an input of up to 2^126.
+    Onto 2^-60 from 2^-60, `sin` 180 → 22 ns, `sqrt` 234 → 16 ns, `pow` 680 →
+    53 ns; onto 2^-64, `sin` 360 → 20 ns, `exp` 340 → 17 ns; onto 2^-80, `sin`
+    380 → 37 ns, `atan` 400 → 58 ns. The results are the same;
+  - the tier's bounds are all proved, at about 2^-100 (the full kernels' were
+    measured, and taken as 2^-88), and an input of more than 53 bits on a binary
+    notch is read without a division (`sin` onto 2^-52 from 2^-52: 21 → 16 ns;
+    `pow` onto 2^-52: 41 → 34 ns);
+  - a math function's result on a notch past 64 bits (2^-96, 10^-27) is rounded
     by a shift, as on a coarser one, instead of by a division of wide
-    fractions: `sin` onto 2^-64 360 → 160 ns, for every notch 2^-k and 10^-k to
-    10^-27;
+    fractions;
   - the exact engine, which computes every result the faster tiers leave, is
     faster: its series multiply without shifts and signs, a binary input is read
-    without a division, and `atan` divides once instead of twice. Onto 2^-64,
-    `sin` 160 → 89 ns, `exp` 166 → 98 ns, `atan` 190 → 118 ns; `log` and `tanh`
-    gain 22%, `asin` 14%, the roots nothing. The results are the same;
+    without a division, and `atan` divides once instead of twice. Onto 2^-96,
+    `sin` 187 → 124 ns, `exp` 153 → 110 ns, `atan` 205 → 128 ns. The results are
+    the same;
   - `tan` of an angle in a unit with a factor of π (°, a turn) has a double
     tier, as `sin` and `cos` have: the angle is reduced exactly in 64-bit
     integers, and the exact engine runs only where the double's interval
