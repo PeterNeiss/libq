@@ -90,8 +90,7 @@ for (auto [r, c] : indices(img))
     img[r, c] = pixel{0, DN};
 ```
 
-`indices` is for clear code. The algorithms below run plain loops, which the
-compiler can vectorize.
+`indices` is for clear code. The algorithms below run plain loops.
 
 ## Views of existing buffers
 

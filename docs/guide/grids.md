@@ -89,8 +89,7 @@ thousandths t{"1/3"_q};                   // exactly 1/3
 ```
 
 You rarely write one yourself. They come from exact division: `a / b` on
-integer grids is a continuous grid that holds the exact quotient. They are
-exact but slower than notched grids, so keep them out of hot loops.
+integer grids is a continuous grid that holds the exact quotient.
 [Exact arithmetic](../advanced/exact-arithmetic.md#bounded-continuous-grids)
 explains the bound.
 
@@ -126,7 +125,8 @@ A num stores one integer, its *raw*, and nothing else. The grid picks it:
 the smallest native integer that numbers every point. `id<"[0..100]">` is a
 `uint8_t`, `id<"[-40..85]">` an `int8_t`, a point takes no storage, and a
 grid with more than 2⁶⁴ points gets a wider integer of 64-bit limbs. No flag
-chooses the storage; [Storage](../advanced/storage.md) has the rules.
+chooses the storage; [Storage](../advanced/storage.md) has the rules, and
+[Writing fast code](fast-code.md#choosing-a-grid) says which grids are fast.
 
 A grid's numbers have no size limit: `id<"[0..0x1p100]">` and a notch of
 10⁻⁴¹ are fine

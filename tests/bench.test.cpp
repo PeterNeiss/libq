@@ -1656,18 +1656,9 @@ int main(int argc, char** argv) {
                      ? "cyc/op counts reference cycles, which tick at\n"
                        "the base clock, so under turbo the IPC reads high.\n\n"
                      : "cyc/op counts core cycles.\n\n")
-               << "Known slow paths (measured in the tables below, by design):\n"
-                  "arithmetic with a rational-raw operand takes the exact rational path —\n"
-                  "its cost is measured directly in the continuous-grid / rational-engine\n"
-                  "tables against a hand-rolled reduced int64 fraction (the mixed\n"
-                  "integer/notch-offset add and cross-grid non-integer stores have folded\n"
-                  "integer fast paths, gated on int64-safe spans); a point RHS in a\n"
-                  "compound assign (`x += 0.5_q`) adds a constant to the raw when it is a\n"
-                  "whole number of notches, else takes the exact branch; a checked type's\n"
-                  "element-wise loops report each element's store into an error\n"
-                  "(`x.on_error(ec) += v`) —\n"
-                  "prefer `q::sum`'s bulk check, which validates the total instead;\n"
-                  "an element-wise loop into an `error_set` vectorizes.\n\n";
+               << "[Writing fast code](guide/fast-code.md) says what to make of them. The\n"
+                  "continuous-grid and rational-engine tables compare against a hand-rolled\n"
+                  "reduced int64 fraction.\n\n";
 
     bench_scalar_u8();
     bench_compound();

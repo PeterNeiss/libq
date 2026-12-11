@@ -17,6 +17,7 @@ Everyday use, one task per page.
 | [Ranges and the STL](guide/ranges.md) | looping over a grid, stepping, algorithms, `min`/`max`, hashing, random draws |
 | [Units](guide/units.md) | quantities, conversions, temperatures, units and dimensions of your own |
 | [Math](guide/math.md) | `sin`, `sqrt`, `exp`, …: rounding, output grids, angles, constants |
+| [Writing fast code](guide/fast-code.md) | which grids are fast and why, checks in loops, what a math function costs |
 
 ## Advanced topics
 
@@ -31,9 +32,9 @@ The details behind the guides, and topics most programs never need.
 | [The units model](advanced/units-model.md) | dimensions, magnitudes, kinds, origins, the catalog, num's algorithms on quantities |
 | [Geometric algebra](advanced/geometric-algebra.md) | basis vectors as units, the signs of their products, multivectors, wedge, contractions, inverses, duals, exp; inner (Rⁿ) and polynomial basis vectors |
 | [Polynomials](advanced/polynomials.md) | variables as basis vectors, `substitute`, `derivative`, `antiderivative`, `divmod` |
-| [The math engine](advanced/math-engine.md) | how results are rounded correctly, what is guaranteed, speed, angles over many turns |
+| [The math engine](advanced/math-engine.md) | how results are rounded correctly, what is guaranteed, angles over many turns |
 | [Constants](advanced/constants.md) | the mathematical and physical constants |
-| [For fixed-point users](advanced/fixed-point.md) | Qm.n formats as grids, which grids are fast |
+| [For fixed-point users](advanced/fixed-point.md) | Qm.n formats as grids, and with units |
 | [mdspan](advanced/mdspan.md) | nums as indices of `std::mdspan`, views of raw buffers, exact sums and matrix products, quantities |
 | [Determinism](advanced/determinism.md) | which results are bit-identical across platforms, and the build rules |
 | [Certifying math](advanced/certify.md) | proving the math of your own grids correct by exhaustion |

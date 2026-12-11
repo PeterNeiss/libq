@@ -163,6 +163,9 @@ github.com/PeterNeiss/libq.
   `<format>` pulls in no `<cmath>`.
 - The README has no Compiler Explorer link: it read the single header, which
   0.12.0 dropped.
+- The performance advice is one page, [Writing fast code](docs/guide/fast-code.md):
+  which grids are fast and why, checks in loops, and what a math function costs.
+  The pages it was spread over link to it.
 - The docs say what the code does: the header tables list every header, the
   inverse trigonometric functions into degrees round once, CI's debug
   configurations certify the pairs up to 4096 inputs, and more.

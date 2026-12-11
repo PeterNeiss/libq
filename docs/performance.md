@@ -17,18 +17,9 @@ alone: the harness takes off the loop's instructions and branch and the
 cost of reading the counters. cyc/op counts reference cycles, which tick at
 the base clock, so under turbo the IPC reads high.
 
-Known slow paths (measured in the tables below, by design):
-arithmetic with a rational-raw operand takes the exact rational path —
-its cost is measured directly in the continuous-grid / rational-engine
-tables against a hand-rolled reduced int64 fraction (the mixed
-integer/notch-offset add and cross-grid non-integer stores have folded
-integer fast paths, gated on int64-safe spans); a point RHS in a
-compound assign (`x += 0.5_q`) adds a constant to the raw when it is a
-whole number of notches, else takes the exact branch; a checked type's
-element-wise loops report each element's store into an error
-(`x.on_error(ec) += v`) —
-prefer `q::sum`'s bulk check, which validates the total instead;
-an element-wise loop into an `error_set` vectorizes.
+[Writing fast code](guide/fast-code.md) says what to make of them. The
+continuous-grid and rational-engine tables compare against a hand-rolled
+reduced int64 fraction.
 
 
 | relative |               ns/op |                op/s |    err% |        instr/op |          cyc/op |    IPC |         bra/op |   miss% |     total | construct (u8 [0,200])
