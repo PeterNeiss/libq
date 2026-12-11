@@ -175,6 +175,8 @@ github.com/PeterNeiss/libq.
   and writes `id<"…">` types (it wrote `num<…>`, which no longer exist).
 - `tools/perf_gate/perfmap.py` parses again (three rows held unescaped
   quotes since the `_q` literal).
+- `math::log` and `math::sqrt` of a multivector compile for parts past about
+  ±709: they computed the bounds of `exp`'s result, which overflow there.
 
 ## 0.12.0 — 2026-12-04
 

@@ -597,4 +597,14 @@ TEST(GeoalgSqrtTest, complex_quaternion_boost_and_exact_roots) {
     EXPECT_EQ(bad_h, 0);
 }
 
+// Parts whose e^x overflows a double: the bounds of exp's result are not computed for log and √.
+TEST(GeoalgClosedTest, wide_parts) {
+    using I    = id<"[-1000..1000] 1/10 round_half_away">;
+    using hdom = multivector<I, id<quantity_key<e1, I>>>;
+    const auto r = math::sqrt<hdom>(hdom{I{900} + I{0} * e1});
+    ASSERT_TRUE(r.has_value());
+    EXPECT_TRUE(std::get<0>(r->parts()) == 30);
+    EXPECT_EQ(math::log<hdom>(hdom{I{1} + I{900} * e1}).error(), error::domain_error);
+}
+
 } // namespace q::units::geoalg_exp_tests

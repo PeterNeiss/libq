@@ -190,8 +190,9 @@ namespace q::detail::gaexp
       else
         return all_neg;
     }();
-    static constexpr double scalar_bound = ea * ch;
-    static constexpr auto   part_bound   = []<std::size_t... J>(std::index_sequence<J...>)
+    // (Types spelled, not auto, which would compute them for log and √ too, where e^a may overflow.)
+    static constexpr double                scalar_bound = ea * ch;
+    static constexpr std::array<double, N> part_bound   = []<std::size_t... J>(std::index_sequence<J...>)
     {
       return std::array<double, N>{(all_neg ? ea : ea * ch * max_abs<num_t<ypart<J>>>)...};
     }(std::make_index_sequence<N>{});
@@ -236,7 +237,8 @@ namespace q::detail::gaexp
       return std::array<int, NC>{part_sign<std::tuple_element_t<P, CP>>()...};
     }(std::make_index_sequence<NC>{});
     // Whether each part of CoDomain holds every value the part takes, so the decides skip their range checks.
-    static constexpr auto in_range = []<std::size_t... P>(std::index_sequence<P...>)
+    // (The type is spelled, as part_bound's.)
+    static constexpr std::array<bool, NC> in_range = []<std::size_t... P>(std::index_sequence<P...>)
     {
       const auto fits = []<std::size_t Q>()
       {
