@@ -505,9 +505,9 @@ namespace q::detail::gaexp
     static real   div(real x, real y) { return ddk::div(x, y); }
     static real   sqrt(real x) { return ddk::sqrt(x); }
     static real   half(real x) { return ddk::scale(x, -1); }
-    static real   log(real x, double& bound) { return ddk::log_lean(x, bound); }
-    static real   atan2(real y, real x, double& bound) { return ddk::atan2_lean(y, x, bound); }
-    static real   atanh(real x, double& bound) { return ddk::atanh_lean(x, bound); }
+    static real   log(real x, double& bound) { return ddk::lean::log(x, bound); }
+    static real   atan2(real y, real x, double& bound) { return ddk::lean::atan2(y, x, bound); }
+    static real   atanh(real x, double& bound) { return ddk::lean::atanh(x, bound); }
     template <class O>
     static bool decide(real v, double bound, O& out)
     {

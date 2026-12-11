@@ -74,7 +74,14 @@ namespace q::math::detail::engine
   {
     if constexpr (has_flag(policy_of<Out>, clamp))
     {
-      out = at_slot<Out>(low ? std::uint64_t{0} : max_index_of<Out>);
+      if constexpr (wide_valued<Out>)
+      {
+        using J = wide_sint<exact_limbs<Out>>;
+        constexpr J last{static_cast<J>(grid_of<Out>.step_count())};
+        out = Out::from_raw(raw_of_slot<Out>(low ? J{0} : last), unsafe);
+      }
+      else
+        out = at_slot<Out>(low ? std::uint64_t{0} : max_index_of<Out>);
       return true;
     }
     else
@@ -85,7 +92,7 @@ namespace q::math::detail::engine
   template <num_like Out>
   inline constexpr int index_bits = []
   {
-    if constexpr (!notched<Out> || wide_valued<Out>)
+    if constexpr (!notched<Out>)
       return 1024;
     else
     {
@@ -208,21 +215,13 @@ namespace q::math::detail::engine
 #ifndef LIBQ_MATH_NO_FP
   namespace fpk = ::q::math::detail::fp;
 
-  // The dd tier: outputs past 36 bits whose value indices stay below 2^62, after the double tier where both apply.
-  // The double-double kernels (math/detail/dd.hpp) are within about 2^-97 of their values
-  // (measured against the integer path at 150 bits: 2^-97 relative at worst, 2^-99 absolute);
-  // the bound is 2^-88 of the result plus 2^-92·max(1, |x|),
-  // the same structure as the double tier's with a margin of 2^9,
-  // and inputs that are not doubles add 2^-100 of |x| times the slope.
+  // The dd tier: outputs past 36 bits whose value indices stay within 2^62 (counted in int64) or 2^dd_index_bits
+  // (counted in 128 bits), after the double tier where both apply.
+  // Its double-double kernels (math/detail/dd.hpp) set the proved bound of their result:
+  // the lean ones, within about 2^-70, first where that decides most results, then the full ones, within about 2^-100.
+  // Inputs that are not doubles add 2^-100 of |x| times the slope.
   // Undecided results go to the integer path as before.
   namespace ddk = ::q::math::detail::dd;
-
-  inline constexpr double dd_rel = 0x1p-88, dd_abs = 0x1p-92;
-
-  constexpr double dd_eval_bound(double x, double v) noexcept
-  {
-    return dd_rel * __builtin_fabs(v) + dd_abs * std::max(1.0, __builtin_fabs(x));
-  }
 
   // A 64-bit integer as a dd, exactly: two parts of 32 bits, each a double.
   template <std::integral T>
@@ -232,30 +231,61 @@ namespace q::math::detail::engine
     return ddk::fast_two_sum(static_cast<double>(n - low), static_cast<double>(low));
   }
 
-  // A grid's notch p/q (64-bit integers, where wide_valued is false) as dds, exactly.
-  template <num_like X>
-  inline constexpr ddk::dd notch_p_dd = dd_of(static_cast<std::uint64_t>(grid_numerator(notch_of<X>)));
-  template <num_like X>
-  inline constexpr ddk::dd notch_q_dd = dd_of(static_cast<std::uint64_t>(grid_denominator(notch_of<X>)));
+  // A signed 128-bit integer as a dd, within 3U² (exact up to 2^53): its high limb and its low one, taken as signed.
+  inline ddk::dd dd_of(const wide_sint<2>& n) noexcept
+  {
+    const auto    lo{static_cast<std::int64_t>(n.Word[0])};
+    const auto    hi{static_cast<std::int64_t>(n.Word[1] + (n.Word[0] >> 63))};
+    const ddk::dd h {dd_of(hi)};
+    return ddk::add(ddk::dd{h.Hi * 0x1p64, h.Lo * 0x1p64}, dd_of(lo));
+  }
 
-  // Outputs past the double tier's whose value indices are at most 2^62 in magnitude.
+  // A grid's notch p/q as dds: each exactly up to 106 bits, else its top 106 (within 2^-105 of it).
+  inline constexpr int dd_notch_bits = 256; // the most bits of p and q: far from the double range's ends
+  constexpr ddk::dd dd_of(const grid_int& n)
+  {
+    return n.fits_limb() ? dd_of(static_cast<std::uint64_t>(n)) : ddk::of_fixed(static_cast<wide_sint<5>>(n), 0);
+  }
+  template <num_like X>
+  inline constexpr ddk::dd notch_p_dd = dd_of(grid_numerator(notch_of<X>));
+  template <num_like X>
+  inline constexpr ddk::dd notch_q_dd = dd_of(grid_denominator(notch_of<X>));
+  template <num_like X>
+  inline constexpr bool dd_notch = bit_width_of(grid_numerator(notch_of<X>)) <= dd_notch_bits
+                                && bit_width_of(grid_denominator(notch_of<X>)) <= dd_notch_bits;
+
+  // Outputs past the double tier's whose value indices are at most 2^62 in magnitude (dd_index64),
+  // or below 2^dd_index_bits: there the full kernels' bounds span at most 1/16 of a notch at Out's largest values.
+  inline constexpr int dd_index_bits = 94;
+  template <num_like Out>
+  inline constexpr bool dd_index64 = []
+  {
+    const grid_int lim{grid_int{1} << 62}, lo{slot_base<Out>}, hi{lo + grid_of<Out>.step_count()};
+    return !wide_valued<Out> && !(lo < -lim) && !(lim < hi);
+  }();
   template <num_like Out>
   inline constexpr bool dd_output = []
   {
-    if constexpr (!notched<Out> || !anchored<Out> || wide_valued<Out> || out_bits<Out> + mag_bits<Out> <= fp_only_bits)
+    if constexpr (!notched<Out> || !anchored<Out> || out_bits<Out> + mag_bits<Out> <= fp_only_bits)
       return false;
     else
-    {
-      const grid_int lim{grid_int{1} << 62}, lo{slot_base<Out>}, hi{lo + grid_of<Out>.step_count()};
-      return !(lo < -lim) && !(lim < hi);
-    }
+      return index_bits<Out> <= dd_index_bits && dd_notch<Out>;
   }();
 
   // Inputs the tier reads exactly (doubles) or within 2^-100
   // (index·p/q, or a rational raw's numerator over its denominator).
   template <num_like In>
-  inline constexpr bool dd_input = !wide_valued<In> && !point_storage<In>
-                                && (fp_exact_input<In> || rational_storage<In> || (anchored<In> && index_bits<In> <= 63));
+  inline constexpr bool dd_input = []
+  {
+    if constexpr (fp_exact_input<In> || (rational_storage<In> && !wide_valued<In>))
+      return true;
+    else if constexpr (!integer_storage<In> || point_storage<In> || !notched<In> || !anchored<In>)
+      return false;
+    else if constexpr (wide_valued<In>)
+      return index_bits<In> <= 126 && dd_notch<In>;
+    else
+      return index_bits<In> <= 63;
+  }();
 
   template <num_like Out, num_like... Ins>
   inline constexpr bool dd_tier = fp_tier_available && dd_output<Out> && (dd_input<Ins> && ...);
@@ -276,13 +306,57 @@ namespace q::math::detail::engine
     }
     else
     {
-      const auto        j{value_index<std::int64_t>(x)};
       constexpr ddk::dd p{notch_p_dd<In>}, q{notch_q_dd<In>};
-      if constexpr (small_index<In> && p.Lo == 0)
-        return ddk::div(ddk::two_prod(static_cast<double>(j), p.Hi), q);
+      const ddk::dd     j = [&] // x's value index
+      {
+        if constexpr (index_bits<In> <= 53)
+          return ddk::dd{static_cast<double>(value_index<std::int64_t>(x)), 0};
+        else if constexpr (index_bits<In> <= 63)
+          return dd_of(value_index<std::int64_t>(x));
+        else
+        {
+          constexpr wide_sint<2> base{slot_base<In>.template truncate_to<wide_sint<2>>()};
+          return dd_of(index_storage<In> ? base + wide_sint<2>{x.raw()} : wide_sint<2>{x.raw()});
+        }
+      }();
+      if constexpr (dyadic_notch<In>)
+      {
+        constexpr double s{notch_p<In> / notch_q<In>};
+        return {j.Hi * s, j.Lo * s};
+      }
+      else if constexpr (index_bits<In> <= 53 && p.Lo == 0)
+        return ddk::div(ddk::two_prod(j.Hi, p.Hi), q);
       else
-        return ddk::div(ddk::mul(dd_of(j), p), q);
+        return ddk::div(ddk::mul(j, p), q);
     }
+  }
+
+  // The integer value of a double (|x| ≤ 2^95), exactly, in int64 or 128 bits: its parts above and below 2^40.
+  template <class J>
+  [[gnu::always_inline]] inline J integer_of(double x) noexcept
+  {
+    if constexpr (std::integral<J>)
+      return static_cast<J>(x);
+    else
+    {
+      const double       h {nearest_int(x * 0x1p-40)};
+      const std::int64_t hi{static_cast<std::int64_t>(h)};
+      const std::int64_t lo{static_cast<std::int64_t>(x - h * 0x1p40)};
+      J                  j;
+      j.Word[0] = static_cast<std::uint64_t>(hi) << 40;
+      j.Word[1] = static_cast<std::uint64_t>(hi >> 24);
+      return j + J{lo};
+    }
+  }
+
+  // Whether a slot offset lies past [0, count], by one borrow chain
+  // (a compare branches on the high limbs first, which are equal at random where the count takes few bits of its own).
+  [[gnu::always_inline]] constexpr bool past_slots(const wide_sint<2>& i, const wide_sint<2>& count) noexcept
+  {
+    std::uint64_t borrow{0};
+    limb::sub_borrow(count.Word[0], i.Word[0], borrow);
+    limb::sub_borrow(count.Word[1], i.Word[1], borrow);
+    return borrow != 0;
   }
 
   // The slot of a dd value v within an absolute bound:
@@ -294,11 +368,15 @@ namespace q::math::detail::engine
   template <num_like Out, bool InRange = false>
   inline bool dd_decide(ddk::dd v, double bound, Out& out) noexcept
   {
-    constexpr round_mode   M    {out_rounding<Out>};
-    constexpr ddk::dd      s    {ddk::div(notch_q_dd<Out>, notch_p_dd<Out>)};
-    constexpr std::int64_t first{static_cast<std::int64_t>(slot_base<Out>)}; // |index| ≤ 2^62
-    constexpr std::int64_t last {static_cast<std::int64_t>(slot_base<Out> + grid_of<Out>.step_count())};
-    constexpr double       lo{static_cast<double>(first) - 1024}, hi{static_cast<double>(last) + 1024};
+    using J = std::conditional_t<dd_index64<Out>, std::int64_t, wide_sint<2>>;
+    constexpr round_mode M    {out_rounding<Out>};
+    constexpr ddk::dd    s    {ddk::div(notch_q_dd<Out>, notch_p_dd<Out>)};
+    constexpr J          first{static_cast<J>(slot_base<Out>)};
+    constexpr J          last {static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+    // Past these the index is out of range, and within them it converts to J
+    // (the slack is past the roundings of first and last to doubles, and of J to t).
+    constexpr double slack{dd_index64<Out> ? 1024 : 0x1p60};
+    constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack};
     // t = J + u with J = j1 + j2:
     // u is t.Hi's distance to its nearest integer plus t.Lo,
     // and may pass ½ (t.Hi on a half, or t.Lo carrying it over), so it is rounded again rather than rejected.
@@ -329,10 +407,20 @@ namespace q::math::detail::engine
       if (!(d > bt && 1 - d > bt))
         return false;
     }
-    const std::int64_t j{from_floor<M>(static_cast<std::int64_t>(j1) + static_cast<std::int64_t>(j2))};
-    if (!InRange && (j < first || j > last))
-      return decided_past_end(j < first, out);
-    out = at_slot<Out>(static_cast<std::uint64_t>(j) - static_cast<std::uint64_t>(first));
+    const J j{from_floor<M>(integer_of<J>(j1) + static_cast<J>(static_cast<std::int64_t>(j2)))};
+    if constexpr (dd_index64<Out>)
+    {
+      if (!InRange && (j < first || j > last))
+        return decided_past_end(j < first, out);
+      out = at_slot<Out>(static_cast<std::uint64_t>(j) - static_cast<std::uint64_t>(first));
+    }
+    else
+    {
+      const J i{j - first};
+      if (!InRange && past_slots(i, last - first))
+        return decided_past_end(i.negative(), out);
+      out = Out::from_raw(raw_of_slot<Out>(i), unsafe);
+    }
     return true;
   }
 
@@ -356,73 +444,66 @@ namespace q::math::detail::engine
   // the bits of its values (Mag, 1024 for unbounded), its limit,
   // and its slope |f′(x)| (for the input's rounding).
   inline constexpr int unbounded = 1024;
-  struct fp_plain
-  {
-    static double dd_eval(double x, double v) { return dd_eval_bound(x, v); }
-  };
-  #define LIBQ_ENGINE_KERNEL_ON(base, fn, kernel, call, mag, limit, slope_expr)                        \
-    struct fp_##fn : base                                                                              \
+  // Its dd kernel over a set (dd.hpp's lean or full), and the bits of Out up to which the lean one goes first
+  // (fp_limit of its bound: past them it leaves so many results undecided that the full one alone is faster).
+  #define LIBQ_ENGINE_KERNEL(fn, kernel, call, mag, limit, lean_bound, slope_expr)                     \
+    struct fp_##fn                                                                                     \
     {                                                                                                  \
-      static constexpr int Mag   = mag;                                                                \
-      static constexpr int Limit = limit;                                                              \
+      static constexpr int Mag       = mag;                                                            \
+      static constexpr int Limit     = limit;                                                          \
+      static constexpr int LeanLimit = fp_limit(lean_bound);                                           \
       template <int T>                                                                                 \
       static double value(double x, double& bound)                                                     \
       {                                                                                                \
         return fpk::kernel<T>::call(x, bound);                                                         \
       }                                                                                                \
-      template <typename D>                                                                            \
-      static D dd_value(D x)                                                                           \
+      template <class Set, typename D>                                                                 \
+      static D dd_value(D x, double& bound)                                                            \
       {                                                                                                \
-        return ddk::fn(x);                                                                             \
+        return Set::fn(x, bound);                                                                      \
       }                                                                                                \
       static double slope([[maybe_unused]] double x, [[maybe_unused]] double v) { return slope_expr; } \
     };
-  #define LIBQ_ENGINE_KERNEL(...) LIBQ_ENGINE_KERNEL_ON(fp_plain, __VA_ARGS__)
   using fp_full_trig = fpk::trig_k<fpk::full_bits>;
   using fp_full_exp  = fpk::exp_k<fpk::full_bits>;
   using fp_full_log  = fpk::log_k<fpk::full_bits>;
   using fp_full_atan = fpk::atan_k<fpk::full_bits>;
   using fp_full_asin = fpk::asin_k<fpk::full_bits>;
-  LIBQ_ENGINE_KERNEL(sin, trig_k, sin, 1, fp_limit(fp_full_trig::Rel), 1.0)
-  LIBQ_ENGINE_KERNEL(cos, trig_k, cos, 1, fp_limit(fp_full_trig::Rel), 1.0)
-  LIBQ_ENGINE_KERNEL(exp, exp_k, exp, unbounded, fp_limit(fp_full_exp::Rel), __builtin_fabs(v))
-  LIBQ_ENGINE_KERNEL(exp2, exp_k, exp2, unbounded, fp_limit(fp_full_exp::Rel2), __builtin_fabs(v))
-  LIBQ_ENGINE_KERNEL(sinh, exp_k, sinh, unbounded, fp_limit(fp_full_exp::SinhRel), __builtin_fabs(v) + 1)
-  LIBQ_ENGINE_KERNEL(cosh, exp_k, cosh, unbounded, fp_limit(fp_full_exp::CoshRel), __builtin_fabs(v) + 1)
-  LIBQ_ENGINE_KERNEL(tanh, exp_k, tanh, 1, fp_limit(fp_full_exp::TanhRel + fp_full_exp::TanhAbs), 1.0)
-  LIBQ_ENGINE_KERNEL(atan, atan_k, atan, 1, fp_limit(fp_full_atan::Rel + fp_full_atan::Abs), 1.0)
-  LIBQ_ENGINE_KERNEL(asin, asin_k, asin, 1, fp_limit(fp_full_asin::Rel), 1.0 / fpk::fp_sqrt((1.0 - x) * (1.0 + x)))
+  LIBQ_ENGINE_KERNEL(sin, trig_k, sin, 1, fp_limit(fp_full_trig::Rel), ddk::lean_trig::Abs, 1.0)
+  LIBQ_ENGINE_KERNEL(cos, trig_k, cos, 1, fp_limit(fp_full_trig::Rel), ddk::lean_trig::Abs, 1.0)
+  LIBQ_ENGINE_KERNEL(exp, exp_k, exp, unbounded, fp_limit(fp_full_exp::Rel), ddk::lean_exp::Rel, __builtin_fabs(v))
+  LIBQ_ENGINE_KERNEL(exp2, exp_k, exp2, unbounded, fp_limit(fp_full_exp::Rel2), ddk::lean_exp::Rel, __builtin_fabs(v))
+  LIBQ_ENGINE_KERNEL(sinh, exp_k, sinh, unbounded, fp_limit(fp_full_exp::SinhRel),
+                     ddk::lean_exp::Rel, __builtin_fabs(v) + 1)
+  LIBQ_ENGINE_KERNEL(cosh, exp_k, cosh, unbounded, fp_limit(fp_full_exp::CoshRel),
+                     ddk::lean_exp::Rel, __builtin_fabs(v) + 1)
+  LIBQ_ENGINE_KERNEL(tanh, exp_k, tanh, 1, fp_limit(fp_full_exp::TanhRel + fp_full_exp::TanhAbs),
+                     ddk::lean_exp::Rel, 1.0)
+  LIBQ_ENGINE_KERNEL(atan, atan_k, atan, 1, fp_limit(fp_full_atan::Rel + fp_full_atan::Abs), ddk::lean::atan_err(), 1.0)
+  LIBQ_ENGINE_KERNEL(asin, asin_k, asin, 1, fp_limit(fp_full_asin::Rel),
+                     ddk::lean::asin_err(), 1.0 / fpk::fp_sqrt((1.0 - x) * (1.0 + x)))
   LIBQ_ENGINE_KERNEL(acos, asin_k, acos, 2, fp_limit(4 * fp_full_asin::AcosRel),
-                       1.0 / fpk::fp_sqrt((1.0 - x) * (1.0 + x)))
-  LIBQ_ENGINE_KERNEL(log, log_k, log, unbounded, fp_limit(fp_full_log::Rel), 1.0 / __builtin_fabs(x))
-  LIBQ_ENGINE_KERNEL(log2, log_k, log2, unbounded, fp_limit(fp_full_log::Rel2), 1.5 / __builtin_fabs(x))
-  LIBQ_ENGINE_KERNEL(log10, log_k, log10, unbounded, fp_limit(fp_full_log::Rel10), 1.0 / __builtin_fabs(x))
-  LIBQ_ENGINE_KERNEL(asinh, log_k, asinh, unbounded, fp_limit(fp_full_log::AsinhRel), 1.0)
+                     ddk::lean::asin_err(), 1.0 / fpk::fp_sqrt((1.0 - x) * (1.0 + x)))
+  LIBQ_ENGINE_KERNEL(log, log_k, log, unbounded, fp_limit(fp_full_log::Rel),
+                     ddk::lean_log::Abs, 1.0 / __builtin_fabs(x))
+  LIBQ_ENGINE_KERNEL(log2, log_k, log2, unbounded, fp_limit(fp_full_log::Rel2),
+                     1.4427 * ddk::lean_log::Abs, 1.5 / __builtin_fabs(x))
+  LIBQ_ENGINE_KERNEL(log10, log_k, log10, unbounded, fp_limit(fp_full_log::Rel10),
+                     ddk::lean_log::Abs, 1.0 / __builtin_fabs(x))
+  LIBQ_ENGINE_KERNEL(asinh, log_k, asinh, unbounded, fp_limit(fp_full_log::AsinhRel), ddk::lean_log::Abs, 1.0)
   LIBQ_ENGINE_KERNEL(atanh, log_k, atanh, unbounded, fp_limit(fp_full_log::Rel + fp_full_log::AtanhAbs),
-                       1.0 / ((1.0 - x) * (1.0 + x)))
-  // cbrt = e^(ln|x|/3): the log's error grows with |ln|x||, up to 2^4.
-  LIBQ_ENGINE_KERNEL(cbrt, pow_k, cbrt, unbounded,
-                       fp_limit(fp_full_exp::Rel + 16 * fpk::pow_k<fpk::full_bits>::YRel),
-                       x == 0 ? 0.0 : __builtin_fabs(v / x))
-
-  // acosh: the dd kernel's bound grows near 1 as 2^-92/√(1 − 1/x²).
-  struct fp_acosh_eval
-  {
-    static double dd_eval(double x, double v)
-    {
-      return dd_abs / fpk::fp_sqrt(1.0 - 1.0 / (x * x)) + dd_eval_bound(x, v);
-    }
-  };
-  LIBQ_ENGINE_KERNEL_ON(fp_acosh_eval, acosh, log_k, acosh, unbounded, fp_limit(fp_full_log::AcoshRel),
-                          1.0 / fpk::fp_sqrt((x - 1.0) * (x + 1.0)))
-  #undef LIBQ_ENGINE_KERNEL_ON
+                     ddk::lean_log::Abs, 1.0 / ((1.0 - x) * (1.0 + x)))
+  LIBQ_ENGINE_KERNEL(acosh, log_k, acosh, unbounded, fp_limit(fp_full_log::AcoshRel),
+                     ddk::lean_log::Abs, 1.0 / fpk::fp_sqrt((x - 1.0) * (x + 1.0)))
   #undef LIBQ_ENGINE_KERNEL
 
-  // sqrt: correctly rounded.
-  struct fp_sqrt : fp_plain
+  // sqrt, correctly rounded, and cbrt = e^(ln|x|/3), whose log's error grows with |ln|x||, up to 2^4.
+  // Each has one dd kernel.
+  struct fp_sqrt
   {
-    static constexpr int Mag   = unbounded;
-    static constexpr int Limit = fp_limit(fpk::sqrt_rel);
+    static constexpr int Mag       = unbounded;
+    static constexpr int Limit     = fp_limit(fpk::sqrt_rel);
+    static constexpr int LeanLimit = 0;
     template <int T>
     static double value(double x, double& bound)
     {
@@ -430,10 +511,27 @@ namespace q::math::detail::engine
       bound = fpk::sqrt_rel * v;
       return v;
     }
-    template <typename D>
-    static D dd_value(D x)
+    template <class Set, typename D>
+    static D dd_value(D x, double& bound)
     {
-      return ddk::sqrt(x);
+      return ddk::sqrt(x, bound);
+    }
+    static double slope(double x, double v) { return x == 0 ? 0.0 : __builtin_fabs(v / x); }
+  };
+  struct fp_cbrt
+  {
+    static constexpr int Mag       = unbounded;
+    static constexpr int Limit     = fp_limit(fp_full_exp::Rel + 16 * fpk::pow_k<fpk::full_bits>::YRel);
+    static constexpr int LeanLimit = 0;
+    template <int T>
+    static double value(double x, double& bound)
+    {
+      return fpk::pow_k<T>::cbrt(x, bound);
+    }
+    template <class Set, typename D>
+    static D dd_value(D x, double& bound)
+    {
+      return ddk::cbrt(x, bound);
     }
     static double slope(double x, double v) { return x == 0 ? 0.0 : __builtin_fabs(v / x); }
   };
@@ -441,13 +539,15 @@ namespace q::math::detail::engine
   // The kernels of the two-input functions and of tan, pow and Base^x: their bits and limits.
   struct fp_tan
   {
-    static constexpr int Mag   = unbounded;
-    static constexpr int Limit = fp_limit(fp_full_trig::TanRel);
+    static constexpr int Mag       = unbounded;
+    static constexpr int Limit     = fp_limit(fp_full_trig::TanRel);
+    static constexpr int LeanLimit = fp_limit(ddk::lean_trig::Abs);
   };
   struct fp_atan2
   {
-    static constexpr int Mag   = 2;
-    static constexpr int Limit = fp_limit(4 * fp_full_atan::Atan2Rel + fp_full_atan::Atan2Abs);
+    static constexpr int Mag       = 2;
+    static constexpr int Limit     = fp_limit(4 * fp_full_atan::Atan2Rel + fp_full_atan::Atan2Abs);
+    static constexpr int LeanLimit = fp_limit(ddk::lean::atan2_err());
   };
   struct fp_hypot
   {
@@ -457,13 +557,15 @@ namespace q::math::detail::engine
   // pow's bound grows with |e·ln b|: the limit holds up to 2^4.
   struct fp_pow
   {
-    static constexpr int Mag   = unbounded;
-    static constexpr int Limit = fp_limit(fp_full_exp::Rel + 16 * fpk::pow_k<fpk::full_bits>::YRel);
+    static constexpr int Mag       = unbounded;
+    static constexpr int Limit     = fp_limit(fp_full_exp::Rel + 16 * fpk::pow_k<fpk::full_bits>::YRel);
+    static constexpr int LeanLimit = fp_limit(ddk::lean_log::Abs);
   };
   struct fp_pow_base
   {
-    static constexpr int Mag   = unbounded;
-    static constexpr int Limit = fp_limit(fp_full_exp::RelLo);
+    static constexpr int Mag       = unbounded;
+    static constexpr int Limit     = fp_limit(fp_full_exp::RelLo);
+    static constexpr int LeanLimit = fp_limit(ddk::lean_exp::Rel);
   };
 
   // The tier's attempt for a one-input kernel K at input x (as read from In).
@@ -547,116 +649,76 @@ namespace q::math::detail::engine
       bound += v * input_rel<In> * __builtin_fabs(y);
     return fp_decide(v, bound, out);
   }
-  // The lean dd kernel of K, where it has one (math/detail/dd.hpp): its value at x and its proved bound.
-  template <typename K>
-  struct dd_lean {};
-  #define LIBQ_ENGINE_LEAN(fn)           \
-    template <>                          \
-    struct dd_lean<fp_##fn>              \
-    {                                    \
-      template <typename D>              \
-      static D value(D x, double& bound) \
-      {                                  \
-        return ddk::fn##_lean(x, bound); \
-      }                                  \
-    };
-  LIBQ_ENGINE_LEAN(sin)
-  LIBQ_ENGINE_LEAN(cos)
-  LIBQ_ENGINE_LEAN(exp)
-  LIBQ_ENGINE_LEAN(exp2)
-  LIBQ_ENGINE_LEAN(log)
-  LIBQ_ENGINE_LEAN(log2)
-  LIBQ_ENGINE_LEAN(log10)
-  LIBQ_ENGINE_LEAN(sinh)
-  LIBQ_ENGINE_LEAN(cosh)
-  LIBQ_ENGINE_LEAN(tanh)
-  LIBQ_ENGINE_LEAN(asinh)
-  LIBQ_ENGINE_LEAN(acosh)
-  LIBQ_ENGINE_LEAN(atanh)
-  LIBQ_ENGINE_LEAN(atan)
-  LIBQ_ENGINE_LEAN(asin)
-  LIBQ_ENGINE_LEAN(acos)
-  #undef LIBQ_ENGINE_LEAN
-  template <typename K>
-  concept has_dd_lean = requires(ddk::dd x, double& b) { dd_lean<K>::template value<ddk::dd>(x, b); };
+  // Whether the lean kernel of K goes first.
+  template <num_like Out, typename K>
+  inline constexpr bool lean_first = fp_bits<Out, K::Mag> <= K::LeanLimit;
 
-  // The full dd kernel at x (read from In).
-  template <num_like Out, typename K, num_like In>
-  inline bool dd_full_attempt(const ddk::dd& x, Out& out)
-  {
-    const ddk::dd v{K::dd_value(x)};
-    double        bound{K::dd_eval(x.Hi, v.Hi)};
-    if constexpr (dd_input_rel<In> != 0)
-      bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
-    return dd_decide(v, bound, out);
-  }
-
-  // A full attempt's result, returned in registers from the cold call.
+  // An attempt's result, returned in registers from a cold call.
   template <num_like Out>
-  struct full_result
+  struct dd_result
   {
     Out  Value;
     bool Ok;
   };
 
-  // A lean attempt (its value, setting the bound) first, then the full one out of line.
-  // full fills the slot it is given and captures by value,
-  // so neither the inputs nor out leave registers on the fast path.
-  template <num_like Out, typename Lean, typename Full>
-  [[gnu::always_inline]] inline bool dd_lean_first(const Lean& lean, const Full& full, Out& out)
+  // The dd kernels' attempts: kernel.operator()<Set>(bound) is the value from a set (dd.hpp's lean or full),
+  // and sets its bound. With Lean the lean set's first, then the full one's out of line;
+  // else the full set's alone.
+  // kernel captures by value, so neither the inputs nor out leave registers on the fast path.
+  template <num_like Out, bool Lean, typename Kernel>
+  [[gnu::always_inline]] inline bool dd_attempts(const Kernel& kernel, Out& out)
   {
-    double        bound;
-    const ddk::dd v{lean(bound)};
-    if (dd_decide(v, bound, out))
-      return true;
-    const auto r{cold_call(
-      [full]
-      {
-        full_result<Out> f{};
-        f.Ok = full(f.Value);
-        return f;
-      })};
-    if (r.Ok)
-      out = r.Value;
-    return r.Ok;
+    if constexpr (Lean)
+    {
+      double        bound;
+      const ddk::dd v{kernel.template operator()<ddk::lean>(bound)};
+      if (dd_decide(v, bound, out))
+        return true;
+      const auto r{cold_call(
+        [kernel]
+        {
+          dd_result<Out> f{};
+          f.Ok = dd_attempts<Out, false>(kernel, f.Value);
+          return f;
+        })};
+      if (r.Ok)
+        out = r.Value;
+      return r.Ok;
+    }
+    else
+    {
+      double        bound;
+      const ddk::dd v{kernel.template operator()<ddk::full>(bound)};
+      return dd_decide(v, bound, out);
+    }
   }
 
-  // The lean kernel first where K has one, then the full one.
+  // A one-input kernel K: its value, and the input's rounding times its slope.
   template <num_like Out, typename K, num_like In>
   inline bool dd_attempt(const In& in, Out& out)
   {
     const ddk::dd x{dd_read(in)};
-    if constexpr (has_dd_lean<K>)
-      return dd_lean_first(
-        [&](double& bound)
-        {
-          const ddk::dd v{dd_lean<K>::value(x, bound)};
-          if constexpr (dd_input_rel<In> != 0)
-            bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
-          return v;
-        },
-        [=](Out& o) { return dd_full_attempt<Out, K, In>(x, o); },
-        out);
-    else
-      return dd_full_attempt<Out, K, In>(x, out);
+    return dd_attempts<Out, lean_first<Out, K>>(
+      [x]<class Set>(double& bound)
+      {
+        const ddk::dd v{K::template dd_value<Set>(x, bound)};
+        if constexpr (dd_input_rel<In> != 0)
+          bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+        return v;
+      },
+      out);
   }
 
   template <num_like Out, num_like InY, num_like InX>
   inline bool dd_attempt_atan2(const InY& yi, const InX& xi, Out& out)
   {
-    const ddk::dd    y{dd_read(yi)}, x{dd_read(xi)};
-    constexpr double input{dd_input_rel<InY> + dd_input_rel<InX>};
-    return dd_lean_first(
-      [&](double& bound)
+    const ddk::dd y{dd_read(yi)}, x{dd_read(xi)};
+    return dd_attempts<Out, lean_first<Out, fp_atan2>>(
+      [=]<class Set>(double& bound)
       {
-        const ddk::dd v{ddk::atan2_lean(y, x, bound)};
-        bound += input;
+        const ddk::dd v{Set::atan2(y, x, bound)};
+        bound += dd_input_rel<InY> + dd_input_rel<InX>;
         return v;
-      },
-      [=](Out& o)
-      {
-        const ddk::dd v{ddk::atan2(y, x)};
-        return dd_decide(v, dd_eval_bound(1.0, v.Hi) + input, o);
       },
       out);
   }
@@ -665,9 +727,9 @@ namespace q::math::detail::engine
   inline bool dd_attempt_hypot(const InX& xi, const InY& yi, Out& out)
   {
     const ddk::dd x{dd_read(xi)}, y{dd_read(yi)};
-    const ddk::dd v{ddk::hypot(x, y)};
-    const double  ax{__builtin_fabs(x.Hi)}, ay{__builtin_fabs(y.Hi)};
-    const double  bound{dd_eval_bound(std::max(ay, ax), v.Hi) + dd_input_rel<InX> * ax + dd_input_rel<InY> * ay};
+    double        bound;
+    const ddk::dd v{ddk::hypot(x, y, bound)};
+    bound += dd_input_rel<InX> * __builtin_fabs(x.Hi) + dd_input_rel<InY> * __builtin_fabs(y.Hi);
     return dd_decide(v, bound, out);
   }
 
@@ -676,64 +738,46 @@ namespace q::math::detail::engine
   inline bool dd_attempt_tan(const In& in, Out& out)
   {
     const ddk::dd x{dd_read(in)};
-    auto          input = [=](double t) { return dd_input_rel<In> * __builtin_fabs(x.Hi) * (1 + t * t); };
-    return dd_lean_first(
-      [&](double& bound)
+    return dd_attempts<Out, lean_first<Out, fp_tan>>(
+      [x]<class Set>(double& bound)
       {
-        const ddk::dd t{ddk::tan_lean(x, bound)};
-        bound += input(t.Hi);
+        const ddk::dd t{Set::tan(x, bound)};
+        bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * (1 + t.Hi * t.Hi);
         return t;
-      },
-      [=](Out& o)
-      {
-        const ddk::dd t{ddk::tan(x)};
-        const double  sec2{1 + t.Hi * t.Hi}, mx{std::max(1.0, __builtin_fabs(x.Hi))};
-        return dd_decide(t, dd_rel * sec2 * mx + dd_abs * mx + input(t.Hi), o);
       },
       out);
   }
 
-  // pow = e^(e·ln b), as in the double tier; e·ln b within the exp range.
-  // The lean form: ln b within the lean log's bound Bl moves y = e·ln b by |e|·Bl,
-  // the product rounds within 4U² of |y|, and e^y adds its own Rel, all relative to v.
-  // The inputs' roundings add |e|·rel(b) and |y|·rel(e).
+  // pow = e^(e·ln b), as in the double tier; e·ln b within the exp range (else no bound).
+  // ln b within the log's bound Bl moves y = e·ln b by |e|·Bl, the product rounds within mul_err of |y|,
+  // and e^y adds its own error, all relative to v. The inputs' roundings add |e|·rel(b) and |y|·rel(e).
   template <num_like Out, num_like InB, num_like InE>
   inline bool dd_attempt_pow(const InB& bi, const InE& ei, Out& out)
   {
     const ddk::dd b{dd_read(bi)}, e{dd_read(ei)};
     if (!(b.Hi > 0))
       return false;
-    auto input = [=](double L) { return dd_input_rel<InB> * __builtin_fabs(e.Hi) + dd_input_rel<InE> * L; };
-    return dd_lean_first(
-      [&](double& bound)
+    return dd_attempts<Out, lean_first<Out, fp_pow>>(
+      [=]<class Set>(double& bound)
       {
-        const ddk::dd y{ddk::mul(ddk::log_lean(b, bound), e)};
+        const ddk::dd y{ddk::mul(Set::log(b, bound), e)};
         const double  L{__builtin_fabs(y.Hi)};
         if (!(L <= 700))
         {
           bound = __builtin_inf();
           return ddk::dd{0, 0};
         }
-        const ddk::dd v{ddk::exp_lean_value(y)};
+        const ddk::dd v{Set::exp_value(y)};
         bound = __builtin_fabs(v.Hi)
-                  * (ddk::lean_exp::Rel + __builtin_fabs(e.Hi) * bound * (1 + 0x1p-40)
-                     + 4 * fpk::unit_roundoff2 * L + input(L))
+                  * (Set::exp_rel(y.Hi) + __builtin_fabs(e.Hi) * bound * (1 + 0x1p-40) + ddk::mul_err * L
+                     + dd_input_rel<InB> * __builtin_fabs(e.Hi) + dd_input_rel<InE> * L)
               + fpk::tiny;
         return v;
-      },
-      [=](Out& o)
-      {
-        const ddk::dd y{ddk::mul(ddk::log(b), e)};
-        const double  L{__builtin_fabs(y.Hi)};
-        if (!(L <= 700))
-          return false;
-        const ddk::dd v{ddk::exp(y)};
-        return dd_decide(v, __builtin_fabs(v.Hi) * (dd_rel * (1 + L) + input(L)) + dd_abs, o);
       },
       out);
   }
 
-  // Base^x = e^(x·ln Base): ln Base within 2^-104 and the product's 4U².
+  // Base^x = e^(x·ln Base): ln Base within 2^-104 and the product's mul_err.
   // x·ln Base within the exp range (else the integer path decides).
   template <num_like Out, std::int64_t Base, num_like In>
   inline bool dd_attempt_pow_base(const In& xi, Out& out)
@@ -743,19 +787,13 @@ namespace q::math::detail::engine
     const double  L{__builtin_fabs(y.Hi)};
     if (!(L <= 700))
       return false;
-    return dd_lean_first(
-      [&](double& bound)
+    return dd_attempts<Out, lean_first<Out, fp_pow_base>>(
+      [=]<class Set>(double& bound)
       {
-        const ddk::dd v{ddk::exp_lean_value(y)};
-        bound = __builtin_fabs(v.Hi)
-                  * (ddk::lean_exp::Rel + (4 * fpk::unit_roundoff2 + ddk::table_err + dd_input_rel<In>) * L)
+        const ddk::dd v{Set::exp_value(y)};
+        bound = __builtin_fabs(v.Hi) * (Set::exp_rel(y.Hi) + (ddk::mul_err + ddk::table_err + dd_input_rel<In>) * L)
               + fpk::tiny;
         return v;
-      },
-      [=](Out& o)
-      {
-        const ddk::dd v{ddk::exp(y)};
-        return dd_decide(v, __builtin_fabs(v.Hi) * (dd_rel * (1 + L) + dd_input_rel<In> * L) + dd_abs, o);
       },
       out);
   }

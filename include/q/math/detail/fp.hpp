@@ -851,22 +851,18 @@ namespace q::math::detail::fp
   // Past T = 52 (outputs past 42 bits, where that would not decide at |y| = 16)
   // y comes from the log's Hi + Lo instead: within |y|·(HlRel + 2^-103) (the low parts' roundings),
   // and e^y sees one more rounding (RelLo).
-  template <int T>
+  template <int T, int LogT = (T + 10 < full_bits ? T + 10 : full_bits)>
   struct pow_k
   {
-    using L = log_k<T + 10 < full_bits ? T + 10 : full_bits>;
+    using L = log_k<LogT>;
     using E = exp_k<T>;
     static constexpr bool   Hl   = T > 52;
     static constexpr double YRel = Hl ? up(L::HlRel + 0x1p-103) : up(L::Rel + 2 * unit_roundoff);
     static constexpr double ERel = Hl ? E::RelLo : E::Rel;
 
-    static double cbrt(double x, double& bound)
+    // ∛x, x != 0, within rel of it, relatively.
+    static double cbrt_rel(double x, double& rel)
     {
-      if (x == 0.0)
-      {
-        bound = 0;
-        return 0.0;
-      }
       const double a{x < 0 ? -x : x};
       double       y, m;
       if constexpr (Hl)
@@ -881,8 +877,20 @@ namespace q::math::detail::fp
         y = L::value(a) * third;
         m = E::value(y);
       }
-      bound = m * (ERel + __builtin_fabs(y) * YRel) + tiny;
+      rel = ERel + __builtin_fabs(y) * YRel;
       return x < 0 ? -m : m;
+    }
+    static double cbrt(double x, double& bound)
+    {
+      if (x == 0.0)
+      {
+        bound = 0;
+        return 0.0;
+      }
+      double       rel;
+      const double v{cbrt_rel(x, rel)};
+      bound = __builtin_fabs(v) * rel + tiny;
+      return v;
     }
 
     // b^e for b > 0, |e·ln b| ≤ 745 (else false).
@@ -924,16 +932,8 @@ namespace q::math::detail::fp
   inline constexpr double sqrt_rel = up(unit_roundoff), hypot_rel = up(2 * unit_roundoff);
   inline double fp_hypot(double x, double y) { return std::sqrt(fma(x, x, y * y)); }
 
-  // Seeds of the dd tier's Newton steps: one step squares a seed's error,
-  // so 2^-48 is enough (the dd kernels' test checks the result).
+  // The target of the dd tier's cbrt seed (pow_k::cbrt_rel): its Newton step squares the seed's error.
   inline constexpr int seed_bits = 48;
-  inline double seed_cbrt(double x)
-  {
-    if (x == 0.0)
-      return 0.0;
-    const double m{exp_k<seed_bits>::value(log_k<seed_bits>::value(x < 0 ? -x : x) * third)};
-    return x < 0 ? -m : m;
-  }
 
 } // namespace q::math::detail::fp
 

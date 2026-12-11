@@ -1151,67 +1151,13 @@ TEST(MathAdaptiveTest, dd_tier_agrees_with_the_integer_path) {
 #undef DD_CHECK
 
 #ifndef LIBQ_MATH_NO_FP
-// The dd kernels against the integer path at 150 bits: every error is at
-// least 2^8 below the tier's bound (2^-88 relative plus 2^-92·max(1, |x|)).
+// The dd kernels, full and lean, against the integer path at 150 bits: every error is within the kernel's
+// proved bound, for inputs read exactly (doubles) and within 2^-100 (a notch of 1/3, its rounding added at slope 1·|v|).
 namespace {
 namespace ddk = q::math::detail::dd;
 
 template <num_like In, typename Core, typename F>
 double dd_worst_ratio(F kernel) {
-    const long long count = static_cast<long long>(grid_of<In>.step_count());
-    double          worst = 0;
-    for (long long i = 0; i <= count; ++i) {
-        const In      x     = In::from_raw(detail::raw_from_offset<In>(static_cast<std::uint64_t>(i)), unsafe);
-        const auto    a     = Core{engine::exact_input(x)}.template run<150>();
-        const ddk::dd ref   = ddk::of_fixed(a.Value, a.Scale);
-        const ddk::dd v     = kernel(ddk::dd{to<double>(x), 0});
-        const double  err   = std::fabs(ddk::sub(v, ref).Hi);
-        const double  xd    = std::fabs(to<double>(x));
-        const double  bound = engine::dd_eval_bound(xd, ref.Hi);
-        worst               = std::max(worst, err / bound);
-    }
-    return worst;
-}
-} // namespace
-
-    #define DD_ACCURACY(fn, In, ...) \
-        EXPECT_LE((dd_worst_ratio<In, __VA_ARGS__>([](ddk::dd x) { return ddk::fn(x); })), 0x1p-8) << #fn
-
-TEST(MathAdaptiveTest, dd_kernels_stay_far_inside_their_bound) {
-    LIBQ_RELEASE_ONLY();
-    using big   = id<"[-600..600] 1/8 round_half_away">;
-    using turns = id<"[-1'000'000..1'000'000] 64 round_half_away">;
-    DD_ACCURACY(exp, sym4, engine::exp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, 8>);
-    DD_ACCURACY(exp, big, engine::exp_core<engine::input_limbs<big>, engine::in_mag<big>, 1000>);
-    DD_ACCURACY(exp2, sym4, engine::exp2_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, 8>);
-    DD_ACCURACY(sin, sym4, engine::trig_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::trig::sin, 1>);
-    DD_ACCURACY(cos, sym4, engine::trig_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::trig::cos, 1>);
-    DD_ACCURACY(
-        sin, turns, engine::trig_core<engine::input_limbs<turns>, engine::in_mag<turns>, engine::trig::sin, 1>);
-    DD_ACCURACY(atan, sym4, engine::atan_core<engine::input_limbs<sym4>>);
-    DD_ACCURACY(sinh, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::sinh, 8>);
-    DD_ACCURACY(cosh, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::cosh, 8>);
-    DD_ACCURACY(tanh, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::tanh, 1>);
-    DD_ACCURACY(asinh, sym4, engine::ahyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::ahyp::asinh>);
-    DD_ACCURACY(cbrt, sym4, engine::cbrt_core<engine::input_limbs<sym4>>);
-    DD_ACCURACY(log, pos64, engine::log_core<engine::input_limbs<pos64>>);
-    DD_ACCURACY(log2, pos64, engine::logb_core<engine::input_limbs<pos64>, 2>);
-    DD_ACCURACY(log10, pos64, engine::logb_core<engine::input_limbs<pos64>, 10>);
-    DD_ACCURACY(sqrt, pos64, engine::sqrt_core<engine::input_limbs<pos64>>);
-    DD_ACCURACY(asin, unit_value, engine::asin_core<engine::input_limbs<unit_value>>);
-    DD_ACCURACY(acos, unit_value, engine::acos_core<engine::input_limbs<unit_value>>);
-    DD_ACCURACY(
-        atanh, open1, engine::ahyp_core<engine::input_limbs<open1>, engine::in_mag<open1>, engine::ahyp::atanh>);
-    DD_ACCURACY(acosh, ge1, engine::ahyp_core<engine::input_limbs<ge1>, engine::in_mag<ge1>, engine::ahyp::acosh>);
-}
-    #undef DD_ACCURACY
-
-// The lean dd kernels against the integer path at 150 bits: every error is
-// within the kernel's proved bound, for inputs read exactly (doubles) and
-// within 2^-100 (a notch of 1/3, its rounding added at slope 1·|v|).
-namespace {
-template <num_like In, typename Core, typename F>
-double lean_worst_ratio(F kernel) {
     const long long count = static_cast<long long>(grid_of<In>.step_count());
     double          worst = 0;
     for (long long i = 0; i <= count; ++i) {
@@ -1223,80 +1169,94 @@ double lean_worst_ratio(F kernel) {
         const ddk::dd v   = kernel(xd, bound);
         const double  err = std::fabs(ddk::sub(v, ref).Hi);
         bound += engine::dd_input_rel<In> * std::fabs(xd.Hi) * std::max(1.0, std::fabs(v.Hi)) * 1.0001;
-        worst = std::max(worst, err / bound);
+        if (err != 0)
+            worst = std::max(worst, err / bound);
     }
     return worst;
 }
-} // namespace
 
-    #define LEAN_BOUND(fn, In, ...) \
-        EXPECT_LE((lean_worst_ratio<In, __VA_ARGS__>([](ddk::dd x, double& b) { return ddk::fn(x, b); })), 1.0) << #fn
+// √(x² + 9/16), for hypot(x, 3/4).
+template <std::size_t E>
+struct hypot_three_quarters {
+    wide_rational<E> X;
+    template <int W>
+    constexpr auto run() const {
+        constexpr std::size_t L = 2 * E + 2;
+        using F                 = wide_rational<L>;
+        const F x{X};
+        return engine::sqrt_core<L>{x * x + F{wide_sint<L>{9}, wide_sint<L>{16}}}.template run<W>();
+    }
+};
 
-TEST(MathAdaptiveTest, lean_dd_kernels_stay_within_their_proved_bounds) {
-    LIBQ_RELEASE_ONLY();
+    #define DD_BOUND(kernel, In, ...) \
+        EXPECT_LE((dd_worst_ratio<In, __VA_ARGS__>([](ddk::dd x, double& b) { return kernel; })), 1.0) << #kernel
+    #define SET_BOUND(fn, In, ...) DD_BOUND(Set::fn(x, b), In, __VA_ARGS__)
+
+template <class Set>
+void dd_kernels_within_their_bounds() {
     using big    = id<"[-600..600] 1/8 round_half_away">;
     using turns  = id<"[-1'000'000..1'000'000] 64 round_half_away">;
     using thirds = id<key{grid{{-4, 4}, rational{1, 3 * 128}}, round_half_away}>;
     using fine   = id<key{grid{{rational{-1, 64}, rational{1, 64}}, rational{1, 1 << 20}}, round_half_away}>;
-    LEAN_BOUND(
-        sin_lean, sym4, engine::trig_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::trig::sin, 1>);
-    LEAN_BOUND(
-        cos_lean, sym4, engine::trig_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::trig::cos, 1>);
-    LEAN_BOUND(
-        sin_lean, turns, engine::trig_core<engine::input_limbs<turns>, engine::in_mag<turns>, engine::trig::sin, 1>);
-    LEAN_BOUND(
-        cos_lean, turns, engine::trig_core<engine::input_limbs<turns>, engine::in_mag<turns>, engine::trig::cos, 1>);
-    LEAN_BOUND(sin_lean,
-               thirds,
-               engine::trig_core<engine::input_limbs<thirds>, engine::in_mag<thirds>, engine::trig::sin, 1>);
-    LEAN_BOUND(cos_lean,
-               thirds,
-               engine::trig_core<engine::input_limbs<thirds>, engine::in_mag<thirds>, engine::trig::cos, 1>);
-    LEAN_BOUND(
-        sin_lean, fine, engine::trig_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::trig::sin, 1>);
-    LEAN_BOUND(
-        cos_lean, fine, engine::trig_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::trig::cos, 1>);
-    LEAN_BOUND(exp_lean, sym4, engine::exp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, 8>);
-    LEAN_BOUND(exp_lean, big, engine::exp_core<engine::input_limbs<big>, engine::in_mag<big>, 1000>);
-    LEAN_BOUND(exp_lean, thirds, engine::exp_core<engine::input_limbs<thirds>, engine::in_mag<thirds>, 8>);
-    LEAN_BOUND(exp_lean, fine, engine::exp_core<engine::input_limbs<fine>, engine::in_mag<fine>, 1>);
-    LEAN_BOUND(exp2_lean, sym4, engine::exp2_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, 8>);
-    LEAN_BOUND(exp2_lean, big, engine::exp2_core<engine::input_limbs<big>, engine::in_mag<big>, 1000>);
+    SET_BOUND(
+        sin, sym4, engine::trig_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::trig::sin, 1>);
+    SET_BOUND(
+        cos, sym4, engine::trig_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::trig::cos, 1>);
+    SET_BOUND(
+        sin, turns, engine::trig_core<engine::input_limbs<turns>, engine::in_mag<turns>, engine::trig::sin, 1>);
+    SET_BOUND(
+        cos, turns, engine::trig_core<engine::input_limbs<turns>, engine::in_mag<turns>, engine::trig::cos, 1>);
+    SET_BOUND(sin,
+              thirds,
+              engine::trig_core<engine::input_limbs<thirds>, engine::in_mag<thirds>, engine::trig::sin, 1>);
+    SET_BOUND(cos,
+              thirds,
+              engine::trig_core<engine::input_limbs<thirds>, engine::in_mag<thirds>, engine::trig::cos, 1>);
+    SET_BOUND(
+        sin, fine, engine::trig_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::trig::sin, 1>);
+    SET_BOUND(
+        cos, fine, engine::trig_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::trig::cos, 1>);
+    SET_BOUND(exp, sym4, engine::exp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, 8>);
+    SET_BOUND(exp, big, engine::exp_core<engine::input_limbs<big>, engine::in_mag<big>, 1000>);
+    SET_BOUND(exp, thirds, engine::exp_core<engine::input_limbs<thirds>, engine::in_mag<thirds>, 8>);
+    SET_BOUND(exp, fine, engine::exp_core<engine::input_limbs<fine>, engine::in_mag<fine>, 1>);
+    SET_BOUND(exp2, sym4, engine::exp2_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, 8>);
+    SET_BOUND(exp2, big, engine::exp2_core<engine::input_limbs<big>, engine::in_mag<big>, 1000>);
     using near1 = id<key{grid{{rational{63, 64}, rational{65, 64}}, rational{1, 1 << 20}}, round_half_away}>;
     using huge  = id<key{grid{{rational{1, 1 << 10}, 1LL << 36}, rational{1, 1 << 10}}, round_half_away}>;
     static_assert(engine::dd_input<huge>); // indices below 2^53: read exactly
-    LEAN_BOUND(log_lean, pos64, engine::log_core<engine::input_limbs<pos64>>);
-    LEAN_BOUND(log_lean, near1, engine::log_core<engine::input_limbs<near1>>);
-    LEAN_BOUND(log2_lean, pos64, engine::logb_core<engine::input_limbs<pos64>, 2>);
-    LEAN_BOUND(log10_lean, pos64, engine::logb_core<engine::input_limbs<pos64>, 10>);
-    LEAN_BOUND(tan_lean,
-               tan_in,
-               engine::trig_core<engine::input_limbs<tan_in>, engine::in_mag<tan_in>, engine::trig::tan, 12>);
-    LEAN_BOUND(
-        sinh_lean, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::sinh, 8>);
-    LEAN_BOUND(
-        sinh_lean, fine, engine::hyp_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::hyp::sinh, 1>);
-    LEAN_BOUND(
-        cosh_lean, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::cosh, 8>);
-    LEAN_BOUND(
-        tanh_lean, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::tanh, 1>);
-    LEAN_BOUND(
-        tanh_lean, fine, engine::hyp_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::hyp::tanh, 1>);
-    LEAN_BOUND(
-        asinh_lean, sym4, engine::ahyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::ahyp::asinh>);
-    LEAN_BOUND(
-        asinh_lean, fine, engine::ahyp_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::ahyp::asinh>);
-    LEAN_BOUND(acosh_lean, ge1, engine::ahyp_core<engine::input_limbs<ge1>, engine::in_mag<ge1>, engine::ahyp::acosh>);
+    SET_BOUND(log, pos64, engine::log_core<engine::input_limbs<pos64>>);
+    SET_BOUND(log, near1, engine::log_core<engine::input_limbs<near1>>);
+    SET_BOUND(log2, pos64, engine::logb_core<engine::input_limbs<pos64>, 2>);
+    SET_BOUND(log10, pos64, engine::logb_core<engine::input_limbs<pos64>, 10>);
+    SET_BOUND(tan,
+              tan_in,
+              engine::trig_core<engine::input_limbs<tan_in>, engine::in_mag<tan_in>, engine::trig::tan, 12>);
+    SET_BOUND(
+        sinh, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::sinh, 8>);
+    SET_BOUND(
+        sinh, fine, engine::hyp_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::hyp::sinh, 1>);
+    SET_BOUND(
+        cosh, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::cosh, 8>);
+    SET_BOUND(
+        tanh, sym4, engine::hyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::hyp::tanh, 1>);
+    SET_BOUND(
+        tanh, fine, engine::hyp_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::hyp::tanh, 1>);
+    SET_BOUND(
+        asinh, sym4, engine::ahyp_core<engine::input_limbs<sym4>, engine::in_mag<sym4>, engine::ahyp::asinh>);
+    SET_BOUND(
+        asinh, fine, engine::ahyp_core<engine::input_limbs<fine>, engine::in_mag<fine>, engine::ahyp::asinh>);
+    SET_BOUND(acosh, ge1, engine::ahyp_core<engine::input_limbs<ge1>, engine::in_mag<ge1>, engine::ahyp::acosh>);
     using above1 = id<key{grid{{1, rational{65, 64}}, rational{1, 1 << 20}}, round_half_away}>;
-    LEAN_BOUND(acosh_lean,
-               above1,
-               engine::ahyp_core<engine::input_limbs<above1>, engine::in_mag<above1>, engine::ahyp::acosh>);
-    LEAN_BOUND(
-        atanh_lean, open1, engine::ahyp_core<engine::input_limbs<open1>, engine::in_mag<open1>, engine::ahyp::atanh>);
-    LEAN_BOUND(atan_lean, sym4, engine::atan_core<engine::input_limbs<sym4>>);
-    LEAN_BOUND(atan_lean, thirds, engine::atan_core<engine::input_limbs<thirds>>);
-    LEAN_BOUND(asin_lean, unit_value, engine::asin_core<engine::input_limbs<unit_value>>);
-    LEAN_BOUND(acos_lean, unit_value, engine::acos_core<engine::input_limbs<unit_value>>);
+    SET_BOUND(acosh,
+              above1,
+              engine::ahyp_core<engine::input_limbs<above1>, engine::in_mag<above1>, engine::ahyp::acosh>);
+    SET_BOUND(
+        atanh, open1, engine::ahyp_core<engine::input_limbs<open1>, engine::in_mag<open1>, engine::ahyp::atanh>);
+    SET_BOUND(atan, sym4, engine::atan_core<engine::input_limbs<sym4>>);
+    SET_BOUND(atan, thirds, engine::atan_core<engine::input_limbs<thirds>>);
+    SET_BOUND(asin, unit_value, engine::asin_core<engine::input_limbs<unit_value>>);
+    SET_BOUND(acos, unit_value, engine::acos_core<engine::input_limbs<unit_value>>);
     // A sparse sweep of a wide grid: 4096 points spread over it.
     const auto x = [](long long i) {
         return huge::from_raw(detail::raw_from_offset<huge>(static_cast<std::uint64_t>(i)), unsafe);
@@ -1306,12 +1266,117 @@ TEST(MathAdaptiveTest, lean_dd_kernels_stay_within_their_proved_bounds) {
     for (long long i = 1; i < count; i += count / 4096 + 1) {
         const auto    a = engine::log_core<engine::input_limbs<huge>>{engine::exact_input(x(i))}.template run<150>();
         double        b = 0;
-        const ddk::dd v = ddk::log_lean(engine::dd_read(x(i)), b);
+        const ddk::dd v = Set::log(engine::dd_read(x(i)), b);
         worst           = std::max(worst, std::fabs(ddk::sub(v, ddk::of_fixed(a.Value, a.Scale)).Hi) / b);
     }
-    EXPECT_LE(worst, 1.0) << "log_lean huge";
+    EXPECT_LE(worst, 1.0) << "log huge";
 }
-    #undef LEAN_BOUND
+} // namespace
+
+TEST(MathAdaptiveTest, lean_dd_kernels_stay_within_their_proved_bounds) {
+    LIBQ_RELEASE_ONLY();
+    dd_kernels_within_their_bounds<ddk::lean>();
+}
+
+TEST(MathAdaptiveTest, full_dd_kernels_stay_within_their_proved_bounds) {
+    LIBQ_RELEASE_ONLY();
+    dd_kernels_within_their_bounds<ddk::full>();
+}
+
+TEST(MathAdaptiveTest, dd_roots_stay_within_their_proved_bounds) {
+    LIBQ_RELEASE_ONLY();
+    DD_BOUND(ddk::sqrt(x, b), pos64, engine::sqrt_core<engine::input_limbs<pos64>>);
+    DD_BOUND(ddk::cbrt(x, b), sym4, engine::cbrt_core<engine::input_limbs<sym4>>);
+    DD_BOUND((ddk::hypot(x, ddk::dd{0.75, 0}, b)), sym4, hypot_three_quarters<engine::input_limbs<sym4>>);
+}
+    #undef SET_BOUND
+    #undef DD_BOUND
+
+// The full kernels' bounds, which the tier takes to 2^94 notches: 2^-97 or less at |x| ≤ 1.
+TEST(MathAdaptiveTest, full_dd_bounds_are_fine_enough) {
+    EXPECT_LT(ddk::full::trig_bound(1), 0x1p-98);
+    EXPECT_LT(ddk::full::exp_rel(1), 0x1p-101);
+    EXPECT_LT(ddk::full_log::Abs, 0x1p-103);
+    EXPECT_LT(ddk::full::asin_err(), 0x1p-99);
+}
+
+// The 128-bit indices of the dd tier.
+TEST(MathAdaptiveTest, dd_indices_past_64_bits) {
+    using W = wide_sint<2>;
+    std::mt19937_64 g{11};
+    for (int i = 0; i < 20000; ++i) {
+        // An integer double up to 2^95: 53 bits at some scale.
+        const auto   m = static_cast<std::int64_t>(g() >> 11);
+        const int    k = static_cast<int>(g() % 43);
+        const bool   n = (g() & 1u) != 0;
+        const double x = std::ldexp(static_cast<double>(n ? -m : m), k);
+        ASSERT_EQ(engine::integer_of<W>(x), W{n ? -m : m} << k);
+        // A 128-bit integer as a dd, and back: within 3U².
+        W w;
+        w.Word[0]        = g();
+        w.Word[1]        = static_cast<std::uint64_t>(static_cast<std::int64_t>(g()) >> (g() % 64));
+        const ddk::dd d  = engine::dd_of(w);
+        const auto    to = [](double v) { // exactly, at scale 2^-64
+            int          e;
+            const double f = std::frexp(v, &e);
+            const auto   t = wide_sint<5>{static_cast<std::int64_t>(std::ldexp(f, 53))};
+            return e + 11 >= 0 ? t << (e + 11) : t >> -(e + 11);
+        };
+        const auto exact = wide_sint<5>{w} << 64;
+        const auto err   = abs(to(d.Hi) + to(d.Lo) - exact);
+        ASSERT_TRUE(err <= (abs(exact) >> 104) + wide_sint<5>{1}) << i;
+        // The slots' range check.
+        W c;
+        c.Word[0]     = g();
+        c.Word[1]     = g() >> (1 + g() % 63);
+        const W i_{(g() & 1u) != 0 ? c + W{static_cast<std::int64_t>(g() % 5) - 2} : w};
+        ASSERT_EQ(engine::past_slots(i_, c), i_ < W{0} || c < i_);
+    }
+}
+
+// dd_decide onto 128-bit indices is sound: where it decides, the exact rounding of every value in the bound agrees.
+namespace {
+template <class Out>
+void wide_decisions_are_sound() {
+    static_assert(engine::dd_output<Out> && !engine::dd_index64<Out>);
+    using R = wide_rational<16>;
+    const auto fixed = [](double v) { // exactly, at scale 2^-400
+        int          e;
+        const double f = std::frexp(v, &e);
+        return wide_sint<16>{static_cast<std::int64_t>(std::ldexp(f, 53))} << (e + 347);
+    };
+    const double notch = engine::notch_p<Out> / engine::notch_q<Out>;
+    const double last  = static_cast<double>(upper_of<Out>) / notch; // the largest index
+    std::mt19937_64                        g{5};
+    std::uniform_real_distribution<double> unit{-1, 1};
+    int                                    decided = 0;
+    for (int i = 0; i < 20000; ++i) {
+        const double b  = std::ldexp(1.0, -static_cast<int>(g() % 30) - 4); // the bound, in notches
+        const double j1 = std::nearbyint(last * 0.99 * unit(g) * std::ldexp(1.0, -static_cast<int>(g() % 40)));
+        const double at = i % 3 == 0 ? 0.0 : i % 3 == 1 ? 0.5 : unit(g); // on a grid point, a tie, or between
+        const ddk::dd t = ddk::fast_two_sum(j1, at + 2.5 * b * unit(g) + std::nearbyint(unit(g) * 1e6));
+        const ddk::dd v{t.Hi * notch, t.Lo * notch};
+        Out           out;
+        if (!engine::dd_decide(v, b * notch, out))
+            continue;
+        ++decided;
+        for (const double side : {-1.0, 1.0}) {
+            const R x{fixed(v.Hi) + fixed(v.Lo) + fixed(side * b * notch), wide_sint<16>{1} << 400};
+            const auto k = detail::exact_index<Out, engine::out_rounding<Out>>(x).Index;
+            ASSERT_EQ(out.raw(), (Out::from_raw(detail::raw_of_slot<Out>(k), unsafe).raw())) << i;
+        }
+    }
+    EXPECT_GT(decided, 10000);
+}
+} // namespace
+
+TEST(MathAdaptiveTest, dd_decisions_past_64_bits_are_sound) {
+    wide_decisions_are_sound<id<"[-4..4] 0x1p-64 round_half_away">>();
+    wide_decisions_are_sound<id<"[-4..4] 0x1p-80 round_half_even">>();
+    wide_decisions_are_sound<id<"[-4..4] 0x1p-91 round_floor">>();
+    wide_decisions_are_sound<id<"[-4..4] 1e-24 round_ceil">>();
+    wide_decisions_are_sound<id<"[-5..5] 1e-20 round_toward_zero">>();
+}
 
 // The lean kernels decide nearly every result of a 2^-52 grid by
 // themselves: their bounds are below 2^-70.
@@ -1328,11 +1393,11 @@ TEST(MathAdaptiveTest, lean_dd_kernels_decide_double_fine_outputs) {
         double        b;
         amp52         s;
         exp40         e;
-        const ddk::dd sin_lean_v = ddk::sin_lean(x, b);
+        const ddk::dd sin_lean_v = ddk::lean::sin(x, b);
         undecided += !engine::dd_decide(sin_lean_v, b, s);
-        const ddk::dd cos_lean_v = ddk::cos_lean(x, b);
+        const ddk::dd cos_lean_v = ddk::lean::cos(x, b);
         undecided += !engine::dd_decide(cos_lean_v, b, s);
-        const ddk::dd exp_lean_v = ddk::exp_lean(x, b);
+        const ddk::dd exp_lean_v = ddk::lean::exp(x, b);
         undecided += !engine::dd_decide(exp_lean_v, b, e);
     }
     using log48 = id<key{grid{{-8, 8}, rational{1, 1LL << 48}}, round_half_away}>;
@@ -1343,7 +1408,7 @@ TEST(MathAdaptiveTest, lean_dd_kernels_decide_double_fine_outputs) {
             engine::dd_read(pos64::from_raw(detail::raw_from_offset<pos64>(static_cast<std::uint64_t>(i)), unsafe));
         double        b;
         log48         l;
-        const ddk::dd log_lean_v = ddk::log_lean(x, b);
+        const ddk::dd log_lean_v = ddk::lean::log(x, b);
         undecided += !engine::dd_decide(log_lean_v, b, l);
     }
     EXPECT_LE(undecided, (3 * (count + 1) + n + 1) / 1000);
@@ -1560,6 +1625,11 @@ quad horner(quad z, const std::array<double, N>& c) {
     return p;
 }
 quad of(ddk::dd v) { return static_cast<quad>(v.Hi) + v.Lo; }
+// A full dd kernel's value.
+ddk::dd full(ddk::dd (*kernel)(ddk::dd, double&), ddk::dd x) {
+    double bound;
+    return kernel(x, bound);
+}
 
 // The worst |p/f − 1| over [a, b], in units of the fit's Err.
 template <std::size_t N, typename F>
@@ -1610,13 +1680,13 @@ struct atan_of {
 } // namespace
 
 TEST(MathMinimaxTest, every_fit_stays_within_and_near_its_certified_bound) {
-    expect_fits<mm::asin_min, mm::asin_max, asin_of>("asin", true, 0, 0.5, [](ddk::dd x) { return ddk::asin(x); });
+    expect_fits<mm::asin_min, mm::asin_max, asin_of>("asin", true, 0, 0.5, [](ddk::dd x) { return full(ddk::full::asin<ddk::dd>, x); });
     expect_fits<mm::exp_min, mm::exp_max, exp_of>(
-        "exp", false, -fpk::r_exp, fpk::r_exp, [](ddk::dd x) { return ddk::exp(x); });
+        "exp", false, -fpk::r_exp, fpk::r_exp, [](ddk::dd x) { return full(ddk::full::exp<ddk::dd>, x); });
     expect_fits<mm::atanh_min, mm::atanh_max, atanh_of>(
-        "atanh", true, 0, fpk::f_max, [](ddk::dd x) { return ddk::atanh(x); });
+        "atanh", true, 0, fpk::f_max, [](ddk::dd x) { return full(ddk::full::atanh<ddk::dd>, x); });
     expect_fits<mm::atan_min, mm::atan_max, atan_of>(
-        "atan", true, 0, fpk::t_max, [](ddk::dd x) { return ddk::atan(x); });
+        "atan", true, 0, fpk::t_max, [](ddk::dd x) { return full(ddk::full::atan<ddk::dd>, x); });
 }
 #endif
 } // namespace math_minimax_tests
