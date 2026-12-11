@@ -33,6 +33,8 @@
 
 namespace q::detail::gaexp
 {
+  namespace anchoring = ::q::math::detail::entry::anchoring;
+
   // v·2^-S as a double, from v's top bits, for any S.
   template <std::size_t K>
   constexpr double scaled_double(const wide_sint<K>& v, int S) noexcept
@@ -793,9 +795,9 @@ namespace q::detail::gaexp
                           if constexpr (F::src[Q].Kind == part_source::zero)
                             return std::expected<O, error>{O(0_q)};
                           else if constexpr (!Named || closed_part_fits<Domain, CoDomain, Q, Fn>())
-                            return std::expected<O, error>{eng::evaluate<O, eng::start_bits<O>>(cq)};
+                            return std::expected<O, error>{anchoring::evaluate<O>(cq)};
                           else
-                            return eng::evaluate_checked<O, eng::start_bits<O>>(cq);
+                            return anchoring::evaluate_checked<O>(cq);
                         }()...};
     }(std::make_index_sequence<F::NC>{});
     return [&]<std::size_t... Q>(std::index_sequence<Q...>) -> result

@@ -693,6 +693,7 @@ namespace q::math::detail::engine
     }
     else
     {
+      static_assert(anchored<Out>, "q::math: the engine counts Out's slots from 0 (entry::anchoring::evaluate)");
       constexpr int Cap{precision_cap(W0)};
       const auto    slot  = [&](const auto& index) { return store<Out>(index, policy); };
       const auto    guess = [&](const auto& a)

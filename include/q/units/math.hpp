@@ -480,7 +480,7 @@ namespace q
       namespace engine = q::math::detail::engine;
       using P          = pi_factor<magnitude_of(QR::reference.unit()).Ratio>;
       using core       = engine::pi_trig_core<engine::input_limbs<typename QR::rep>, Cos, P::KF>;
-      return engine::evaluate<Out, engine::start_bits<Out>>(P::template core<core>(q));
+      return q::math::detail::entry::anchoring::evaluate<Out>(P::template core<core>(q));
     }
     template <num_like Out, bool Cos, quantity_like QR>
     constexpr Out pi_trig(const QR& q)
@@ -576,7 +576,7 @@ namespace q
     {
       namespace engine = q::math::detail::engine;
       using NO         = typename C::rep;
-      return engine::evaluate<NO, engine::start_bits<NO>>(pi_arc_core_of<F, C>(x...));
+      return q::math::detail::entry::anchoring::evaluate<NO>(pi_arc_core_of<F, C>(x...));
     }
 
     // asin, acos, atan (of x) or atan2 (of x…[0], x…[1]) straight into C's unit, rounded once onto C's number:
@@ -618,7 +618,7 @@ namespace q
       if constexpr (fits)
         return quantity_access::make<C>(pi_arc_exact<F, C>(x...));
       else
-        return engine::evaluate_checked<NO, engine::start_bits<NO>>(pi_arc_core_of<F, C>(x...))
+        return q::math::detail::entry::anchoring::evaluate_checked<NO>(pi_arc_core_of<F, C>(x...))
           .transform([](const NO& v) { return quantity_access::make<C>(v); });
     }
 
@@ -694,9 +694,9 @@ namespace q
         engine::exact_input(q::detail::value_of(q)), static_cast<std::uint64_t>(n), static_cast<std::uint64_t>(d),
         false};
       if constexpr (stores_any_value<Out> || (lower_of<Out> <= -T::bound && T::bound <= upper_of<Out>))
-        return engine::evaluate<Out, engine::start_bits<Out>>(core);
+        return q::math::detail::entry::anchoring::evaluate<Out>(core);
       else
-        return engine::evaluate_checked<Out, engine::start_bits<Out>>(core);
+        return q::math::detail::entry::anchoring::evaluate_checked<Out>(core);
     }
     template <num_like Out, quantity_like QR>
     constexpr auto pi_tan(const QR& q)
@@ -727,7 +727,7 @@ namespace q
       using P          = pi_factor<F.Ratio>;
       using core       = engine::pi_scale_core<engine::input_limbs<V>, engine::in_mag<V> + P::n.bit_width() + 4, F.Pi,
                                                P::KF>;
-      return engine::evaluate<Out, engine::start_bits<Out>>(P::template core<core>(q));
+      return q::math::detail::entry::anchoring::evaluate<Out>(P::template core<core>(q));
     }
   } // namespace detail
 

@@ -34,11 +34,14 @@ namespace q::math::detail::engine
   inline constexpr bool fp_tier_available = false;
 #endif
 
+  // The tiers read an input by its value index and store an output by its slot, both counted in notches from 0:
+  // a grid that does not pass through 0 ({{0.5, 10.5}, 1}) is no exact input, no dd input and no output of theirs.
+
   // Every value of In is a double: a dyadic notch, and values of at most 53 significant bits.
   template <num_like In>
   inline constexpr bool fp_exact_input = []
   {
-    if constexpr (wide_valued<In> || !notched<In>)
+    if constexpr (wide_valued<In> || !notched<In> || !anchored<In>)
       return false;
     else
     {
@@ -99,7 +102,7 @@ namespace q::math::detail::engine
 
   // Value indices of Out within ±2^52, so its slot bounds are doubles exactly.
   template <num_like Out>
-  inline constexpr bool fp_output = notched<Out> && !wide_valued<Out> && index_bits<Out> <= 52;
+  inline constexpr bool fp_output = notched<Out> && anchored<Out> && !wide_valued<Out> && index_bits<Out> <= 52;
 
   // The tier for kernel K: Out within its limit.
   // Inputs the tier reads as doubles: anything within the 64-bit rationals.
@@ -120,7 +123,7 @@ namespace q::math::detail::engine
   // Value indices of In below 2^53: exact as doubles.
   template <num_like In>
   inline constexpr bool small_index =
-    !wide_valued<In> && notched<In>
+    !wide_valued<In> && notched<In> && anchored<In>
     && grid_magnitude_bits<In> + grid_bits(grid_denominator(notch_of<In>)) - grid_bits(grid_numerator(notch_of<In>))
          + 1 <= 53;
 
@@ -239,7 +242,7 @@ namespace q::math::detail::engine
   template <num_like Out>
   inline constexpr bool dd_output = []
   {
-    if constexpr (!notched<Out> || wide_valued<Out> || out_bits<Out> + mag_bits<Out> <= fp_only_bits)
+    if constexpr (!notched<Out> || !anchored<Out> || wide_valued<Out> || out_bits<Out> + mag_bits<Out> <= fp_only_bits)
       return false;
     else
     {

@@ -138,6 +138,20 @@ TEST(UnitsLevelsTest, power_sum_rounds_once) {
     EXPECT_TRUE(power_sum<sum>(in{1, L}, in{0, L}) < power_sum<sum>(in{"1.5"_q, L}, in{0, L}));
 }
 
+// Onto a grid that does not pass through 0: -20.5 dB, -19.5 dB, …
+TEST(UnitsLevelsTest, power_sum_onto_an_offset_grid) {
+    using in  = id<"[-20..20] 1/2 [dB]{power_level} round_half_away">;
+    using sum = id<"[-20.5..24.5] 1 [dB]{power_level} round_half_away">;
+    for (cursor<in, 1_q> a; a != end(a); ++a)
+        for (cursor<in, 1_q> b; b != end(b); ++b) {
+            const long double x{(*a).numerical_value_in(decibel).to<long double>()};
+            const long double y{(*b).numerical_value_in(decibel).to<long double>()};
+            const long double exact{10 * std::log10(std::pow(10.0L, x / 10) + std::pow(10.0L, y / 10))};
+            const sum         s{power_sum<sum>(*a, *b)};
+            EXPECT_LE(std::fabs(s.numerical_value_in(decibel).to<long double>() - exact), 0.5L + 1e-9L)
+                << show(*a) << " ⊕ " << show(*b);
+        }
+}
 TEST(UnitsLevelsTest, power_sum_of_reference_levels_and_its_range) {
     using dbm_sum = id<"[-30..34] 1/100 [dBm] @one_milliwatt round_half_away">;
     using dbm_low = id<"[-30..30] 1/100 [dBm] @one_milliwatt round_half_away">; // no room for the + 3 dB
