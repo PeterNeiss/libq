@@ -4,11 +4,15 @@
 // sends every call to the integer path.
 
 #define LIBQ_MATH_INSTRUMENT 1
+#include <q/id/random.hpp>
 #include <q/math.hpp>
 
 #include "support.hpp"
 
 #include <gtest/gtest.h>
+
+#include <random>
+#include <vector>
 
 using namespace q;
 namespace engine = q::math::detail::engine;
@@ -93,6 +97,107 @@ TEST(MathInstrumentTest, integer_only_skips_the_fast_tiers) {
     EXPECT_EQ(sweep(), 1025u);
 #endif
 }
+
+// Notches finer than 2^-53 and 10^-16, inputs and outputs alike: the dd tier, whose index and notch are pairs of doubles.
+// It gives the integer path's results, and leaves it nearly none.
+namespace {
+// Values of T: its ends and 0 with their neighbours, where the kernels' reductions meet their limits, and random ones.
+template <class T>
+std::vector<T> fine_values(std::mt19937_64& g) {
+    std::vector<T>          r;
+    constexpr std::uint64_t last = detail::max_index_of<T>;
+    const auto              step = [&](std::uint64_t i) {
+        if (i <= last)
+            r.push_back(T::from_raw(detail::raw_from_offset<T>(i), unsafe));
+    };
+    const std::uint64_t zero = 0 - static_cast<std::uint64_t>(static_cast<std::int64_t>(detail::slot_base<T>));
+    for (std::uint64_t k = 0; k < 12; ++k) {
+        step(k);
+        step(last - k);
+        step(zero + k); // (past the end where T has no 0)
+        step(zero - k);
+    }
+    for (int k = 0; k < 250; ++k)
+        r.push_back(uniform<T>(g));
+    return r;
+}
+
+template <class In, class F>
+void fine_check(const char* what, F f) {
+    std::mt19937_64 g{60};
+    int             bad = 0;
+    std::uint64_t   integer = 0;
+    const auto      xs = fine_values<In>(g), ys = fine_values<In>(g);
+    for (std::size_t i = 0; i < xs.size(); ++i) {
+        const In&           x = xs[i];
+        const In&           y = ys[(i * 7) % ys.size()];
+        const std::uint64_t before = driver.IntegerRuns.load();
+        const auto          fast   = f(x, y);
+        integer += driver.IntegerRuns.load() - before;
+        driver.IntegerOnly = true;
+        bad += !(fast == f(x, y));
+        driver.IntegerOnly = false;
+    }
+    EXPECT_EQ(bad, 0) << what;
+    if (engine::fp_tier_available) {
+        EXPECT_LE(integer, xs.size() / 4) << what; // (exact results, such as sin 0, take it)
+    }
+}
+} // namespace
+
+#define FINE_CHECK(fn, In) fine_check<In>(#fn, [](auto x, auto) { return am::fn<out>(x); })
+TEST(MathInstrumentTest, fine_notches_take_the_dd_tier) {
+    const counts before = read();
+    const auto   sweep  = []<class sym, class open, class pos, class ge1, class out, class out22>() {
+        static_assert(!engine::fp_tier_available || (engine::dd_tier<out, sym> && engine::dd_tier<out, ge1>));
+        FINE_CHECK(sin, sym);
+        FINE_CHECK(cos, sym);
+        FINE_CHECK(tan, sym);
+        FINE_CHECK(asin, sym);
+        FINE_CHECK(acos, sym);
+        FINE_CHECK(atan, sym);
+        FINE_CHECK(exp, sym);
+        FINE_CHECK(exp2, sym);
+        FINE_CHECK(sinh, sym);
+        FINE_CHECK(cosh, sym);
+        FINE_CHECK(tanh, sym);
+        FINE_CHECK(asinh, sym);
+        fine_check<open>("atanh", [](auto x, auto) { return am::atanh<out22>(x); }); // (up to 21, next to ±1)
+        FINE_CHECK(cbrt, sym);
+        FINE_CHECK(sqrt, pos);
+        FINE_CHECK(log, ge1);
+        FINE_CHECK(log2, ge1);
+        FINE_CHECK(log10, ge1);
+        FINE_CHECK(acosh, ge1);
+        fine_check<sym>("atan2", [](auto x, auto y) { return am::atan2<out>(y, x); });
+        fine_check<sym>("hypot", [](auto x, auto y) { return am::hypot<out>(x, y); });
+        fine_check<ge1>("pow", [](auto x, auto y) { return am::pow<out>(x, y); });
+        fine_check<open>("pow_base", [](auto x, auto) { return am::pow_base<3, out>(x); });
+    };
+    sweep.operator()<id<"[-1..1] 0x1p-60 round_half_away">,
+                     id<"(-1..1) 0x1p-60 round_half_away">,
+                     id<"[0..1] 0x1p-60 round_half_away">,
+                     id<"[1..1.5] 0x1p-60 round_half_away">,
+                     id<"[-4..4] 0x1p-60 round_half_away">,
+                     id<"[-22..22] 0x1p-57 round_half_even">>();
+    sweep.operator()<id<"[-1..1] 1e-18 round_half_away">,
+                     id<"(-1..1) 1e-18 round_half_away">,
+                     id<"[0..1] 1e-18 round_half_away">,
+                     id<"[1..1.5] 1e-18 round_half_away">,
+                     id<"[-4..4] 1e-18 round_floor">,
+                     id<"[-22..22] 1e-17 round_ceil">>();
+    // A notch whose denominator is no double.
+    sweep.operator()<id<"[-1..1] 1/1000000000000000003 round_half_away">,
+                     id<"(-1..1) 1/1000000000000000003 round_half_away">,
+                     id<"[0..1] 1/1000000000000000003 round_half_away">,
+                     id<"[1..2] 1/1000000000000000003 round_half_away">,
+                     id<"[-4..4] 1/1000000000000000003 round_half_away">,
+                     id<"[-22..22] 1/100000000000000003 round_toward_zero">>();
+    EXPECT_EQ(read().Guesses, before.Guesses);
+    // Past 2^62 steps from 0 the integer path stays alone.
+    static_assert(!engine::dd_tier<id<"[-8..8] 0x1p-60 round_half_away">, id<"[-1..1] 0x1p-60">>);
+}
+#undef FINE_CHECK
 
 // An exact power with a root degree past 64: (2^128)^(1/128) = 2 is a
 // rounding boundary of a floor or ceil output, decided exactly (no guess).

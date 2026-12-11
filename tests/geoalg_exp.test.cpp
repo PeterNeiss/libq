@@ -391,6 +391,8 @@ TEST(GeoalgExpTest, fast_path_equals_the_integer_path) {
     using N52 = p52_t<round_half_away>;
     EXPECT_EQ((same_as_integer<dom, multivector<F40, id<quantity_key<i, F40>>>>(64, 64, 2, cplx)), 0);
     EXPECT_EQ((same_as_integer<dom, multivector<F52, id<quantity_key<i, F52>>>>(32, 64, 3, cplx)), 0);
+    using F58 = id<"[-16..16] 0x1p-58 round_half_even">; // a notch past 2^-53
+    EXPECT_EQ((same_as_integer<dom, multivector<F58, id<quantity_key<i, F58>>>>(32, 64, 3, cplx)), 0);
     EXPECT_EQ(
         (same_as_integer<mdom, multivector<N52, id<quantity_key<g0 * g1, N52>>, id<quantity_key<g1 * g2, N52>>>>(32, 32, 1, mixed)),
         0);

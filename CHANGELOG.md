@@ -88,6 +88,11 @@ github.com/PeterNeiss/libq.
     (in unit one, or in a unit named in code that converts by a factor of 1)
     needs no lookup and is read by the num's parser. The error codes are the
     same as before.
+  - a math function with a result finer than 2^-52 or 10^-15, or an input of
+    more than 53 bits, has the double-double tier too, down to 2^-62 and 10^-18
+    (as before, a result spans at most 2^62 notches from 0): onto 2^-60 from
+    2^-60, `sin` 180 → 22 ns, `sqrt` 234 → 16 ns, `pow` 680 → 53 ns. The results
+    are the same.
   - `tan` of an angle in a unit with a factor of π (°, a turn) has a double
     tier, as `sin` and `cos` have: the angle is reduced exactly in 64-bit
     integers, and the exact engine runs only where the double's interval
