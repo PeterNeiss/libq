@@ -221,18 +221,25 @@ namespace q::math::detail::engine
     return dd_rel * __builtin_fabs(v) + dd_abs * std::max(1.0, __builtin_fabs(x));
   }
 
-  inline constexpr double two53 = 0x1p53;
+  // A 64-bit integer as a dd, exactly: two parts of 32 bits, each a double.
+  template <std::integral T>
+  constexpr ddk::dd dd_of(T n) noexcept
+  {
+    const T low{static_cast<T>(n & T{0xFFFFFFFF})};
+    return ddk::fast_two_sum(static_cast<double>(n - low), static_cast<double>(low));
+  }
 
-  // A notch whose p and q are doubles exactly.
+  // A grid's notch p/q (64-bit integers, where wide_valued is false) as dds, exactly.
   template <num_like X>
-  inline constexpr bool small_notch = notch_p<X> < two53 && notch_q<X> < two53;
+  inline constexpr ddk::dd notch_p_dd = dd_of(static_cast<std::uint64_t>(grid_numerator(notch_of<X>)));
+  template <num_like X>
+  inline constexpr ddk::dd notch_q_dd = dd_of(static_cast<std::uint64_t>(grid_denominator(notch_of<X>)));
 
-  // Outputs past the double tier's whose value indices are at most 2^62 in magnitude, on a small notch.
+  // Outputs past the double tier's whose value indices are at most 2^62 in magnitude.
   template <num_like Out>
   inline constexpr bool dd_output = []
   {
-    if constexpr (!notched<Out> || wide_valued<Out> || out_bits<Out> + mag_bits<Out> <= fp_only_bits
-                  || !small_notch<Out>)
+    if constexpr (!notched<Out> || wide_valued<Out> || out_bits<Out> + mag_bits<Out> <= fp_only_bits)
       return false;
     else
     {
@@ -245,7 +252,7 @@ namespace q::math::detail::engine
   // (index·p/q, or a rational raw's numerator over its denominator).
   template <num_like In>
   inline constexpr bool dd_input = !wide_valued<In> && !point_storage<In>
-                                && (fp_exact_input<In> || rational_storage<In> || (small_index<In> && small_notch<In>));
+                                && (fp_exact_input<In> || rational_storage<In> || (anchored<In> && index_bits<In> <= 63));
 
   template <num_like Out, num_like... Ins>
   inline constexpr bool dd_tier = fp_tier_available && dd_output<Out> && (dd_input<Ins> && ...);
@@ -261,18 +268,17 @@ namespace q::math::detail::engine
     else if constexpr (rational_storage<In>)
     {
       const rational r{x.raw()}; // ±Num/|Den|
-      auto           exact = [](std::uint64_t n) // two 32-bit halves, each a double exactly
-      {
-        return ddk::fast_two_sum(static_cast<double>(n & ~std::uint64_t{0xFFFFFFFF}),
-                                 static_cast<double>(n & std::uint64_t{0xFFFFFFFF}));
-      };
-      const ddk::dd q{ddk::div(exact(r.Num), exact(abs_den(r.Den)))};
+      const ddk::dd  q{ddk::div(dd_of(r.Num), dd_of(abs_den(r.Den)))};
       return r.Den < 0 ? ddk::neg(q) : q;
     }
     else
     {
-      const ddk::dd n{ddk::two_prod(static_cast<double>(value_index<std::int64_t>(x)), notch_p<In>)};
-      return ddk::div(n, ddk::dd{notch_q<In>, 0});
+      const auto        j{value_index<std::int64_t>(x)};
+      constexpr ddk::dd p{notch_p_dd<In>}, q{notch_q_dd<In>};
+      if constexpr (small_index<In> && p.Lo == 0)
+        return ddk::div(ddk::two_prod(static_cast<double>(j), p.Hi), q);
+      else
+        return ddk::div(ddk::mul(dd_of(j), p), q);
     }
   }
 
@@ -286,7 +292,7 @@ namespace q::math::detail::engine
   inline bool dd_decide(ddk::dd v, double bound, Out& out) noexcept
   {
     constexpr round_mode   M    {out_rounding<Out>};
-    constexpr ddk::dd      s    {ddk::div(ddk::dd{notch_q<Out>, 0}, ddk::dd{notch_p<Out>, 0})};
+    constexpr ddk::dd      s    {ddk::div(notch_q_dd<Out>, notch_p_dd<Out>)};
     constexpr std::int64_t first{static_cast<std::int64_t>(slot_base<Out>)}; // |index| ≤ 2^62
     constexpr std::int64_t last {static_cast<std::int64_t>(slot_base<Out> + grid_of<Out>.step_count())};
     constexpr double       lo{static_cast<double>(first) - 1024}, hi{static_cast<double>(last) + 1024};
