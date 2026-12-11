@@ -809,6 +809,98 @@ def f_math():
                "return twin::store_double<num<{{0, 100}, per<256>}, round_half_away>, twin::range::none, twin::mode::half_away>("
                "std::sqrt(static_cast<double>(a) / 256));", "glibc")
 
+
+# The figures of docs/guide/fast-code.md: one operation on two grids, "real" on the slower one, the "ideal" on the
+# one the guide prefers. Grids of one comparison share their range and raw width, unless the width is the point.
+@family("grid choice", [])
+def f_grid_choice():
+    F = "grid choice"
+
+    def num(lo, hi, notch, flags="round_half_away"):
+        return f"num<{{{{{lo}, {hi}}}, {notch}}}, {flags}>"
+
+    def pair(ident, real_types, real, ideal_types, ideal):
+        args = []
+        for v, (r, i) in zip("ab", zip(real_types, ideal_types)):
+            args.append(("custom", (f"{r} {v}", f"{i} {v}",
+                                    f"std::vector<{r}> x{v}(1024); std::vector<{i}> r{v}(1024); for (int j = 0; j < 1024; ++j) "
+                                    f"{{ x{v}[j] = sample<{r}>(g); r{v}[j] = sample<{i}>(g); }}", f"x{v}[j]", f"r{v}[j]")))
+        return Pair(F, f"grid/{ident}", args, f"return {real};", f"return {ideal};", "num")
+
+    # A decimal notch against a power of two: 1/1000 and 1/1024 on [-16, 16], both a uint16_t.
+    D, P = num(-16, 16, "per<1000>"), num(-16, 16, "per<1024>")
+    D2, P2 = num(-16, 16, "per<100>"), num(-16, 16, "per<64>")
+    D3, P3 = num(-16, 16, "per<4000>"), num(-16, 16, "per<4096>")
+    DW, PW = num(-256, 256, "per<1000>"), num(-256, 256, "per<1024>")
+    for name, (t, u), real, (v, w), ideal in [
+            ("add", (D, D), "a + b", (P, P), "a + b"),
+            ("mul", (D, D), "a * b", (P, P), "a * b"),
+            ("add_mixed", (D, P2), "a + b", (P, P2), "a + b"),
+            ("add_nested", (D, D2), "a + b", (P, P2), "a + b"),
+            ("less_mixed", (D, P2), "a < b", (P, P2), "a < b"),
+            ("mul_onto", (D, D), f"mul<{DW}>(a, b)", (P, P), f"mul<{PW}>(a, b)")]:
+        yield pair(f"decimal/{name}", (t, u), real, (v, w), ideal)
+    for name, real, ideal in [
+            ("store_coarser", f"{D2}{{a}}", f"{P2}{{a}}"),
+            ("store_finer", f"{D3}{{a}}", f"{P3}{{a}}"),
+            ("to_double", "to<double>(a)", "to<double>(a)"),
+            ("to_int", "a.template to<int, round_half_away>()", "a.template to<int, round_half_away>()"),
+            ("sin_in", "math::sin<per<(1 << 20)>>(a)", "math::sin<per<(1 << 20)>>(a)"),
+            ("exp_in", "math::exp<per<(1 << 20)>>(a)", "math::exp<per<(1 << 20)>>(a)")]:
+        yield pair(f"decimal/{name}", (D,), real, (P,), ideal)
+    for fn in ["sin", "exp", "atan"]:
+        yield pair(f"decimal/{fn}_out", (P,), f"math::{fn}<per<1000000>>(a)", (P,), f"math::{fn}<per<(1 << 20)>>(a)")
+        yield pair(f"decimal/{fn}_both", (D,), f"math::{fn}<per<1000000>>(a)", (P,), f"math::{fn}<per<(1 << 20)>>(a)")
+    dbl = ("dbl", (-16, 16))
+    yield Pair(F, "grid/decimal/from_double", [dbl], f"return {D}::try_make(a);", f"return {P}::try_make(a);", "num")
+
+    # Limits off the notch's multiples (by half a notch) against on them.
+    U = num('"-32767/2048"_q', '"32767/2048"_q', "per<1024>")
+    UO = num('"-2097151/2097152"_q', '"2097151/2097152"_q', "per<(1 << 20)>")
+    for name, real, ideal in [
+            ("add", "a + b", "a + b"), ("less_mixed", f"a < {P2}{{b}}", f"a < {P2}{{b}}")]:
+        yield pair(f"offset/{name}", (U, U), real, (P, P), ideal)
+    for name, real, ideal in [
+            ("store_coarser", f"{P2}{{a}}", f"{P2}{{a}}"), ("to_double", "to<double>(a)", "to<double>(a)"),
+            ("sin_in", "math::sin<per<(1 << 20)>>(a)", "math::sin<per<(1 << 20)>>(a)")]:
+        yield pair(f"offset/{name}", (U,), real, (P,), ideal)
+    yield pair("offset/sin_out", (P,), f"math::sin<{UO[:-1]} | clamp>>(a)", (P,),
+               f"math::sin<{num('-1', '1', 'per<(1 << 20)>', 'round_half_away | clamp')}>(a)")
+
+    # Rounding modes, and the table of an input of up to 256 points.
+    yield pair("mode/store_coarser", (P,), f"{P2}{{a}}", (P,), f"{num(-16, 16, 'per<64>', 'round_floor')}{{a}}")
+    yield pair("mode/sin", (P,), "math::sin<per<(1 << 20)>, round_floor>(a)", (P,), "math::sin<per<(1 << 20)>>(a)")
+    yield pair("table/sin", (num(0, 4, "per<64>"),), "math::sin<per<(1 << 20)>>(a)", (num(0, '"255/64"_q', "per<64>"),),
+               "math::sin<per<(1 << 20)>>(a)")
+
+    # An exact quotient's fraction against a named result.
+    Q = num(1, 16, "per<1024>")
+    yield pair("fraction/div", (P, Q), "a / b", (P, Q), f"div<{num(-16384, 16384, 'per<1024>')}>(a, b)")
+    yield pair("fraction/div_add", (P, Q), "a / b + a", (P, Q), f"div<{num(-16384, 16384, 'per<1024>')}>(a, b) + a")
+
+    # The raw's width, per element of a loop over 1024 elements: [0, 100] in steps of 1, 2^-8, 2^-16, 2^-40, 2^-60.
+    byte = num(0, 100, "1")
+    for name, notch in [("u16", "per<256>"), ("u32", "per<65536>"), ("u64", "per<(std::int64_t{1} << 40)>"),
+                        ("wide", "per<(std::int64_t{1} << 60)>")]:
+        for op, sym in [("add", "+"), ("mul", "*")]:
+            def loop(t):
+                return (f"static {res(f'std::declval<{t}>() {sym} std::declval<{t}>()')} o[1024]; "
+                        f"for (int j = 0; j < 1024; ++j) o[j] = a[j] {sym} b[j]; return static_cast<const void*>(o);")
+            t = num(0, 100, notch)
+            args = [("custom", (f"const {t}* {v}", f"const {byte}* {v}",
+                                f"std::vector<{t}> x{v}(1024); std::vector<{byte}> r{v}(1024); for (int j = 0; j < 1024; ++j) "
+                                f"{{ x{v}[j] = sample<{t}>(g); r{v}[j] = sample<{byte}>(g); }}",
+                                f"x{v}.data()", f"r{v}.data()")) for v in "ab"]
+            yield Pair(F, f"grid/width/{op}1024/{name}", args, loop(t), loop(byte), "num")
+
+    # A math function's output notch, 2^-10 (the ideal) to 2^-60.
+    for fn, t in [("sin", num(-4, 4, "per<16384>")), ("exp", num(-1, 1, "per<16384>")), ("atan", num(-4, 4, "per<16384>"))]:
+        for k in [20, 30, 40, 44, 46, 48, 50, 52, 56, 60, 64, 80]:
+            notch = f"per<(1 << {k})>" if k < 31 else f"per<(std::int64_t{{1}} << {k})>" if k < 63 else f"per<0x1p{k}_g>"
+            yield pair(f"notch/{fn}/2^-{k}", (t,), f"math::{fn}<{notch}, round_half_away>(a)", (t,),
+                       f"math::{fn}<per<(1 << 10)>, round_half_away>(a)")
+
+
 GENERATORS = list(FAMILIES)
 
 # ---------------------------------------------------------------------------
