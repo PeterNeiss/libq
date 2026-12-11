@@ -15,7 +15,7 @@ The times are for one call on the maintainer's machine (x86-64, GCC 16,
 | keep as few steps as the job needs | spare range and precision | nearly twice the speed for half the width, in a loop |
 | name a quotient's type, `div<Out>(a, b)` | work with the exact `a / b` | 6× and more |
 | add up with `sum<Target>(v)` | `total += x` in a loop | 9× |
-| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | 2–3× against 2⁻⁵², 25× against 2⁻⁶⁴ |
+| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | 2–3× against 2⁻⁵², 15× against 2⁻⁶⁴ |
 | use types that prove a store fits | a check at each store | no check is compiled |
 
 ## Choosing a grid
@@ -142,7 +142,7 @@ The **output's** notch decides the cost:
 | 2⁻⁴⁰ | 6.1 ns | 6.2 ns | 7.5 ns | `double` |
 | 2⁻⁴⁶ | 7.3 ns | 8.3 ns | 14 ns | mostly `double` |
 | 2⁻⁵² to 2⁻⁶⁰ | 15 ns | 14 ns | 24 ns | pairs of `double`s |
-| 2⁻⁶⁴ | 160 ns | 170 ns | 180 ns | wide integers |
+| 2⁻⁶⁴ | 90 ns | 100 ns | 120 ns | wide integers |
 
 **Why:** every result is correctly rounded, which takes more bits than the
 result has. [The math engine](../advanced/math-engine.md#how-it-works) lists
