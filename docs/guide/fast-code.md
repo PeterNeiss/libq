@@ -15,7 +15,7 @@ The times are for one call on the maintainer's machine (x86-64, GCC 16,
 | keep as few steps as the job needs | spare range and precision | nearly twice the speed for half the width, in a loop |
 | name a quotient's type, `div<Out>(a, b)` | work with the exact `a / b` | 6× and more |
 | add up with `sum<Target>(v)` | `total += x` in a loop | 9× |
-| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | 2–3× against 2⁻⁵², 25× against 2⁻⁵⁶ |
+| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | 2–3× against 2⁻⁵², 25× against 2⁻⁶⁴ |
 | use types that prove a store fits | a check at each store | no check is compiled |
 
 ## Choosing a grid
@@ -141,8 +141,8 @@ The **output's** notch decides the cost:
 | 2⁻²⁰ | 5.0 ns | 5.0 ns | 6.0 ns | `double` |
 | 2⁻⁴⁰ | 6.1 ns | 6.2 ns | 7.5 ns | `double` |
 | 2⁻⁴⁶ | 7.3 ns | 8.3 ns | 14 ns | mostly `double` |
-| 2⁻⁵² | 15 ns | 14 ns | 24 ns | pairs of `double`s |
-| 2⁻⁵⁶ | 150 ns | 170 ns | 170 ns | wide integers |
+| 2⁻⁵² to 2⁻⁶⁰ | 15 ns | 14 ns | 24 ns | pairs of `double`s |
+| 2⁻⁶⁴ | 160 ns | 170 ns | 180 ns | wide integers |
 
 **Why:** every result is correctly rounded, which takes more bits than the
 result has. [The math engine](../advanced/math-engine.md#how-it-works) lists
@@ -159,7 +159,7 @@ and 3× faster onto the input's notch, and 1.2–7× slower onto 2⁻⁵².
   drifts.
 - **Allow for a rare slow call** in real-time code. Where `double` leaves the
   rounding open (3 in 10 000 calls of `sin` onto 2⁻²⁰), wide integers decide
-  it, usually in 0.1–0.4 µs.
+  it, usually in 0.1–0.2 µs.
 - **Multivectors:** `exp` and `log` of a complex number take 13 ns, `sqrt` 9 ns,
   onto 2⁻²⁰.
 

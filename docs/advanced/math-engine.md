@@ -39,7 +39,7 @@ grid point:
 |---|---|---|
 | table | the input has at most 256 points, the output has an integer raw, and every result is in range (none in an instrumented build) | one load; the table is computed at compile time |
 | double tier | an FPU is present, the output's value indices stay within ±2⁵², and it needs at most 46–48 bits (by function) | the library's own `double` kernels with a proved error bound |
-| double-double tier | an FPU is present, the output needs more than 36 bits, indices within ±2⁶², and a notch no finer than 2⁻⁵² | kernels of about 106 bits, behind a lean kernel with a proved bound of about 2⁻⁷⁰ |
+| double-double tier | an FPU is present, the output needs more than 36 bits, indices within ±2⁶² | kernels of about 106 bits, behind a lean kernel with a proved bound of about 2⁻⁷⁰ |
 | integer path | always; the only path at compile time and without an FPU | Taylor series on compile-time coefficient tables, in wide fixed point |
 
 How the floating-point tiers prove their bounds, their minimax polynomials,
