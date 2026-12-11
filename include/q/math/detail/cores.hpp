@@ -398,16 +398,27 @@ namespace q::math::detail::engine
     }
   };
 
-  // atan x: |x| ≤ 1 directly, else ±π/2 − atan(1/x). Exact at 0.
+  // atan x, x a fraction: ±atan(p/q) with p/q = |x| ≤ 1, else ±(π/2 − atan(p/q)) with p/q = 1/|x|.
+  // c = j/8 nearest p/q, then atan(p/q) = atan c + atan u with u = (p/q − c)/(1 + c·p/q) = (8p − jq)/(8q + jp),
+  // |u| ≤ 1/16 plus a hair: the only division. Exact at 0.
   template <int S, std::size_t K, std::size_t E>
   constexpr fixed_approx<K> atan_exact(const wide_rational<E>& x) noexcept
   {
     using I = wide_sint<K>;
-    if (!(exact_of<E>(1) < abs(x)))
-      return atan_fixed<S>(to_q<S, K>(x), 1);
-    const fixed_approx<K> a {atan_fixed<S>(to_q<S, K>(inverse(x)), 1)};
-    const I               hp{static_cast<I>(pi_q<S - 1>)};
-    return {(x.Num.negative() ? -hp : hp) - a.Value, a.Error + 1};
+    using J = wide_sint<E + 1>; // 16 times |x|'s terms
+    const J               n  {abs(x).Num}, d{x.Den};
+    const bool            inv{d < n};
+    const J               p  {inv ? d : n}, q{inv ? n : d};
+    const int             sh {std::max(bit_width_of(q) - 58, 0)}; // j from the top bits
+    const std::uint64_t   ph {static_cast<std::uint64_t>(p >> sh)}, qh{static_cast<std::uint64_t>(q >> sh)};
+    const std::uint64_t   j  {(16 * ph + qh) / (2 * qh)}; // round(8p/q), 0 … 8
+    const J               jj {static_cast<std::int64_t>(j)};
+    const I               u  {to_q<S, K>(wide_rational<E + 1>{(p << 3) - jj * q, (q << 3) + jj * p})}; // within ½
+    const fixed_approx<K> a  {atan_series<S>(u, 1)};
+    I                     v  {static_cast<I>(atan_eighths<S>[j]) + a.Value}; // within a.Error + 1
+    if (inv)
+      v = static_cast<I>(pi_q<S - 1>) - v;
+    return {x.Num.negative() ? -v : v, a.Error + 2};
   }
 
   template <std::size_t E>
@@ -559,9 +570,9 @@ namespace q::math::detail::engine
           return approx<K>::beyond(Fn == hyp::sinh && neg, KMax);
         const int           kk{static_cast<int>(static_cast<std::int64_t>(k))};
         const I             r {ax - k * static_cast<I>(ln2_q<S>)}; // within ½ + k
-        const I             z {mul_q(r, r, S)};
+        const I             z {mul_unit<S>(r, r)};
         const I             ev{horner<series::cosh, S, false>(z)};
-        const I             od{mul_q(r, horner<series::sinh, S, false>(z), S)};
+        const I             od{mul_unit<S>(horner<series::sinh, S, false>(z), r)};
         const std::uint64_t e {24 + 2 * (static_cast<std::uint64_t>(kk) + 2)};
         const I             P {round_shift(ev + od, S - kk - A)}; // e^|x| at scale A
         const I             M {round_shift(ev - od, S + kk - A)}; // e^−|x| at scale A

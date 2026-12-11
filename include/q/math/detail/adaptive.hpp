@@ -71,6 +71,65 @@ namespace q::math::detail::engine
   template <std::size_t K>
   using twice_t = wide_sint<2 * K>;
 
+  // |v|.
+  template <std::size_t K>
+  constexpr wide_uint<K> magnitude(const wide_sint<K>& v) noexcept
+  {
+    return wide_uint<K>{v.negative() ? -v : v};
+  }
+
+  // a·b, all 2K limbs.
+  // (Not limb::mul_basecase: with fast_index on the same kernels the math_decimal workload grows.)
+  template <std::size_t K>
+  constexpr wide_uint<2 * K> full_product(const wide_uint<K>& a, const wide_uint<K>& b) noexcept
+  {
+    wide_uint<2 * K> r{};
+    if constexpr (K == 1)
+    {
+      const limb::pair<std::uint64_t> p{limb::mul(a.Word[0], b.Word[0])};
+      r.Word[0] = p.Lo;
+      r.Word[1] = p.Hi;
+    }
+    else if constexpr (K == 2) // the four partial products, each sum within its 128 bits
+    {
+      using pair = limb::pair<std::uint64_t>;
+      const pair p00{limb::mul(a.Word[0], b.Word[0])};
+      pair       p01{limb::mul(a.Word[0], b.Word[1])};
+      pair       p10{limb::mul(a.Word[1], b.Word[0])};
+      pair       p11{limb::mul(a.Word[1], b.Word[1])};
+      auto add = [](pair& p, std::uint64_t v)
+      {
+        std::uint64_t c{0};
+        p.Lo = limb::add_carry(p.Lo, v, c);
+        p.Hi += c;
+      };
+      add(p01, p00.Hi);
+      add(p10, p01.Lo);
+      add(p11, p01.Hi);
+      add(p11, p10.Hi);
+      r.Word[0] = p00.Lo;
+      r.Word[1] = p10.Lo;
+      r.Word[2] = p11.Lo;
+      r.Word[3] = p11.Hi;
+    }
+    else
+      for (std::size_t i = 0; i < K; ++i)
+      {
+        std::uint64_t carry{0};
+        for (std::size_t j = 0; j < K; ++j)
+        {
+          const limb::pair<std::uint64_t> t{limb::mul(a.Word[i], b.Word[j])};
+          std::uint64_t                   c1{0}, c2{0};
+          std::uint64_t                   v{limb::add_carry(r.Word[i + j], t.Lo, c1)};
+          v             = limb::add_carry(v, carry, c2);
+          r.Word[i + j] = v;
+          carry         = t.Hi + c1 + c2;
+        }
+        r.Word[i + K] = carry;
+      }
+    return r;
+  }
+
   // Q.W arithmetic. Products and quotients truncate toward zero:
   // each is within one unit 2^-W of the true value, and a series' shrinking terms reach 0.
   template <std::size_t K>
@@ -90,51 +149,40 @@ namespace q::math::detail::engine
     }
     else
     {
-      // The magnitudes' product into 2K limbs, then the shift.
-      // (Not limb::mul_basecase + shift_right: with fast_index on the same kernels the math_decimal workload grows.)
-      const bool         na{a.negative()}, nb{b.negative()};
-      const wide_uint<K> ma{na ? -a : a}, mb{nb ? -b : b};
-      std::uint64_t      prod[2 * K]{};
-      if constexpr (K == 2) // the four partial products
-      {
-        const limb::pair<std::uint64_t> p00{limb::mul(ma.Word[0], mb.Word[0])};
-        const limb::pair<std::uint64_t> p01{limb::mul(ma.Word[0], mb.Word[1])};
-        const limb::pair<std::uint64_t> p10{limb::mul(ma.Word[1], mb.Word[0])};
-        const limb::pair<std::uint64_t> p11{limb::mul(ma.Word[1], mb.Word[1])};
-        std::uint64_t                   c1{0}, c2{0}, c3{0}, c4{0}, c5{0};
-        prod[0] = p00.Lo;
-        prod[1] = limb::add_carry(limb::add_carry(p00.Hi, p01.Lo, c1), p10.Lo, c2);
-        prod[2] = limb::add_carry(limb::add_carry(limb::add_carry(p11.Lo, p01.Hi, c3), p10.Hi, c4), c1 + c2, c5);
-        prod[3] = p11.Hi + c3 + c4 + c5;
-      }
-      else
-        for (std::size_t i = 0; i < K; ++i)
-        {
-          std::uint64_t carry{0};
-          for (std::size_t j = 0; j < K; ++j)
-          {
-            const limb::pair<std::uint64_t> t{limb::mul(ma.Word[i], mb.Word[j])};
-            std::uint64_t                   c1{0}, c2{0};
-            std::uint64_t                   v{limb::add_carry(prod[i + j], t.Lo, c1)};
-            v           = limb::add_carry(v, carry, c2);
-            prod[i + j] = v;
-            carry       = t.Hi + c1 + c2;
-          }
-          prod[i + K] = carry;
-        }
-      const std::size_t ws{static_cast<std::size_t>(W / 64)};
-      const int         bs{W % 64};
-      wide_uint<K>      m;
+      const bool             na  {a.negative()}, nb{b.negative()};
+      const wide_uint<2 * K> prod{full_product(magnitude(a), magnitude(b))};
+      const std::size_t      ws  {static_cast<std::size_t>(W / 64)};
+      const int              bs  {W % 64};
+      wide_uint<K>           m;
       for (std::size_t i = 0; i < K; ++i)
       {
-        const std::uint64_t lo{i + ws < 2 * K ? prod[i + ws] : 0};
-        const std::uint64_t hi{i + ws + 1 < 2 * K ? prod[i + ws + 1] : 0};
+        const std::uint64_t lo{i + ws < 2 * K ? prod.Word[i + ws] : 0};
+        const std::uint64_t hi{i + ws + 1 < 2 * K ? prod.Word[i + ws + 1] : 0};
         m.Word[i] = bs == 0 ? lo : (lo >> bs) | (hi << (64 - bs));
       }
       const wide_sint<K> r{m};
       return na != nb ? -r : r;
     }
   }
+
+  // A magnitude m < 2^W at scale W as a fraction of the whole word, m·2^(64K − W):
+  // a product by it is the product's high half, the same bits as mul_q's with no shift
+  // (⌊a·m·2^-W⌋ = ⌊a·m·2^(64K − W)·2^-64K⌋).
+  // For a factor many products share: a series' argument.
+  template <std::size_t K>
+  struct fraction
+  {
+    wide_uint<K> Word;
+    constexpr fraction(const wide_uint<K>& m, int W) noexcept : Word{m << (64 * static_cast<int>(K) - W)} {}
+
+    friend constexpr wide_uint<K> operator*(const wide_uint<K>& a, const fraction& f) noexcept
+    {
+      const wide_uint<2 * K> p{full_product(a, f.Word)};
+      wide_uint<K>           r;
+      std::copy_n(p.Word + K, K, r.Word);
+      return r;
+    }
+  };
 
   // a / b at scale 2^W. Pre: b != 0.
   template <std::size_t K>
@@ -161,8 +209,14 @@ namespace q::math::detail::engine
   {
     if (sh <= 0)
       return v << (-sh);
-    const wide_sint<K> half{wide_sint<K>{1} << (sh - 1)};
-    return v.negative() ? -((-v + half) >> sh) : (v + half) >> sh;
+    // |v| >> sh, plus the bit below.
+    const wide_uint<K> m{magnitude(v)};
+    wide_uint<K>       q{m >> sh};
+    const std::size_t  w{static_cast<std::size_t>((sh - 1) / 64)};
+    if (w < K && ((m.Word[w] >> ((sh - 1) % 64)) & 1u) != 0)
+      q += wide_uint<K>{1};
+    const wide_sint<K> r{q};
+    return v.negative() ? -r : r;
   }
 
   // Exact values into fixed point.
@@ -171,6 +225,8 @@ namespace q::math::detail::engine
   template <std::size_t K>
   constexpr wide_sint<K> nearest_div(const wide_sint<K>& n, std::uint64_t d) noexcept
   {
+    if (std::has_single_bit(d)) // a power-of-two notch: no division
+      return round_shift(n, std::countr_zero(d));
     const bool neg{n.negative()};
     const auto [q, r] = divmod_small(wide_uint<K>{neg ? -n : n}, d);
     wide_sint<K> m{q};
@@ -201,11 +257,16 @@ namespace q::math::detail::engine
   template <int W, std::size_t K, std::size_t E>
   constexpr wide_sint<K> to_q(const wide_rational<E>& x) noexcept
   {
-    constexpr std::size_t KI{std::max(E, K) + limbs_for_bits(W >= 0 ? W : -W) + 1};
-    if constexpr (W >= 0 && E == 1) // the denominator fits a limb
-      return static_cast<wide_sint<K>>(nearest_div(wide_sint<KI>{x.Num} << W, x.Den.Word[0]));
+    if constexpr (W >= 0)
+    {
+      using I = wide_sint<limbs_for_bits(64 * static_cast<int>(E) + W)>; // |x.Num|·2^W < 2^(64E − 1 + W)
+      if constexpr (E == 1) // the denominator fits a limb
+        return static_cast<wide_sint<K>>(nearest_div(I{x.Num} << W, x.Den.Word[0]));
+      else
+        return to_q_at<K, limbs_of<I>>(x, W);
+    }
     else
-      return to_q_at<K, KI>(x, W);
+      return to_q_at<K, std::max(E, K) + limbs_for_bits(-W) + 1>(x, W);
   }
 
   // ⌊log2 |x|⌋ for x != 0.
@@ -1117,15 +1178,19 @@ namespace q::math::detail::engine
     }
   }();
 
-  // Coefficients at scale S, within ½ unit: exp 1/k!, sin (−1)^k/(2k+1)!, cos (−1)^k/(2k)!, sinh 1/(2k+1)!,
-  // cosh 1/(2k)!, atanh 1/(2k+1), atan (−1)^k/(2k+1), log1p (−1)^k/(k+1).
-  template <series Kind, int S, bool Alternate = false>
+  // The word of a series on Q.S values below 2 (its argument, below 1, and its partial sums).
+  template <int S>
+  using series_word = wide_uint<limbs_of<fixed_t<S + 2>>>;
+
+  // The coefficients' magnitudes at scale S, within ½ unit: exp 1/k!, sin and sinh 1/(2k+1)!, cos and cosh 1/(2k)!,
+  // atanh 1/(2k+1), log1p 1/(k+1).
+  template <series Kind, int S>
   inline constexpr auto series_coef = []
   {
     constexpr int N{series_terms<Kind, S>};
     constexpr int G{16}; // guard bits for the running quotient
     using I = fixed_t<S + G + 2>;
-    std::array<fixed_t<S + 2>, N + 1> c{};
+    std::array<series_word<S>, N + 1> c{};
     I                                 v{I{1} << (S + G)};
     for (int k = 0; k <= N; ++k)
     {
@@ -1140,23 +1205,38 @@ namespace q::math::detail::engine
                                                                   : (2 * k - 1) * (2 * k)};
         v = div_small(v, static_cast<std::uint64_t>(d));
       }
-      const bool neg{(Kind == series::sin || Kind == series::cos || Kind == series::log1p || Alternate) && k % 2 != 0};
-      const auto r  {static_cast<fixed_t<S + 2>>(round_shift(v, G))};
-      c[static_cast<std::size_t>(k)] = neg ? -r : r;
+      c[static_cast<std::size_t>(k)] = static_cast<series_word<S>>(round_shift(v, G));
     }
     return c;
   }();
 
-  // Σ c_k x^k by Horner at scale S.
+  // Σ ±c_k x^k by Horner at scale S, |x| < 1; the signs of sin, cos and log1p alternate (and atan's: Alternate).
+  // The sums run on magnitudes, for no sign changes:
+  // each step is the next coefficient plus the last sum times |x|, where all terms have one sign,
+  // or minus it, where they alternate (an alternating series of x ≥ 0, another of x < 0),
+  // and then 0 ≤ p ≤ c_k at every step, as the coefficients never rise with k.
   // (A loop, not std::accumulate: that copies the accumulator every step, +8% on the math_integer workload.)
   template <series Kind, int S, bool Alternate, std::size_t K>
   constexpr wide_sint<K> horner(const wide_sint<K>& x) noexcept
   {
-    constexpr auto& c{series_coef<Kind, S, Alternate>};
-    wide_sint<K>    p{static_cast<wide_sint<K>>(c[c.size() - 1])};
+    using U = series_word<S>;
+    constexpr auto& c          {series_coef<Kind, S>};
+    constexpr bool  alternating{Kind == series::sin || Kind == series::cos || Kind == series::log1p || Alternate};
+    const bool      minus      {alternating != x.negative()};
+    const fraction  f          {static_cast<U>(magnitude(x)), S};
+    U               p          {c[c.size() - 1]};
     for (std::size_t k = c.size() - 1; k-- > 0;)
-      p = static_cast<wide_sint<K>>(c[k]) + mul_q(p, x, S);
-    return p;
+      p = minus ? c[k] - p * f : c[k] + p * f;
+    return static_cast<wide_sint<K>>(p);
+  }
+
+  // a·x at scale S for |a| < 2 and |x| < 1 (mul_q's bits).
+  template <int S, std::size_t K>
+  constexpr wide_sint<K> mul_unit(const wide_sint<K>& a, const wide_sint<K>& x) noexcept
+  {
+    using U = series_word<S>;
+    const auto r{static_cast<wide_sint<K>>(static_cast<U>(magnitude(a)) * fraction{static_cast<U>(magnitude(x)), S})};
+    return a.negative() != x.negative() ? -r : r;
   }
 
   // e^r for |r| ≤ 0.36, r within dr units.
@@ -1170,28 +1250,29 @@ namespace q::math::detail::engine
   template <int S, std::size_t K>
   constexpr fixed_approx<K> sin_series(const wide_sint<K>& r, std::uint64_t dr) noexcept
   {
-    const wide_sint<K> z{mul_q(r, r, S)};
-    return {mul_q(r, horner<series::sin, S, false>(z), S), 3 * dr + 12};
+    return {mul_unit<S>(horner<series::sin, S, false>(mul_unit<S>(r, r)), r), 3 * dr + 12};
   }
   template <int S, std::size_t K>
   constexpr fixed_approx<K> cos_series(const wide_sint<K>& r, std::uint64_t dr) noexcept
   {
-    return {horner<series::cos, S, false>(mul_q(r, r, S)), 4 * dr + 12};
+    return {horner<series::cos, S, false>(mul_unit<S>(r, r)), 4 * dr + 12};
   }
 
-  // Σ ±x^(2k+1)/(2k+1) at scale T from p = x and x² (Sign +1: atanh's series, −1: atan's alternating one),
-  // until a term vanishes.
-  template <int Sign, class I>
-  constexpr I odd_series(I p, const I& x2, int T) noexcept
+  // Σ ±x^(2k+1)/(2k+1) at scale T from |x| < 1 and x² (Sign +1: atanh's series, −1: atan's alternating one),
+  // until a term vanishes: on magnitudes, then x's sign.
+  template <int Sign, std::size_t K>
+  constexpr wide_sint<K> odd_series(const wide_sint<K>& x, const wide_sint<K>& x2, int T) noexcept
   {
-    I sum{0};
+    const fraction f{magnitude(x2), T};
+    wide_uint<K>   p{magnitude(x)}, sum{0};
     for (int k = 0; !p.is_zero(); ++k)
     {
-      const I term{div_small(p, static_cast<std::uint64_t>(2 * k + 1))};
+      const wide_uint<K> term{divmod_small(p, static_cast<std::uint64_t>(2 * k + 1)).Quotient};
       sum = (Sign < 0 && k % 2 != 0) ? sum - term : sum + term;
-      p   = mul_q(p, x2, T);
+      p   = p * f;
     }
-    return sum;
+    const wide_sint<K> r{sum};
+    return x.negative() ? -r : r;
   }
 
   // log(j/32) and 32/j for j = 22 … 46 at scale S (within 1 and ½ unit).
@@ -1230,7 +1311,7 @@ namespace q::math::detail::engine
     j = std::clamp(j, log_tab_lo, log_tab_hi);
     const auto& e{log_table<S>[static_cast<std::size_t>(j - log_tab_lo)]};
     const I     u{mul_q(m, static_cast<I>(e.Inv), S) - one_q<K>(S)}; // within 1.5·dm + 2
-    const I     l{mul_q(u, horner<series::log1p, S, false>(u), S)};
+    const I     l{mul_unit<S>(horner<series::log1p, S, false>(u), u)};
     return {static_cast<I>(e.Log) + l, 3 * dm + 12};
   }
 
@@ -1238,7 +1319,7 @@ namespace q::math::detail::engine
   template <int S, std::size_t K>
   constexpr fixed_approx<K> atan_series(const wide_sint<K>& u, std::uint64_t du) noexcept
   {
-    return {mul_q(u, horner<series::atanh, S, true>(mul_q(u, u, S)), S), du + 6};
+    return {mul_unit<S>(horner<series::atanh, S, true>(mul_unit<S>(u, u)), u), du + 6};
   }
 
   // √a for a ≥ 0 at scale S: ⌊√(a·2^S)⌋; an a within da units gives a root within da/2 + 1 units (a ≥ 1/4).

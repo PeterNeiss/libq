@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -94,6 +95,96 @@ TEST(MathAdaptiveTest, fixed_point_helpers) {
     static_assert(engine::div_q(W4{256}, W4{768}, 8) == W4{85});
     static_assert(engine::round_shift(W4{-6}, 2) == W4{-2}); // −1.5 → −2
     static_assert(engine::round_shift(W4{5}, 1) == W4{3});   // 2.5 → 3
+}
+
+namespace {
+// A value of magnitude below 2^(S − 6)·num at scale S: random, some of them tiny, and the ends.
+template <int S, std::size_t K>
+wide_sint<K> fixed_sample(std::mt19937_64& g, int num, int i, bool sign) {
+    using I = wide_sint<K>;
+    const I lim{I{num} << (S - 6)};
+    I       v{0};
+    if (i == 1)
+        v = lim - I{1};
+    else if (i == 2)
+        v = I{1};
+    else if (i > 2) {
+        for (int k = 0; 64 * k < S; ++k)
+            v = v + (I{static_cast<std::int64_t>(g() >> 1)} << (64 * k));
+        v = (i % 5 == 0 ? v >> static_cast<int>(g() % static_cast<unsigned>(S)) : v) % lim;
+    }
+    return sign && (g() & 1u) != 0 ? -v : v;
+}
+
+// The series as their definition: Σ ±c_k x^k on signed values, each product mul_q's.
+template <engine::series Kind, int S, bool Alternate, std::size_t K>
+wide_sint<K> horner_by_definition(const wide_sint<K>& x) {
+    using I             = wide_sint<K>;
+    constexpr auto& c   = engine::series_coef<Kind, S>;
+    constexpr bool  alt = Alternate || Kind == engine::series::sin || Kind == engine::series::cos ||
+                         Kind == engine::series::log1p;
+    I p{0};
+    for (std::size_t k = c.size(); k-- > 0;) {
+        const I ck{static_cast<I>(c[k])};
+        p = (alt && k % 2 != 0 ? -ck : ck) + engine::mul_q(p, x, S);
+    }
+    return p;
+}
+
+template <int S, int Extra>
+void series_match_their_definition() {
+    using engine::series;
+    constexpr std::size_t K = engine::limbs_of<engine::fixed_t<S + 2 + Extra>>;
+    std::mt19937_64       g{S};
+    for (int i = 0; i < 2000; ++i) {
+        // Arguments of each series' range, as 64ths, of both signs.
+        const auto r = fixed_sample<S, K>(g, 23, i, true), z = fixed_sample<S, K>(g, 41, i, true);
+        const auto h = fixed_sample<S, K>(g, 9, i, false), u = fixed_sample<S, K>(g, 2, i, true);
+        const auto a = fixed_sample<S, K>(g, 127, i, true), x = fixed_sample<S, K>(g, 64, i, true);
+        ASSERT_EQ((engine::horner<series::exp, S, false>(r)), (horner_by_definition<series::exp, S, false>(r)));
+        ASSERT_EQ((engine::horner<series::sin, S, false>(z)), (horner_by_definition<series::sin, S, false>(z)));
+        ASSERT_EQ((engine::horner<series::cos, S, false>(z)), (horner_by_definition<series::cos, S, false>(z)));
+        ASSERT_EQ((engine::horner<series::sinh, S, false>(h)), (horner_by_definition<series::sinh, S, false>(h)));
+        ASSERT_EQ((engine::horner<series::cosh, S, false>(h)), (horner_by_definition<series::cosh, S, false>(h)));
+        ASSERT_EQ((engine::horner<series::atanh, S, true>(h)), (horner_by_definition<series::atanh, S, true>(h)));
+        ASSERT_EQ((engine::horner<series::log1p, S, false>(u)), (horner_by_definition<series::log1p, S, false>(u)));
+        ASSERT_EQ((engine::mul_unit<S>(a, x)), (engine::mul_q(a, x, S)));
+    }
+}
+
+// atan of the fraction n/d at scale S lies within its bound of the same at scale S + 64.
+template <int S>
+void atan_within_its_bound() {
+    constexpr std::size_t K = engine::limbs_of<engine::fixed_t<S + 64 + 3>>;
+    std::mt19937_64       g{S};
+    for (int i = 0; i < 2000; ++i) {
+        // Wide and narrow terms, |x| on both sides of 1, the 8ths and their midpoints.
+        const int          nb = static_cast<int>(g() % 62), db = static_cast<int>(g() % 62);
+        const std::int64_t n = i < 64 ? i - 32 : static_cast<std::int64_t>(g() >> 1) >> nb;
+        const std::int64_t d = i < 64 ? 16 : (static_cast<std::int64_t>(g() >> 1) >> db) + 1;
+        const wide_rational<1> x{wide_sint<1>{g() & 1u ? -n : n}, wide_sint<1>{d}};
+        const auto             a = engine::atan_exact<S, K>(x);
+        const auto             b = engine::atan_exact<S + 64, K>(x);
+        const auto             e = abs((a.Value << 64) - b.Value);
+        ASSERT_TRUE(e <= (wide_sint<K>{a.Error} << 64) + wide_sint<K>{b.Error}) << n << '/' << d;
+    }
+}
+} // namespace
+
+TEST(MathAdaptiveTest, series_match_their_definition) {
+    series_match_their_definition<40, 0>();   // one limb
+    series_match_their_definition<61, 10>();  // one limb, in a two-limb word
+    series_match_their_definition<64, 0>();   // the limb's edge
+    series_match_their_definition<84, 0>();   // two limbs
+    series_match_their_definition<84, 60>();  // two limbs, in a three-limb word
+    series_match_their_definition<125, 0>();  // two limbs, full
+    series_match_their_definition<200, 0>();  // four limbs
+}
+
+TEST(MathAdaptiveTest, atan_of_a_fraction_lies_within_its_bound) {
+    atan_within_its_bound<30>();
+    atan_within_its_bound<64>();
+    atan_within_its_bound<100>();
 }
 
 TEST(MathAdaptiveTest, output_precision) {
