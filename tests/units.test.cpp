@@ -1389,9 +1389,16 @@ TEST(NumberInAnotherUnitTest, run_time_numbers_take_a_channel) {
 // The double tier of sin, cos and value_cast across π decides only what the
 // exact engine would: every value of the input grids, against
 // pi_trig_exact and pi_cast_exact, under directed and nearest modes.
+namespace q::units::pi_tier_units { // (in q::units, where a unit's text finds them)
+inline constexpr auto turn = q::unit<"tr", 360_q * si::degree>;
+inline constexpr auto gon  = q::unit<"gon", 0.9_q * si::degree>;
+} // namespace q::units::pi_tier_units
+
 namespace pi_tier_tests {
 using namespace q;
 namespace ud = q::detail;
+using units::pi_tier_units::gon;
+using units::pi_tier_units::turn;
 
 template <class Q, class Out>
 void trig_sweep() {
@@ -1511,6 +1518,46 @@ TEST(PiTierTest, tan_of_degrees_rounds_once) {
     static_assert(ud::is_expected_v<decltype(math::tan<small>(deg{}))>);
     EXPECT_EQ(math::tan<small>(deg{89.5, si::degree}).error(), error::overflow);
     EXPECT_TRUE((*math::tan<small>(deg{30, si::degree}) == 0.577_q));
+}
+
+// tan's double tier decides only what the exact engine decides: every angle of degree, turn and gon grids
+// (several of them spanning turns), onto outputs that hold every value and onto ones that may not.
+template <class Q, class Out>
+void tan_sweep(auto u) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(ud::pi_tan_fp<Out, Q::reference, typename Q::rep>, "the double tier applies");
+#endif
+    int bad = 0;
+    for (const auto v : values<typename Q::rep>) {
+        const Q q = Q{v, u};
+        if (!(ud::pi_tan<Out>(q) == ud::pi_tan_exact<Out>(q))) {
+            ADD_FAILURE() << to_string(v);
+            if (++bad == 10)
+                return;
+        }
+    }
+}
+TEST(PiTierTest, tan_matches_the_exact_engine) {
+    using deg   = id<"[-89.75..89.75] 1/4 [deg]">;
+    using fine  = id<"[-80..80] 1/64 [deg]">;
+    using wide  = id<"[-700.25..700.25] 1/2 [deg]">;
+    using tr    = id<"[-3..3] 1/1002 [tr]">;
+    using near  = id<"[-0.234375..0.234375] 1/4096 [tr]">;
+    using grad  = id<"[-99.9..99.9] 1/10 [gon]">;
+    using small = id<"[-4..4] 1/1000 round_half_away">;
+    static_assert(std::same_as<decltype(ud::pi_tan<small>(wide{})), std::expected<small, error>>);
+    tan_sweep<deg, id<"[-512..512] 1/4096 round_half_away">>(si::degree);
+    tan_sweep<deg, id<"[-512..512] 1/1048576 round_floor">>(si::degree);
+    tan_sweep<fine, id<"[-8..8] 1/1048576 round_half_even">>(si::degree);
+    tan_sweep<fine, id<"[-8..8] 1/1073741824 round_ceil">>(si::degree);
+    tan_sweep<fine, id<"[-8..8] 1/2 round_half_away">>(si::degree); // ties: none, but 0 and ±1 exactly
+    tan_sweep<wide, id<"[-512..512] 1/65536 round_toward_zero">>(si::degree);
+    tan_sweep<wide, small>(si::degree);
+    tan_sweep<tr, id<"[-512..512] 1/65536 round_half_away">>(turn);
+    tan_sweep<tr, small>(turn);
+    tan_sweep<near, id<"[-32..32] 1/1048576 round_floor">>(turn);
+    tan_sweep<grad, id<"[-1024..1024] 1/4096 round_half_even">>(gon);
+    tan_sweep<grad, id<"[-1024..1024] 1/1000 round_half_away">>(gon);
 }
 } // namespace pi_tier_tests
 

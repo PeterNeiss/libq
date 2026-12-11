@@ -88,6 +88,10 @@ github.com/PeterNeiss/libq.
     (in unit one, or in a unit named in code that converts by a factor of 1)
     needs no lookup and is read by the num's parser. The error codes are the
     same as before.
+  - `tan` of an angle in a unit with a factor of π (°, a turn) has a double
+    tier, as `sin` and `cos` have: the angle is reduced exactly in 64-bit
+    integers, and the exact engine runs only where the double's interval
+    leaves the rounding open (onto a 2^-20 grid: 120 → 6.3 ns).
 - Checked loops (measured: docs/performance.md, the paper's p02 and p03):
   - `q::sum` vectorizes at `-O2` too: it adds runs of 64 elements, a loop of
     known length (a checked sum of 1000 `u32`: 0.214 → 0.069 ns per element at

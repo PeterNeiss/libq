@@ -377,6 +377,25 @@ namespace q
       {
         return q::detail::value_in_units<std::int64_t, q::detail::unit_of<V>>(x);
       }
+      // The exact reduction: k quarter turns, and rem with |rem| ≤ B/2 (the reduced angle is π·rem/(2B)).
+      template <class X>
+      static std::int64_t reduce(const X& x, std::int64_t& rem) noexcept
+      {
+        const std::int64_t two{2 * units(x) * a};
+        std::int64_t       k{two / b};
+        rem = two - k * b;
+        if (2 * rem > b)
+        {
+          ++k;
+          rem -= b;
+        }
+        else if (2 * rem < -b)
+        {
+          --k;
+          rem += b;
+        }
+        return k;
+      }
     };
 #ifndef LIBQ_MATH_NO_FP
     template <num_like Out, bool Cos, reference R, class V>
@@ -390,23 +409,44 @@ namespace q
       using S = pi_scaled<magnitude_of(R.unit()).Ratio, V>;
       using K = fpk::trig_k<engine::fp_target<Out, engine::fp_sin>>;
       constexpr double   c2{fpk::pi_double / (2.0 * static_cast<double>(S::b))};
-      const std::int64_t two{2 * S::units(x) * S::a};
-      std::int64_t       k{two / S::b}, rem{two - k * S::b};
-      if (2 * rem > S::b)
-      {
-        ++k;
-        rem -= S::b;
-      }
-      else if (2 * rem < -S::b)
-      {
-        --k;
-        rem += S::b;
-      }
-      const double   r {static_cast<double>(rem) * c2};
+      std::int64_t       rem;
+      const std::int64_t k{S::reduce(x, rem)};
+      const double       r{static_cast<double>(rem) * c2};
       const unsigned qd{(static_cast<unsigned>(k) + (Cos ? 1u : 0u)) & 3u};
       const double   p {(qd & 1u) != 0 ? fpk::cos_poly<K::NC>(r) : fpk::sin_poly<K::NS>(r)};
       const double   v {(qd & 2u) != 0 ? -p : p};
       return engine::fp_decide<Out>(v, K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny, out);
+    }
+
+    // The double tier for tan of a π-scaled angle: the same exact reduction (k quarter turns, |r| ≤ π/4), then
+    // tan = s/c for an even k and −c/s for an odd one from the radian tan's polynomials, whose TanRel bounds both
+    // relative errors and the division's. r is within 3·2^-53·|r| of the reduced angle (as above), which moves tan
+    // and cot by 2·Δr/|sin 2r| ≤ 4.71·2^-53 of themselves on |r| ≤ π/4: the bound takes 2^-50·|t|.
+    template <num_like Out, reference R, class V>
+    inline constexpr bool pi_tan_fp = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
+                                   && q::math::detail::engine::fp_tier<Out, q::math::detail::engine::fp_tan, V>;
+    template <num_like Out, reference R, class V>
+    inline bool pi_tan_double(const V& x, Out& out) noexcept
+    {
+      namespace engine = q::math::detail::engine;
+      namespace fpk    = q::math::detail::fp;
+      using S = pi_scaled<magnitude_of(R.unit()).Ratio, V>;
+      using K = fpk::trig_k<engine::fp_target<Out, engine::fp_tan>>;
+      constexpr double   c2{fpk::pi_double / (2.0 * static_cast<double>(S::b))};
+      std::int64_t       rem;
+      const std::int64_t k{S::reduce(x, rem)};
+      const double       r{static_cast<double>(rem) * c2};
+      const double       sr{fpk::sin_poly<K::NS>(r)}, cr{fpk::cos_poly<K::NC>(r)};
+      double             t;
+      if ((k & 1) != 0)
+      {
+        if (sr == 0.0) // a pole, which the grid does not hold
+          return false;
+        t = -cr / sr;
+      }
+      else
+        t = sr / cr;
+      return engine::fp_decide<Out>(t, (K::TanRel + 0x1p-50) * __builtin_fabs(t) + fpk::tiny, out);
     }
 #endif
 
@@ -639,27 +679,43 @@ namespace q
     };
 
     // tan of an angle with a factor of π (°, a turn), rounded once onto Out: Out where its range holds every value tan
-    // takes over the angle's grid, else std::expected<Out, error>.
+    // takes over the angle's grid, else std::expected<Out, error>. pi_tan_exact is the exact engine alone.
     template <num_like Out, quantity_like QR>
-    constexpr auto pi_tan(const QR& q)
+    constexpr auto pi_tan_exact(const QR& q)
     {
-      constexpr q::reference R{QR::reference};
       using V = typename QR::rep;
       namespace engine = q::math::detail::engine;
-      q::math::detail::entry::require_rounding<Out>();
-      constexpr grid_number f{magnitude_of(R.unit()).Ratio};
+      constexpr grid_number f{magnitude_of(QR::reference.unit()).Ratio};
       static_assert(q::detail::fits_rational(f), "units: tan of an angle with a factor of pi - a 64-bit factor");
       using T = pi_tan_facts<f, V>;
       static_assert(!T::pole, "units: tan of an angle whose grid holds a pole (an odd multiple of 90°)");
-      constexpr bool fits{stores_any_value<Out> || (lower_of<Out> <= -T::bound && T::bound <= upper_of<Out>)};
       constexpr grid_int n{q::detail::grid_numerator(f)}, d{q::detail::grid_denominator(f)};
       const engine::pi_tan_core<engine::input_limbs<V>, T::kmax> core{
         engine::exact_input(q::detail::value_of(q)), static_cast<std::uint64_t>(n), static_cast<std::uint64_t>(d),
         false};
-      if constexpr (fits)
+      if constexpr (stores_any_value<Out> || (lower_of<Out> <= -T::bound && T::bound <= upper_of<Out>))
         return engine::evaluate<Out, engine::start_bits<Out>>(core);
       else
         return engine::evaluate_checked<Out, engine::start_bits<Out>>(core);
+    }
+    template <num_like Out, quantity_like QR>
+    constexpr auto pi_tan(const QR& q)
+    {
+      q::math::detail::entry::require_rounding<Out>();
+#ifndef LIBQ_MATH_NO_FP
+      constexpr q::reference R{QR::reference};
+      using V = typename QR::rep;
+      if constexpr (pi_tan_fp<Out, R, V>)
+        if !consteval
+        {
+          Out out;
+          if (!q::math::detail::engine::integer_only()
+              && pi_tan_double<Out, R, V>(q::detail::value_of(q), out)) [[likely]]
+            return decltype(pi_tan_exact<Out>(q)){out};
+          return q::math::detail::engine::cold_call([q] { return pi_tan_exact<Out>(q); });
+        }
+#endif
+      return pi_tan_exact<Out>(q);
     }
 
     // x·(n/d)·π^±1 rounded once onto Out, exactly (the engine).
