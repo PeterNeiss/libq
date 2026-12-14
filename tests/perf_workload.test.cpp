@@ -20,7 +20,7 @@
 //   math_double       — sin onto a 2^-20 grid (the double tier, a sized kernel)
 //   math_double_fine  — sin onto a 2^-40 grid (the double tier near its limit)
 //   math_dd           — sin onto a 2^-52 grid (the dd tier)
-//   math_integer      — exp onto a 2^-57 grid, indices past 2^62 (the integer path)
+//   math_integer      — exp onto a 2^-92 grid, indices past 2^94 (the integer path)
 //   math_decimal      — exp of a decimal input onto a 10^-6 grid
 //   math_rotor        — exp of a bivector of G(3,0) onto a rotor, each part
 //                       onto a 2^-20 grid (units/geoalg.hpp, the double tier)
@@ -200,7 +200,7 @@ using dec    = id<"[-4..4] 1/1000 round_half_away">;
 using out20  = id<key{grid{{-64, 64}, per<(1u << 20)>}, round_half_away}>;
 using out40  = id<key{grid{{-64, 64}, per<(std::uint64_t{1} << 40)>}, round_half_away}>;
 using out52  = id<key{grid{{-64, 64}, per<(std::uint64_t{1} << 52)>}, round_half_away}>;
-using out57  = id<key{grid{{0, 64}, per<(std::uint64_t{1} << 57)>}, round_half_away}>;
+using out92  = id<"[0..64] 0x1p-92 round_half_away">;
 using out6   = id<"[0..64] 1/1000000 round_half_away">;
 
 std::int64_t run_math_table() {
@@ -216,7 +216,7 @@ std::int64_t run_math_dd() {
     return run_math<angle>([](angle v) { return math::sin<out52>(v); });
 }
 std::int64_t run_math_integer() {
-    return run_math<angle>([](angle v) { return math::exp<out57>(v); });
+    return run_math<angle>([](angle v) { return math::exp<out92>(v); });
 }
 std::int64_t run_math_decimal() {
     return run_math<dec>([](dec v) { return math::exp<out6>(v); });

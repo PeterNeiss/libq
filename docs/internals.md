@@ -600,26 +600,36 @@ The dd tier works the same way with values carried as a sum of two doubles. Its
 kernels use table-driven reductions (2^(i/64)·2^(j/4096) for exp, sin(jπ/128),
 atan(j/32), ln(j/128) for log) and Newton steps for sqrt and cbrt. Every table and coefficient
 comes at compile time from the integer path's series, computed only in
-translation units that use the tier. Its bound is 2^-88 of the result plus
-2^-92·max(1, |x|), with the same condition-number terms. A test checks that the
-kernels' errors against the integer path at 150 bits stay at least 2^8 below
-this bound; the measured worst is about 2^-96 relative.
+translation units that use the tier.
 
-Outputs in the dd tier have notches no finer than 2^-62, so about 2^-70
-decides nearly all of them. For every function but `sqrt`, `cbrt` and `hypot`
-the tier first runs a lean kernel: the same tables and reduction, but only the
-table values, the reduced argument and the leading products (all error-free)
-in double-double, the polynomial tails in double. Their bounds are proved like
-the double tier's: 2^-70.3 absolute for `sin` and `cos` (plus 2^-104·max(1,
-|x|) from the reduction), 2^-77.6 relative for `exp`, 2^-75.3 absolute for
-`log` (plus 2^-101 per unit of the binary exponent), 2^-69 absolute for
-`atan`; measured errors reach 0.15, 0.29 and 0.26 of the first three. The
-others are built from these (`tan` = `sin`/`cos`, the hyperbolics from `exp`,
-their inverses from `log`, `asin`, `acos` and `atan2` from `atan`, `pow` from
-`log` and `exp`), each bound adding the proved error of the double-double
-operations in between. Onto a 2^-52 amplitude grid they leave about one
-result in 60 000 undecided, onto 2^-60 about one in 400; those go to the full
-kernels.
+There are two sets of kernels, full and lean, each with bounds proved like the
+double tier's. The full ones carry every term in double-double but a series'
+last few, which lie below 2^-53 of the sum. The lean ones have the same tables
+and reductions, but only the table values, the reduced argument and the leading
+products (all error-free) in double-double, and the rest in double.
+
+| Bound | Full | Lean |
+|---|---|---|
+| `sin`, `cos` (absolute, plus 2^-104.4·max(1, \|x\|) from the reduction) | 2^-98.2 | 2^-70.3 |
+| `exp` (relative) | 2^-101.7, plus 2^-104.4·max(1, \|x\|) | 2^-77.6 |
+| `log` (absolute, plus 2^-101 per unit of the binary exponent) | 2^-103.7 | 2^-75.3 |
+| `atan` (absolute) | 2^-100.2 | 2^-69.0 |
+
+The others are built from these, once for both sets (`tan` = `sin`/`cos`, the
+hyperbolics from `exp`, their inverses from `log`, `asin`, `acos` and `atan2`
+from `atan`, `pow` from `log` and `exp`), each bound adding the proved error of
+the double-double operations in between. `sqrt` (2^-103), `hypot` (2^-102) and
+`cbrt` (about 2^-97) have one kernel each. Tests check every kernel against its
+bound, with the integer path at 150 bits.
+
+A lean kernel goes first up to the bits of output where its bound still decides
+3 results in 4, 66 for `atan` to 74 for `exp`; past them the full kernel runs
+alone. Onto a 2^-52 amplitude grid the lean kernels leave about one result in
+60 000 undecided, onto 2^-60 about one in 400; those go to the full ones.
+
+The full bounds decide nearly every result up to 2^94 notches from 0. Up to
+2^62 the index is an `int64`; past that it is 128 bits, as is the index of an
+input past 63 bits.
 
 ### Where correctness comes first
 
@@ -631,15 +641,15 @@ measured on x86-64 with `-mfma`.
 | Choice | What it guards against | What it costs |
 |---|---|---|
 | The double tier's bounds proved, not measured: every rounding of every step counted at its worst, times 1.5 | a kernel error the measurements missed (an input, a compiler, a platform) turning into a wrong slot | the proofs are worst cases, about 2–4 times the error measured, so outputs near a kernel's limit fall back to the dd tier for up to 13% of inputs |
-| The full dd kernels' bound far wider than their measured error: 2^-88 + 2^-92·max(1, \|x\|) (measured at worst 2^-96), times 1.5 | the same, for kernels whose bounds are not proved (the lean kernels' are) | outputs past the double tier's limits take the dd tier, 2–9 times slower than the double tier |
+| The dd kernels' bounds proved the same way, times 1.5 | the same, for outputs past the double tier's limits | those take the dd tier, 2–9 times slower than the double tier |
 | `-ffast-math`, `-fassociative-math` and `-ffinite-math-only` builds rejected with an `#error` | reassociation adding roundings the proofs did not count and breaking the error-free sums; NaN and infinity tests folded away | such builds do not compile |
 | Strict decision tests: a value within the bound of a slot boundary, exact ties and exact grid points under directed rounding go to the integer path | a rounding the double arithmetic cannot settle | the integer path's time for those inputs; rare for irrational results, every time for exact ones such as `sqrt` of a perfect square under `round_floor` |
 | `nearbyint` to round the value index, not adding and subtracting 1.5·2^52 | reassociation (an `-fassociative-math` no macro announces) folding the add-subtract away; the tests then pass a non-integer and return a wrong slot | 0.1–0.4 ns per call |
 | Range checked in double before the index becomes an integer; no finite checks, since NaN and infinities fail every comparison | a huge or non-finite kernel value converted to an integer (undefined behaviour) | none measured |
 | Inputs that are not doubles exactly (decimal notches, rational storage) add their conversion error times the function's slope to the bound | a decimal input's rounding moving a result across a boundary | slightly more fallbacks for those inputs |
 | Error-free sums fenced against FMA contraction (`__builtin_assoc_barrier`), the error-free product's rounded part computed as `fma(a, b, +0)` | GCC's default `-ffp-contract=fast` fusing a rounded product into a later sum, which made the dd tier 1–2 notches wrong at `-O2` | about 2% more instructions in the dd tier, no measurable time |
-| The dd tier only for value indices up to 2^62 | index arithmetic overflowing 64 bits | finer or wider outputs take the integer path |
-| The full dd kernels carry about 100 bits even when the output needs 50, behind a lean kernel with a proved bound | an undersized kernel for some output, or a lean kernel whose bound is only measured | a result the lean kernel leaves undecided pays both |
+| The dd tier only for value indices below 2^94 | a bound as wide as a notch | finer or wider outputs take the integer path |
+| The full dd kernels carry about 100 bits even when the output needs 50, behind a lean kernel | an undersized kernel for some output | a result the lean kernel leaves undecided pays both |
 | Every constant and table computed at compile time from the integer path's own series, never written out as literals | a constant that drifts from the series it should equal | compile time only: about 0.1–0.3 s in a translation unit that uses the dd tier, nothing in one that does not |
 
 What the tiers never trade away: they return a result only when it provably

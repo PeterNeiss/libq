@@ -39,7 +39,7 @@ grid point:
 |---|---|---|
 | table | the input has at most 256 points, the output has an integer raw, and every result is in range (none in an instrumented build) | one load; the table is computed at compile time |
 | double tier | an FPU is present, the output's value indices stay within ±2⁵², and it needs at most 46–48 bits (by function) | the library's own `double` kernels with a proved error bound |
-| double-double tier | an FPU is present, the output needs more than 36 bits, indices within ±2⁶² | kernels of about 106 bits, behind a lean kernel with a proved bound of about 2⁻⁷⁰ |
+| double-double tier | an FPU is present, the output needs more than 36 bits, its value indices and the input's take at most 94 and 126 bits | kernels of about 106 bits with a proved bound of about 2⁻¹⁰⁰, behind lean ones of about 2⁻⁷⁰ where those decide most results |
 | integer path | always; the only path at compile time and without an FPU | Taylor series on compile-time coefficient tables, in wide fixed point |
 
 How the floating-point tiers prove their bounds, their minimax polynomials,
@@ -50,9 +50,8 @@ and the speed each guard costs, are in
 
 - **The same point in every build.** Under the build rules of
   [determinism](determinism.md), every path returns the point the integer
-  path computes. The `double` tier's and the lean double-double kernels'
-  bounds are proved; the full double-double kernels' are measured, with a
-  margin of about 2⁹.
+  path computes. The bounds of the `double` and the double-double kernels are
+  proved.
 - **Exact values are exact.** The rational results — `exp(0)`, `2^−1`,
   `log10(1000)`, `sqrt(9/4)`, `8^(2/3)`, `hypot(3/2, 2)`, sin 30° — are stored
   exactly, so a tie between two points or a point under directed rounding

@@ -736,8 +736,15 @@ namespace q::detail::gaexp
   // a quotient 32U², sqrt 7U² plus half its argument's (relative); the lean kernels' own bounds; the total doubled.
   namespace ddk = ::q::math::detail::dd;
 
+  // (Parts and inputs of 64 bits: the wide ones, untested here, take the integer path.)
   template <class N>
-  inline constexpr bool part_dd = eng::dd_output<N>;
+  inline constexpr bool part_dd = []
+  {
+    if constexpr (eng::dd_output<N>)
+      return eng::dd_index64<N>;
+    else
+      return false;
+  }();
 
   struct shared_dd
   {
@@ -782,7 +789,7 @@ namespace q::detail::gaexp
     shared_dd        v{{1, 0}, {1, 0}, {1, 0}, {1, 0}, 0, 0, 0, 0, 1, 1, true};
     if constexpr (HasA)
     {
-      v.E = ddk::exp_lean(a, v.bE);
+      v.E = ddk::lean::exp(a, v.bE);
       if constexpr (!ExactInputs)
         v.bE += v.E.Hi * __builtin_fabs(a.Hi) * ra;
     }
@@ -794,14 +801,14 @@ namespace q::detail::gaexp
         by = ay * ry[0];
       if constexpr (HasNeg)
       {
-        const ddk::sincos_t sc{ddk::sincos_lean(y[0])};
+        const ddk::sincos_t sc{ddk::lean::sincos(y[0])};
         v.C  = sc.Cos;
         v.W  = sc.Sin;
-        v.bC = v.bW = ddk::lean_trig_bound(y[0].Hi) + by;
+        v.bC = v.bW = ddk::lean::trig_bound(y[0].Hi) + by;
       }
       else if constexpr (HasPos)
       {
-        const ddk::dd e  {ddk::exp_lean_value(ddk::dd{ay, y[0].Hi < 0 ? -y[0].Lo : y[0].Lo})};
+        const ddk::dd e  {ddk::lean::exp_value(ddk::dd{ay, y[0].Hi < 0 ? -y[0].Lo : y[0].Lo})};
         const ddk::dd inv{ddk::div(ddk::dd{1, 0}, e)};
         v.C = ddk::scale(ddk::add(e, inv), -1);
         const ddk::dd sh{ddk::scale(ddk::sub(e, inv), -1)};
@@ -874,15 +881,15 @@ namespace q::detail::gaexp
       v.rL = rl * (1 + 0x1p-40) + 32 * U2;
       if (HasNeg && trig)
       {
-        const ddk::sincos_t sc{ddk::sincos_lean(lam)};
-        const double        bt{ddk::lean_trig_bound(lam.Hi)};
+        const ddk::sincos_t sc{ddk::lean::sincos(lam)};
+        const double        bt{ddk::lean::trig_bound(lam.Hi)};
         v.C  = sc.Cos;
         v.W  = sc.Sin;
         v.bC = v.bW = bt + dl;
       }
       else if (HasPos && !trig)
       {
-        const ddk::dd e  {ddk::exp_lean_value(lam)};
+        const ddk::dd e  {ddk::lean::exp_value(lam)};
         const ddk::dd inv{ddk::div(ddk::dd{1, 0}, e)};
         v.C    = ddk::scale(ddk::add(e, inv), -1);
         v.W    = ddk::scale(ddk::sub(e, inv), -1);
@@ -988,7 +995,9 @@ namespace q::detail::gaexp
     }(std::make_index_sequence<F::NC>{});
     static constexpr bool inputs_dd = []<std::size_t... I>(std::index_sequence<I...>)
     {
-      return (eng::dd_input<num_t<std::tuple_element_t<I, typename F::DP>>> && ...);
+      return ((eng::dd_input<num_t<std::tuple_element_t<I, typename F::DP>>>
+               && !::q::detail::wide_valued<num_t<std::tuple_element_t<I, typename F::DP>>>)
+              && ...);
     }(std::make_index_sequence<F::ND>{});
     static constexpr bool dd_ok = eng::fp_tier_available && any_dd && inputs_dd && a_fp && lam_fp;
     // Every input a double exactly: no input terms in the bounds.

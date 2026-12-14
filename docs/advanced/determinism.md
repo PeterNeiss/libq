@@ -93,13 +93,11 @@ The floating-point tiers rely on the build rules above, plus:
 - error-free sums fenced with `__builtin_assoc_barrier`, so
   `-ffp-contract=fast` cannot fuse them.
 
-`LIBQ_MATH_NO_FP` removes both tiers, with the same results as far as
-the tiers' bounds hold. The `double` tier's and the lean double-double
-kernels' bounds are proved; the full double-double kernels' are measured,
-with a margin of about 2⁹ over the worst error seen
-([internals.md](../internals.md#10-the-math-engine), which lists each place where
-the engine chose correctness over speed). `libq.certify`, below, checks
-the tiers against the integer path on every input of its pairs.
+`LIBQ_MATH_NO_FP` removes both tiers, with the same results: every kernel's
+bound is proved ([internals.md](../internals.md#10-the-math-engine), which
+lists each place where the engine chose correctness over speed).
+`libq.certify`, below, checks the tiers against the integer path on every
+input of its pairs.
 
 ### When is a result decided?
 

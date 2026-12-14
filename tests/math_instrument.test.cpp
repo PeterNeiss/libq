@@ -4,7 +4,6 @@
 // sends every call to the integer path.
 
 #define LIBQ_MATH_INSTRUMENT 1
-#include <q/id/random.hpp>
 #include <q/math.hpp>
 
 #include "support.hpp"
@@ -98,27 +97,31 @@ TEST(MathInstrumentTest, integer_only_skips_the_fast_tiers) {
 #endif
 }
 
-// Notches finer than 2^-53 and 10^-16, inputs and outputs alike: the dd tier, whose index and notch are pairs of doubles.
-// It gives the integer path's results, and leaves it nearly none.
+// Notches finer than 2^-53 and 10^-16, inputs and outputs alike: the dd tier, whose notches and indices
+// (in 64 bits or 128) are pairs of doubles. It gives the integer path's results, and leaves it nearly none.
 namespace {
 // Values of T: its ends and 0 with their neighbours, where the kernels' reductions meet their limits, and random ones.
 template <class T>
 std::vector<T> fine_values(std::mt19937_64& g) {
-    std::vector<T>          r;
-    constexpr std::uint64_t last = detail::max_index_of<T>;
-    const auto              step = [&](std::uint64_t i) {
-        if (i <= last)
-            r.push_back(T::from_raw(detail::raw_from_offset<T>(i), unsafe));
+    using W = wide_sint<4>;
+    std::vector<T> r;
+    const W        last{static_cast<W>(grid_of<T>.step_count())}, zero{-static_cast<W>(detail::slot_base<T>)};
+    const auto     step = [&](const W& i) {
+        if (!i.negative() && i <= last)
+            r.push_back(T::from_raw(detail::raw_of_slot<T>(i), unsafe));
     };
-    const std::uint64_t zero = 0 - static_cast<std::uint64_t>(static_cast<std::int64_t>(detail::slot_base<T>));
-    for (std::uint64_t k = 0; k < 12; ++k) {
-        step(k);
-        step(last - k);
-        step(zero + k); // (past the end where T has no 0)
-        step(zero - k);
+    for (int k = 0; k < 12; ++k) {
+        step(W{k});
+        step(last - W{k});
+        step(zero + W{k}); // (past the end where T has no 0)
+        step(zero - W{k});
     }
-    for (int k = 0; k < 250; ++k)
-        r.push_back(uniform<T>(g));
+    for (int k = 0; k < 250; ++k) {
+        W u{0};
+        for (int limb = 0; limb < 3; ++limb)
+            u = (u << 62) + W{static_cast<std::int64_t>(g() >> 2)};
+        step(u % (last + W{1}));
+    }
     return r;
 }
 
@@ -193,9 +196,34 @@ TEST(MathInstrumentTest, fine_notches_take_the_dd_tier) {
                      id<"[1..2] 1/1000000000000000003 round_half_away">,
                      id<"[-4..4] 1/1000000000000000003 round_half_away">,
                      id<"[-22..22] 1/100000000000000003 round_toward_zero">>();
+    // Past 64 bits: 2^-64 from 2^-64; 2^-80 from doubles; 10^-24 and a notch that is no power, from themselves.
+    sweep.operator()<id<"[-1..1] 0x1p-64 round_half_away">,
+                     id<"(-1..1) 0x1p-64 round_half_away">,
+                     id<"[0..1] 0x1p-64 round_half_away">,
+                     id<"[1..1.5] 0x1p-64 round_half_away">,
+                     id<"[-4..4] 0x1p-64 round_half_away">,
+                     id<"[-24..24] 0x1p-64 round_half_even">>();
+    sweep.operator()<id<"[-1..1] 1/65536 round_half_away">,
+                     id<"(-1..1) 1/65536 round_half_away">,
+                     id<"[0..1] 1/65536 round_half_away">,
+                     id<"[1..1.5] 1/65536 round_half_away">,
+                     id<"[-4..4] 0x1p-80 round_floor">,
+                     id<"[-24..24] 0x1p-80 round_half_away">>();
+    sweep.operator()<id<"[-1..1] 1e-24 round_half_away">,
+                     id<"(-1..1) 1e-24 round_half_away">,
+                     id<"[0..1] 1e-24 round_half_away">,
+                     id<"[1..1.5] 1e-24 round_half_away">,
+                     id<"[-4..4] 1e-24 round_ceil">,
+                     id<"[-30..30] 1e-23 round_toward_zero">>();
+    sweep.operator()<id<"[-1..1] 1/1000000000000000000000007 round_half_away">,
+                     id<"(-1..1) 1/1000000000000000000000007 round_half_away">,
+                     id<"[0..1] 1/1000000000000000000000007 round_half_away">,
+                     id<"[1..2] 1/1000000000000000000000007 round_half_away">,
+                     id<"[-4..4] 1/1000000000000000000000007 round_half_even">,
+                     id<"[-30..30] 1/1000000000000000000000007 round_half_away">>();
     EXPECT_EQ(read().Guesses, before.Guesses);
-    // Past 2^62 steps from 0 the integer path stays alone.
-    static_assert(!engine::dd_tier<id<"[-8..8] 0x1p-60 round_half_away">, id<"[-1..1] 0x1p-60">>);
+    // Past 2^94 steps from 0 the integer path stays alone.
+    static_assert(!engine::dd_tier<id<"[-8..8] 0x1p-92 round_half_away">, id<"[-1..1] 0x1p-60">>);
 }
 #undef FINE_CHECK
 
