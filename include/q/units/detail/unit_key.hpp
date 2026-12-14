@@ -680,41 +680,6 @@ namespace q::detail
     return n;
   }
 
-  // The canonical text of the quantity a key's text names (detail::key_of_text through this overload).
-  // The units' reader of a key's quantity text, where this header is included (id/key.hpp: units_marker).
-  template <std::size_t N>
-  struct units_reader
-  {
-  };
-  template <std::size_t N>
-  units_reader<N> units_marker(text_hook<N>, int);
-  template <std::size_t N>
-  consteval bool canonical_quantity_text(units_reader<N>, const id_spec& s, quantity_name& q,
-                                         std::string_view& expected, std::size_t& at)
-  {
-    const quantity_read r{read_quantity(s.Unit, s.Kind, s.Origin)};
-    if (!r.Ok)
-    {
-      expected = r.Expected;
-      at       = r.At == 0 ? s.UnitAt : r.At == 1 ? s.KindAt : s.OriginAt;
-      return false;
-    }
-    const quantity_name_or_none n{quantity_name_for(r.Ref, r.Origin, !s.Origin.empty())};
-    if (!n.Ok)
-    {
-      expected = "a unit, kind and origin a text names (a symbol without a space, * / ^ brackets or parentheses; "
-                 "names of letters, digits and _)";
-      at       = s.UnitAt;
-      return false;
-    }
-    q = n.Name;
-    return true;
-  }
-
-  // A canonical quantity text, read once where it is first used.
-  template <quantity_name T>
-  inline constexpr quantity_read quantity_of_name = read_quantity(T.Unit.view(), T.Kind.view(), T.Origin.view());
-
   // A key's quantity texts, as a quantity_name (without the origin: a point's quantity).
   consteval quantity_name quantity_name_of(const id_spec& s, bool origin = true)
   {
@@ -730,6 +695,48 @@ namespace q::detail
       copy(n.Origin, s.Origin);
     return n;
   }
+
+  // A quantity's text (canonical or not), read once where it is first used, and its canonical text.
+  template <quantity_name T>
+  inline constexpr quantity_read quantity_of_name = read_quantity(T.Unit.view(), T.Kind.view(), T.Origin.view());
+  template <quantity_name T>
+  inline constexpr quantity_name_or_none canonical_name =
+    quantity_name_for(quantity_of_name<T>.Ref, quantity_of_name<T>.Origin, !T.Origin.view().empty());
+
+  // The canonical text of the quantity a key's text names (detail::key_of_text through this overload).
+  // The units' reader of a key's quantity text, where this header is included (id/key.hpp: units_marker).
+  template <std::size_t N>
+  struct units_reader
+  {
+  };
+  template <std::size_t N>
+  units_reader<N> units_marker(text_hook<N>, int);
+  template <std::size_t N>
+  consteval bool canonical_quantity_text(units_reader<N>, const id_spec& s, quantity_name& q,
+                                         std::string_view& expected, std::size_t& at)
+  {
+    // (The variables above, by substitution: the text is a function argument here.)
+    const std::meta::info text{std::meta::reflect_constant(quantity_name_of(s))};
+    const quantity_read&  r{std::meta::extract<const quantity_read&>(std::meta::substitute(^^quantity_of_name, {text}))};
+    if (!r.Ok)
+    {
+      expected = r.Expected;
+      at       = r.At == 0 ? s.UnitAt : r.At == 1 ? s.KindAt : s.OriginAt;
+      return false;
+    }
+    const quantity_name_or_none& n{
+      std::meta::extract<const quantity_name_or_none&>(std::meta::substitute(^^canonical_name, {text}))};
+    if (!n.Ok)
+    {
+      expected = "a unit, kind and origin a text names (a symbol without a space, * / ^ brackets or parentheses; "
+                 "names of letters, digits and _)";
+      at       = s.UnitAt;
+      return false;
+    }
+    q = n.Name;
+    return true;
+  }
+
   consteval quantity_read checked_quantity(const quantity_read& q)
   {
     if (!q.Ok)

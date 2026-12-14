@@ -227,6 +227,14 @@ TEST(UnitsTextTest, constant_expressions) {
     static_assert(parse<metres>("1.5 s").error() == error::incompatible_unit);
 }
 
+// Within one translation unit too: the second call sees a unit declared after the first
+// (so the units a call sees are no static constexpr variable of readable_units).
+static_assert(parse<metres>("1 late").error() == error::unknown_unit);
+namespace {
+inline constexpr auto late = unit<"late", 2_q * si::metre>;
+}
+static_assert(*parse<metres>("1 late") == 2_q * si::metre);
+
 TEST(UnitsTextTest, each_call_sees_the_units_declared_before_it) {
     // units_text_other.cpp parses the same type without seeing the cent: its own specialization.
     EXPECT_EQ(to_string(*parse<units_text_other::dollars>("150 ¢")), "1.50 USD");

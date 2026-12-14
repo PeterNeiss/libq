@@ -83,8 +83,9 @@ namespace q
 
     // Any spelling of a grid and a policy, written as its canonical text; a text that spells none is kept with a
     // mark, and the type it names fails with where the reading stopped (id's first static_assert).
-    // (Through detail::key_of_text, a function of the text alone, whose results GCC keeps:
-    // each text is read once however often a type names it.)
+    // (Through detail::key_of_text, a function of the text alone, whose results GCC keeps: a grid's text is read
+    // once however often a type names it. GCC keeps no call that interns or reflects, so a number past 64 bits is
+    // read at each mention, and a unit's text is kept by a variable: units/detail/unit_key.hpp, quantity_of_name.)
     template <std::size_t N, class Reader = decltype(units_marker(detail::text_hook<N>{}, 0))>
     consteval key(const char (&text)[N]) : key{detail::key_of_text<Reader>(detail::raw_key({text, N - 1}))} {}
     // A grid and a policy as values (id<key{G, P}>, and the result types of the operators).
