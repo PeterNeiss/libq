@@ -98,6 +98,14 @@ github.com/PeterNeiss/libq.
     measured, and taken as 2^-88), and an input of more than 53 bits on a binary
     notch is read without a division (`sin` onto 2^-52 from 2^-52: 21 → 16 ns;
     `pow` onto 2^-52: 41 → 34 ns);
+  - every function of the double-double tier is faster. Onto 2^-52: `cbrt` 30 →
+    13 ns, `asin` and `acos` 43–47 → 19 ns, `sqrt` 8.1 → 4.9 ns, `atan2` 29 →
+    20 ns, `atan` 23 → 16 ns, `asinh` and `acosh` 39 → 27 ns, `hypot` 13 → 9 ns,
+    `sin` 14 → 10.5 ns, `log` 15 → 13 ns, the others 4–9%; next to the C
+    library's functions they take 1.1 to 3.2 times as long. `cbrt` costs 0.2 s
+    more compile time where it is used. The results are the same;
+  - a math function rounds as fast in a directed mode (`round_floor`, …) as to
+    nearest: `sinh` onto 2^-20 9.0 → 6.3 ns;
   - a math function's result on a notch past 64 bits (2^-96, 10^-27) is rounded
     by a shift, as on a coarser one, instead of by a division of wide
     fractions;

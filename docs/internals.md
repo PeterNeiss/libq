@@ -597,10 +597,22 @@ integer path decides. Tests check every kernel against its bound and that the
 tiers agree slot for slot.
 
 The dd tier works the same way with values carried as a sum of two doubles. Its
-kernels use table-driven reductions (2^(i/64)·2^(j/4096) for exp, sin(jπ/128),
-atan(j/32), ln(j/128) for log) and Newton steps for sqrt and cbrt. Every table and coefficient
-comes at compile time from the integer path's series, computed only in
-translation units that use the tier.
+kernels use table-driven reductions: 2^(i/64)·2^(j/4096) for `exp`, sin(jπ/128)
+for `sin`, `cos`, `asin` and `acos`, the angles B ± atan(j/32) with B = 0, π/2
+or π for `atan` and `atan2`, ln(j/128) for `log`, and 128 cube roots for `cbrt`;
+`sqrt` is a Newton step from the `double` root. A quotient goes into the
+reduction unevaluated: `atan2(y, x)` reduces to (y − c·x)/(x + c·y), and `atanh`
+likewise, so each divides once in double-double, not twice. `asin` takes its
+table step from the smaller of |x| and √(1 − x²) and needs no double-double
+quotient. Every table and coefficient comes at compile time from the integer
+path's series, computed only in translation units that use the tier.
+
+What a call costs around its kernel is kept to a few operations: the bound
+follows from the input and the value, so a kernel returns two doubles in
+registers; the roundings of the decision's own arithmetic are one constant per
+output; a directed mode takes a floor, not a branch on the remainder's sign; and
+a function that cannot leave the output's range (`sin` onto [−1, 1]) has no
+range check.
 
 There are two sets of kernels, full and lean, each with bounds proved like the
 double tier's. The full ones carry every term in double-double but a series'
@@ -613,17 +625,18 @@ products (all error-free) in double-double, and the rest in double.
 | `sin`, `cos` (absolute, plus 2^-104.4·max(1, \|x\|) from the reduction) | 2^-98.2 | 2^-70.3 |
 | `exp` (relative) | 2^-101.7, plus 2^-104.4·max(1, \|x\|) | 2^-77.6 |
 | `log` (absolute, plus 2^-101 per unit of the binary exponent) | 2^-103.7 | 2^-75.3 |
-| `atan` (absolute) | 2^-100.2 | 2^-69.0 |
+| `atan`, `atan2` (absolute) | 2^-100.8 | 2^-69.0 |
+| `asin`, `acos` (absolute) | 2^-100.5 | 2^-69.5 |
+| `cbrt` (relative) | 2^-102.8 | 2^-68.0 |
 
 The others are built from these, once for both sets (`tan` = `sin`/`cos`, the
-hyperbolics from `exp`, their inverses from `log`, `asin`, `acos` and `atan2`
-from `atan`, `pow` from `log` and `exp`), each bound adding the proved error of
-the double-double operations in between. `sqrt` (2^-103), `hypot` (2^-102) and
-`cbrt` (about 2^-97) have one kernel each. Tests check every kernel against its
-bound, with the integer path at 150 bits.
+hyperbolics from `exp`, their inverses from `log`, `pow` from `log` and `exp`),
+each bound adding the proved error of the double-double operations in between.
+`sqrt` (2^-103) and `hypot` (2^-102) have one kernel each. Tests check every
+kernel against its bound, with the integer path at 150 bits.
 
 A lean kernel goes first up to the bits of output where its bound still decides
-3 results in 4, 66 for `atan` to 74 for `exp`; past them the full kernel runs
+3 results in 4, 65 for `atan` to 74 for `exp`; past them the full kernel runs
 alone. Onto a 2^-52 amplitude grid the lean kernels leave about one result in
 60 000 undecided, onto 2^-60 about one in 400; those go to the full ones.
 

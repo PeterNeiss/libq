@@ -138,19 +138,19 @@ The **output's** notch decides the cost:
 
 | Output notch | `sin` | `exp` | `atan` | Computed in |
 |---|---|---|---|---|
-| 2⁻²⁰ | 5.0 ns | 5.0 ns | 6.0 ns | `double` |
-| 2⁻⁴⁰ | 6.1 ns | 6.2 ns | 7.5 ns | `double` |
-| 2⁻⁴⁶ | 7.3 ns | 8.3 ns | 14 ns | mostly `double` |
-| 2⁻⁵² to 2⁻⁶⁰ | 15 ns | 14 ns | 24 ns | pairs of `double`s |
-| 2⁻⁶⁴ | 20 ns | 17 ns | 36 ns | pairs of `double`s |
-| 2⁻⁸⁰ | 37 ns | 27 ns | 58 ns | pairs of `double`s |
+| 2⁻²⁰ | 4.4 ns | 5.0 ns | 6.0 ns | `double` |
+| 2⁻⁴⁰ | 5.6 ns | 6.2 ns | 7.5 ns | `double` |
+| 2⁻⁴⁶ | 7.0 ns | 8.3 ns | 13 ns | mostly `double` |
+| 2⁻⁵² to 2⁻⁶⁰ | 12 ns | 13 ns | 18 ns | pairs of `double`s |
+| 2⁻⁶⁴ | 20 ns | 17 ns | 28 ns | pairs of `double`s |
+| 2⁻⁸⁰ | 34 ns | 27 ns | 46 ns | pairs of `double`s |
 | 2⁻⁹⁶ | 120 ns | 110 ns | 130 ns | wide integers |
 
 **Why:** every result is correctly rounded, which takes more bits than the
 result has. [The math engine](../advanced/math-engine.md#how-it-works) lists
 the limits; they count the bits from the largest result to the notch, so a wide
 range uses them up too. Next to `<cmath>`, the functions run between 2× slower
-and 3× faster onto the input's notch, and 1.2–7× slower onto 2⁻⁵².
+and 3× faster onto the input's notch, and 1.1–3.2× slower onto 2⁻⁵².
 
 - **Name the notch:** `math::sin<per<(1 << 20)>>(x)`. Without one, the result
   gets the input's.
