@@ -76,6 +76,22 @@ def check (f : Array String) : Bool := Id.run do
     let g := (if f[1]! = "exp" then expFit else atanhFit) (z 2).toNat
     let c := (f.toList.drop 3).map parseDouble
     return g.poly ++ [dyadic g.err] = c ∧ g.coef.length = (z 2).toNat
+  | "B" =>
+    let i := (z 2).toNat
+    let v : Option (DD ℚ) := match f[1]! with
+      | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => machine.expTable i | "exp'" => machine.expTable' i
+      | "sin" => machine.sinTable i | "log" => machine.logTable i
+      | _ => none
+    return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
+  | "A" =>
+    let x : DD ℚ := ⟨d 2, d 3⟩; let y : DD ℚ := ⟨d 4, d 5⟩
+    let v : Option (DD ℚ) := match f[1]! with
+      | "two_sum" => machine.twoSum x.hi y.hi | "fast_two_sum" => machine.fastTwoSum x.hi y.hi
+      | "two_prod" => machine.twoProd x.hi y.hi | "add" => machine.ddAdd x y | "add_one" => machine.ddAddOne x y.hi
+      | "add_big" => machine.ddAddBig x y | "add_big_one" => machine.ddAddBigOne x y.hi | "mul" => machine.ddMul x y
+      | "mul_one" => machine.ddMulOne x y.hi | "sqr" => machine.ddSqr x | "div" => machine.ddDiv x y
+      | _ => none
+    return v.map (fun v => (v.hi, v.lo)) = some (d 6, d 7)
   | "I" =>
     let some o := parseOut f | return false
     let Q := (z 8).toNat; let shift := (z 9).toNat

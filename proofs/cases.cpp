@@ -427,10 +427,64 @@ void log_results(int n)
   }
 }
 
+// B: every constant and table entry of the double-double tier, by name and index.
+void entry(const char* name, std::int64_t i, ddk::dd v)
+{
+  std::cout << "B " << name;
+  put(i);
+  put(v.Hi);
+  put(v.Lo);
+  std::cout << '\n';
+}
+void tables()
+{
+  using C = ddk::consts<ddk::dd>;
+  entry("ln2", 0, C::Ln2);
+  entry("inv", 2, C::F2), entry("inv", 6, C::F3), entry("inv", 24, C::F4), entry("inv", 120, C::F5);
+  entry("inv", 3, C::I3), entry("inv", 5, C::I5), entry("inv", 7, C::I7);
+  for (std::size_t j = 0; j < 64; ++j)
+    entry("exp", static_cast<std::int64_t>(j), C::Exp2By64[j]), entry("exp'", static_cast<std::int64_t>(j), C::Exp2By4096[j]);
+  for (std::size_t j = 0; j < C::Sin.size(); ++j)
+    entry("sin", static_cast<std::int64_t>(j), C::Sin[j]);
+  for (std::size_t j = 0; j < C::Log.size(); ++j)
+    entry("log", static_cast<std::int64_t>(j) + 96, C::Log[j]);
+}
+
+// A: the double-double operations on operands of any size.
+double operand() { return (2 * unit() - 1) * std::ldexp(1.0, 30 - below(60)); }
+ddk::dd dd_operand()
+{
+  const double h{rng() % 8 ? operand() : 0.0};
+  return ddk::fast_two_sum(h, h * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)));
+}
+void operations(int n)
+{
+  while (n-- > 0)
+  {
+    const ddk::dd x{dd_operand()};
+    ddk::dd       y{dd_operand()};
+    if (rng() % 4 == 0) // cancelling
+      y = {-x.Hi, operand() * 0x1p-100 * x.Hi};
+    const auto one = [&](const char* name, ddk::dd v)
+    {
+      std::cout << "A " << name;
+      for (const double d : {x.Hi, x.Lo, y.Hi, y.Lo, v.Hi, v.Lo})
+        put(d);
+      std::cout << '\n';
+    };
+    one("two_sum", ddk::two_sum(x.Hi, y.Hi)), one("fast_two_sum", ddk::fast_two_sum(x.Hi, y.Hi));
+    one("two_prod", ddk::two_prod(x.Hi, y.Hi)), one("add", ddk::add(x, y)), one("add_one", ddk::add(x, y.Hi));
+    one("add_big", ddk::add_dominant(x, y)), one("add_big_one", ddk::add_dominant(x, y.Hi)), one("mul", ddk::mul(x, y));
+    one("mul_one", ddk::mul(x, y.Hi)), one("sqr", ddk::sqr(x));
+    if (y.Hi != 0)
+      one("div", ddk::div(x, y));
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
-  constants();
+  constants(), tables(), operations(200);
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.
