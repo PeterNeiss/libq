@@ -1275,31 +1275,48 @@ namespace q::math::detail::engine
     return x.negative() ? -r : r;
   }
 
+  // The tables below are one constant each up to this scale; past it one per entry,
+  // so that each entry has the compiler's whole evaluation budget
+  // (GCC's 2^25 operations, which log_table passes near S = 500 and an entry near S = 1500).
+  inline constexpr int whole_table_bits = 400;
+
+  // Entry(0) … Entry(N − 1).
+  template <auto Entry, std::size_t J>
+  inline constexpr auto table_entry = Entry(static_cast<int>(J));
+  template <int S, std::size_t N, auto Entry>
+  consteval auto make_table()
+  {
+    return []<std::size_t... J>(std::index_sequence<J...>)
+    {
+      if constexpr (S <= whole_table_bits)
+        return std::array{Entry(static_cast<int>(J))...};
+      else
+        return std::array{table_entry<Entry, J>...};
+    }(std::make_index_sequence<N>{});
+  }
+
   // log(j/32) and 32/j for j = 22 … 46 at scale S (within 1 and ½ unit).
   inline constexpr int log_tab_lo = 22, log_tab_hi = 46;
 
   template <int S>
-  inline constexpr auto log_table = []
+  struct log_entry
+  {
+    fixed_t<S + 2> Log;
+    fixed_t<S + 8> Inv;
+  };
+  template <int S>
+  inline constexpr auto log_table = make_table<S, log_tab_hi - log_tab_lo + 1, [](int k)
   {
     constexpr int T{S + 16};
     using I = fixed_t<T + 8>;
-    struct entry
-    {
-      fixed_t<S + 2> Log;
-      fixed_t<S + 8> Inv;
-    };
-    std::array<entry, log_tab_hi - log_tab_lo + 1> t{};
-    for (int j = log_tab_lo; j <= log_tab_hi; ++j)
-    {
-      // log(j/32) = 2·atanh(z), z = (j − 32)/(j + 32), |z| ≤ 0.19.
-      const I z  {div_small(I{j - 32} << T, static_cast<std::uint64_t>(j + 32))};
-      const I sum{odd_series<+1>(z, mul_q(z, z, T), T)};
-      auto&   e  {t[static_cast<std::size_t>(j - log_tab_lo)]};
-      e.Log = static_cast<fixed_t<S + 2>>(round_shift(sum << 1, T - S));
-      e.Inv = static_cast<fixed_t<S + 8>>(round_shift(div_small(I{32} << T, static_cast<std::uint64_t>(j)), T - S));
-    }
-    return t;
-  }();
+    const int j{log_tab_lo + k};
+    // log(j/32) = 2·atanh(z), z = (j − 32)/(j + 32), |z| ≤ 0.19.
+    const I z  {div_small(I{j - 32} << T, static_cast<std::uint64_t>(j + 32))};
+    const I sum{odd_series<+1>(z, mul_q(z, z, T), T)};
+    return log_entry<S>{
+      static_cast<fixed_t<S + 2>>(round_shift(sum << 1, T - S)),
+      static_cast<fixed_t<S + 8>>(round_shift(div_small(I{32} << T, static_cast<std::uint64_t>(j)), T - S))};
+  }>();
 
   // log m for m in [0.7, 1.42], m within dm units, with no division:
   // j = round(32m), u = m·(32/j) − 1 (|u| ≤ 1/44), log m = log(j/32) + log(1 + u).
@@ -1356,24 +1373,18 @@ namespace q::math::detail::engine
   // atan(j/8) for j = 0 … 8 at scale S, within 1 unit:
   // three half-angle steps t ← t/(1 + √(1+t²)) bring j/8 below tan(π/32), then the series with no table.
   template <int S>
-  inline constexpr auto atan_eighths = []
+  inline constexpr auto atan_eighths = make_table<S, 9, [](int j)
   {
     constexpr int T{S + 16};
     using I = fixed_t<T + 8>;
-    constexpr std::size_t         K{limbs_of<I>};
-    std::array<fixed_t<S + 2>, 9> a{};
-    const I                       one{one_q<K>(T)};
-    for (int j = 0; j <= 8; ++j)
-    {
-      I t{(I{j} << T) / I{8}};
-      for (int i = 0; i < 3; ++i)
-        t = div_q(t, one + sqrt_q(one + mul_q(t, t, T), T), T);
-      // |t| ≤ tan(π/32) < 0.1; a plain alternating series.
-      const I sum{odd_series<-1>(t, mul_q(t, t, T), T)};
-      a[static_cast<std::size_t>(j)] = static_cast<fixed_t<S + 2>>(round_shift(sum << 3, T - S));
-    }
-    return a;
-  }();
+    const I one{one_q<limbs_of<I>>(T)};
+    I       t  {(I{j} << T) / I{8}};
+    for (int i = 0; i < 3; ++i)
+      t = div_q(t, one + sqrt_q(one + mul_q(t, t, T), T), T);
+    // |t| ≤ tan(π/32) < 0.1; a plain alternating series.
+    const I sum{odd_series<-1>(t, mul_q(t, t, T), T)};
+    return static_cast<fixed_t<S + 2>>(round_shift(sum << 3, T - S));
+  }>();
 
   // atan t for |t| ≤ 1, t within dt units: c = j/8 nearest t,
   // then atan t = atan c + atan((t − c)/(1 + t·c)) with |(t − c)/(1 + t·c)| ≤ 1/16.
