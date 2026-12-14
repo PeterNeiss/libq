@@ -63,6 +63,7 @@ void constants()
 {
   constant("two_over_pi", fpk::two_over_pi), constant("pi_half", fpk::pi_half), constant("half_pi_lo", fpk::half_pi_lo);
   constant("log2e", fpk::log2e), constant("ln2_hi", fpk::ln2_hi), constant("ln2_lo", fpk::ln2_lo);
+  constant("sqrt_half", fpk::sqrt_half);
   []<int... I>(std::integer_sequence<int, I...>) { (fit("exp", fpk::minimax::exp_fit<4 + I>), ...); }(
     std::make_integer_sequence<int, fpk::minimax::exp_max - 3>{});
   []<int... I>(std::integer_sequence<int, I...>) { (fit("atanh", fpk::minimax::atanh_fit<2 + I>), ...); }(
@@ -360,6 +361,72 @@ void exp_results(int n)
   }
 }
 
+// L: the double tier's log at the target T, as E.
+template <int T>
+void logs(int n)
+{
+  using K = fpk::log_k<T>;
+  while (n-- > 0)
+  {
+    double x{std::ldexp(1 + unit(), 64 - below(128))};
+    if (rng() % 3 == 0) // near 1
+      x = 1 + (2 * unit() - 1) * std::ldexp(1.0, -below(52));
+    if (!(x > 0))
+      continue;
+    double       bound;
+    const double v{K::log(x, bound)};
+    std::cout << 'L';
+    put(std::int64_t{K::N});
+    put(K::Rel);
+    put(x);
+    put(v);
+    put(bound);
+    std::cout << '\n';
+  }
+}
+
+// U: log_core at precision W of x = num/den with Bits bits.
+template <int Bits, int... W>
+void log_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto den{static_cast<std::int64_t>(rng() >> (2 + below(60))) + 1};
+    const auto num{rng() % 3 == 0 ? den + below(5) : static_cast<std::int64_t>(rng() >> (2 + below(60))) + 1};
+    const auto one = [&]<int P>()
+    {
+      const auto a{engine::log_core<1, Bits>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>()};
+      std::cout << 'U';
+      for (const std::int64_t i : {std::int64_t{Bits}, num, den, std::int64_t{P}})
+        put(i);
+      put(a.Value);
+      put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
+// V: the integer path's result for log of x onto Out.
+template <class Out, class In>
+void log_results(int n)
+{
+  constexpr int Bits{engine::input_bits<In>}, W{engine::start_bits<Out>};
+  using core = engine::log_core<engine::input_limbs<In>, Bits>;
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('V');
+    for (const std::int64_t i : {std::int64_t{Bits}, static_cast<std::int64_t>(v.Num), static_cast<std::int64_t>(v.Den),
+                                 std::int64_t{W}, std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
@@ -367,7 +434,7 @@ int main(int argc, char** argv)
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.
-  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...); }(
+  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...), (logs<11 + T>(20), ...); }(
     std::make_integer_sequence<int, fpk::full_bits - 10>{});
   inputs<id<"[-1000..1000] 1/1000">>(200), inputs<id<"[-30..30] 3/7">>(200), inputs<id<"[0..1] 1/1000000007">>(200);
   cores<1, 16, 17, 40, 64, 144, 208>(30), cores<21, 16, 33, 64, 100, 256>(30);
@@ -376,6 +443,10 @@ int main(int argc, char** argv)
   exp_cores<10, 2, 16, 40, 64, 1200>(40), exp_cores<10, 20, 16, 33, 144>(40);
   exp_results<id<"[0..1] 1/1024 round_ceil|clamp">, id<"[-600..600] 1/8">>(100);
   exp_results<id<"[0..1] 1/1024 round_ceil|clamp">, id<"[-200..0] 1/8">>(100);
+  log_cores<66, 16, 17, 40, 64, 144>(60), log_cores<130, 16, 64, 300>(60);
+  log_results<id<"[-50..50] 1/1024 round_ceil">, id<"[1/1048576..2] 1/1048576">>(100);
+  log_results<id<"[-60..60] 3/1000 round_floor">, id<"[1..1000000] 1/10">>(100);
+  log_results<id<"[-50..50] 2 round_half_even">, id<"[1/1000..1001/1000] 1/1000">>(100);
   exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
 }

@@ -17,6 +17,8 @@ public import Libq.ExpKernel
 public import Libq.Exp
 public import Libq.ExpCall
 public import Libq.LogKernel
+public import Libq.LogCore
+public import Libq.LogCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -31,6 +33,10 @@ public import Libq.LogKernel
 /-- info: 'Libq.exp_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.exp_determinism
+
+/-- info: 'Libq.log_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.log_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

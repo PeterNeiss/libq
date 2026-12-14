@@ -3,17 +3,19 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `exp` | other functions |
+| Claim | `sin`, `cos`, `exp`, `log` | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
-| The kernel of the `double` tier stays within its bound, in every build | **proved**, for arguments up to 2²⁰ (`exp`: 700) and at every polynomial size | assumed |
-| The integer path's core stays within its error, at every precision | **proved** | assumed |
+| The kernel of the `double` tier stays within its bound, in every build | **proved**, for arguments up to 2²⁰ (`exp`: 700; `log`: from 2⁻⁶⁴ to 2⁶⁴) and at every polynomial size | assumed |
+| The integer path's core stays within its error, at every precision | **proved** (`log`: up to 2¹⁴ bits) | assumed |
 | The integer path decides every result that the `double` tier decides, so it does not guess there | **proved** | assumed |
 | The kernels of the double-double tier stay within their bounds | assumed | assumed |
 | Two builds store the same result | **proved** for outputs that the double-double tier does not take | proved from the claims above, as hypotheses (`Call.Proved`) |
 
 The double-double tier takes outputs that need more than 36 bits for their largest value and their notch together. The
-proofs (`trig_determinism`, `exp_determinism`) are about angles in radians and outputs whose grid passes through 0.
+proofs (`trig_determinism`, `exp_determinism`, `log_determinism`) are about angles in radians, inputs whose numerator and
+denominator fit 64 bits, and outputs whose grid passes through 0. `log`'s table has 16 guard bits at every precision, so
+its error does not stay within the stated one without end; outputs of this kind need at most a few hundred bits.
 
 ## Run it
 
@@ -23,7 +25,7 @@ proofs/check.sh
 
 It checks the proofs, then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16 for the comparison. The first run
-downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about 20 seconds (two minutes when all proofs are built again). `-DLIBQ_PROOFS=ON`
+downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about 25 seconds (three minutes when all proofs are built again). `-DLIBQ_PROOFS=ON`
 runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's three standard ones fails it.
 
 ## What is where
@@ -46,6 +48,8 @@ runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom be
 | `Libq/Poly.lean`, `Fits.lean` | `nonnegOn_sound`: a certificate for polynomials on an interval | `minimax.hpp`: each fit's error is proved again |
 | `Libq/ExpKernel.lean`, `Exp.lean` | `exp_kernel`, `expCore_spec` | `exp_k`, `exp_core`, `exp_fixed` |
 | `Libq/ExpCall.lean` | `exp_determinism` | `exp_fn`, `deep_scaled` |
+| `Libq/LogKernel.lean`, `LogCore.lean` | `logValue_err`, `logCore_holds` | `log_k::value`, `log_table`, `log_series`, `log_exact`, `log_core` |
+| `Libq/LogCall.lean` | `log_determinism` | `log_fn` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, and fuses any set of products into the sums
 after them (`-ffp-contract=fast`). The theorems hold for every `Build`.

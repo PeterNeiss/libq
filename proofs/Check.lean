@@ -69,7 +69,7 @@ def check (f : Array String) : Bool := Id.run do
   | "K" =>
     let c : Option ℚ := match f[1]! with
       | "two_over_pi" => twoOverPi | "pi_half" => piHalfHi | "half_pi_lo" => piHalfLo
-      | "log2e" => log2e | "ln2_hi" => ln2Hi | "ln2_lo" => ln2Lo
+      | "log2e" => log2e | "ln2_hi" => ln2Hi | "ln2_lo" => ln2Lo | "sqrt_half" => sqrtHalf
       | _ => none
     return c = some (d 2)
   | "M" =>
@@ -134,6 +134,24 @@ def check (f : Array String) : Bool := Id.run do
     return z 12 = W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else []) ∧ |x| ≤ 2 ^ Mag
       ∧ (o.last + 1) * o.p ≤ 2 ^ KMax * o.q -- exp_determinism's bound of the output
       ∧ j.map o.store = some (.slot (z 14))
+  | "L" =>
+    let N := (z 1).toNat
+    let v := machine.logValue N (d 3)
+    return 2 ≤ N ∧ N ≤ 9 ∧ logRel N ≤ 1001 / 1000 * d 2 ∧ v = d 4 ∧ machine.expBound (d 2) |v| = d 5
+  | "U" =>
+    if (z 3).toNat ≠ 0 then
+      let a := logCore (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
+      return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+    return false
+  | "V" =>
+    let some o := parseOut f | return false
+    let bits := (z 7).toNat
+    let x : ℚ := mkRat (z 8) (z 9).toNat
+    let W := startBits o
+    let j := if x = 1 then some 0 else o.firstSlot (steps (logCore bits x) (noQuick o) (precisions W 0))
+    return z 10 = W ∧ z 11 = 0 ∧ precisions W 0 = [W, 2 * W, 4 * W]
+      ∧ 1 ≤ x * 2 ^ bits ∧ x ≤ 2 ^ bits ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p -- what log_determinism asks of bits and W
+      ∧ j.map o.store = some (.slot (z 12))
   | _ => return false
 
 def main (args : List String) : IO UInt32 := do
