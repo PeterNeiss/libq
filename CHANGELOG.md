@@ -70,6 +70,12 @@ github.com/PeterNeiss/libq.
     (`examples/rsa.cpp` 21 s → 7.6 s, 1.33 GB → 0.61 GB).
   - A quantity's unit symbol is written while compiling, so a translation
     unit that prints quantities holds 10–18 % less code.
+- A result that reflection or interning computes while compiling (a unit's
+  dimension and magnitude, why two quantities do not add, a result type's key,
+  a big grid's step count) is kept in a `static constexpr` variable: GCC keeps
+  no such call's result and computed it again at every use. Small in a whole
+  `-O2` compile: the 46 examples 232 s → 230 s of CPU, `quaternions` and `rsa`
+  2–4 % in the best of three, 200 quantity expressions 10.7 s → 10.2 s.
 - Faster at run time (perfmap's instruction counts):
   - an integer stored onto a grid whose limits are no integers
     (`formats::uq8_8`, `[0..1) 1/4`) is two compares and a shift (60
