@@ -6,7 +6,8 @@ public import Libq.Determinism
 # A function of one input on the double tier
 
 What every such function shares: how the tier reads the input, the precisions of the integer path, and that the integer
-path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound.
+path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound. `Tiers.lean` adds the
+double-double tier.
 -/
 
 @[expose] public section
@@ -164,33 +165,5 @@ structure KernelResult (v bound y : ℝ) : Prop where
   bound_ge : 2 ^ (-500 : ℤ) ≤ bound
   rel : U * |v| ≤ bound
   close : |v - y| ≤ 1.2 * bound
-
-/-- **Determinism of a function of one input**, from its kernel in every build (`kernel`), what the integer path's
-precisions decide (`cores`), and that one of them decides where the kernel's result does (`deep`).
-`fast` is the answer of the tiers before the integer path: a compile-time table's, or the decided kernel result. -/
-theorem one_input {c : Call} {o : Out} (ho : o.Small) {inRange : Bool} (hr : inRange = true → o.Holds c.y)
-    {value bound : Build → ℝ} (kernel : ∀ b, KernelResult (value b) (bound b) c.y)
-    (exact_eq : ∀ r, c.exact = some r → c.y = r)
-    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
-    (deep : c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j → ∃ s ∈ c.steps,
-      s.refuse = false ∧ (o.decide s.approx).isSome)
-    {fast : Build → Option Stored}
-    (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
-      ∨ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s) (b₁ b₂ : Build) :
-    c.result o fast b₁ = c.result o fast b₂ := by
-  refine determinism (attempts := fun b => [.double inRange (value b) (bound b)])
-    ⟨fun b s h => ?_, exact_eq, cores, fun b a h => ?_, fun b a h hj hz => ?_⟩ b₁ b₂
-  · rcases hf b s h with h | h
-    · exact .inl h
-    · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-      exact .inr ⟨_, List.mem_singleton.2 rfl, j, h₁, h₂⟩
-  · rw [List.mem_singleton.1 h]
-    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel b
-    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
-    exact ⟨hr, ho, k₁, k₂, k₃, by linarith⟩
-  · rw [List.mem_singleton.1 h] at hj
-    obtain ⟨j, hj⟩ := Option.isSome_iff_exists.1 hj
-    obtain ⟨s, hs, hf, hd⟩ := deep hz b j hj
-    exact ⟨s, hs, orElse_isSome _ (by simpa [hf] using hd)⟩
 
 end Libq

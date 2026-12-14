@@ -439,6 +439,10 @@ void entry(const char* name, std::int64_t i, ddk::dd v)
 void tables()
 {
   using C = ddk::consts<ddk::dd>;
+  constant("inv_pi_by_128", ddk::inv_pi_by_128), constant("inv_ln2_by_4096", ddk::inv_ln2_by_4096);
+  constant("pi_0", C::PiBy128[0]), constant("pi_1", C::PiBy128[1]), constant("pi_2", C::PiBy128[2]);
+  constant("pi_3", C::PiBy128[3]), constant("ln2_0", C::Ln2By4096[0]), constant("ln2_1", C::Ln2By4096[1]);
+  constant("ln2_2", C::Ln2By4096[2]);
   entry("ln2", 0, C::Ln2);
   entry("inv", 2, C::F2), entry("inv", 6, C::F3), entry("inv", 24, C::F4), entry("inv", 120, C::F5);
   entry("inv", 3, C::I3), entry("inv", 5, C::I5), entry("inv", 7, C::I7);
@@ -549,6 +553,129 @@ void dd_log(std::int64_t set, double abs, double per, int n)
   }
 }
 
+// How dd_read reads a num: 0 a double, 1 the fraction p/q, 2 index j on the notch p/q; with index_bits.
+template <class In>
+void reading(const In& x)
+{
+  using I = wide_sint<4>;
+  if constexpr (!engine::fp_exact_input<In> && rational_storage<In>)
+  {
+    const rational r{x.raw()};
+    const I        n{static_cast<I>(wide_uint<1>{r.Num})};
+    put(std::int64_t{1}), put(std::int64_t{0}), put(r.Den < 0 ? -n : n), put(static_cast<I>(wide_uint<1>{abs_den(r.Den)}));
+    put(std::int64_t{0});
+  }
+  else
+  {
+    put(std::int64_t{engine::fp_exact_input<In> ? 0 : 2}), put(std::int64_t{engine::index_bits<In>});
+    put(static_cast<I>(grid_numerator(notch_of<In>))), put(static_cast<I>(grid_denominator(notch_of<In>)));
+    put(static_cast<I>(value_index<wide_sint<2>>(x)));
+  }
+}
+// A random num, half of the time with few bits below its index's highest.
+template <class In>
+In random_num()
+{
+  if constexpr (rational_storage<In>)
+  {
+    const auto   den{static_cast<std::int64_t>(1 + rng() % static_cast<std::uint64_t>(grid_numerator(grid_of<In>.MaxDenominator)))};
+    const double lo{static_cast<double>(lower_of<In>)}, hi{static_cast<double>(upper_of<In>)};
+    const double v{std::nearbyint((lo + (hi - lo) * unit()) * static_cast<double>(den))};
+    return In::from_raw(rational{static_cast<std::int64_t>(v), den}, unsafe);
+  }
+  else
+  {
+    using J = wide_uint<2>;
+    const J count{static_cast<J>(grid_of<In>.step_count())};
+    J       i{};
+    i.Word[0] = rng(), i.Word[1] = rng();
+    i = i % (count + J{1});
+    if constexpr (wide_valued<In>)
+      return In::from_raw(raw_of_slot<In>(static_cast<wide_sint<2>>(i)), unsafe);
+    else
+      return In::from_raw(raw_from_offset<In>(static_cast<std::uint64_t>(i.Word[0])), unsafe);
+  }
+}
+
+// Y: dd_read.
+template <class In>
+void dd_inputs(int n)
+{
+  static_assert(engine::dd_input<In>);
+  while (n-- > 0)
+  {
+    const In      x{random_num<In>()};
+    const ddk::dd v{engine::dd_read(x)};
+    std::cout << 'Y';
+    reading(x);
+    put(v.Hi);
+    put(v.Lo);
+    std::cout << '\n';
+  }
+}
+
+// Z: dd_attempt of sin, cos, exp and log (0 to 3) onto Out, with the constants of dd_decide, both kernels' constants and
+// bounds, and the start precision.
+template <int Fn, class K, class Out, class In>
+void dd_attempts(int n)
+{
+  static_assert(engine::dd_output<Out> && engine::dd_input<In>);
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  constexpr double consts[4][4]{
+    {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
+    {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>}};
+  while (n-- > 0)
+  {
+    const In      in{random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    if (Fn == 3 && !(x.Hi > 0))
+      continue;
+    const auto bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd v{K::template dd_value<Set>(x, bound)};
+      if constexpr (engine::dd_input_rel<In> != 0)
+        bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>('Z');
+    for (const std::int64_t i : {std::int64_t{Fn}, std::int64_t{engine::most_in_range<Out, K>},
+                                 std::int64_t{engine::lean_first<Out, K>}})
+      put(i);
+    for (const double d : {lo, hi, margin, consts[Fn][0], consts[Fn][1], consts[Fn][2], consts[Fn][3]})
+      put(d);
+    reading(in);
+    put(bound_of.template operator()<ddk::lean>());
+    put(bound_of.template operator()<ddk::full>());
+    put(std::int64_t{engine::start_bits<Out>});
+    if constexpr (Fn == 2)
+      put(std::int64_t{engine::exp_out_kmax<Out, In>});
+    else
+      put(std::int64_t{0});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+template <int Fn, class K, class Out>
+void dd_attempts(int n)
+{
+  dd_attempts<Fn, K, Out, id<"[1..4] 1/1024">>(n), dd_attempts<Fn, K, Out, id<"[1/1000..20] 1/1000">>(n);
+  dd_attempts<Fn, K, Out, id<"[1..9] 1/1000000000000000001">>(n);
+  dd_attempts<Fn, K, Out, id<"[1/8..3] 1/1208925819614629174706176">>(n);
+  dd_attempts<Fn, K, Out, id<"[1/8..5] 1/1000000000000000000000000">>(n), dd_attempts<Fn, K, Out, id<"[1/8..17] <1000>">>(n);
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
@@ -573,6 +700,22 @@ int main(int argc, char** argv)
   log_results<id<"[-50..50] 1/1024 round_ceil">, id<"[1/1048576..2] 1/1048576">>(100);
   log_results<id<"[-60..60] 3/1000 round_floor">, id<"[1..1000000] 1/10">>(100);
   log_results<id<"[-50..50] 2 round_half_even">, id<"[1/1000..1001/1000] 1/1000">>(100);
+  dd_inputs<id<"[-4..4] 1/1024">>(50), dd_inputs<id<"[-1000000..1000000] 1/1000">>(200);
+  dd_inputs<id<"[-3000000..3000000] 3/1000000000007">>(200), dd_inputs<id<"[-1..1] 1/1152921504606846976">>(100);
+  dd_inputs<id<"[-1..1] 1/1208925819614629174706176">>(100), dd_inputs<id<"[-1..1] 1/1000000000000000000000000">>(200);
+  dd_inputs<id<"[-100..100] <1000>">>(200), dd_inputs<id<"[0..100000000000000000007/1000000000000] 100000000000000000007/1000000000000000000000000">>(100);
+  using engine::fp_sin, engine::fp_cos, engine::fp_exp, engine::fp_log;
+  dd_attempts<0, fp_sin, id<"[-1..1] 1/1099511627776 round_ceil">>(20);
+  dd_attempts<1, fp_cos, id<"[-1..1] 1/1000000000000000 round_half_away">>(20);
+  dd_attempts<0, fp_sin, id<"[-1/2..1/2] 1/1208925819614629174706176 round_floor|clamp">>(20);
+  dd_attempts<1, fp_cos, id<"[-2..2] 1/1000000000000000000000000 round_half_even">>(20);
+  dd_attempts<2, fp_exp, id<"[0..1000000] 1/1099511627776 round_half_away|clamp">>(20);
+  dd_attempts<2, fp_exp, id<"[0..1000] 1/10000000000000 round_ceil">>(20);
+  dd_attempts<2, fp_exp, id<"[0..1000000] 1/1000000000000000000 round_floor|clamp">>(20);
+  dd_attempts<3, fp_log, id<"[-50..50] 1/1099511627776 round_half_even">>(20);
+  dd_attempts<3, fp_log, id<"[-50..50] 1/10000000000000000 round_toward_zero">>(20);
+  dd_attempts<3, fp_log, id<"[-1..2] 1/1208925819614629174706176 round_ceil|clamp">>(20);
+  dd_attempts<3, fp_log, id<"[-60..60] 3/1000000000000000000000000 round_half_away">>(20);
   exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
 }

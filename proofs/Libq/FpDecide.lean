@@ -409,9 +409,10 @@ structure DdInput (o : Out) (inRange : Bool) (lo hi margin c bound tHi tLo ε y 
   tHi_double : IsDouble tHi
   tLo_le : |tLo| ≤ U * |tHi| + U
   /-- Where no range is checked, the caller's promise bounds the index. -/
-  most_ge : inRange = true → |tHi| ≤ ddMost lo hi + 1 / 2
-  /-- The double-double may be off by the kernel's bound and a quarter of it, and by three quarters of `ε`. -/
-  close : |tHi + tLo - o.index y| ≤ 5 / 4 * (bound * o.factor) + 3 / 4 * ε + U * U
+  most_ge : inRange = true → |tHi| ≤ 1.001 * ddMost lo hi + 1 / 2
+  /-- The double-double may be off by the kernel's bound and a quarter of it, by three quarters of `ε`, and by 2^-53 of a
+  notch. The last is what makes room for the integer path (`DDCall.lean`). -/
+  close : |tHi + tLo - o.index y| ≤ 5 / 4 * (bound * o.factor) + 3 / 4 * ε + U
 
 /-- **`dd_decide` is sound** in every build: the index it gives is the rounded true value. -/
 theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo ε y : ℝ}
@@ -434,24 +435,24 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
   rw [r₀] at hj
   set j₁ := b.nint tHi
   -- the margin covers the largest index
-  have most : |tHi| ≤ ddMost lo hi + 1 / 2 := by
+  have most : |tHi| ≤ 1.001 * ddMost lo hi + 1 / 2 := by
     cases hi' : inRange with
     | true => exact hmost hi'
     | false =>
       simp only [hi', true_and, not_not] at hrange
       have m₁ : -lo ≤ ddMost lo hi := le_max_left _ _
       have m₂ : hi ≤ ddMost lo hi := le_max_right _ _
-      exact abs_le.2 ⟨by linarith [hrange.1], by linarith [hrange.2]⟩
+      exact abs_le.2 ⟨by linarith [hrange.1, hrange.2], by linarith [hrange.1, hrange.2]⟩
   generalize ddMost lo hi = m at *
   -- u, and what its rounding loses
   have u₁ := b.rnd_err (tHi - j₁ + tLo)
   have u₂ := b.rnd_double (tHi - j₁ + tLo)
   set u := b.rnd (tHi - j₁ + tLo)
-  have sum : |tHi - j₁ + tLo| ≤ 0.51 + U * m := by
+  have sum : |tHi - j₁ + tLo| ≤ 0.51 + 1.001 * U * m := by
     refine (abs_add_le _ _).trans ?_
     have := abs_le.2 near₁
     rw [U_val] at *; linarith
-  have u₃ : |u - (tHi - j₁ + tLo)| ≤ U * (0.52 + U * m) := by rw [U_val] at *; linarith
+  have u₃ : |u - (tHi - j₁ + tLo)| ≤ U * (0.52 + 1.001 * U * m) := by rw [U_val] at *; linarith
   -- the bound of the code from below
   have hbt : 5 / 4 * (bound * o.factor) + 0.98 * ε + 1.9 * U * (U * m + 2) ≤ b.rnd (b.prod 0 bound c + margin) := by
     have c₁ : 1.49 * (bound * o.factor) ≤ bound * c := by
@@ -459,7 +460,7 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
         _ ≤ _ := by gcongr
     have p₀ := (abs_le.1 (b.prod_err 0 bound c)).1
     rw [abs_of_nonneg (by linarith)] at p₀
-    have m₀ : 0 ≤ m + 1 / 2 := (abs_nonneg _).trans most
+    have m₀ : 0 ≤ 1.001 * m + 1 / 2 := (abs_nonneg _).trans most
     generalize b.prod 0 bound c = P at *
     generalize bound * c = C at *
     generalize bound * o.factor = M at *
@@ -471,7 +472,7 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
   generalize b.rnd (b.prod 0 bound c + margin) = bt at *
   obtain ⟨y₁, y₂⟩ := abs_le.1 hy
   obtain ⟨u₄, u₅⟩ := abs_le.1 u₃
-  have m₀ : 0 ≤ m + 1 / 2 := (abs_nonneg _).trans most
+  have m₀ : 0 ≤ 1.001 * m + 1 / 2 := (abs_nonneg _).trans most
   by_cases hm : o.mode.isNearest = true
   · simp only [hm, ite_true] at hj
     have d₀ : b.rnd (u - b.nint u) = u - b.nint u := b.rnd_eq (u₂.sub_int (b.nint_near u))

@@ -316,7 +316,7 @@ is small against it unless `x` lies below the scale. -/
 theorem expCore_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 1024) :
     ((expCore KMax x W) = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ exp x)
       ∨ ((expCore KMax x W).Holds (exp x) ∧ (expCore KMax x W).error ≤ 12 + 2 * (W + KMax + 1500)
-        ∧ (expCore KMax x W).error ≠ 2 ^ 64 - 1
+        ∧ (expCore KMax x W).error ≠ 2 ^ 64 - 1 ∧ exp x ≤ 2 ^ (KMax + 1)
         ∧ (-(W + 8 + KMax + 1 : ℝ) * log 2 ≤ x →
             2 ^ (-(expCore KMax x W).scale) ≤ 1.5 * 2 ^ (-((W + 8 + KMax : ℕ) : ℤ)) * exp x)) := by
   unfold expCore
@@ -395,7 +395,12 @@ theorem expCore_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x 
       _ ≤ _ := exp_le_exp.2 this
   · right
     have h₂' : (k : ℝ) + 1 ≤ -(S + 2) := by exact_mod_cast h₂
-    refine ⟨?_, by dsimp only; omega, by dsimp only; norm_num, fun h => ?_⟩
+    refine ⟨?_, by dsimp only; omega, by dsimp only; norm_num, ?_, fun h => ?_⟩
+    rotate_left
+    · have x₀ : exp x ≤ 1 := by
+        rw [exp_le_one_iff]; nlinarith [(by positivity : (0 : ℝ) ≤ S)]
+      exact x₀.trans (one_le_pow₀ (by norm_num))
+    rotate_left
     · have : (x : ℝ) ≤ ((-(S + 2 : ℤ) : ℤ) : ℝ) * L := by push_cast; nlinarith
       have up : exp x ≤ 2 ^ (-(S + 2 : ℤ)) := by rw [← exp_int_mul_log_two]; exact exp_le_exp.2 this
       unfold Approx.Holds
@@ -473,7 +478,13 @@ theorem expCore_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x 
         _ ≤ _ := by linarith [abs_nonneg (k : ℝ)]
     have sc : (2 : ℝ) ^ ((S : ℤ) - k) = D * 2 ^ (-k) := by rw [sub_eq_add_neg, zpow_add₀ (by norm_num), zpow_natCast]
     have kk : (2 : ℝ) ^ k * 2 ^ (-k) = 1 := by rw [← zpow_add₀ (by norm_num)]; simp
-    refine ⟨?_, ?_, by dsimp only; omega, fun _ => ?_⟩
+    refine ⟨?_, ?_, by dsimp only; omega, ?_, fun _ => ?_⟩
+    rotate_left 2
+    · rw [ex]
+      have : (2 : ℝ) ^ k ≤ 2 ^ (KMax : ℤ) := zpow_le_zpow_right₀ (by norm_num) (not_lt.1 h₁)
+      calc _ ≤ 2 * (2 : ℝ) ^ (KMax : ℤ) := mul_le_mul (by linarith [range.2]) this (by positivity) (by norm_num)
+        _ = _ := by rw [zpow_natCast, pow_succ]; ring
+    rotate_right 2
     · unfold Approx.Holds
       dsimp only
       have e : exp x * 2 ^ ((S : ℤ) - k) = exp (x - k * L) * D := by

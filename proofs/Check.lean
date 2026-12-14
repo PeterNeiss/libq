@@ -66,6 +66,22 @@ def startBits (o : Out) : ℕ := (max (max ((o.q.size : ℤ) - o.p.size + 2) 0 +
 /-- `decide` alone, which gives what `decide_fast` gives where that applies. -/
 def noQuick (o : Out) : ℕ → Quick := fun _ => ⟨false, 1, o.q, 0⟩
 
+/-- The input in fields `i` to `i + 4`, and how `dd_read` reads it. -/
+def parseReading (f : Array String) (i : ℕ) : DdReading × ℚ :=
+  let z (k : ℕ) : ℤ := parseInt f[i + k]!
+  let p := (z 2).toNat; let q := (z 3).toNat
+  match z 0 with
+  | 0 => (.exact, z 4 * p / q)
+  | 1 => (.ratio (z 2) q, z 2 / q)
+  | _ => (.index (z 1).toNat p q (z 4), z 4 * p / q)
+
+/-- `DdConsts`, and the start precision that the integer path needs against the notch. -/
+def ddConsts (o : Out) (lo hi margin : ℚ) (W : ℕ) : Bool :=
+  let most := Machine.ddMost lo hi
+  let ε : ℚ := if o.Dyadic then 0 else most / 2 ^ 100
+  o.p < 2 ^ 256 ∧ o.q < 2 ^ 256 ∧ lo ≤ o.first ∧ o.last ≤ hi ∧ most ≤ 2 ^ 95
+    ∧ 99 / 100 * (ε + (most * u + 2) * (2 * u)) ≤ margin ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
@@ -75,6 +91,8 @@ def check (f : Array String) : Bool := Id.run do
     let c : Option ℚ := match f[1]! with
       | "two_over_pi" => twoOverPi | "pi_half" => piHalfHi | "half_pi_lo" => piHalfLo
       | "log2e" => log2e | "ln2_hi" => ln2Hi | "ln2_lo" => ln2Lo | "sqrt_half" => sqrtHalf
+      | "inv_pi_by_128" => invPi128 | "pi_0" => piPart 0 | "pi_1" => piPart 1 | "pi_2" => piPart 2 | "pi_3" => piPart 3
+      | "inv_ln2_by_4096" => invLn4096 | "ln2_0" => lnPart 0 | "ln2_1" => lnPart 1 | "ln2_2" => lnPart 2
       | _ => none
     return c = some (d 2)
   | "M" =>
@@ -116,6 +134,37 @@ def check (f : Array String) : Bool := Id.run do
     let v := if full then machine.fullLog x else machine.leanLog x
     return v.hi = d 4 ∧ v.lo = d 5 ∧ machine.ddLogBound (d 6) (d 7) v.hi = d 8 -- and what the proofs ask for:
       ∧ if full then 83 / 10 / 2 ^ 106 ≤ d 6 ∧ 113 / 10 / 2 ^ 106 ≤ d 7 else 126 / 10 ^ 9 * u ≤ d 6 ∧ 21 / 2 ^ 106 ≤ d 7
+  | "Y" =>
+    let (rd, x) := parseReading f 1
+    let v := machine.ddRead x rd
+    return v.hi = d 6 ∧ v.lo = d 7
+  | "Z" =>
+    let some o := parseOut f | return false
+    let fn := z 7; let inRange := z 8 = 1
+    let (rd, x) := parseReading f 17
+    let X := machine.ddRead x rd
+    let value (full : Bool) : DD ℚ :=
+      if fn = 0 ∨ fn = 1 then (if full then machine.fullTrig (fn = 1) X else machine.leanTrig (fn = 1) X)
+      else if fn = 2 then machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables X
+      else if full then machine.fullLog X else machine.leanLog X
+    let bound (full : Bool) : ℚ :=
+      let a := if full then d 15 else d 13; let c := if full then d 16 else d 14
+      let v := (value full).hi
+      let (base, slope) := if fn = 0 ∨ fn = 1 then (machine.ddTrigBound a c X.hi, 1)
+        else if fn = 2 then (machine.ddExpBound a c X.hi v, |v|)
+        else (machine.ddLogBound a c v, machine.rnd (1 / |X.hi|))
+      machine.ddInputBound rd base X.hi slope
+    let one (full : Bool) : Option ℤ :=
+      match (machine.ddTry o inRange (d 10) (d 11) (d 12) (value full) (bound full)).bind (o.finish inRange) with
+      | some (.slot j) => some j
+      | _ => none
+    let j := (if z 9 = 1 then one false else none) <|> one true
+    let W := (z 24).toNat; let KMax := (z 25).toNat
+    return bound false = d 22 ∧ bound true = d 23 ∧ j = opt 26
+      ∧ ddConsts o (d 10) (d 11) (d 12) W -- and what the theorems ask for besides:
+      ∧ (inRange → o.first * o.p ≤ -(o.q : ℤ) ∧ (o.q : ℤ) ≤ o.last * o.p)
+      ∧ (fn = 2 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20
+        ∧ d 13 ≤ 1 / 10 ^ 6 ∧ d 15 ≤ 1 / 10 ^ 6 ∧ d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
   | "I" =>
     let some o := parseOut f | return false
     let Q := (z 8).toNat; let shift := (z 9).toNat

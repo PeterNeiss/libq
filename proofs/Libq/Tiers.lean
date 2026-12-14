@@ -1,0 +1,143 @@
+module
+
+public import Libq.DDDecide
+
+/-!
+# A function of one input on every tier
+
+The answers may come from a compile-time table, from the double tier,
+or from the double-double tier's lean or full kernel, whichever of them take the output. Two builds store the same
+result where the kernels keep their bounds and the integer path decides whatever a tier does.
+-/
+
+@[expose] public section
+
+namespace Libq
+
+/-- Determinism from one fact on each answer: it comes from the table, or from a decided attempt that is proved, where the
+integer path decides too. -/
+theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    (from_ : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s) ∨ ∃ a : Attempt, a.Proved o c.y
+      ∧ (c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome) ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
+    (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+  classical
+  -- the attempt that answers, where one does
+  let good (b : Build) (a : Attempt) : Prop := a.Proved o c.y ∧ (c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome)
+    ∧ ∃ s j, fast b = some s ∧ a.index b o = some j ∧ o.finish a.inRange j = some s
+  let attempts (b : Build) : List Attempt := if h : ∃ a, good b a then [h.choose] else []
+  have mem : ∀ {b a}, a ∈ attempts b → good b a := fun {b a} h => by
+    change a ∈ (if h : ∃ a, good b a then [h.choose] else []) at h
+    split_ifs at h with h'
+    · rw [List.mem_singleton.1 h]; exact h'.choose_spec
+    · cases h
+  refine determinism (attempts := attempts) ⟨fun b s h => ?_, exact_eq, cores, fun b a h => (mem h).1, fun b a h _ => (mem h).2.1⟩ b₁ b₂
+  rcases from_ b s h with h' | ⟨a, h₁, h₂, j, h₃, h₄⟩
+  · exact .inl h'
+  · right
+    have ex : ∃ a, good b a := ⟨a, h₁, h₂, s, j, h, h₃, h₄⟩
+    obtain ⟨-, -, s', j', h₅, h₆, h₇⟩ := ex.choose_spec
+    rw [h, Option.some.injEq] at h₅
+    refine ⟨ex.choose, ?_, j', h₆, by rw [h₅]; exact h₇⟩
+    change _ ∈ (if h : ∃ a, good b a then [h.choose] else [])
+    rw [dite_eq_left ex]; exact List.mem_singleton.2 rfl
+
+/-- What a double-double kernel's proof gives: its value and bound for the true value `y`. -/
+structure DdResult (v : DD ℝ) (bound y : ℝ) : Prop where
+  ok : v.Ok
+  bound_ge : 0 ≤ bound
+  close : |v.val - y| ≤ 1.2 * bound
+
+/-- **Determinism of a function of one input, on every tier.** `dbl` and `dd` say which of the tiers take the output, and
+`full` which of the two kernels answered. `deep` and `narrow` say that some precision of the integer path decides where a
+tier does. -/
+theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
+    {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ}
+    (kernel : dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
+    {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
+    {ddb : Build → Bool → ℝ} (ddk : dd = true → ∀ b full, DdResult (ddv b full) (ddb b full) c.y)
+    (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    (deep : dbl = true → c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j → ∃ s ∈ c.steps,
+      s.refuse = false ∧ (o.decide s.approx).isSome)
+    (narrow : dd = true → c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ ((o.decide s.approx).isSome
+      ∨ (s.approx.Holds c.y ∧ s.approx.error ≠ 2 ^ 64 - 1 ∧ 2 * s.approx.error * 2 ^ (-s.approx.scale) * o.factor ≤ U / 2)))
+    {fast : Build → Option Stored}
+    (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
+      ∨ (dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
+      ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s))
+    (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+  have settles : ∀ {s : Step}, s.refuse = false → (o.decide s.approx).isSome → (o.settle s).isSome := fun hf hd =>
+    orElse_isSome _ (by simpa [hf] using hd)
+  refine determinism_of exact_eq cores (fun b s h => ?_) b₁ b₂
+  rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
+  · exact .inl h
+  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
+    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
+    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
+    obtain ⟨s, hs, hf, hd⟩ := deep hb hz b j h₁
+    exact ⟨s, hs, settles hf hd⟩
+  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨k₁, k₂, k₃⟩ := ddk hb b full
+    have input := ddTry_input b (hd hb) k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
+    refine .inr ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) (ddb b full) (b.ddValueIndex o (ddv b full)).hi
+      (b.ddValueIndex o (ddv b full)).lo, ⟨hr, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
+    obtain ⟨s, hs, hf, hd'⟩ := narrow hb hz
+    refine ⟨s, hs, settles hf ?_⟩
+    rcases hd' with h | ⟨h₃, h₄, h₅⟩
+    · exact h
+    · exact decide_of_dd b (hd hb) k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
+
+/-! ## Roundings of the bounds -/
+
+theorem rnd_ge (b : Build) {x : ℝ} (hx : 0 ≤ x) : x * (1 - U) - η ≤ b.rnd x := by
+  have := (abs_le.1 (b.rnd_err x)).1
+  rw [abs_of_nonneg hx] at this; linarith
+
+theorem prod_ge (b : Build) (n : ℕ) {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) : x * y * (1 - U) - η ≤ b.prod n x y := by
+  have := (abs_le.1 (b.prod_err n x y)).1
+  rw [abs_of_nonneg (by positivity)] at this; linarith
+
+theorem tiny_η : 1000 * η ≤ 1 / 2 ^ 500 := by
+  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  rw [e]
+  exact Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+
+/-- What `dd_attempt` adds to a kernel's bound: the input's rounding times the slope. Nothing for an exact input. -/
+def Machine.ddInputBound {α : Type} [Field α] [LinearOrder α] (b : Machine α) (rd : DdReading) (bound x slope : α) : α :=
+  if rd.rel = 0 then bound else b.rnd (bound + b.prod 33 (b.rnd ((rd.rel : α) * |x|)) slope)
+
+theorem DdReading.rel_cases (rd : DdReading) : rd.rel = 0 ∨ ((rd.rel : ℚ) : ℝ) = 1 / 2 ^ 100 := by
+  cases rd
+  · exact .inl rfl
+  · exact .inr (by norm_num [DdReading.rel])
+  · exact .inr (by norm_num [DdReading.rel])
+
+/-- The added part, from below. -/
+theorem ddInputBound_ge (b : Build) (rd : DdReading) {bound x slope : ℝ} (hs : 0 ≤ slope)
+    (h₀ : 500 * η * (1 + slope) ≤ bound) :
+    0.99 * (bound + ((rd.rel : ℚ) : ℝ) * |x| * slope) ≤ b.ddInputBound rd bound x slope := by
+  have hU := U_val
+  have hη := η_pos
+  have ηs : 0 ≤ η * slope := by positivity
+  have b₀ : 500 * η ≤ bound := by linarith
+  unfold Machine.ddInputBound
+  rcases rd.rel_cases with h | h
+  · rw [ite_eq_left h, h]; simp; linarith
+  · rw [ite_eq_right (by intro e; rw [e] at h; norm_num at h)]
+    set r := ((rd.rel : ℚ) : ℝ) * |x| with hr
+    have r₀ : 0 ≤ r := by rw [hr, h]; positivity
+    have a₁ := rnd_ge b r₀
+    have a₂ := b.rnd_nonneg r₀
+    have a₃ := prod_ge b 33 a₂ hs
+    have a₄ : (r * (1 - U) - η) * slope ≤ b.rnd r * slope := by gcongr
+    have rs : 0 ≤ r * slope := by positivity
+    have p₀ : 0.999 * (r * slope) - 2 * (η * slope) - 2 * η ≤ b.prod 33 (b.rnd r) slope := by
+      have : 0 ≤ b.rnd r * slope := by positivity
+      rw [hU] at *; linarith
+    have s₀ : 0 ≤ bound + b.prod 33 (b.rnd r) slope := by linarith
+    have a₅ := rnd_ge b s₀
+    rw [hU] at a₅; linarith
+
+end Libq

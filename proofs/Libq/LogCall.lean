@@ -1,12 +1,14 @@
 module
 
 public import Libq.LogCore
+public import Libq.Tiers
 
 /-!
 # log stores the same result in every build
 
-A call of `math::log` onto an output that the double tier takes and the double-double tier does not: no open hypothesis.
-There is no deep step: a result is at least 2^-65 from 0, or 0, and the cap's precision resolves that.
+A call of `math::log`, with the kernels of both tiers and the integer path: no open hypothesis. There is no deep step: for
+an input of 64 bits a result is at least 2^-65 from 0, or 0, and the cap's precision resolves that. Where the double-double
+tier decides, the cap decides by that tier's margin alone.
 -/
 
 @[expose] public section
@@ -165,23 +167,148 @@ noncomputable def logCall (x : ℚ) (bits W : ℕ) (quick : ℕ → Quick) : Cal
   exact := if x = 1 then some 0 else none
   steps := steps (logCore bits x) quick (precisions W 0)
 
+/-! ## The double-double tier's part -/
+
+/-- The constants of the double-double kernels' bounds, for the lean one (`false`) and the full one. -/
+structure DdLogSize where
+  Abs : Bool → ℝ
+  Per : Bool → ℝ
+  hLean : 1.26e-7 * U ≤ Abs false ∧ 21 / 2 ^ 106 ≤ Per false
+  hFull : 8.3 / 2 ^ 106 ≤ Abs true ∧ 11.3 / 2 ^ 106 ≤ Per true
+
+noncomputable def ddLogValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
+  if full then b.fullLog (b.ddRead x rd) else b.leanLog (b.ddRead x rd)
+noncomputable def ddLogAttemptBound (b : Build) (size : DdLogSize) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
+  let X := b.ddRead x rd
+  b.ddInputBound rd (b.ddLogBound (size.Abs full) (size.Per full) (ddLogValue b x rd full).hi) X.hi (b.rnd (1 / |X.hi|))
+
+theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
+    {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
+    DdResult (ddLogValue b x rd full) (ddLogAttemptBound b size x rd full) (log x) := by
+  obtain ⟨r₁, r₂, r₃⟩ := ddRead_near b hrd
+  unfold ddLogAttemptBound
+  dsimp only
+  have hU := U_val
+  have hη := η_pos
+  have ηs : η ≤ 1 / 2 ^ 250 := by
+    rw [one_div, ← zpow_natCast, ← zpow_neg]; unfold η; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
+  set X := b.ddRead (x : ℝ) rd with hX
+  -- what is read, against x
+  have rel : |X.val - x| ≤ 1e-30 * x := by
+    refine r₃.trans ?_
+    rw [abs_of_pos x₀]; gcongr; norm_num
+  obtain ⟨v₁, v₂⟩ := abs_le.1 rel
+  have Xv : 0 < X.val := by linarith
+  have Xh := r₁.hi_near
+  rw [abs_of_pos Xv, hU] at Xh
+  obtain ⟨w₁, w₂⟩ := abs_le.1 Xh
+  have X₁ : 0.999 * x ≤ X.hi := by linarith
+  have X₂ : X.hi ≤ 1.001 * x := by linarith
+  have X₀ : 0 < X.hi := by linarith
+  have Xa : |X.hi| = X.hi := abs_of_pos X₀
+  have lo : 1 / 2 ^ 100 ≤ X.hi := le_trans (by norm_num) ((mul_le_mul_of_nonneg_left x₃ (by norm_num)).trans X₁)
+  have hi : X.hi ≤ 2 ^ 100 := X₂.trans ((mul_le_mul_of_nonneg_left x₄ (by norm_num)).trans (by norm_num))
+  obtain ⟨⟨s₁, s₂⟩, s₃, s₄⟩ := (⟨size.hLean, size.hFull⟩ : _ ∧ _)
+  have A₀ : 8 / 2 ^ 106 ≤ size.Abs full := by
+    cases full
+    · rw [hU] at s₁; norm_num at s₁ ⊢; linarith
+    · exact le_trans (by norm_num) s₃
+  have P₀ : 0 ≤ size.Per full := by cases full <;> [exact le_trans (by positivity) s₂; exact le_trans (by positivity) s₄]
+  -- the kernel
+  have kernel : (ddLogValue b x rd full).Ok ∧ |(ddLogValue b x rd full).val - log X.val|
+      ≤ size.Abs full + size.Per full * |(ddLogValue b x rd full).hi| := by
+    unfold ddLogValue
+    cases full
+    · obtain ⟨k₁, k₂⟩ := leanLog_err b r₁ lo hi
+      exact ⟨k₁, k₂.trans (add_le_add s₁ (mul_le_mul_of_nonneg_right s₂ (abs_nonneg _)))⟩
+    · obtain ⟨k₁, k₂⟩ := fullLog_err b r₁ lo hi
+      exact ⟨k₁, k₂.trans (add_le_add s₃ (mul_le_mul_of_nonneg_right s₄ (abs_nonneg _)))⟩
+  obtain ⟨k₁, k₂⟩ := kernel
+  set v := ddLogValue b x rd full
+  have Pv : 0 ≤ size.Per full * |v.hi| := mul_nonneg P₀ (abs_nonneg _)
+  have base : 0.999 * (size.Abs full + size.Per full * |v.hi|) ≤ b.ddLogBound (size.Abs full) (size.Per full) v.hi := by
+    unfold Machine.ddLogBound
+    have a₁ := prod_ge b 41 P₀ (abs_nonneg v.hi)
+    have h₁ : 1000000 * η ≤ 8 / 2 ^ 106 := by norm_num at ηs ⊢; linarith
+    have p₀ : 0 ≤ size.Abs full + b.prod 41 (size.Per full) |v.hi| := by rw [hU] at a₁; linarith
+    have a₂ := rnd_ge b p₀
+    rw [hU] at *; linarith
+  -- the slope
+  have iX : |1 / (|X.hi|)| = 1 / X.hi := by rw [Xa, abs_of_pos (by positivity)]
+  have s₅ := b.rnd_err_normal (x := 1 / |X.hi|) (by
+    rw [iX, le_div_iff₀ X₀]
+    calc (2 : ℝ) ^ (-1022 : ℤ) * X.hi ≤ 2 ^ (-1022 : ℤ) * 2 ^ 100 := by gcongr
+      _ = 2 ^ (-922 : ℤ) := by rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
+      _ ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num))
+  rw [iX, Xa, hU] at s₅
+  rw [Xa]
+  have iX₀ : 0 < 1 / X.hi := by positivity
+  obtain ⟨s₆, s₇⟩ := abs_le.1 s₅
+  set s := b.rnd (1 / X.hi)
+  have sP : 0 ≤ s := by linarith
+  have sT : s ≤ 2 ^ 101 := by
+    have : 1 / X.hi ≤ 2 ^ 100 := by rw [div_le_iff₀ X₀]; rw [div_le_iff₀ (by positivity)] at lo; linarith
+    have two : (2 : ℝ) ^ 101 = 2 * 2 ^ 100 := by norm_num
+    linarith
+  have total := ddInputBound_ge b rd (x := X.hi) (slope := s) sP
+    (bound := b.ddLogBound (size.Abs full) (size.Per full) v.hi) (by
+      have : 500 * η * (1 + s) ≤ 500 * (1 / 2 ^ 250) * (1 + 2 ^ 101) := by gcongr
+      refine this.trans (le_trans ?_ base)
+      norm_num at A₀ ⊢; linarith)
+  set ρ := ((rd.rel : ℚ) : ℝ) * |X.hi| with hρ
+  have q₀ : 0 ≤ ρ := (abs_nonneg _).trans r₂
+  have ρs : 0 ≤ ρ * s := by positivity
+  refine ⟨k₁, by linarith, ?_⟩
+  -- the input's error, relative to x
+  have move : |log X.val - log x| ≤ 1.01 * (ρ * s) := by
+    have e : log X.val - log x = log (1 + (X.val - x) / x) := by
+      rw [← log_div Xv.ne' x₀.ne']; congr 1; field_simp; ring
+    have d : |(X.val - x) / x| ≤ 1.002 * (ρ * s) := by
+      rw [abs_div, abs_of_pos x₀, div_le_iff₀ x₀]
+      refine r₂.trans ?_
+      have : 1 ≤ 1.002 * s * x := by
+        have h₁ : 0.9999 * (1 / X.hi) ≤ s := by linarith
+        have h₂ : 0.9999 / 1.001 ≤ s * x := by
+          calc 0.9999 / 1.001 ≤ 0.9999 * (1 / X.hi) * x := by
+                rw [mul_one_div, div_mul_eq_mul_div, div_le_div_iff₀ (by norm_num) X₀]; linarith
+            _ ≤ _ := by gcongr
+        norm_num at h₂; linarith
+      calc ρ = ρ * 1 := (mul_one _).symm
+        _ ≤ ρ * (1.002 * s * x) := by gcongr
+        _ = _ := by ring
+    have small : |(X.val - x) / x| ≤ 1 / 1000 := by
+      rw [abs_div, abs_of_pos x₀, div_le_iff₀ x₀]; linarith
+    rw [e]
+    have := abs_log_le small
+    linarith
+  calc |v.val - log x| = |(v.val - log X.val) + (log X.val - log x)| := by congr 1; ring
+    _ ≤ _ := abs_add_le _ _
+    _ ≤ _ := by linarith
+
 set_option maxHeartbeats 1000000 in
-/-- **log stores the same result in every build**, for every positive input with a 64-bit numerator and denominator:
-every output grid of a 64-bit notch, where the start precision `W` resolves the notch with 8 bits to spare (`start_bits`),
-every input that the tier reads exactly or as an index on a 64-bit notch, and every size of the kernel. -/
-theorem log_determinism {o : Out} (ho : o.Small) (size : LogSize) {x : ℚ} (hx : 0 < x) (hd : x.den < 2 ^ 64)
-    {rd : Reading} (hrd : rd.Fits x) {bits W : ℕ} (hb : 1 ≤ bits) (hb' : bits ≤ 1024)
+/-- **log stores the same result in every build**, for every input from 2^-64 to 2^64, where the start precision `W`
+resolves the notch with 8 bits to spare (`start_bits`), on the tiers as in `trig_determinism`: `dbl` for the double one,
+where the input's denominator has 64 bits, and `dd` for the double-double one. -/
+theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 ≤ bits) (hb' : bits ≤ 1024)
     (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
+    {dbl : Bool} (size : LogSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x ∧ x.den < 2 ^ 64)
+    {dd : Bool} (ddSize : DdLogSize) {ddRd : DdReading} {lo hi margin : ℝ}
+    (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (logCall x bits W quick).tableEntry o n = some s)
-      ∨ (b.fpDecide o (b.logValue size.N (rd.double b x)) (logAttemptBound b size x rd)).bind (o.finish false) = some s)
+      ∨ (dbl = true ∧ (b.fpDecide o (b.logValue size.N (rd.double b x)) (logAttemptBound b size x rd)).bind
+          (o.finish false) = some s)
+      ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddLogValue b x ddRd full)
+          (ddLogAttemptBound b ddSize x ddRd full)).bind (o.finish false) = some s))
     (b₁ b₂ : Build) :
     (logCall x bits W quick).result o fast b₁ = (logCall x bits W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) < x := by exact_mod_cast hx
-  have kernel : ∀ b : Build, KernelResult (b.logValue size.N (rd.double b x)) (logAttemptBound b size x rd) (log x) :=
-    fun b => by
+  have kernel : dbl = true → ∀ b : Build,
+      KernelResult (b.logValue size.N (rd.double b x)) (logAttemptBound b size x rd) (log x) := fun hb b => by
+    obtain ⟨-, hrd, -⟩ := hdbl hb
     have lo : (1 : ℝ) / 2 ^ 100 ≤ 1 / 2 ^ 65 := by norm_num
     have hi : (2 : ℝ) ^ 65 ≤ 2 ^ 100 := by norm_num
     have le₁ : (1 : ℝ) / 2 ^ 65 ≤ 1 / 2 ^ 64 := by norm_num
@@ -219,9 +346,53 @@ theorem log_determinism {o : Out} (ho : o.Small) (size : LogSize) {x : ℚ} (hx 
     logCore_holds h (by omega) hx
   have top : ∀ V ∈ precisions W 0, V ≤ 4 * W := fun V h => by
     unfold precisions at h; simp at h; omega
-  refine one_input ho (inRange := false) (value := fun b => b.logValue size.N (rd.double b x))
-    (bound := fun b => logAttemptBound b size x rd) (by simp) kernel (fun r h => ?_) (fun s h j hj => ?_)
-    (fun hz b j hj => ?_) hf b₁ b₂
+  have hh := holds (4 * W) (by omega) le_rfl
+  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  -- the cap: its error is 16 and the exponent, against the bits that the core adds for it
+  set a := logCore bits x (4 * W) with ha
+  have sc : a.scale = ((4 * W + 8 + bits.size : ℕ) : ℤ) := rfl
+  have er : a.error ≤ 17 + bits := by
+    have l : Int.log 2 x ≤ bits := by
+      have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)
+      have : ((2 : ℝ) ^ Int.log 2 x) ≤ 2 ^ (bits : ℤ) := by
+        have := (Rat.cast_le (K := ℝ)).2 this
+        push_cast at this; exact this.trans x₂
+      exact (zpow_le_zpow_iff_right₀ (by norm_num)).1 this
+    have l' : -(bits : ℤ) ≤ Int.log 2 x + 1 := by
+      have := Int.lt_zpow_succ_log_self (b := 2) (by norm_num) x
+      have : (2 : ℝ) ^ (-(bits : ℤ)) < 2 ^ (Int.log 2 x + 1) := by
+        have := (Rat.cast_lt (K := ℝ)).2 this
+        push_cast at this; exact lt_of_le_of_lt x₁ this
+      exact ((zpow_lt_zpow_iff_right₀ (by norm_num)).1 this).le
+    rw [ha]; unfold logCore logExact; dsimp only
+    split_ifs <;> omega
+  have er₀ : 1 ≤ a.error := by rw [ha]; unfold logCore logExact; dsimp only; omega
+  have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := by
+    have : 2 * a.error ≤ 40 * 2 ^ bits.size := by omega
+    have : 2 * (a.error : ℝ) ≤ 40 * 2 ^ bits.size := by exact_mod_cast this
+    have split : (2 : ℝ) ^ (-a.scale) * 2 ^ bits.size = 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := by
+      rw [sc, ← zpow_natCast, ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
+    calc _ ≤ 40 * 2 ^ bits.size * (2 : ℝ) ^ (-a.scale) := by gcongr
+      _ = _ := by rw [← split]; ring
+  set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
+  have g₁ : g ≤ 1 / 2 ^ 66 := by
+    calc g ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := δ
+      _ ≤ 40 * 2 ^ (-72 : ℤ) := by gcongr <;> [norm_num; omega]
+      _ ≤ _ := by norm_num
+  have g₂ : g * o.factor ≤ 40 / 2 ^ 65 := by
+    calc g * o.factor ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
+      _ = 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
+      _ ≤ 40 * 2 ^ (-65 : ℤ) := by gcongr <;> [norm_num; omega]
+      _ ≤ _ := by norm_num
+  have ne : a.error ≠ 2 ^ 64 - 1 := by omega
+  have capStep : (⟨a, (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
+      ∈ (logCall x bits W quick).steps := List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩
+  refine one_input (inRange := false) (by simp) (dbl := dbl) (fun h => (hdbl h).1)
+    (value := fun b => b.logValue size.N (rd.double b x)) (bound := fun b => logAttemptBound b size x rd) kernel
+    (dd := dd) (lo := lo) (hi := hi) (margin := margin) (fun h => (hdd h).1)
+    (ddv := fun b => ddLogValue b x ddRd) (ddb := fun b => ddLogAttemptBound b ddSize x ddRd)
+    (fun hb b full => ddLog_result b ddSize x₃ x₄ (hdd hb).2 full) (fun r h => ?_) (fun s h j hj => ?_)
+    (fun hb hz b j hj => ?_) (fun _ _ => ?_) hf b₁ b₂
   · unfold logCall at h ⊢
     dsimp only at h ⊢
     split_ifs at h with h₀
@@ -230,51 +401,12 @@ theorem log_determinism {o : Out} (ho : o.Small) (size : LogSize) {x : ℚ} (hx 
     obtain ⟨V, hV, rfl⟩ := h
     refine o.settle_sound ?_ (holds V (mem_precisions hW hV) (top V hV)) hj
     exact hq V
-  · -- the cap's precision decides
+  · -- the cap's precision decides after the double tier
+    obtain ⟨ho, -, hd⟩ := hdbl hb
     have h1 : x ≠ 1 := fun h => by simp [logCall, h] at hz
-    refine ⟨_, List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩, rfl, ?_⟩
-    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel b
+    refine ⟨_, capStep, rfl, ?_⟩
+    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
     have far := log_far hx h1 hd
-    have hh := holds (4 * W) (by omega) le_rfl
-    obtain ⟨f₁, -⟩ := ho.factor_bounds
-    have f₀ : 0 < o.factor := lt_of_lt_of_le (by positivity) f₁
-    -- the error: 16 and the exponent, against the bits that the core adds for it
-    set a := logCore bits x (4 * W) with ha
-    have sc : a.scale = ((4 * W + 8 + bits.size : ℕ) : ℤ) := rfl
-    have er : a.error ≤ 17 + bits := by
-      have l : Int.log 2 x ≤ bits := by
-        have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)
-        have : ((2 : ℝ) ^ Int.log 2 x) ≤ 2 ^ (bits : ℤ) := by
-          have := (Rat.cast_le (K := ℝ)).2 this
-          push_cast at this; exact this.trans x₂
-        exact (zpow_le_zpow_iff_right₀ (by norm_num)).1 this
-      have l' : -(bits : ℤ) ≤ Int.log 2 x + 1 := by
-        have := Int.lt_zpow_succ_log_self (b := 2) (by norm_num) x
-        have : (2 : ℝ) ^ (-(bits : ℤ)) < 2 ^ (Int.log 2 x + 1) := by
-          have := (Rat.cast_lt (K := ℝ)).2 this
-          push_cast at this; exact lt_of_le_of_lt x₁ this
-        exact ((zpow_lt_zpow_iff_right₀ (by norm_num)).1 this).le
-      rw [ha]; unfold logCore logExact; dsimp only
-      split_ifs <;> omega
-    have er₀ : 1 ≤ a.error := by rw [ha]; unfold logCore logExact; dsimp only; omega
-    have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := by
-      have : 2 * a.error ≤ 40 * 2 ^ bits.size := by omega
-      have : 2 * (a.error : ℝ) ≤ 40 * 2 ^ bits.size := by exact_mod_cast this
-      have split : (2 : ℝ) ^ (-a.scale) * 2 ^ bits.size = 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := by
-        rw [sc, ← zpow_natCast, ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
-      calc _ ≤ 40 * 2 ^ bits.size * (2 : ℝ) ^ (-a.scale) := by gcongr
-        _ = _ := by rw [← split]; ring
-    set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
-    have g₁ : g ≤ 1 / 2 ^ 66 := by
-      calc g ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := δ
-        _ ≤ 40 * 2 ^ (-72 : ℤ) := by gcongr <;> [norm_num; omega]
-        _ ≤ _ := by norm_num
-    have g₂ : g * o.factor ≤ 40 / 2 ^ 65 := by
-      calc g * o.factor ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-        _ = 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-        _ ≤ 40 * 2 ^ (-65 : ℤ) := by gcongr <;> [norm_num; omega]
-        _ ≤ _ := by norm_num
-    have ne : a.error ≠ 2 ^ 64 - 1 := by omega
     rcases le_total (1 / 4) (|log x| * o.factor) with big | small
     · -- away from 0 the kernel's bound is far wider than the error
       refine decide_of_fp b ho k₁ k₂ k₃ k₄ hj hh ne ?_
@@ -331,5 +463,9 @@ theorem log_determinism {o : Out} (ho : o.Small) (size : LogSize) {x : ℚ} (hx 
       unfold Out.decide
       rw [lo, hi]
       split_ifs <;> simp_all
+  · -- and after the double-double one
+    refine ⟨_, capStep, rfl, .inr ⟨hh, ne, ?_⟩⟩
+    refine (le_of_eq ?_).trans (g₂.trans (by rw [U_val]; norm_num))
+    rw [hg]
 
 end Libq
