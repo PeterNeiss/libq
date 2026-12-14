@@ -83,6 +83,24 @@ def check (f : Array String) : Bool := Id.run do
       ∧ trigRel NS NC ≤ 1001 / 1000 * d 3 ∧ 12 / 10 / 2 ^ 109 ≤ d 4
       ∧ v = d 7 ∧ machine.trigBound (d 3) (d 4) v (d 6) = d 8
   | "X" => return machine.inputDouble (z 1).toNat (z 2).toNat (z 3) = d 4
+  | "C" =>
+    if (z 4).toNat ≠ 0 then
+      let a := trigCore (z 1).toNat (z 2) (mkRat (z 3) (z 4).toNat) (z 5).toNat
+      return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+    return false
+  | "R" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1
+    let x : ℚ := mkRat (z 10) (z 11).toNat
+    -- start_bits: the bits that resolve the notch, and 8 more
+    let W := max (max ((o.q.size : ℤ) - o.p.size + 2) 0 + 8) 16 |>.toNat
+    let Ws := precisions W ((if cosine then 2 else 3) * (64 * (z 9).toNat))
+    let deep := (z 14).toNat
+    let steps := Ws.map fun W => { approx := trigCore (z 8).toNat (turn cosine) x W, quick := false, K := 1, Q := o.q,
+                                   shift := 0, refuse := false : Step }
+    let j := if x = 0 then some (roundedDiv o.mode (if cosine then o.q else 0) o.p) else o.firstSlot steps
+    return z 12 = W ∧ z 13 = 4 * W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
+      ∧ |x| ≤ 2 ^ (z 8).toNat ∧ j.map o.store = some (.slot (z 15))
   | _ => return false
 
 def main (args : List String) : IO UInt32 := do

@@ -216,6 +216,61 @@ void inputs(int n)
   }
 }
 
+// C: trig_core at precision W of x = num/den, |x| < 2^Mag.
+template <int Mag, int... W>
+void cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto          den{static_cast<std::int64_t>(rng() >> (1 + below(62))) + 1};
+    const double        x{(2 * unit() - 1) * std::ldexp(1.0, Mag - below(12))};
+    const auto          num{static_cast<std::int64_t>(std::fmax(-0x1p62, std::fmin(0x1p62, x * static_cast<double>(den))))};
+    const wide_rational<1> v{wide_sint<1>{num}, wide_sint<1>{den}};
+    const auto one = [&]<engine::trig Fn, int P>()
+    {
+      const auto a{engine::trig_core<1, Mag, Fn, 1>{v}.template run<P>()};
+      std::cout << 'C';
+      for (const std::int64_t i : {std::int64_t{Mag}, std::int64_t{Fn == engine::trig::cos}, num, den, std::int64_t{P}})
+        put(i);
+      put(a.Value);
+      put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<engine::trig::sin, W>(), ...);
+    (one.template operator()<engine::trig::cos, W>(), ...);
+  }
+}
+
+// R: the integer path's result for sin or cos of x onto Out, with its precisions: the start, the cap and the deep step.
+template <class Out, class In, engine::trig Fn>
+void results(int n)
+{
+  using core = engine::trig_core<engine::input_limbs<In>, engine::in_mag<In>, Fn, 1>;
+  constexpr int W{engine::start_bits<Out>};
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('R');
+    for (const std::int64_t i : {std::int64_t{Fn == engine::trig::cos}, std::int64_t{engine::in_mag<In>},
+                                 static_cast<std::int64_t>(engine::input_limbs<In>), static_cast<std::int64_t>(v.Num),
+                                 static_cast<std::int64_t>(v.Den), std::int64_t{W}, std::int64_t{engine::precision_cap(W)},
+                                 std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+template <class Out>
+void results(int n)
+{
+  using I = id<"[-4..4] 1/1024">;
+  using J = id<"[-1000000..1000000] 1/1000">;
+  results<Out, I, engine::trig::sin>(n), results<Out, I, engine::trig::cos>(n);
+  results<Out, J, engine::trig::sin>(n), results<Out, J, engine::trig::cos>(n);
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
@@ -225,4 +280,7 @@ int main(int argc, char** argv)
   []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...); }(
     std::make_integer_sequence<int, fpk::full_bits - 10>{});
   inputs<id<"[-1000..1000] 1/1000">>(200), inputs<id<"[-30..30] 3/7">>(200), inputs<id<"[0..1] 1/1000000007">>(200);
+  cores<1, 16, 17, 40, 64, 144, 208>(30), cores<21, 16, 33, 64, 100, 256>(30);
+  results<id<"[-1..1] 1/16 round_floor">>(40), results<id<"[-1..1] 1/1000 round_half_away">>(40);
+  results<id<"[-2..2] 1/1099511627776 round_ceil">>(40), results<id<"[0..3/8] 3/1024 round_half_even|clamp">>(40);
 }

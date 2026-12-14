@@ -242,8 +242,8 @@ theorem IsDouble.multiple {x : ℝ} (h : IsDouble x) (hx : 1 / 2 ≤ |x|) : ∃ 
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega), mul_assoc, ← zpow_add₀ (by norm_num)]
   congr 2; ring
 
-/-- **The reduction**: for `|x| ≤ 2^20`, `r` is `x - k·π/2` up to one rounding and `|k|·2^-109`. -/
-theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20) :
+/-- **The reduction**: for `|x|` up to 2^20 and a little more, `r` is `x - k·π/2` up to one rounding and `|k|·2^-109`. -/
+theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20 + 1) :
     |b.reduced x| ≤ rTrig ∧ |x - b.quarter x * (π / 2)| ≤ rTrig
       ∧ |b.reduced x - (x - b.quarter x * (π / 2))|
         ≤ 1.0001 * U * |b.reduced x| + 1.2 * 2 ^ (-109 : ℤ) * max 1 |x| + 2 * η := by
@@ -307,9 +307,9 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
     calc _ ≤ 1.2 * max 1 |x| * (1 / 649037107316853453566312041152512) := by gcongr
       _ = _ := by ring
   have kε' : |k * (H - (piHalfHi : ℚ) - (piHalfLo : ℚ))| ≤ 1 / 2 ^ 60 := by
-    have : max 1 |x| ≤ 2 ^ 20 := max_le (by norm_num) hx'
+    have : max 1 |x| ≤ 2 ^ 20 + 1 := max_le (by norm_num) hx'
     refine kε.trans ?_
-    calc _ ≤ 1.2 * (1 / 649037107316853453566312041152512) * (2 : ℝ) ^ 20 := by gcongr
+    calc _ ≤ 1.2 * (1 / 649037107316853453566312041152512) * ((2 : ℝ) ^ 20 + 1) := by gcongr
       _ ≤ _ := by norm_num
   have kLo : |k * ((piHalfLo : ℚ) : ℝ)| ≤ 1 / 2 ^ 30 := by
     rw [abs_mul, hLo, abs_of_pos (by norm_num : (0 : ℝ) < 4967757600021511 / 81129638414606681695789005144064)]
@@ -386,7 +386,7 @@ theorem cosPolyErr_le {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 10) : 0 ≤ cosPo
 /-- One polynomial's value `p` against the function's value `y` at the exact rest: relative to `p`, its error is the
 polynomial's over the least value (`X`), the last rounding's, and what the reduction adds. -/
 theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10) (shift : ℤ) {x : ℝ}
-    (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20) {Rel AbsX : ℝ} (hRel : ((trigRel NS NC : ℚ) : ℝ) ≤ 1.001 * Rel)
+    (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20 + 1) {Rel AbsX : ℝ} (hRel : ((trigRel NS NC : ℚ) : ℝ) ≤ 1.001 * Rel)
     (hA : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX) :
     IsDouble (b.trig NS NC shift x) ∧ |b.trig NS NC shift x - sin (x + shift * (π / 2))|
       ≤ 1.02 * (Rel * |b.trig NS NC shift x| + AbsX * max 1 |x| + 2 ^ (-500 : ℤ)) := by
@@ -666,16 +666,16 @@ theorem trigBound_ge (b : Build) {Rel AbsX v x : ℝ} (hR : 0 ≤ Rel) (hA : 0 �
     rw [U_val] at *
     linarith
 
-/-- **The kernels of sin and cos keep their bounds**, as `determinism` asks: the attempt of `fp_attempt` at the double
-`x'` read for the input `x`. `cos` is `sin` a quarter turn on (`shift` 1).
+/-- **The kernels of sin and cos keep their bounds**: the value and bound of `fp_attempt` at the double `x'` read for the
+input `x`. `cos` is `sin` a quarter turn on (`shift` 1).
 `Rel` and `AbsX` are the code's constants; `Check.lean` compares them with `trigRel`. -/
-theorem trig_proved (b : Build) {o : Out} (ho : o.Small) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10)
-    (shift : ℤ) {x x' : ℝ} (hx : IsDouble x') (hx' : |x'| ≤ 2 ^ 20) {Rel AbsX : ℝ}
-    (hRel : ((trigRel NS NC : ℚ) : ℝ) ≤ 1.001 * Rel) (hA : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX) {inRange : Bool}
-    (hr : inRange = true → o.first ≤ o.index (-1) ∧ o.index 1 ≤ o.last) {bound : ℝ}
+theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10)
+    (shift : ℤ) {x x' : ℝ} (hx : IsDouble x') (hx' : |x'| ≤ 2 ^ 20 + 1) {Rel AbsX : ℝ}
+    (hRel : ((trigRel NS NC : ℚ) : ℝ) ≤ 1.001 * Rel) (hA : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX) {bound : ℝ}
     (hb : (x' = x ∧ bound = b.trigBound Rel AbsX (b.trig NS NC shift x') x')
       ∨ (|x' - x| ≤ 1 / 2 ^ 50 * |x'| ∧ bound = b.inputBound (b.trigBound Rel AbsX (b.trig NS NC shift x') x') x')) :
-    (Attempt.double inRange (b.trig NS NC shift x') bound).Proved o (sin (x + shift * (π / 2))) := by
+    IsDouble (b.trig NS NC shift x') ∧ 2 ^ (-500 : ℤ) ≤ bound ∧ U * |b.trig NS NC shift x'| ≤ bound
+      ∧ |b.trig NS NC shift x' - sin (x + shift * (π / 2))| ≤ 1.1 * bound ∧ 2 ^ (-109 : ℤ) ≤ bound := by
   obtain ⟨d, e⟩ := trig_err b hS hC shift hx hx' hRel hA
   have relU : 1.99 * U ≤ Rel := by
     have h₁ : (2 * u : ℚ) ≤ trigRel NS NC := by
@@ -704,11 +704,19 @@ theorem trig_proved (b : Build) {o : Out} (ho : o.Small) {NS NC : ℕ} (hS : 3 �
       _ ≤ _ := by gcongr
   have p₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
   have UV₀ : 0 ≤ U * |v| := mul_nonneg U_pos.le (abs_nonneg v)
-  refine ⟨fun h => ?_, ho, d, ?_⟩
-  · obtain ⟨h₁, h₂⟩ := hr h
-    exact ⟨h₁.trans (o.index_mono (neg_one_le_sin _)), (o.index_mono (sin_le_one _)).trans h₂⟩
+  -- AbsX alone keeps the bound from getting small
+  have floor : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX * max 1 |x'| := by
+    calc _ ≤ AbsX * 1 := by rw [mul_one]; exact hA
+      _ ≤ _ := by gcongr; exact le_max_left _ _
+  have RV₀ : 0 ≤ Rel * |v| := by positivity
+  have B₁ : 2 ^ (-109 : ℤ) ≤ B := by
+    have q : (0 : ℝ) < 2 ^ (-109 : ℤ) := by positivity
+    generalize (2 : ℝ) ^ (-109 : ℤ) = t at *
+    generalize (2 : ℝ) ^ (-500 : ℤ) = t' at *
+    linarith
+  refine ⟨d, ?_⟩
   rcases hb with ⟨rfl, rfl⟩ | ⟨hi, rfl⟩
-  · exact ⟨t₁, by linarith, by linarith⟩
+  · exact ⟨t₁, by linarith, by linarith, B₁⟩
   · -- the input's rounding moves sin by no more than itself, and the code adds that much
     have lip : |v - sin (x + shift * (π / 2))|
         ≤ |v - sin (x' + shift * (π / 2))| + 1 / 2 ^ 50 * |x'| := by
@@ -734,7 +742,7 @@ theorem trig_proved (b : Build) {o : Out} (ho : o.Small) {NS NC : ℕ} (hS : 3 �
         _ ≤ _ := b.rnd_mono (by linarith)
     have s := (abs_le.1 (b.rnd_err (B + Q))).1
     rw [abs_of_nonneg (by linarith)] at s
-    refine ⟨t₁.trans ge, by linarith, ?_⟩
+    refine ⟨t₁.trans ge, by linarith, ?_, B₁.trans ge⟩
     generalize 1 / 2 ^ 50 * |x'| = X at *
     rw [U_val] at *
     linarith

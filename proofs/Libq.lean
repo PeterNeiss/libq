@@ -8,6 +8,9 @@ public import Libq.Determinism
 public import Libq.Taylor
 public import Libq.Horner
 public import Libq.Trig
+public import Libq.Pi
+public import Libq.Fixed
+public import Libq.SinCos
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -15,13 +18,9 @@ public import Libq.Trig
 #guard_msgs in
 #print axioms Libq.determinism
 
-/-- info: 'Libq.trig_proved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Libq.trig_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Libq.trig_proved
-
-/-- info: 'Libq.inputDouble_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Libq.inputDouble_err
+#print axioms Libq.trig_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

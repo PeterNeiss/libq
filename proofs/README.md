@@ -3,13 +3,17 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | State |
-|---|---|
-| The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** |
-| Two builds store the same result | **proved from the three claims below**, which are its hypotheses (`Call.Proved`) |
-| Each kernel of the fast tiers stays within its bound | **proved for `sin` and `cos` in `double`**, up to 2²⁰ and at every polynomial size; the others assumed |
-| Each core of the integer path stays within its error | assumed |
-| The integer path decides every result that a fast tier decides, so it does not guess there | assumed |
+| Claim | `sin` and `cos` | other functions |
+|---|---|---|
+| The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
+| The kernel of the `double` tier stays within its bound, in every build | **proved**, up to 2²⁰ and at every polynomial size | assumed |
+| The integer path's core stays within its error, at every precision | **proved** | assumed |
+| The integer path decides every result that the `double` tier decides, so it does not guess there | **proved** | assumed |
+| The kernels of the double-double tier stay within their bounds | assumed | assumed |
+| Two builds store the same result | **proved** for outputs that the double-double tier does not take | proved from the claims above, as hypotheses (`Call.Proved`) |
+
+The double-double tier takes outputs that need more than 36 bits for their largest value and their notch together. The
+proof for `sin` and `cos` (`trig_determinism`) is about angles in radians and outputs whose grid passes through 0.
 
 ## Run it
 
@@ -19,7 +23,7 @@ proofs/check.sh
 
 It checks the proofs, then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16 for the comparison. The first run
-downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about 15 seconds. `-DLIBQ_PROOFS=ON`
+downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about 20 seconds. `-DLIBQ_PROOFS=ON`
 runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's three standard ones fails it.
 
 ## What is where
@@ -33,7 +37,10 @@ runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom be
 | `Libq/Determinism.lean` | `escalate_correct`, `determinism` | `escalate`, `evaluate`, `slot_of`, `tiers` |
 | `Libq/Taylor.lean` | the error of the Taylor sums of sin and cos; π/2 to 2⁻¹⁰⁹ | `sin_trunc`, `cos_trunc`, `half_pi_res` |
 | `Libq/Horner.lean` | `horner_err` | `horner`, `horner_error` |
-| `Libq/Trig.lean` | `trig_proved`, `inputDouble_err` | `reduce_quadrant`, `trig_k`, `fp_attempt`, `input_double` |
+| `Libq/Trig.lean` | `trig_bound`, `inputDouble_err` | `reduce_quadrant`, `trig_k`, `fp_attempt`, `input_double` |
+| `Libq/Pi.lean` | `piQ_err`: π within one unit at every precision | `inverse_series`, `pi_q`, `two_over_pi_q` |
+| `Libq/Fixed.lean` | `trigCore_holds` | `series_coef`, `series_terms`, `horner`, `sin_series`, `cos_series`, `trig_core` |
+| `Libq/SinCos.lean` | `trig_determinism` | `sin_fn`, `cos_fn`, `start_bits`, `precision_cap`, `deep_bits` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, and fuses any set of products into the sums
 after them (`-ffp-contract=fast`). The theorems hold for every `Build`.
