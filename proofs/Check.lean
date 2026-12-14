@@ -92,6 +92,12 @@ def check (f : Array String) : Bool := Id.run do
       | "mul_one" => machine.ddMulOne x y.hi | "sqr" => machine.ddSqr x | "div" => machine.ddDiv x y
       | _ => none
     return v.map (fun v => (v.hi, v.lo)) = some (d 6, d 7)
+  | "S" =>
+    let full := z 1 = 1; let cosine := z 2 = 1
+    let x : DD ℚ := ⟨d 3, d 4⟩
+    let v := if full then machine.fullTrig cosine x else machine.leanTrig cosine x
+    return v.hi = d 5 ∧ v.lo = d 6 ∧ machine.ddTrigBound (d 7) (d 8) x.hi = d 9
+      ∧ (if full then 183 / 2 ^ 106 else 412 / 10 ^ 24) ≤ d 7 ∧ 302 / 100 / 2 ^ 106 ≤ d 8 -- what the proofs ask for
   | "I" =>
     let some o := parseOut f | return false
     let Q := (z 8).toNat; let shift := (z 9).toNat

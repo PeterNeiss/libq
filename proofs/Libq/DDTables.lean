@@ -192,7 +192,7 @@ theorem ddLn2_near (b : Build) : (b.ddLn2).Near (log 2) (0.71 / 2 ^ 105) := by
   · rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, mul_comm]; exact h
   · rw [abs_of_pos (log_pos (by norm_num))]; linarith [log_two_lt_d9]
 
-theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n) (1 / n / 2 ^ 105 + 2 / 2 ^ 272) := by
+theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n) (1 / n / 2 ^ 105 + 1 / 2 ^ 200) := by
   have n₀ : (1 : ℝ) ≤ n := by exact_mod_cast hn
   have n₁ : 1 / (n : ℝ) ≤ 1 := by rw [div_le_one (by linarith)]; exact n₀
   have P : (0 : ℝ) < 2 ^ 272 := by positivity
@@ -211,7 +211,10 @@ theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n)
   · have : 1 / (2 : ℝ) ^ 105 * (1 / 2 ^ 272) ≤ 1 / 2 ^ 272 := by
       rw [one_div_mul_one_div]; gcongr; norm_num
     have e : 1 / (n : ℝ) / 2 ^ 105 = 1 / 2 ^ 105 * (1 / n) := by ring
-    rw [e, mul_add, show (2 : ℝ) / 2 ^ 272 = 1 / 2 ^ 272 + 1 / 2 ^ 272 by rw [← add_div]; congr 1; norm_num]
+    have w : 1 / (2 : ℝ) ^ 272 + 1 / 2 ^ 272 ≤ 1 / 2 ^ 200 := by
+      rw [← add_div, show 272 = 200 + 72 by norm_num, pow_add, mul_comm, ← div_div]; gcongr; norm_num
+    refine le_trans ?_ (add_le_add_right w _)
+    rw [e, mul_add]
     generalize 1 / (2 : ℝ) ^ 105 * (1 / 2 ^ 272) = a at *
     generalize 1 / (2 : ℝ) ^ 272 = c at *
     linarith

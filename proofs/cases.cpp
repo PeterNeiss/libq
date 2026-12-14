@@ -481,10 +481,35 @@ void operations(int n)
   }
 }
 
+// S: sin and cos of the double-double kernels (0 lean, 1 full), with the bound's constants and the bound.
+template <class Set>
+void dd_trig(std::int64_t set, double abs, int n)
+{
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    if (rng() % 4 == 0) // next to a step of the reduction
+      x = std::nearbyint(x) * (fpk::pi_double / 128);
+    if (!(std::fabs(x) <= 0x1p20))
+      continue;
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const bool    cos{rng() % 2 != 0};
+    double        bound;
+    const ddk::dd v{cos ? Set::cos(a, bound) : Set::sin(a, bound)};
+    std::cout << 'S';
+    put(set);
+    put(std::int64_t{cos});
+    for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, abs, ddk::trig_reduce_err, bound})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
   constants(), tables(), operations(200);
+  dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.

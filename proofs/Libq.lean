@@ -22,6 +22,9 @@ public import Libq.LogCall
 public import Libq.DD
 public import Libq.DDSteps
 public import Libq.DDTables
+public import Libq.DDReduce
+public import Libq.DDTrig
+public import Libq.DDTrigFull
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
