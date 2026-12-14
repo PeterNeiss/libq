@@ -869,7 +869,8 @@ namespace q
                     "units: adding or comparing quantities of different dimensions");
       constexpr kind_result s{common_kind(A, B)};
       static_assert(s.Ok, "units: adding or comparing quantities of different kinds");
-      return s.R.with_unit(common_unit(A.unit(), B.unit()));
+      static constexpr reference sum = s.R.with_unit(common_unit(A.unit(), B.unit())); // (once: in_error_of)
+      return sum;
     }
 
     // Why a sum or comparison of A and B is a unit error, if it is: other dimensions or kinds, or no common unit.
@@ -880,15 +881,19 @@ namespace q
     template <reference A, reference B>
     consteval sum_error sum_error_of()
     {
-      if (dimension_of(A.unit()) != dimension_of(B.unit()))
-        return same_outside_blade(dimension_of(A.unit()), dimension_of(B.unit())) ? sum_error::blades
-                                                                                   : sum_error::dimensions;
-      if (!common_kind(A, B).Ok)
-        return sum_error::kinds;
-      const magnitude ma{magnitude_of(A.unit())}, mb{magnitude_of(B.unit())};
-      if (ma.Pi != mb.Pi)
-        return sum_error::pi;
-      return sum_error::none;
+      static constexpr sum_error why = [] // (once: in_error_of)
+      {
+        if (dimension_of(A.unit()) != dimension_of(B.unit()))
+          return same_outside_blade(dimension_of(A.unit()), dimension_of(B.unit())) ? sum_error::blades
+                                                                                     : sum_error::dimensions;
+        if (!common_kind(A, B).Ok)
+          return sum_error::kinds;
+        const magnitude ma{magnitude_of(A.unit())}, mb{magnitude_of(B.unit())};
+        if (ma.Pi != mb.Pi)
+          return sum_error::pi;
+        return sum_error::none;
+      }();
+      return why;
     }
     template <reference A, reference B>
     consteval bool sum_diagnosed()

@@ -1812,11 +1812,17 @@ namespace q
     template <unit_value From, unit_value To>
     consteval in_error in_error_of()
     {
-      if (dimension_of(From) != dimension_of(To))
-        return in_error::dimension;
-      if (magnitude_of(From).Pi != magnitude_of(To).Pi)
-        return in_error::pi;
-      return in_error::none;
+      // (Once for each pair: GCC does not keep the result of a call that interns, as a dimension does, and the
+      // constraint of every overload asks.)
+      static constexpr in_error why = []
+      {
+        if (dimension_of(From) != dimension_of(To))
+          return in_error::dimension;
+        if (magnitude_of(From).Pi != magnitude_of(To).Pi)
+          return in_error::pi;
+        return in_error::none;
+      }();
+      return why;
     }
   } // namespace detail
 } // namespace q
