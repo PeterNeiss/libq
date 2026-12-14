@@ -30,6 +30,9 @@ public import Libq.DDLog
 public import Libq.DDRead
 public import Libq.DDDecide
 public import Libq.Tiers
+public import Libq.ExpLike
+public import Libq.Exp2
+public import Libq.LogB
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -48,6 +51,14 @@ public import Libq.Tiers
 /-- info: 'Libq.log_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.log_determinism
+
+/-- info: 'Libq.exp2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.exp2_determinism
+
+/-- info: 'Libq.logB_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.logB_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

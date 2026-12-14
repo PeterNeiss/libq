@@ -3,19 +3,20 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `exp`, `log` | other functions |
+| Claim | `sin`, `cos`, `exp`, `exp2`, `log`, `log2`, `log10` | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
 | The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size | assumed |
 | The lean and the full kernel of the double-double tier stay within their bounds, in every build | **proved** | assumed |
-| The integer path's core stays within its error, at every precision | **proved** (`log`: up to 2¹⁴ bits) | assumed |
+| The integer path's core stays within its error, at every precision | **proved** (the logarithms: up to 2¹⁴ bits) | assumed |
 | The integer path decides every result that a fast tier decides, so it does not guess there | **proved** | assumed |
 | Two builds store the same result | **proved** | proved from the claims above, as hypotheses (`Call.Proved`) |
 
-The proofs of the four functions (`trig_determinism`, `exp_determinism`, `log_determinism`) cover:
+The proofs of these functions (`trig_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
+`logB_determinism`) cover:
 
-- **Arguments**: radians up to 2²⁰ for `sin` and `cos`, up to 700 for `exp`, from 2⁻⁶⁴ to 2⁶⁴ for `log`. That is as far
-  as the fast tiers go for the first three, and every input of 64 bits for `log`.
+- **Arguments**: radians up to 2²⁰ for `sin` and `cos`, up to 700 for `exp` and 1000 for `exp2`, from 2⁻⁶⁴ to 2⁶⁴ for the
+  logarithms. That is as far as the fast tiers go for the first four, and every input of 64 bits for the logarithms.
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
 
@@ -62,7 +63,9 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
 | `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does | `dd_of`, `dd_read`, `dd_decide` |
-| `Libq/Tiers.lean` | `one_input`: all tiers of a function together | `fp_attempt`, `dd_attempt`, `tiers` |
+| `Libq/Tiers.lean`, `ExpLike.lean` | `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share | `fp_attempt`, `dd_attempt`, `tiers` |
+| `Libq/Exp2.lean` | `exp2_determinism` | `exp_k::exp2`, `kernels::exp2`, `exp2_core` |
+| `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, and fuses any set of products into the sums
 after them (`-ffp-contract=fast`). The theorems hold for every `Build`.

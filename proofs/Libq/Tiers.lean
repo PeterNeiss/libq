@@ -140,4 +140,191 @@ theorem ddInputBound_ge (b : Build) (rd : DdReading) {bound x slope : ℝ} (hs :
     have a₅ := rnd_ge b s₀
     rw [hU] at a₅; linarith
 
+/-! ## The shared shape of a function
+
+A new function needs its kernels' errors, how its value moves with the input, and its core at one last precision. -/
+
+/-- What `fp_attempt` adds to the double kernel's bound, as `ddInputBound`. -/
+def Machine.fpInputBound {α : Type} [Field α] [LinearOrder α] (b : Machine α) (rd : Reading) (bound x slope : α) : α :=
+  match rd with
+  | .exact => bound
+  | .index _ _ _ => b.rnd (bound + b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope)
+
+/-- The double tier's result from the kernel's at the double `x'` that it reads. -/
+theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : ℝ → ℝ} {v B slope : ℝ} (hv : IsDouble v)
+    (hB : IsDouble B) (h₀ : 2 ^ (-500 : ℤ) ≤ B) (hU : U * |v| ≤ B) (hs : 0 ≤ slope) (hη : η * slope ≤ 0.001 * B)
+    (close : |v - f (rd.double b x)| ≤ 1.187 * B)
+    (move : |rd.double b x - x| ≤ 1 / 2 ^ 50 * |rd.double b x| →
+      |f (rd.double b x) - f x| ≤ 1.1 * (1 / 2 ^ 50 * |rd.double b x| * slope) + 0.005 * B) :
+    KernelResult v (b.fpInputBound rd B (rd.double b x) slope) (f x) := by
+  have B₀ : 0 < B := lt_of_lt_of_le (by positivity) h₀
+  cases rd with
+  | exact => exact ⟨hv, h₀, hU, by change |v - f x| ≤ 1.187 * B at close; change |v - f x| ≤ 1.2 * B; linarith⟩
+  | index p q j =>
+    obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
+    have near := inputDouble_err b p₀ q₀ q₁ j
+    have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
+    rw [← e'] at near
+    have m := move near
+    change |v - f (b.inputDouble p q j)| ≤ _ at close
+    change |f (b.inputDouble p q j) - f x| ≤ 1.1 * (1 / 2 ^ 50 * |b.inputDouble p q j| * slope) + _ at m
+    change KernelResult v (b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |b.inputDouble p q j|)) slope)) (f x)
+    set X := 1 / 2 ^ 50 * |b.inputDouble p q j|
+    have X₀ : 0 ≤ X := by positivity
+    have r₀ := b.rnd_nonneg X₀
+    have a₁ := rnd_ge b X₀
+    have a₂ := prod_ge b 12 r₀ hs
+    have a₃ : (X * (1 - U) - η) * slope ≤ b.rnd X * slope := by gcongr
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd X) slope := by
+      unfold Machine.prod; split_ifs
+      · positivity
+      · exact b.rnd_nonneg (by positivity)
+    have Xs : 0 ≤ X * slope := by positivity
+    have small : 1000 * η ≤ B := (Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))).trans h₀
+    have ge : B ≤ b.rnd (B + b.prod 12 (b.rnd X) slope) := by
+      calc B = b.rnd B := (b.rnd_eq hB).symm
+        _ ≤ _ := b.rnd_mono (by linarith)
+    have a₄ := rnd_ge b (by linarith : 0 ≤ B + b.prod 12 (b.rnd X) slope)
+    refine ⟨hv, h₀.trans ge, hU.trans ge, ?_⟩
+    have tri : |v - f x| ≤ |v - f (b.inputDouble p q j)| + |f (b.inputDouble p q j) - f x| := by
+      calc _ = |(v - f (b.inputDouble p q j)) + (f (b.inputDouble p q j) - f x)| := by congr 1; ring
+        _ ≤ _ := abs_add_le _ _
+    generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
+    rw [U_val] at *; linarith
+
+/-- The double-double tier's result from a kernel's at the double-double that it reads. -/
+theorem dd_result (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {f : ℝ → ℝ} {v : DD ℝ} {A B slope : ℝ} (hv : v.Ok)
+    (A₀ : 0 ≤ A) (close : |v.val - f (b.ddRead x rd).val| ≤ A) (hB : 0.98 * A ≤ B) (hs : 0 ≤ slope)
+    (hη : 500 * η * (1 + slope) ≤ B)
+    (move : |(b.ddRead (x : ℝ) rd).val - x| ≤ ((rd.rel : ℚ) : ℝ) * |(b.ddRead (x : ℝ) rd).hi| →
+      |f (b.ddRead x rd).val - f x| ≤ 1.05 * (((rd.rel : ℚ) : ℝ) * |(b.ddRead (x : ℝ) rd).hi| * slope) + 0.05 * A) :
+    DdResult v (b.ddInputBound rd B (b.ddRead (x : ℝ) rd).hi slope) (f x) := by
+  obtain ⟨-, r₂, -⟩ := ddRead_near b hrd
+  have m := move r₂
+  have g := ddInputBound_ge b rd (x := (b.ddRead (x : ℝ) rd).hi) hs hη
+  have ρ₀ := (abs_nonneg _).trans r₂
+  have ρs := mul_nonneg ρ₀ hs
+  refine ⟨hv, by linarith, ?_⟩
+  calc |v.val - f x| = |(v.val - f (b.ddRead x rd).val) + (f (b.ddRead x rd).val - f x)| := by congr 1; ring
+    _ ≤ _ := abs_add_le _ _
+    _ ≤ _ := by linarith
+
+/-- Which fast tiers take a call, how each reads the input, and what the code fixes for the output. -/
+structure TierUse (o : Out) (x : ℚ) (W : ℕ) where
+  dbl : Bool
+  rd : Reading
+  hdbl : dbl = true → o.Small ∧ rd.Fits x
+  dd : Bool
+  ddRd : DdReading
+  lo : ℝ
+  hi : ℝ
+  margin : ℝ
+  hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ o.factor ≤ 2 ^ ((W : ℤ) - 9)
+
+/-- Every answer of the tiers before the integer path comes from the compile-time table, or from a decided kernel result
+of a tier in use. -/
+def TierUse.Answers {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) (c : Call) (inRange : Bool) (value bound : Build → ℝ)
+    (ddv : Build → Bool → DD ℝ) (ddb : Build → Bool → ℝ) (fast : Build → Option Stored) : Prop :=
+  ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
+    ∨ (t.dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
+    ∨ (t.dd = true ∧ ∃ full, (b.ddTry o inRange t.lo t.hi t.margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s)
+
+/-- The core's result at precision `V` decides outright, or is an interval whose width is far below what the tiers leave. -/
+def TierUse.Resolves {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) (y : ℝ) (bound : Build → ℝ) (a : Approx) : Prop :=
+  (o.decide a).isSome ∨ (a.Holds y ∧ a.error ≠ 2 ^ 64 - 1
+    ∧ (t.dbl = true → ∀ b, 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 0.05 * bound b)
+    ∧ (t.dd = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ U / 2))
+
+/-- **Determinism** from the kernels and one precision of the integer path that resolves what they decide. -/
+theorem one_input_at {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {inRange : Bool}
+    (hr : inRange = true → o.Holds c.y) {value bound : Build → ℝ} {ddv : Build → Bool → DD ℝ} {ddb : Build → Bool → ℝ}
+    (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
+    (ddk : t.dd = true → ∀ b full, DdResult (ddv b full) (ddb b full) c.y)
+    (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    (last : c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ t.Resolves c.y bound s.approx)
+    {fast : Build → Option Stored} (hf : t.Answers c inRange value bound ddv ddb fast) (b₁ b₂ : Build) :
+    c.result o fast b₁ = c.result o fast b₂ := by
+  refine one_input hr (fun h => (t.hdbl h).1) kernel (fun h => (t.hdd h).1) ddk exact_eq cores
+    (fun hb hz b j hj => ?_) (fun hb hz => ?_) hf b₁ b₂
+  · obtain ⟨s, hs, h₀, h⟩ := last hz
+    refine ⟨s, hs, h₀, ?_⟩
+    rcases h with h | ⟨h₁, h₂, h₃, -⟩
+    · exact h
+    · obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
+      exact decide_of_fp b (t.hdbl hb).1 k₁ k₂ k₃ k₄ hj h₁ h₂ (h₃ hb b)
+  · obtain ⟨s, hs, h₀, h⟩ := last hz
+    refine ⟨s, hs, h₀, ?_⟩
+    rcases h with h | ⟨h₁, h₂, -, h₃⟩
+    · exact .inl h
+    · exact .inr ⟨h₁, h₂, h₃ hb⟩
+
+/-- For functions with a relative error that also reach 0: an interval of at most 2^-59.6 of a notch resolves them, if it
+keeps the value's sign where the double tier is in use. -/
+theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
+    (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) y) {a : Approx} (hh : a.Holds y)
+    (ne : a.error ≠ 2 ^ 64 - 1) (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 40 / 2 ^ 65)
+    (gap : t.dbl = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|) : t.Resolves y bound a := by
+  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have half : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ U / 2 := g₂.trans (by rw [U_val]; norm_num)
+  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
+  set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
+  cases hb : t.dbl with
+  | false => exact .inr ⟨hh, ne, by simp [hb], fun _ => half⟩
+  | true =>
+  rcases le_total (1 / 4) (|y| * o.factor) with big | small
+  · -- away from 0 the kernel's bound is far wider than the error
+    refine .inr ⟨hh, ne, fun _ b => ?_, fun _ => half⟩
+    obtain ⟨-, k₂, k₃, k₄⟩ := kernel hb b
+    have : |y| ≤ |value b| + |value b - y| := by
+      calc |y| = |value b - (value b - y)| := by congr 1; ring
+        _ ≤ _ := abs_sub _ _
+    have : U * |y| ≤ 1.01 * bound b := by
+      have : U * |y| ≤ U * (|value b| + 1.2 * bound b) := by have := U_pos; gcongr; linarith
+      have : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
+      rw [U_val] at *; linarith
+    refine le_of_mul_le_mul_right ?_ f₀
+    have : U * (1 / 4) ≤ 1.01 * bound b * o.factor := by
+      calc U * (1 / 4) ≤ U * (|y| * o.factor) := by have := U_pos; gcongr
+        _ = U * |y| * o.factor := by ring
+        _ ≤ _ := by gcongr
+    change g * o.factor ≤ _
+    rw [U_val] at this
+    norm_num at g₂ this; linarith
+  · -- near 0 both ends of the interval keep the value's sign, and stay within a notch of 0
+    left
+    have gap := gap hb
+    obtain ⟨l₁, l₂⟩ := hh.le
+    have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
+      rw [o.exactIndex_eq, o.index_eq, o.index_eq]
+      set y' := (n : ℝ) * 2 ^ (-a.scale)
+      have d : |y' * o.factor - y * o.factor| ≤ 40 / 2 ^ 65 := by
+        rw [← sub_mul, abs_mul, abs_of_pos f₀]
+        exact (mul_le_mul_of_nonneg_right h f₀.le).trans g₂
+      have s : |y * o.factor| ≤ 1 / 4 := by rw [abs_mul, abs_of_pos f₀]; exact small
+      have c : (40 : ℝ) / 2 ^ 65 ≤ 0.001 := by norm_num
+      have b₁ := abs_le.1 s; have b₂ := abs_le.1 (d.trans c)
+      by_cases hm : o.mode.isNearest = true
+      · rw [round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2, b₂.1, b₂.2]),
+          round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
+      · have hm' : o.mode.isNearest = false := by simpa using hm
+        have h' := abs_le.1 h
+        have g₀ : 0 ≤ g := (abs_nonneg _).trans h
+        rcases le_total 0 y with hp | hp
+        · rw [abs_of_nonneg hp] at gap
+          have p₁ : 0 < y' := by linarith [h'.1]
+          have p₂ : 0 < y := by linarith
+          rw [round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2, b₂.2]),
+            round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2])]
+        · rw [abs_of_nonpos hp] at gap
+          have p₁ : y' * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith [h'.2]) f₀
+          have p₂ : y * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith) f₀
+          rw [round_inside hm' (j := -1) (by push_cast; linarith [b₁.1, b₂.1]) (by push_cast; linarith),
+            round_inside hm' (j := -1) (by push_cast; linarith [b₁.1]) (by push_cast; linarith)]
+    have lo := both (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+    have hi := both (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+    unfold Out.decide
+    rw [lo, hi]
+    split_ifs <;> simp_all
+
 end Libq

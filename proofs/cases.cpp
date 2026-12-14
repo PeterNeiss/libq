@@ -318,7 +318,28 @@ void exps(int n)
   }
 }
 
+// e: the double tier's exp2, as E. l: its log2 (0) and log10 (1).
+template <int T>
+void exps_logs_base(int n)
+{
+  using K = fpk::exp_k<T>;
+  using L = fpk::log_k<T>;
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(1000.0, -below(30))}, y{std::ldexp(1 + unit(), 64 - below(128))};
+    const bool   ten{rng() % 2 != 0};
+    double       bound, bound_l;
+    const double v{K::exp2(x, bound)}, l{ten ? L::log10(y, bound_l) : L::log2(y, bound_l)};
+    std::cout << 'e';
+    put(std::int64_t{K::N}), put(K::Rel2), put(x), put(v), put(bound);
+    std::cout << "\nl";
+    put(std::int64_t{ten}), put(std::int64_t{L::N}), put(ten ? L::Rel10 : L::Rel2), put(y), put(l), put(bound_l);
+    std::cout << '\n';
+  }
+}
+
 // G: exp_core at precision W of x = num/den, |x| < 2^Mag.
+// g: exp2_core.
 template <int Mag, int KMax, int... W>
 void exp_cores(int n)
 {
@@ -328,14 +349,19 @@ void exp_cores(int n)
     const auto num{static_cast<std::int64_t>((2 * unit() - 1) * std::ldexp(1.0, Mag - below(12)) * static_cast<double>(den) / 1024)};
     const auto one = [&]<int P>()
     {
-      const auto a{engine::exp_core<1, Mag, KMax>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>()};
-      std::cout << 'G';
-      for (const std::int64_t i : {std::int64_t{KMax}, num, den, std::int64_t{P}})
-        put(i);
-      put(a.Value);
-      put(std::int64_t{a.Scale});
-      put(static_cast<std::int64_t>(a.Error));
-      std::cout << '\n';
+      const auto line = [&](char tag, std::int64_t num, const auto& a)
+      {
+        std::cout << tag;
+        for (const std::int64_t i : {std::int64_t{KMax}, num, den, std::int64_t{P}})
+          put(i);
+        put(a.Value);
+        put(std::int64_t{a.Scale});
+        put(static_cast<std::int64_t>(a.Error));
+        std::cout << '\n';
+      };
+      line('G', num, engine::exp_core<1, Mag, KMax>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>());
+      const std::int64_t whole{rng() % 4 ? num : num / den * den}; // an integer now and then
+      line('g', whole, engine::exp2_core<1, Mag, KMax>{{wide_sint<1>{whole}, wide_sint<1>{den}}}.template run<P>());
     };
     (one.template operator()<W>(), ...);
   }
@@ -395,16 +421,46 @@ void log_cores(int n)
     const auto num{rng() % 3 == 0 ? den + below(5) : static_cast<std::int64_t>(rng() >> (2 + below(60))) + 1};
     const auto one = [&]<int P>()
     {
-      const auto a{engine::log_core<1, Bits>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>()};
-      std::cout << 'U';
-      for (const std::int64_t i : {std::int64_t{Bits}, num, den, std::int64_t{P}})
-        put(i);
-      put(a.Value);
-      put(std::int64_t{a.Scale});
-      put(static_cast<std::int64_t>(a.Error));
+      const auto line = [&](const char* tag, const auto& a)
+      {
+        std::cout << tag;
+        for (const std::int64_t i : {std::int64_t{Bits}, num, den, std::int64_t{P}})
+          put(i);
+        put(a.Value);
+        put(std::int64_t{a.Scale});
+        put(static_cast<std::int64_t>(a.Error));
+      };
+      const wide_rational<1> x{wide_sint<1>{num}, wide_sint<1>{den}};
+      line("U", engine::log_core<1, Bits>{x}.template run<P>());
+      line("\nu 0", engine::logb_core<1, 2, Bits>{x}.template run<P>());
+      line("\nu 1", engine::logb_core<1, 10, Bits>{x}.template run<P>());
       std::cout << '\n';
     };
     (one.template operator()<W>(), ...);
+  }
+}
+
+// w: exact_log: whether num/den is a power of 2 or of 10, and which.
+void exact_logs(int n)
+{
+  while (n-- > 0)
+  {
+    const bool   ten{rng() % 2 != 0};
+    std::int64_t num{1}, den{1};
+    for (int k = below(ten ? 17 : 55); k-- > 0;)
+      (n % 2 ? num : den) *= ten ? 10 : 2;
+    const int common{1 + below(50)}; // not reduced
+    num *= common, den *= common;
+    if (rng() % 3 == 0)
+      num += below(3);
+    const auto k{engine::exact_log(wide_rational<1>{wide_sint<1>{num}, wide_sint<1>{den}}, ten ? 10 : 2)};
+    std::cout << 'w';
+    put(std::int64_t{ten}), put(num), put(den);
+    if (k)
+      put(std::int64_t{*k});
+    else
+      std::cout << " -";
+    std::cout << '\n';
   }
 }
 
@@ -614,7 +670,7 @@ void dd_inputs(int n)
   }
 }
 
-// Z: dd_attempt of sin, cos, exp and log (0 to 3) onto Out, with the constants of dd_decide, both kernels' constants and
+// Z: dd_attempt of sin, cos, exp, log, exp2, log2 and log10 (0 to 6) onto Out, with the constants of dd_decide, both kernels' constants and
 // bounds, and the start precision.
 template <int Fn, class K, class Out, class In>
 void dd_attempts(int n)
@@ -625,16 +681,19 @@ void dd_attempts(int n)
   constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
   constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
   constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
-  constexpr double consts[4][4]{
+  constexpr double consts[7][4]{
     {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
     {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
     {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
     {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>}};
   while (n-- > 0)
   {
     const In      in{random_num<In>()};
     const ddk::dd x{engine::dd_read(in)};
-    if (Fn == 3 && !(x.Hi > 0))
+    if ((Fn == 3 || Fn > 4) && !(x.Hi > 0))
       continue;
     const auto bound_of = [&]<class Set>()
     {
@@ -656,7 +715,7 @@ void dd_attempts(int n)
     put(bound_of.template operator()<ddk::lean>());
     put(bound_of.template operator()<ddk::full>());
     put(std::int64_t{engine::start_bits<Out>});
-    if constexpr (Fn == 2)
+    if constexpr (Fn == 2 || Fn == 4)
       put(std::int64_t{engine::exp_out_kmax<Out, In>});
     else
       put(std::int64_t{0});
@@ -687,7 +746,8 @@ int main(int argc, char** argv)
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.
-  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...), (logs<11 + T>(20), ...); }(
+  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...), (logs<11 + T>(20), ...), (exps_logs_base<11 + T>(20), ...); }(
+   
     std::make_integer_sequence<int, fpk::full_bits - 10>{});
   inputs<id<"[-1000..1000] 1/1000">>(200), inputs<id<"[-30..30] 3/7">>(200), inputs<id<"[0..1] 1/1000000007">>(200);
   cores<1, 16, 17, 40, 64, 144, 208>(30), cores<21, 16, 33, 64, 100, 256>(30);
@@ -715,6 +775,14 @@ int main(int argc, char** argv)
   dd_attempts<3, fp_log, id<"[-50..50] 1/1099511627776 round_half_even">>(20);
   dd_attempts<3, fp_log, id<"[-50..50] 1/10000000000000000 round_toward_zero">>(20);
   dd_attempts<3, fp_log, id<"[-1..2] 1/1208925819614629174706176 round_ceil|clamp">>(20);
+  using engine::fp_exp2, engine::fp_log2, engine::fp_log10;
+  dd_attempts<4, fp_exp2, id<"[0..1000000] 1/1099511627776 round_floor|clamp">>(20);
+  dd_attempts<4, fp_exp2, id<"[0..1000000] 1/1000000000000000000 round_half_away|clamp">>(20);
+  dd_attempts<5, fp_log2, id<"[-64..64] 1/1099511627776 round_ceil">>(20);
+  dd_attempts<5, fp_log2, id<"[-64..64] 1/1000000000000000000000000 round_half_even">>(20);
+  dd_attempts<6, fp_log10, id<"[-20..20] 1/10000000000000000 round_half_away">>(20);
+  dd_attempts<6, fp_log10, id<"[-20..20] 1/1208925819614629174706176 round_toward_zero">>(20);
+  exact_logs(300);
   dd_attempts<3, fp_log, id<"[-60..60] 3/1000000000000000000000000 round_half_away">>(20);
   exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);

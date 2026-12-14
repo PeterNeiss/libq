@@ -203,8 +203,8 @@ github.com/PeterNeiss/libq.
 ### Added
 
 - `proofs/`: Lean 4 proofs that the math engine's decision steps round
-  correctly in every build, and that `sin`, `cos`, `exp` and `log` store the
-  same result in every build: the bounds of the `double` and the
+  correctly in every build, and that `sin`, `cos`, `exp`, `exp2`, `log`,
+  `log2` and `log10` store the same result in every build: the bounds of the `double` and the
   double-double kernels, the integer path's error at every precision, and that
   it decides whatever a fast tier does. What is still assumed for the other
   functions is listed in

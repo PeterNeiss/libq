@@ -146,13 +146,22 @@ def check (f : Array String) : Bool := Id.run do
     let value (full : Bool) : DD ℚ :=
       if fn = 0 ∨ fn = 1 then (if full then machine.fullTrig (fn = 1) X else machine.leanTrig (fn = 1) X)
       else if fn = 2 then machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables X
-      else if full then machine.fullLog X else machine.leanLog X
+      else if fn = 4 then
+        let y := machine.ddMul X machine.ddLn2
+        machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables y
+      else if fn = 3 then (if full then machine.fullLog X else machine.leanLog X)
+      else machine.ddLogB (fn = 6) full X
     let bound (full : Bool) : ℚ :=
       let a := if full then d 15 else d 13; let c := if full then d 16 else d 14
       let v := (value full).hi
       let (base, slope) := if fn = 0 ∨ fn = 1 then (machine.ddTrigBound a c X.hi, 1)
         else if fn = 2 then (machine.ddExpBound a c X.hi v, |v|)
-        else (machine.ddLogBound a c v, machine.rnd (1 / |X.hi|))
+        else if fn = 4 then (machine.ddExp2Bound a c (toDouble (6932 / 10000)) (12 / 2 ^ 106 * (1 + 1 / 2 ^ 40)) X.hi v, |v|)
+        else if fn = 3 then (machine.ddLogBound a c v, machine.rnd (1 / |X.hi|))
+        else
+          let (L, E) : ℚ × ℚ := if fn = 6 then (23026 / 10000, 4343 / 10000) else (6932 / 10000, 14427 / 10000)
+          (machine.ddLogBBound a c (toDouble L) (toDouble E) (12 / 2 ^ 106 * (1 + 1 / 2 ^ 40)) v,
+            machine.rnd ((if fn = 6 then 1 else 3 / 2) / |X.hi|))
       machine.ddInputBound rd base X.hi slope
     let one (full : Bool) : Option ℤ :=
       match (machine.ddTry o inRange (d 10) (d 11) (d 12) (value full) (bound full)).bind (o.finish inRange) with
@@ -163,8 +172,29 @@ def check (f : Array String) : Bool := Id.run do
     return bound false = d 22 ∧ bound true = d 23 ∧ j = opt 26
       ∧ ddConsts o (d 10) (d 11) (d 12) W -- and what the theorems ask for besides:
       ∧ (inRange → o.first * o.p ≤ -(o.q : ℤ) ∧ (o.q : ℤ) ≤ o.last * o.p)
-      ∧ (fn = 2 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20
+      ∧ (4 < fn → -- DdLogBSize.hL and hE, with ln B from the integer path
+        let ten : Bool := fn = 6
+        let l : ℚ := lnBQ ten 100 / 2 ^ 100
+        let (L, E) : ℚ × ℚ := if ten then (23026 / 10000, 4343 / 10000) else (6932 / 10000, 14427 / 10000)
+        1000005 / 1000000 * (l + 1 / 2 ^ 100) ≤ toDouble L ∧ 1000001 / 1000000 ≤ toDouble E * (l - 1 / 2 ^ 100))
+      ∧ (fn = 3 ∨ 4 < fn → d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
+      ∧ (fn = 2 ∨ fn = 4 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20
         ∧ d 13 ≤ 1 / 10 ^ 6 ∧ d 15 ≤ 1 / 10 ^ 6 ∧ d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
+  | "e" =>
+    let N := (z 1).toNat
+    let v := machine.exp2Value N (d 3)
+    return 4 ≤ N ∧ N ≤ 13 ∧ expRel2 N ≤ 1001 / 1000 * d 2 ∧ v = d 4 ∧ machine.expBound (d 2) v = d 5
+  | "l" =>
+    let ten := z 1 = 1; let N := (z 2).toNat
+    let v := machine.logBValue ten N (d 4)
+    return 2 ≤ N ∧ N ≤ 9 ∧ logBRel ten N ≤ 1001 / 1000 * d 3 ∧ v = d 5 ∧ machine.expBound (d 3) |v| = d 6
+  | "g" =>
+    let a := exp2Core (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+  | "u" =>
+    let a := logBCore (z 1 = 1) (z 2).toNat (mkRat (z 3) (z 4).toNat) (z 5).toNat
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "w" => return logBExact (z 1 = 1) (mkRat (z 2) (z 3).toNat) = opt 4
   | "I" =>
     let some o := parseOut f | return false
     let Q := (z 8).toNat; let shift := (z 9).toNat
