@@ -211,17 +211,21 @@ namespace q::math::detail::dd
     return t;
   }
 
-  // atan(j/32), j = 0 … 32, from the integer atan:
+  // atan(j/32) at scale S, from the integer atan:
   // one constant expression per entry, so each has the compiler's whole evaluation budget.
   template <int S, int J>
-  inline constexpr dd atan_entry = of_fixed(engine::atan_fixed<S>(fixed{J} << (S - 5), 0).Value, S);
+  inline constexpr fixed atan_entry = static_cast<fixed>(engine::atan_fixed<S>(fixed{J} << (S - 5), 0).Value);
 
+  // The angle of a point (x, y), y ≥ 0, from u = atan of the smaller coordinate over the larger, by octant:
+  // u, π/2 − u (y > x ≥ 0), π − u (x < 0), π/2 + u (y > −x > 0); here at u = atan(j/32), j = 0 … 32.
   template <int S>
-  constexpr std::array<dd, 33> atan_table() noexcept
+  constexpr std::array<dd, 4 * 33> angle_table() noexcept
   {
-    return []<int... J>(std::integer_sequence<int, J...>)
+    const fixed half{static_cast<fixed>(engine::pi_q<S - 1>)}, pi{static_cast<fixed>(engine::pi_q<S>)};
+    return [&]<int... J>(std::integer_sequence<int, J...>)
     {
-      return std::array<dd, 33>{atan_entry<S, J>...};
+      return std::array<dd, 4 * 33>{of_fixed(atan_entry<S, J>, S)..., of_fixed(half - atan_entry<S, J>, S)...,
+                                    of_fixed(pi - atan_entry<S, J>, S)..., of_fixed(half + atan_entry<S, J>, S)...};
     }(std::make_integer_sequence<int, 33>{});
   }
 
@@ -252,6 +256,45 @@ namespace q::math::detail::dd
     return r;
   }
 
+  // ∛'s table points c_i = cbrt_num(i)/2^11, the 11-bit fraction nearest 1/m_i, m_i = 1 + (2i + 1)/256 the middle of
+  // the i-th of 128 steps of [1, 2); ∛(1/c_i), and ∛(2^r), from the integer cube root.
+  constexpr int cbrt_num(int i) noexcept { return ((1 << 20) / (257 + 2 * i) + 1) / 2; }
+  template <int S>
+  constexpr dd cbrt_of(int num, int den) noexcept // ∛(num/den) for num/den in [1, 8)
+  {
+    using wide = wide_sint<limbs_for_bits(3 * S + 16)>;
+    return of_fixed(engine::icbrt((wide{num} << (3 * S)) / wide{den}), S);
+  }
+  constexpr std::array<double, 128> cbrt_points() noexcept
+  {
+    std::array<double, 128> t{};
+    for (int i = 0; i < 128; ++i)
+      t[static_cast<std::size_t>(i)] = cbrt_num(i) * 0x1p-11;
+    return t;
+  }
+  template <int S>
+  constexpr std::array<dd, 128> cbrt_table() noexcept
+  {
+    std::array<dd, 128> t{};
+    for (int i = 0; i < 128; ++i)
+      t[static_cast<std::size_t>(i)] = cbrt_of<S>(1 << 11, cbrt_num(i));
+    return t;
+  }
+
+  // For m = k/128, k = 0 … 91 (m to √½ and its rounding): the j whose sin(jπ/128) is nearest m.
+  constexpr std::array<std::uint8_t, 92> asin_steps(const std::array<dd, 256>& sine) noexcept
+  {
+    std::array<std::uint8_t, 92> t{};
+    std::size_t                  j{0};
+    for (std::size_t k = 0; k < t.size(); ++k)
+    {
+      while (static_cast<double>(k) / 128 - sine[j].Hi > sine[j + 1].Hi - static_cast<double>(k) / 128)
+        ++j;
+      t[k] = static_cast<std::uint8_t>(j);
+    }
+    return t;
+  }
+
   // Every constant and table, as members of a class template:
   // computed on first use only, so a translation unit that never reaches the dd tier pays nothing for them
   // (the scale S is a parameter so that GCC cannot fold the initializers early). D is always dd.
@@ -270,8 +313,13 @@ namespace q::math::detail::dd
     static constexpr std::array<D, 64>     Exp2By64   = exp2_table<S>(6);
     static constexpr std::array<D, 64>     Exp2By4096 = exp2_table<S>(12);
     static constexpr std::array<D, 256>    Sin        = sin_table<S>();
-    static constexpr std::array<D, 33>     Atan       = atan_table<S>();
+    static constexpr std::array<std::uint8_t, 92> AsinStep = asin_steps(Sin);
+    static constexpr D                     PiStep     = scale(Pi, -7); // π/128
+    static constexpr std::array<D, 4 * 33> Angle      = angle_table<S>();
     static constexpr std::array<D, 97>     Log        = log_table<S>();
+    static constexpr std::array<double, 128> CbrtPoint = cbrt_points();
+    static constexpr std::array<D, 128>      Cbrt      = cbrt_table<S>();
+    static constexpr std::array<D, 3>        Cbrt2     = {D{1, 0}, cbrt_of<S>(2, 1), cbrt_of<S>(4, 1)};
     static constexpr D F2 = inv_fact<S>(2), F3 = inv_fact<S>(3), F4 = inv_fact<S>(4), F5 = inv_fact<S>(5);
     static constexpr D I3 = inv_int<S>(3), I5 = inv_int<S>(5), I7 = inv_int<S>(7);
   };
@@ -307,8 +355,8 @@ namespace q::math::detail::dd
   //   its sum with the high product's error 3U², the dropped product of the low parts U²;
   // - a quotient (div) within 32U²: the residual a − q1·b, at most 4U of a, rounds three times (9U²),
   //   and the second digit, with a reciprocal within 2U, rounds once (12U²);
-  // - sqrt within 7U² plus half its argument's: the Newton step's truncation (9/8·U²), the residual's dropped
-  //   low part and the quotient (3U²).
+  // - sqrt within 7U² plus half its argument's: the Newton step's truncation (9/8·U²), the residual's sum with the
+  //   argument's low part and the quotient (3U²).
   // x ± 1 is exact for 0.5 ≤ |x.Hi| ≤ 2 (Sterbenz: the low part then adds to an exact zero),
   // and within 2U²·(1 + |x|) of itself otherwise.
   inline constexpr double sum_err = 4 * unit_roundoff2, mul_err = 8 * unit_roundoff2, div_err = 32 * unit_roundoff2,
@@ -393,6 +441,12 @@ namespace q::math::detail::dd
   inline constexpr double log_s = 0.002612; // ≥ (1/256)/1.4961
   inline constexpr double log_c = 0.4055;   // ≥ ln 1.5
 
+  // A log kernel's bound Abs + PerM·|m| from its value v instead: |m|·ln 2 ≤ |ln x| + ln 1.5.
+  template <class L>
+  inline constexpr double log_per = up(L::PerM / 0.6931);
+  template <class L>
+  inline constexpr double log_abs = up(L::Abs + log_per<L> * log_c);
+
   template <dd_type D>
   struct log_reduced
   {
@@ -401,20 +455,45 @@ namespace q::math::detail::dd
     D    L; // ln c
   };
 
+  // m and j = 128c from a double near x: f ≥ 1.5 carries into the exponent, without a branch.
+  struct log_step
+  {
+    long   M;
+    double J;
+  };
+  [[gnu::always_inline]] inline log_step log_steps(double x) noexcept
+  {
+    const std::uint64_t bits{std::bit_cast<std::uint64_t>(x)};
+    const long          m   {static_cast<long>((bits + (std::uint64_t{1} << 51)) >> 52) - 1023};
+    const double        f   {std::bit_cast<double>(bits - (static_cast<std::uint64_t>(m) << 52))};
+    return {m, __builtin_nearbyint(f * 128)};
+  }
+
   template <dd_type D>
   [[gnu::always_inline]] inline log_reduced<D> log_reduce(D x) noexcept
   {
-    long m{static_cast<long>(std::bit_cast<std::uint64_t>(x.Hi) >> 52) - 1023};
-    D    f{scale(x, -m)}; // [1, 2)
-    if (f.Hi >= 1.5)
-    {
-      f = {f.Hi * 0.5, f.Lo * 0.5};
-      ++m;
-    }
-    const double j{__builtin_nearbyint(f.Hi * 128)};
+    const auto [m, j] = log_steps(x.Hi);
+    const D      f{scale(x, -m)};
     const double c{j * 0x1p-7};
     return {m,
             div(fast_two_sum(f.Hi - c, f.Lo), add(f, c)), // f.Hi − c is exact, 0 or past |f.Lo|
+            consts<D>::Log[static_cast<std::size_t>(j) - 96]};
+  }
+
+  // The same for x = n/d, n ≥ d > 0: s = (n/d − C)/(n/d + C) = (n − C·d)/(n + C·d), C = c·2^m: one quotient.
+  // With n + C·d = 2: n − C·d within 9U² (the high parts subtract exactly; four roundings of the low ones),
+  // n + C·d within 11U² of itself, the quotient 32U²; so s is within 6U², absolutely, and ln x by twice that
+  // more than where s is exact: log_ratio_err past log_bound.
+  inline constexpr double log_ratio_err = 12 * unit_roundoff2;
+  template <dd_type D>
+  [[gnu::always_inline]] inline log_reduced<D> log_reduce(D n, D d) noexcept
+  {
+    const auto [m, j] = log_steps(n.Hi / d.Hi);
+    const double c{scale(D{j * 0x1p-7, 0}, m).Hi};
+    const D      p{two_prod(c, d.Hi)};
+    const D      u{two_sum(n.Hi, -p.Hi)}, v{two_sum(n.Hi, p.Hi)};
+    const double w{p.Lo + c * d.Lo};
+    return {m, div(two_sum(u.Hi, u.Lo + (n.Lo - w)), fast_two_sum(v.Hi, v.Lo + (n.Lo + w))),
             consts<D>::Log[static_cast<std::size_t>(j) - 96]};
   }
 
@@ -449,67 +528,49 @@ namespace q::math::detail::dd
             C::Sin[static_cast<std::size_t>((j + 64) & 255)]};
   }
 
-  // atan a for 0 ≤ a ≤ 1 (a.Hi ≤ 1): c = j/32 nearest a, atan a = atan c + atan t with t = (a − c)/(1 + a·c),
-  // |t| ≤ atan_t. a − c is exact (Sterbenz, c ≥ 1/32, or c = 0); 1 + a·c within 8U² (a product of at most half
-  // the sum, and the sum's 4U²); so t is within 40U².
+  // atan(n/d) for 0 ≤ n ≤ d (n.Hi ≤ d.Hi), q0 = n/d in double: c = j/32 nearest q0,
+  // atan(n/d) = atan c + atan t with t = (n/d − c)/(1 + c·n/d) = (n − c·d)/(d + c·n), |t| ≤ atan_t: one dd quotient.
+  // With d = 1: n − c·d within 9U² (the high parts subtract exactly; four roundings of the low ones, within 3U each),
+  // d + c·n within 11U² of itself, the quotient 32U²; so t is within 12U², absolutely.
   inline constexpr double atan_t     = 0.015626; // ≥ 1/64
-  inline constexpr double atan_t_err = div_err + 8 * unit_roundoff2;
-  inline constexpr double atan_c     = 0.7854; // ≥ π/4
+  inline constexpr double atan_t_err = 12 * unit_roundoff2;
+  inline constexpr double angle_max  = 3.1416; // ≥ π
 
   template <dd_type D>
   struct atan_reduced
   {
-    D T; // (a − c)/(1 + a·c)
-    D C; // atan c
+    D      T;    // t
+    D      Base; // the angle at t = 0: consts::Angle
+    double Side; // 1 or −1: whether the angle grows with t
   };
 
   template <dd_type D>
-  [[gnu::always_inline]] inline atan_reduced<D> atan_reduce(D a) noexcept
+  [[gnu::always_inline]] inline atan_reduced<D> atan_reduce(D n, D d, double q0, std::size_t octant) noexcept
   {
-    const double j{__builtin_nearbyint(a.Hi * 32)};
+    const double j{__builtin_nearbyint(q0 * 32)};
     const double c{j * (1.0 / 32)};
-    return {div(add(a, -c), add_dominant(D{1, 0}, mul(a, c))), consts<D>::Atan[static_cast<std::size_t>(j)]};
+    const D      p{two_prod(c, d.Hi)}, r{two_prod(c, n.Hi)};
+    const D      u{two_sum(n.Hi, -p.Hi)}, s{fast_two_sum(d.Hi, r.Hi)};
+    const D      num{two_sum(u.Hi, u.Lo + (n.Lo - (p.Lo + c * d.Lo)))};
+    const D      den{fast_two_sum(s.Hi, s.Lo + (d.Lo + r.Lo + c * n.Lo))};
+    return {div(num, den), consts<D>::Angle[octant * 33 + static_cast<std::size_t>(j)],
+            octant == 1 || octant == 2 ? -1.0 : 1.0};
   }
 
-  // atan2(y, x) by `unit` (atan on [0, 1], the full or the lean kernel):
-  // the ratio of the smaller to the larger magnitude, then the octant.
-  template <dd_type D, class Unit>
-  inline D atan2_with(D y, D x, Unit unit_value) noexcept
+  template <dd_type D>
+  [[gnu::always_inline]] inline D times_sign(D a, double sign) noexcept
   {
-    using C = consts<D>;
-    const auto   odd_unit = [&](D q) { return q.Hi < 0 ? neg(unit_value(neg(q))) : unit_value(q); }; // atan is odd
-    const double ay{__builtin_fabs(y.Hi)}, ax_{__builtin_fabs(x.Hi)};
-    if (ay == 0 && ax_ == 0)
-      return D{0, 0};
-    if (ay <= ax_)
-    {
-      const D r{odd_unit(div(y, x))};
-      if (x.Hi > 0)
-        return r;
-      return y.Hi < 0 ? sub(r, C::Pi) : add(r, C::Pi);
-    }
-    const D r{odd_unit(div(x, y))}; // |x/y| < 1
-    return y.Hi > 0 ? sub(C::HalfPi, r) : sub(neg(C::HalfPi), r);
+    return {a.Hi * sign, a.Lo * sign};
   }
 
-  template <dd_type D, class Unit>
-  inline D atan_with(D x, Unit unit_value) noexcept
-  {
-    const bool negative{x.Hi < 0};
-    const D    a       {negative ? neg(x) : x};
-    const D    r       {a.Hi <= 1 ? unit_value(a) : sub(consts<D>::HalfPi, unit_value(div(D{1, 0}, a)))};
-    return negative ? neg(r) : r;
-  }
-
-  // √x: one Newton step from the correctly rounded double root.
+  // √x: one Newton step from the correctly rounded double root y, whose residual x.Hi − y² is a double exactly (fma).
   template <dd_type D>
   inline D sqrt(D x) noexcept
   {
     if (!(x.Hi > 0))
       return D{0, 0};
     const double y{fpk::fp_sqrt(x.Hi)};
-    const D      e{sub(x, two_prod(y, y))};
-    return fast_two_sum(y, e.Hi / (2 * y));
+    return fast_two_sum(y, (std::fma(-y, y, x.Hi) + x.Lo) / (2 * y));
   }
 
   // √(1 − x²) as √((1 − x)(1 + x)): asin x = atan2(x, that), acos x = atan2(that, x).
@@ -520,98 +581,127 @@ namespace q::math::detail::dd
   }
 
   // The functions built on a set's sin and cos, exp, log and atan, once for both sets (Set: full or lean, below).
-  // Each sets a bound of its result's absolute error, given x exactly.
+  // Each comes as its value, fn(x), and with a bound of its absolute error, given x exactly: fn(x, bound).
+  // The bound follows from x and the value alone, so a call of the kernel returns two doubles in registers
+  // (a bound set by the kernel itself would go through memory, and bring the stack protector).
+  #define LIBQ_DD_BOUNDED(fn, ...)                                                    \
+    template <dd_type D>                                                              \
+    [[gnu::always_inline]] static D fn(D x, double& bound) noexcept                   \
+    {                                                                                 \
+      const D v{fn(x)};                                                               \
+      bound = __VA_ARGS__;                                                            \
+      return v;                                                                       \
+    }
   template <class Set>
   struct kernels
   {
     template <dd_type D>
-    static D sin(D x, double& bound) noexcept
+    static D sin(D x) noexcept
     {
-      bound = Set::trig_bound(x.Hi);
       return Set::sincos(x).Sin;
     }
     template <dd_type D>
-    static D cos(D x, double& bound) noexcept
+    static D cos(D x) noexcept
     {
-      bound = Set::trig_bound(x.Hi);
       return Set::sincos(x).Cos;
     }
+    LIBQ_DD_BOUNDED(sin, Set::trig_bound(x.Hi))
+    LIBQ_DD_BOUNDED(cos, Set::trig_bound(x.Hi))
 
-    // tan = sin/cos, each within e: |s/c − S/C| ≤ e·(1 + |t|)/(|c| − e), plus the quotient's error.
-    // No bound (infinity) where |c| ≤ e.
+    // tan = sin/cos, each within e: |s/c − S/C| ≤ e·(1 + |t|)/|C|, and 1/|C| ≤ (1 + |t|)·(1 + 2^-31)
+    // while e·(1 + |t|) ≤ 2^-32 (c² + s² is within 4e of 1); plus the quotient's error. Past that no bound (infinity).
     template <dd_type D>
-    static D tan(D x, double& bound) noexcept
+    static D tan(D x) noexcept
     {
       const sincos_t sc{Set::sincos(x)};
-      const double   e {Set::trig_bound(x.Hi)};
-      const D        t {div(sc.Sin, sc.Cos)};
-      const double   at{__builtin_fabs(t.Hi)}, c{__builtin_fabs(sc.Cos.Hi) - 2 * e};
-      bound = c > 0 ? e * (1 + at) / c * (1 + 0x1p-40) + div_err * at : __builtin_inf();
-      return t;
+      return div(sc.Sin, sc.Cos);
     }
+    static double tan_bound(double x, double t) noexcept
+    {
+      const double at{__builtin_fabs(t)}, g{Set::trig_bound(x) * (1 + at)};
+      return g <= 0x1p-32 ? g * (1 + at) * (1 + 0x1p-30) + div_err * at : __builtin_inf();
+    }
+    LIBQ_DD_BOUNDED(tan, tan_bound(x.Hi, v.Hi))
 
     template <dd_type D>
-    static D exp(D x, double& bound) noexcept
+    static D exp(D x) noexcept
     {
-      const D v{Set::exp_value(x)};
-      bound = Set::exp_rel(x.Hi) * v.Hi + fpk::tiny;
-      return v;
+      return Set::exp_value(x);
     }
+    LIBQ_DD_BOUNDED(exp, Set::exp_rel(x.Hi) * v.Hi + fpk::tiny)
+
     // 2^x = e^y, y = x·ln 2 within table_err + mul_err of itself, which moves e^y by |y| times that, relatively.
     template <dd_type D>
-    static D exp2(D x, double& bound) noexcept
+    static D exp2(D x) noexcept
     {
-      const D y{mul(x, consts<D>::Ln2)};
-      const D v{Set::exp_value(y)};
-      bound = (Set::exp_rel(y.Hi) + (table_err + mul_err) * (1 + 0x1p-40) * __builtin_fabs(y.Hi)) * v.Hi + fpk::tiny;
-      return v;
+      return Set::exp_value(mul(x, consts<D>::Ln2));
     }
+    static double exp2_rel(double x) noexcept
+    {
+      const double y{0.6932 * __builtin_fabs(x)}; // ≥ |y|
+      return Set::exp_rel(y) + (table_err + mul_err) * (1 + 0x1p-40) * y;
+    }
+    LIBQ_DD_BOUNDED(exp2, exp2_rel(x.Hi) * v.Hi + fpk::tiny)
 
     // sinh, cosh = (e ± 1/e)/2 with e = e^x within Rel: 1/e within Rel + 32U², the sum's 4U² of e + 1/e;
     // all within (Rel + 20U²)·cosh x, and cosh ≤ |sinh| + 1.
     // tanh = (e2 − 1)/(e2 + 1), e2 = e^(2x): e2's Rel moves it by 2·e2·Rel/(e2 + 1)² ≤ Rel/2;
     // the two sums with 1 round within 2U²·(e2 + 1), 2U² of the quotient each; the quotient 32U².
     template <dd_type D>
-    static D sinh(D x, double& bound) noexcept
+    static D sinh(D x) noexcept
     {
       const D e{Set::exp_value(x)};
-      const D v{scale(sub(e, div(D{1, 0}, e)), -1)};
-      bound =
-        (Set::exp_rel(x.Hi) + 20 * unit_roundoff2) * (__builtin_fabs(v.Hi) + 1) * (1 + 0x1p-40) + fpk::tiny;
-      return v;
+      return scale(sub(e, div(D{1, 0}, e)), -1);
     }
     template <dd_type D>
-    static D cosh(D x, double& bound) noexcept
+    static D cosh(D x) noexcept
     {
       const D e{Set::exp_value(x)};
-      const D v{scale(add(e, div(D{1, 0}, e)), -1)};
-      bound = (Set::exp_rel(x.Hi) + 20 * unit_roundoff2) * v.Hi * (1 + 0x1p-40) + fpk::tiny;
-      return v;
+      return scale(add(e, div(D{1, 0}, e)), -1);
     }
     template <dd_type D>
-    static D tanh(D x, double& bound) noexcept
+    static D tanh(D x) noexcept
     {
-      const D x2{scale(x, 1)};
-      const D e2{Set::exp_value(x2)};
-      bound = (Set::exp_rel(x2.Hi) / 2 + 36 * unit_roundoff2) * (1 + 0x1p-40);
+      const D e2{Set::exp_value(scale(x, 1))};
       return div(add(e2, -1.0), add(e2, 1.0));
     }
+    static double cosh_rel(double x) noexcept { return (Set::exp_rel(x) + 20 * unit_roundoff2) * (1 + 0x1p-40); }
+    LIBQ_DD_BOUNDED(sinh, cosh_rel(x.Hi) * (__builtin_fabs(v.Hi) + 1) + fpk::tiny)
+    LIBQ_DD_BOUNDED(cosh, cosh_rel(x.Hi) * v.Hi + fpk::tiny)
+    LIBQ_DD_BOUNDED(tanh, (Set::exp_rel(2 * x.Hi) / 2 + 36 * unit_roundoff2) * (1 + 0x1p-40))
 
-    // log2 and log10: ln x times the constant, so the bound scales by it and adds table_err + mul_err of the result.
+    // ln x, and log2 and log10: ln x times the constant, so the bound scales by it and adds
+    // table_err + mul_err of the result.
     template <dd_type D>
-    static D log2(D x, double& bound) noexcept
+    static D log(D x) noexcept
     {
-      const D v{mul(Set::log(x, bound), consts<D>::Log2e)};
-      bound = bound * 1.4427 + (table_err + mul_err) * (1 + 0x1p-40) * __builtin_fabs(v.Hi); // ≥ 1/ln 2
-      return v;
+      return Set::log_of(log_reduce(x));
     }
     template <dd_type D>
-    static D log10(D x, double& bound) noexcept
+    static D log2(D x) noexcept
     {
-      const D v{mul(Set::log(x, bound), consts<D>::Log10e)};
-      bound = bound * 0.4343 + (table_err + mul_err) * (1 + 0x1p-40) * __builtin_fabs(v.Hi); // ≥ 1/ln 10
-      return v;
+      return mul(Set::log_of(log_reduce(x)), consts<D>::Log2e);
     }
+    template <dd_type D>
+    static D log10(D x) noexcept
+    {
+      return mul(Set::log_of(log_reduce(x)), consts<D>::Log10e);
+    }
+    static double logb_bound(double v, double ln_b, double log_e) noexcept // ≥ ln B and ≥ 1/ln B
+    {
+      const double av{__builtin_fabs(v)};
+      return Set::log_bound(av * ln_b) * log_e + (table_err + mul_err) * (1 + 0x1p-40) * av;
+    }
+    LIBQ_DD_BOUNDED(log, Set::log_bound(v.Hi))
+    LIBQ_DD_BOUNDED(log2, logb_bound(v.Hi, 0.6932, 1.4427))
+    LIBQ_DD_BOUNDED(log10, logb_bound(v.Hi, 2.3026, 0.4343))
+
+    template <dd_type D>
+    static D cbrt(D x) noexcept
+    {
+      return Set::cbrt_value(x);
+    }
+    LIBQ_DD_BOUNDED(cbrt, Set::CbrtRel * __builtin_fabs(v.Hi) + fpk::tiny)
 
     // The inverse hyperbolics as ln w, w within ε relative: within the log's bound plus ε·(1 + 2^-40).
     // - asinh |x|: w = |x| + √(x² + 1): the square 8U², + 1 2U², the root 5U² + 7U², the sum 4U²: ε = 17U².
@@ -619,81 +709,76 @@ namespace q::math::detail::dd
     //   within 2U²·(1 + x)/(x − 1) ≤ 6U²; x + 1 2U²·(1 + x)/(x + 1) ≤ 2U²;
     //   the product 8U², the root 8U² + 7U², the sum 4U²: ε = 23U².
     // - atanh |x| < 1: ½·ln((1 + a)/(1 − a)): 1 − a exact for a.Hi ≥ 0.5, else
-    //   within 2U²·(1 + a)/(1 − a) ≤ 6U²; 1 + a 2U²; the quotient 32U²: ε = 40U², and the bound halves.
+    //   within 2U²·(1 + a)/(1 − a) ≤ 6U²; 1 + a 2U²: ε = 8U² and log_ratio_err, and the bound halves.
     template <dd_type D>
-    static D asinh(D x, double& bound) noexcept
+    static D asinh(D x) noexcept
     {
-      const bool negative{x.Hi < 0};
-      const D    a       {negative ? neg(x) : x};
-      const D    m       {Set::log(add(a, sqrt(add(sqr(a), 1.0))), bound)};
-      bound += 17 * unit_roundoff2 * (1 + 0x1p-40);
-      return negative ? neg(m) : m;
+      const double sign{x.Hi < 0 ? -1.0 : 1.0};
+      const D      a   {times_sign(x, sign)};
+      return times_sign(Set::log_of(log_reduce(add_dominant(sqrt(add(sqr(a), 1.0)), a))), sign);
     }
     template <dd_type D>
-    static D acosh(D x, double& bound) noexcept
+    static D acosh(D x) noexcept
     {
-      const D v{Set::log(add(x, sqrt(mul(add(x, -1.0), add(x, 1.0)))), bound)};
-      bound += 23 * unit_roundoff2 * (1 + 0x1p-40);
-      return v;
+      return Set::log_of(log_reduce(add_dominant(x, sqrt(mul(add(x, -1.0), add(x, 1.0))))));
     }
     template <dd_type D>
-    static D atanh(D x, double& bound) noexcept
+    static D atanh(D x) noexcept
     {
-      const bool negative{x.Hi < 0};
-      const D    a       {negative ? neg(x) : x};
-      const D    m       {scale(Set::log(div(add(a, 1.0), add(neg(a), 1.0)), bound), -1)};
-      bound = (bound + 40 * unit_roundoff2) * 0.5 * (1 + 0x1p-40);
-      return negative ? neg(m) : m;
+      const double sign{x.Hi < 0 ? -1.0 : 1.0};
+      const D      a   {times_sign(x, sign)};
+      return times_sign(Set::log_of(log_reduce(add(a, 1.0), add(neg(a), 1.0))), 0.5 * sign);
     }
+    LIBQ_DD_BOUNDED(asinh, Set::log_bound(v.Hi) + 17 * unit_roundoff2 * (1 + 0x1p-40))
+    LIBQ_DD_BOUNDED(acosh, Set::log_bound(v.Hi) + 23 * unit_roundoff2 * (1 + 0x1p-40))
+    LIBQ_DD_BOUNDED(atanh, (Set::log_bound(2 * v.Hi) + 8 * unit_roundoff2 + log_ratio_err) * 0.5 * (1 + 0x1p-40))
 
-    // Set::Unit bounds its atan_unit.
-    // - atan |x| > 1: π/2 − atan(1/|x|): the quotient 32U² (slope ≤ 1), the difference 4U²·(π/2 + π/4),
-    //   π/2's table_err;
-    // - atan2: the quotient of the smaller by the larger 32U²; ±π or ±π/2 and the sum 4U²·(π + π/4),
-    //   and table_err of π;
-    // - asin, acos = atan2 with √((1 − x)(1 + x)) as one argument: 1 ∓ x within 6U² (as x ± 1 above),
-    //   the product 8U², the root 8U² + 7U², 15U² relative, which moves the angle by at most half of it.
-    static constexpr double atan_err() { return up(Set::Unit + div_err + 10 * unit_roundoff2 + table_err * 1.571); }
-    static constexpr double atan2_err() { return up(Set::Unit + div_err + 16 * unit_roundoff2 + table_err * 3.1416); }
-    static constexpr double asin_err() { return up(atan2_err() + 8 * unit_roundoff2); }
+    // Set::angle(atan_reduced) is the angle Base + Side·atan t, within Set::Angle.
+    static consteval double atan_err() { return Set::Angle; }
+    static consteval double atan2_err() { return Set::Angle; }
+    static consteval double asin_err() { return Set::Arc; }
 
-    // atan_unit as the drivers' function object.
-    struct unit
-    {
-      template <dd_type D>
-      D operator()(D q) const noexcept
-      {
-        return Set::atan_unit(q);
-      }
-    };
     template <dd_type D>
-    static D atan(D x, double& bound) noexcept
+    static D atan(D x) noexcept
     {
-      constexpr double e{atan_err()};
-      bound = e;
-      return atan_with(x, unit{});
+      const double sign{x.Hi < 0 ? -1.0 : 1.0};
+      const D      a   {times_sign(x, sign)}, one{1, 0};
+      return times_sign(a.Hi <= 1 ? Set::angle(atan_reduce(a, one, a.Hi, 0))
+                                  : Set::angle(atan_reduce(one, a, 1 / a.Hi, 1)),
+                        sign);
+    }
+    // The octant without a branch: which way one goes is random.
+    template <dd_type D>
+    static D atan2(D y, D x) noexcept
+    {
+      const double sign{y.Hi < 0 ? -1.0 : 1.0};
+      const D      ay  {times_sign(y, sign)}, ax{times_sign(x, x.Hi < 0 ? -1.0 : 1.0)};
+      const bool   swap{ay.Hi > ax.Hi};
+      const D      n   {swap ? ax.Hi : ay.Hi, swap ? ax.Lo : ay.Lo}, d{swap ? ay.Hi : ax.Hi, swap ? ay.Lo : ax.Lo};
+      if (d.Hi == 0)
+        return D{0, 0};
+      const std::size_t octant{2 * static_cast<std::size_t>(x.Hi < 0) + static_cast<std::size_t>(swap)};
+      return times_sign(Set::angle(atan_reduce(n, d, n.Hi / d.Hi, octant)), sign);
     }
     template <dd_type D>
-    static D atan2(D y, D x, double& bound) noexcept
+    static D asin(D x) noexcept
     {
-      constexpr double e{atan2_err()};
-      bound = y.Hi == 0 && x.Hi == 0 ? 0 : e;
-      return atan2_with(y, x, unit{});
+      return Set::template arc_value<false>(x);
     }
     template <dd_type D>
-    static D asin(D x, double& bound) noexcept
+    static D acos(D x) noexcept
     {
-      constexpr double e{asin_err()};
-      bound = e;
-      return atan2_with(x, asin_cofactor(x), unit{});
+      return Set::template arc_value<true>(x);
     }
     template <dd_type D>
-    static D acos(D x, double& bound) noexcept
+    [[gnu::always_inline]] static D atan2(D y, D x, double& bound) noexcept
     {
-      constexpr double e{asin_err()};
-      bound = e;
-      return atan2_with(asin_cofactor(x), x, unit{});
+      bound = atan2_err();
+      return atan2(y, x);
     }
+    LIBQ_DD_BOUNDED(atan, atan_err())
+    LIBQ_DD_BOUNDED(asin, asin_err())
+    LIBQ_DD_BOUNDED(acos, asin_err())
   };
 
   // The full kernels: double-double but for the series' tails, whose terms lie below 2^-53 of the sum.
@@ -770,7 +855,7 @@ namespace q::math::detail::dd
     fpk::series<6>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 9}; });
 
   // Absolute: atan t (z's and the two products' roundings, the sum with t, t's own error),
-  // the sum with the table entry atan c and its error.
+  // the sum with the table entry and its error.
   struct full_atan
   {
     static constexpr double      Z  = atan_t * atan_t;
@@ -779,8 +864,43 @@ namespace q::math::detail::dd
     static constexpr partial_sum P  = horner_step(1.0 / 3, Z, horner_step(1.0 / 5, Z, P1));
     static constexpr double      A  = atan_t + atan_t * Z * P.Mag; // ≥ |atan t|
     static constexpr double      AE =
-      atan_t * Z * (P.Err + 3 * mul_err * P.Mag) + sum_err * A + atan_t_err * atan_t;
-    static constexpr double Unit = up(AE + sum_err * (atan_c + A) + table_err * atan_c);
+      atan_t * Z * (P.Err + 3 * mul_err * P.Mag) + sum_err * A + atan_t_err;
+    static constexpr double Abs = up(AE + sum_err * (angle_max + A) + table_err * angle_max);
+  };
+
+  // (1 + u)^(1/3) = 1 + u/3 + u²·Q(u), Q = −1/9 + 5u/81 − 10u²/243 + … (the binomial series to u⁸).
+  inline constexpr fpk::poly<7> lean_cbrt_c = fpk::series<7>(
+    [](int k)
+    {
+      constexpr std::array<fpk::term, 7> c{{{-1, 9}, {5, 81}, {-10, 243}, {22, 729}, {-154, 6561}, {374, 19683},
+                                            {-935, 59049}}};
+      return c[static_cast<std::size_t>(k)];
+    });
+
+  // ∛x for x > 0: x = 2^(3q + r)·f, r = 0 … 2, f in [1, 2) on the table's i-th step, c = c_i,
+  // ∛x = 2^q·T·(1 + u)^(1/3), T = ∛(2^r)·∛(1/c) (a dd product, within exp_table_err), u = f·c − 1:
+  // |u| ≤ R, half a step over m_i and c_i's rounding. u = uh + ul, uh exactly (f.Hi·c − 1 by Sterbenz after its
+  // rounding), ul = the product's error + f.Lo·c (UL ≥ |ul|).
+  // ∛(1 + u) − 1 = th + w: th = uh/3's high part, w = its low part + uh²·Q(uh) + ul·(1/3 + 2uh·Q(uh)) in double.
+  // T.Hi·th is error-free and joins T.Hi in an exact fast two-sum. Relative to T:
+  // - uh²·Q(uh): uh²'s, Q's (Horner at uh, exact) and the product's roundings, the first omitted term (21505/1594323·u⁹);
+  // - ul's term: ul's own roundings (3U²), the derivative's omitted part uh²·Q′ (|Q′| ≤ 0.065), its three roundings;
+  // - w: three sums within W;
+  // - the low parts: 5 roundings within L, the dropped T.Lo·w, T's error times 1 + R;
+  // over the least (1 + u)^(1/3).
+  struct lean_cbrt
+  {
+    static constexpr double            R  = 0.00416; // ≥ 2^-8 + 2^-12
+    static constexpr double            UL = 2.02 * unit_roundoff;
+    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_cbrt_c, R, 0);
+    static constexpr double Q  = R * R * (HP.Mag + HP.Err);
+    static constexpr double EQ = R * R * (HP.Err + 2 * unit_roundoff * HP.Mag) + 0.0135 * fpk::pow_n(R, 9) * 1.01;
+    static constexpr double EL = UL * (R * R * 0.065 + 3 * unit_roundoff) + 3 * unit_roundoff2;
+    static constexpr double W  = Q + unit_roundoff * R + UL * 0.34;
+    static constexpr double L  = unit_roundoff * (2 + 3 * R) + W;
+    static constexpr double Rel =
+      up((EQ + EL + 4 * unit_roundoff * W + 5 * unit_roundoff * L + unit_roundoff * W + exp_table_err * (1 + R))
+         / (1 - R));
   };
 
   struct full : kernels<full>
@@ -822,34 +942,51 @@ namespace q::math::detail::dd
     }
 
     template <dd_type D>
-    static D log(D x, double& bound) noexcept
+    static D log_of(const log_reduced<D>& x) noexcept
     {
       using C = consts<D>;
-      const auto [m, s, lc] = log_reduce(x);
+      const auto [m, s, lc] = x;
       const D      z {sqr(s)};
       const double zh{z.Hi};
       D            p {add_dominant(C::I5, zh * fpk::horner(zh, full_log_c.C))};
       p = add_dominant(C::I3, mul(z, p));     // 1/3 + z/5 + …
       p = add_dominant(s, mul(mul(s, z), p)); // atanh s
-      const double md{static_cast<double>(m)};
-      const D      t {add(mul(C::Ln2, md), lc)};
-      bound = full_log::Abs + full_log::PerM * __builtin_fabs(md);
+      const D t{add(mul(C::Ln2, static_cast<double>(m)), lc)};
       return add(t, D{2 * p.Hi, 2 * p.Lo});
     }
+    static double log_bound(double v) noexcept { return log_abs<full_log> + log_per<full_log> * __builtin_fabs(v); }
 
     template <dd_type D>
-    static D atan_unit(D a) noexcept
+    static D angle(const atan_reduced<D>& a) noexcept
     {
       using C = consts<D>;
-      const auto [t, ac] = atan_reduce(a);
-      const D      z {sqr(t)};
+      const D      t {a.T}, z{sqr(t)};
       const double zh{z.Hi};
       D            p {add_dominant(neg(C::I7), zh * fpk::horner(zh, full_atan_c.C))}; // −1/7 + z/9 − …
       p = add_dominant(C::I5, mul(z, p));
       p = add_dominant(neg(C::I3), mul(z, p));
-      return add_dominant(ac, add_dominant(t, mul(mul(t, z), p)));
+      return add_dominant(a.Base, times_sign(add_dominant(t, mul(mul(t, z), p)), a.Side));
     }
-    static constexpr double Unit = full_atan::Unit;
+    static constexpr double Angle = full_atan::Abs;
+
+    // asin, acos = atan2 with √((1 − x)(1 + x)) as one argument: 1 ∓ x within 6U² (as x ± 1 above),
+    // the product 8U², the root 8U² + 7U², 15U² relative, which moves the angle by at most half of it.
+    template <bool Acos, dd_type D>
+    static D arc_value(D x) noexcept
+    {
+      const D w{asin_cofactor(x)};
+      return Acos ? kernels<full>::atan2(w, x) : kernels<full>::atan2(x, w);
+    }
+    static constexpr double Arc = up(Angle + 8 * unit_roundoff2);
+
+    // One Newton step from the lean kernel's root y, a double, so within ε = U + its bound of ∛x relatively:
+    // the step leaves ε² (1% more for its cube); y³'s and the residual's roundings add U²,
+    // the correction's (the residual's low part, 3y² and the quotient) 4U of its ε.
+    template <dd_type D>
+    static D cbrt_value(D x) noexcept;
+    static constexpr double CbrtEps = up(unit_roundoff + lean_cbrt::Rel);
+    static constexpr double CbrtRel =
+      up(1.01 * CbrtEps * CbrtEps + 4 * unit_roundoff * CbrtEps + 4 * unit_roundoff2);
   };
 
   // The lean kernels, which decide nearly every result up to about 2^66 notches:
@@ -980,25 +1117,59 @@ namespace q::math::detail::dd
   inline constexpr fpk::poly<5> lean_atan_c =
     fpk::series<5>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 3}; });
 
-  // atan a for 0 ≤ a ≤ 1, reduced as above.
-  // atan a = atan c + t + T, T = −th·zh·P(zh) in double (th = t.Hi, zh = th²);
-  // atan c + t.Hi in one exact fast two-sum (atan c ≥ atan(1/32) > S unless c = 0). Absolute:
+  // The angle A ± (t + T) from the table's A, T = −th·zh·P(zh) in double (th = t.Hi, zh = th²);
+  // A ± t.Hi in one exact fast two-sum (A ≥ atan(1/32) > S unless A = 0). Absolute:
   // - T: three roundings (3U of |T|), P's Horner error at zh, the
   //   alternating series' first omitted term S¹³/13, and T taken at th, not
   //   t (U·S·S²);
-  // - t: atan_t_err·S;
-  // - the low sum: 4 roundings within Lsum; atan c's table 2^-104.
+  // - t: atan_t_err;
+  // - the low sum: 4 roundings within Lsum; the table's 2^-104 of A.
   struct lean_atan
   {
     static constexpr double            S  = atan_t;
     static constexpr double            Z  = S * S;
-    static constexpr double            A  = atan_c;
+    static constexpr double            A  = angle_max;
     static constexpr fpk::horner_bound HP = fpk::horner_error(lean_atan_c, Z, unit_roundoff);
     static constexpr double            TT = S * Z * HP.Mag * (1 + 4 * unit_roundoff); // ≥ |T|
     static constexpr double ET =
       3 * unit_roundoff * TT + S * Z * HP.Err + fpk::pow_n(S, 13) / 13 + unit_roundoff * S * Z;
     static constexpr double Lsum = 2 * unit_roundoff * (A + S) + unit_roundoff * A + unit_roundoff * S + TT;
-    static constexpr double Unit = up(ET + atan_t_err * S + 4 * unit_roundoff * Lsum + table_err * A);
+    static constexpr double Abs  = up(ET + atan_t_err + 4 * unit_roundoff * Lsum + table_err * A);
+  };
+
+  // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.
+  inline constexpr fpk::poly<5> lean_asin_c = fpk::series<5>(
+    [](int k)
+    {
+      constexpr std::array<fpk::term, 5> c{{{1, 6}, {3, 40}, {5, 112}, {35, 1152}, {63, 2816}}};
+      return c[static_cast<std::size_t>(k)];
+    });
+
+  // asin and acos for |x| ≤ 1, a = |x|, w = √(1 − a²): with θ = jπ/128 near asin a,
+  // asin a = θ + asin(sin(asin a − θ)) = θ + asin d, d = a·cos θ − w·sin θ; acos x = π/2 − asin x.
+  // j comes from the smaller m of a and w (m ≤ √½, the other side by 64 − j): the table's step at m rounded to 1/128,
+  // so |d| ≤ R: the rounding moves asin m by 1/256·1.43, and sin θ is the nearest to it (π/256 and a hair).
+  // 1 − a² = 1 − p − (p's error + 2a.Hi·a.Lo), in an exact sum: for p ≥ ½ the sum is exact but for
+  // a.Lo's terms (4U², 0 for a double a), and w ≥ 2^-26.5 there, or a.Hi = 1 and 1 − a² = −2a.Lo within 2^-54 of it;
+  // below, within 9U² with w ≥ √½. So w is within DW.
+  // d = dh + dl: the products' high parts are subtracted exactly. All bounds absolute (|a|, |w|, the table ≤ 1):
+  // - dl: 8 roundings within 7U, the dropped products of low parts (3U²), the table's error in both products, DW;
+  // - asin dh = dh + dh·t·P(t): four roundings, P's Horner error at t (Dz = U), the first omitted term (231/13312·d¹³);
+  //   dl's slope 1 + t/2 (omitted: ⅜t², with its rounding);
+  // - nπ/128 (n ≤ 128): the product's low part and π's error; it joins dh in an exact fast two-sum (π/128 > R, or n = 0);
+  // - the low sum: 4 roundings within L.
+  struct lean_asin
+  {
+    static constexpr double            R  = 0.0183, T = R * R;
+    static constexpr double            DW = 0x1p-78;
+    static constexpr double            DL = 7 * unit_roundoff; // ≥ |dl|
+    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_asin_c, T, unit_roundoff);
+    static constexpr double C  = R * T * HP.Mag; // ≥ |dh³·P|
+    static constexpr double ED = 8 * unit_roundoff * DL + 3 * unit_roundoff2 + 2 * table_err + DW;
+    static constexpr double EC = R * T * HP.Err + 4 * unit_roundoff * C + 0.01736 * fpk::pow_n(R, 13) * 1.01
+                               + DL * (0.4 * T * T + 2 * unit_roundoff);
+    static constexpr double L  = C + DL + 8 * unit_roundoff;
+    static constexpr double Abs = up(ED + EC + 4 * unit_roundoff * L + (table_err + 2 * unit_roundoff2) * 3.1416);
   };
 
   struct lean : kernels<lean>
@@ -1037,9 +1208,9 @@ namespace q::math::detail::dd
     static constexpr double exp_rel(double) noexcept { return lean_exp::Rel; }
 
     template <dd_type D>
-    [[gnu::always_inline]] static D log(D x, double& bound) noexcept
+    [[gnu::always_inline]] static D log_of(const log_reduced<D>& x) noexcept
     {
-      const auto [m, s, lc] = log_reduce(x);
+      const auto [m, s, lc] = x;
       const double sh{s.Hi}, zh{sh * sh};
       const double t {2 * (fpk::rounded_product(sh, zh) * fpk::horner(zh, lean_log_c.C))};
       const double md{static_cast<double>(m)};
@@ -1047,56 +1218,104 @@ namespace q::math::detail::dd
       const D      s1{fast_two_sum(a.Hi, lc.Hi)};
       const D      s2{fast_two_sum(s1.Hi, 2 * s.Hi)};
       const double lo{(((s1.Lo + s2.Lo) + (a.Lo + md * consts<D>::Ln2.Lo)) + (lc.Lo + 2 * s.Lo)) + t};
-      bound = lean_log::Abs + lean_log::PerM * __builtin_fabs(md);
       return fast_two_sum(s2.Hi, lo);
     }
+    static double log_bound(double v) noexcept { return log_abs<lean_log> + log_per<lean_log> * __builtin_fabs(v); }
 
     template <dd_type D>
-    [[gnu::always_inline]] static D atan_unit(D a) noexcept
+    [[gnu::always_inline]] static D angle(const atan_reduced<D>& a) noexcept
     {
-      const auto [t, ac] = atan_reduce(a);
-      const double th{t.Hi}, zh{th * th};
+      const double th{a.T.Hi}, zh{th * th};
       const double T {-(fpk::rounded_product(th, zh) * fpk::horner(zh, lean_atan_c.C))};
-      const D      s {fast_two_sum(ac.Hi, th)};
-      return fast_two_sum(s.Hi, ((s.Lo + ac.Lo) + t.Lo) + T);
+      const D      s {fast_two_sum(a.Base.Hi, a.Side * th)};
+      return fast_two_sum(s.Hi, (s.Lo + a.Base.Lo) + a.Side * (a.T.Lo + T));
     }
-    static constexpr double Unit = lean_atan::Unit;
+    static constexpr double Angle = lean_atan::Abs;
+
+    template <dd_type D>
+    static D cbrt_value(D x) noexcept
+    {
+      using C = consts<D>;
+      if (x.Hi == 0)
+        return D{0, 0};
+      const std::uint64_t bits{std::bit_cast<std::uint64_t>(x.Hi)};
+      const std::uint64_t e   {(bits >> 52) & 0x7ff}; // biased by 1023 = 3·341
+      const std::size_t   i   {static_cast<std::size_t>((bits >> 45) & 127)};
+      const double        sign{std::bit_cast<double>((bits & 0x8000000000000000u) | 0x3ff0000000000000u)};
+      const D             f   {scale(x, 1023 - static_cast<long>(e))};
+      const double        c   {C::CbrtPoint[i] * sign}; // so f·c > 0
+      const D             t   {mul(C::Cbrt[i], C::Cbrt2[static_cast<std::size_t>(e % 3)])};
+      const D             p   {two_prod(f.Hi, c)};
+      const double        uh  {p.Hi - 1}, ul{std::fma(f.Lo, c, p.Lo)};
+      const double        q   {fpk::horner(uh, lean_cbrt_c.C)};
+      const D             th  {two_prod(uh, fpk::third)};
+      const double        w   {std::fma(uh * uh, q, std::fma(ul, std::fma(2 * uh, q, fpk::third),
+                                                              std::fma(uh, fpk::third_lo, th.Lo)))};
+      const D             h   {two_prod(t.Hi, th.Hi)};
+      const D             s   {fast_two_sum(t.Hi, h.Hi)};
+      const double        lo  {s.Lo + (h.Lo + (t.Lo + std::fma(t.Hi, w, t.Lo * th.Hi)))};
+      const D             v   {scale(fast_two_sum(s.Hi, lo), static_cast<long>(e / 3) - 341)};
+      return {v.Hi * sign, v.Lo * sign};
+    }
+    static constexpr double CbrtRel = lean_cbrt::Rel;
+
+    template <bool Acos, dd_type D>
+    static D arc_value(D x) noexcept
+    {
+      using C = consts<D>;
+      const double sign{__builtin_copysign(1.0, x.Hi)};
+      const D      a   {x.Hi * sign, x.Lo * sign};
+      const D      p   {two_prod(a.Hi, a.Hi)};
+      const D      h   {fast_two_sum(1, -p.Hi)};
+      const D      w   {sqrt(two_sum(h.Hi, h.Lo - (p.Lo + 2 * a.Hi * a.Lo)))};
+      const bool   high{a.Hi > w.Hi};
+      const int    k   {C::AsinStep[static_cast<std::size_t>((high ? w.Hi : a.Hi) * 128 + 0.5)]};
+      const int    j   {high ? 64 - k : k};
+      const D      sj  {C::Sin[static_cast<std::size_t>(j)]}, cj{C::Sin[static_cast<std::size_t>(j + 64)]};
+      const D      p1  {two_prod(a.Hi, cj.Hi)}, p2{two_prod(w.Hi, sj.Hi)};
+      const D      d   {two_sum(p1.Hi, -p2.Hi)};
+      const double dl  {(d.Lo + (p1.Lo - p2.Lo))
+                        + (std::fma(a.Hi, cj.Lo, a.Lo * cj.Hi) - std::fma(w.Hi, sj.Lo, w.Lo * sj.Hi))};
+      const double t   {d.Hi * d.Hi};
+      const double lo  {std::fma(dl, 0.5 * t, dl) + d.Hi * t * fpk::horner(t, lean_asin_c.C)};
+      const double side{Acos ? -sign : 1.0};
+      const double n   {Acos ? 64 - sign * j : static_cast<double>(j)};
+      const D      q   {two_prod(n, C::PiStep.Hi)};
+      const D      v   {fast_two_sum(q.Hi, side * d.Hi)};
+      const D      r   {fast_two_sum(v.Hi, v.Lo + (q.Lo + (n * C::PiStep.Lo + side * lo)))};
+      return Acos ? r : D{r.Hi * sign, r.Lo * sign};
+    }
+    static constexpr double Arc = lean_asin::Abs;
   };
 
-  // The roots: one kernel each, whose bound is the dd operations' own.
   template <dd_type D>
-  inline D sqrt(D x, double& bound) noexcept
+  inline D full::cbrt_value(D x) noexcept
+  {
+    if (x.Hi == 0)
+      return D{0, 0};
+    const double y{lean::cbrt_value(x).Hi};
+    const D      e{sub(mul(two_prod(y, y), y), x)}; // y³ − x
+    return fast_two_sum(y, -e.Hi / (3 * y * y));
+  }
+
+  // The square roots: one kernel each, whose bound is the dd operations' own.
+  template <dd_type D>
+  [[gnu::always_inline]] inline D sqrt(D x, double& bound) noexcept
   {
     const D v{sqrt(x)};
     bound = sqrt_err * (1 + 0x1p-30) * v.Hi + fpk::tiny;
     return v;
   }
 
-  // ∛x: one Newton step from the double kernel's root y, within ε of ∛x relatively (its own bound, and x.Lo's U/3):
-  // the step leaves ε² (1% more for its cube); y³'s and the residual's roundings add U²,
-  // the correction's (the residual's low part, 3y² and the quotient) 4U of its ε.
-  template <dd_type D>
-  inline D cbrt(D x, double& bound) noexcept
-  {
-    bound = 0;
-    if (x.Hi == 0)
-      return D{0, 0};
-    double       rel;
-    const double y  {fpk::pow_k<fpk::seed_bits, fpk::seed_bits>::cbrt_rel(x.Hi, rel)};
-    const D      e  {sub(mul(two_prod(y, y), y), x)}; // y³ − x
-    const double eps{rel * (1 + 0x1p-40) + unit_roundoff};
-    bound = __builtin_fabs(y) * (1.01 * eps * eps + 4 * unit_roundoff * eps + 4 * unit_roundoff2) + fpk::tiny;
-    return fast_two_sum(y, -e.Hi / (3 * y * y));
-  }
-
   // √(x² + y²): the squares 8U², their sum 4U², the root 6U² + 7U².
   template <dd_type D>
-  inline D hypot(D x, D y, double& bound) noexcept
+  [[gnu::always_inline]] inline D hypot(D x, D y, double& bound) noexcept
   {
     const D v{sqrt(add(sqr(x), sqr(y)))};
     bound = (6 * unit_roundoff2 + sqrt_err) * (1 + 0x1p-30) * v.Hi + fpk::tiny;
     return v;
   }
+  #undef LIBQ_DD_BOUNDED
 } // namespace q::math::detail::dd
 
 #endif // !LIBQ_MATH_NO_FP

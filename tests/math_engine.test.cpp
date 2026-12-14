@@ -1155,6 +1155,7 @@ TEST(MathAdaptiveTest, dd_tier_agrees_with_the_integer_path) {
 // proved bound, for inputs read exactly (doubles) and within 2^-100 (a notch of 1/3, its rounding added at slope 1·|v|).
 namespace {
 namespace ddk = q::math::detail::dd;
+inline constexpr double fpk_pi = q::math::detail::fp::pi_double;
 
 template <num_like In, typename Core, typename F>
 double dd_worst_ratio(F kernel) {
@@ -1257,6 +1258,12 @@ void dd_kernels_within_their_bounds() {
     SET_BOUND(atan, thirds, engine::atan_core<engine::input_limbs<thirds>>);
     SET_BOUND(asin, unit_value, engine::asin_core<engine::input_limbs<unit_value>>);
     SET_BOUND(acos, unit_value, engine::acos_core<engine::input_limbs<unit_value>>);
+    SET_BOUND(cbrt, sym4, engine::cbrt_core<engine::input_limbs<sym4>>);
+    SET_BOUND(cbrt, thirds, engine::cbrt_core<engine::input_limbs<thirds>>);
+    SET_BOUND(cbrt, big, engine::cbrt_core<engine::input_limbs<big>>);
+    using edge = id<key{grid{{rational{1023, 1024}, 1}, rational{1, 1 << 24}}, round_half_away}>;
+    SET_BOUND(asin, edge, engine::asin_core<engine::input_limbs<edge>>);
+    SET_BOUND(acos, edge, engine::acos_core<engine::input_limbs<edge>>);
     // A sparse sweep of a wide grid: 4096 points spread over it.
     const auto x = [](long long i) {
         return huge::from_raw(detail::raw_from_offset<huge>(static_cast<std::uint64_t>(i)), unsafe);
@@ -1283,14 +1290,106 @@ TEST(MathAdaptiveTest, full_dd_kernels_stay_within_their_proved_bounds) {
     dd_kernels_within_their_bounds<ddk::full>();
 }
 
-TEST(MathAdaptiveTest, dd_roots_stay_within_their_proved_bounds) {
+TEST(MathAdaptiveTest, dd_square_roots_stay_within_their_proved_bounds) {
     LIBQ_RELEASE_ONLY();
     DD_BOUND(ddk::sqrt(x, b), pos64, engine::sqrt_core<engine::input_limbs<pos64>>);
-    DD_BOUND(ddk::cbrt(x, b), sym4, engine::cbrt_core<engine::input_limbs<sym4>>);
     DD_BOUND((ddk::hypot(x, ddk::dd{0.75, 0}, b)), sym4, hypot_three_quarters<engine::input_limbs<sym4>>);
 }
     #undef SET_BOUND
     #undef DD_BOUND
+
+// ∛, asin, acos, atan2, ln and atanh of double-double inputs, whose low parts the grids above leave 0:
+// random ones over their ranges, next to 0, ±1 and √½, and in every octant.
+namespace {
+// v exactly, at scale 2^-240 (what lies below is cut).
+wide_sint<8> fixed_240(double v) {
+    int                i;
+    const double       f = std::frexp(v, &i);
+    const wide_sint<8> m{static_cast<std::int64_t>(std::ldexp(std::fabs(f), 53))};
+    const wide_sint<8> r = i + 187 >= 0 ? m << (i + 187) : m >> -(i + 187);
+    return v < 0 ? -r : r;
+}
+wide_rational<8> exactly(ddk::dd x) { return {fixed_240(x.Hi) + fixed_240(x.Lo), wide_sint<8>{1} << 240}; }
+
+template <class Set>
+void double_double_inputs_within_their_bounds() {
+    std::mt19937_64                        g{23};
+    std::uniform_real_distribution<double> unit{-1, 1};
+    double                                 cbrt = 0, arcs = 0, angles = 0, logs = 0;
+    // kernel(bound) against the reference a.
+    const auto worst = [](double& w, auto kernel, const auto& a) {
+        double        bound;
+        const ddk::dd v = kernel(bound);
+        w               = std::max(w, std::fabs(ddk::sub(v, ddk::of_fixed(a.Value, a.Scale)).Hi) / bound);
+    };
+    // A value near hi with a random low part.
+    const auto with_low = [&](double hi) { return ddk::fast_two_sum(hi, hi * 0x1p-54 * unit(g)); };
+    for (int i = 0; i < 8000; ++i) {
+        const auto k = static_cast<int>(g() % 50);
+        // ∛ from 2^-40 to 2^40.
+        const ddk::dd c = with_low(std::ldexp(unit(g), static_cast<int>(g() % 80) - 40));
+        worst(cbrt, [&](double& b) { return Set::cbrt(c, b); }, engine::cbrt_core<8>{exactly(c)}.template run<180>());
+        // asin and acos.
+        const double  h = i % 4 == 0 ? unit(g) : i % 4 == 1 ? 1 - std::ldexp(std::fabs(unit(g)), -k - 1)
+                                             : i % 4 == 2 ? std::ldexp(unit(g), -k)
+                                                          : 0.7071067811865476 + 0.01 * unit(g);
+        const ddk::dd x = h == 1 ? ddk::dd{1, -std::ldexp(1.0, -55 - k)} : with_low(h);
+        const ddk::dd n{-x.Hi, -x.Lo};
+        for (const ddk::dd a : {x, n}) {
+            worst(arcs, [&](double& b) { return Set::asin(a, b); }, engine::asin_core<8>{exactly(a)}.template run<150>());
+            worst(arcs, [&](double& b) { return Set::acos(a, b); }, engine::acos_core<8>{exactly(a)}.template run<150>());
+        }
+        // ln from 2^-40 to 2^40 and next to 1, and atanh next to 0 and ±1.
+        const ddk::dd l = i % 2 == 0 ? with_low(std::ldexp(1 + std::fabs(unit(g)), static_cast<int>(g() % 80) - 40))
+                                     : with_low(1 + std::ldexp(unit(g), -k - 1));
+        worst(logs, [&](double& b) { return Set::log(l, b); }, engine::log_core<8>{exactly(l)}.template run<150>());
+        if (std::fabs(x.Hi) < 1)
+            worst(logs, [&](double& b) { return Set::atanh(x, b); },
+                  engine::ahyp_core<8, 1, engine::ahyp::atanh>{exactly(x)}.template run<150>());
+        // atan2: in every octant, near the axes and the diagonals.
+        const ddk::dd p = with_low(unit(g));
+        const ddk::dd q = i % 3 == 0 ? with_low(unit(g)) : i % 3 == 1 ? with_low(std::ldexp(p.Hi, -k))
+                                                                      : with_low(p.Hi * (1 + std::ldexp(1.0, -k)));
+        for (const double s : {-1.0, 1.0})
+            for (const auto& [y, z] : {std::pair{p, q}, std::pair{q, p}}) {
+                const ddk::dd t{z.Hi * s, z.Lo * s};
+                worst(angles, [&, y = y](double& b) { return Set::atan2(y, t, b); },
+                      engine::atan2_core<8>{exactly(y), exactly(t)}.template run<150>());
+            }
+    }
+    EXPECT_LE(cbrt, 1.0);
+    EXPECT_LE(arcs, 1.0);
+    EXPECT_LE(angles, 1.0);
+    EXPECT_LE(logs, 1.0);
+    // On the axes.
+    double b;
+    EXPECT_EQ(Set::atan2(ddk::dd{0, 0}, ddk::dd{0, 0}, b).Hi, 0);
+    EXPECT_EQ(Set::atan2(ddk::dd{0, 0}, ddk::dd{2, 0}, b).Hi, 0);
+    EXPECT_EQ(Set::atan2(ddk::dd{0, 0}, ddk::dd{-2, 0}, b).Hi, fpk_pi);
+    EXPECT_EQ(Set::atan2(ddk::dd{2, 0}, ddk::dd{0, 0}, b).Hi, fpk_pi / 2);
+    EXPECT_EQ(Set::atan2(ddk::dd{-2, 0}, ddk::dd{0, 0}, b).Hi, -fpk_pi / 2);
+    EXPECT_EQ(Set::cbrt(ddk::dd{0, 0}, b).Hi, 0);
+}
+} // namespace
+
+TEST(MathAdaptiveTest, dd_kernels_take_double_double_inputs) {
+    double_double_inputs_within_their_bounds<ddk::lean>();
+    double_double_inputs_within_their_bounds<ddk::full>();
+}
+
+// What the reductions' proofs say of their tables: |u| ≤ lean_cbrt::R on every step of [1, 2),
+// and |asin m − jπ/128| ≤ lean_asin::R on every step of m to √½.
+TEST(MathAdaptiveTest, dd_table_steps_reduce_as_far_as_proved) {
+    using C = ddk::consts<ddk::dd>;
+    for (std::size_t i = 0; i < 128; ++i)
+        for (const std::size_t end : {i, i + 1})
+            EXPECT_LE(std::fabs((1 + static_cast<double>(end) / 128) * C::CbrtPoint[i] - 1), ddk::lean_cbrt::R) << i;
+    for (std::size_t k = 0; k < 92; ++k)
+        for (const double side : {-0.5, 0.5}) {
+            const double m = std::clamp((static_cast<double>(k) + side) / 128, 0.0, 0.7071067811865477);
+            EXPECT_LE(std::fabs(std::asin(m) - C::AsinStep[k] * fpk_pi / 128), ddk::lean_asin::R) << k;
+        }
+}
 
 // The full kernels' bounds, which the tier takes to 2^94 notches: 2^-97 or less at |x| ≤ 1.
 TEST(MathAdaptiveTest, full_dd_bounds_are_fine_enough) {
@@ -1625,11 +1724,6 @@ quad horner(quad z, const std::array<double, N>& c) {
     return p;
 }
 quad of(ddk::dd v) { return static_cast<quad>(v.Hi) + v.Lo; }
-// A full dd kernel's value.
-ddk::dd full(ddk::dd (*kernel)(ddk::dd, double&), ddk::dd x) {
-    double bound;
-    return kernel(x, bound);
-}
 
 // The worst |p/f − 1| over [a, b], in units of the fit's Err.
 template <std::size_t N, typename F>
@@ -1680,13 +1774,13 @@ struct atan_of {
 } // namespace
 
 TEST(MathMinimaxTest, every_fit_stays_within_and_near_its_certified_bound) {
-    expect_fits<mm::asin_min, mm::asin_max, asin_of>("asin", true, 0, 0.5, [](ddk::dd x) { return full(ddk::full::asin<ddk::dd>, x); });
+    expect_fits<mm::asin_min, mm::asin_max, asin_of>("asin", true, 0, 0.5, [](ddk::dd x) { return ddk::full::asin(x); });
     expect_fits<mm::exp_min, mm::exp_max, exp_of>(
-        "exp", false, -fpk::r_exp, fpk::r_exp, [](ddk::dd x) { return full(ddk::full::exp<ddk::dd>, x); });
+        "exp", false, -fpk::r_exp, fpk::r_exp, [](ddk::dd x) { return ddk::full::exp(x); });
     expect_fits<mm::atanh_min, mm::atanh_max, atanh_of>(
-        "atanh", true, 0, fpk::f_max, [](ddk::dd x) { return full(ddk::full::atanh<ddk::dd>, x); });
+        "atanh", true, 0, fpk::f_max, [](ddk::dd x) { return ddk::full::atanh(x); });
     expect_fits<mm::atan_min, mm::atan_max, atan_of>(
-        "atan", true, 0, fpk::t_max, [](ddk::dd x) { return full(ddk::full::atan<ddk::dd>, x); });
+        "atan", true, 0, fpk::t_max, [](ddk::dd x) { return ddk::full::atan(x); });
 }
 #endif
 } // namespace math_minimax_tests
