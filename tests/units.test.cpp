@@ -1390,14 +1390,16 @@ TEST(NumberInAnotherUnitTest, run_time_numbers_take_a_channel) {
 // exact engine would: every value of the input grids, against
 // pi_trig_exact and pi_cast_exact, under directed and nearest modes.
 namespace q::units::pi_tier_units { // (in q::units, where a unit's text finds them)
-inline constexpr auto turn = q::unit<"tr", 360_q * si::degree>;
-inline constexpr auto gon  = q::unit<"gon", 0.9_q * si::degree>;
+inline constexpr auto turn  = q::unit<"tr", 360_q * si::degree>;
+inline constexpr auto gon   = q::unit<"gon", 0.9_q * si::degree>;
+inline constexpr auto gturn = q::unit<"Gtr", 2'000'000'000_q * pi * si::radian>; // 10⁹ turns
 } // namespace q::units::pi_tier_units
 
 namespace pi_tier_tests {
 using namespace q;
 namespace ud = q::detail;
 using units::pi_tier_units::gon;
+using units::pi_tier_units::gturn;
 using units::pi_tier_units::turn;
 
 template <class Q, class Out>
@@ -1496,6 +1498,39 @@ TEST(PiTierTest, arcs_into_degrees_round_once) {
     static_assert(ud::is_expected_v<decltype(math::atan2<narrow>(len{}, len{}))>);
     EXPECT_EQ(math::atan2<narrow>(len{1, si::metre}, len{-1, si::metre}).error(), error::overflow);
     EXPECT_TRUE((*math::atan2<narrow>(len{1, si::metre}, len{2, si::metre}) == 26.6_q * si::degree));
+}
+
+// A unit of many turns makes the angle of a small argument far smaller than the argument: the integer path had
+// no bits for that, stored its guess at the cap (0, where the angle is past 0) and so differed from the double tier.
+TEST(PiTierTest, arcs_into_a_unit_of_many_turns_agree_with_the_exact_engine) {
+    namespace entry = q::math::detail::entry;
+    using up        = id<"[-1..1] 1/16 [Gtr] round_ceil">;
+    using down      = id<"[-1..1] 1/16 [Gtr] round_floor">;
+    // The finest notches the double tier reads: 2^-49 on [-1, 1], 2^-62 from 2^-62 to 2^-14.
+    using wide = id<"[-1..1] 1/562949953421312">;
+    using fine = id<"[1/4611686018427387904..1/16384] 1/4611686018427387904">;
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(q::math::detail::engine::fp_exact_input<wide> && q::math::detail::engine::fp_exact_input<fine>);
+#endif
+    const auto notch_at = []<class In>(std::uint64_t slot, In) {
+        return In::from_raw(ud::raw_from_offset<In>(test::at_run_time(slot)), unsafe);
+    };
+    constexpr std::uint64_t zero = std::uint64_t{1} << 49;
+    const wide              above{notch_at(zero + 1, wide{})}, below{notch_at(zero - 1, wide{})};
+    const wide              near_one{notch_at(2 * zero - 1, wide{})};
+    const fine              least{notch_at(0, fine{})};
+    EXPECT_TRUE(math::asin<up>(above * one) == "1/16"_q * gturn);
+    EXPECT_TRUE(math::asin<up>(least * one) == "1/16"_q * gturn);
+    EXPECT_TRUE(math::asin<up>(below * one) == 0_q * gturn);
+    EXPECT_TRUE(math::asin<down>(above * one) == 0_q * gturn);
+    EXPECT_TRUE(math::asin<down>(below * one) == "-1/16"_q * gturn);
+    EXPECT_TRUE(math::acos<up>(near_one * one) == "1/16"_q * gturn);
+    // The integer path alone, which constant evaluation takes too.
+    EXPECT_EQ((ud::pi_arc_exact<entry::asin_fn, up>(above)), "1/16"_q);
+    EXPECT_EQ((ud::pi_arc_exact<entry::asin_fn, up>(least)), "1/16"_q);
+    EXPECT_EQ((ud::pi_arc_exact<entry::asin_fn, down>(below)), "-1/16"_q);
+    EXPECT_EQ((ud::pi_arc_exact<entry::acos_fn, up>(near_one)), "1/16"_q);
+    static_assert(math::asin<up>(wide{"1/562949953421312"_q} * one) == "1/16"_q * gturn);
 }
 
 // tan of a degree angle: rounded once, exact at 0 and ±45°, its bound from the lattice point nearest a pole.

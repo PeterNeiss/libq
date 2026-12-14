@@ -228,6 +228,11 @@ github.com/PeterNeiss/libq.
   their result next to a part of about 2^-60 and less: their error count
   overflowed there, so the result was stored as the nearest point without
   proof (a guess, which no case found to be wrong).
+- `math::asin` and `acos` straight into a unit of very many turns give the
+  same point in every build. Such a unit makes a small angle far smaller, and
+  the integer path had no bits for that: under `round_ceil` or `round_floor`,
+  `asin(2^-49)` into 10⁹ turns was one notch at run time but 0 in a constant
+  expression and under `LIBQ_MATH_NO_FP`. One notch is right.
 
 ## 0.12.0 — 2026-12-04
 
