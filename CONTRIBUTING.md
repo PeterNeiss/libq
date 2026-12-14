@@ -37,7 +37,7 @@ ctest --test-dir build
 | `LIBQ_CERTIFY_FULL` | `OFF` | the certify test checks every pair of `docs/certified.md` (up to 2³² inputs, minutes), not only those up to 2²⁰ |
 | `LIBQ_SLOW_TESTS` | `OFF` | the slow tests that need a Debug build (`find_grids`, which reads the examples' math instantiations) |
 | `LIBQ_FUZZ` | `OFF` | the property fuzzer (`tests/fuzz.test.cpp`, a minute to compile), run as a test in an optimized build |
-| `LIBQ_PROOFS` | `OFF` | check the Lean proofs (`proofs/check.sh`) as a test; needs elan and a first download of about 1.4 GB ([proofs/README.md](proofs/README.md)) |
+| `LIBQ_PROOFS` | `OFF` | check the Lean proofs (`proofs/check.sh`) as a test; needs elan and a first download of about 2.5 GB ([proofs/README.md](proofs/README.md)) |
 | `LIBQ_WARNINGS_AS_ERRORS` | `OFF` | `-Werror` for the tests and examples |
 | `LIBQ_MATH_NO_FP` | `OFF` | build without hardware floating point: the math engine's integer path computes every result |
 | `LIBQ_FMA` | `ON` | add `-mfma` on x86-64 to everything that links `libq::libq` |

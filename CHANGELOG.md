@@ -203,8 +203,9 @@ github.com/PeterNeiss/libq.
 ### Added
 
 - `proofs/`: Lean 4 proofs that the math engine's decision steps round
-  correctly in every build, and that two builds then store the same result.
-  What they still assume, such as the kernels' bounds, is listed in
+  correctly in every build, that two builds then store the same result, and
+  that `sin` and `cos` in `double` keep their error bounds. What they still
+  assume, such as the other kernels' bounds, is listed in
   [proofs/README.md](proofs/README.md). `proofs/check.sh` checks them, and
   with `-DLIBQ_PROOFS=ON` a ctest does.
 

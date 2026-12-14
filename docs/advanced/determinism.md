@@ -194,8 +194,9 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
   compile.
 - Lean proofs (`proofs/`) cover the decision steps: where the integer path or
   a fast tier decides, the slot is the correctly rounded one, in every build.
+  For `sin` and `cos` in `double` they also prove the kernel's bound.
   [Its README](../../proofs/README.md) lists what is proved and what is still
-  assumed, such as the kernels' bounds.
+  assumed, such as the other kernels' bounds.
 
 ## Value stability across releases
 

@@ -1,0 +1,96 @@
+import Libq
+/-!
+The definitions that the proofs are about, run on exact fractions against the results of the C++ (`cases.cpp`), bit for
+bit. This is a test of the model, not a proof. It also compares the code's constants with those that the proofs ask for.
+-/
+open Libq
+
+/-- The nearest integer, a tie to the even one. -/
+def toEven (x : ℚ) : ℤ :=
+  let f := ⌊x⌋
+  if x - f < 1 / 2 ∨ (x - f = 1 / 2 ∧ f % 2 = 0) then f else f + 1
+
+/-- The nearest double, a tie to the even one. -/
+def toDouble (x : ℚ) : ℚ := Id.run do
+  if x = 0 then return 0
+  let a := |x|
+  let mut e : ℤ := a.num.natAbs.log2 - a.den.log2
+  if a < 2 ^ e then e := e - 1
+  let k := max (e - 52) (-1074)
+  return toEven (x / 2 ^ k) * 2 ^ k
+
+/-- What cases.cpp is built with: ties to even, and no fusing. -/
+def machine : Machine ℚ := ⟨toDouble, toEven, fun _ => false⟩
+
+def parseInt (s : String) : ℤ := Id.run do
+  let neg := s.startsWith "-"
+  let s := if neg then (s.drop 1).toString else s
+  let mut n : ℕ := 0
+  if s.startsWith "0x" then
+    for c in (s.drop 2).toString.toList do
+      n := 16 * n + (if c.isDigit then c.toNat - 48 else c.toNat - 87)
+  else n := s.toNat!
+  return if neg then -n else n
+
+def parseDouble (s : String) : ℚ :=
+  let n := s.toNat!
+  let e : ℤ := (n / 2 ^ 52 % 2 ^ 11 : ℕ)
+  let m : ℤ := (n % 2 ^ 52 : ℕ)
+  let v : ℚ := if e = 0 then m * 2 ^ (-1074 : ℤ) else (2 ^ 52 + m) * 2 ^ (e - 1075)
+  if n ≥ 2 ^ 63 then -v else v
+
+def modes : Array Mode := #[.trunc, .nearest, .floor, .ceil, .halfEven]
+def policies : Array Policy := #[.clamp, .wrap, .report]
+
+/-- The output in fields 1 to 6. -/
+def parseOut (f : Array String) : Option Out :=
+  let p := (parseInt f[2]!).toNat; let q := (parseInt f[3]!).toNat
+  let first := parseInt f[4]!; let last := parseInt f[5]!
+  if h : 0 < p ∧ 0 < q ∧ first ≤ last then
+    some ⟨p, q, h.1, h.2.1, first, last, h.2.2, modes[f[1]!.toNat!]?.getD .floor, policies[f[6]!.toNat!]?.getD .report⟩
+  else none
+
+/-- What a tier stores for a decided index: a slot, or nothing. -/
+def slot (o : Out) (j : Option ℤ) : Option ℤ :=
+  match j.bind (o.finish false) with
+  | some (.slot j) => some j
+  | _ => none
+
+def check (f : Array String) : Bool := Id.run do
+  let d (i : ℕ) : ℚ := parseDouble f[i]!
+  let z (i : ℕ) : ℤ := parseInt f[i]!
+  let opt (i : ℕ) : Option ℤ := if f[i]! = "-" then none else some (z i)
+  match f[0]! with
+  | "I" =>
+    let some o := parseOut f | return false
+    let Q := (z 8).toNat; let shift := (z 9).toNat
+    let a : Approx := ⟨z 10, z 11, (z 12).toNat⟩
+    let offset (j : Option ℤ) := j.map (· - o.first)
+    return o.q = Q * 2 ^ shift ∧ offset (some (fastIndex o.mode a.value Q o.p (a.scale - shift).toNat)) = opt 13
+      ∧ offset (o.decideFast (z 7).toNat Q shift a) = opt 14 ∧ offset (o.decide a) = opt 15
+  | "F" =>
+    let some o := parseOut f | return false
+    return slot o (machine.fpDecide o (d 7) (d 8)) = opt 9
+  | "D" =>
+    let some o := parseOut f | return false
+    let ε : ℚ := if o.Dyadic then 0 else Machine.ddMost (d 7) (d 8) / 2 ^ 100
+    return slot o (machine.ddDecide o false (d 7) (d 8) (d 9) (d 10) (d 11) (d 12) (d 13)) = opt 14
+      ∧ 99 / 100 * (ε + (Machine.ddMost (d 7) (d 8) * u + 2) * (2 * u)) ≤ d 9 -- DdInput.margin_ge
+  | "T" =>
+    let NS := (z 1).toNat; let NC := (z 2).toNat
+    let v := machine.trig NS NC (z 5) (d 6)
+    return 3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 -- what trig_proved asks of the constants
+      ∧ trigRel NS NC ≤ 1001 / 1000 * d 3 ∧ 12 / 10 / 2 ^ 109 ≤ d 4
+      ∧ v = d 7 ∧ machine.trigBound (d 3) (d 4) v (d 6) = d 8
+  | "X" => return machine.inputDouble (z 1).toNat (z 2).toNat (z 3) = d 4
+  | _ => return false
+
+def main (args : List String) : IO UInt32 := do
+  let lines ← IO.FS.lines args.head!
+  let mut bad := 0
+  for l in lines do
+    unless check (l.splitOn " ").toArray do
+      bad := bad + 1
+      if bad ≤ 5 then IO.println s!"differs from the C++: {l}"
+  IO.println s!"{lines.size} results of the C++ computed again by the Lean definitions, {bad} differ"
+  return if bad = 0 ∧ 0 < lines.size then 0 else 1

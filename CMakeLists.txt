@@ -69,7 +69,7 @@ option(
 )
 
 # The Lean proofs of the math engine (proofs/): they need elan and a download
-# of 1.4 GB, so they are opt-in.
+# of 2.5 GB, so they are opt-in.
 option(
     LIBQ_PROOFS
     "Check the Lean proofs (proofs/check.sh) as a test. Default: OFF. Values: { ON, OFF }."

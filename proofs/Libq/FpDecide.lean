@@ -45,22 +45,22 @@ theorem Out.finish_sound (o : Out) {inRange : Bool} {y : ℝ} (hy : inRange = tr
     rw [ite_eq_right h₃, ite_eq_left (by omega), h₂]
 
 /-- `dyadic_notch`: both the notch's parts are powers of two. -/
-def Out.Dyadic (o : Out) : Prop := ∃ i k : ℕ, o.p = 2 ^ i ∧ o.q = 2 ^ k
+def Out.Dyadic (o : Out) : Prop := o.p = 2 ^ o.p.log2 ∧ o.q = 2 ^ o.q.log2
+instance (o : Out) : Decidable o.Dyadic := inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The exact factor from a value to its index. -/
 noncomputable def Out.factor (o : Out) : ℝ := o.q / o.p
 
 theorem Out.index_eq (o : Out) (y : ℝ) : o.index y = y * o.factor := by unfold Out.index Out.factor; ring
 
-namespace Build
-variable (b : Build)
+namespace Machine
+variable {α : Type} [Field α] [LinearOrder α] [FloorRing α] (b : Machine α)
 
 /-- The same factor as the code has it: `notch_q / notch_p`, in doubles. -/
-noncomputable def factor (o : Out) : ℝ := b.rnd (b.rnd o.q / b.rnd o.p)
+def factor (o : Out) : α := b.rnd (b.rnd o.q / b.rnd o.p)
 
-open Classical in
 /-- `fp_decide`, up to the index. The numbers are the places of the products that a build may fuse. -/
-noncomputable def fpDecide (o : Out) (v bound : ℝ) : Option ℤ :=
+def fpDecide (o : Out) (v bound : α) : Option ℤ :=
   let s := b.factor o
   let c := b.rnd (1.5 * s)
   let t := b.rnd (v * s)
@@ -70,9 +70,35 @@ noncomputable def fpDecide (o : Out) (v bound : ℝ) : Option ℤ :=
     if |b.rnd (b.prod 2 v s - j)| < b.rnd (1 / 2 - if o.Dyadic then b.prod 3 bound c else bt) then some j else none
   else
     let f := ⌊t⌋
-    if bt < b.rnd (b.prod 4 v s - f) ∧ bt < b.rnd (b.rnd ((f + 1 : ℤ) : ℝ) - b.prod 5 v s) then
+    if bt < b.rnd (b.prod 4 v s - f) ∧ bt < b.rnd (b.rnd ((f + 1 : ℤ) : α) - b.prod 5 v s) then
       some (o.mode.fromFloor f)
     else none
+
+/-- The largest index that `dd_decide` sizes its margin for (`most`), from the range `[lo, hi]` of its range check. -/
+def ddMost (lo hi : α) : α := max (-lo) hi
+
+/-- `dd_decide`, up to the index, from the value index as a double-double `tHi + tLo` and `c = 1.5·s`. `margin` is the
+constant that the code adds to the bound, and `[lo, hi]` the output's range with some slack.
+On a dyadic notch `tHi` and `tLo` are products by a power of two, which a build may fuse into the sums below: fusing
+changes `tLo` only below the normal range, and the theorem holds for any `tLo`. -/
+def ddDecide (o : Out) (inRange : Bool) (lo hi margin c bound tHi tLo : α) : Option ℤ :=
+  let j₁ := b.nint tHi
+  if inRange = false ∧ ¬(lo ≤ j₁ ∧ (j₁ : α) ≤ hi) then none
+  else
+    let u := b.rnd (b.rnd (tHi - j₁) + tLo)
+    let bt := b.rnd (b.prod 0 bound c + margin)
+    if o.mode.isNearest then
+      let j₂ := b.nint u
+      if |b.rnd (u - j₂)| < b.rnd (1 / 2 - bt) then some (j₁ + j₂) else none
+    else
+      let d := b.rnd (u - ⌊u⌋)
+      if bt < d ∧ bt < b.rnd (1 - d) then some (o.mode.fromFloor (j₁ + ⌊u⌋)) else none
+
+end Machine
+
+namespace Build
+open Machine
+variable (b : Build)
 
 /-- The notch's parts are 64-bit: what the double tier's outputs have. -/
 structure _root_.Libq.Out.Small (o : Out) : Prop where
@@ -137,7 +163,7 @@ theorem factor_err {o : Out} (h : o.Small) :
     rw [this]
     exact mul_le_mul f₁ (by rw [hU]; norm_num) (by norm_num) f₀.le
   obtain ⟨c₁, c₂⟩ := b.rnd_between (x := b.rnd o.q / b.rnd o.p) (by linarith)
-  unfold Build.factor
+  unfold Machine.factor
   constructor
   · calc o.factor * (1 - 3.01 * U) ≤ o.factor * ((1 - 2 * U) * (1 - U)) := by gcongr; rw [hU]; norm_num
       _ = o.factor * (1 - 2 * U) * (1 - U) := by ring
@@ -151,7 +177,9 @@ theorem factor_err {o : Out} (h : o.Small) :
 /-- On a dyadic notch it is the exact one, a power of two. -/
 theorem factor_dyadic {o : Out} (h : o.Small) (hd : o.Dyadic) :
     ∃ k : ℤ, -64 ≤ k ∧ o.factor = 2 ^ k ∧ b.factor o = 2 ^ k := by
-  obtain ⟨i, k, hi, hk⟩ := hd
+  obtain ⟨hi, hk⟩ := hd
+  generalize o.p.log2 = i at hi
+  generalize o.q.log2 = k at hk
   have ei : b.rnd o.p = 2 ^ (i : ℤ) := by
     have : (o.p : ℝ) = 2 ^ (i : ℤ) := by rw [hi]; push_cast; simp
     rw [this]; exact b.rnd_eq (isDouble_zpow (by omega))
@@ -163,7 +191,7 @@ theorem factor_dyadic {o : Out} (h : o.Small) (hd : o.Dyadic) :
     exact (Nat.pow_lt_pow_iff_right (by norm_num)).1 this
   refine ⟨k - i, by omega, ?_, ?_⟩
   · unfold Out.factor; rw [hi, hk, zpow_sub₀ (by norm_num)]; push_cast; simp
-  · unfold Build.factor
+  · unfold Machine.factor
     rw [ei, ek, ← zpow_sub₀ (by norm_num)]
     exact b.rnd_eq (isDouble_zpow (by omega))
 
@@ -202,7 +230,7 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
       (∀ n, |o.index y - b.prod n v (b.factor o)| ≤ 5 / 4 * (bound * o.factor) + r)
         ∧ ∀ n, |b.rnd (v * b.factor o) - b.prod n v (b.factor o)| ≤ 2 * r := fun r hx => by
     have hp : ∀ n, |b.prod n v (b.factor o) - v * o.factor| ≤ r := fun n => by
-      apply hx; unfold Build.prod; split_ifs <;> simp
+      apply hx; unfold Machine.prod; split_ifs <;> simp
     constructor <;> intro n
     · calc _ = |(o.index y - v * o.factor) - (b.prod n v (b.factor o) - v * o.factor)| := by congr 1; ring
         _ ≤ _ := (abs_sub _ _).trans (add_le_add hy' (hp n))
@@ -256,7 +284,7 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
     · have := r₁ n; rw [U_val] at *; linarith
     · have := b.prod_err n v s
       have : |b.rnd (v * s) - b.prod n v s| ≤ U * |v * s| + η := by
-        unfold Build.prod; split_ifs
+        unfold Machine.prod; split_ifs
         · exact v₄
         · rw [sub_self, abs_zero]; positivity
       rw [U_val] at *; linarith
@@ -306,7 +334,6 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
       rw [U_val] at *
       linarith
 
-open Classical in
 /-- **`fp_decide` is sound** in every build: the index it gives is the rounded true value. -/
 theorem fpDecide_sound {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
     (hr : U * |v| ≤ bound) (hy : |v - y| ≤ 5 / 4 * bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) :
@@ -364,26 +391,6 @@ theorem fpDecide_sound {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble 
     exact (round_inside hm' (by linarith) (by linarith)).symm
 
 /-! ## `dd_decide` -/
-
-/-- The largest index that `dd_decide` sizes its margin for (`most`), from the range `[lo, hi]` of its range check. -/
-noncomputable def ddMost (lo hi : ℝ) : ℝ := max (-lo) hi
-
-/-- `dd_decide`, up to the index, from the value index as a double-double `tHi + tLo` and `c = 1.5·s`. `margin` is the
-constant that the code adds to the bound, and `[lo, hi]` the output's range with some slack.
-On a dyadic notch `tHi` and `tLo` are products by a power of two, which a build may fuse into the sums below: fusing
-changes `tLo` only below the normal range, and the theorem holds for any `tLo`. -/
-noncomputable def ddDecide (o : Out) (inRange : Bool) (lo hi margin c bound tHi tLo : ℝ) : Option ℤ :=
-  let j₁ := b.nint tHi
-  if inRange = false ∧ ¬(lo ≤ j₁ ∧ (j₁ : ℝ) ≤ hi) then none
-  else
-    let u := b.rnd (b.rnd (tHi - j₁) + tLo)
-    let bt := b.rnd (b.prod 0 bound c + margin)
-    if o.mode.isNearest then
-      let j₂ := b.nint u
-      if |b.rnd (u - j₂)| < b.rnd (1 / 2 - bt) then some (j₁ + j₂) else none
-    else
-      let d := b.rnd (u - ⌊u⌋)
-      if bt < d ∧ bt < b.rnd (1 - d) then some (o.mode.fromFloor (j₁ + ⌊u⌋)) else none
 
 theorem η_le_U : 1000000 * η ≤ U * U := by
   calc 1000000 * η ≤ 2 ^ (20 : ℤ) * 2 ^ (-1075 : ℤ) := by unfold η; gcongr; norm_num

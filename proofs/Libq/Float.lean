@@ -17,8 +17,9 @@ public import Mathlib.Tactic.Ring
 A double is a real `m · 2^e` with `|m| < 2^53` and `e ≥ -1074`: binary64 with its gradual underflow, but without its
 largest exponent. Overflow, infinities and NaN are outside the model.
 
-A `Build` is what may differ between two compilations of the library: how a tie is rounded, and which products the
-compiler fuses into the sum that follows them (`-ffp-contract=fast`). Every theorem holds for all of them.
+The C++ code is written once, on a `Machine`: its rounding, its `nearbyint`, and which products the compiler fuses into
+the sum that follows them (`-ffp-contract=fast`). On the rationals it runs, and `Check.lean` compares it with the C++.
+A `Build` is a machine on the reals that rounds to a nearest double. Every theorem holds for all of them.
 -/
 
 @[expose] public section
@@ -119,26 +120,29 @@ theorem IsDouble.sub_int {x : ℝ} (h : IsDouble x) {n : ℤ} (hn : |x - n| ≤ 
         exact Int.abs_lt_one_iff.1 (by exact_mod_cast h₆)
       rw [h₅, Int.cast_zero, sub_zero]; exact ⟨m, -k, hm, he, rfl⟩
 
+/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, and whether the product at a
+numbered place in the code is fused into the sum after it. -/
+structure Machine (α : Type) where
+  rnd : α → α
+  nint : α → ℤ
+  fuse : ℕ → Bool
+
+/-- The product `x·y` at place `n`, as the sum after it reads it. -/
+def Machine.prod {α : Type} [Mul α] (b : Machine α) (n : ℕ) (x y : α) : α := if b.fuse n then x * y else b.rnd (x * y)
+
 /-- What may differ between two builds. -/
-structure Build where
-  /-- The rounding of every operation: to a nearest double, whichever one on a tie. -/
-  rnd : ℝ → ℝ
+structure Build extends Machine ℝ where
+  /-- Every operation rounds to a nearest double, whichever one on a tie. -/
   rnd_double : ∀ x, IsDouble (rnd x)
   rnd_nearest : ∀ x y, IsDouble y → |rnd x - x| ≤ |y - x|
   rnd_neg : ∀ x, rnd (-x) = -rnd x
-  /-- `nearbyint`: an integer within ½, whichever one on a tie. -/
-  nint : ℝ → ℤ
+  /-- `nearbyint` gives an integer within ½, whichever one on a tie. -/
   nint_near : ∀ x, |x - nint x| ≤ 1 / 2
-  /-- Whether the product at a place in the code is fused into the sum after it. -/
-  fuse : ℕ → Bool
   /-- Whether the floating-point tiers run: not under `LIBQ_MATH_NO_FP`, nor in constant evaluation. -/
   tiers : Bool
 
 namespace Build
 variable (b : Build)
-
-/-- The product `x·y` at place `n`, as the sum after it reads it. -/
-noncomputable def prod (n : ℕ) (x y : ℝ) : ℝ := if b.fuse n then x * y else b.rnd (x * y)
 
 theorem rnd_eq {x : ℝ} (h : IsDouble x) : b.rnd x = x := by
   have := b.rnd_nearest x x h
@@ -244,7 +248,7 @@ theorem rnd_err_normal {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) : |b.rnd x - x
 
 /-- The same for a product that may be fused. -/
 theorem prod_err (n : ℕ) (x y : ℝ) : |b.prod n x y - x * y| ≤ U * |x * y| + η := by
-  unfold prod
+  unfold Machine.prod
   split_ifs
   · have := mul_nonneg U_pos.le (abs_nonneg (x * y))
     have := η_pos
