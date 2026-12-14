@@ -20,7 +20,8 @@ namespace q::detail
   struct multiplication
   {
     static constexpr grid result_grid = grid_of<L> * grid_of<R>;
-    using result = id<key{result_grid, result_flags<L, R>}>; // the operands' shared policy
+    static constexpr key result_key{result_grid, result_flags<L, R>}; // the operands' shared policy
+    using result = id<result_key>;
 
     // Total, as a sum is: the policy has nothing to decide.
     template <policy_flag F = none, typename E = empty_ref>
