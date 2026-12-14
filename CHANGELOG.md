@@ -121,6 +121,10 @@ github.com/PeterNeiss/libq.
   - `log` and `sqrt` of a multivector have double and double-double tiers, as
     `exp` has (a complex number onto a 2^-20 grid: log 1.7 µs → 14 ns, sqrt
     1.8 µs → 9 ns). The results are the same.
+  - `exp`, `log` and `sqrt` of a multivector take the double-double tier for
+    parts of up to 2^94 notches from 0, as a number's do: a rotor's `exp` onto
+    2^-64 3.6 µs → 76 ns, a complex number's `log` 2.0 µs → 87 ns, its `sqrt`
+    2.3 µs → 73 ns, and onto 2^-60 `exp` and `log` are 10–30% faster.
 - Checked loops (measured: docs/performance.md, the paper's p02 and p03):
   - `q::sum` vectorizes at `-O2` too: it adds runs of 64 elements, a loop of
     known length (a checked sum of 1000 `u32`: 0.214 → 0.069 ns per element at
@@ -217,6 +221,13 @@ github.com/PeterNeiss/libq.
   were right.
 - `math::log` and `math::sqrt` of a multivector compile for parts past about
   ±709: they computed the bounds of `exp`'s result, which overflow there.
+- `math::log` of a multivector compiles with parts and results as fine as
+  2^-52: the exact engine's tables there passed the compiler's evaluation
+  limit as one constant, and are now one constant per entry.
+- `math::log` and `math::sqrt` of a multivector, on the exact engine, prove
+  their result next to a part of about 2^-60 and less: their error count
+  overflowed there, so the result was stored as the nearest point without
+  proof (a guess, which no case found to be wrong).
 
 ## 0.12.0 — 2026-12-04
 
