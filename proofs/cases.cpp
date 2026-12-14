@@ -338,6 +338,30 @@ void exps_logs_base(int n)
   }
 }
 
+// c: the double tier's sinh (0 the plain form, 1 the sharp one), cosh (2) and tanh (3), with Rel and Abs of the bound.
+template <int T>
+void hyperbolics(int n)
+{
+  using K = fpk::exp_k<T>;
+  constexpr bool plain{T <= fpk::plain_bits};
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    double       bound;
+    const auto   line = [&](std::int64_t fn, double v, double rel, double abs)
+    {
+      std::cout << 'c';
+      put(fn), put(std::int64_t{K::N}), put(std::int64_t{K::NSh}), put(rel), put(abs), put(x), put(v);
+      std::cout << '\n';
+    };
+    const double s{K::sinh(x, bound)};
+    line(plain ? 0 : 1, s, plain ? K::SinhPlainRel : K::SinhRel, plain ? K::SinhPlainAbs : 0);
+    line(2, K::cosh(x, bound), K::CoshRel, 0);
+    if (std::fabs(x) <= 300)
+      line(3, K::tanh(x, bound), K::TanhRel, K::TanhAbs);
+  }
+}
+
 // G: exp_core at precision W of x = num/den, |x| < 2^Mag.
 // g: exp2_core.
 template <int Mag, int KMax, int... W>
@@ -746,7 +770,7 @@ int main(int argc, char** argv)
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.
-  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...), (logs<11 + T>(20), ...), (exps_logs_base<11 + T>(20), ...); }(
+  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...), (logs<11 + T>(20), ...), (exps_logs_base<11 + T>(20), ...), (hyperbolics<11 + T>(T > 44 ? 60 : 10), ...); }(
    
     std::make_integer_sequence<int, fpk::full_bits - 10>{});
   inputs<id<"[-1000..1000] 1/1000">>(200), inputs<id<"[-30..30] 3/7">>(200), inputs<id<"[0..1] 1/1000000007">>(200);

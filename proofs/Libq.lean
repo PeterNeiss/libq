@@ -33,6 +33,7 @@ public import Libq.Tiers
 public import Libq.ExpLike
 public import Libq.Exp2
 public import Libq.LogB
+public import Libq.Hyperbolic
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 

@@ -188,6 +188,17 @@ def check (f : Array String) : Bool := Id.run do
     let ten := z 1 = 1; let N := (z 2).toNat
     let v := machine.logBValue ten N (d 4)
     return 2 ≤ N ∧ N ≤ 9 ∧ logBRel ten N ≤ 1001 / 1000 * d 3 ∧ v = d 5 ∧ machine.expBound (d 3) |v| = d 6
+  | "c" =>
+    let N := (z 2).toNat; let NS := (z 3).toNat; let x := d 6
+    let r := 117 / 100 * expRel N
+    let t : ℚ := 1187 / 1000
+    let (v, ok) : ℚ × Bool := match z 1 with -- the value, and that the code's constants are as large as the proofs need
+      | 0 => (machine.sinhPlain N x, 1002 / 1000 * (r + 2 * u) ≤ t * d 4 ∧ 1002 / 1000 * (r + u) ≤ t * d 5)
+      | 1 => (machine.sinhSharp N NS x, 6 ≤ NS ∧ NS ≤ 9 ∧ 119 / 100 * sinhPolyRel NS ≤ 1191 / 1000 * d 4
+          ∧ r * (16684 / 10000) + 13344 / 10000 * u ≤ t * d 4)
+      | 2 => (machine.coshValue N x, 1002 / 1000 * (r + 2 * u) ≤ t * d 4)
+      | _ => (machine.tanhValue N x, 501 / 1000 * r ≤ t * d 5 ∧ 301 / 100 * u ≤ t * d 4)
+    return v = d 7 ∧ ok
   | "g" =>
     let a := exp2Core (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
     return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat

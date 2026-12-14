@@ -447,7 +447,7 @@ namespace q::math::detail::fp
     // The hyperbolics from e = e^x within Rel:
     // cosh's two positive terms keep it relative (1/e adds one rounding, the sum another);
     // tanh = (e^2x − 1)/(e^2x + 1) is within Rel + |t|·(Rel + 3U).
-    // sinh of a = |x| ≥ ln 2 (ln2_full is above it) takes (e − 1/e)/2 with e ≥ 2:
+    // sinh of a = |x| ≥ ln 2 (from ln2_full, 2.3·10^-17 below it) takes (e − 1/e)/2 with e ≥ 2 but for a hair:
     // e's Rel and 1/e's Rel + U over the difference are at most Rel·coth a + U/(e² − 1) ≤ Rel·5/3 + U/3,
     // and the difference rounds once; below ln 2 the odd series, relative (sinh_poly_rel).
     // The plain form takes the difference throughout: within (Rel + U)·cosh x + U·|sinh x|, and cosh ≤ |sinh| + 1.
