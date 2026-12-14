@@ -1,7 +1,7 @@
 module
 
-public import Libq.Determinism
 public import Libq.Horner
+public import Libq.OneInput
 public import Libq.Taylor
 public import Mathlib.Tactic.IntervalCases
 
@@ -548,85 +548,6 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
   · exact sinCase
 
 /-! ## What `fp_decide` gets -/
-
-/-- `input_double` of index `j` on the notch `p/q`, where the value need not be a double. -/
-def Machine.inputDouble {α : Type} [Field α] (b : Machine α) (p q : ℕ) (j : ℤ) : α :=
-  b.rnd (b.rnd ((j : α) * b.rnd p) / b.rnd q)
-
-/-- It is within `input_rel` of the exact value. -/
-theorem inputDouble_err (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' : q < 2 ^ 64) (j : ℤ) :
-    |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := by
-  have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 ^ 66 := by
-    have : (1 : ℝ) / 2 ^ 66 = 2 ^ (-66 : ℤ) := by norm_num
-    rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  have small : (1 : ℝ) / 2 ^ 66 ≤ 1 / 2 := by norm_num
-  have hU := U_val
-  have pos : ∀ j : ℤ, 0 < j → |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := fun j hj => by
-    have j₁ : (1 : ℝ) ≤ j := by exact_mod_cast hj
-    have p₁ : (1 : ℝ) ≤ p := by exact_mod_cast hp
-    have q₁ : (1 : ℝ) ≤ q := by exact_mod_cast hq
-    have q₂ : (q : ℝ) ≤ 2 ^ 64 := by exact_mod_cast hq'.le
-    obtain ⟨a₁, a₂⟩ := b.rnd_between (x := p) (by linarith)
-    obtain ⟨c₁, c₂⟩ := b.rnd_between (x := q) (by linarith)
-    have a₀ : 1 / 2 ≤ b.rnd p := by rw [hU] at a₁; linarith
-    have c₀ : 1 / 2 ≤ b.rnd q := by rw [hU] at c₁; linarith
-    have m₀ : 1 / 2 ≤ j * b.rnd p := by nlinarith
-    obtain ⟨m₁, m₂⟩ := b.rnd_between (x := j * b.rnd p) (by linarith)
-    have hjp : (1 : ℝ) ≤ j * p := by nlinarith
-    -- the product and the divisor against the exact ones
-    have m₃ : j * p * (1 - 2 * U) ≤ b.rnd (j * b.rnd p) := by
-      calc j * p * (1 - 2 * U) ≤ j * (p * (1 - U)) * (1 - U) := by rw [hU]; linarith
-        _ ≤ j * b.rnd p * (1 - U) := by gcongr; rw [hU]; norm_num
-        _ ≤ _ := m₁
-    have m₄ : b.rnd (j * b.rnd p) ≤ j * p * (1 + 2.001 * U) := by
-      calc _ ≤ j * b.rnd p * (1 + U) := m₂
-        _ ≤ j * (p * (1 + U)) * (1 + U) := by gcongr
-        _ ≤ _ := by rw [hU]; linarith
-    have q₀ : (0 : ℝ) < q := by linarith
-    have r₀ : 0 < b.rnd q := by linarith
-    set y : ℝ := j * p / q with hy
-    have yq : y * q = j * p := by rw [hy]; field_simp
-    have y₀ : 1 / 2 ^ 64 ≤ y := by
-      rw [hy, div_le_div_iff₀ (by positivity) q₀]; nlinarith
-    have d₁ : y * (1 - 3.001 * U) ≤ b.rnd (j * b.rnd p) / b.rnd q := by
-      rw [le_div_iff₀ r₀]
-      calc y * (1 - 3.001 * U) * b.rnd q ≤ y * (1 - 3.001 * U) * (q * (1 + U)) := by
-            gcongr; exact mul_nonneg (by linarith [(by positivity : (0 : ℝ) < 1 / 2 ^ 64)]) (by rw [hU]; norm_num)
-        _ = y * q * ((1 - 3.001 * U) * (1 + U)) := by ring
-        _ ≤ y * q * (1 - 2 * U) := by rw [yq]; gcongr; rw [hU]; norm_num
-        _ ≤ _ := by rw [yq]; exact m₃
-    have d₂ : b.rnd (j * b.rnd p) / b.rnd q ≤ y * (1 + 3.002 * U) := by
-      rw [div_le_iff₀ r₀]
-      calc _ ≤ j * p * (1 + 2.001 * U) := m₄
-        _ ≤ y * q * ((1 + 3.002 * U) * (1 - U)) := by rw [yq]; gcongr; rw [hU]; norm_num
-        _ = y * (1 + 3.002 * U) * (q * (1 - U)) := by ring
-        _ ≤ _ := by gcongr
-    have d₀ : (2 : ℝ) ^ (-1022 : ℤ) ≤ b.rnd (j * b.rnd p) / b.rnd q := by
-      refine tiny.trans (le_trans ?_ d₁)
-      rw [hU]; norm_num at y₀ ⊢; linarith
-    obtain ⟨e₁, e₂⟩ := b.rnd_between d₀
-    unfold Machine.inputDouble
-    generalize b.rnd (j * b.rnd p) / b.rnd q = d at *
-    have x₀ : 0 < b.rnd d := by
-      have : 0 < d := lt_of_lt_of_le (by positivity) d₀
-      rw [hU] at e₁; linarith
-    have y₁ : 0 < y := lt_of_lt_of_le (by positivity) y₀
-    rw [abs_of_pos x₀, abs_le]
-    rw [hU] at *
-    norm_num at *
-    constructor <;> linarith
-  rcases lt_trichotomy j 0 with hj | rfl | hj
-  · have h := pos (-j) (by omega)
-    have e : b.inputDouble p q (-j) = -b.inputDouble p q j := by
-      unfold Machine.inputDouble
-      push_cast
-      rw [neg_mul, b.rnd_neg, neg_div, b.rnd_neg]
-    rw [e, abs_neg] at h
-    rw [← abs_neg]
-    convert h using 2
-    push_cast; ring
-  · simp [Machine.inputDouble, b.rnd_eq isDouble_zero]
-  · exact pos j hj
 
 /-- The code's bound, as it is rounded, against its formula. -/
 theorem trigBound_ge (b : Build) {Rel AbsX v x : ℝ} (hR : 0 ≤ Rel) (hA : 0 ≤ AbsX) :

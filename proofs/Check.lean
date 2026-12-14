@@ -56,11 +56,26 @@ def slot (o : Out) (j : Option ℤ) : Option ℤ :=
   | some (.slot j) => some j
   | _ => none
 
+/-- `start_bits`: the bits that resolve the notch, and 8 more. -/
+def startBits (o : Out) : ℕ := (max (max ((o.q.size : ℤ) - o.p.size + 2) 0 + 8) 16).toNat
+/-- `decide` alone, which gives what `decide_fast` gives where that applies. -/
+def noQuick (o : Out) : ℕ → Quick := fun _ => ⟨false, 1, o.q, 0⟩
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
   let opt (i : ℕ) : Option ℤ := if f[i]! = "-" then none else some (z i)
   match f[0]! with
+  | "K" =>
+    let c : Option ℚ := match f[1]! with
+      | "two_over_pi" => twoOverPi | "pi_half" => piHalfHi | "half_pi_lo" => piHalfLo
+      | "log2e" => log2e | "ln2_hi" => ln2Hi | "ln2_lo" => ln2Lo
+      | _ => none
+    return c = some (d 2)
+  | "M" =>
+    let g := (if f[1]! = "exp" then expFit else atanhFit) (z 2).toNat
+    let c := (f.toList.drop 3).map parseDouble
+    return g.poly ++ [dyadic g.err] = c ∧ g.coef.length = (z 2).toNat
   | "I" =>
     let some o := parseOut f | return false
     let Q := (z 8).toNat; let shift := (z 9).toNat
@@ -92,15 +107,33 @@ def check (f : Array String) : Bool := Id.run do
     let some o := parseOut f | return false
     let cosine := z 7 = 1
     let x : ℚ := mkRat (z 10) (z 11).toNat
-    -- start_bits: the bits that resolve the notch, and 8 more
-    let W := max (max ((o.q.size : ℤ) - o.p.size + 2) 0 + 8) 16 |>.toNat
+    let W := startBits o
     let Ws := precisions W ((if cosine then 2 else 3) * (64 * (z 9).toNat))
     let deep := (z 14).toNat
-    let steps := Ws.map fun W => { approx := trigCore (z 8).toNat (turn cosine) x W, quick := false, K := 1, Q := o.q,
-                                   shift := 0, refuse := false : Step }
-    let j := if x = 0 then some (roundedDiv o.mode (if cosine then o.q else 0) o.p) else o.firstSlot steps
+    let j := if x = 0 then some (roundedDiv o.mode (if cosine then o.q else 0) o.p) 
+      else o.firstSlot (steps (trigCore (z 8).toNat (turn cosine) x) (noQuick o) Ws)
     return z 12 = W ∧ z 13 = 4 * W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
       ∧ |x| ≤ 2 ^ (z 8).toNat ∧ j.map o.store = some (.slot (z 15))
+  | "E" =>
+    let N := (z 1).toNat
+    let v := machine.expValue N (d 3)
+    return 4 ≤ N ∧ N ≤ 13 ∧ expRel N ≤ 1001 / 1000 * d 2 ∧ v = d 4 ∧ machine.expBound (d 2) v = d 5
+  | "G" =>
+    if (z 3).toNat ≠ 0 then
+      let a := expCore (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
+      return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+    return false
+  | "H" =>
+    let some o := parseOut f | return false
+    let KMax := (z 7).toNat; let Mag := (z 8).toNat
+    let x : ℚ := mkRat (z 10) (z 11).toNat
+    let W := startBits o
+    let deep := (z 13).toNat
+    let Ws := precisions W (max (deepScaled Mag 1443) (2 * (64 * (z 9).toNat)))
+    let j := if x = 0 then some (roundedDiv o.mode o.q o.p) else o.firstSlot (steps (expCore KMax x) (noQuick o) Ws)
+    return z 12 = W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else []) ∧ |x| ≤ 2 ^ Mag
+      ∧ (o.last + 1) * o.p ≤ 2 ^ KMax * o.q -- exp_determinism's bound of the output
+      ∧ j.map o.store = some (.slot (z 14))
   | _ => return false
 
 def main (args : List String) : IO UInt32 := do

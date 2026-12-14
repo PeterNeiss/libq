@@ -43,6 +43,32 @@ void put(bool decided, const Out& r)
     std::cout << " -";
 }
 
+// K: a constant by name. M: a fit by name and length, its coefficients from the constant term up and its error.
+void constant(const char* name, double v)
+{
+  std::cout << "K " << name;
+  put(v);
+  std::cout << '\n';
+}
+template <std::size_t N>
+void fit(const char* name, const fpk::minimax::fit<N>& f)
+{
+  std::cout << "M " << name << ' ' << N;
+  for (std::size_t i = N; i-- > 0;)
+    put(f.C[i]);
+  put(f.Err);
+  std::cout << '\n';
+}
+void constants()
+{
+  constant("two_over_pi", fpk::two_over_pi), constant("pi_half", fpk::pi_half), constant("half_pi_lo", fpk::half_pi_lo);
+  constant("log2e", fpk::log2e), constant("ln2_hi", fpk::ln2_hi), constant("ln2_lo", fpk::ln2_lo);
+  []<int... I>(std::integer_sequence<int, I...>) { (fit("exp", fpk::minimax::exp_fit<4 + I>), ...); }(
+    std::make_integer_sequence<int, fpk::minimax::exp_max - 3>{});
+  []<int... I>(std::integer_sequence<int, I...>) { (fit("atanh", fpk::minimax::atanh_fit<2 + I>), ...); }(
+    std::make_integer_sequence<int, fpk::minimax::atanh_max - 1>{});
+}
+
 // The output: its mode, notch p/q, first and last index, and policy (0 clamp, 1 wrap, 2 report).
 template <class Out>
 void output(char tag)
@@ -271,16 +297,85 @@ void results(int n)
   results<Out, J, engine::trig::sin>(n), results<Out, J, engine::trig::cos>(n);
 }
 
+// E: the double tier's exp at the target T, with its size, constant and bound.
+template <int T>
+void exps(int n)
+{
+  using K = fpk::exp_k<T>;
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    double       bound;
+    const double v{K::exp(x, bound)};
+    std::cout << 'E';
+    put(std::int64_t{K::N});
+    put(K::Rel);
+    put(x);
+    put(v);
+    put(bound);
+    std::cout << '\n';
+  }
+}
+
+// G: exp_core at precision W of x = num/den, |x| < 2^Mag.
+template <int Mag, int KMax, int... W>
+void exp_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto den{static_cast<std::int64_t>(rng() >> (1 + below(62))) + 1};
+    const auto num{static_cast<std::int64_t>((2 * unit() - 1) * std::ldexp(1.0, Mag - below(12)) * static_cast<double>(den) / 1024)};
+    const auto one = [&]<int P>()
+    {
+      const auto a{engine::exp_core<1, Mag, KMax>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>()};
+      std::cout << 'G';
+      for (const std::int64_t i : {std::int64_t{KMax}, num, den, std::int64_t{P}})
+        put(i);
+      put(a.Value);
+      put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
+// H: the integer path's result for exp of x onto Out.
+template <class Out, class In>
+void exp_results(int n)
+{
+  constexpr int KMax{engine::exp_out_kmax<Out, In>}, W{engine::start_bits<Out>};
+  using core = engine::exp_core<engine::input_limbs<In>, engine::in_mag<In>, KMax>;
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('H');
+    for (const std::int64_t i : {std::int64_t{KMax}, std::int64_t{engine::in_mag<In>},
+                                 static_cast<std::int64_t>(engine::input_limbs<In>), static_cast<std::int64_t>(v.Num),
+                                 static_cast<std::int64_t>(v.Den), std::int64_t{W}, std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
+  constants();
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.
-  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...); }(
+  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...); }(
     std::make_integer_sequence<int, fpk::full_bits - 10>{});
   inputs<id<"[-1000..1000] 1/1000">>(200), inputs<id<"[-30..30] 3/7">>(200), inputs<id<"[0..1] 1/1000000007">>(200);
   cores<1, 16, 17, 40, 64, 144, 208>(30), cores<21, 16, 33, 64, 100, 256>(30);
   results<id<"[-1..1] 1/16 round_floor">>(40), results<id<"[-1..1] 1/1000 round_half_away">>(40);
   results<id<"[-2..2] 1/1099511627776 round_ceil">>(40), results<id<"[0..3/8] 3/1024 round_half_even|clamp">>(40);
+  exp_cores<10, 2, 16, 40, 64, 1200>(40), exp_cores<10, 20, 16, 33, 144>(40);
+  exp_results<id<"[0..1] 1/1024 round_ceil|clamp">, id<"[-600..600] 1/8">>(100);
+  exp_results<id<"[0..1] 1/1024 round_ceil|clamp">, id<"[-200..0] 1/8">>(100);
+  exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
+  exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
 }

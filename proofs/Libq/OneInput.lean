@@ -1,0 +1,196 @@
+module
+
+public import Libq.Determinism
+
+/-!
+# A function of one input on the double tier
+
+What every such function shares: how the tier reads the input, the precisions of the integer path, and that the integer
+path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound.
+-/
+
+@[expose] public section
+
+namespace Libq
+
+/-- `input_double` of index `j` on the notch `p/q`, where the value need not be a double. -/
+def Machine.inputDouble {α : Type} [Field α] (b : Machine α) (p q : ℕ) (j : ℤ) : α :=
+  b.rnd (b.rnd ((j : α) * b.rnd p) / b.rnd q)
+
+/-- It is within `input_rel` of the exact value. -/
+theorem inputDouble_err (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' : q < 2 ^ 64) (j : ℤ) :
+    |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := by
+  have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 ^ 66 := by
+    have : (1 : ℝ) / 2 ^ 66 = 2 ^ (-66 : ℤ) := by norm_num
+    rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  have small : (1 : ℝ) / 2 ^ 66 ≤ 1 / 2 := by norm_num
+  have hU := U_val
+  have pos : ∀ j : ℤ, 0 < j → |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := fun j hj => by
+    have j₁ : (1 : ℝ) ≤ j := by exact_mod_cast hj
+    have p₁ : (1 : ℝ) ≤ p := by exact_mod_cast hp
+    have q₁ : (1 : ℝ) ≤ q := by exact_mod_cast hq
+    have q₂ : (q : ℝ) ≤ 2 ^ 64 := by exact_mod_cast hq'.le
+    obtain ⟨a₁, a₂⟩ := b.rnd_between (x := p) (by linarith)
+    obtain ⟨c₁, c₂⟩ := b.rnd_between (x := q) (by linarith)
+    have a₀ : 1 / 2 ≤ b.rnd p := by rw [hU] at a₁; linarith
+    have c₀ : 1 / 2 ≤ b.rnd q := by rw [hU] at c₁; linarith
+    have m₀ : 1 / 2 ≤ j * b.rnd p := by nlinarith
+    obtain ⟨m₁, m₂⟩ := b.rnd_between (x := j * b.rnd p) (by linarith)
+    have hjp : (1 : ℝ) ≤ j * p := by nlinarith
+    -- the product and the divisor against the exact ones
+    have m₃ : j * p * (1 - 2 * U) ≤ b.rnd (j * b.rnd p) := by
+      calc j * p * (1 - 2 * U) ≤ j * (p * (1 - U)) * (1 - U) := by rw [hU]; linarith
+        _ ≤ j * b.rnd p * (1 - U) := by gcongr; rw [hU]; norm_num
+        _ ≤ _ := m₁
+    have m₄ : b.rnd (j * b.rnd p) ≤ j * p * (1 + 2.001 * U) := by
+      calc _ ≤ j * b.rnd p * (1 + U) := m₂
+        _ ≤ j * (p * (1 + U)) * (1 + U) := by gcongr
+        _ ≤ _ := by rw [hU]; linarith
+    have q₀ : (0 : ℝ) < q := by linarith
+    have r₀ : 0 < b.rnd q := by linarith
+    set y : ℝ := j * p / q with hy
+    have yq : y * q = j * p := by rw [hy]; field_simp
+    have y₀ : 1 / 2 ^ 64 ≤ y := by
+      rw [hy, div_le_div_iff₀ (by positivity) q₀]; nlinarith
+    have d₁ : y * (1 - 3.001 * U) ≤ b.rnd (j * b.rnd p) / b.rnd q := by
+      rw [le_div_iff₀ r₀]
+      calc y * (1 - 3.001 * U) * b.rnd q ≤ y * (1 - 3.001 * U) * (q * (1 + U)) := by
+            gcongr; exact mul_nonneg (by linarith [(by positivity : (0 : ℝ) < 1 / 2 ^ 64)]) (by rw [hU]; norm_num)
+        _ = y * q * ((1 - 3.001 * U) * (1 + U)) := by ring
+        _ ≤ y * q * (1 - 2 * U) := by rw [yq]; gcongr; rw [hU]; norm_num
+        _ ≤ _ := by rw [yq]; exact m₃
+    have d₂ : b.rnd (j * b.rnd p) / b.rnd q ≤ y * (1 + 3.002 * U) := by
+      rw [div_le_iff₀ r₀]
+      calc _ ≤ j * p * (1 + 2.001 * U) := m₄
+        _ ≤ y * q * ((1 + 3.002 * U) * (1 - U)) := by rw [yq]; gcongr; rw [hU]; norm_num
+        _ = y * (1 + 3.002 * U) * (q * (1 - U)) := by ring
+        _ ≤ _ := by gcongr
+    have d₀ : (2 : ℝ) ^ (-1022 : ℤ) ≤ b.rnd (j * b.rnd p) / b.rnd q := by
+      refine tiny.trans (le_trans ?_ d₁)
+      rw [hU]; norm_num at y₀ ⊢; linarith
+    obtain ⟨e₁, e₂⟩ := b.rnd_between d₀
+    unfold Machine.inputDouble
+    generalize b.rnd (j * b.rnd p) / b.rnd q = d at *
+    have x₀ : 0 < b.rnd d := by
+      have : 0 < d := lt_of_lt_of_le (by positivity) d₀
+      rw [hU] at e₁; linarith
+    have y₁ : 0 < y := lt_of_lt_of_le (by positivity) y₀
+    rw [abs_of_pos x₀, abs_le]
+    rw [hU] at *
+    norm_num at *
+    constructor <;> linarith
+  rcases lt_trichotomy j 0 with hj | rfl | hj
+  · have h := pos (-j) (by omega)
+    have e : b.inputDouble p q (-j) = -b.inputDouble p q j := by
+      unfold Machine.inputDouble
+      push_cast
+      rw [neg_mul, b.rnd_neg, neg_div, b.rnd_neg]
+    rw [e, abs_neg] at h
+    rw [← abs_neg]
+    convert h using 2
+    push_cast; ring
+  · simp [Machine.inputDouble, b.rnd_eq isDouble_zero]
+  · exact pos j hj
+
+/-- How the double tier reads an input: a value that is a double, or index `j` on the notch `p/q`. -/
+inductive Reading
+  | exact
+  | index (p q : ℕ) (j : ℤ)
+
+def Reading.Fits (x : ℚ) : Reading → Prop
+  | .exact => IsDouble x
+  | .index p q j => 0 < p ∧ 0 < q ∧ p < 2 ^ 64 ∧ q < 2 ^ 64 ∧ x = j * p / q
+
+noncomputable def Reading.double (b : Build) (x : ℚ) : Reading → ℝ
+  | .exact => x
+  | .index p q j => b.inputDouble p q j
+
+/-- The precisions of `evaluate`: the start `W`, two doublings, and the deep step where it goes further. -/
+def precisions (W deepExtra : ℕ) : List ℕ :=
+  [W, 2 * W, 4 * W] ++ if 4 * W < W + min deepExtra 2048 then [W + min deepExtra 2048] else []
+
+/-- How `quick_slot` applies at a precision: the limbs of the result, and the notch as `fast_notch` split it. -/
+structure Quick where
+  quick : Bool
+  K : ℕ
+  Q : ℕ
+  shift : ℕ
+
+/-- The steps of the integer path for a core `run`. -/
+def steps (run : ℕ → Approx) (quick : ℕ → Quick) (Ws : List ℕ) : List Step :=
+  Ws.map fun W => { approx := run W, quick := (quick W).quick, K := (quick W).K, Q := (quick W).Q,
+                    shift := (quick W).shift, refuse := false }
+
+theorem mem_precisions {W extra : ℕ} (hW : 16 ≤ W) {V : ℕ} (h : V ∈ precisions W extra) : 16 ≤ V := by
+  unfold precisions at h
+  split_ifs at h <;> simp at h <;> omega
+
+/-- The last precision: the start and the deep extra at least. -/
+theorem exists_deep (W extra : ℕ) : ∃ V ∈ precisions W extra, W + min extra 2048 ≤ V := by
+  unfold precisions
+  split_ifs with h
+  · exact ⟨W + min extra 2048, by simp, le_rfl⟩
+  · exact ⟨4 * W, by simp, by omega⟩
+
+/-- A kernel's result that decides leaves room around the true value, so an interval of the integer path that is narrow
+against the bound decides as well. -/
+theorem decide_of_fp (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv : IsDouble v)
+    (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) (hy : |v - y| ≤ 1.2 * bound) {j : ℤ}
+    (hj : b.fpDecide o v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
+    (hn : 2 * a.error * 2 ^ (-a.scale) ≤ 0.05 * bound) : (o.decide a).isSome := by
+  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
+  obtain ⟨l₁, l₂⟩ := ha.le
+  -- both ends are values that the kernel's result decides too
+  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 0.05 * bound → o.exactIndex n a.scale = j := fun n h => by
+    rw [o.exactIndex_eq]
+    refine (b.fpDecide_sound ho hv hb hr ?_ hj).symm
+    calc |v - n * 2 ^ (-a.scale)| = |(v - y) - (n * 2 ^ (-a.scale) - y)| := by congr 1; ring
+      _ ≤ _ := abs_sub _ _
+      _ ≤ _ := by linarith
+  have lo := ends (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+  have hi := ends (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+  unfold Out.decide
+  rw [lo, hi]
+  split_ifs <;> simp_all
+
+theorem orElse_isSome (a : Option ℤ) {b : Option ℤ} (h : b.isSome) : (a <|> b).isSome := by
+  cases a with
+  | none => exact h
+  | some _ => rfl
+
+/-- What a kernel's proof gives: its value and bound for the true value `y`. -/
+structure KernelResult (v bound y : ℝ) : Prop where
+  double : IsDouble v
+  bound_ge : 2 ^ (-500 : ℤ) ≤ bound
+  rel : U * |v| ≤ bound
+  close : |v - y| ≤ 1.2 * bound
+
+/-- **Determinism of a function of one input**, from its kernel in every build (`kernel`), what the integer path's
+precisions decide (`cores`), and that one of them decides where the kernel's result does (`deep`).
+`fast` is the answer of the tiers before the integer path: a compile-time table's, or the decided kernel result. -/
+theorem one_input {c : Call} {o : Out} (ho : o.Small) {inRange : Bool} (hr : inRange = true → o.Holds c.y)
+    {value bound : Build → ℝ} (kernel : ∀ b, KernelResult (value b) (bound b) c.y)
+    (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    (deep : c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j → ∃ s ∈ c.steps,
+      s.refuse = false ∧ (o.decide s.approx).isSome)
+    {fast : Build → Option Stored}
+    (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
+      ∨ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s) (b₁ b₂ : Build) :
+    c.result o fast b₁ = c.result o fast b₂ := by
+  refine determinism (attempts := fun b => [.double inRange (value b) (bound b)])
+    ⟨fun b s h => ?_, exact_eq, cores, fun b a h => ?_, fun b a h hj hz => ?_⟩ b₁ b₂
+  · rcases hf b s h with h | h
+    · exact .inl h
+    · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+      exact .inr ⟨_, List.mem_singleton.2 rfl, j, h₁, h₂⟩
+  · rw [List.mem_singleton.1 h]
+    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel b
+    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
+    exact ⟨hr, ho, k₁, k₂, k₃, by linarith⟩
+  · rw [List.mem_singleton.1 h] at hj
+    obtain ⟨j, hj⟩ := Option.isSome_iff_exists.1 hj
+    obtain ⟨s, hs, hf, hd⟩ := deep hz b j hj
+    exact ⟨s, hs, orElse_isSome _ (by simpa [hf] using hd)⟩
+
+end Libq

@@ -11,6 +11,11 @@ public import Libq.Trig
 public import Libq.Pi
 public import Libq.Fixed
 public import Libq.SinCos
+public import Libq.Poly
+public import Libq.Ln2
+public import Libq.ExpKernel
+public import Libq.Exp
+public import Libq.ExpCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -21,6 +26,10 @@ public import Libq.SinCos
 /-- info: 'Libq.trig_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.trig_determinism
+
+/-- info: 'Libq.exp_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.exp_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

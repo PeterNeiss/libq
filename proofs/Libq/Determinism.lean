@@ -59,8 +59,9 @@ def Out.guess (o : Out) (steps : List Step) : ℤ :=
 def Out.escalate (o : Out) (steps : List Step) : Stored := o.store ((o.firstSlot steps).getD (o.guess steps))
 
 /-- Where some precision decides, the integer path stores the correctly rounded value. -/
-theorem Out.escalate_correct (o : Out) {steps : List Step} {y : ℝ} (hf : ∀ s ∈ steps, s.Fits o)
-    (h : ∀ s ∈ steps, s.approx.Holds y) (hd : ∃ s ∈ steps, (o.settle s).isSome) : o.escalate steps = o.correct y := by
+theorem Out.escalate_correct (o : Out) {steps : List Step} {y : ℝ}
+    (h : ∀ s ∈ steps, ∀ j, o.settle s = some j → o.store j = o.correct y)
+    (hd : ∃ s ∈ steps, (o.settle s).isSome) : o.escalate steps = o.correct y := by
   obtain ⟨j, hj⟩ : ∃ j, o.firstSlot steps = some j := by
     rw [← Option.isSome_iff_exists]
     unfold Out.firstSlot
@@ -69,7 +70,7 @@ theorem Out.escalate_correct (o : Out) {steps : List Step} {y : ℝ} (hf : ∀ s
   obtain ⟨s, hs, hs'⟩ := List.exists_of_findSome?_eq_some hj
   unfold Out.escalate
   rw [hj, Option.getD_some]
-  exact o.settle_sound (hf s hs) (h s hs) hs'
+  exact h s hs j hs'
 
 /-! ## A call -/
 
@@ -144,8 +145,8 @@ structure Call.Proved (c : Call) (o : Out) (attempts : Build → List Attempt) (
     (∃ n, c.tableEntry o n = some s) ∨ ∃ a ∈ attempts b, ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s
   /-- The exact results are the true values. -/
   exact_eq : ∀ r, c.exact = some r → c.y = r
-  /-- Each core's result is within its error, and its notch is the output's. -/
-  cores : ∀ s ∈ c.steps, s.approx.Holds c.y ∧ s.Fits o
+  /-- What a core's result decides is right: `settle_sound` for one within its stated error. -/
+  cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y
   /-- Each kernel's value is within its bound, in every build. -/
   kernels : ∀ b, ∀ a ∈ attempts b, a.Proved o c.y
   /-- Where a fast tier decides, some precision of the integer path decides too: it does not guess. -/
@@ -157,12 +158,12 @@ noncomputable def Call.result (c : Call) (o : Out) (fast : Build → Option Stor
 
 /-- Where the integer path does not guess, it stores the correctly rounded value. -/
 theorem Call.integerPath_correct {c : Call} {o : Out} (he : ∀ r, c.exact = some r → c.y = r)
-    (hc : ∀ s ∈ c.steps, s.approx.Holds c.y ∧ s.Fits o)
+    (hc : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     (hd : c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome) : c.integerPath o = o.correct c.y := by
   unfold Call.integerPath
   split
   · next r hr => rw [he r hr]
-  · next hr => exact o.escalate_correct (fun s hs => (hc s hs).2) (fun s hs => (hc s hs).1) (hd hr)
+  · next hr => exact o.escalate_correct hc (hd hr)
 
 /-- Every build stores the integer path's result. -/
 theorem Call.result_eq {c : Call} {o : Out} {attempts : Build → List Attempt} {fast : Build → Option Stored}
