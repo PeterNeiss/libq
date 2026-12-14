@@ -388,7 +388,7 @@ namespace q::math::detail::engine
   // Whether the fast index applies to a K-limb approx: the notch, and Out's slots within its K + 2 limbs.
   template <num_like Out, std::size_t K>
   inline constexpr bool fast_slots = fast_notch<Out>.Ok && bit_width_of(slot_base<Out>) < 64 * static_cast<int>(K + 2) - 1
-                                  && bit_width_of(grid_of<Out>.step_count()) < 64 * static_cast<int>(K + 2) - 1;
+                                  && bit_width_of(steps_of<Out>()) < 64 * static_cast<int>(K + 2) - 1;
 
   // v / d for a small positive d, truncating toward zero (series terms).
   template <std::size_t K>
@@ -613,7 +613,7 @@ namespace q::math::detail::engine
     // Not under wrap: it folds each value there to a different point.
     if constexpr (has_flag(policy_of<Out>, wrap))
       return {lo == hi, lo};
-    constexpr I count{static_cast<I>(grid_of<Out>.step_count())};
+    constexpr I count{static_cast<I>(steps_of<Out>())};
     const bool  below{lo.negative() && hi.negative()};
     const bool  above{count < lo && count < hi};
     return {lo == hi || below || above, lo};
@@ -648,7 +648,7 @@ namespace q::math::detail::engine
   template <num_like Out, typename I>
   constexpr bool in_slots(const I& i) noexcept
   {
-    constexpr I count{static_cast<I>(grid_of<Out>.step_count())};
+    constexpr I count{static_cast<I>(steps_of<Out>())};
     return !i.negative() && !(count < i);
   }
 

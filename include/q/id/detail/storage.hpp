@@ -191,6 +191,13 @@ namespace q::detail
   // Overflow-safe: 0 when it doesn't fit uint64, for grids with a wide index, which take the exact wide paths.
   template <num_like B>
   inline constexpr std::uint64_t max_index_of = max_index(grid_of<B>);
+  // The same exactly, at any width: the grid's step count, computed once for each type.
+  template <num_like B>
+  consteval grid_int steps_of()
+  {
+    static constexpr grid_int steps = grid_of<B>.step_count();
+    return steps;
+  }
 
   // Every value, and for index storage every slot, fits int64.
   // It gates the integer fast paths that work in int64 (raw_int64, to_value, raw_lo, raw_hi);
@@ -432,7 +439,7 @@ namespace q::detail
   template <num_like B>
   inline constexpr grid_int raw_lo_exact = index_storage<B> ? grid_int{0} : grid_numerator(lower_of<B>);
   template <num_like B>
-  inline constexpr grid_int raw_hi_exact = index_storage<B> ? grid_of<B>.step_count() : grid_numerator(upper_of<B>);
+  inline constexpr grid_int raw_hi_exact = index_storage<B> ? steps_of<B>() : grid_numerator(upper_of<B>);
 
   // Value bits for every value in a list (their min .. max).
   constexpr int signed_value_bits(std::initializer_list<grid_int> vals) noexcept
