@@ -122,6 +122,15 @@ undecided after that lies within about 2^−4W of a boundary, and the engine
 stores the point nearest its last approximation: the same in every build, but
 a guess, which may be the wrong neighbour.
 
+A guess is the same in every build only where every build makes it. A fast
+tier never guesses: it returns the correctly rounded point or nothing. So the
+integer path has to decide, before its cap, every result that a fast tier
+decides. The precisions are chosen for that: the results that a fast tier's
+bound tells from a boundary are farther from it than the integer path's error
+at the cap. The case that needs care is a tiny result under a directed mode
+(`round_ceil` of 10⁻²⁰ is one notch), because the boundary is 0 and a relative
+bound tells any nonzero value from it.
+
 An irrational result with no reason to be near a boundary is undecided at the
 cap for roughly one input in 2^(3W−9): one in 2³⁹ for the coarsest outputs,
 and far fewer for fine ones. For a type pair whose input has up to a few
@@ -183,6 +192,12 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
   (`tests/nofp_poison`) first on the include path, so a
   `LIBQ_MATH_NO_FP` build that pulls in floating-point math fails to
   compile.
+- Lean proofs (`proofs/`) cover the decision steps: where the integer path or
+  a fast tier decides, the slot is the correctly rounded one, in every build.
+  For `sin`, `cos`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh` and
+  `tanh` they prove the whole claim, with every tier: two builds store the
+  same result. [Its README](../../proofs/README.md) lists what is proved, for
+  which arguments, and what is still assumed for the other functions.
 
 ## Value stability across releases
 
@@ -196,7 +211,8 @@ an upgrade.
 - Values change only on purpose, in a release that re-pins the tests and lists
   the change by function. Algebraic results (`+ − × ÷`, conversions, rounding)
   change only where a result was wrong, and each fix is listed in the
-  changelog under Fixed. No math value has changed since 0.1.0.
+  changelog under Fixed. So is each math value that was wrong and changed: on
+  grids that do not pass through 0, and for arcs into units of many turns.
 
 ## Compile-time determinism
 

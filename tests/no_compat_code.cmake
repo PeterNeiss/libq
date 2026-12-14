@@ -25,6 +25,7 @@ file(
     "${LIBQ_ROOT}/tools/*.hpp"
     "${LIBQ_ROOT}/tools/*.sh"
     "${LIBQ_ROOT}/docs/proposal/examples/*.cpp"
+    "${LIBQ_ROOT}/proofs/*.cpp"
     "${LIBQ_ROOT}/docs/int-considered-harmful/*.cpp"
 )
 set(found "")

@@ -149,8 +149,11 @@ namespace q::math::detail::engine
   // the value θ·d/(n·π) from the radian core's approximation, times d at T bits and over n·π: the arc's error grows by
   // at most d/(n·π) < 2^Amp, π's and the quotient's add a unit. Exact where Niven's theorem allows a rational multiple
   // of π: asin and acos of 0, ±½, ±1, atan of 0, ±1, atan2 where y or x is 0 or |y| = |x|.
+  // A unit of many turns (n > d) makes the value of a small θ as much smaller, d/(n·π) > 2^-(Down + 3):
+  // Down more bits keep it as far from 0 as θ is. The double tier decides such a value by its relative bound,
+  // so the integer path has to decide it before its cap.
   enum class arc_fn : unsigned char { asin, acos, atan, atan2 };
-  template <arc_fn Fn, std::size_t E, int Bits, int Amp>
+  template <arc_fn Fn, std::size_t E, int Bits, int Amp, int Down>
   struct pi_arc_core
   {
     wide_rational<E> Y, X; // atan2(Y, X); the others take X
@@ -221,7 +224,7 @@ namespace q::math::detail::engine
       constexpr int         T {W + 2 * Amp + 64};
       constexpr std::size_t KJ{limbs_for_bits(2 * T + 192)};
       using J = wide_sint<KJ>;
-      const auto a{radian_core().template run<W + Amp + 4>()};
+      const auto a{radian_core().template run<W + Amp + Down + 4>()};
       const J    y{(J{a.Value} * J{D} << T) / (J{N} * static_cast<J>(pi_q<T>))}; // at a's scale
       using I = fixed_t<W + 2 * Amp + 40>;
       const double e{static_cast<double>(a.Error) * ::q::detail::ldexp(1.0, Amp) + 3};
@@ -542,6 +545,7 @@ namespace q
       static constexpr std::uint64_t n{static_cast<std::uint64_t>(q::detail::grid_numerator(ratio))};
       static constexpr std::uint64_t d{static_cast<std::uint64_t>(q::detail::grid_denominator(ratio))};
       static constexpr int           amp{std::max(std::bit_width(d) - std::bit_width(n) + 1, 0)};
+      static constexpr int           down{std::max(std::bit_width(n) - std::bit_width(d), 0)};
       static constexpr auto          fn{std::same_as<F, q::math::detail::entry::asin_fn>
                                           ? q::math::detail::engine::arc_fn::asin
                                         : std::same_as<F, q::math::detail::entry::acos_fn>
@@ -558,7 +562,7 @@ namespace q
       constexpr std::size_t E{std::max({engine::input_limbs<In>...})};
       constexpr int         bits{std::max({engine::input_bits<In>...})};
       using W = q::detail::wide_rational<E>;
-      engine::pi_arc_core<P::fn, E, bits, P::amp> core{};
+      engine::pi_arc_core<P::fn, E, bits, P::amp, P::down> core{};
       core.N = P::n;
       core.D = P::d;
       if constexpr (sizeof...(In) == 2)

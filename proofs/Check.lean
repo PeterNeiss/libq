@@ -1,0 +1,333 @@
+import Libq
+/-!
+The definitions that the proofs are about, run on exact fractions against the results of the C++ (`cases.cpp`), bit for
+bit. This is a test of the model, not a proof. It also compares the code's constants with those that the proofs ask for.
+-/
+open Libq
+
+/-- The nearest integer, a tie to the even one. -/
+def toEven (x : ℚ) : ℤ :=
+  let f := ⌊x⌋
+  if x - f < 1 / 2 ∨ (x - f = 1 / 2 ∧ f % 2 = 0) then f else f + 1
+
+/-- The nearest double, a tie to the even one. -/
+def toDouble (x : ℚ) : ℚ := Id.run do
+  if x = 0 then return 0
+  let a := |x|
+  let mut e : ℤ := a.num.natAbs.log2 - a.den.log2
+  if a < 2 ^ e then e := e - 1
+  let k := max (e - 52) (-1074)
+  return toEven (x / 2 ^ k) * 2 ^ k
+
+/-- What cases.cpp is built with: ties to even, and no fusing. -/
+def machine : Machine ℚ := ⟨toDouble, toEven, fun _ => false⟩
+
+/-- `ddExpTable` with its entries computed once. -/
+def expTable₁ : Array (DD ℚ) := (Array.range 64).map machine.expTable
+def expTable₂ : Array (DD ℚ) := (Array.range 64).map machine.expTable'
+def expTables (k : ℤ) : DD ℚ := machine.ddMul expTable₁[(k / 64 % 64).toNat]! expTable₂[(k % 64).toNat]!
+
+def parseInt (s : String) : ℤ := Id.run do
+  let neg := s.startsWith "-"
+  let s := if neg then (s.drop 1).toString else s
+  let mut n : ℕ := 0
+  if s.startsWith "0x" then
+    for c in (s.drop 2).toString.toList do
+      n := 16 * n + (if c.isDigit then c.toNat - 48 else c.toNat - 87)
+  else n := s.toNat!
+  return if neg then -n else n
+
+def parseDouble (s : String) : ℚ :=
+  let n := s.toNat!
+  let e : ℤ := (n / 2 ^ 52 % 2 ^ 11 : ℕ)
+  let m : ℤ := (n % 2 ^ 52 : ℕ)
+  let v : ℚ := if e = 0 then m * 2 ^ (-1074 : ℤ) else (2 ^ 52 + m) * 2 ^ (e - 1075)
+  if n ≥ 2 ^ 63 then -v else v
+
+def modes : Array Mode := #[.trunc, .nearest, .floor, .ceil, .halfEven]
+def policies : Array Policy := #[.clamp, .wrap, .report]
+
+/-- The output in fields 1 to 6. -/
+def parseOut (f : Array String) : Option Out :=
+  let p := (parseInt f[2]!).toNat; let q := (parseInt f[3]!).toNat
+  let first := parseInt f[4]!; let last := parseInt f[5]!
+  if h : 0 < p ∧ 0 < q ∧ first ≤ last then
+    some ⟨p, q, h.1, h.2.1, first, last, h.2.2, modes[f[1]!.toNat!]?.getD .floor, policies[f[6]!.toNat!]?.getD .report⟩
+  else none
+
+/-- What a tier stores for a decided index: a slot, or nothing. -/
+def slot (o : Out) (j : Option ℤ) : Option ℤ :=
+  match j.bind (o.finish false) with
+  | some (.slot j) => some j
+  | _ => none
+
+/-- `start_bits`: the bits that resolve the notch, and 8 more. -/
+def startBits (o : Out) : ℕ := (max (max ((o.q.size : ℤ) - o.p.size + 2) 0 + 8) 16).toNat
+/-- `decide` alone, which gives what `decide_fast` gives where that applies. -/
+def noQuick (o : Out) : ℕ → Quick := fun _ => ⟨false, 1, o.q, 0⟩
+
+/-- The input in fields `i` to `i + 4`, and how `dd_read` reads it. -/
+def parseReading (f : Array String) (i : ℕ) : DdReading × ℚ :=
+  let z (k : ℕ) : ℤ := parseInt f[i + k]!
+  let p := (z 2).toNat; let q := (z 3).toNat
+  match z 0 with
+  | 0 => (.exact, z 4 * p / q)
+  | 1 => (.ratio (z 2) q, z 2 / q)
+  | _ => (.index (z 1).toNat p q (z 4), z 4 * p / q)
+
+/-- `DdConsts`, and the start precision that the integer path needs against the notch. -/
+def ddConsts (o : Out) (lo hi margin : ℚ) (W : ℕ) : Bool :=
+  let most := Machine.ddMost lo hi
+  let ε : ℚ := if o.Dyadic then 0 else most / 2 ^ 100
+  o.p < 2 ^ 256 ∧ o.q < 2 ^ 256 ∧ lo ≤ o.first ∧ o.last ≤ hi ∧ most ≤ 2 ^ 95
+    ∧ 99 / 100 * (ε + (most * u + 2) * (2 * u)) ≤ margin ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+
+/-- The constants of the hyperbolics' double-double bounds: 36·U² and 1 + 2^-40. -/
+def hypC : ℚ := 36 / 2 ^ 106
+def hypK : ℚ := 1 + 1 / 2 ^ 40
+
+def check (f : Array String) : Bool := Id.run do
+  let d (i : ℕ) : ℚ := parseDouble f[i]!
+  let z (i : ℕ) : ℤ := parseInt f[i]!
+  let opt (i : ℕ) : Option ℤ := if f[i]! = "-" then none else some (z i)
+  match f[0]! with
+  | "K" =>
+    let c : Option ℚ := match f[1]! with
+      | "two_over_pi" => twoOverPi | "pi_half" => piHalfHi | "half_pi_lo" => piHalfLo
+      | "log2e" => log2e | "ln2_hi" => ln2Hi | "ln2_lo" => ln2Lo | "sqrt_half" => sqrtHalf
+      | "inv_pi_by_128" => invPi128 | "pi_0" => piPart 0 | "pi_1" => piPart 1 | "pi_2" => piPart 2 | "pi_3" => piPart 3
+      | "inv_ln2_by_4096" => invLn4096 | "ln2_0" => lnPart 0 | "ln2_1" => lnPart 1 | "ln2_2" => lnPart 2
+      | _ => none
+    return c = some (d 2)
+  | "M" =>
+    let g := (if f[1]! = "exp" then expFit else atanhFit) (z 2).toNat
+    let c := (f.toList.drop 3).map parseDouble
+    return g.poly ++ [dyadic g.err] = c ∧ g.coef.length = (z 2).toNat
+  | "B" =>
+    let i := (z 2).toNat
+    let v : Option (DD ℚ) := match f[1]! with
+      | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => expTable₁[i]! | "exp'" => expTable₂[i]!
+      | "sin" => machine.sinTable i | "log" => machine.logTable i
+      | _ => none
+    return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
+  | "A" =>
+    let x : DD ℚ := ⟨d 2, d 3⟩; let y : DD ℚ := ⟨d 4, d 5⟩
+    let v : Option (DD ℚ) := match f[1]! with
+      | "two_sum" => machine.twoSum x.hi y.hi | "fast_two_sum" => machine.fastTwoSum x.hi y.hi
+      | "two_prod" => machine.twoProd x.hi y.hi | "add" => machine.ddAdd x y | "add_one" => machine.ddAddOne x y.hi
+      | "add_big" => machine.ddAddBig x y | "add_big_one" => machine.ddAddBigOne x y.hi | "mul" => machine.ddMul x y
+      | "mul_one" => machine.ddMulOne x y.hi | "sqr" => machine.ddSqr x | "div" => machine.ddDiv x y
+      | _ => none
+    return v.map (fun v => (v.hi, v.lo)) = some (d 6, d 7)
+  | "S" =>
+    let full := z 1 = 1; let cosine := z 2 = 1
+    let x : DD ℚ := ⟨d 3, d 4⟩
+    let v := if full then machine.fullTrig cosine x else machine.leanTrig cosine x
+    return v.hi = d 5 ∧ v.lo = d 6 ∧ machine.ddTrigBound (d 7) (d 8) x.hi = d 9
+      ∧ (if full then 183 / 2 ^ 106 else 412 / 10 ^ 24) ≤ d 7 ∧ 302 / 100 / 2 ^ 106 ≤ d 8 -- what the proofs ask for
+  | "P" =>
+    let full := z 1 = 1
+    let x : DD ℚ := ⟨d 2, d 3⟩
+    let v := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables x
+    return v.hi = d 4 ∧ v.lo = d 5 ∧ machine.ddExpBound (d 6) (d 7) x.hi v.hi = d 8 -- and what the proofs ask for:
+      ∧ if full then 1941 / 100 / 2 ^ 106 ≤ d 6 ∧ 303 / 101 / 2 ^ 106 ≤ d 7
+        else 2603 / 10 ^ 11 * u ≤ d 6 ∧ d 7 = 0
+  | "Q" =>
+    let full := z 1 = 1
+    let x : DD ℚ := ⟨d 2, d 3⟩
+    let v := if full then machine.fullLog x else machine.leanLog x
+    return v.hi = d 4 ∧ v.lo = d 5 ∧ machine.ddLogBound (d 6) (d 7) v.hi = d 8 -- and what the proofs ask for:
+      ∧ if full then 83 / 10 / 2 ^ 106 ≤ d 6 ∧ 113 / 10 / 2 ^ 106 ≤ d 7 else 126 / 10 ^ 9 * u ≤ d 6 ∧ 21 / 2 ^ 106 ≤ d 7
+  | "Y" =>
+    let (rd, x) := parseReading f 1
+    let v := machine.ddRead x rd
+    return v.hi = d 6 ∧ v.lo = d 7
+  | "Z" =>
+    let some o := parseOut f | return false
+    let fn := z 7; let inRange := z 8 = 1
+    let (rd, x) := parseReading f 17
+    let X := machine.ddRead x rd
+    let value (full : Bool) : DD ℚ :=
+      if fn = 0 ∨ fn = 1 then (if full then machine.fullTrig (fn = 1) X else machine.leanTrig (fn = 1) X)
+      else if fn = 2 then machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables X
+      else if fn = 4 then
+        let y := machine.ddMul X machine.ddLn2
+        machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables y
+      else if fn = 3 then (if full then machine.fullLog X else machine.leanLog X)
+      else if 7 ≤ fn then
+        let exp := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables
+        if fn = 9 then machine.ddTanh exp X else machine.ddHyp exp (fn = 8) X
+      else machine.ddLogB (fn = 6) full X
+    let bound (full : Bool) : ℚ :=
+      let a := if full then d 15 else d 13; let c := if full then d 16 else d 14
+      let v := (value full).hi
+      let (base, slope) := if fn = 0 ∨ fn = 1 then (machine.ddTrigBound a c X.hi, 1)
+        else if fn = 2 then (machine.ddExpBound a c X.hi v, |v|)
+        else if fn = 4 then (machine.ddExp2Bound a c (toDouble (6932 / 10000)) (12 / 2 ^ 106 * (1 + 1 / 2 ^ 40)) X.hi v, |v|)
+        else if fn = 3 then (machine.ddLogBound a c v, machine.rnd (1 / |X.hi|))
+        else if fn = 9 then (machine.ddTanhBound a c hypC hypK X.hi, 1)
+        else if 7 ≤ fn then (machine.ddHypBound (fn = 8) a c hypC hypK X.hi v, machine.rnd (|v| + 1))
+        else
+          let (L, E) : ℚ × ℚ := if fn = 6 then (23026 / 10000, 4343 / 10000) else (6932 / 10000, 14427 / 10000)
+          (machine.ddLogBBound a c (toDouble L) (toDouble E) (12 / 2 ^ 106 * (1 + 1 / 2 ^ 40)) v,
+            machine.rnd ((if fn = 6 then 1 else 3 / 2) / |X.hi|))
+      machine.ddInputBound rd base X.hi slope
+    let one (full : Bool) : Option ℤ :=
+      match (machine.ddTry o inRange (d 10) (d 11) (d 12) (value full) (bound full)).bind (o.finish inRange) with
+      | some (.slot j) => some j
+      | _ => none
+    let j := (if z 9 = 1 then one false else none) <|> one true
+    let W := (z 24).toNat; let KMax := (z 25).toNat
+    return bound false = d 22 ∧ bound true = d 23 ∧ j = opt 26
+      ∧ ddConsts o (d 10) (d 11) (d 12) W -- and what the theorems ask for besides:
+      ∧ (inRange → o.first * o.p ≤ -(o.q : ℤ) ∧ (o.q : ℤ) ≤ o.last * o.p)
+      ∧ (fn = 5 ∨ fn = 6 → -- DdLogBSize.hL and hE, with ln B from the integer path
+        let ten : Bool := fn = 6
+        let l : ℚ := lnBQ ten 100 / 2 ^ 100
+        let (L, E) : ℚ × ℚ := if ten then (23026 / 10000, 4343 / 10000) else (6932 / 10000, 14427 / 10000)
+        1000005 / 1000000 * (l + 1 / 2 ^ 100) ≤ toDouble L ∧ 1000001 / 1000000 ≤ toDouble E * (l - 1 / 2 ^ 100))
+      ∧ (fn = 3 ∨ fn = 5 ∨ fn = 6 → d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
+      ∧ (fn = 7 → -(2 ^ KMax * o.q : ℤ) ≤ (o.first - 1) * o.p)
+      ∧ (fn = 2 ∨ fn = 4 ∨ fn = 7 ∨ fn = 8 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
+      ∧ (fn = 2 ∨ fn = 4 ∨ 7 ≤ fn → d 13 ≤ 1 / 10 ^ 6 ∧ d 15 ≤ 1 / 10 ^ 6 ∧ d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
+  | "e" =>
+    let N := (z 1).toNat
+    let v := machine.exp2Value N (d 3)
+    return 4 ≤ N ∧ N ≤ 13 ∧ expRel2 N ≤ 1001 / 1000 * d 2 ∧ v = d 4 ∧ machine.expBound (d 2) v = d 5
+  | "l" =>
+    let ten := z 1 = 1; let N := (z 2).toNat
+    let v := machine.logBValue ten N (d 4)
+    return 2 ≤ N ∧ N ≤ 9 ∧ logBRel ten N ≤ 1001 / 1000 * d 3 ∧ v = d 5 ∧ machine.expBound (d 3) |v| = d 6
+  | "c" =>
+    let N := (z 2).toNat; let NS := (z 3).toNat; let x := d 6
+    let R := expRel N
+    let t : ℚ := 1001 / 1000
+    let (v, bound, ok) : ℚ × ℚ × Bool := match z 1 with -- the value, its bound, and HypSize's conditions
+      | 0 => let v := machine.sinhPlain N x
+             (v, machine.hypBound (d 4) (d 5) v, R + 2 * u ≤ t * d 4 ∧ R + u ≤ t * d 5)
+      | 1 => let v := machine.sinhSharp N NS x
+             (v, machine.expBound (d 4) |v|, 6 ≤ NS ∧ NS ≤ 9 ∧ sinhPolyRel NS ≤ t * d 4 ∧ R * 5 / 3 + u * 4 / 3 ≤ t * d 4)
+      | 2 => let v := machine.coshValue N x; (v, machine.expBound (d 4) |v|, R + 2 * u ≤ t * d 4)
+      | _ => let v := machine.tanhValue N x
+             (v, machine.hypBound (d 4) (d 5) v, R + 3 * u ≤ t * d 4 ∧ R ≤ t * d 5)
+    return 4 ≤ N ∧ N ≤ 13 ∧ v = d 7 ∧ bound = d 8 ∧ ok
+  | "d" =>
+    let full := z 1 = 1
+    let x : DD ℚ := ⟨d 3, d 4⟩
+    let exp := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables
+    let v := if z 2 = 2 then machine.ddTanh exp x else machine.ddHyp exp (z 2 = 1) x
+    let bound := if z 2 = 2 then machine.ddTanhBound (d 7) (d 8) hypC hypK x.hi
+      else machine.ddHypBound (z 2 = 1) (d 7) (d 8) hypC hypK x.hi v.hi
+    return v.hi = d 5 ∧ v.lo = d 6 ∧ bound = d 9
+  | "h" =>
+    let x := mkRat (z 3) (z 4).toNat; let W := (z 5).toNat
+    let a := if z 1 = 2 then tanhCore x W else hypCore (z 1 = 1) (z 2).toNat x W
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "j" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let tanh := z 7 = 2
+    let KMax := (z 8).toNat; let Mag := (z 9).toNat; let E := (z 10).toNat
+    let x : ℚ := mkRat (z 11) (z 12).toNat
+    let W := startBits o
+    let deep := (z 14).toNat
+    let Ws := precisions W (if tanh then max (deepScaled Mag 2886) (3 * (64 * E)) else (if cosine then 2 else 3) * (64 * E))
+    let core := if tanh then tanhCore x else hypCore cosine KMax x
+    let j := if x = 0 then some (roundedDiv o.mode (if cosine then o.q else 0) o.p) else o.firstSlot (steps core (noQuick o) Ws)
+    return z 13 = W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
+      ∧ 1 ≤ E ∧ E ≤ 32 ∧ x.den ≤ 2 ^ (64 * E) ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p -- what the theorems ask for
+      ∧ (¬tanh → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ (¬cosine → -(2 ^ KMax * o.q : ℤ) ≤ (o.first - 1) * o.p))
+      ∧ j.map o.store = some (.slot (z 15))
+  | "g" =>
+    let a := exp2Core (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+  | "u" =>
+    let a := logBCore (z 1 = 1) (z 2).toNat (mkRat (z 3) (z 4).toNat) (z 5).toNat
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "w" => return logBExact (z 1 = 1) (mkRat (z 2) (z 3).toNat) = opt 4
+  | "I" =>
+    let some o := parseOut f | return false
+    let Q := (z 8).toNat; let shift := (z 9).toNat
+    let a : Approx := ⟨z 10, z 11, (z 12).toNat⟩
+    let offset (j : Option ℤ) := j.map (· - o.first)
+    return o.q = Q * 2 ^ shift ∧ offset (some (fastIndex o.mode a.value Q o.p (a.scale - shift).toNat)) = opt 13
+      ∧ offset (o.decideFast (z 7).toNat Q shift a) = opt 14 ∧ offset (o.decide a) = opt 15
+  | "F" =>
+    let some o := parseOut f | return false
+    return slot o (machine.fpDecide o (d 7) (d 8)) = opt 9
+  | "D" =>
+    let some o := parseOut f | return false
+    let ε : ℚ := if o.Dyadic then 0 else Machine.ddMost (d 7) (d 8) / 2 ^ 100
+    return slot o (machine.ddDecide o false (d 7) (d 8) (d 9) (d 10) (d 11) (d 12) (d 13)) = opt 14
+      ∧ 99 / 100 * (ε + (Machine.ddMost (d 7) (d 8) * u + 2) * (2 * u)) ≤ d 9 -- DdInput.margin_ge
+  | "T" =>
+    let NS := (z 1).toNat; let NC := (z 2).toNat
+    let v := machine.trig NS NC (z 5) (d 6)
+    return 3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 -- what trig_proved asks of the constants
+      ∧ trigRel NS NC ≤ 1001 / 1000 * d 3 ∧ 12 / 10 / 2 ^ 109 ≤ d 4
+      ∧ v = d 7 ∧ machine.trigBound (d 3) (d 4) v (d 6) = d 8
+  | "X" => return machine.inputDouble (z 1).toNat (z 2).toNat (z 3) = d 4
+  | "C" =>
+    if (z 4).toNat ≠ 0 then
+      let a := trigCore (z 1).toNat (z 2) (mkRat (z 3) (z 4).toNat) (z 5).toNat
+      return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+    return false
+  | "R" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1
+    let x : ℚ := mkRat (z 10) (z 11).toNat
+    let W := startBits o
+    let Ws := precisions W ((if cosine then 2 else 3) * (64 * (z 9).toNat))
+    let deep := (z 14).toNat
+    let j := if x = 0 then some (roundedDiv o.mode (if cosine then o.q else 0) o.p) 
+      else o.firstSlot (steps (trigCore (z 8).toNat (turn cosine) x) (noQuick o) Ws)
+    return z 12 = W ∧ z 13 = 4 * W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
+      ∧ |x| ≤ 2 ^ (z 8).toNat ∧ j.map o.store = some (.slot (z 15))
+  | "E" =>
+    let N := (z 1).toNat
+    let v := machine.expValue N (d 3)
+    return 4 ≤ N ∧ N ≤ 13 ∧ expRel N ≤ 1001 / 1000 * d 2 ∧ v = d 4 ∧ machine.expBound (d 2) v = d 5
+  | "G" =>
+    if (z 3).toNat ≠ 0 then
+      let a := expCore (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
+      return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+    return false
+  | "H" =>
+    let some o := parseOut f | return false
+    let KMax := (z 7).toNat; let Mag := (z 8).toNat
+    let x : ℚ := mkRat (z 10) (z 11).toNat
+    let W := startBits o
+    let deep := (z 13).toNat
+    let Ws := precisions W (max (deepScaled Mag 1443) (2 * (64 * (z 9).toNat)))
+    let j := if x = 0 then some (roundedDiv o.mode o.q o.p) else o.firstSlot (steps (expCore KMax x) (noQuick o) Ws)
+    return z 12 = W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else []) ∧ |x| ≤ 2 ^ Mag
+      ∧ (o.last + 1) * o.p ≤ 2 ^ KMax * o.q -- exp_determinism's bound of the output
+      ∧ j.map o.store = some (.slot (z 14))
+  | "L" =>
+    let N := (z 1).toNat
+    let v := machine.logValue N (d 3)
+    return 2 ≤ N ∧ N ≤ 9 ∧ logRel N ≤ 1001 / 1000 * d 2 ∧ v = d 4 ∧ machine.expBound (d 2) |v| = d 5
+  | "U" =>
+    if (z 3).toNat ≠ 0 then
+      let a := logCore (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
+      return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+    return false
+  | "V" =>
+    let some o := parseOut f | return false
+    let bits := (z 7).toNat
+    let x : ℚ := mkRat (z 8) (z 9).toNat
+    let W := startBits o
+    let j := if x = 1 then some 0 else o.firstSlot (steps (logCore bits x) (noQuick o) (precisions W 0))
+    return z 10 = W ∧ z 11 = 0 ∧ precisions W 0 = [W, 2 * W, 4 * W]
+      ∧ 1 ≤ x * 2 ^ bits ∧ x ≤ 2 ^ bits ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p -- what log_determinism asks of bits and W
+      ∧ j.map o.store = some (.slot (z 12))
+  | _ => return false
+
+def main (args : List String) : IO UInt32 := do
+  let lines ← IO.FS.lines args.head!
+  let mut bad := 0
+  for l in lines do
+    unless check (l.splitOn " ").toArray do
+      bad := bad + 1
+      if bad ≤ 5 then IO.println s!"differs from the C++: {l}"
+  IO.println s!"{lines.size} results of the C++ computed again by the Lean definitions, {bad} differ"
+  return if bad = 0 ∧ 0 < lines.size then 0 else 1

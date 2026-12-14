@@ -68,6 +68,14 @@ option(
     OFF
 )
 
+# The Lean proofs of the math engine (proofs/): they need elan and a download
+# of 2.5 GB, so they are opt-in.
+option(
+    LIBQ_PROOFS
+    "Check the Lean proofs (proofs/check.sh) as a test. Default: OFF. Values: { ON, OFF }."
+    OFF
+)
+
 # LIBQ_MATH_NO_FP=ON builds with no hardware floating point: the math
 # engine's double and dd tiers compile out (its integer path computes every
 # result; results do not change).

@@ -1,0 +1,77 @@
+module
+
+public import Libq.Round
+public import Libq.Decide
+public import Libq.Float
+public import Libq.FpDecide
+public import Libq.Determinism
+public import Libq.Taylor
+public import Libq.Horner
+public import Libq.Trig
+public import Libq.Pi
+public import Libq.Fixed
+public import Libq.SinCos
+public import Libq.Poly
+public import Libq.Ln2
+public import Libq.ExpKernel
+public import Libq.Exp
+public import Libq.ExpCall
+public import Libq.LogKernel
+public import Libq.LogCore
+public import Libq.LogCall
+public import Libq.DD
+public import Libq.DDSteps
+public import Libq.DDTables
+public import Libq.DDReduce
+public import Libq.DDTrig
+public import Libq.DDTrigFull
+public import Libq.DDExp
+public import Libq.DDLog
+public import Libq.DDRead
+public import Libq.DDDecide
+public import Libq.Tiers
+public import Libq.ExpLike
+public import Libq.Exp2
+public import Libq.LogB
+public import Libq.Hyperbolic
+public import Libq.HypCore
+public import Libq.DDHyp
+public import Libq.HypCall
+
+/-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
+
+/-- info: 'Libq.determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.determinism
+
+/-- info: 'Libq.trig_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.trig_determinism
+
+/-- info: 'Libq.exp_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.exp_determinism
+
+/-- info: 'Libq.log_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.log_determinism
+
+/-- info: 'Libq.exp2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.exp2_determinism
+
+/-- info: 'Libq.logB_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.logB_determinism
+
+/-- info: 'Libq.hyp_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.hyp_determinism
+
+/-- info: 'Libq.tanh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.tanh_determinism
+
+/-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.someBuild

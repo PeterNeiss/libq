@@ -1,0 +1,926 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Results of the library's own functions on random inputs, one case per line, for Check.lean to compute again with the
+// definitions that the proofs are about. check.sh builds and runs it. Doubles print as their bits.
+#include <q/math.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <random>
+#include <utility>
+
+using namespace q;
+using namespace q::detail;
+namespace engine = q::math::detail::engine;
+namespace fpk    = q::math::detail::fp;
+namespace ddk    = q::math::detail::dd;
+
+std::mt19937_64 rng;
+
+double unit() { return std::ldexp(static_cast<double>(rng() >> 11), -53); } // in [0, 1)
+int    below(int n) { return static_cast<int>(rng() % static_cast<std::uint64_t>(n)); }
+
+void put(double d) { std::cout << ' ' << std::bit_cast<std::uint64_t>(d); }
+void put(std::int64_t n) { std::cout << ' ' << n; }
+template <std::size_t K>
+void put(const wide_sint<K>& v)
+{
+  const wide_uint<K> m{v.negative() ? -v : v};
+  std::cout << (v.negative() ? " -0x" : " 0x") << std::hex;
+  for (std::size_t i = K; i-- > 0;)
+    for (int s = 60; s >= 0; s -= 4)
+      std::cout << ((m.Word[i] >> s) & 15);
+  std::cout << std::dec;
+}
+// A decided index, or -.
+template <class Out>
+void put(bool decided, const Out& r)
+{
+  if (decided)
+    put(value_index<std::int64_t>(r));
+  else
+    std::cout << " -";
+}
+
+// K: a constant by name. M: a fit by name and length, its coefficients from the constant term up and its error.
+void constant(const char* name, double v)
+{
+  std::cout << "K " << name;
+  put(v);
+  std::cout << '\n';
+}
+template <std::size_t N>
+void fit(const char* name, const fpk::minimax::fit<N>& f)
+{
+  std::cout << "M " << name << ' ' << N;
+  for (std::size_t i = N; i-- > 0;)
+    put(f.C[i]);
+  put(f.Err);
+  std::cout << '\n';
+}
+void constants()
+{
+  constant("two_over_pi", fpk::two_over_pi), constant("pi_half", fpk::pi_half), constant("half_pi_lo", fpk::half_pi_lo);
+  constant("log2e", fpk::log2e), constant("ln2_hi", fpk::ln2_hi), constant("ln2_lo", fpk::ln2_lo);
+  constant("sqrt_half", fpk::sqrt_half);
+  []<int... I>(std::integer_sequence<int, I...>) { (fit("exp", fpk::minimax::exp_fit<4 + I>), ...); }(
+    std::make_integer_sequence<int, fpk::minimax::exp_max - 3>{});
+  []<int... I>(std::integer_sequence<int, I...>) { (fit("atanh", fpk::minimax::atanh_fit<2 + I>), ...); }(
+    std::make_integer_sequence<int, fpk::minimax::atanh_max - 1>{});
+}
+
+// The output: its mode, notch p/q, first and last index, and policy (0 clamp, 1 wrap, 2 report).
+template <class Out>
+void output(char tag)
+{
+  using I = wide_sint<4>;
+  std::cout << tag;
+  put(static_cast<std::int64_t>(engine::out_rounding<Out>));
+  put(static_cast<I>(grid_numerator(notch_of<Out>)));
+  put(static_cast<I>(grid_denominator(notch_of<Out>)));
+  put(static_cast<I>(slot_base<Out>));
+  put(static_cast<I>(slot_base<Out> + grid_of<Out>.step_count()));
+  put(std::int64_t{has_flag(policy_of<Out>, clamp) ? 0 : has_flag(policy_of<Out>, wrap) ? 1 : 2});
+}
+
+// I: fast_index, decide_fast and decide of a K-limb approx.
+template <class Out, std::size_t K>
+void integers(int n)
+{
+  constexpr auto       f{engine::fast_notch<Out>};
+  constexpr round_mode M{engine::out_rounding<Out>};
+  static_assert(engine::fast_slots<Out, K>);
+  while (n-- > 0)
+  {
+    wide_sint<K> y;
+    for (auto& w : y.Word)
+      w = rng();
+    y = y >> (2 + below(64 * static_cast<int>(K) - 3));
+    if (rng() % 2) // few low bits: often on an edge between two slots
+    {
+      const int z{below(64 * static_cast<int>(K) - 1)};
+      y = (y >> z) << z;
+    }
+    const int           scale{f.Shift + 1 + below(64 * static_cast<int>(K) + 70)};
+    const std::uint64_t e{std::max<std::uint64_t>(rng() >> (2 + below(62)), 1)};
+    output<Out>('I');
+    put(static_cast<std::int64_t>(K));
+    put(static_cast<wide_sint<2>>(wide_uint<1>{f.Q}));
+    put(std::int64_t{f.Shift});
+    put(y);
+    put(std::int64_t{scale});
+    put(static_cast<std::int64_t>(e));
+    put(engine::fast_index<Out, M>(y, scale));
+    if (wide_sint<K + 2> j{}; engine::decide_fast<Out, M>(y, e, scale, j))
+      put(j);
+    else
+      std::cout << " -";
+    if (const auto d = engine::decide<Out>(engine::approx<K>{y, scale, e}); d.Decided)
+      put(d.Index);
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
+// A value near Out's range, half of the time on or next to a rounding boundary.
+template <class Out>
+double value()
+{
+  const double lo{static_cast<double>(lower_of<Out>)}, hi{static_cast<double>(upper_of<Out>)};
+  const double notch{static_cast<double>(notch_of<Out>)}, v{lo + (hi - lo) * (1.1 * unit() - 0.05)};
+  if (rng() % 2)
+    return v;
+  return std::nearbyint(v / notch * 2) * notch / 2 + std::ldexp(notch * (below(3) - 1), -below(50));
+}
+
+// F: fp_decide. D: dd_decide, with the constants it derives from Out.
+template <class Out>
+void doubles(int n)
+{
+  while (n-- > 0)
+  {
+    const double v{value<Out>()};
+    const double bound{std::fabs(v) * 0x1p-52 + std::ldexp(static_cast<double>(notch_of<Out>), -1 - below(50))};
+    Out          r{};
+    const bool   decided{engine::fp_decide<Out>(v, bound, r)};
+    output<Out>('F');
+    put(v);
+    put(bound);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+template <class Out>
+void double_doubles(int n)
+{
+  constexpr ddk::dd s{ddk::div(engine::notch_q_dd<Out>, engine::notch_p_dd<Out>)};
+  constexpr double  lo{static_cast<double>(static_cast<std::int64_t>(slot_base<Out>)) - 1024};
+  constexpr double  hi{static_cast<double>(static_cast<std::int64_t>(slot_base<Out> + grid_of<Out>.step_count())) + 1024};
+  constexpr double  most{std::max(-lo, hi)};
+  constexpr double  margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  while (n-- > 0)
+  {
+    const double notch{static_cast<double>(notch_of<Out>)};
+    double       h{value<Out>()}, l{std::ldexp(h * (2 * unit() - 1), -54 - below(8))};
+    double       bound{std::ldexp(notch, -1 - below(60))};
+    if (rng() % 2) // about the margin away from a boundary, where the margin alone decides
+    {
+      h     = std::nearbyint(h / notch * 2) * notch / 2;
+      l     = (2 * unit() - 1) * 3 * margin * notch;
+      bound = std::ldexp(notch, -70);
+    }
+    const ddk::dd v{ddk::fast_two_sum(h, l)};
+    Out           r{};
+    const bool    decided{engine::dd_decide<Out>(v, bound, r)};
+    const ddk::dd t{engine::dyadic_notch<Out> ? ddk::dd{v.Hi * s.Hi, v.Lo * s.Hi} : ddk::mul(v, s)};
+    output<Out>('D');
+    for (const double d : {lo, hi, margin, 1.5 * s.Hi, bound, t.Hi, t.Lo})
+      put(d);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
+template <policy_flag M>
+void decisions(int n)
+{
+  using A = id<key{grid{{-1, 1}, per<16>}, M}>;
+  using B = id<key{grid{{-100, 300}, rational{1, 1000}}, M}>;
+  using C = id<key{grid{{0, 21}, rational{3, 7}}, M | clamp}>;
+  using D = id<key{grid{{-8, 8}, rational{1, 10}}, M | wrap}>;
+  using E = id<key{grid{{-4, 4}, per<(std::int64_t{1} << 40)>}, M}>;
+  using F = id<key{grid{{-1, 1}, per<(std::int64_t{1} << 50)>}, M | clamp}>;
+  using G = id<key{grid{{-100, 300}, rational{1, 1'000'000'000'000'000}}, M}>;
+  integers<A, 1>(n), integers<B, 2>(n), integers<C, 1>(n), integers<D, 3>(n), integers<E, 2>(n);
+  doubles<A>(n), doubles<B>(n), doubles<C>(n), doubles<D>(n), doubles<E>(n);
+  double_doubles<E>(n), double_doubles<F>(n), double_doubles<G>(n);
+}
+
+// T: the double tier's sin (shift 0) and cos (1) at the target T, with its sizes, constants and bound.
+template <int T>
+void trig(int n)
+{
+  using K = fpk::trig_k<T>;
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    if (rng() % 4 == 0) // next to a quadrant's edge
+      x = std::nearbyint(x) * fpk::pi_half / 2;
+    if (!(std::fabs(x) <= 0x1p20))
+      continue;
+    const bool   cos{rng() % 2 != 0};
+    double       bound;
+    const double v{cos ? K::cos(x, bound) : K::sin(x, bound)};
+    std::cout << 'T';
+    put(std::int64_t{K::NS});
+    put(std::int64_t{K::NC});
+    put(K::Rel);
+    put(K::AbsX);
+    put(std::int64_t{cos});
+    put(x);
+    put(v);
+    put(bound);
+    std::cout << '\n';
+  }
+}
+
+// X: input_double of index j on a notch whose values are no doubles.
+template <class In>
+void inputs(int n)
+{
+  static_assert(engine::small_index<In> && !engine::fp_exact_input<In>);
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    std::cout << 'X';
+    put(static_cast<std::int64_t>(grid_numerator(notch_of<In>)));
+    put(static_cast<std::int64_t>(grid_denominator(notch_of<In>)));
+    put(value_index<std::int64_t>(x));
+    put(engine::input_double(x));
+    std::cout << '\n';
+  }
+}
+
+// C: trig_core at precision W of x = num/den, |x| < 2^Mag.
+template <int Mag, int... W>
+void cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto          den{static_cast<std::int64_t>(rng() >> (1 + below(62))) + 1};
+    const double        x{(2 * unit() - 1) * std::ldexp(1.0, Mag - below(12))};
+    const auto          num{static_cast<std::int64_t>(std::fmax(-0x1p62, std::fmin(0x1p62, x * static_cast<double>(den))))};
+    const wide_rational<1> v{wide_sint<1>{num}, wide_sint<1>{den}};
+    const auto one = [&]<engine::trig Fn, int P>()
+    {
+      const auto a{engine::trig_core<1, Mag, Fn, 1>{v}.template run<P>()};
+      std::cout << 'C';
+      for (const std::int64_t i : {std::int64_t{Mag}, std::int64_t{Fn == engine::trig::cos}, num, den, std::int64_t{P}})
+        put(i);
+      put(a.Value);
+      put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<engine::trig::sin, W>(), ...);
+    (one.template operator()<engine::trig::cos, W>(), ...);
+  }
+}
+
+// R: the integer path's result for sin or cos of x onto Out, with its precisions: the start, the cap and the deep step.
+template <class Out, class In, engine::trig Fn>
+void results(int n)
+{
+  using core = engine::trig_core<engine::input_limbs<In>, engine::in_mag<In>, Fn, 1>;
+  constexpr int W{engine::start_bits<Out>};
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('R');
+    for (const std::int64_t i : {std::int64_t{Fn == engine::trig::cos}, std::int64_t{engine::in_mag<In>},
+                                 static_cast<std::int64_t>(engine::input_limbs<In>), static_cast<std::int64_t>(v.Num),
+                                 static_cast<std::int64_t>(v.Den), std::int64_t{W}, std::int64_t{engine::precision_cap(W)},
+                                 std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+template <class Out>
+void results(int n)
+{
+  using I = id<"[-4..4] 1/1024">;
+  using J = id<"[-1000000..1000000] 1/1000">;
+  results<Out, I, engine::trig::sin>(n), results<Out, I, engine::trig::cos>(n);
+  results<Out, J, engine::trig::sin>(n), results<Out, J, engine::trig::cos>(n);
+}
+
+// E: the double tier's exp at the target T, with its size, constant and bound.
+template <int T>
+void exps(int n)
+{
+  using K = fpk::exp_k<T>;
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    double       bound;
+    const double v{K::exp(x, bound)};
+    std::cout << 'E';
+    put(std::int64_t{K::N});
+    put(K::Rel);
+    put(x);
+    put(v);
+    put(bound);
+    std::cout << '\n';
+  }
+}
+
+// e: the double tier's exp2, as E. l: its log2 (0) and log10 (1).
+template <int T>
+void exps_logs_base(int n)
+{
+  using K = fpk::exp_k<T>;
+  using L = fpk::log_k<T>;
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(1000.0, -below(30))}, y{std::ldexp(1 + unit(), 64 - below(128))};
+    const bool   ten{rng() % 2 != 0};
+    double       bound, bound_l;
+    const double v{K::exp2(x, bound)}, l{ten ? L::log10(y, bound_l) : L::log2(y, bound_l)};
+    std::cout << 'e';
+    put(std::int64_t{K::N}), put(K::Rel2), put(x), put(v), put(bound);
+    std::cout << "\nl";
+    put(std::int64_t{ten}), put(std::int64_t{L::N}), put(ten ? L::Rel10 : L::Rel2), put(y), put(l), put(bound_l);
+    std::cout << '\n';
+  }
+}
+
+// c: the double tier's sinh (0 the plain form, 1 the sharp one), cosh (2) and tanh (3), with Rel and Abs of the bound and
+// the bound.
+template <int T>
+void hyperbolics(int n)
+{
+  using K = fpk::exp_k<T>;
+  constexpr bool plain{T <= fpk::plain_bits};
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    double       bound;
+    const auto   line = [&](std::int64_t fn, double v, double rel, double abs)
+    {
+      std::cout << 'c';
+      put(fn), put(std::int64_t{K::N}), put(std::int64_t{K::NSh}), put(rel), put(abs), put(x), put(v), put(bound);
+      std::cout << '\n';
+    };
+    const double s{K::sinh(x, bound)};
+    line(plain ? 0 : 1, s, plain ? K::SinhPlainRel : K::SinhRel, plain ? K::SinhPlainAbs : 0);
+    line(2, K::cosh(x, bound), K::CoshRel, 0);
+    if (std::fabs(x) <= 300)
+      line(3, K::tanh(x, bound), K::TanhRel, K::TanhAbs);
+  }
+}
+
+// A fraction below 2^mag, half of the time where e^x passes 2^kmax: there the cores' shifts are least, and past it their
+// stand-in begins.
+std::pair<std::int64_t, std::int64_t> growing_argument(int mag, int kmax)
+{
+  const auto   den{static_cast<std::int64_t>(rng() >> (13 + below(50))) + 1};
+  const double x{rng() % 2 ? (2 * unit() - 1) * std::ldexp(1.0, mag - below(22))
+                           : (rng() % 2 ? 1 : -1) * (kmax + 3 * unit()) * fpk::ln2_full};
+  return {static_cast<std::int64_t>(x * static_cast<double>(den)), den};
+}
+
+// h: hyp_core (0 sinh, 1 cosh, 2 tanh) at precision W of x = num/den, |x| < 2^Mag.
+template <int Mag, int KMax, int... W>
+void hyp_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto [num, den] = growing_argument(Mag, KMax);
+    const auto one = [&]<engine::hyp Fn, int P>()
+    {
+      const auto a{engine::hyp_core<1, Mag, Fn, KMax>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>()};
+      std::cout << 'h';
+      for (const std::int64_t i : {std::int64_t{Fn == engine::hyp::cosh} + 2 * std::int64_t{Fn == engine::hyp::tanh},
+                                   std::int64_t{KMax}, num, den, std::int64_t{P}})
+        put(i);
+      put(a.Value);
+      put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<engine::hyp::sinh, W>(), ...);
+    (one.template operator()<engine::hyp::cosh, W>(), ...);
+    (one.template operator()<engine::hyp::tanh, W>(), ...);
+  }
+}
+
+// j: the integer path's result for sinh, cosh or tanh of x onto Out.
+template <engine::hyp Fn, class Out, class In>
+void hyp_results(int n)
+{
+  constexpr int KMax{Fn == engine::hyp::tanh ? 1 : engine::exp_out_kmax<Out, In>}, W{engine::start_bits<Out>};
+  using core = engine::hyp_core<engine::input_limbs<In>, engine::in_mag<In>, Fn, KMax>;
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('j');
+    for (const std::int64_t i : {std::int64_t{Fn == engine::hyp::cosh} + 2 * std::int64_t{Fn == engine::hyp::tanh}, std::int64_t{KMax},
+                                 std::int64_t{engine::in_mag<In>}, static_cast<std::int64_t>(engine::input_limbs<In>),
+                                 static_cast<std::int64_t>(v.Num), static_cast<std::int64_t>(v.Den), std::int64_t{W},
+                                 std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+
+// G: exp_core at precision W of x = num/den, |x| < 2^Mag.
+// g: exp2_core.
+template <int Mag, int KMax, int... W>
+void exp_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto [num, den] = growing_argument(Mag, KMax);
+    const auto one = [&]<int P>()
+    {
+      const auto line = [&](char tag, std::int64_t num, const auto& a)
+      {
+        std::cout << tag;
+        for (const std::int64_t i : {std::int64_t{KMax}, num, den, std::int64_t{P}})
+          put(i);
+        put(a.Value);
+        put(std::int64_t{a.Scale});
+        put(static_cast<std::int64_t>(a.Error));
+        std::cout << '\n';
+      };
+      line('G', num, engine::exp_core<1, Mag, KMax>{{wide_sint<1>{num}, wide_sint<1>{den}}}.template run<P>());
+      const std::int64_t whole{rng() % 4 ? num : num / den * den}; // an integer now and then
+      line('g', whole, engine::exp2_core<1, Mag, KMax>{{wide_sint<1>{whole}, wide_sint<1>{den}}}.template run<P>());
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
+// H: the integer path's result for exp of x onto Out.
+template <class Out, class In>
+void exp_results(int n)
+{
+  constexpr int KMax{engine::exp_out_kmax<Out, In>}, W{engine::start_bits<Out>};
+  using core = engine::exp_core<engine::input_limbs<In>, engine::in_mag<In>, KMax>;
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('H');
+    for (const std::int64_t i : {std::int64_t{KMax}, std::int64_t{engine::in_mag<In>},
+                                 static_cast<std::int64_t>(engine::input_limbs<In>), static_cast<std::int64_t>(v.Num),
+                                 static_cast<std::int64_t>(v.Den), std::int64_t{W}, std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+
+// L: the double tier's log at the target T, as E.
+template <int T>
+void logs(int n)
+{
+  using K = fpk::log_k<T>;
+  while (n-- > 0)
+  {
+    double x{std::ldexp(1 + unit(), 64 - below(128))};
+    if (rng() % 3 == 0) // near 1
+      x = 1 + (2 * unit() - 1) * std::ldexp(1.0, -below(52));
+    if (!(x > 0))
+      continue;
+    double       bound;
+    const double v{K::log(x, bound)};
+    std::cout << 'L';
+    put(std::int64_t{K::N});
+    put(K::Rel);
+    put(x);
+    put(v);
+    put(bound);
+    std::cout << '\n';
+  }
+}
+
+// U: log_core at precision W of x = num/den with Bits bits.
+template <int Bits, int... W>
+void log_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto den{static_cast<std::int64_t>(rng() >> (2 + below(60))) + 1};
+    const auto num{rng() % 3 == 0 ? den + below(5) : static_cast<std::int64_t>(rng() >> (2 + below(60))) + 1};
+    const auto one = [&]<int P>()
+    {
+      const auto line = [&](const char* tag, const auto& a)
+      {
+        std::cout << tag;
+        for (const std::int64_t i : {std::int64_t{Bits}, num, den, std::int64_t{P}})
+          put(i);
+        put(a.Value);
+        put(std::int64_t{a.Scale});
+        put(static_cast<std::int64_t>(a.Error));
+      };
+      const wide_rational<1> x{wide_sint<1>{num}, wide_sint<1>{den}};
+      line("U", engine::log_core<1, Bits>{x}.template run<P>());
+      line("\nu 0", engine::logb_core<1, 2, Bits>{x}.template run<P>());
+      line("\nu 1", engine::logb_core<1, 10, Bits>{x}.template run<P>());
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
+// w: exact_log: whether num/den is a power of 2 or of 10, and which.
+void exact_logs(int n)
+{
+  while (n-- > 0)
+  {
+    const bool   ten{rng() % 2 != 0};
+    std::int64_t num{1}, den{1};
+    for (int k = below(ten ? 17 : 55); k-- > 0;)
+      (n % 2 ? num : den) *= ten ? 10 : 2;
+    const int common{1 + below(50)}; // not reduced
+    num *= common, den *= common;
+    if (rng() % 3 == 0)
+      num += below(3);
+    const auto k{engine::exact_log(wide_rational<1>{wide_sint<1>{num}, wide_sint<1>{den}}, ten ? 10 : 2)};
+    std::cout << 'w';
+    put(std::int64_t{ten}), put(num), put(den);
+    if (k)
+      put(std::int64_t{*k});
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
+// V: the integer path's result for log of x onto Out.
+template <class Out, class In>
+void log_results(int n)
+{
+  constexpr int Bits{engine::input_bits<In>}, W{engine::start_bits<Out>};
+  using core = engine::log_core<engine::input_limbs<In>, Bits>;
+  while (n-- > 0)
+  {
+    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
+    const auto v{engine::exact_input(x)};
+    output<Out>('V');
+    for (const std::int64_t i : {std::int64_t{Bits}, static_cast<std::int64_t>(v.Num), static_cast<std::int64_t>(v.Den),
+                                 std::int64_t{W}, std::int64_t{engine::deep_bits<core, W>}})
+      put(i);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+
+// B: every constant and table entry of the double-double tier, by name and index.
+void entry(const char* name, std::int64_t i, ddk::dd v)
+{
+  std::cout << "B " << name;
+  put(i);
+  put(v.Hi);
+  put(v.Lo);
+  std::cout << '\n';
+}
+void tables()
+{
+  using C = ddk::consts<ddk::dd>;
+  constant("inv_pi_by_128", ddk::inv_pi_by_128), constant("inv_ln2_by_4096", ddk::inv_ln2_by_4096);
+  constant("pi_0", C::PiBy128[0]), constant("pi_1", C::PiBy128[1]), constant("pi_2", C::PiBy128[2]);
+  constant("pi_3", C::PiBy128[3]), constant("ln2_0", C::Ln2By4096[0]), constant("ln2_1", C::Ln2By4096[1]);
+  constant("ln2_2", C::Ln2By4096[2]);
+  entry("ln2", 0, C::Ln2);
+  entry("inv", 2, C::F2), entry("inv", 6, C::F3), entry("inv", 24, C::F4), entry("inv", 120, C::F5);
+  entry("inv", 3, C::I3), entry("inv", 5, C::I5), entry("inv", 7, C::I7);
+  for (std::size_t j = 0; j < 64; ++j)
+    entry("exp", static_cast<std::int64_t>(j), C::Exp2By64[j]), entry("exp'", static_cast<std::int64_t>(j), C::Exp2By4096[j]);
+  for (std::size_t j = 0; j < C::Sin.size(); ++j)
+    entry("sin", static_cast<std::int64_t>(j), C::Sin[j]);
+  for (std::size_t j = 0; j < C::Log.size(); ++j)
+    entry("log", static_cast<std::int64_t>(j) + 96, C::Log[j]);
+}
+
+// A: the double-double operations on operands of any size.
+double operand() { return (2 * unit() - 1) * std::ldexp(1.0, 30 - below(60)); }
+ddk::dd dd_operand()
+{
+  const double h{rng() % 8 ? operand() : 0.0};
+  return ddk::fast_two_sum(h, h * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)));
+}
+void operations(int n)
+{
+  while (n-- > 0)
+  {
+    const ddk::dd x{dd_operand()};
+    ddk::dd       y{dd_operand()};
+    if (rng() % 4 == 0) // cancelling
+      y = {-x.Hi, operand() * 0x1p-100 * x.Hi};
+    const auto one = [&](const char* name, ddk::dd v)
+    {
+      std::cout << "A " << name;
+      for (const double d : {x.Hi, x.Lo, y.Hi, y.Lo, v.Hi, v.Lo})
+        put(d);
+      std::cout << '\n';
+    };
+    one("two_sum", ddk::two_sum(x.Hi, y.Hi)), one("fast_two_sum", ddk::fast_two_sum(x.Hi, y.Hi));
+    one("two_prod", ddk::two_prod(x.Hi, y.Hi)), one("add", ddk::add(x, y)), one("add_one", ddk::add(x, y.Hi));
+    one("add_big", ddk::add_dominant(x, y)), one("add_big_one", ddk::add_dominant(x, y.Hi)), one("mul", ddk::mul(x, y));
+    one("mul_one", ddk::mul(x, y.Hi)), one("sqr", ddk::sqr(x));
+    if (y.Hi != 0)
+      one("div", ddk::div(x, y));
+  }
+}
+
+// S: sin and cos of the double-double kernels (0 lean, 1 full), with the bound's constants and the bound.
+template <class Set>
+void dd_trig(std::int64_t set, double abs, int n)
+{
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    if (rng() % 4 == 0) // next to a step of the reduction
+      x = std::nearbyint(x) * (fpk::pi_double / 128);
+    if (!(std::fabs(x) <= 0x1p20))
+      continue;
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const bool    cos{rng() % 2 != 0};
+    double        bound;
+    const ddk::dd v{cos ? Set::cos(a, bound) : Set::sin(a, bound)};
+    std::cout << 'S';
+    put(set);
+    put(std::int64_t{cos});
+    for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, abs, ddk::trig_reduce_err, bound})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
+// P: exp of the double-double kernels, as S.
+template <class Set>
+void dd_exp(std::int64_t set, double rel, double red, int n)
+{
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    if (rng() % 4 == 0) // next to a step of the reduction
+      x = std::nearbyint(x * 5909) * (fpk::ln2_full / 4096);
+    if (!(std::fabs(x) <= 700))
+      continue;
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    double        bound;
+    const ddk::dd v{Set::exp(a, bound)};
+    std::cout << 'P';
+    put(set);
+    for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, rel, red, bound})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
+// d: sinh (0), cosh (1) and tanh (2) of the double-double kernels, as S.
+template <class Set>
+void dd_hyp(std::int64_t set, double rel, double red, int n)
+{
+  while (n-- > 0)
+  {
+    const double  x{(2 * unit() - 1) * std::ldexp(700.0, -below(80))}; // also where e^x is 1 with a tiny low part
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const auto    line = [&](std::int64_t fn, ddk::dd v, double bound)
+    {
+      std::cout << 'd';
+      put(set), put(fn);
+      for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, rel, red, bound})
+        put(d);
+      std::cout << '\n';
+    };
+    double        bound;
+    const ddk::dd s{Set::sinh(a, bound)};
+    line(0, s, bound);
+    const ddk::dd c{Set::cosh(a, bound)};
+    line(1, c, bound);
+    if (std::fabs(x) <= 300)
+    {
+      const ddk::dd t{Set::tanh(a, bound)};
+      line(2, t, bound);
+    }
+  }
+}
+
+// Q: log of the double-double kernels, as S.
+template <class Set>
+void dd_log(std::int64_t set, double abs, double per, int n)
+{
+  while (n-- > 0)
+  {
+    double x{std::ldexp(1 + unit(), 64 - below(128))};
+    if (rng() % 3 == 0) // near 1
+      x = 1 + (2 * unit() - 1) * std::ldexp(1.0, -1 - below(52));
+    if (rng() % 4 == 0) // on a point of the table
+      x = std::ldexp(static_cast<double>(96 + below(97)), -7 - below(3));
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    double        bound;
+    const ddk::dd v{Set::log(a, bound)};
+    std::cout << 'Q';
+    put(set);
+    for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, abs, per, bound})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
+// How dd_read reads a num: 0 a double, 1 the fraction p/q, 2 index j on the notch p/q; with index_bits.
+template <class In>
+void reading(const In& x)
+{
+  using I = wide_sint<4>;
+  if constexpr (!engine::fp_exact_input<In> && rational_storage<In>)
+  {
+    const rational r{x.raw()};
+    const I        n{static_cast<I>(wide_uint<1>{r.Num})};
+    put(std::int64_t{1}), put(std::int64_t{0}), put(r.Den < 0 ? -n : n), put(static_cast<I>(wide_uint<1>{abs_den(r.Den)}));
+    put(std::int64_t{0});
+  }
+  else
+  {
+    put(std::int64_t{engine::fp_exact_input<In> ? 0 : 2}), put(std::int64_t{engine::index_bits<In>});
+    put(static_cast<I>(grid_numerator(notch_of<In>))), put(static_cast<I>(grid_denominator(notch_of<In>)));
+    put(static_cast<I>(value_index<wide_sint<2>>(x)));
+  }
+}
+// A random num, half of the time with few bits below its index's highest.
+template <class In>
+In random_num()
+{
+  if constexpr (rational_storage<In>)
+  {
+    const auto   den{static_cast<std::int64_t>(1 + rng() % static_cast<std::uint64_t>(grid_numerator(grid_of<In>.MaxDenominator)))};
+    const double lo{static_cast<double>(lower_of<In>)}, hi{static_cast<double>(upper_of<In>)};
+    const double v{std::nearbyint((lo + (hi - lo) * unit()) * static_cast<double>(den))};
+    return In::from_raw(rational{static_cast<std::int64_t>(v), den}, unsafe);
+  }
+  else
+  {
+    using J = wide_uint<2>;
+    const J count{static_cast<J>(grid_of<In>.step_count())};
+    J       i{};
+    i.Word[0] = rng(), i.Word[1] = rng();
+    i = i % (count + J{1});
+    if constexpr (wide_valued<In>)
+      return In::from_raw(raw_of_slot<In>(static_cast<wide_sint<2>>(i)), unsafe);
+    else
+      return In::from_raw(raw_from_offset<In>(static_cast<std::uint64_t>(i.Word[0])), unsafe);
+  }
+}
+
+// Y: dd_read.
+template <class In>
+void dd_inputs(int n)
+{
+  static_assert(engine::dd_input<In>);
+  while (n-- > 0)
+  {
+    const In      x{random_num<In>()};
+    const ddk::dd v{engine::dd_read(x)};
+    std::cout << 'Y';
+    reading(x);
+    put(v.Hi);
+    put(v.Lo);
+    std::cout << '\n';
+  }
+}
+
+// Z: dd_attempt of sin, cos, exp, log, exp2, log2, log10, sinh, cosh and tanh (0 to 9) onto Out, with the constants of
+// dd_decide, both kernels' constants and bounds, and the start precision.
+template <int Fn, class K, class Out, class In>
+void dd_attempts(int n)
+{
+  static_assert(engine::dd_output<Out> && engine::dd_input<In>);
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  constexpr double consts[10][4]{
+    {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
+    {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
+    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
+    {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX}};
+  while (n-- > 0)
+  {
+    const In      in{random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    if ((Fn == 3 || Fn == 5 || Fn == 6) && !(x.Hi > 0))
+      continue;
+    const auto bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd v{K::template dd_value<Set>(x, bound)};
+      if constexpr (engine::dd_input_rel<In> != 0)
+        bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>('Z');
+    for (const std::int64_t i : {std::int64_t{Fn}, std::int64_t{engine::most_in_range<Out, K>},
+                                 std::int64_t{engine::lean_first<Out, K>}})
+      put(i);
+    for (const double d : {lo, hi, margin, consts[Fn][0], consts[Fn][1], consts[Fn][2], consts[Fn][3]})
+      put(d);
+    reading(in);
+    put(bound_of.template operator()<ddk::lean>());
+    put(bound_of.template operator()<ddk::full>());
+    put(std::int64_t{engine::start_bits<Out>});
+    if constexpr (Fn == 2 || Fn == 4 || Fn == 7 || Fn == 8)
+      put(std::int64_t{engine::exp_out_kmax<Out, In>});
+    else
+      put(std::int64_t{0});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+template <int Fn, class K, class Out>
+void dd_attempts(int n)
+{
+  dd_attempts<Fn, K, Out, id<"[1..4] 1/1024">>(n), dd_attempts<Fn, K, Out, id<"[1/1000..20] 1/1000">>(n);
+  dd_attempts<Fn, K, Out, id<"[1..9] 1/1000000000000000001">>(n);
+  dd_attempts<Fn, K, Out, id<"[1/8..3] 1/1208925819614629174706176">>(n);
+  dd_attempts<Fn, K, Out, id<"[1/8..5] 1/1000000000000000000000000">>(n), dd_attempts<Fn, K, Out, id<"[1/8..17] <1000>">>(n);
+}
+
+template <int Fn, class K, class Out>
+void dd_attempts_signed(int n)
+{
+  dd_attempts<Fn, K, Out, id<"[-4..4] 1/1024">>(n), dd_attempts<Fn, K, Out, id<"[-12..5] 1/1000">>(n);
+  dd_attempts<Fn, K, Out, id<"[-1/1000000..1/1000000] 1/1000000000000000000">>(n);
+  dd_attempts<Fn, K, Out, id<"[-3..3] 1/1208925819614629174706176">>(n), dd_attempts<Fn, K, Out, id<"[-4..4] <1000>">>(n);
+}
+
+int main(int argc, char** argv)
+{
+  rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
+  constants(), tables(), operations(200);
+  dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
+  dd_exp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 500), dd_exp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 500);
+  dd_log<ddk::lean>(0, ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, 500);
+  dd_log<ddk::full>(1, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>, 500);
+  dd_hyp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 300), dd_hyp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 300);
+  decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
+  decisions<round_ceil>(200), decisions<round_half_even>(200);
+  // Every target from the coarsest output's to the full kernels'.
+  []<int... T>(std::integer_sequence<int, T...>) { (trig<11 + T>(40), ...), (exps<11 + T>(20), ...), (logs<11 + T>(20), ...), (exps_logs_base<11 + T>(20), ...), (hyperbolics<11 + T>(T > 44 ? 60 : 10), ...); }(
+   
+    std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  inputs<id<"[-1000..1000] 1/1000">>(200), inputs<id<"[-30..30] 3/7">>(200), inputs<id<"[0..1] 1/1000000007">>(200);
+  cores<1, 16, 17, 40, 64, 144, 208>(30), cores<21, 16, 33, 64, 100, 256>(30);
+  results<id<"[-1..1] 1/16 round_floor">>(40), results<id<"[-1..1] 1/1000 round_half_away">>(40);
+  results<id<"[-2..2] 1/1099511627776 round_ceil">>(40), results<id<"[0..3/8] 3/1024 round_half_even|clamp">>(40);
+  exp_cores<10, 2, 16, 40, 64, 1200>(40), exp_cores<10, 20, 16, 33, 144>(40);
+  exp_results<id<"[0..1] 1/1024 round_ceil|clamp">, id<"[-600..600] 1/8">>(100);
+  exp_results<id<"[0..1] 1/1024 round_ceil|clamp">, id<"[-200..0] 1/8">>(100);
+  log_cores<66, 16, 17, 40, 64, 144>(60), log_cores<130, 16, 64, 300>(60);
+  log_results<id<"[-50..50] 1/1024 round_ceil">, id<"[1/1048576..2] 1/1048576">>(100);
+  log_results<id<"[-60..60] 3/1000 round_floor">, id<"[1..1000000] 1/10">>(100);
+  log_results<id<"[-50..50] 2 round_half_even">, id<"[1/1000..1001/1000] 1/1000">>(100);
+  dd_inputs<id<"[-4..4] 1/1024">>(50), dd_inputs<id<"[-1000000..1000000] 1/1000">>(200);
+  dd_inputs<id<"[-3000000..3000000] 3/1000000000007">>(200), dd_inputs<id<"[-1..1] 1/1152921504606846976">>(100);
+  dd_inputs<id<"[-1..1] 1/1208925819614629174706176">>(100), dd_inputs<id<"[-1..1] 1/1000000000000000000000000">>(200);
+  dd_inputs<id<"[-100..100] <1000>">>(200), dd_inputs<id<"[0..100000000000000000007/1000000000000] 100000000000000000007/1000000000000000000000000">>(100);
+  using engine::fp_sin, engine::fp_cos, engine::fp_exp, engine::fp_log;
+  dd_attempts<0, fp_sin, id<"[-1..1] 1/1099511627776 round_ceil">>(20);
+  dd_attempts<1, fp_cos, id<"[-1..1] 1/1000000000000000 round_half_away">>(20);
+  dd_attempts<0, fp_sin, id<"[-1/2..1/2] 1/1208925819614629174706176 round_floor|clamp">>(20);
+  dd_attempts<1, fp_cos, id<"[-2..2] 1/1000000000000000000000000 round_half_even">>(20);
+  dd_attempts<2, fp_exp, id<"[0..1000000] 1/1099511627776 round_half_away|clamp">>(20);
+  dd_attempts<2, fp_exp, id<"[0..1000] 1/10000000000000 round_ceil">>(20);
+  dd_attempts<2, fp_exp, id<"[0..1000000] 1/1000000000000000000 round_floor|clamp">>(20);
+  dd_attempts<3, fp_log, id<"[-50..50] 1/1099511627776 round_half_even">>(20);
+  dd_attempts<3, fp_log, id<"[-50..50] 1/10000000000000000 round_toward_zero">>(20);
+  dd_attempts<3, fp_log, id<"[-1..2] 1/1208925819614629174706176 round_ceil|clamp">>(20);
+  using engine::fp_exp2, engine::fp_log2, engine::fp_log10;
+  dd_attempts<4, fp_exp2, id<"[0..1000000] 1/1099511627776 round_floor|clamp">>(20);
+  dd_attempts<4, fp_exp2, id<"[0..1000000] 1/1000000000000000000 round_half_away|clamp">>(20);
+  dd_attempts<5, fp_log2, id<"[-64..64] 1/1099511627776 round_ceil">>(20);
+  dd_attempts<5, fp_log2, id<"[-64..64] 1/1000000000000000000000000 round_half_even">>(20);
+  dd_attempts<6, fp_log10, id<"[-20..20] 1/10000000000000000 round_half_away">>(20);
+  dd_attempts<6, fp_log10, id<"[-20..20] 1/1208925819614629174706176 round_toward_zero">>(20);
+  using engine::fp_sinh, engine::fp_cosh, engine::fp_tanh;
+  dd_attempts_signed<7, fp_sinh, id<"[-100000..100000] 1/1099511627776 round_ceil">>(20);
+  dd_attempts_signed<7, fp_sinh, id<"[-1..1] 1/1208925819614629174706176 round_floor|clamp">>(20);
+  dd_attempts_signed<8, fp_cosh, id<"[0..100000] 1/1000000000000000000 round_half_away|clamp">>(20);
+  dd_attempts_signed<8, fp_cosh, id<"[0..20] 1/1000000000000000000000000 round_half_even|clamp">>(20);
+  dd_attempts_signed<9, fp_tanh, id<"[-1..1] 1/1099511627776 round_toward_zero">>(20);
+  dd_attempts_signed<9, fp_tanh, id<"[-2..2] 1/1000000000000000000000000 round_half_even">>(20);
+  hyp_cores<10, 1, 16, 40, 64, 1200>(40), hyp_cores<10, 8, 16, 33, 144>(80), hyp_cores<10, 17, 16, 33, 144>(80);
+  using engine::hyp;
+  hyp_results<hyp::sinh, id<"[-60..60] 1/1000 round_floor|clamp">, id<"[-6..6] 1/1000">>(100);
+  hyp_results<hyp::sinh, id<"[-1..1] 1/1024 round_ceil|clamp">, id<"[-600..600] 1/8">>(100);
+  hyp_results<hyp::sinh, id<"[-1/4..1/2] 1/65536 round_toward_zero|clamp">, id<"[-1..1] 1/1048576">>(100);
+  hyp_results<hyp::cosh, id<"[0..1000000] 1/10 round_half_away">, id<"[-13..13] 1/64">>(100);
+  hyp_results<hyp::cosh, id<"[1..2] 1/1099511627776 round_ceil|clamp">, id<"[-1/1000..1/1000] 1/1048576000">>(100);
+  hyp_results<hyp::tanh, id<"[-1..1] 1/1024 round_floor">, id<"[-200..200] 1/16">>(100);
+  hyp_results<hyp::tanh, id<"[-1..1] 1/1000 round_half_even">, id<"[-3..3] 1/1000000">>(100);
+  exact_logs(300);
+  dd_attempts<3, fp_log, id<"[-60..60] 3/1000000000000000000000000 round_half_away">>(20);
+  exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
+  exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
+}

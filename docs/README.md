@@ -53,7 +53,8 @@ The details behind the guides, and topics most programs never need.
 | [Proposals](proposal/) | three draft WG21 papers: the number, quantities, math |
 
 Generated reports: [performance](performance.md), [math accuracy](accuracy.md)
-and the [certified math pairs](certified.md).
+and the [certified math pairs](certified.md). The [Lean proofs](../proofs/README.md)
+cover the math engine's decisions.
 
 ## Headers
 

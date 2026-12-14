@@ -643,8 +643,10 @@ namespace q::math::detail::dd
     }
     LIBQ_DD_BOUNDED(exp2, exp2_rel(x.Hi) * v.Hi + fpk::tiny)
 
-    // sinh, cosh = (e ± 1/e)/2 with e = e^x within Rel: 1/e within Rel + 32U², the sum's 4U² of e + 1/e;
-    // all within (Rel + 20U²)·cosh x, and cosh ≤ |sinh| + 1.
+    // sinh, cosh = (e ± 1/e)/2 with e = e^x within Rel: 1/e within Rel + 32U², which leads for x < 0,
+    // and the sum's 4U² of e + 1/e; all within (Rel + 36U²)·cosh x, and cosh ≤ |sinh| + 1.
+    // For x ≥ −670: below, e's low part is subnormal and 1/e is off by more,
+    // but there the results lie past 2^960 and so past every output (dd_decide leaves them).
     // tanh = (e2 − 1)/(e2 + 1), e2 = e^(2x): e2's Rel moves it by 2·e2·Rel/(e2 + 1)² ≤ Rel/2;
     // the two sums with 1 round within 2U²·(e2 + 1), 2U² of the quotient each; the quotient 32U².
     template <dd_type D>
@@ -665,7 +667,7 @@ namespace q::math::detail::dd
       const D e2{Set::exp_value(scale(x, 1))};
       return div(add(e2, -1.0), add(e2, 1.0));
     }
-    static double cosh_rel(double x) noexcept { return (Set::exp_rel(x) + 20 * unit_roundoff2) * (1 + 0x1p-40); }
+    static double cosh_rel(double x) noexcept { return (Set::exp_rel(x) + 36 * unit_roundoff2) * (1 + 0x1p-40); }
     LIBQ_DD_BOUNDED(sinh, cosh_rel(x.Hi) * (__builtin_fabs(v.Hi) + 1) + fpk::tiny)
     LIBQ_DD_BOUNDED(cosh, cosh_rel(x.Hi) * v.Hi + fpk::tiny)
     LIBQ_DD_BOUNDED(tanh, (Set::exp_rel(2 * x.Hi) / 2 + 36 * unit_roundoff2) * (1 + 0x1p-40))

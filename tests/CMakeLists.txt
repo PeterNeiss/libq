@@ -112,6 +112,18 @@ add_custom_target(
 )
 add_subdirectory(certify)
 
+# The Lean proofs (proofs/README.md).
+if(LIBQ_PROOFS)
+    add_test(
+        NAME libq.tests.proofs
+        COMMAND ${PROJECT_SOURCE_DIR}/proofs/check.sh
+    )
+    set_tests_properties(
+        libq.tests.proofs
+        PROPERTIES LABELS "proofs" TIMEOUT 3600
+    )
+endif()
+
 #---------------------------------------------------------------------------
 # Header smoke tests
 #---------------------------------------------------------------------------
