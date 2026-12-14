@@ -192,6 +192,10 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
   (`tests/nofp_poison`) first on the include path, so a
   `LIBQ_MATH_NO_FP` build that pulls in floating-point math fails to
   compile.
+- Lean proofs (`proofs/`) cover the decision steps: where the integer path or
+  a fast tier decides, the slot is the correctly rounded one, in every build.
+  [Its README](../../proofs/README.md) lists what is proved and what is still
+  assumed, such as the kernels' bounds.
 
 ## Value stability across releases
 

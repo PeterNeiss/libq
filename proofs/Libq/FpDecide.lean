@@ -1,0 +1,494 @@
+module
+
+public import Libq.Decide
+public import Libq.Float
+
+/-!
+# The floating-point tiers' decisions
+
+`fp_decide` and `dd_decide` (include/q/math/detail/tiers.hpp): where they decide, the index is the one that the true
+value rounds to, in every build. A kernel's bound may be short by a quarter: their margin of 1.5 covers it.
+-/
+
+@[expose] public section
+
+namespace Libq
+open Build
+
+/-- What follows a decided index: a slot in range, an end where the policy clamps, else the integer path (`none`).
+With `inRange` (`InRange` in the code) the caller knows that every value lies in range, and nothing is checked. -/
+def Out.finish (o : Out) (inRange : Bool) (j : ℤ) : Option Stored :=
+  if inRange ∨ (o.first ≤ j ∧ j ≤ o.last) then some (.slot j)
+  else if o.policy = .clamp then some (if j < o.first then .slot o.first else .slot o.last)
+  else none
+
+/-- What `InRange` promises of a value. -/
+def Out.Holds (o : Out) (y : ℝ) : Prop := o.first ≤ o.index y ∧ o.index y ≤ o.last
+
+theorem Out.finish_sound (o : Out) {inRange : Bool} {y : ℝ} (hy : inRange = true → o.Holds y) {s : Stored}
+    (h : o.finish inRange (round o.mode (o.index y)) = some s) : s = o.correct y := by
+  have := o.hr
+  have hin : inRange = true → o.first ≤ round o.mode (o.index y) ∧ round o.mode (o.index y) ≤ o.last := fun hi => by
+    obtain ⟨h₁, h₂⟩ := hy hi
+    have a := round_mono o.mode h₁
+    have b := round_mono o.mode h₂
+    rw [round_int] at a b
+    exact ⟨a, b⟩
+  unfold Out.correct
+  generalize round o.mode (o.index y) = j at *
+  unfold Out.finish at h
+  split_ifs at h with h₁ h₂ h₃ <;> rw [Option.some.injEq] at h <;> rw [← h, Out.store]
+  · have : o.first ≤ j ∧ j ≤ o.last := h₁.elim hin id
+    rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+  · rw [ite_eq_left h₃, h₂]
+  · have : ¬(o.first ≤ j ∧ j ≤ o.last) := fun h => h₁ (.inr h)
+    rw [ite_eq_right h₃, ite_eq_left (by omega), h₂]
+
+/-- `dyadic_notch`: both the notch's parts are powers of two. -/
+def Out.Dyadic (o : Out) : Prop := ∃ i k : ℕ, o.p = 2 ^ i ∧ o.q = 2 ^ k
+
+/-- The exact factor from a value to its index. -/
+noncomputable def Out.factor (o : Out) : ℝ := o.q / o.p
+
+theorem Out.index_eq (o : Out) (y : ℝ) : o.index y = y * o.factor := by unfold Out.index Out.factor; ring
+
+namespace Build
+variable (b : Build)
+
+/-- The same factor as the code has it: `notch_q / notch_p`, in doubles. -/
+noncomputable def factor (o : Out) : ℝ := b.rnd (b.rnd o.q / b.rnd o.p)
+
+open Classical in
+/-- `fp_decide`, up to the index. The numbers are the places of the products that a build may fuse. -/
+noncomputable def fpDecide (o : Out) (v bound : ℝ) : Option ℤ :=
+  let s := b.factor o
+  let c := b.rnd (1.5 * s)
+  let t := b.rnd (v * s)
+  let bt := if o.Dyadic then b.rnd (bound * c) else b.rnd (b.prod 0 bound c + b.prod 1 |t| (2 ^ (-51 : ℤ)))
+  if o.mode.isNearest then
+    let j := b.nint t
+    if |b.rnd (b.prod 2 v s - j)| < b.rnd (1 / 2 - if o.Dyadic then b.prod 3 bound c else bt) then some j else none
+  else
+    let f := ⌊t⌋
+    if bt < b.rnd (b.prod 4 v s - f) ∧ bt < b.rnd (b.rnd ((f + 1 : ℤ) : ℝ) - b.prod 5 v s) then
+      some (o.mode.fromFloor f)
+    else none
+
+/-- The notch's parts are 64-bit: what the double tier's outputs have. -/
+structure _root_.Libq.Out.Small (o : Out) : Prop where
+  p_lt : o.p < 2 ^ 64
+  q_lt : o.q < 2 ^ 64
+
+theorem _root_.Libq.Out.Small.factor_bounds {o : Out} (h : o.Small) :
+    2 ^ (-64 : ℤ) ≤ o.factor ∧ o.factor ≤ 2 ^ (64 : ℤ) := by
+  have p₁ : (1 : ℝ) ≤ o.p := by exact_mod_cast o.hp
+  have q₁ : (1 : ℝ) ≤ o.q := by exact_mod_cast o.hq
+  have p₂ : (o.p : ℝ) ≤ 2 ^ 64 := by exact_mod_cast h.p_lt.le
+  have q₂ : (o.q : ℝ) ≤ 2 ^ 64 := by exact_mod_cast h.q_lt.le
+  unfold Out.factor
+  constructor
+  · rw [le_div_iff₀ (by linarith), zpow_neg]
+    calc ((2 : ℝ) ^ (64 : ℤ))⁻¹ * o.p ≤ (2 ^ (64 : ℤ))⁻¹ * 2 ^ 64 := by gcongr
+      _ = 1 := by norm_num
+      _ ≤ _ := q₁
+  · rw [div_le_iff₀ (by linarith)]
+    calc (o.q : ℝ) ≤ 2 ^ 64 := q₂
+      _ = 2 ^ (64 : ℤ) * 1 := by norm_num
+      _ ≤ _ := by gcongr
+
+/-- A normal rounding between its two relative ends. -/
+theorem rnd_between {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ x) : x * (1 - U) ≤ b.rnd x ∧ b.rnd x ≤ x * (1 + U) := by
+  have hx₀ : 0 < x := lt_of_lt_of_le (by positivity) hx
+  have := abs_le.1 (b.rnd_err_normal (by rwa [abs_of_pos hx₀]))
+  rw [abs_of_pos hx₀] at this
+  constructor <;> linarith [this.1, this.2]
+
+/-- The code's factor is within `3.01·U` of the exact one. -/
+theorem factor_err {o : Out} (h : o.Small) :
+    o.factor * (1 - 3.01 * U) ≤ b.factor o ∧ b.factor o ≤ o.factor * (1 + 3.01 * U) := by
+  have hU := U_val
+  have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-65 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  have small : (2 : ℝ) ^ (-65 : ℤ) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  have p₁ : (1 : ℝ) ≤ o.p := by exact_mod_cast o.hp
+  have q₁ : (1 : ℝ) ≤ o.q := by exact_mod_cast o.hq
+  obtain ⟨a₁, a₂⟩ := b.rnd_between (x := o.q) (by linarith)
+  obtain ⟨b₁, b₂⟩ := b.rnd_between (x := o.p) (by linarith)
+  have hp₀ : 0 < b.rnd o.p := by nlinarith
+  obtain ⟨f₁, f₂⟩ := h.factor_bounds
+  have f₀ : 0 < o.factor := lt_of_lt_of_le (by positivity) f₁
+  have fq : o.factor * o.p = o.q := by unfold Out.factor; field_simp
+  -- the quotient of the rounded parts
+  have x₁ : o.factor * (1 - 2 * U) ≤ b.rnd o.q / b.rnd o.p := by
+    rw [le_div_iff₀ hp₀]
+    calc o.factor * (1 - 2 * U) * b.rnd o.p ≤ o.factor * (1 - 2 * U) * (o.p * (1 + U)) := by
+          gcongr; nlinarith
+      _ = o.q * ((1 - 2 * U) * (1 + U)) := by rw [← fq]; ring
+      _ ≤ o.q * (1 - U) := by gcongr; nlinarith
+      _ ≤ _ := a₁
+  have x₂ : b.rnd o.q / b.rnd o.p ≤ o.factor * (1 + 2.001 * U) := by
+    rw [div_le_iff₀ hp₀]
+    calc b.rnd o.q ≤ o.q * (1 + U) := a₂
+      _ ≤ o.q * ((1 + 2.001 * U) * (1 - U)) := by gcongr; rw [hU]; norm_num
+      _ = o.factor * (1 + 2.001 * U) * (o.p * (1 - U)) := by rw [← fq]; ring
+      _ ≤ _ := by gcongr
+  have half : (2 : ℝ) ^ (-65 : ℤ) ≤ o.factor * (1 - 2 * U) := by
+    have : (2 : ℝ) ^ (-65 : ℤ) = 2 ^ (-64 : ℤ) * (1 / 2) := by
+      rw [show (-65 : ℤ) = -64 + -1 by norm_num, zpow_add₀ (by norm_num)]; norm_num
+    rw [this]
+    exact mul_le_mul f₁ (by rw [hU]; norm_num) (by norm_num) f₀.le
+  obtain ⟨c₁, c₂⟩ := b.rnd_between (x := b.rnd o.q / b.rnd o.p) (by linarith)
+  unfold Build.factor
+  constructor
+  · calc o.factor * (1 - 3.01 * U) ≤ o.factor * ((1 - 2 * U) * (1 - U)) := by gcongr; rw [hU]; norm_num
+      _ = o.factor * (1 - 2 * U) * (1 - U) := by ring
+      _ ≤ b.rnd o.q / b.rnd o.p * (1 - U) := by gcongr; rw [hU]; norm_num
+      _ ≤ _ := c₁
+  · calc _ ≤ b.rnd o.q / b.rnd o.p * (1 + U) := c₂
+      _ ≤ o.factor * (1 + 2.001 * U) * (1 + U) := by gcongr
+      _ = o.factor * ((1 + 2.001 * U) * (1 + U)) := by ring
+      _ ≤ _ := by gcongr; rw [hU]; norm_num
+
+/-- On a dyadic notch it is the exact one, a power of two. -/
+theorem factor_dyadic {o : Out} (h : o.Small) (hd : o.Dyadic) :
+    ∃ k : ℤ, -64 ≤ k ∧ o.factor = 2 ^ k ∧ b.factor o = 2 ^ k := by
+  obtain ⟨i, k, hi, hk⟩ := hd
+  have ei : b.rnd o.p = 2 ^ (i : ℤ) := by
+    have : (o.p : ℝ) = 2 ^ (i : ℤ) := by rw [hi]; push_cast; simp
+    rw [this]; exact b.rnd_eq (isDouble_zpow (by omega))
+  have ek : b.rnd o.q = 2 ^ (k : ℤ) := by
+    have : (o.q : ℝ) = 2 ^ (k : ℤ) := by rw [hk]; push_cast; simp
+    rw [this]; exact b.rnd_eq (isDouble_zpow (by omega))
+  have hi64 : i < 64 := by
+    have := h.p_lt; rw [hi] at this
+    exact (Nat.pow_lt_pow_iff_right (by norm_num)).1 this
+  refine ⟨k - i, by omega, ?_, ?_⟩
+  · unfold Out.factor; rw [hi, hk, zpow_sub₀ (by norm_num)]; push_cast; simp
+  · unfold Build.factor
+    rw [ei, ek, ← zpow_sub₀ (by norm_num)]
+    exact b.rnd_eq (isDouble_zpow (by omega))
+
+theorem η_le : 1000 * η ≤ 2 ^ (-564 : ℤ) := by
+  calc 1000 * η ≤ 2 ^ (10 : ℤ) * 2 ^ (-1075 : ℤ) := by unfold η; gcongr; norm_num
+    _ = 2 ^ (-1065 : ℤ) := by rw [← zpow_add₀ (by norm_num)]; norm_num
+    _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+
+/-- What every reading of `fp_decide`'s products satisfies: the true index lies nearer to the kernel's than a margin `E`
+that the bound of the code covers. -/
+theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
+    (hr : U * |v| ≤ bound) (hy : |v - y| ≤ 5 / 4 * bound) :
+    ∃ E : ℝ, (∀ n, |o.index y - b.prod n v (b.factor o)| < E)
+      ∧ (∀ n, |b.rnd (v * b.factor o) - b.prod n v (b.factor o)| < E)
+      ∧ (o.Dyadic → ∀ n, E ≤ b.prod n bound (b.rnd (1.5 * b.factor o))
+          ∧ E ≤ b.rnd (bound * b.rnd (1.5 * b.factor o)))
+      ∧ (¬o.Dyadic → E ≤ b.rnd (b.prod 0 bound (b.rnd (1.5 * b.factor o))
+          + b.prod 1 |b.rnd (v * b.factor o)| (2 ^ (-51 : ℤ)))) := by
+  obtain ⟨f₁, f₂⟩ := h.factor_bounds
+  have f₀ : 0 < o.factor := lt_of_lt_of_le (by positivity) f₁
+  have hb₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
+  have hη := η_pos
+  have hU := U_val
+  -- in notches: the bound M and the value W
+  have hM : 1000 * η ≤ bound * o.factor := by
+    refine η_le.trans ?_
+    calc (2 : ℝ) ^ (-564 : ℤ) = 2 ^ (-500 : ℤ) * 2 ^ (-64 : ℤ) := by rw [← zpow_add₀ (by norm_num)]; norm_num
+      _ ≤ _ := by gcongr
+  have hW : U * (|v| * o.factor) ≤ bound * o.factor := by rw [← mul_assoc]; gcongr
+  have hy' : |o.index y - v * o.factor| ≤ 5 / 4 * (bound * o.factor) := by
+    rw [o.index_eq, ← sub_mul, abs_mul, abs_of_pos f₀, ← mul_assoc, abs_sub_comm]; gcongr
+  have hM₀ : 0 < bound * o.factor := by positivity
+  have hW₀ : 0 ≤ |v| * o.factor := by positivity
+  -- both readings of a product lie within `r` of the exact one
+  have read : ∀ r : ℝ, (∀ x, x = v * b.factor o ∨ x = b.rnd (v * b.factor o) → |x - v * o.factor| ≤ r) →
+      (∀ n, |o.index y - b.prod n v (b.factor o)| ≤ 5 / 4 * (bound * o.factor) + r)
+        ∧ ∀ n, |b.rnd (v * b.factor o) - b.prod n v (b.factor o)| ≤ 2 * r := fun r hx => by
+    have hp : ∀ n, |b.prod n v (b.factor o) - v * o.factor| ≤ r := fun n => by
+      apply hx; unfold Build.prod; split_ifs <;> simp
+    constructor <;> intro n
+    · calc _ = |(o.index y - v * o.factor) - (b.prod n v (b.factor o) - v * o.factor)| := by congr 1; ring
+        _ ≤ _ := (abs_sub _ _).trans (add_le_add hy' (hp n))
+    · calc _ = |(b.rnd (v * b.factor o) - v * o.factor) - (b.prod n v (b.factor o) - v * o.factor)| := by
+            congr 1; ring
+        _ ≤ _ := (abs_sub _ _).trans (by linarith [hx _ (.inr rfl), hp n])
+  by_cases hd : o.Dyadic
+  · obtain ⟨k, hk, e₁, e₂⟩ := b.factor_dyadic h hd
+    have hc : b.rnd (1.5 * b.factor o) = 1.5 * o.factor := by
+      rw [e₂, e₁]
+      refine b.rnd_eq ⟨3, k - 1, by norm_num, by omega, ?_⟩
+      rw [zpow_sub₀ (by norm_num)]; push_cast; norm_num; ring
+    obtain ⟨r₁, r₂⟩ := read η (by
+      rintro x (rfl | rfl)
+      · rw [e₁, e₂]; simp [hη.le]
+      · rw [e₁, e₂]; exact b.rnd_mul_zpow hv k)
+    refine ⟨5 / 4 * (bound * o.factor) + 3 * η, fun n => by linarith [r₁ n], fun n => by linarith [r₂ n],
+      fun _ n => ?_, fun hn => absurd hd hn⟩
+    have e : bound * (1.5 * o.factor) = 1.5 * (bound * o.factor) := by ring
+    rw [hc, e]
+    have a₁ := abs_le.1 (b.prod_err n bound (1.5 * o.factor))
+    have a₂ := abs_le.1 (b.rnd_err (bound * (1.5 * o.factor)))
+    rw [e, abs_of_pos (by positivity), hU] at a₁ a₂
+    constructor <;> linarith [a₁.1, a₂.1]
+  · obtain ⟨s₁, s₂⟩ := b.factor_err h
+    set s := b.factor o with hs
+    have s₀ : 0 < s := lt_of_lt_of_le (mul_pos f₀ (by rw [hU]; norm_num)) s₁
+    -- v·s against v·factor
+    have v₁ : |v * s - v * o.factor| ≤ 3.01 * U * (|v| * o.factor) := by
+      rw [← mul_sub, abs_mul]
+      have : |s - o.factor| ≤ 3.01 * U * o.factor := abs_le.2 ⟨by linarith, by linarith⟩
+      calc |v| * |s - o.factor| ≤ |v| * (3.01 * U * o.factor) := by gcongr
+        _ = _ := by ring
+    have v₂ : |v * s| ≤ (1 + 3.01 * U) * (|v| * o.factor) := by
+      rw [abs_mul, abs_of_pos s₀]
+      calc |v| * s ≤ |v| * (o.factor * (1 + 3.01 * U)) := by gcongr
+        _ = _ := by ring
+    have v₃ : (1 - 3.01 * U) * (|v| * o.factor) ≤ |v * s| := by
+      rw [abs_mul, abs_of_pos s₀]
+      calc _ = |v| * (o.factor * (1 - 3.01 * U)) := by ring
+        _ ≤ _ := by gcongr
+    have v₄ := b.rnd_err (v * s)
+    obtain ⟨r₁, r₂⟩ := read (4.02 * U * (|v| * o.factor) + η) (by
+      rintro x (rfl | rfl)
+      · rw [hU] at v₁ ⊢; linarith
+      · calc |b.rnd (v * s) - v * o.factor| = |(b.rnd (v * s) - v * s) + (v * s - v * o.factor)| := by congr 1; ring
+          _ ≤ _ := abs_add_le _ _
+          _ ≤ _ := by rw [U_val] at *; linarith)
+    refine ⟨5 / 4 * (bound * o.factor) + 4.03 * U * (|v| * o.factor) + 2 * η, fun n => ?_, fun n => ?_,
+      fun hn => absurd hn hd, fun _ => ?_⟩
+    · have := r₁ n; rw [U_val] at *; linarith
+    · have := b.prod_err n v s
+      have : |b.rnd (v * s) - b.prod n v s| ≤ U * |v * s| + η := by
+        unfold Build.prod; split_ifs
+        · exact v₄
+        · rw [sub_self, abs_zero]; positivity
+      rw [U_val] at *; linarith
+    · -- the code's bound: 1.5 times M, and 2^-51 of the index
+      have c₁ : 1.5 * o.factor * (1 - 4.02 * U) ≤ b.rnd (1.5 * s) := by
+        have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1.5 * s := by
+          have e : (2 : ℝ) ^ (-64 : ℤ) / 2 ≤ s := by
+            calc (2 : ℝ) ^ (-64 : ℤ) / 2 = 2 ^ (-64 : ℤ) * (1 / 2) := by ring
+              _ ≤ o.factor * (1 - 3.01 * U) := mul_le_mul f₁ (by rw [hU]; norm_num) (by norm_num) f₀.le
+              _ ≤ s := s₁
+          have : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-64 : ℤ) / 2 := by
+            have : (2 : ℝ) ^ (-64 : ℤ) / 2 = 2 ^ (-65 : ℤ) := by
+              rw [show (-65 : ℤ) = -64 + -1 by norm_num, zpow_add₀ (by norm_num)]; norm_num
+            rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+          linarith
+        refine le_trans ?_ (b.rnd_between tiny).1
+        calc _ ≤ 1.5 * (o.factor * (1 - 3.01 * U)) * (1 - U) := by rw [hU]; linarith
+          _ ≤ _ := by gcongr; rw [hU]; norm_num
+      set c := b.rnd (1.5 * s)
+      have c₂ : 1.5 * (1 - 4.02 * U) * (bound * o.factor) ≤ bound * c := by
+        calc _ = bound * (1.5 * o.factor * (1 - 4.02 * U)) := by ring
+          _ ≤ _ := by gcongr
+      have p₀ := (abs_le.1 (b.prod_err 0 bound c)).1
+      rw [abs_of_pos (lt_of_lt_of_le (mul_pos (by rw [hU]; norm_num) hM₀) c₂)] at p₀
+      have t₁ : |v * s| - U * |v * s| - η ≤ |b.rnd (v * s)| := by
+        have := abs_sub_abs_le_abs_sub (v * s) (b.rnd (v * s))
+        rw [abs_sub_comm] at this; linarith
+      set t := b.rnd (v * s)
+      have p₁ := (abs_le.1 (b.prod_err 1 |t| (2 ^ (-51 : ℤ)))).1
+      have e₅₁ : (2 : ℝ) ^ (-51 : ℤ) = 4 * U := by rw [hU]; norm_num
+      rw [abs_of_nonneg (by positivity)] at p₁
+      rw [e₅₁] at p₁ ⊢
+      have t₀ := abs_nonneg t
+      generalize |t| = T at *
+      generalize b.prod 0 bound c = P at *
+      generalize b.prod 1 T (4 * U) = P' at *
+      generalize bound * c = C at *
+      generalize |v * s| = V at *
+      generalize |v| * o.factor = W at *
+      generalize bound * o.factor = M at *
+      have sum : 1.3 * M + 4.031 * U * W + 4 * η ≤ P + P' := by rw [U_val] at *; linarith
+      have pos : 0 ≤ P + P' := by
+        have : 0 ≤ 4.031 * U * W := by have := U_pos; positivity
+        linarith
+      have q₁ := (abs_le.1 (b.rnd_err (P + P'))).1
+      rw [abs_of_nonneg pos] at q₁
+      rw [U_val] at *
+      linarith
+
+open Classical in
+/-- **`fp_decide` is sound** in every build: the index it gives is the rounded true value. -/
+theorem fpDecide_sound {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
+    (hr : U * |v| ≤ bound) (hy : |v - y| ≤ 5 / 4 * bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) :
+    j = round o.mode (o.index y) := by
+  obtain ⟨E, e₁, e₂, e₃, e₄⟩ := b.fp_margin h hv hb hr hy
+  simp only [fpDecide] at hj
+  set s := b.factor o
+  set c := b.rnd (1.5 * s)
+  set t := b.rnd (v * s) with ht
+  set bt := if o.Dyadic then b.rnd (bound * c) else b.rnd (b.prod 0 bound c + b.prod 1 |t| (2 ^ (-51 : ℤ))) with hbt
+  have hE : E ≤ bt := by
+    rw [hbt]; split_ifs with hd
+    · exact (e₃ hd 0).2
+    · exact e₄ hd
+  have hE' : E ≤ if o.Dyadic then b.prod 3 bound c else bt := by
+    split_ifs with hd
+    · exact (e₃ hd 3).1
+    · exact hE
+  have bt_double : IsDouble bt := by rw [hbt]; split_ifs <;> exact b.rnd_double _
+  by_cases hm : o.mode.isNearest = true
+  · simp only [hm, ite_true] at hj
+    split_ifs at hj with hd ht' ht' <;> rw [Option.some.injEq] at hj <;> rw [← hj]
+    all_goals
+      refine (round_near hm ?_).symm
+      simp only [hd, ite_true, ite_false] at hE'
+      obtain ⟨lo, hi⟩ := abs_le.1 (b.abs_le_of_rnd ht')
+      obtain ⟨a₁, a₂⟩ := abs_lt.1 (e₁ 2)
+      rw [abs_lt]; constructor <;> linarith
+  · have hm' : o.mode.isNearest = false := by simpa using hm
+    simp only [hm', Bool.false_eq_true, ite_false] at hj
+    split_ifs at hj with hc
+    rw [Option.some.injEq] at hj
+    rw [← hj]
+    obtain ⟨c₁, c₂⟩ := hc
+    have lo := b.le_of_lt_rnd bt_double c₁
+    have hi := b.le_of_lt_rnd bt_double c₂
+    obtain ⟨a₁, a₂⟩ := abs_lt.1 (e₁ 4)
+    obtain ⟨a₃, a₄⟩ := abs_lt.1 (e₁ 5)
+    -- ⌊t⌋ + 1 is a double: past 2^53 the index is an integer and the first test fails
+    have small : |t| < 2 ^ 53 := by
+      by_contra hc
+      push Not at hc
+      obtain ⟨n, hn⟩ := (b.rnd_double (v * s)).int_of_le hc
+      rw [← ht] at hn
+      have hf : ((⌊t⌋ : ℤ) : ℝ) = t := by rw [hn, Int.floor_intCast]
+      have := abs_lt.1 (e₂ 4)
+      linarith [this.1]
+    obtain ⟨t₁, t₂⟩ := abs_lt.1 small
+    have f_le : |⌊t⌋ + 1| ≤ 2 ^ 53 := by
+      have u₁ : ⌊t⌋ < 2 ^ 53 := Int.floor_lt.2 (by norm_num; linarith)
+      have u₂ : -2 ^ 53 ≤ ⌊t⌋ := Int.le_floor.2 (by push_cast; linarith)
+      rw [abs_le]; constructor <;> omega
+    rw [b.rnd_eq (isDouble_int f_le)] at hi
+    push_cast at hi
+    exact (round_inside hm' (by linarith) (by linarith)).symm
+
+/-! ## `dd_decide` -/
+
+/-- The largest index that `dd_decide` sizes its margin for (`most`), from the range `[lo, hi]` of its range check. -/
+noncomputable def ddMost (lo hi : ℝ) : ℝ := max (-lo) hi
+
+/-- `dd_decide`, up to the index, from the value index as a double-double `tHi + tLo` and `c = 1.5·s`. `margin` is the
+constant that the code adds to the bound, and `[lo, hi]` the output's range with some slack.
+On a dyadic notch `tHi` and `tLo` are products by a power of two, which a build may fuse into the sums below: fusing
+changes `tLo` only below the normal range, and the theorem holds for any `tLo`. -/
+noncomputable def ddDecide (o : Out) (inRange : Bool) (lo hi margin c bound tHi tLo : ℝ) : Option ℤ :=
+  let j₁ := b.nint tHi
+  if inRange = false ∧ ¬(lo ≤ j₁ ∧ (j₁ : ℝ) ≤ hi) then none
+  else
+    let u := b.rnd (b.rnd (tHi - j₁) + tLo)
+    let bt := b.rnd (b.prod 0 bound c + margin)
+    if o.mode.isNearest then
+      let j₂ := b.nint u
+      if |b.rnd (u - j₂)| < b.rnd (1 / 2 - bt) then some (j₁ + j₂) else none
+    else
+      let d := b.rnd (u - ⌊u⌋)
+      if bt < d ∧ bt < b.rnd (1 - d) then some (o.mode.fromFloor (j₁ + ⌊u⌋)) else none
+
+theorem η_le_U : 1000000 * η ≤ U * U := by
+  calc 1000000 * η ≤ 2 ^ (20 : ℤ) * 2 ^ (-1075 : ℤ) := by unfold η; gcongr; norm_num
+    _ = 2 ^ (-1055 : ℤ) := by rw [← zpow_add₀ (by norm_num)]; norm_num
+    _ ≤ 2 ^ (-106 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    _ = U * U := by unfold U; rw [← zpow_add₀ (by norm_num)]; norm_num
+
+/-- What `dd_decide` needs of its constants and of the double-double it decides.
+`ε` is the part of the margin for the notch's rounding: `2^-100` of the largest index, or 0 on a dyadic notch. -/
+structure DdInput (o : Out) (inRange : Bool) (lo hi margin c bound tHi tLo ε y : ℝ) : Prop where
+  c_ge : 1.49 * o.factor ≤ c
+  bound_nonneg : 0 ≤ bound
+  ε_nonneg : 0 ≤ ε
+  /-- The code's margin is at least 0.99 of `ε + (most·2^-53 + 2)·2^-52`. -/
+  margin_ge : 0.99 * (ε + (ddMost lo hi * U + 2) * (2 * U)) ≤ margin
+  tHi_double : IsDouble tHi
+  tLo_le : |tLo| ≤ U * |tHi| + U
+  /-- Where no range is checked, the caller's promise bounds the index. -/
+  most_ge : inRange = true → |tHi| ≤ ddMost lo hi + 1 / 2
+  /-- The double-double may be off by the kernel's bound and a quarter of it, and by three quarters of `ε`. -/
+  close : |tHi + tLo - o.index y| ≤ 5 / 4 * (bound * o.factor) + 3 / 4 * ε + U * U
+
+/-- **`dd_decide` is sound** in every build: the index it gives is the rounded true value. -/
+theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo ε y : ℝ}
+    (h : DdInput o inRange lo hi margin c bound tHi tLo ε y) {j : ℤ}
+    (hj : b.ddDecide o inRange lo hi margin c bound tHi tLo = some j) : j = round o.mode (o.index y) := by
+  obtain ⟨hc, hb, hε, hmar, hT, hL, hmost, hy⟩ := h
+  have hU := U_val
+  have hη := η_pos
+  have hη' := η_le_U
+  have f₀ : 0 < o.factor := by
+    have := o.hp; have := o.hq
+    unfold Out.factor; positivity
+  have M₀ : 0 ≤ bound * o.factor := by positivity
+  simp only [ddDecide] at hj
+  split at hj
+  · cases hj
+  next hrange =>
+  have near₁ := abs_le.1 (b.nint_near tHi)
+  have r₀ : b.rnd (tHi - b.nint tHi) = tHi - b.nint tHi := b.rnd_eq (hT.sub_int (b.nint_near tHi))
+  rw [r₀] at hj
+  set j₁ := b.nint tHi
+  -- the margin covers the largest index
+  have most : |tHi| ≤ ddMost lo hi + 1 / 2 := by
+    cases hi' : inRange with
+    | true => exact hmost hi'
+    | false =>
+      simp only [hi', true_and, not_not] at hrange
+      have m₁ : -lo ≤ ddMost lo hi := le_max_left _ _
+      have m₂ : hi ≤ ddMost lo hi := le_max_right _ _
+      exact abs_le.2 ⟨by linarith [hrange.1], by linarith [hrange.2]⟩
+  generalize ddMost lo hi = m at *
+  -- u, and what its rounding loses
+  have u₁ := b.rnd_err (tHi - j₁ + tLo)
+  have u₂ := b.rnd_double (tHi - j₁ + tLo)
+  set u := b.rnd (tHi - j₁ + tLo)
+  have sum : |tHi - j₁ + tLo| ≤ 0.51 + U * m := by
+    refine (abs_add_le _ _).trans ?_
+    have := abs_le.2 near₁
+    rw [U_val] at *; linarith
+  have u₃ : |u - (tHi - j₁ + tLo)| ≤ U * (0.52 + U * m) := by rw [U_val] at *; linarith
+  -- the bound of the code from below
+  have hbt : 5 / 4 * (bound * o.factor) + 0.98 * ε + 1.9 * U * (U * m + 2) ≤ b.rnd (b.prod 0 bound c + margin) := by
+    have c₁ : 1.49 * (bound * o.factor) ≤ bound * c := by
+      calc _ = bound * (1.49 * o.factor) := by ring
+        _ ≤ _ := by gcongr
+    have p₀ := (abs_le.1 (b.prod_err 0 bound c)).1
+    rw [abs_of_nonneg (by linarith)] at p₀
+    have m₀ : 0 ≤ m + 1 / 2 := (abs_nonneg _).trans most
+    generalize b.prod 0 bound c = P at *
+    generalize bound * c = C at *
+    generalize bound * o.factor = M at *
+    have s₀ : 0 ≤ P + margin := by rw [U_val] at *; linarith
+    have s₁ := (abs_le.1 (b.rnd_err (P + margin))).1
+    rw [abs_of_nonneg s₀] at s₁
+    rw [U_val] at *; linarith
+  have bt_double := b.rnd_double (b.prod 0 bound c + margin)
+  generalize b.rnd (b.prod 0 bound c + margin) = bt at *
+  obtain ⟨y₁, y₂⟩ := abs_le.1 hy
+  obtain ⟨u₄, u₅⟩ := abs_le.1 u₃
+  have m₀ : 0 ≤ m + 1 / 2 := (abs_nonneg _).trans most
+  by_cases hm : o.mode.isNearest = true
+  · simp only [hm, ite_true] at hj
+    have d₀ : b.rnd (u - b.nint u) = u - b.nint u := b.rnd_eq (u₂.sub_int (b.nint_near u))
+    have dd : IsDouble (u - b.nint u) := u₂.sub_int (b.nint_near u)
+    rw [d₀] at hj
+    split_ifs at hj with ht
+    rw [Option.some.injEq] at hj
+    rw [← hj]
+    obtain ⟨t₁, t₂⟩ := abs_le.1 (b.le_of_lt_rnd dd.abs ht)
+    refine (round_near hm ?_).symm
+    push_cast
+    rw [abs_lt]; rw [U_val] at *; constructor <;> linarith
+  · have hm' : o.mode.isNearest = false := by simpa using hm
+    simp only [hm', Bool.false_eq_true, ite_false] at hj
+    split_ifs at hj with hc'
+    rw [Option.some.injEq] at hj
+    rw [← hj]
+    obtain ⟨c₁, c₂⟩ := hc'
+    have c₃ := b.le_of_lt_rnd bt_double c₂
+    have l₁ := Int.floor_le u
+    have l₂ := Int.lt_floor_add_one u
+    have e := abs_le.1 (b.rnd_err (u - ⌊u⌋))
+    rw [abs_of_nonneg (by linarith)] at e
+    refine (round_inside hm' ?_ ?_).symm <;> push_cast <;> rw [U_val] at * <;> linarith [e.1, e.2]
+
+end Build
+end Libq

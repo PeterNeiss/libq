@@ -200,6 +200,14 @@ github.com/PeterNeiss/libq.
   inverse trigonometric functions into degrees round once, CI's debug
   configurations certify the pairs up to 4096 inputs, and more.
 
+### Added
+
+- `proofs/`: Lean 4 proofs that the math engine's decision steps round
+  correctly in every build, and that two builds then store the same result.
+  What they still assume, such as the kernels' bounds, is listed in
+  [proofs/README.md](proofs/README.md). `proofs/check.sh` checks them, and
+  with `-DLIBQ_PROOFS=ON` a ctest does.
+
 ### Fixed
 
 - An installed library compiles: the header file set left out
