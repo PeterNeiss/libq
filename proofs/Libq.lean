@@ -16,6 +16,7 @@ public import Libq.Ln2
 public import Libq.ExpKernel
 public import Libq.Exp
 public import Libq.ExpCall
+public import Libq.LogKernel
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
