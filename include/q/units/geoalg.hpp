@@ -79,7 +79,7 @@ namespace q
     template <class P>
     consteval dimension part_dim()
     {
-      return dimension_of(number_traits<P>::unit);
+      return dimension_of<number_traits<P>::unit>();
     }
     template <class Tuple>
     consteval auto dims_of()

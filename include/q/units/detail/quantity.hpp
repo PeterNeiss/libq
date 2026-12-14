@@ -139,7 +139,7 @@ namespace q
       if constexpr (From == To)
         return true;
       else
-        return exact_rescale_v<From.unit(), To.unit()> && dimension_of(From.unit()) == dimension_of(To.unit())
+        return exact_rescale_v<From.unit(), To.unit()> && dimension_of<From.unit()>() == dimension_of<To.unit()>()
             && kind_converts(From, To);
     }
     template <reference From, reference To>
@@ -159,7 +159,7 @@ namespace q
     template <reference R>
     consteval bool number_like()
     {
-      if constexpr (!(dimension_of(R.unit()) == dim_one))
+      if constexpr (!(dimension_of<R.unit()>() == dim_one))
         return false;
       else
         return exact_factor_v<conversion_factor<R.unit(), unit_value{}>>
@@ -487,7 +487,7 @@ namespace q
     using rep = Rep;
     static constexpr q::reference  reference = R;
     static constexpr q::unit_value unit      = R.unit();
-    static constexpr q::dimension  dimension = dimension_of(R.unit());
+    static constexpr q::dimension  dimension = dimension_of<R.unit()>();
     // The kind as a value: its tag for a named kind (isq::height), else the expression of its recipe.
     // Compare with ==: q.kind == isq::length.
     static constexpr auto kind = []
@@ -495,7 +495,7 @@ namespace q
       if constexpr (detail::has(R.kind()))
         return kind_t<R.kind()>{};
       else
-        return kind_expr{R.derived(), dimension_of(R.unit())};
+        return kind_expr{R.derived(), dimension_of<R.unit()>()};
     }();
 
     constexpr id() = default;
@@ -865,11 +865,11 @@ namespace q
     template <reference A, reference B>
     consteval reference sum_reference()
     {
-      static_assert(dimension_of(A.unit()) == dimension_of(B.unit()),
+      static_assert(dimension_of<A.unit()>() == dimension_of<B.unit()>(),
                     "units: adding or comparing quantities of different dimensions");
       constexpr kind_result s{common_kind(A, B)};
       static_assert(s.Ok, "units: adding or comparing quantities of different kinds");
-      static constexpr reference sum = s.R.with_unit(common_unit(A.unit(), B.unit())); // (once: in_error_of)
+      static constexpr reference sum = s.R.with_unit(common_unit(A.unit(), B.unit())); // (once)
       return sum;
     }
 
@@ -881,15 +881,14 @@ namespace q
     template <reference A, reference B>
     consteval sum_error sum_error_of()
     {
-      static constexpr sum_error why = [] // (once: in_error_of)
+      static constexpr sum_error why = [] // (once for each pair, as dimension_of<U>)
       {
-        if (dimension_of(A.unit()) != dimension_of(B.unit()))
-          return same_outside_blade(dimension_of(A.unit()), dimension_of(B.unit())) ? sum_error::blades
-                                                                                     : sum_error::dimensions;
+        constexpr dimension da{dimension_of<A.unit()>()}, db{dimension_of<B.unit()>()};
+        if (da != db)
+          return same_outside_blade(da, db) ? sum_error::blades : sum_error::dimensions;
         if (!common_kind(A, B).Ok)
           return sum_error::kinds;
-        const magnitude ma{magnitude_of(A.unit())}, mb{magnitude_of(B.unit())};
-        if (ma.Pi != mb.Pi)
+        if (magnitude_of<A.unit()>().Pi != magnitude_of<B.unit()>().Pi)
           return sum_error::pi;
         return sum_error::none;
       }();
