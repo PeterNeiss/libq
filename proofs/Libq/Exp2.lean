@@ -182,7 +182,7 @@ theorem ddExpKernel_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ
     let v := if full then b.fullExp x else b.leanExp x
     let K := size.Rel full + size.Red full * max 1 |x.hi|
     v.Ok ∧ 2 ^ (-1015 : ℤ) ≤ v.hi ∧ |v.val - exp x.val| ≤ 1.0101 * K * v.hi + η ∧ 19.4 / 2 ^ 106 ≤ K ∧ 0 ≤ size.Red full
-      ∧ 0 ≤ size.Rel full := by
+      ∧ 0 ≤ size.Rel full ∧ v.Tight := by
   intro v K
   have hU := U_val
   obtain ⟨s₁, s₂, s₃, s₄⟩ := (⟨size.hLean, size.hFull, size.hRed, size.hZero⟩ : _ ∧ _ ∧ _ ∧ _)
@@ -190,21 +190,21 @@ theorem ddExpKernel_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ
   have M₂ : max 1 |x.hi| ≤ 701 := max_le (by norm_num) hx'
   have M₀ : 0 ≤ max 1 |x.hi| := by linarith
   cases full
-  · obtain ⟨k₁, k₂, k₃⟩ := leanExp_err b hx hx'
+  · obtain ⟨k₁, k₂, k₃, k₄⟩ := leanExp_err b hx hx'
     have Ke : K = size.Rel false := by change size.Rel false + size.Red false * _ = _; rw [s₄, zero_mul, add_zero]
     rw [hU] at s₁
-    refine ⟨k₁, k₂, k₃.trans ?_, ?_, by rw [s₄], by norm_num at s₁; linarith⟩
+    refine ⟨k₁, k₂, k₃.trans ?_, ?_, by rw [s₄], by norm_num at s₁; linarith, k₄⟩
     · have v₀ : 0 ≤ (b.leanExp x).hi := le_trans (by positivity) k₂
       refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
       have : 3.03 / 2 ^ 106 * max 1 |x.hi| ≤ 3.03 / 2 ^ 106 * 701 := by gcongr
       rw [Ke, hU]; norm_num at *; linarith
     · rw [Ke]; norm_num at s₁ ⊢; linarith
-  · obtain ⟨k₁, k₂, k₃⟩ := fullExp_err b hx hx'
+  · obtain ⟨k₁, k₂, k₃, k₄⟩ := fullExp_err b hx hx'
     have r : 3 / 2 ^ 106 * max 1 |x.hi| ≤ size.Red true * max 1 |x.hi| := by gcongr
     have r₀ : (0 : ℝ) ≤ 3 / 2 ^ 106 * max 1 |x.hi| := by positivity
     have Ke : K = size.Rel true + size.Red true * max 1 |x.hi| := rfl
     refine ⟨k₁, k₂, k₃.trans ?_,
-      by rw [Ke]; linarith only [s₂, r, r₀, (by norm_num : (19.4 : ℝ) / 2 ^ 106 ≤ 19.41 / 2 ^ 106)], le_trans (by positivity) s₃, le_trans (by positivity) s₂⟩
+      by rw [Ke]; linarith only [s₂, r, r₀, (by norm_num : (19.4 : ℝ) / 2 ^ 106 ≤ 19.41 / 2 ^ 106)], le_trans (by positivity) s₃, le_trans (by positivity) s₂, k₄⟩
     have v₀ : 0 ≤ (b.fullExp x).hi := le_trans (by positivity) k₂
     refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
     rw [Ke]; linarith
@@ -250,7 +250,7 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
     have h₁ := m₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub y.val (log 2 * X.val)
     rw [hU] at h₁; linarith
-  obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆⟩ := ddExpKernel_err b size.exp full m₁ (by linarith)
+  obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆, -⟩ := ddExpKernel_err b size.exp full m₁ (by linarith)
   have shape : ddExp2Value b x rd full = if full then b.fullExp y else b.leanExp y := rfl
   unfold ddExp2AttemptBound
   rw [shape]

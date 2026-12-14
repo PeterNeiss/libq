@@ -81,7 +81,7 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       ∧ |(ddExpValue b x rd full).val - exp X.val| ≤ 1.0101 * K * (ddExpValue b x rd full).hi + η ∧ 0 ≤ K := by
     unfold ddExpValue
     cases full
-    · obtain ⟨k₁, k₂, k₃⟩ := leanExp_err b r₁ X₁
+    · obtain ⟨k₁, k₂, k₃, -⟩ := leanExp_err b r₁ X₁
       refine ⟨k₁, k₂, k₃.trans ?_, ?_⟩
       · have v₀ : 0 ≤ (b.leanExp X).hi := le_trans (by positivity) k₂
         refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
@@ -89,7 +89,7 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
         have : 3.03 / 2 ^ 106 * M ≤ 3.03 / 2 ^ 106 * 701 := by gcongr
         rw [hU] at s₁ ⊢; norm_num at *; linarith
       · rw [hK, s₄, zero_mul, add_zero]; have := U_pos; linarith
-    · obtain ⟨k₁, k₂, k₃⟩ := fullExp_err b r₁ X₁
+    · obtain ⟨k₁, k₂, k₃, -⟩ := fullExp_err b r₁ X₁
       have r : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
       refine ⟨k₁, k₂, k₃.trans ?_, ?_⟩
       · have v₀ : 0 ≤ (b.fullExp X).hi := le_trans (by positivity) k₂

@@ -69,9 +69,6 @@ end Machine
 
 /-! ## The reduction -/
 
-theorem abs_mul_le {x y X Y : ℝ} (hx : |x| ≤ X) (hy : |y| ≤ Y) : |x * y| ≤ X * Y := by
-  rw [abs_mul]; exact mul_le_mul hx hy (abs_nonneg _) ((abs_nonneg _).trans hx)
-
 theorem piQ_parts : |(piQ 160 : ℚ) / 2 ^ 160 / 128 - (piPart 0 + piPart 1 + piPart 2 + piPart 3)| ≤ 1 / 2 ^ 139 := by
   decide +kernel
 

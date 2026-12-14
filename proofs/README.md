@@ -3,7 +3,7 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `exp`, `exp2`, `log`, `log2`, `log10` | other functions |
+| Claim | `sin`, `cos`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh` | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
 | The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size | assumed |
@@ -13,12 +13,20 @@ They are in progress: this table says what is proved and what is still assumed.
 | Two builds store the same result | **proved** | proved from the claims above, as hypotheses (`Call.Proved`) |
 
 The proofs of these functions (`trig_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
-`logB_determinism`) cover:
+`logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`) cover:
 
-- **Arguments**: radians up to 2²⁰ for `sin` and `cos`, up to 700 for `exp` and 1000 for `exp2`, from 2⁻⁶⁴ to 2⁶⁴ for the
-  logarithms. That is as far as the fast tiers go for the first four, and every input of 64 bits for the logarithms.
+- **Arguments**: radians up to 2²⁰ for `sin` and `cos`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
+  for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms. That is as far as the fast tiers go, and every input of 64 bits for the
+  logarithms.
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
+
+**The other functions** are `tan`, `asinh`, `acosh`, `atanh`, `pow`, `pow_base` (a constant to the power x), `atan`,
+`atan2`, `asin`, `acos`, `sqrt`, `cbrt` and `hypot`, and all that `units/math.hpp` does across π: the trigonometric
+functions of angles in degrees or turns, arcs into such units, and their conversions.
+
+The double-double bounds of `sinh` and `cosh` are proved for |x| ≤ 278. Past 277 the results lie past 2³⁹⁰, so past every
+output that this tier takes, and the proof shows that it decides nothing there.
 
 `log`'s table has 16 guard bits at every precision, so its error does not stay within the stated one without end; outputs
 of this kind need at most a few hundred bits.
@@ -31,7 +39,7 @@ proofs/check.sh
 
 It checks the proofs, then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16 for the comparison. The first run
-downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about 40 seconds (four and a half
+downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about a minute (six
 minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's three standard ones fails it.
 
 ## What is where
@@ -65,6 +73,10 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does | `dd_of`, `dd_read`, `dd_decide` |
 | `Libq/Tiers.lean`, `ExpLike.lean` | `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share | `fp_attempt`, `dd_attempt`, `tiers` |
 | `Libq/Exp2.lean` | `exp2_determinism` | `exp_k::exp2`, `kernels::exp2`, `exp2_core` |
+| `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
+| `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |
+| `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddTry_far` | `kernels::sinh`, `cosh`, `tanh` |
+| `Libq/HypCall.lean` | `hyp_determinism`, `tanh_determinism` | `sinh_fn`, `cosh_fn`, `tanh_fn` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, and fuses any set of products into the sums

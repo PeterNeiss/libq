@@ -541,9 +541,10 @@ theorem fastTwoSum_rnd {x y : ℝ} (hx : IsDouble x) (h : Leads x (b.rnd y)) :
   obtain ⟨h₁, h₂, -⟩ := b.fastTwoSum_spec hx (b.rnd_double y) h
   exact ⟨h₁, h₂⟩
 
-/-- `add`, where the high parts do not cancel far: within `3·U²` of the operands. -/
-theorem ddAdd_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (hc : |x.hi| + |y.hi| ≤ 1000 * |x.hi + y.hi| + slack) :
-    (b.ddAdd x y).Ok ∧ |(b.ddAdd x y).val - (x.val + y.val)| ≤ 3.01 * (U * U) * (|x.hi| + |y.hi|) := by
+/-- `add`, where the high parts do not cancel far: an exact last sum, within `3·U²` of the operands. -/
+theorem ddAdd_form {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (hc : |x.hi| + |y.hi| ≤ 1000 * |x.hi + y.hi| + slack) :
+    ∃ X Y, IsDouble X ∧ IsDouble Y ∧ Leads X Y ∧ b.ddAdd x y = b.fastTwoSum X Y
+      ∧ |X + Y - (x.val + y.val)| ≤ 3.01 * (U * U) * (|x.hi| + |y.hi|) := by
   have small := slack_pos
   have hU := U_val
   obtain ⟨s₁, s₂, s₃⟩ := b.twoSum_spec hx.hi hy.hi
@@ -588,15 +589,19 @@ theorem ddAdd_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (hc : |x.hi| + |y.hi| �
   have w₂ := abs_add_le v.lo t.lo
   have w₃ := abs_sub_abs_le_abs_sub (b.rnd (v.lo + t.lo)) (v.lo + t.lo)
   have l₂ : Leads v.hi (b.rnd (v.lo + t.lo)) := leads_of (by rw [hU] at *; linarith)
-  obtain ⟨r₁, r₂⟩ := b.fastTwoSum_rnd v₁.hi l₂
-  refine ⟨r₁, ?_⟩
-  rw [r₂]
+  refine ⟨_, _, v₁.hi, b.rnd_double _, l₂, rfl, ?_⟩
   have split : v.hi + b.rnd (v.lo + t.lo) - (x.val + y.val)
       = (b.rnd (v.lo + t.lo) - (v.lo + t.lo)) + (b.rnd (s.lo + t.hi) - (s.lo + t.hi)) := by
     unfold DD.val at *; linarith
   rw [split]
   refine (abs_add_le _ _).trans ?_
   rw [hU] at *; linarith
+
+theorem ddAdd_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (hc : |x.hi| + |y.hi| ≤ 1000 * |x.hi + y.hi| + slack) :
+    (b.ddAdd x y).Ok ∧ |(b.ddAdd x y).val - (x.val + y.val)| ≤ 3.01 * (U * U) * (|x.hi| + |y.hi|) := by
+  obtain ⟨X, Y, h₁, h₂, h₃, h₄, h₅⟩ := b.ddAdd_form hx hy hc
+  obtain ⟨s₁, s₂, -⟩ := b.fastTwoSum_spec h₁ h₂ h₃
+  rw [h₄, s₂]; exact ⟨s₁, h₅⟩
 
 /-- `add(dd, double)`, where the high parts do not cancel far. -/
 theorem ddAddOne_err {x : DD ℝ} {y : ℝ} (hx : x.Ok) (hy : IsDouble y) (hc : |x.hi| + |y| ≤ 1000 * |x.hi + y| + slack) :
@@ -626,6 +631,104 @@ theorem ddAddOne_err {x : DD ℝ} {y : ℝ} (hx : x.Ok) (hy : IsDouble y) (hc : 
   have split : s.hi + b.rnd (s.lo + x.lo) - (x.val + y) = b.rnd (s.lo + x.lo) - (s.lo + x.lo) := by
     unfold DD.val at *; linarith
   rw [split]
+  rw [hU] at *; linarith
+
+/-- `add(dd, double)` where the high parts cancel: exact. -/
+theorem ddAddOne_cancel {x : DD ℝ} {y : ℝ} (hx : x.Ok) (hy : IsDouble y) (x₁ : 1 / 4 ≤ |x.hi|) (x₂ : |x.hi| ≤ 4) (y₁ : 1 / 4 ≤ |y|)
+    (h₁ : |x.hi + y| ≤ |x.hi|) (h₂ : |x.hi + y| ≤ |y|) : (b.ddAddOne x y).Ok ∧ (b.ddAddOne x y).val = x.val + y := by
+  obtain ⟨-, s₂, s₃⟩ := b.twoSum_spec hx.hi hy
+  have d : IsDouble (x.hi + y) := by
+    rw [← sub_neg_eq_add] at h₁ h₂ ⊢; exact hx.hi.sub_of_le hy.neg h₁ (by rwa [abs_neg])
+  have hi : (b.twoSum x.hi y).hi = x.hi + y := by rw [s₃, b.rnd_eq d]
+  have lo : (b.twoSum x.hi y).lo = 0 := by unfold DD.val at s₂; linarith
+  have quarter : (2 : ℝ) ^ ((-54 : ℤ) + 52) = 1 / 4 := by norm_num
+  have m : Mult (-54) (x.hi + y) := Mult.add (hx.hi.multiple_of (by rw [quarter]; exact x₁)) (hy.multiple_of (by rw [quarter]; exact y₁))
+  have l : Leads (x.hi + y) x.lo := leads_of_mult (by norm_num) m hx.lo (by
+    have := hx.small; rw [U_val] at this; norm_num; linarith)
+  unfold Machine.ddAddOne
+  dsimp only
+  rw [hi, lo, zero_add, b.rnd_eq hx.lo]
+  obtain ⟨r₁, r₂, -⟩ := b.fastTwoSum_spec d hx.lo l
+  exact ⟨r₁, by rw [r₂]; unfold DD.val; ring⟩
+
+/-- `add` where the high parts cancel: one rounding, of the lowest parts alone. -/
+theorem ddAdd_cancel {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₁ : 1 / 4 ≤ |x.hi|) (x₂ : |x.hi| ≤ 4) (y₁ : 1 / 4 ≤ |y.hi|)
+    (y₂ : |y.hi| ≤ 4) (h₁ : |x.hi + y.hi| ≤ |x.hi|) (h₂ : |x.hi + y.hi| ≤ |y.hi|) :
+    ∃ X Y, IsDouble X ∧ IsDouble Y ∧ Leads X Y ∧ b.ddAdd x y = b.fastTwoSum X Y
+      ∧ |X + Y - (x.val + y.val)| ≤ 1.01 * (U * U) * |x.hi + y.hi| + U * U * U * 17 := by
+  have hU := U_val
+  obtain ⟨-, s₂, s₃⟩ := b.twoSum_spec hx.hi hy.hi
+  have d : IsDouble (x.hi + y.hi) := by
+    rw [← sub_neg_eq_add] at h₁ h₂ ⊢; exact hx.hi.sub_of_le hy.hi.neg h₁ (by rwa [abs_neg])
+  have hi : (b.twoSum x.hi y.hi).hi = x.hi + y.hi := by rw [s₃, b.rnd_eq d]
+  have lo : (b.twoSum x.hi y.hi).lo = 0 := by unfold DD.val at s₂; linarith
+  have quarter : (2 : ℝ) ^ ((-54 : ℤ) + 52) = 1 / 4 := by norm_num
+  have m : Mult (-54) (x.hi + y.hi) :=
+    Mult.add (hx.hi.multiple_of (by rw [quarter]; exact x₁)) (hy.hi.multiple_of (by rw [quarter]; exact y₁))
+  obtain ⟨t₁, t₂, t₃⟩ := b.twoSum_spec hx.lo hy.lo
+  have e₂ := (b.sum_err hx.lo hy.lo).1
+  rw [← t₃] at e₂
+  unfold Machine.ddAdd
+  dsimp only
+  rw [hi, lo, zero_add, b.rnd_eq t₁.hi]
+  set t := b.twoSum x.lo y.lo
+  set s := x.hi + y.hi
+  have x₃ := hx.small
+  have y₃ := hy.small
+  have t₄ : |t.hi| ≤ 8.001 * U := by
+    have := abs_add_le x.lo y.lo
+    have := abs_sub_abs_le_abs_sub t.hi (x.lo + y.lo)
+    rw [hU] at *; linarith
+  have t₅ := t₁.small
+  have l : Leads s t.hi := leads_of_mult (by norm_num) m t₁.hi (t₄.trans (by rw [hU]; norm_num))
+  obtain ⟨v₁, v₂, v₃⟩ := b.fastTwoSum_spec d t₁.hi l
+  have g := (b.sum_err d t₁.hi).1
+  have g' := (b.sum_err d t₁.hi).2
+  rw [← v₃] at g g'
+  have v₄ := v₁.small
+  set v := b.fastTwoSum s t.hi
+  have w₁ := (b.sum_err v₁.lo t₁.lo).1
+  have w₂ := abs_add_le v.lo t.lo
+  have w₃ := abs_sub_abs_le_abs_sub (b.rnd (v.lo + t.lo)) (v.lo + t.lo)
+  -- the last sum: its first operand is far larger, or a multiple of all that the second can hold
+  have l₂ : Leads v.hi (b.rnd (v.lo + t.lo)) := by
+    obtain ⟨e, he, me, be⟩ := t₁.hi.mult
+    set f := min e (-54) with hf
+    have F₀ : (0 : ℝ) < 2 ^ f := by positivity
+    have f₀ : -1074 ≤ f := by omega
+    have tl : |t.lo| ≤ 2 ^ f := by
+      rcases min_choice e (-54) with h | h
+      · rw [hf, h]
+        calc _ ≤ U * ((2 ^ 53 - 1) * 2 ^ e) := t₅.trans (by have := U_pos; gcongr)
+          _ ≤ _ := by have : (0 : ℝ) < 2 ^ e := by positivity
+                      rw [hU]; linarith
+      · rw [hf, h]
+        calc _ ≤ U * (8.001 * U) := t₅.trans (by have := U_pos; gcongr)
+          _ ≤ _ := by rw [hU]; norm_num
+    have mv : Mult f (s + t.hi) := (m.mono (by omega)).add (me.mono (by omega))
+    rcases le_or_gt (4 * 2 ^ f) |v.hi| with h | h
+    · exact .inl (by rw [hU] at *; linarith)
+    · have small : |s + t.hi| ≤ 5 * 2 ^ f := by
+        have := abs_sub_abs_le_abs_sub (s + t.hi) v.hi
+        rw [hU] at g'; linarith
+      have dv : IsDouble (s + t.hi) := mv.double f₀ (small.trans (by gcongr; norm_num))
+      have vh : v.hi = s + t.hi := by rw [v₃, b.rnd_eq dv]
+      have vl : v.lo = 0 := by unfold DD.val at v₂; linarith
+      rw [vl, zero_add, b.rnd_eq t₁.lo]
+      obtain ⟨n, hn⟩ := mv
+      rcases eq_or_ne n 0 with rfl | n₀
+      · exact .inr (.inl (by rw [vh, hn]; simp))
+      · refine .inl (tl.trans ?_)
+        have : (1 : ℝ) ≤ |(n : ℝ)| := by rw [← Int.cast_abs]; exact_mod_cast Int.one_le_abs n₀
+        rw [vh, hn, abs_mul, abs_of_pos F₀]
+        exact le_mul_of_one_le_left F₀.le this
+  refine ⟨_, _, v₁.hi, b.rnd_double _, l₂, rfl, ?_⟩
+  have split : v.hi + b.rnd (v.lo + t.lo) - (x.val + y.val) = b.rnd (v.lo + t.lo) - (v.lo + t.lo) := by
+    unfold DD.val at *; linarith
+  rw [split]
+  have v₅ := abs_sub_abs_le_abs_sub v.hi (s + t.hi)
+  have v₆ := abs_add_le s t.hi
+  have := abs_nonneg s
   rw [hU] at *; linarith
 
 /-- `add_dominant`: an exact last sum, within `3·U²` of the operands. -/
@@ -834,46 +937,28 @@ theorem ddSqr_err {x : DD ℝ} (hx : x.Ok) :
     _ ≤ _ := abs_sub _ _
     _ ≤ _ := by rw [hU] at *; linarith
 
-/-- `div`, far from the ends of the double range: within `21.5·U²` of the quotient. -/
-theorem ddDiv_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : x.hi = 0 ∨ 2 ^ (-400 : ℤ) ≤ |x.hi|)
-    (y₀ : 2 ^ (-400 : ℤ) ≤ |y.hi|) (y₁ : |y.hi| ≤ 2 ^ (400 : ℤ)) :
-    (b.ddDiv x y).Ok ∧ |(b.ddDiv x y).val * y.val - x.val| ≤ 21.5 * (U * U) * |x.hi| := by
+/-- `div`, where the quotient stays in the double range: within `21.3·U²` of it, and half the least double. -/
+theorem ddDiv_wide {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : 2 ^ (-800 : ℤ) ≤ |x.hi|)
+    (y₀ : y.hi ≠ 0) (y₁ : 2 ^ (-1020 : ℤ) * |y.hi| ≤ |x.hi|) (y₂ : |y.hi| ≤ 2 ^ (1020 : ℤ)) :
+    (b.ddDiv x y).Ok ∧ |(b.ddDiv x y).val * y.val - x.val| ≤ 21.3 * (U * U) * |x.hi| + 1.001 * (η * |y.hi|) := by
   have hU := U_val
   have hη₀ := η_pos
-  have Y₀ : 0 < |y.hi| := lt_of_lt_of_le (by positivity) y₀
-  have yh₀ : y.hi ≠ 0 := abs_pos.1 Y₀
+  have Y₀ : 0 < |y.hi| := abs_pos.2 y₀
+  have yh₀ := y₀
   unfold Machine.ddDiv
   dsimp only
-  rcases x₀ with x₀ | x₀
-  · -- 0 / y
-    have l₀ : x.lo = 0 := by have := hx.small; rw [x₀, abs_zero, mul_zero] at this; exact abs_nonpos_iff.1 this
-    have z := b.rnd_zero
-    have p₀ : ∀ t : ℝ, b.prod 24 0 t = 0 := fun t => by unfold Machine.prod; simp [z]
-    have e : b.twoProd 0 y.hi = ⟨0, 0⟩ := by simp [Machine.twoProd, z]
-    rw [x₀, l₀, zero_mul, z, e, p₀]
-    simp only [sub_self, z, zero_mul, add_zero]
-    obtain ⟨h₁, h₂, -⟩ := b.fastTwoSum_spec isDouble_zero isDouble_zero (.inr (.inl rfl))
-    refine ⟨h₁, ?_⟩
-    rw [h₂]; simp [DD.val, x₀, l₀]
   -- how little the subnormal range matters
-  have tiny : η * 2 ^ (400 : ℤ) ≤ U * U * U * |x.hi| := by
-    have e₁ : η * 2 ^ (400 : ℤ) = 2 ^ (-675 : ℤ) := by
-      unfold η; rw [← zpow_add₀ (by norm_num)]; norm_num
-    have e₂ : U * U * U * 2 ^ (-400 : ℤ) = 2 ^ (-559 : ℤ) := by
+  have tiny₁ : η ≤ U * U * U * |x.hi| := by
+    have e₂ : U * U * U * 2 ^ (-800 : ℤ) = 2 ^ (-959 : ℤ) := by
       unfold U; rw [← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]; norm_num
-    rw [e₁]
     refine le_trans ?_ (mul_le_mul_of_nonneg_left x₀ (by have := U_pos; positivity))
     rw [e₂]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  have tiny₁ : η ≤ U * U * U * |x.hi| := by
-    refine le_trans ?_ tiny
-    exact le_mul_of_one_le_right hη₀.le (one_le_zpow₀ (by norm_num) (by norm_num))
-  have tiny₂ : η * |y.hi| ≤ U * U * U * |x.hi| := le_trans (by gcongr) tiny
   have X₀ : 0 < |x.hi| := lt_of_lt_of_le (by positivity) x₀
   -- the reciprocal
   have i₁ : |b.rnd (1 / y.hi) - 1 / y.hi| ≤ U * |1 / y.hi| := by
     refine b.rnd_err_normal ?_
     rw [abs_div, abs_one, le_div_iff₀ Y₀]
-    calc _ ≤ (2 : ℝ) ^ (-1022 : ℤ) * 2 ^ (400 : ℤ) := by gcongr
+    calc _ ≤ (2 : ℝ) ^ (-1022 : ℤ) * 2 ^ (1020 : ℤ) := by gcongr
       _ ≤ 1 := by rw [← zpow_add₀ (by norm_num)]; exact zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
   set I := b.rnd (1 / y.hi)
   have i₂ : |I * y.hi - 1| ≤ U := by
@@ -889,19 +974,20 @@ theorem ddDiv_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : x.hi = 0 ∨ 2 
   -- the first digit
   have q₁ : |b.rnd (x.hi * I) - x.hi * I| ≤ U * |x.hi * I| := by
     refine b.rnd_err_normal ?_
-    have I₀ : 2 ^ (-401 : ℤ) ≤ |I| := by
-      by_contra hc
-      push Not at hc
-      have : |I| * |y.hi| ≤ 2 ^ (-401 : ℤ) * 2 ^ (400 : ℤ) := by gcongr
-      rw [← zpow_add₀ (by norm_num)] at this
-      have := iY.2
-      rw [hU] at this
-      norm_num at *; linarith
     rw [abs_mul]
-    calc (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-400 : ℤ) * 2 ^ (-401 : ℤ) := by
-          rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-      _ ≤ _ := by gcongr
-  clear x₀ y₀ y₁ tiny i₁ -- linarith stumbles over their powers
+    refine le_of_mul_le_mul_right ?_ Y₀
+    have e : (2 : ℝ) ^ (-1022 : ℤ) = 1 / 4 * 2 ^ (-1020 : ℤ) := by
+      rw [show (1 / 4 : ℝ) = 2 ^ (-2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
+    calc (2 : ℝ) ^ (-1022 : ℤ) * |y.hi| = 1 / 4 * (2 ^ (-1020 : ℤ) * |y.hi|) := by rw [e]; ring
+      _ ≤ 1 / 4 * |x.hi| := by gcongr
+      _ ≤ |x.hi| * (|I| * |y.hi|) := by
+        have := iY.2
+        rw [hU] at this
+        have : 1 / 4 ≤ |I| * |y.hi| := by linarith
+        calc _ = |x.hi| * (1 / 4) := by ring
+          _ ≤ _ := by gcongr
+      _ = _ := by ring
+  clear x₀ y₁ y₂ i₁ -- linarith stumbles over their powers
   set q := b.rnd (x.hi * I)
   have dq : IsDouble q := b.rnd_double _
   have q₂ : |q * y.hi - x.hi| ≤ 2.01 * U * |x.hi| := by
@@ -991,16 +1077,53 @@ theorem ddDiv_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : x.hi = 0 ∨ 2 
       _ ≤ U + U * (1 + U) := by have := U_pos; gcongr; exact iY.1
       _ ≤ _ := by rw [hU]; norm_num
   have g₂ : |r * (I * y.val - 1)| ≤ 4.03 * U * |x.hi| * (2.01 * U) := by rw [abs_mul]; gcongr
-  have g₃ : |(b.rnd (r * I) - r * I) * y.val| ≤ 4.04 * (U * U) * |x.hi| := by
+  have g₃ : |(b.rnd (r * I) - r * I) * y.val| ≤ 4.04 * (U * U) * |x.hi| + 1.001 * (η * |y.hi|) := by
     rw [abs_mul]
     calc _ ≤ (U * |r * I| + η) * ((1 + U) * |y.hi|) := by gcongr
       _ = (1 + U) * (U * |r| * (|I| * |y.hi|) + η * |y.hi|) := by rw [abs_mul]; ring
-      _ ≤ (1 + U) * (U * (4.03 * U * |x.hi|) * (1 + U) + U * U * U * |x.hi|) := by
+      _ ≤ (1 + U) * (U * (4.03 * U * |x.hi|) * (1 + U) + η * |y.hi|) := by
         have := U_pos; gcongr; exact iY.1
-      _ ≤ _ := by rw [hU] at *; linarith
+      _ ≤ _ := by have : 0 ≤ η * |y.hi| := by positivity
+                  rw [hU] at *; linarith
   calc _ = |(r - (x.val - q * y.val)) + r * (I * y.val - 1) + (b.rnd (r * I) - r * I) * y.val| := by congr 1; ring
     _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
     _ ≤ _ := by rw [hU] at *; linarith
+
+/-- `div`, far from the ends of the double range: within `21.5·U²` of the quotient. -/
+theorem ddDiv_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : x.hi = 0 ∨ 2 ^ (-400 : ℤ) ≤ |x.hi|)
+    (y₀ : 2 ^ (-400 : ℤ) ≤ |y.hi|) (y₁ : |y.hi| ≤ 2 ^ (400 : ℤ)) :
+    (b.ddDiv x y).Ok ∧ |(b.ddDiv x y).val * y.val - x.val| ≤ 21.5 * (U * U) * |x.hi| := by
+  have Y₀ : 0 < |y.hi| := lt_of_lt_of_le (by positivity) y₀
+  rcases x₀ with x₀ | x₀
+  · -- 0 / y
+    have l₀ : x.lo = 0 := by have := hx.small; rw [x₀, abs_zero, mul_zero] at this; exact abs_nonpos_iff.1 this
+    have z := b.rnd_zero
+    have p₀ : ∀ t : ℝ, b.prod 24 0 t = 0 := fun t => by unfold Machine.prod; simp [z]
+    have e : b.twoProd 0 y.hi = ⟨0, 0⟩ := by simp [Machine.twoProd, z]
+    unfold Machine.ddDiv
+    dsimp only
+    rw [x₀, l₀, zero_mul, z, e, p₀]
+    simp only [sub_self, z, zero_mul, add_zero]
+    obtain ⟨h₁, h₂, -⟩ := b.fastTwoSum_spec isDouble_zero isDouble_zero (.inr (.inl rfl))
+    refine ⟨h₁, ?_⟩
+    rw [h₂]; simp [DD.val, x₀, l₀]
+  · have up : ∀ {m n : ℤ}, m ≤ n → (2 : ℝ) ^ m ≤ 2 ^ n := fun h => zpow_le_zpow_right₀ (by norm_num) h
+    obtain ⟨h₁, h₂⟩ := b.ddDiv_wide hx hy ((up (by norm_num)).trans x₀) (abs_pos.1 Y₀) (by
+      calc _ ≤ (2 : ℝ) ^ (-1020 : ℤ) * 2 ^ (400 : ℤ) := by gcongr
+        _ ≤ 2 ^ (-400 : ℤ) := by rw [← zpow_add₀ (by norm_num)]; exact up (by norm_num)
+        _ ≤ _ := x₀) (y₁.trans (up (by norm_num)))
+    refine ⟨h₁, h₂.trans ?_⟩
+    -- how little the subnormal range matters
+    have e₁ : η * 2 ^ (400 : ℤ) = 2 ^ (-675 : ℤ) := by unfold η; rw [← zpow_add₀ (by norm_num)]; norm_num
+    have e₂ : U * U * U * 2 ^ (-400 : ℤ) = 2 ^ (-559 : ℤ) := by
+      unfold U; rw [← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]; norm_num
+    have tiny : η * |y.hi| ≤ U * U * U * |x.hi| := by
+      have := U_pos; have := η_pos
+      calc _ ≤ η * 2 ^ (400 : ℤ) := by gcongr
+        _ ≤ U * U * U * 2 ^ (-400 : ℤ) := by rw [e₁, e₂]; exact up (by norm_num)
+        _ ≤ _ := by gcongr
+    have := abs_nonneg x.hi
+    rw [U_val] at *; linarith
 
 /-- `div` of a numerator near the bottom of the double range by a divisor near 1: as small, and still a double-double. -/
 theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 / 2 ^ 200) (y₀ : 1 ≤ |y.hi|) (y₁ : |y.hi| ≤ 4) :
@@ -1108,44 +1231,56 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
 
 /-! ## Scaling by a power of two -/
 
-/-- A double from ½ on, times a power of two that keeps it normal. -/
-theorem _root_.Libq.IsDouble.mul_zpow_big {x : ℝ} (h : IsDouble x) (hx : 1 / 2 ≤ |x|) {m : ℤ} (hm : -1020 ≤ m) :
+/-- The low part is within half a last bit of the high one, which lies in `[2^(Q-1), 2^Q)`. -/
+def _root_.Libq.DD.Tight (x : DD ℝ) : Prop := ∀ Q : ℤ, |x.hi| < 2 ^ Q → |x.lo| ≤ 2 ^ (Q - 54)
+
+/-- A double times a power of two that keeps it normal. -/
+theorem _root_.Libq.IsDouble.mul_zpow_big {x : ℝ} (h : IsDouble x) {P : ℤ} (hx : 2 ^ P ≤ |x|) {m : ℤ} (hm : -1022 ≤ P + m) :
     IsDouble (x * 2 ^ m) := by
   obtain ⟨n, e, hn, -, rfl⟩ := h
-  have he : -54 ≤ e := by
+  have he : P - 52 ≤ e := by
     by_contra hc
-    have h₁ : (2 : ℝ) ^ e ≤ 2 ^ (-55 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
+    have h₁ : (2 : ℝ) ^ e ≤ 2 ^ (P - 53) := zpow_le_zpow_right₀ (by norm_num) (by omega)
     have h₂ : |(n : ℝ)| < 2 ^ 53 := by exact_mod_cast hn
     rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ e)] at hx
-    have : |(n : ℝ)| * 2 ^ e ≤ 2 ^ 53 * 2 ^ (-55 : ℤ) := by gcongr
-    norm_num at this; linarith
+    have : |(n : ℝ)| * 2 ^ e < 2 ^ 53 * 2 ^ (P - 53) := by
+      calc _ < (2 : ℝ) ^ 53 * 2 ^ e := by gcongr
+        _ ≤ _ := by gcongr
+    have e₁ : (2 : ℝ) ^ 53 * 2 ^ (P - 53) = 2 ^ P := by
+      rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
+    rw [e₁] at this; linarith
   exact ⟨n, e + m, hn, by omega, by rw [zpow_add₀ (by norm_num)]; ring⟩
 
-/-- **`scale` of an exact sum** is exact in the high part, and keeps the low one within half a last bit of it. -/
-theorem ddScale_spec {X Y : ℝ} (hX : IsDouble X) (hY : IsDouble Y) (hl : Leads X Y) {w : DD ℝ} (hw : w = b.fastTwoSum X Y)
-    (big : 3 / 4 ≤ |w.hi|) {m : ℤ} (hm : -1013 ≤ m) :
-    (b.ddScale w m).Ok ∧ (b.ddScale w m).hi = w.hi * 2 ^ m ∧ |(b.ddScale w m).val - w.val * 2 ^ m| ≤ η := by
+/-- **`scale` of an exact sum** that stays normal is exact in the high part, and keeps the low one within half a last bit
+of it. -/
+theorem ddScale_normal {X Y : ℝ} (hX : IsDouble X) (hY : IsDouble Y) (hl : Leads X Y) {w : DD ℝ} (hw : w = b.fastTwoSum X Y)
+    {P : ℤ} (big : 2 ^ P ≤ |w.hi|) (hP : -1020 ≤ P) {m : ℤ} (hm : -1020 ≤ P + m) :
+    (b.ddScale w m).Ok ∧ (b.ddScale w m).hi = w.hi * 2 ^ m ∧ |(b.ddScale w m).val - w.val * 2 ^ m| ≤ η
+      ∧ (b.ddScale w m).Tight := by
   obtain ⟨s₁, s₂, s₃⟩ := b.fastTwoSum_spec hX hY hl
   rw [← hw] at s₁ s₂ s₃
-  have P : (0 : ℝ) < 2 ^ m := by positivity
+  have M₀ : (0 : ℝ) < 2 ^ m := by positivity
+  have P₀ : (0 : ℝ) < 2 ^ P := by positivity
   -- half a last bit of the sum
-  have S₀ : X + Y ≠ 0 := fun h => by rw [s₃, h, b.rnd_zero, abs_zero] at big; norm_num at big
+  have S₀ : X + Y ≠ 0 := fun h => by rw [s₃, h, b.rnd_zero, abs_zero] at big; linarith
   obtain ⟨k, k₁, k₂, k₃⟩ := spacing (X + Y) S₀
   obtain ⟨d, k₄⟩ := round_spacing k₁ k₂
   have near := (b.rnd_nearest (X + Y) _ d).trans k₄
   rw [← s₃] at near
-  have big' : 1 / 2 ≤ |X + Y| := by
+  have big' : 2 ^ P / 2 ≤ |X + Y| := by
     have h₁ := (b.sum_err hX hY).2
     rw [← s₃] at h₁
     have h₂ : |w.hi| ≤ |X + Y| + |X + Y - w.hi| := by
       calc |w.hi| = |(X + Y) - (X + Y - w.hi)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
     rw [U_val] at h₁; linarith
-  have k₅ : -55 ≤ k := by
+  have k₅ : P - 53 ≤ k := by
     by_contra hc
-    have h₁ : (2 : ℝ) ^ k ≤ 2 ^ (-56 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
-    have h₂ : (2 : ℝ) ^ 53 * 2 ^ k ≤ 2 ^ 53 * 2 ^ (-56 : ℤ) := by gcongr
-    norm_num at h₂; linarith
+    have h₁ : (2 : ℝ) ^ k ≤ 2 ^ (P - 54) := zpow_le_zpow_right₀ (by norm_num) (by omega)
+    have h₂ : (2 : ℝ) ^ 53 * 2 ^ k ≤ 2 ^ 53 * 2 ^ (P - 54) := by gcongr
+    have e₁ : (2 : ℝ) ^ 53 * 2 ^ (P - 54) = 2 ^ P / 2 := by
+      rw [← zpow_natCast, ← zpow_add₀ (by norm_num), div_eq_mul_inv, ← zpow_sub_one₀ (by norm_num)]; congr 1; push_cast; ring
+    rw [e₁] at h₂; linarith
   have low : (2 : ℝ) ^ (52 + k) ≤ |X + Y| := by
     rw [zpow_add₀ (by norm_num)]
     rcases k₃ with h | h
@@ -1171,24 +1306,37 @@ theorem ddScale_spec {X Y : ℝ} (hX : IsDouble X) (hY : IsDouble Y) (hl : Leads
     have : (2 : ℝ) ^ (k - 1) = U * 2 ^ (52 + k) := by
       unfold U; rw [← zpow_add₀ (by norm_num)]; congr 1; ring
     rw [this]; have := U_pos; gcongr
-  have hi : b.rnd (w.hi * 2 ^ m) = w.hi * 2 ^ m := b.rnd_eq (s₁.hi.mul_zpow_big (by linarith) (by omega))
+  have hi : b.rnd (w.hi * 2 ^ m) = w.hi * 2 ^ m := b.rnd_eq (s₁.hi.mul_zpow_big big (by omega))
   have lo₂ : |b.rnd (w.lo * 2 ^ m)| ≤ 2 ^ (k - 1) * 2 ^ m := by
     have dk : IsDouble ((2 : ℝ) ^ (k - 1) * 2 ^ m) := by rw [← zpow_add₀ (by norm_num)]; exact isDouble_zpow (by omega)
-    have h₁ : |w.lo * 2 ^ m| ≤ 2 ^ (k - 1) * 2 ^ m := by rw [abs_mul, abs_of_pos P]; gcongr
+    have h₁ : |w.lo * 2 ^ m| ≤ 2 ^ (k - 1) * 2 ^ m := by rw [abs_mul, abs_of_pos M₀]; gcongr
     obtain ⟨h₂, h₃⟩ := abs_le.1 h₁
     have h₄ := b.rnd_mono h₂
     have h₅ := b.rnd_mono h₃
     rw [b.rnd_neg, b.rnd_eq dk] at h₄
     rw [b.rnd_eq dk] at h₅
     exact abs_le.2 ⟨h₄, h₅⟩
-  refine ⟨⟨b.rnd_double _, b.rnd_double _, ?_⟩, hi, ?_⟩
+  refine ⟨⟨b.rnd_double _, b.rnd_double _, ?_⟩, hi, ?_, fun Q hQ => ?_⟩
   · change |b.rnd (w.lo * 2 ^ m)| ≤ U * |b.rnd (w.hi * 2 ^ m)|
-    rw [hi, abs_mul, abs_of_pos P, ← mul_assoc]
+    rw [hi, abs_mul, abs_of_pos M₀, ← mul_assoc]
     exact lo₂.trans (by gcongr)
   · change |b.rnd (w.hi * 2 ^ m) + b.rnd (w.lo * 2 ^ m) - w.val * 2 ^ m| ≤ η
     rw [hi]
     have := b.rnd_mul_zpow s₁.lo m
     convert this using 2; unfold DD.val; ring
+  · change |b.rnd (w.hi * 2 ^ m)| < _ at hQ
+    rw [hi, abs_mul, abs_of_pos M₀] at hQ
+    have h₁ : (2 : ℝ) ^ (52 + k + m) < 2 ^ Q := by
+      rw [zpow_add₀ (by norm_num)]; exact lt_of_le_of_lt (by gcongr) hQ
+    have h₂ := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 h₁
+    refine lo₂.trans ?_
+    rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by omega)
+
+theorem ddScale_spec {X Y : ℝ} (hX : IsDouble X) (hY : IsDouble Y) (hl : Leads X Y) {w : DD ℝ} (hw : w = b.fastTwoSum X Y)
+    (big : 3 / 4 ≤ |w.hi|) {m : ℤ} (hm : -1013 ≤ m) :
+    (b.ddScale w m).Ok ∧ (b.ddScale w m).hi = w.hi * 2 ^ m ∧ |(b.ddScale w m).val - w.val * 2 ^ m| ≤ η := by
+  obtain ⟨h₁, h₂, h₃, -⟩ := b.ddScale_normal hX hY hl hw (P := -1) (le_trans (by norm_num) big) (by norm_num) (m := m) (by omega)
+  exact ⟨h₁, h₂, h₃⟩
 
 end Build
 end Libq

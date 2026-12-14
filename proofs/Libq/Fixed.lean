@@ -25,11 +25,11 @@ def seriesQ (den : ℕ → ℕ) (x : ℤ) (S : ℕ) : ℕ → ℕ → ℤ
   | 0, j => coefQ (den j) S
   | n + 1, j => coefQ (den j) S - truncDiv (seriesQ den x S n (j + 1) * x) (2 ^ S)
 
-/-- Whether a series may stop after the term of index `n`: the next one, `0.8^m / m!` with `m = 2n + off`, is below
-`2^-(S+3)` (`series_terms`). -/
-def lastTerm (off S n : ℕ) : Prop := (4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3)
-instance (off S n : ℕ) : Decidable (lastTerm off S n) := inferInstanceAs (Decidable (_ < _))
-def seriesTerms (off S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => lastTerm off S n).getD (S + 4)
+/-- Whether a series for |x| ≤ R may stop after the term of index `n`: the next one, `R^m / m!` with `m = 2n + off`, is
+below `2^-(S+3)` (`series_terms`). -/
+def lastTerm (R : ℚ) (off S n : ℕ) : Prop := R ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3)
+instance (R : ℚ) (off S n : ℕ) : Decidable (lastTerm R off S n) := inferInstanceAs (Decidable (_ < _))
+def seriesTerms (R : ℚ) (off S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => lastTerm R off S n).getD (S + 4)
 
 /-- `trig_core::run<W>` for `|x| ≤ 2^Mag`: sin for `shift` 0, cos for 1. -/
 def trigCore (Mag : ℕ) (shift : ℤ) (x : ℚ) (W : ℕ) : Approx :=
@@ -40,8 +40,8 @@ def trigCore (Mag : ℕ) (shift : ℤ) (x : ℚ) (W : ℕ) : Approx :=
   let r := nearDiv (xq - k * piQ (T - 1)) (2 ^ (T - S))
   let z := truncDiv (r * r) (2 ^ S)
   let q := (k + shift) % 4
-  let v := if q % 2 = 1 then seriesQ (fun k => (2 * k).factorial) z S (seriesTerms 2 S) 0
-    else truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms 3 S) 0 * r) (2 ^ S)
+  let v := if q % 2 = 1 then seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0
+    else truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S)
   ⟨if 2 ≤ q then -v else v, S, if q % 2 = 1 then 20 else 18⟩
 
 /-! ## The series -/
@@ -155,9 +155,10 @@ theorem two_pow_le_factorial (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by
       _ = _ := by ring
 
 /-- The code's rule holds for the length it gives: some length does, as `m!` grows past every power of 2. -/
-theorem seriesTerms_spec {off : ℕ} (h : 2 ≤ off) (S : ℕ) : lastTerm off S (seriesTerms off S) := by
+theorem seriesTerms_spec {R : ℚ} (R₀ : 0 ≤ R) (R₁ : R ≤ 1) {off : ℕ} (h : 2 ≤ off) (S : ℕ) :
+    lastTerm R off S (seriesTerms R off S) := by
   unfold seriesTerms
-  cases hf : (List.range (S + 4)).find? fun n => lastTerm off S n with
+  cases hf : (List.range (S + 4)).find? fun n => lastTerm R off S n with
   | some n => simpa using List.find?_some hf
   | none =>
     rw [Option.getD_none, lastTerm]
@@ -166,8 +167,8 @@ theorem seriesTerms_spec {off : ℕ} (h : 2 ≤ off) (S : ℕ) : lastTerm off S 
         _ ≤ _ := Nat.factorial_le (by omega)
     have f' : ((2 ^ (S + 4) : ℕ) : ℚ) ≤ (2 * (S + 4) + off).factorial := by exact_mod_cast f
     push_cast at f'
-    calc (4 / 5 : ℚ) ^ (2 * (S + 4) + off) / (2 * (S + 4) + off).factorial ≤ 1 / 2 ^ (S + 4) := by
-          gcongr; exact pow_le_one₀ (by norm_num) (by norm_num)
+    calc R ^ (2 * (S + 4) + off) / (2 * (S + 4) + off).factorial ≤ 1 / 2 ^ (S + 4) := by
+          gcongr; exact pow_le_one₀ R₀ R₁
       _ < 1 / 2 ^ (S + 3) := by
           gcongr 1 / ?_; exact pow_lt_pow_right₀ (by norm_num) (by omega)
 
@@ -322,7 +323,7 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
     rwa [show R * 2 ^ S * (R * 2 ^ S) / 2 ^ S = R ^ 2 * 2 ^ S by field_simp] at h
   set z := truncDiv (r * r) (2 ^ S)
   -- the first omitted term, at scale S
-  have omitted : ∀ off n, lastTerm off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 := fun off n h => by
+  have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 := fun off n h => by
     have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
       have : (((4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
         Rat.cast_lt.2 h
@@ -330,11 +331,11 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
     calc _ ≤ (4 / 5 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S := by gcongr; linarith
       _ ≤ 1 / 2 ^ (S + 3) * 2 ^ S := by gcongr
       _ = 1 / 8 := by rw [pow_add]; field_simp; norm_num
-  have cosCase : |cos ρ * 2 ^ S - (seriesQ (fun k => (2 * k).factorial) z S (seriesTerms 2 S) 0 : ℝ)| ≤ 20 := by
+  have cosCase : |cos ρ * 2 ^ S - (seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0 : ℝ)| ≤ 20 := by
     have h := seriesQ_err (den := fun k => (2 * k).factorial) (fun _ => Nat.factorial_pos _)
-      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms 2 S) 0
-    have o := omitted 2 _ (seriesTerms_spec le_rfl S)
-    generalize seriesTerms 2 S = n at *
+      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms (4 / 5) 2 S) 0
+    have o := omitted 2 _ (seriesTerms_spec (by norm_num) (by norm_num) le_rfl S)
+    generalize seriesTerms (4 / 5) 2 S = n at *
     have eq : altSum (fun k => (2 * k).factorial) (R ^ 2) n 0 = cosSum (n + 1) R := by
       rw [altSum_eq, cosSum]
       refine sum_congr rfl fun i _ => ?_
@@ -352,11 +353,11 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
         (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
       _ ≤ _ := by rw [abs_mul, abs_mul, abs_of_pos s₀]; linarith
   have sinCase : |sin ρ * 2 ^ S
-      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms 3 S) 0 * r) (2 ^ S) : ℝ)| ≤ 18 := by
+      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S) : ℝ)| ≤ 18 := by
     have h := seriesQ_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _)
-      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms 3 S) 0
-    have o := omitted 3 _ (seriesTerms_spec (by norm_num) S)
-    generalize seriesTerms 3 S = n at *
+      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms (4 / 5) 3 S) 0
+    have o := omitted 3 _ (seriesTerms_spec (by norm_num) (by norm_num) (by norm_num) S)
+    generalize seriesTerms (4 / 5) 3 S = n at *
     have eq : altSum (fun k => (2 * k + 1).factorial) (R ^ 2) n 0 * R = sinSum (n + 1) R := by
       rw [altSum_eq, sinSum, sum_mul]
       refine sum_congr rfl fun i _ => ?_

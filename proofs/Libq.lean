@@ -34,6 +34,9 @@ public import Libq.ExpLike
 public import Libq.Exp2
 public import Libq.LogB
 public import Libq.Hyperbolic
+public import Libq.HypCore
+public import Libq.DDHyp
+public import Libq.HypCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -60,6 +63,14 @@ public import Libq.Hyperbolic
 /-- info: 'Libq.logB_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.logB_determinism
+
+/-- info: 'Libq.hyp_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.hyp_determinism
+
+/-- info: 'Libq.tanh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.tanh_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

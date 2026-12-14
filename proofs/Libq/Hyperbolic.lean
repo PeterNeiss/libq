@@ -295,8 +295,11 @@ theorem sinhHorner_facts {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) : 0 ≤ 
     ∧ 0 ≤ (sinhHorner NS).1 ∧ (sinhHorner NS).1 ≤ 18 / 100 ∧ zSinh ^ (NS + 1) / (2 * NS + 3).factorial ≤ 1 / 10 ^ 14 := by
   interval_cases NS <;> decide +kernel
 
+theorem sinhPolyRel_le {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) : sinhPolyRel NS ≤ 1 / 10 ^ 12 := by
+  interval_cases NS <;> decide +kernel
+
 theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) {a : ℝ} (a₀ : 0 ≤ a) (a₁ : a ≤ 0.69315) :
-    |b.sinhSeries NS a - sinh a| ≤ 1.19 * ((sinhPolyRel NS : ℚ) : ℝ) * sinh a + 3 * η := by
+    |b.sinhSeries NS a - sinh a| ≤ 1.1 * ((sinhPolyRel NS : ℚ) : ℝ) * sinh a + 3 * η := by
   have hU := U_val
   have hη := η_pos
   have hη' := Build.η_le_U
@@ -413,7 +416,7 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   calc |v - sinh a| = |(v - (k * g + a)) + (k * g + a - sinh a)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ sinh a * (ρ + 1.001 * U) + 3 * η := by linarith
-    _ ≤ sinh a * (1.19 * (0.4805 * (2 * U * P + H) + τ * (101 / 100) + U)) + 3 * η := by
+    _ ≤ sinh a * (1.1 * (0.4805 * (2 * U * P + H) + τ * (101 / 100) + U)) + 3 * η := by
       gcongr
       rw [hρ]; linarith
     _ = _ := by ring
@@ -495,9 +498,9 @@ theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
 /-- **The sharp sinh in double**, relatively. -/
 theorem sinhSharp_err (b : Build) {N NS : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) (h₃ : 6 ≤ NS) (h₄ : NS ≤ 9) {x : ℝ} (hx : IsDouble x)
     (hx' : |x| ≤ 701) : |b.sinhSharp N NS x - sinh x|
-      ≤ max (1.19 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * |sinh x| + 3 * η := by
+      ≤ max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * |sinh x| + 3 * η := by
   have hη := η_pos
-  set K := max (1.19 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U)
+  set K := max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U)
   have c : ((ln2Full : ℚ) : ℝ) ≤ 0.69315 := by norm_num [ln2Full]
   have S₀ : 0 ≤ sinh |x| := sinh_nonneg_iff.2 (abs_nonneg x)
   have main : |(if |x| < ((ln2Full : ℚ) : ℝ) then b.sinhSeries NS |x| else b.sinhPlain N |x|) - sinh (|x|)| ≤ K * sinh |x| + 3 * η := by

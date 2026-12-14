@@ -587,7 +587,8 @@ theorem expScaled_err (b : Build) {x w : DD ℝ} {X Y τ E : ℝ} (hx : x.Ok) (h
     (hτ : exp (b.ddExpSteps x * (log 2 / 4096)) = τ * 2 ^ (b.ddExpSteps x / 4096)) (E₀ : 0 ≤ E) (E₁ : E ≤ 1e-20)
     (he : |w.val - τ * exp (b.ddExpRest x).val| ≤ E * τ) :
     let v := b.ddScale w (b.ddExpSteps x / 4096)
-    v.Ok ∧ 2 ^ (-1015 : ℤ) ≤ v.hi ∧ |v.val - exp x.val| ≤ (1.0004 * E + 3.03 / 2 ^ 106 * max 1 |x.hi|) * v.hi + η := by
+    v.Ok ∧ 2 ^ (-1015 : ℤ) ≤ v.hi ∧ |v.val - exp x.val| ≤ (1.0004 * E + 3.03 / 2 ^ 106 * max 1 |x.hi|) * v.hi + η
+      ∧ v.Tight := by
   intro v
   have hU := U_val
   obtain ⟨r₁, r₂, r₃, r₄, r₅⟩ := expRest_dd b hx hx'
@@ -633,8 +634,9 @@ theorem expScaled_err (b : Build) {x w : DD ℝ} {X Y τ E : ℝ} (hx : x.Ok) (h
     linarith
   have big : 3 / 4 ≤ |w.hi| := by rw [abs_of_pos (by linarith)]; linarith
   have kr : -1013 ≤ k / 4096 := by have := abs_le.1 r₅; omega
-  obtain ⟨v₁, v₂, v₃⟩ := b.ddScale_spec hX hY hl hw big kr
-  refine ⟨v₁, ?_, ?_⟩
+  obtain ⟨v₁, v₂, v₃, v₄⟩ := b.ddScale_normal hX hY hl hw (P := -1) (le_trans (by norm_num) big) (by norm_num)
+    (m := k / 4096) (by omega)
+  refine ⟨v₁, ?_, ?_, v₄⟩
   · rw [show v.hi = w.hi * 2 ^ (k / 4096) from v₂]
     calc (2 : ℝ) ^ (-1015 : ℤ) = 1 / 4 * 2 ^ (-1013 : ℤ) := by
           rw [show (1 / 4 : ℝ) = 2 ^ (-2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
@@ -659,12 +661,13 @@ theorem expScaled_err (b : Build) {x w : DD ℝ} {X Y τ E : ℝ} (hx : x.Ok) (h
 /-- **The lean kernel** for |x| ≤ 701, in every build. -/
 theorem leanExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
     (b.leanExp x).Ok ∧ 2 ^ (-1015 : ℤ) ≤ (b.leanExp x).hi
-      ∧ |(b.leanExp x).val - exp x.val| ≤ (2.602e-8 * U + 3.03 / 2 ^ 106 * max 1 |x.hi|) * (b.leanExp x).hi + η := by
+      ∧ |(b.leanExp x).val - exp x.val| ≤ (2.602e-8 * U + 3.03 / 2 ^ 106 * max 1 |x.hi|) * (b.leanExp x).hi + η
+      ∧ (b.leanExp x).Tight := by
   obtain ⟨r₁, -, r₃, -, -⟩ := expRest_dd b hx hx'
   obtain ⟨τ, t₁, -, t₃, t₄, t₅⟩ := expTable_dd b (b.ddExpSteps x)
   obtain ⟨X, Y, h₁, h₂, h₃, h₄, h₅⟩ := leanExpCore_err b r₁ r₃ t₃ t₁ t₄
-  obtain ⟨v₁, v₂, v₃⟩ := expScaled_err b hx hx' h₁ h₂ h₃ h₄ t₁ t₅ (by have := U_pos; positivity) (by rw [U_val]; norm_num) h₅
-  refine ⟨v₁, v₂, v₃.trans ?_⟩
+  obtain ⟨v₁, v₂, v₃, v₄⟩ := expScaled_err b hx hx' h₁ h₂ h₃ h₄ t₁ t₅ (by have := U_pos; positivity) (by rw [U_val]; norm_num) h₅
+  refine ⟨v₁, v₂, v₃.trans ?_, v₄⟩
   have : 0 ≤ (b.ddScale (b.leanExpCore (b.ddExpRest x) (b.ddExpTable (b.ddExpSteps x))) (b.ddExpSteps x / 4096)).hi :=
     le_trans (by positivity) v₂
   change _ ≤ (2.602e-8 * U + 3.03 / 2 ^ 106 * max 1 |x.hi|)
@@ -676,12 +679,13 @@ theorem leanExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) 
 /-- **The full kernel** for |x| ≤ 701, in every build. -/
 theorem fullExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
     (b.fullExp x).Ok ∧ 2 ^ (-1015 : ℤ) ≤ (b.fullExp x).hi
-      ∧ |(b.fullExp x).val - exp x.val| ≤ (19.41 / 2 ^ 106 + 3.03 / 2 ^ 106 * max 1 |x.hi|) * (b.fullExp x).hi + η := by
+      ∧ |(b.fullExp x).val - exp x.val| ≤ (19.41 / 2 ^ 106 + 3.03 / 2 ^ 106 * max 1 |x.hi|) * (b.fullExp x).hi + η
+      ∧ (b.fullExp x).Tight := by
   obtain ⟨r₁, -, -, r₄, -⟩ := expRest_dd b hx hx'
   obtain ⟨τ, t₁, -, t₃, t₄, t₅⟩ := expTable_dd b (b.ddExpSteps x)
   obtain ⟨X, Y, h₁, h₂, h₃, h₄, h₅⟩ := fullExpCore_err b r₁ r₄ t₃ t₁ t₄
-  obtain ⟨v₁, v₂, v₃⟩ := expScaled_err b hx hx' h₁ h₂ h₃ h₄ t₁ t₅ (by positivity) (by norm_num) h₅
-  refine ⟨v₁, v₂, v₃.trans ?_⟩
+  obtain ⟨v₁, v₂, v₃, v₄⟩ := expScaled_err b hx hx' h₁ h₂ h₃ h₄ t₁ t₅ (by positivity) (by norm_num) h₅
+  refine ⟨v₁, v₂, v₃.trans ?_, v₄⟩
   have : 0 ≤ (b.ddScale (b.fullExpCore (b.ddExpRest x) (b.ddExpTable (b.ddExpSteps x))) (b.ddExpSteps x / 4096)).hi :=
     le_trans (by positivity) v₂
   change _ ≤ (19.41 / 2 ^ 106 + 3.03 / 2 ^ 106 * max 1 |x.hi|)

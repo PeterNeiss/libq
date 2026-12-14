@@ -449,7 +449,7 @@ theorem ddRead_near (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) : (b.
         rw [r]
         by_cases z : t = 0
         · rw [z, zero_mul, b.rnd_zero]
-        · refine b.rnd_eq (ht.mul_zpow_big ?_ (by omega))
+        · refine b.rnd_eq (ht.mul_zpow_big (P := 0) ?_ (by omega))
           have := mt.le_abs z
           norm_num at this ⊢; linarith
       rw [sc i₁.hi i₂.1, sc i₁.lo i₂.2]

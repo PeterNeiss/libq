@@ -26,6 +26,9 @@ A `Build` is a machine on the reals that rounds to a nearest double. Every theor
 
 namespace Libq
 
+theorem abs_mul_le {x y X Y : ℝ} (hx : |x| ≤ X) (hy : |y| ≤ Y) : |x * y| ≤ X * Y := by
+  rw [abs_mul]; exact mul_le_mul hx hy (abs_nonneg _) ((abs_nonneg _).trans hx)
+
 /-- `U = 2^-53` (`unit_roundoff`). -/
 noncomputable def U : ℝ := 2 ^ (-53 : ℤ)
 /-- Half the least double above 0. -/

@@ -82,6 +82,10 @@ def ddConsts (o : Out) (lo hi margin : ℚ) (W : ℕ) : Bool :=
   o.p < 2 ^ 256 ∧ o.q < 2 ^ 256 ∧ lo ≤ o.first ∧ o.last ≤ hi ∧ most ≤ 2 ^ 95
     ∧ 99 / 100 * (ε + (most * u + 2) * (2 * u)) ≤ margin ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
 
+/-- The constants of the hyperbolics' double-double bounds: 36·U² and 1 + 2^-40. -/
+def hypC : ℚ := 36 / 2 ^ 106
+def hypK : ℚ := 1 + 1 / 2 ^ 40
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
@@ -150,6 +154,9 @@ def check (f : Array String) : Bool := Id.run do
         let y := machine.ddMul X machine.ddLn2
         machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables y
       else if fn = 3 then (if full then machine.fullLog X else machine.leanLog X)
+      else if 7 ≤ fn then
+        let exp := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables
+        if fn = 9 then machine.ddTanh exp X else machine.ddHyp exp (fn = 8) X
       else machine.ddLogB (fn = 6) full X
     let bound (full : Bool) : ℚ :=
       let a := if full then d 15 else d 13; let c := if full then d 16 else d 14
@@ -158,6 +165,8 @@ def check (f : Array String) : Bool := Id.run do
         else if fn = 2 then (machine.ddExpBound a c X.hi v, |v|)
         else if fn = 4 then (machine.ddExp2Bound a c (toDouble (6932 / 10000)) (12 / 2 ^ 106 * (1 + 1 / 2 ^ 40)) X.hi v, |v|)
         else if fn = 3 then (machine.ddLogBound a c v, machine.rnd (1 / |X.hi|))
+        else if fn = 9 then (machine.ddTanhBound a c hypC hypK X.hi, 1)
+        else if 7 ≤ fn then (machine.ddHypBound (fn = 8) a c hypC hypK X.hi v, machine.rnd (|v| + 1))
         else
           let (L, E) : ℚ × ℚ := if fn = 6 then (23026 / 10000, 4343 / 10000) else (6932 / 10000, 14427 / 10000)
           (machine.ddLogBBound a c (toDouble L) (toDouble E) (12 / 2 ^ 106 * (1 + 1 / 2 ^ 40)) v,
@@ -172,14 +181,15 @@ def check (f : Array String) : Bool := Id.run do
     return bound false = d 22 ∧ bound true = d 23 ∧ j = opt 26
       ∧ ddConsts o (d 10) (d 11) (d 12) W -- and what the theorems ask for besides:
       ∧ (inRange → o.first * o.p ≤ -(o.q : ℤ) ∧ (o.q : ℤ) ≤ o.last * o.p)
-      ∧ (4 < fn → -- DdLogBSize.hL and hE, with ln B from the integer path
+      ∧ (fn = 5 ∨ fn = 6 → -- DdLogBSize.hL and hE, with ln B from the integer path
         let ten : Bool := fn = 6
         let l : ℚ := lnBQ ten 100 / 2 ^ 100
         let (L, E) : ℚ × ℚ := if ten then (23026 / 10000, 4343 / 10000) else (6932 / 10000, 14427 / 10000)
         1000005 / 1000000 * (l + 1 / 2 ^ 100) ≤ toDouble L ∧ 1000001 / 1000000 ≤ toDouble E * (l - 1 / 2 ^ 100))
-      ∧ (fn = 3 ∨ 4 < fn → d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
-      ∧ (fn = 2 ∨ fn = 4 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20
-        ∧ d 13 ≤ 1 / 10 ^ 6 ∧ d 15 ≤ 1 / 10 ^ 6 ∧ d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
+      ∧ (fn = 3 ∨ fn = 5 ∨ fn = 6 → d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
+      ∧ (fn = 7 → -(2 ^ KMax * o.q : ℤ) ≤ (o.first - 1) * o.p)
+      ∧ (fn = 2 ∨ fn = 4 ∨ fn = 7 ∨ fn = 8 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
+      ∧ (fn = 2 ∨ fn = 4 ∨ 7 ≤ fn → d 13 ≤ 1 / 10 ^ 6 ∧ d 15 ≤ 1 / 10 ^ 6 ∧ d 14 ≤ 1 / 10 ^ 9 ∧ d 16 ≤ 1 / 10 ^ 9)
   | "e" =>
     let N := (z 1).toNat
     let v := machine.exp2Value N (d 3)
@@ -190,15 +200,43 @@ def check (f : Array String) : Bool := Id.run do
     return 2 ≤ N ∧ N ≤ 9 ∧ logBRel ten N ≤ 1001 / 1000 * d 3 ∧ v = d 5 ∧ machine.expBound (d 3) |v| = d 6
   | "c" =>
     let N := (z 2).toNat; let NS := (z 3).toNat; let x := d 6
-    let r := 117 / 100 * expRel N
-    let t : ℚ := 1187 / 1000
-    let (v, ok) : ℚ × Bool := match z 1 with -- the value, and that the code's constants are as large as the proofs need
-      | 0 => (machine.sinhPlain N x, 1002 / 1000 * (r + 2 * u) ≤ t * d 4 ∧ 1002 / 1000 * (r + u) ≤ t * d 5)
-      | 1 => (machine.sinhSharp N NS x, 6 ≤ NS ∧ NS ≤ 9 ∧ 119 / 100 * sinhPolyRel NS ≤ 1191 / 1000 * d 4
-          ∧ r * (16684 / 10000) + 13344 / 10000 * u ≤ t * d 4)
-      | 2 => (machine.coshValue N x, 1002 / 1000 * (r + 2 * u) ≤ t * d 4)
-      | _ => (machine.tanhValue N x, 501 / 1000 * r ≤ t * d 5 ∧ 301 / 100 * u ≤ t * d 4)
-    return v = d 7 ∧ ok
+    let R := expRel N
+    let t : ℚ := 1001 / 1000
+    let (v, bound, ok) : ℚ × ℚ × Bool := match z 1 with -- the value, its bound, and HypSize's conditions
+      | 0 => let v := machine.sinhPlain N x
+             (v, machine.hypBound (d 4) (d 5) v, R + 2 * u ≤ t * d 4 ∧ R + u ≤ t * d 5)
+      | 1 => let v := machine.sinhSharp N NS x
+             (v, machine.expBound (d 4) |v|, 6 ≤ NS ∧ NS ≤ 9 ∧ sinhPolyRel NS ≤ t * d 4 ∧ R * 5 / 3 + u * 4 / 3 ≤ t * d 4)
+      | 2 => let v := machine.coshValue N x; (v, machine.expBound (d 4) |v|, R + 2 * u ≤ t * d 4)
+      | _ => let v := machine.tanhValue N x
+             (v, machine.hypBound (d 4) (d 5) v, R + 3 * u ≤ t * d 4 ∧ R ≤ t * d 5)
+    return 4 ≤ N ∧ N ≤ 13 ∧ v = d 7 ∧ bound = d 8 ∧ ok
+  | "d" =>
+    let full := z 1 = 1
+    let x : DD ℚ := ⟨d 3, d 4⟩
+    let exp := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables
+    let v := if z 2 = 2 then machine.ddTanh exp x else machine.ddHyp exp (z 2 = 1) x
+    let bound := if z 2 = 2 then machine.ddTanhBound (d 7) (d 8) hypC hypK x.hi
+      else machine.ddHypBound (z 2 = 1) (d 7) (d 8) hypC hypK x.hi v.hi
+    return v.hi = d 5 ∧ v.lo = d 6 ∧ bound = d 9
+  | "h" =>
+    let x := mkRat (z 3) (z 4).toNat; let W := (z 5).toNat
+    let a := if z 1 = 2 then tanhCore x W else hypCore (z 1 = 1) (z 2).toNat x W
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "j" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let tanh := z 7 = 2
+    let KMax := (z 8).toNat; let Mag := (z 9).toNat; let E := (z 10).toNat
+    let x : ℚ := mkRat (z 11) (z 12).toNat
+    let W := startBits o
+    let deep := (z 14).toNat
+    let Ws := precisions W (if tanh then max (deepScaled Mag 2886) (3 * (64 * E)) else (if cosine then 2 else 3) * (64 * E))
+    let core := if tanh then tanhCore x else hypCore cosine KMax x
+    let j := if x = 0 then some (roundedDiv o.mode (if cosine then o.q else 0) o.p) else o.firstSlot (steps core (noQuick o) Ws)
+    return z 13 = W ∧ Ws = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
+      ∧ 1 ≤ E ∧ E ≤ 32 ∧ x.den ≤ 2 ^ (64 * E) ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p -- what the theorems ask for
+      ∧ (¬tanh → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ (¬cosine → -(2 ^ KMax * o.q : ℤ) ≤ (o.first - 1) * o.p))
+      ∧ j.map o.store = some (.slot (z 15))
   | "g" =>
     let a := exp2Core (z 1).toNat (mkRat (z 2) (z 3).toNat) (z 4).toNat
     return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
