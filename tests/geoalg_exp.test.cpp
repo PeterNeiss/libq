@@ -605,7 +605,7 @@ TEST(GeoalgSqrtTest, complex_quaternion_boost_and_exact_roots) {
 template <class Dom, class Cod, class Make>
 int closed_mismatches(int U, int V, int step, Make make) {
 #ifndef LIBQ_MATH_NO_FP
-    using tiers = detail::gaexp::closed_tiers<detail::gaexp::facts<Dom, Cod>>;
+    using tiers = detail::gaexp::closed_tiers<detail::gaexp::facts<Dom, Cod>, detail::gaexp::closed_fn::log>;
     static_assert(tiers::fp_ok || tiers::dd_ok, "a fast tier applies");
 #endif
     int bad = 0;

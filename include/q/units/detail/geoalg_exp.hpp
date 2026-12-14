@@ -732,19 +732,23 @@ namespace q::detail::gaexp
   // double-double, λ = √|z|, and each blade part as (e^a·W·(1/λ))·yⱼ.
   // With every square of one sign |yⱼ| ≤ λ, so W's absolute bound is not magnified as λ → 0;
   // in a mixed signature near z = 0 the bound grows and the integer path decides.
-  // Error terms of the dd operations as in dd.hpp: a product within 4U², a sum 4U² of |a| + |b|,
-  // a quotient 32U², sqrt 7U² plus half its argument's (relative); the lean kernels' own bounds; the total doubled.
+  // Error terms of the dd operations as in dd.hpp (sum_err, mul_err, div_err, sqrt_err); the kernels' own bounds, of
+  // dd.hpp's lean set or its full one; the total doubled.
   namespace ddk = ::q::math::detail::dd;
 
-  // (Parts and inputs of 64 bits: the wide ones, untested here, take the integer path.)
   template <class N>
-  inline constexpr bool part_dd = []
-  {
-    if constexpr (eng::dd_output<N>)
-      return eng::dd_index64<N>;
-    else
-      return false;
-  }();
+  inline constexpr bool part_dd = eng::dd_output<N>;
+
+  // Which of the two sets a part of N takes, by its bits (the index of its largest value):
+  // the lean one first while its doubled bounds decide most results, the full one after it
+  // from where the lean one leaves more than about one in 2^12 (before, that would only be more code), or alone.
+  template <class N>
+  inline constexpr int part_dd_bits = eng::fp_bits<N, eng::unbounded>;
+  inline constexpr int ga_lean_limit = eng::fp_limit(2 * ddk::lean::atan2_err()), ga_lean_alone = ga_lean_limit - 9;
+  template <class N>
+  inline constexpr bool part_lean = part_dd<N> && part_dd_bits<N> <= ga_lean_limit;
+  template <class N>
+  inline constexpr bool part_full = part_dd<N> && part_dd_bits<N> > ga_lean_alone;
 
   struct shared_dd
   {
@@ -775,7 +779,8 @@ namespace q::detail::gaexp
     return {fpk::fast_two_sum(y, l), fpk::fast_two_sum(inv, r * inv)};
   }
 
-  template <bool                       HasA,
+  template <class                      Set,
+            bool                       HasA,
             bool                       ExactInputs,
             bool                       HasNeg,
             bool                       HasPos,
@@ -789,7 +794,7 @@ namespace q::detail::gaexp
     shared_dd        v{{1, 0}, {1, 0}, {1, 0}, {1, 0}, 0, 0, 0, 0, 1, 1, true};
     if constexpr (HasA)
     {
-      v.E = ddk::lean::exp(a, v.bE);
+      v.E = Set::exp(a, v.bE);
       if constexpr (!ExactInputs)
         v.bE += v.E.Hi * __builtin_fabs(a.Hi) * ra;
     }
@@ -801,20 +806,20 @@ namespace q::detail::gaexp
         by = ay * ry[0];
       if constexpr (HasNeg)
       {
-        const ddk::sincos_t sc{ddk::lean::sincos(y[0])};
+        const ddk::sincos_t sc{Set::sincos(y[0])};
         v.C  = sc.Cos;
         v.W  = sc.Sin;
-        v.bC = v.bW = ddk::lean::trig_bound(y[0].Hi) + by;
+        v.bC = v.bW = Set::trig_bound(y[0].Hi) + by;
       }
       else if constexpr (HasPos)
       {
-        const ddk::dd e  {ddk::lean::exp_value(ddk::dd{ay, y[0].Hi < 0 ? -y[0].Lo : y[0].Lo})};
+        const ddk::dd e  {Set::exp_value(ddk::dd{ay, y[0].Hi < 0 ? -y[0].Lo : y[0].Lo})};
         const ddk::dd inv{ddk::div(ddk::dd{1, 0}, e)};
         v.C = ddk::scale(ddk::add(e, inv), -1);
         const ddk::dd sh{ddk::scale(ddk::sub(e, inv), -1)};
         v.W    = y[0].Hi < 0 ? ddk::neg(sh) : sh;
         v.Cmax = v.Wmax = v.C.Hi * (1 + 0x1p-50);
-        v.bC   = v.bW = (ddk::lean_exp::Rel + 20 * U2) * v.C.Hi * (1 + 0x1p-40) + v.C.Hi * by + fpk::tiny;
+        v.bC   = v.bW = (Set::exp_rel(ay) + 20 * U2) * v.C.Hi * (1 + 0x1p-40) + v.C.Hi * by + fpk::tiny;
       }
       else
       {
@@ -826,7 +831,7 @@ namespace q::detail::gaexp
     else if constexpr (HasNeg || HasPos)
     {
       // z = Σ -sqⱼ·yⱼ²: the squares' high parts summed exactly (two_sum), their low parts and the sums' errors
-      // in double, then one two_sum; within (N + 2)·U²·Σ yⱼ² plus each square's own 4U² (sqr).
+      // in double, then one two_sum; within 4N·U²·Σ yⱼ² (the low sums' roundings) plus each square's own mul_err.
       ddk::dd z{z_exact, 0};
       double  bz{fpk::tiny};
       if constexpr (!ZExact)
@@ -864,7 +869,7 @@ namespace q::detail::gaexp
             }
           });
         z  = fpk::two_sum(hi, lo);
-        bz = fpk::up((4 * static_cast<double>(N) + 4) * U2 * ss + 2 * sr) + fpk::tiny;
+        bz = fpk::up((4 * static_cast<double>(N) * U2 + ddk::mul_err) * ss + 2 * sr) + fpk::tiny;
       }
       const double az{__builtin_fabs(z.Hi)};
       if (!(az > 2 * bz)) // z's sign unknown, or λ too small for W/λ
@@ -881,20 +886,20 @@ namespace q::detail::gaexp
       v.rL = rl * (1 + 0x1p-40) + 32 * U2;
       if (HasNeg && trig)
       {
-        const ddk::sincos_t sc{ddk::lean::sincos(lam)};
-        const double        bt{ddk::lean::trig_bound(lam.Hi)};
+        const ddk::sincos_t sc{Set::sincos(lam)};
+        const double        bt{Set::trig_bound(lam.Hi)};
         v.C  = sc.Cos;
         v.W  = sc.Sin;
         v.bC = v.bW = bt + dl;
       }
       else if (HasPos && !trig)
       {
-        const ddk::dd e  {ddk::lean::exp_value(lam)};
+        const ddk::dd e  {Set::exp_value(lam)};
         const ddk::dd inv{ddk::div(ddk::dd{1, 0}, e)};
         v.C    = ddk::scale(ddk::add(e, inv), -1);
         v.W    = ddk::scale(ddk::sub(e, inv), -1);
         v.Cmax = v.Wmax = v.C.Hi * (1 + 0x1p-50);
-        v.bC   = v.bW = (ddk::lean_exp::Rel + 20 * U2) * v.C.Hi * (1 + 0x1p-40) + v.C.Hi * dl + fpk::tiny;
+        v.bC   = v.bW = (Set::exp_rel(lam.Hi) + 20 * U2) * v.C.Hi * (1 + 0x1p-40) + v.C.Hi * dl + fpk::tiny;
       }
       else
         v.Ok = false;
@@ -989,17 +994,21 @@ namespace q::detail::gaexp
       return (!::q::detail::wide_valued<num_t<std::tuple_element_t<I, typename F::DP>>> && ...);
     }(std::make_index_sequence<F::ND>{});
     static constexpr bool fp_ok  = eng::fp_tier_available && any_fp && inputs_fp && a_fp && lam_fp;
-    static constexpr bool any_dd = []<std::size_t... P>(std::index_sequence<P...>)
+    // The parts a kernel set takes: some for exp, which decides each part alone.
+    static constexpr bool any_lean = []<std::size_t... P>(std::index_sequence<P...>)
     {
-      return ((part_dd<num_t<std::tuple_element_t<P, typename F::CP>>> && F::src[P].Kind != part_source::zero) || ...);
+      return ((part_lean<num_t<std::tuple_element_t<P, typename F::CP>>> && F::src[P].Kind != part_source::zero) || ...);
+    }(std::make_index_sequence<F::NC>{});
+    static constexpr bool any_full = []<std::size_t... P>(std::index_sequence<P...>)
+    {
+      return ((part_full<num_t<std::tuple_element_t<P, typename F::CP>>> && F::src[P].Kind != part_source::zero) || ...);
     }(std::make_index_sequence<F::NC>{});
     static constexpr bool inputs_dd = []<std::size_t... I>(std::index_sequence<I...>)
     {
-      return ((eng::dd_input<num_t<std::tuple_element_t<I, typename F::DP>>>
-               && !::q::detail::wide_valued<num_t<std::tuple_element_t<I, typename F::DP>>>)
-              && ...);
+      return (eng::dd_input<num_t<std::tuple_element_t<I, typename F::DP>>> && ...);
     }(std::make_index_sequence<F::ND>{});
-    static constexpr bool dd_ok = eng::fp_tier_available && any_dd && inputs_dd && a_fp && lam_fp;
+    static constexpr bool lean_ok = eng::fp_tier_available && any_lean && inputs_dd && a_fp && lam_fp;
+    static constexpr bool full_ok = eng::fp_tier_available && any_full && inputs_dd && a_fp && lam_fp;
     // Every input a double exactly: no input terms in the bounds.
     static constexpr bool exact_in = []<std::size_t... I>(std::index_sequence<I...>)
     {
@@ -1035,7 +1044,7 @@ namespace q::detail::gaexp
         return 0.0;
     }();
 #else
-    static constexpr bool fp_ok = false, dd_ok = false;
+    static constexpr bool fp_ok = false, lean_ok = false, full_ok = false;
 #endif
   };
 
@@ -1150,8 +1159,8 @@ namespace q::detail::gaexp
       });
   }
 
-  // The dd tier on the parts it may decide that are left.
-  template <class F>
+  // The dd tier, over a set of its kernels, on the parts it may decide that are left.
+  template <class F, class Set>
   [[gnu::always_inline]] inline void dd_pass(const typename F::DP& px, state<F>& st)
   {
     using CP = typename F::CP;
@@ -1174,10 +1183,9 @@ namespace q::detail::gaexp
         ry[J] = eng::dd_input_rel<std::remove_cvref_t<decltype(ynum<F, J>(px))>>;
       });
     const shared_dd v{
-      shared_dd_values<A, X, F::has_neg, F::has_pos, N, F::sq, tier_facts<F>::int_z>(a, ra, y, ry, exact_z<F>(px))};
+      shared_dd_values<Set, A, X, F::has_neg, F::has_pos, N, F::sq, tier_facts<F>::int_z>(a, ra, y, ry, exact_z<F>(px))};
     if (!v.Ok)
       return;
-    constexpr double U2{fpk::unit_roundoff2};
     // The bounds take |C|, |W| from Cmax, Wmax: none waits for a value.
     const double aE{__builtin_fabs(v.E.Hi) * (1 + 0x1p-50)};
     // E·w and its bound, w within bw and |w| ≤ wmax.
@@ -1185,7 +1193,7 @@ namespace q::detail::gaexp
     {
       if constexpr (A)
       {
-        b = aE * bw + wmax * v.bE + v.bE * bw + 4 * U2 * aE * wmax * (1 + 0x1p-50);
+        b = aE * bw + wmax * v.bE + v.bE * bw + ddk::mul_err * aE * wmax * (1 + 0x1p-50);
         return ddk::mul(v.E, w);
       }
       else
@@ -1204,13 +1212,14 @@ namespace q::detail::gaexp
       const double ail{__builtin_fabs(v.IL.Hi) * (1 + 0x1p-50)};
       w    = ddk::mul(p, v.IL);
       wmax = pmax * ail * (1 + 0x1p-50);
-      bw   = (bp + pmax * v.rL) * ail * (1 + 0x1p-40) + 4 * U2 * wmax;
+      bw   = (bp + pmax * v.rL) * ail * (1 + 0x1p-40) + ddk::mul_err * wmax;
     }
     for_index<F::NC>(
       [&]<std::size_t Q>()
       {
         using O = num_t<std::tuple_element_t<Q, CP>>;
-        if constexpr (part_dd<O> && F::src[Q].Kind != part_source::zero)
+        constexpr bool takes{std::same_as<Set, ddk::lean> ? part_lean<O> : part_full<O>};
+        if constexpr (takes && F::src[Q].Kind != part_source::zero)
         {
           if (st.Done[Q])
             return;
@@ -1232,12 +1241,12 @@ namespace q::detail::gaexp
               if constexpr (X)
               {
                 val = ddk::mul(w, y[j].Hi);
-                b   = ay * (bw + 4 * U2 * wmax);
+                b   = ay * (bw + ddk::mul_err * wmax);
               }
               else
               {
                 val = ddk::mul(w, y[j]);
-                b   = ay * (bw + (ry[j] + 4 * U2) * wmax * (1 + 0x1p-50));
+                b   = ay * (bw + (ry[j] + ddk::mul_err) * wmax * (1 + 0x1p-50));
               }
             }
             if constexpr (F::osign[Q] < 0)
@@ -1406,17 +1415,19 @@ namespace q::detail::gaexp
     if !consteval
     {
 #ifndef LIBQ_MATH_NO_FP
-      // The double tier where a part allows it, else the dd tier; cold, the dd tier after the double tier.
-      if constexpr (TF::fp_ok || TF::dd_ok)
+      // The first tier that applies: double, else the dd tier with its lean kernels, else with its full ones;
+      // cold, every one of them in turn.
+      if constexpr (TF::fp_ok || TF::lean_ok || TF::full_ok)
         if (!eng::integer_only() && !all_zero)
         {
           if constexpr (TF::fp_ok)
             fp_pass<F>(px, st);
-          else
-            dd_pass<F>(px, st);
-          if constexpr (Cold && TF::fp_ok && TF::dd_ok)
+          if constexpr (TF::lean_ok && (Cold || !TF::fp_ok))
             if (st.rest())
-              dd_pass<F>(px, st);
+              dd_pass<F, ddk::lean>(px, st);
+          if constexpr (TF::full_ok && (Cold || !(TF::fp_ok || TF::lean_ok)))
+            if (st.rest())
+              dd_pass<F, ddk::full>(px, st);
         }
 #endif
       if (st.rest())

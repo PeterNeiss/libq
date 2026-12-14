@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -47,28 +48,37 @@ namespace q::detail::gaexp
     return neg ? -r : r;
   }
 
-  // The error in units of t = div_q(x, y, S), x within ex units and y within ey units (|y| > ey): the derivatives
-  // 1/y and t/y in real terms, plus the truncation. Past 2^62 units it saturates (undecided: more bits).
+  // The errors below are doubles, in units 2^-S: a quotient by a small number (a part of 2^-64 and less) multiplies its
+  // error by more than 64 bits hold, at every precision. approx_within takes the last one, on a coarser scale.
+
+  // The error of t = div_q(x, y, S), x within ex units and y within ey units: the derivatives 1/y and t/y in real
+  // terms, plus the truncation; infinite where y may be 0.
   template <int S, std::size_t K>
-  constexpr std::uint64_t quotient_error(const wide_sint<K>& y, double ex, double ey, const wide_sint<K>& t) noexcept
+  constexpr double quotient_error(const wide_sint<K>& y, double ex, double ey, const wide_sint<K>& t) noexcept
   {
     const double yl{scaled_double(y.negative() ? -y : y, S) - ::q::detail::ldexp(ey, -S)};
     const double tr{scaled_double(t.negative() ? -t : t, S)};
-    if (!(yl > 0))
-      return ~std::uint64_t{0};
-    const double e{(ex + tr * ey) / yl * (1 + 0x1p-40) + 2};
-    return e < 0x1p62 ? static_cast<std::uint64_t>(e) : ~std::uint64_t{0};
+    return yl > 0 ? (ex + tr * ey) / yl * (1 + 0x1p-40) + 2 : std::numeric_limits<double>::infinity();
   }
 
-  // Sign·b·f for f at scale Sc within df units, |b| < 2^Mb: an approx at scale Sc.
+  // v at scale S within e units.
+  template <std::size_t K>
+  constexpr eng::approx<K> approx_of(const wide_sint<K>& v, int S, double e) noexcept
+  {
+    return e < 0x1p1000 ? eng::approx_within<60>(v, S, e) : eng::approx<K>::unresolved(S);
+  }
+
+  // Sign·b·f for f at scale Sc within df units, |b| < 2^Mb: an approx.
   template <std::size_t K, std::size_t E>
-  constexpr eng::approx<K> times_part(const wide_sint<K>& f, std::uint64_t df, int Sc, const wide_rational<E>& b,
-                                      int sign, int Mb)
+  constexpr eng::approx<K>
+  times_part(const wide_sint<K>& f, double df, int Sc, const wide_rational<E>& b, int sign, int Mb)
   {
     using J = wide_sint<K + E + 1>;
-    const wide_sint<K> v{static_cast<wide_sint<K>>(eng::nearest_div(J{f} * J{b.Num}, J{b.Den}))};
-    const double       e{static_cast<double>(df) * ::q::detail::ldexp(1.0, Mb) * (1 + 0x1p-40) + 2};
-    return {sign < 0 ? -v : v, Sc, e < 0x1p62 ? static_cast<std::uint64_t>(e) : ~std::uint64_t{0}};
+    const wide_sint<K> v {static_cast<wide_sint<K>>(eng::nearest_div(J{f} * J{b.Num}, J{b.Den}))};
+    const double       bd{static_cast<double>(b)}, most{::q::detail::ldexp(1.0, Mb)};
+    const double       ab{bd < 0 ? -bd : bd};
+    const double       e {df * (ab < most ? ab : most) * (1 + 0x1p-40) + 2};
+    return approx_of(sign < 0 ? -v : v, Sc, e);
   }
 
   // √q for a rational square q ≥ 0 (n·d a perfect square: √(n/d) = √(n·d)/d), else nothing.
@@ -151,7 +161,7 @@ namespace q::detail::gaexp
         const I p{static_cast<I>(eng::pi_q<T>)};
         return approx<K>{Sign < 0 ? -p : p, T, 1};
       }
-      const auto times_b = [&](const I& f, std::uint64_t df, int Sc)
+      const auto times_b = [&](const I& f, double df, int Sc)
       {
         return times_part(f, df, Sc, Y[Part], Sign, Mb);
       };
@@ -160,21 +170,24 @@ namespace q::detail::gaexp
       {
         const I r {static_cast<I>(eng::sqrt_exact_q<T, K, eng::fraction_bits<EZ>>(z))}; // within 1 unit
         const I as{s.negative() ? -s : s};
-        eng::fixed_approx<K> th; // θ = atan2(√z, s) in (0, π]
-        if (!(as < r))           // |s| ≥ √z: atan(√z/|s|), or π − it for s < 0
+        I      th; // θ = atan2(√z, s) in (0, π], within et: atan's own error and, its slope at most 1, its argument's
+        double et;
+        if (!(as < r)) // |s| ≥ √z: atan(√z/|s|), or π − it for s < 0
         {
           const I                    t{eng::div_q(r, as, T)};
-          const eng::fixed_approx<K> a{eng::atan_fixed<T>(t, quotient_error<T>(as, 1.0, 1.0, t))};
-          th = s.negative() ? eng::fixed_approx<K>{static_cast<I>(eng::pi_q<T>) - a.Value, a.Error + 1} : a;
+          const eng::fixed_approx<K> a{eng::atan_fixed<T>(t, 0)};
+          th = s.negative() ? static_cast<I>(eng::pi_q<T>) - a.Value : a.Value;
+          et = static_cast<double>(a.Error) + 1 + quotient_error<T>(as, 1.0, 1.0, t);
         }
         else // π/2 − atan(s/√z)
         {
           const I                    t{eng::div_q(s, r, T)};
-          const eng::fixed_approx<K> a{eng::atan_fixed<T>(t, quotient_error<T>(r, 1.0, 1.0, t))};
-          th = eng::fixed_approx<K>{static_cast<I>(eng::pi_q<T - 1>) - a.Value, a.Error + 1};
+          const eng::fixed_approx<K> a{eng::atan_fixed<T>(t, 0)};
+          th = static_cast<I>(eng::pi_q<T - 1>) - a.Value;
+          et = static_cast<double>(a.Error) + 1 + quotient_error<T>(r, 1.0, 1.0, t);
         }
-        const I f{eng::div_q(th.Value, r, T)};
-        return times_b(f, quotient_error<T>(r, static_cast<double>(th.Error), 1.0, f), T);
+        const I f{eng::div_q(th, r, T)};
+        return times_b(f, quotient_error<T>(r, et, 1.0, f), T);
       }
       // z < 0: f = atanh(λ/s)/λ = log((s + λ)/(s − λ))/(2λ), λ = √−z < s.
       const wide_rational<EZ> mz{-z.Num, z.Den};
@@ -183,9 +196,15 @@ namespace q::detail::gaexp
       if (!(den > I{2}))
         return approx<K>::unresolved(T);
       const I                    a {eng::div_q(s + l, den, T)}; // ≥ 1
-      const eng::fixed_approx<K> lg{eng::log_fixed<T>(a, quotient_error<T>(den, 2.0, 2.0, a))};
-      const I                    f2{eng::div_q(lg.Value, l, T)}; // 2f at scale T, f at scale T + 1
-      return times_b(f2, quotient_error<T>(l, static_cast<double>(lg.Error), 1.0, f2), T + 1);
+      const eng::fixed_approx<K> lg{eng::log_fixed<T>(a, 0)};
+      // log's slope at a is 1/a: a's error moves it by that over the least a of the interval.
+      const double ea{quotient_error<T>(den, 2.0, 2.0, a)};
+      const double al{scaled_double(a, T) - ::q::detail::ldexp(ea, -T)};
+      if (!(al > 0))
+        return approx<K>::unresolved(T);
+      const double el{static_cast<double>(lg.Error) + ea / al * (1 + 0x1p-40)};
+      const I      f2{eng::div_q(lg.Value, l, T)}; // 2f at scale T, f at scale T + 1
+      return times_b(f2, quotient_error<T>(l, el, 1.0, f2), T + 1);
     }
   };
 
@@ -264,13 +283,13 @@ namespace q::detail::gaexp
         return approx<K>::unresolved(T);
       const I      w {eng::sqrt_q(t2, T)};
       const double wr{scaled_double(w, T)};
-      // w = √t2: a t2 within 4 units moves w by 4/(2w) units (w in real terms), and the floor by 1.
-      const double ew{4.0 / (2 * wr) * (1 + 0x1p-30) + 2};
-      const std::uint64_t ewu{ew < 0x1p62 ? static_cast<std::uint64_t>(ew) : ~std::uint64_t{0}};
+      // w = √t2: a t2 within 4 units of at least 17 moves w by 4/(w + w′) ≤ 4/(1.8w) units (w in real terms),
+      // and the floor by 1.
+      const double ew{4.0 / (1.8 * wr) * (1 + 0x1p-30) + 2};
       if (Scalar) // w/2: w at scale T + 1
-        return approx<K>{w, T + 1, ewu};
+        return approx_of(w, T + 1, ew);
       const I g{eng::div_q(eng::one_q<K>(T), w, T)}; // 1/w
-      return times_part(g, quotient_error<T>(w, 0.0, static_cast<double>(ewu), g), T, Y[Part], Sign, Mb);
+      return times_part(g, quotient_error<T>(w, 0.0, ew, g), T, Y[Part], Sign, Mb);
     }
   };
 
@@ -486,11 +505,12 @@ namespace q::detail::gaexp
       return eng::fp_decide<O>(v, bound, out);
     }
   };
-  // The quotient is the least exact operation here (32U², as in dd.hpp).
+  // Over a set of dd.hpp's kernels. The quotient is the least exact operation here.
+  template <class Set>
   struct dd_arithmetic
   {
     using real = ddk::dd;
-    static constexpr double Op = 32 * fpk::unit_roundoff2, Widen = 2;
+    static constexpr double Op = ddk::div_err, Widen = 2;
     template <class In>
     static constexpr double input_rel = eng::dd_input_rel<In>;
     template <class In>
@@ -505,9 +525,9 @@ namespace q::detail::gaexp
     static real   div(real x, real y) { return ddk::div(x, y); }
     static real   sqrt(real x) { return ddk::sqrt(x); }
     static real   half(real x) { return ddk::scale(x, -1); }
-    static real   log(real x, double& bound) { return ddk::lean::log(x, bound); }
-    static real   atan2(real y, real x, double& bound) { return ddk::lean::atan2(y, x, bound); }
-    static real   atanh(real x, double& bound) { return ddk::lean::atanh(x, bound); }
+    static real   log(real x, double& bound) { return Set::log(x, bound); }
+    static real   atan2(real y, real x, double& bound) { return Set::atan2(y, x, bound); }
+    static real   atanh(real x, double& bound) { return Set::atanh(x, bound); }
     template <class O>
     static bool decide(real v, double bound, O& out)
     {
@@ -516,7 +536,8 @@ namespace q::detail::gaexp
   };
 
   // Whether a call onto CoDomain has a tier: every part that takes a value within it, and the inputs.
-  template <class F>
+  // log takes the dd tier's lean kernels, its full ones, or the one after the other; √ has no kernels to choose.
+  template <class F, closed_fn Fn>
   struct closed_tiers
   {
     template <template <class> class Takes>
@@ -531,8 +552,14 @@ namespace q::detail::gaexp
     using takes_fp = std::bool_constant<part_fp<O>>;
     template <class O>
     using takes_dd = std::bool_constant<part_dd<O>>;
+    template <class O>
+    using takes_lean = std::bool_constant<part_lean<O>>;
+    template <class O>
+    using takes_lean_alone = std::bool_constant<part_lean<O> && !part_full<O>>;
     static constexpr bool fp_ok = eng::fp_tier_available && all_parts<takes_fp> && tier_facts<F>::inputs_fp;
     static constexpr bool dd_ok = eng::fp_tier_available && all_parts<takes_dd> && tier_facts<F>::inputs_dd;
+    static constexpr bool lean_ok = dd_ok && Fn == closed_fn::log && all_parts<takes_lean>;
+    static constexpr bool full_ok = dd_ok && !(lean_ok && all_parts<takes_lean_alone>);
     // The double kernels' target, as exp's.
     static constexpr int T = []<std::size_t... P>(std::index_sequence<P...>)
     {
@@ -814,7 +841,7 @@ namespace q::detail::gaexp
   }
 
   // log or √ onto CoDomain: the first fast tier inline, what it leaves out of line (the dd tier after the double
-  // one, then the exact engine); constant evaluation takes the exact engine.
+  // one, its full kernels after its lean ones, then the exact engine); constant evaluation takes the exact engine.
 #ifndef LIBQ_MATH_NO_FP
   template <class A, class Result, class Domain, class CoDomain, closed_fn Fn>
   [[gnu::always_inline]] inline bool closed_try(const Domain& x, std::optional<Result>& r)
@@ -834,21 +861,27 @@ namespace q::detail::gaexp
   constexpr auto closed_run(const Domain& x)
   {
 #ifndef LIBQ_MATH_NO_FP
-    using tiers = closed_tiers<facts<Domain, CoDomain>>;
+    using tiers = closed_tiers<facts<Domain, CoDomain>, Fn>;
+    using lean  = dd_arithmetic<ddk::lean>;
+    using full  = dd_arithmetic<ddk::full>;
     if constexpr (tiers::fp_ok || tiers::dd_ok)
       if !consteval
       {
         if (!eng::integer_only())
         {
           using result = decltype(closed_exact<Domain, CoDomain, Named, Fn>(x));
-          using first  = std::conditional_t<tiers::fp_ok, double_arithmetic<tiers::T>, dd_arithmetic>;
+          using first  = std::conditional_t<tiers::fp_ok, double_arithmetic<tiers::T>,
+                                           std::conditional_t<tiers::lean_ok, lean, full>>;
           if (std::optional<result> r; closed_try<first, result, Domain, CoDomain, Fn>(x, r)) [[likely]]
             return *r;
           return eng::cold_call(
             [&x]() -> result
             {
-              if constexpr (tiers::fp_ok && tiers::dd_ok)
-                if (std::optional<result> r; closed_try<dd_arithmetic, result, Domain, CoDomain, Fn>(x, r))
+              if constexpr (tiers::lean_ok && !std::same_as<first, lean>)
+                if (std::optional<result> r; closed_try<lean, result, Domain, CoDomain, Fn>(x, r))
+                  return *r;
+              if constexpr (tiers::full_ok && !std::same_as<first, full>)
+                if (std::optional<result> r; closed_try<full, result, Domain, CoDomain, Fn>(x, r))
                   return *r;
               return closed_exact<Domain, CoDomain, Named, Fn>(x);
             });
