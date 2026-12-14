@@ -505,11 +505,58 @@ void dd_trig(std::int64_t set, double abs, int n)
   }
 }
 
+// P: exp of the double-double kernels, as S.
+template <class Set>
+void dd_exp(std::int64_t set, double rel, double red, int n)
+{
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    if (rng() % 4 == 0) // next to a step of the reduction
+      x = std::nearbyint(x * 5909) * (fpk::ln2_full / 4096);
+    if (!(std::fabs(x) <= 700))
+      continue;
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    double        bound;
+    const ddk::dd v{Set::exp(a, bound)};
+    std::cout << 'P';
+    put(set);
+    for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, rel, red, bound})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
+// Q: log of the double-double kernels, as S.
+template <class Set>
+void dd_log(std::int64_t set, double abs, double per, int n)
+{
+  while (n-- > 0)
+  {
+    double x{std::ldexp(1 + unit(), 64 - below(128))};
+    if (rng() % 3 == 0) // near 1
+      x = 1 + (2 * unit() - 1) * std::ldexp(1.0, -1 - below(52));
+    if (rng() % 4 == 0) // on a point of the table
+      x = std::ldexp(static_cast<double>(96 + below(97)), -7 - below(3));
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    double        bound;
+    const ddk::dd v{Set::log(a, bound)};
+    std::cout << 'Q';
+    put(set);
+    for (const double d : {a.Hi, a.Lo, v.Hi, v.Lo, abs, per, bound})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
   constants(), tables(), operations(200);
   dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
+  dd_exp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 500), dd_exp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 500);
+  dd_log<ddk::lean>(0, ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, 500);
+  dd_log<ddk::full>(1, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>, 500);
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
   // Every target from the coarsest output's to the full kernels'.

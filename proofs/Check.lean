@@ -22,6 +22,11 @@ def toDouble (x : ℚ) : ℚ := Id.run do
 /-- What cases.cpp is built with: ties to even, and no fusing. -/
 def machine : Machine ℚ := ⟨toDouble, toEven, fun _ => false⟩
 
+/-- `ddExpTable` with its entries computed once. -/
+def expTable₁ : Array (DD ℚ) := (Array.range 64).map machine.expTable
+def expTable₂ : Array (DD ℚ) := (Array.range 64).map machine.expTable'
+def expTables (k : ℤ) : DD ℚ := machine.ddMul expTable₁[(k / 64 % 64).toNat]! expTable₂[(k % 64).toNat]!
+
 def parseInt (s : String) : ℤ := Id.run do
   let neg := s.startsWith "-"
   let s := if neg then (s.drop 1).toString else s
@@ -79,7 +84,7 @@ def check (f : Array String) : Bool := Id.run do
   | "B" =>
     let i := (z 2).toNat
     let v : Option (DD ℚ) := match f[1]! with
-      | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => machine.expTable i | "exp'" => machine.expTable' i
+      | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => expTable₁[i]! | "exp'" => expTable₂[i]!
       | "sin" => machine.sinTable i | "log" => machine.logTable i
       | _ => none
     return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
@@ -98,6 +103,19 @@ def check (f : Array String) : Bool := Id.run do
     let v := if full then machine.fullTrig cosine x else machine.leanTrig cosine x
     return v.hi = d 5 ∧ v.lo = d 6 ∧ machine.ddTrigBound (d 7) (d 8) x.hi = d 9
       ∧ (if full then 183 / 2 ^ 106 else 412 / 10 ^ 24) ≤ d 7 ∧ 302 / 100 / 2 ^ 106 ≤ d 8 -- what the proofs ask for
+  | "P" =>
+    let full := z 1 = 1
+    let x : DD ℚ := ⟨d 2, d 3⟩
+    let v := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables x
+    return v.hi = d 4 ∧ v.lo = d 5 ∧ machine.ddExpBound (d 6) (d 7) x.hi v.hi = d 8 -- and what the proofs ask for:
+      ∧ if full then 1941 / 100 / 2 ^ 106 ≤ d 6 ∧ 303 / 101 / 2 ^ 106 ≤ d 7
+        else 2603 / 10 ^ 11 * u ≤ d 6 ∧ d 7 = 0
+  | "Q" =>
+    let full := z 1 = 1
+    let x : DD ℚ := ⟨d 2, d 3⟩
+    let v := if full then machine.fullLog x else machine.leanLog x
+    return v.hi = d 4 ∧ v.lo = d 5 ∧ machine.ddLogBound (d 6) (d 7) v.hi = d 8 -- and what the proofs ask for:
+      ∧ if full then 83 / 10 / 2 ^ 106 ≤ d 6 ∧ 113 / 10 / 2 ^ 106 ≤ d 7 else 126 / 10 ^ 9 * u ≤ d 6 ∧ 21 / 2 ^ 106 ≤ d 7
   | "I" =>
     let some o := parseOut f | return false
     let Q := (z 8).toNat; let shift := (z 9).toNat
