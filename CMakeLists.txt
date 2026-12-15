@@ -194,6 +194,11 @@ if(LIBQ_INSTALL)
             ${CMAKE_CURRENT_BINARY_DIR}/libq-config-version.cmake
         DESTINATION ${LIBQ_CONFIG_DIR}
     )
+    # The gdb printers (docs/advanced/diagnostics.md): `source` them in gdb.
+    install(
+        FILES tools/gdb/libq_printers.py
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/libq/gdb
+    )
 endif()
 
 if(LIBQ_BUILD_TESTS OR LIBQ_BUILD_EXAMPLES)

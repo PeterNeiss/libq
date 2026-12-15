@@ -217,6 +217,12 @@ github.com/PeterNeiss/libq.
 
 ### Added
 
+- gdb printers, `tools/gdb/libq_printers.py`: a num, a quantity or a point
+  prints as its value and unit (`48.68 USD`, `20.0 deg_C @ice_point`) instead of
+  its members, also in a `std::vector`, `std::optional`, `std::expected` or
+  `std::variant`, where libstdc++'s printers stop with "syntax error"; a
+  backtrace names the types by their text. `source` the file in gdb
+  ([values in gdb](docs/advanced/diagnostics.md#values-in-gdb)).
 - `proofs/`: Lean 4 proofs that the math engine's decision steps round
   correctly in every build, and that `sin`, `cos`, `exp`, `exp2`, `log`,
   `log2`, `log10`, `sinh`, `cosh` and `tanh` store the same result in every

@@ -39,7 +39,7 @@ The details behind the guides, and topics most programs never need.
 | [Determinism](advanced/determinism.md) | which results are bit-identical across platforms, and the build rules |
 | [Certifying math](advanced/certify.md) | proving the math of your own grids correct by exhaustion |
 | [Freestanding and bare metal](advanced/freestanding.md) | no exceptions, no FPU, no text |
-| [Reading compiler errors](advanced/diagnostics.md) | decoding the types in a message, the named reasons, probing operations |
+| [Reading compiler errors](advanced/diagnostics.md) | decoding the types in a message, the named reasons, probing operations, values in gdb |
 
 ## Background
 

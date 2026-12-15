@@ -64,7 +64,7 @@ math functions.
 | `accuracy` | the math accuracy sweep |
 | `certify` | the certified math pairs of `docs/certified.md` |
 | `proofs` | the Lean proofs of the math engine (with `-DLIBQ_PROOFS=ON`) |
-| `tooling` | no pre-C++26 compatibility code or old name came back; with `LIBQ_BUILD_TOOLS=ON`, the developer tools in `tools/` still work against the headers (`tools_check`) |
+| `tooling` | no pre-C++26 compatibility code or old name came back; every header is in the installed file set; the gdb printers (`tools/gdb`) show what `to_string` prints (where gdb is installed); with `LIBQ_BUILD_TOOLS=ON`, the developer tools in `tools/` still work against the headers (`tools_check`) |
 | `perf` | the code generation guard (`tests/perf_codegen.test.cpp`, x86-64): the hot paths stay call-free |
 
 ## Before a pull request
@@ -117,8 +117,9 @@ without), and a public one into the smoke tests that should see it.
 `tools/` holds the developer tools (with `LIBQ_BUILD_TOOLS=ON` the
 `tools_check` test keeps them working against the headers): the minimax generator, the
 perf comparison scripts below, `symbol_lengths.sh` (how long the names of
-num and quantity types are, mangled and printed) and
-`units_compile_time.sh` (how long the units take to compile).
+num and quantity types are, mangled and printed),
+`units_compile_time.sh` (how long the units take to compile) and the gdb
+printers (`tools/gdb`, [values in gdb](docs/advanced/diagnostics.md#values-in-gdb)).
 
 ## Generated files
 
