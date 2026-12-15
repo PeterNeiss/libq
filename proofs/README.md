@@ -28,8 +28,8 @@ functions of angles in degrees or turns, arcs into such units, and their convers
 The double-double bounds of `sinh` and `cosh` are proved for |x| ≤ 278. Past 277 the results lie past 2³⁹⁰, so past every
 output that this tier takes, and the proof shows that it decides nothing there.
 
-`log`'s table has 16 guard bits at every precision, so its error does not stay within the stated one without end; outputs
-of this kind need at most a few hundred bits.
+`log`'s table has 24 guard bits at every precision, so its error does not stay within the stated one without end; outputs
+and inputs need at most a few thousand bits.
 
 ## Run it
 

@@ -7,7 +7,7 @@ public import Libq.LogKernel
 # log of the integer path
 
 `log_core` (include/q/math/detail/cores.hpp) with `log_exact`, `log_series` and `log_table` (adaptive.hpp): its result is
-within the error that it states. The table has 16 guard bits at every precision, so this holds up to 2^14 bits.
+within the error that it states. The table has 24 guard bits at every precision; this is proved up to 2^14 bits.
 -/
 
 @[expose] public section
@@ -17,22 +17,12 @@ open Finset Real
 
 /-! ## The code -/
 
-/-- The powers of `odd_series`: `z^(2k+1)` at scale `2^T`, each step truncated. -/
-def oddPower (z z2 : ℤ) (T : ℕ) : ℕ → ℤ
-  | 0 => |z|
-  | k + 1 => truncDiv (oddPower z z2 T k * z2) (2 ^ T)
-
-/-- `odd_series<+1>`; the terms past the code's loop are 0. -/
-def oddSeries (z z2 : ℤ) (T : ℕ) : ℤ :=
-  let s := ∑ k ∈ range (T / 4 + 1), truncDiv (oddPower z z2 T k) (2 * k + 1)
-  if z < 0 then -s else s
-
+/-- `log_table`: ½·ln(j/32) at scale `2^T`, the sum of its steps `log_step`, ½·ln((i + 1)/i) = atanh(1/(2i + 1)). -/
+def halfLog (T j : ℕ) : ℤ :=
+  if 32 ≤ j then ∑ i ∈ Ico 32 j, atanhInv (2 * i + 1) T else -∑ i ∈ Ico j 32, atanhInv (2 * i + 1) T
 /-- `log_table`: ln(j/32) and 32/j. -/
-def tableLog (S j : ℕ) : ℤ :=
-  let T := S + 16
-  let z := truncDiv (((j : ℤ) - 32) * 2 ^ T) (j + 32)
-  nearDiv (2 * oddSeries z (truncDiv (z * z) (2 ^ T)) T) (2 ^ 16)
-def tableInv (S j : ℕ) : ℤ := nearDiv (truncDiv (32 * 2 ^ (S + 16)) j) (2 ^ 16)
+def tableLog (S j : ℕ) : ℤ := nearDiv (2 * halfLog (S + 24) j) (2 ^ 24)
+def tableInv (S j : ℕ) : ℤ := nearDiv (truncDiv (32 * 2 ^ (S + 24)) j) (2 ^ 24)
 
 /-- `series_terms` for ln(1 + u): the first term left out, `0.025^(n+2) / (n+2)`, is below `2^-(S+3)`. -/
 def logLastTerm (S n : ℕ) : Prop := (1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) < 1 / 2 ^ (S + 3)
@@ -61,190 +51,73 @@ def logCore (bits : ℕ) (x : ℚ) (W : ℕ) : Approx :=
 
 /-! ## The table -/
 
-theorem oddPower_err {T : ℕ} {z z2 : ℤ} {y : ℝ} (hy₀ : 0 ≤ y) (hy : y ≤ 0.19) (h₁ : |(|z| : ℤ) - y * 2 ^ T| ≤ (1 : ℝ))
-    (h₂ : |(z2 : ℝ) - y ^ 2 * 2 ^ T| ≤ 2) (hT : 24 ≤ T) (k : ℕ) : |(oddPower z z2 T k : ℝ) - y ^ (2 * k + 1) * 2 ^ T| ≤ 1.6 := by
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ T := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hT
-  have s₀ : (0 : ℝ) < 2 ^ T := by linarith
-  induction k with
-  | zero => simp only [oddPower, mul_zero, zero_add, pow_one]; linarith
-  | succ k ih =>
-    have t := truncDiv_err (oddPower z z2 T k * z2) (d := 2 ^ T) (by positivity)
-    rw [oddPower]
-    push_cast at t
-    generalize (oddPower z z2 T k : ℝ) = p at *
-    generalize (truncDiv _ _ : ℝ) = c at *
-    set Y := y ^ (2 * k + 1) with hY
-    have Y₀ : 0 ≤ Y := by positivity
-    have Y₁ : Y ≤ 0.19 := by
-      calc Y ≤ y ^ 1 := pow_le_pow_of_le_one hy₀ (by linarith) (by omega)
-        _ ≤ _ := by rw [pow_one]; exact hy
-    have y₂ : y ^ 2 ≤ 0.0361 := by
-      calc y ^ 2 ≤ 0.19 ^ 2 := by gcongr
-        _ = _ := by norm_num
-    have z₂ : |(z2 : ℝ)| ≤ 0.0362 * 2 ^ T := by
-      calc |(z2 : ℝ)| = |(z2 - y ^ 2 * 2 ^ T) + y ^ 2 * 2 ^ T| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ 2 + 0.0361 * 2 ^ T := by rw [abs_of_nonneg (by positivity : 0 ≤ y ^ 2 * 2 ^ T)]; gcongr
-        _ ≤ _ := by linarith
-    have m : |p * z2 / 2 ^ T - y ^ (2 * (k + 1) + 1) * 2 ^ T| ≤ 0.5 := by
-      have e : p * z2 / 2 ^ T - y ^ (2 * (k + 1) + 1) * 2 ^ T
-          = ((p - Y * 2 ^ T) * z2 + Y * 2 ^ T * (z2 - y ^ 2 * 2 ^ T)) / 2 ^ T := by rw [hY]; field_simp; ring
-      rw [e, abs_div, abs_of_pos s₀, div_le_iff₀ s₀]
-      calc _ ≤ |(p - Y * 2 ^ T) * z2| + |Y * 2 ^ T * (z2 - y ^ 2 * 2 ^ T)| := abs_add_le _ _
-        _ ≤ 1.6 * (0.0362 * 2 ^ T) + 0.19 * 2 ^ T * 2 := by
-          rw [abs_mul, abs_mul, abs_of_nonneg (by positivity : 0 ≤ Y * 2 ^ T)]; gcongr
-        _ ≤ _ := by linarith
-    calc _ = |(c - p * z2 / 2 ^ T) + (p * z2 / 2 ^ T - y ^ (2 * (k + 1) + 1) * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+/-- The steps from `a` to `b` add up to ln(b/a). -/
+theorem steps_err {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) (T : ℕ) :
+    |2 * ((∑ i ∈ Ico a b, atanhInv (2 * i + 1) T : ℤ) : ℝ) - log (b / a) * 2 ^ T| ≤ (b - a) * (T + 5) := by
+  have a₀ : (0 : ℝ) < a := by exact_mod_cast ha
+  induction b, hab using Nat.le_induction with
+  | base => simp [div_self a₀.ne']
+  | succ b hab ih =>
+    have b₀ : (0 : ℝ) < b := lt_of_lt_of_le a₀ (by exact_mod_cast hab)
+    have h := atanhInv_err (n := 2 * b + 1) (by omega) T
+    have e : ((1 : ℝ) + 1 / (2 * b + 1 : ℕ)) / (1 - 1 / (2 * b + 1 : ℕ)) = (b + 1) / b := by
+      push_cast
+      have : (1 : ℝ) - 1 / (2 * b + 1) = 2 * b / (2 * b + 1) := by field_simp; ring
+      rw [this]; field_simp; ring
+    have l : log (((b + 1 : ℕ) : ℝ) / a) = log (b / a) + log ((b + 1) / b) := by
+      rw [← log_mul (by positivity) (by positivity)]; congr 1; push_cast; field_simp
+    rw [e] at h
+    rw [sum_Ico_succ_top hab, l]
+    push_cast at ih h ⊢
+    rw [abs_le] at *
+    constructor <;> linarith [ih.1, ih.2, h.1, h.2]
 
 /-- The table's ln(j/32) is within a unit. -/
-theorem tableLog_err {S j : ℕ} (hS : 8 ≤ S) (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : j ≤ 46) :
+theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : j ≤ 46) :
     |(tableLog S j : ℝ) - log (j / 32) * 2 ^ S| ≤ 1 := by
+  have j₀ : (0 : ℝ) < j := by exact_mod_cast (by omega : 0 < j)
   have j₁ : (22 : ℝ) ≤ j := by exact_mod_cast h₁
   have j₂ : (j : ℝ) ≤ 46 := by exact_mod_cast h₂
-  unfold tableLog
-  dsimp only
-  set T := S + 16 with hT
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ T := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
-  have s₀ : (0 : ℝ) < 2 ^ T := by linarith
-  set w : ℝ := ((j : ℝ) - 32) / (j + 32) with hw
-  have wj : w * (j + 32) = j - 32 := by rw [hw]; field_simp
-  have w₁ : |w| ≤ 0.186 := by rw [abs_le]; constructor <;> nlinarith
-  have lj : log ((1 + w) / (1 - w)) = log (j / 32) := by
-    congr 1
-    have : 1 - w ≠ 0 := by have := (abs_le.1 w₁).2; linarith
-    rw [div_eq_div_iff this (by norm_num)]; linarith
-  have zt : ∀ n : ℤ, n = ((j : ℤ) - 32) * 2 ^ T → (n : ℝ) / ((j + 32 : ℕ) : ℝ) = w * 2 ^ T := fun n hn => by
-    rw [hn, hw]; push_cast; ring
-  have z₁ := truncDiv_err (((j : ℤ) - 32) * 2 ^ T) (d := j + 32) (by omega)
-  rw [zt _ rfl] at z₁
-  -- the truncation keeps the sign
-  have sign : |((|truncDiv (((j : ℤ) - 32) * 2 ^ T) (j + 32)| : ℤ) : ℝ) - |w| * 2 ^ T| ≤ 1 := by
-    have : |w| * 2 ^ T = |w * 2 ^ T| := by rw [abs_mul, abs_of_pos s₀]
-    rw [Int.cast_abs, this]
-    exact (abs_abs_sub_abs_le_abs_sub _ _).trans z₁
-  have neg : truncDiv (((j : ℤ) - 32) * 2 ^ T) (j + 32) < 0 ↔ w < 0 := by
-    constructor <;> intro h
-    · by_contra hc
-      push Not at hc
-      have : (0 : ℝ) ≤ j - 32 := by rw [← wj]; positivity
-      have : (32 : ℤ) ≤ j := by exact_mod_cast (by linarith : (32 : ℝ) ≤ j)
-      have : (0 : ℤ) ≤ ((j : ℤ) - 32) * 2 ^ T := mul_nonneg (by omega) (by positivity)
-      exact absurd h (not_lt.2 (truncDiv_nonneg this (d := j + 32) (by omega)).1)
-    · have : (j : ℝ) < 32 := by nlinarith
-      have : j < 32 := by exact_mod_cast this
-      have : (j : ℝ) ≤ 31 := by exact_mod_cast (by omega : j ≤ 31)
-      have : w ≤ -0.015 := by nlinarith
-      have : (truncDiv (((j : ℤ) - 32) * 2 ^ T) (j + 32) : ℝ) < 0 := by
-        have := (abs_le.1 z₁).2
-        nlinarith
-      exact_mod_cast this
-  set z := truncDiv (((j : ℤ) - 32) * 2 ^ T) (j + 32)
-  have z₂ : |(truncDiv (z * z) (2 ^ T) : ℝ) - |w| ^ 2 * 2 ^ T| ≤ 2 := by
-    have h := truncDiv_err (z * z) (d := 2 ^ T) (by positivity)
-    push_cast at h
-    have e : (z : ℝ) * z / 2 ^ T - |w| ^ 2 * 2 ^ T = (z - w * 2 ^ T) * (z + w * 2 ^ T) / 2 ^ T := by rw [sq_abs]; field_simp; ring
-    have : |(z : ℝ) * z / 2 ^ T - |w| ^ 2 * 2 ^ T| ≤ 0.5 := by
-      rw [e, abs_div, abs_of_pos s₀, div_le_iff₀ s₀, abs_mul]
-      have : |(z : ℝ) + w * 2 ^ T| ≤ 1 + 2 * (0.186 * 2 ^ T) := by
-        calc _ = |(z - w * 2 ^ T) + 2 * (w * 2 ^ T)| := by congr 1; ring
-          _ ≤ |(z : ℝ) - w * 2 ^ T| + |2 * (w * 2 ^ T)| := abs_add_le _ _
-          _ ≤ _ := by rw [abs_mul, abs_mul, abs_two, abs_of_pos s₀]; gcongr
-      exact (mul_le_mul z₁ this (abs_nonneg _) (by norm_num)).trans (by linarith)
-    calc _ = |((truncDiv (z * z) (2 ^ T) : ℝ) - z * z / 2 ^ T) + (z * z / 2 ^ T - |w| ^ 2 * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
-  set z2 := truncDiv (z * z) (2 ^ T)
-  -- the sum: each power within 1.6, each division within 1
-  set N := T / 4 + 1 with hN
-  set s := ∑ k ∈ range N, truncDiv (oddPower z z2 T k) (2 * k + 1) with hs
-  have terms : |(s : ℝ) - atanhSum N |w| * 2 ^ T| ≤ N * 2.6 := by
-    rw [hs, atanhSum, sum_mul, Int.cast_sum, ← sum_sub_distrib]
-    refine (abs_sum_le_sum_abs _ _).trans ?_
-    calc _ ≤ ∑ _k ∈ range N, (2.6 : ℝ) := sum_le_sum fun k _ => ?_
-      _ = _ := by simp
-    have a := oddPower_err (abs_nonneg w) (by linarith) sign z₂ (by omega) k
-    have t := truncDiv_err (oddPower z z2 T k) (d := 2 * k + 1) (by omega)
-    have d₁ : (1 : ℝ) ≤ ((2 * k + 1 : ℕ) : ℝ) := by exact_mod_cast (by omega : 1 ≤ 2 * k + 1)
-    generalize ((2 * k + 1 : ℕ) : ℝ) = d at *
-    set c := truncDiv (oddPower z z2 T k) (2 * k + 1)
-    generalize (oddPower z z2 T k : ℝ) = p at *
-    have b : |p / d - |w| ^ (2 * k + 1) / d * 2 ^ T| ≤ 1.6 := by
-      rw [show p / d - |w| ^ (2 * k + 1) / d * 2 ^ T = (p - |w| ^ (2 * k + 1) * 2 ^ T) / d by field_simp, abs_div,
-        abs_of_pos (by linarith : 0 < d), div_le_iff₀ (by linarith)]
-      linarith
-    calc _ = |(c - p / d) + (p / d - |w| ^ (2 * k + 1) / d * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
-  have rest := log_sub_atanhSum N (x := |w|) (by rw [abs_abs]; linarith)
-  rw [abs_abs] at rest
-  have cut : 2 * |w| ^ (2 * N + 1) / (1 - |w|) * 2 ^ T ≤ 1 := by
-    have p : |w| ^ (2 * N + 1) * 2 ^ T ≤ 0.186 := by
-      have q : |w| ^ (2 * N) ≤ (1 / 4 : ℝ) ^ (2 * N) := by gcongr; linarith
-      have r : (1 / 4 : ℝ) ^ (2 * N) * 2 ^ T ≤ 1 := by
-        rw [pow_mul, one_div, inv_pow, inv_pow, inv_mul_le_iff₀ (by positivity), mul_one]
-        calc (2 : ℝ) ^ T ≤ 2 ^ (4 * N) := pow_le_pow_right₀ (by norm_num) (by omega)
-          _ = _ := by rw [pow_mul]; norm_num
-      calc _ = |w| * (|w| ^ (2 * N) * 2 ^ T) := by rw [pow_succ]; ring
-        _ ≤ 0.186 * ((1 / 4 : ℝ) ^ (2 * N) * 2 ^ T) := by gcongr
-        _ ≤ 0.186 * 1 := by gcongr
-        _ = _ := by norm_num
-    rw [div_mul_eq_mul_div, div_le_one (by linarith)]; linarith
-  have all : |2 * (s : ℝ) - log ((1 + |w|) / (1 - |w|)) * 2 ^ T| ≤ 2 * (N * 2.6) + 1 := by
-    calc _ = |2 * ((s : ℝ) - atanhSum N |w| * 2 ^ T) - (log ((1 + |w|) / (1 - |w|)) - 2 * atanhSum N |w|) * 2 ^ T| := by
-          congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by
-        rw [abs_mul, abs_mul _ ((2 : ℝ) ^ T), abs_two, abs_of_pos s₀]
-        exact add_le_add (by linarith) ((mul_le_mul_of_nonneg_right rest s₀.le).trans cut)
-  have flip : log ((1 + |w|) / (1 - |w|)) = if w < 0 then -log (j / 32) else log (j / 32) := by
-    have b := abs_le.1 w₁
+  have S₁ : (S : ℝ) ≤ 16384 := by exact_mod_cast (by omega : S ≤ 16384)
+  have S₀ : (0 : ℝ) ≤ S := by positivity
+  have sum : |2 * (halfLog (S + 24) j : ℝ) - log (j / 32) * 2 ^ (S + 24)| ≤ 229800 := by
+    unfold halfLog
     split_ifs with h
-    · rw [abs_of_neg h, ← lj, ← log_inv]; congr 1; rw [inv_div]; ring
-    · rw [abs_of_nonneg (not_lt.1 h), lj]
-  -- with its sign, and rounded from 16 guard bits
-  have signed : |2 * ((if z < 0 then -s else s : ℤ) : ℝ) - log (j / 32) * 2 ^ T| ≤ 2 * (N * 2.6) + 1 := by
-    rw [flip] at all
-    by_cases h : w < 0
-    · rw [ite_eq_left (neg.2 h)]
-      rw [ite_eq_left h] at all
-      rw [← abs_neg]; convert all using 2; push_cast; ring
-    · rw [ite_eq_right (fun h' => h (neg.1 h'))]
-      rwa [ite_eq_right h] at all
-  have near := nearDiv_err (2 * (if z < 0 then -s else s)) (d := 2 ^ 16) (by norm_num)
-  unfold oddSeries
-  dsimp only
-  rw [← hs]
-  set r := nearDiv (2 * (if z < 0 then -s else s)) (2 ^ 16)
-  have N₁ : (N : ℝ) ≤ 4101 := by exact_mod_cast (by omega : N ≤ 4101)
-  rw [Int.cast_mul] at near
-  generalize ((if z < 0 then -s else s : ℤ) : ℝ) = o at *
+    · have e := steps_err (a := 32) (by norm_num) h (S + 24)
+      have : (32 : ℝ) ≤ j := by exact_mod_cast h
+      refine e.trans ?_
+      push_cast
+      calc ((j : ℝ) - 32) * (S + 24 + 5) ≤ 14 * (16384 + 24 + 5) := by gcongr; linarith
+        _ ≤ _ := by norm_num
+    · have e := steps_err (a := j) (by omega) (by omega : j ≤ 32) (S + 24)
+      have l : log (((32 : ℕ) : ℝ) / j) = -log (j / 32) := by rw [← log_inv, inv_div]; norm_num
+      rw [l] at e
+      have : |2 * ((-∑ i ∈ Ico j 32, atanhInv (2 * i + 1) (S + 24) : ℤ) : ℝ) - log (j / 32) * 2 ^ (S + 24)|
+          = |2 * ((∑ i ∈ Ico j 32, atanhInv (2 * i + 1) (S + 24) : ℤ) : ℝ) - -log (j / 32) * 2 ^ (S + 24)| := by
+        rw [← abs_neg]; congr 1; push_cast; ring
+      rw [this]
+      refine e.trans ?_
+      push_cast
+      calc ((32 : ℝ) - j) * (S + 24 + 5) ≤ 10 * (16384 + 24 + 5) := by gcongr; linarith
+        _ ≤ _ := by norm_num
+  have near := nearDiv_err (2 * halfLog (S + 24) j) (d := 2 ^ 24) (by norm_num)
+  unfold tableLog
+  set r := nearDiv (2 * halfLog (S + 24) j) (2 ^ 24)
+  rw [pow_add] at sum
   push_cast at near
-  have split : (2 : ℝ) ^ T = 2 ^ S * 65536 := by rw [hT, pow_add]; norm_num
-  rw [split] at signed
-  have c : |2 * o / 65536 - log (j / 32) * 2 ^ S| ≤ 0.33 := by
-    rw [show 2 * o / 65536 - log (j / 32) * 2 ^ S = (2 * o - log (j / 32) * (2 ^ S * 65536)) / 65536 by field_simp,
-      abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 65536), div_le_iff₀ (by norm_num)]
-    linarith
-  norm_num at near
-  calc _ = |((r : ℝ) - 2 * o / 65536) + (2 * o / 65536 - log (j / 32) * 2 ^ S)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  norm_num at near sum
+  rw [abs_le] at *
+  constructor <;> linarith [near.1, near.2, sum.1, sum.2]
 
 theorem tableInv_err {S j : ℕ} (h₁ : 22 ≤ j) : |(tableInv S j : ℝ) - 32 / j * 2 ^ S| ≤ 0.51 := by
   have j₁ : (22 : ℝ) ≤ j := by exact_mod_cast h₁
-  have a := truncDiv_err (32 * 2 ^ (S + 16)) (d := j) (by omega)
-  have b := nearDiv_err (truncDiv (32 * 2 ^ (S + 16)) j) (d := 2 ^ 16) (by norm_num)
+  have a := truncDiv_err (32 * 2 ^ (S + 24)) (d := j) (by omega)
+  have b := nearDiv_err (truncDiv (32 * 2 ^ (S + 24)) j) (d := 2 ^ 24) (by norm_num)
   unfold tableInv
-  set r := nearDiv (truncDiv (32 * 2 ^ (S + 16)) j) (2 ^ 16)
-  set t := truncDiv (32 * 2 ^ (S + 16)) j
+  set r := nearDiv (truncDiv (32 * 2 ^ (S + 24)) j) (2 ^ 24)
+  set t := truncDiv (32 * 2 ^ (S + 24)) j
   push_cast at a b
-  have e : (32 : ℝ) * 2 ^ (S + 16) / j = 32 / j * 2 ^ S * 65536 := by rw [pow_add]; norm_num; ring
+  have e : (32 : ℝ) * 2 ^ (S + 24) / j = 32 / j * 2 ^ S * 16777216 := by rw [pow_add]; norm_num; ring
   rw [e] at a
   generalize (32 : ℝ) / j * 2 ^ S = X at *
   norm_num at b
@@ -391,7 +264,7 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
   have j₁ : 22 ≤ j := by exact_mod_cast b₁
   have j₂ : j ≤ 46 := by exact_mod_cast b₂
   have j₁' : (22 : ℝ) ≤ j := by exact_mod_cast j₁
-  have tl := tableLog_err (S := S) (by omega) hS' j₁ j₂
+  have tl := tableLog_err (S := S) hS' j₁ j₂
   have ti := tableInv_err (S := S) j₁
   have td := truncDiv_err (m * tableInv S j) (d := 2 ^ S) (by positivity)
   rw [Int.cast_mul, Nat.cast_pow, Nat.cast_ofNat] at td

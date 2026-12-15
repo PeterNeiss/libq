@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- The logarithms' tables build about four times faster at compile time, and ten times
+  for outputs or inputs of several hundred bits. Same results.
+
 ### Fixed
 
 - Math results next to a rational value are rounded the right way however near they are.
