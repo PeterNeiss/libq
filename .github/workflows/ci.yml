@@ -13,9 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests and pushes to main: the four main configurations, each in three parts built in parallel
+  # (LIBQ_PART), the release ones at -O2. The weekly run (and workflow_dispatch) builds each configuration whole, at
+  # Release's own -O3, and adds what is too slow for every change: the full math sweeps and find_grids
+  # (LIBQ_SLOW_TESTS), the certify test over every certified pair, TSan, the property fuzzer, the developer tools, and
+  # the compile-fail tests in every configuration (pull requests run them in debug-werror).
   test:
-    name: ${{ matrix.config }}
+    name: ${{ matrix.part == 'all' && matrix.config || format('{0} / {1}', matrix.config, matrix.part) }}
     runs-on: ubuntu-latest
+    env:
+      WEEKLY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     # The library needs GCC 16 (C++26 static reflection).
     container:
       image: gcc:16
@@ -25,12 +32,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests and pushes run the four main configurations; the weekly run
-        # (and workflow_dispatch) adds the slow tests, the certify test over
-        # every certified pair, TSan and the property fuzzer.
         config: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
           && '["debug-maxsan", "release", "release-nofp", "debug-werror", "debug-slow", "release-certify-full", "release-tsan", "release-fuzz"]'
           || '["debug-maxsan", "release", "release-nofp", "debug-werror"]') }}
+        part: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && '["all"]' || '["math", "tests", "programs"]') }}
     steps:
       - uses: actions/checkout@v5
       - name: Install CMake, Ninja, Python
@@ -44,19 +50,40 @@ jobs:
           san="-fsanitize=address,leak,pointer-compare,pointer-subtract,undefined -fsanitize-undefined-trap-on-error"
           case "${{ matrix.config }}" in
             debug-maxsan)         args=(-DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_FLAGS=$san") ;;
-            release)              args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_BUILD_TOOLS=ON) ;;
-            release-nofp)         args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_MATH_NO_FP=ON) ;;
+            release)              args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_WARNINGS_AS_ERRORS=ON) ;;
+            release-nofp)         args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_WARNINGS_AS_ERRORS=ON -DLIBQ_MATH_NO_FP=ON) ;;
             debug-werror)         args=(-DCMAKE_BUILD_TYPE=Debug -DLIBQ_WARNINGS_AS_ERRORS=ON) ;;
             debug-slow)           args=(-DCMAKE_BUILD_TYPE=Debug -DLIBQ_SLOW_TESTS=ON) ;;
             release-certify-full) args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_CERTIFY_FULL=ON) ;;
             release-tsan)         args=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-fsanitize=thread) ;;
             release-fuzz)         args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_FUZZ=ON) ;;
           esac
-          cmake -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=26 "${args[@]}"
+          if [ "$WEEKLY" = true ]; then
+            case "${{ matrix.config }}" in
+              release)      args+=(-DLIBQ_SLOW_TESTS=ON -DLIBQ_BUILD_TOOLS=ON) ;;
+              release-nofp) args+=(-DLIBQ_SLOW_TESTS=ON) ;;
+            esac
+          else
+            args+=("-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG")
+          fi
+          cmake -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=26 \
+            -DLIBQ_PART=${{ matrix.part }} "${args[@]}"
       - name: Build
-        run: cmake --build build --target all all_verify_interface_header_sets
+        shell: bash
+        run: |
+          targets=(all)
+          case "${{ matrix.part }}" in
+            all | programs) targets+=(all_verify_interface_header_sets) ;;
+          esac
+          cmake --build build --target "${targets[@]}"
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+        shell: bash
+        run: |
+          args=()
+          if [ "$WEEKLY" != true ] && [ "${{ matrix.config }}" != debug-werror ]; then
+            args+=(-LE compile-fail)
+          fi
+          ctest --test-dir build --output-on-failure -j "$(nproc)" "${args[@]}"
 
   # The weekly regression gate: compile time and the perf workload's Ir against the committed baseline
   # (tools/perf_gate/baseline, a commit), both built here with the same compiler.

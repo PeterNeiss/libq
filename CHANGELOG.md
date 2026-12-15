@@ -179,8 +179,9 @@ github.com/PeterNeiss/libq.
   `tools/perf_gate/insdiff.py` is `instrdiff.py`.
 - The developer tools work against the headers again (perfmap, its inventory
   and twins, `matrix.sh`, `irgate.sh` with all 14 workload keys,
-  `symbol_lengths.sh`), and CI keeps them so: its release configuration builds
-  with `LIBQ_BUILD_TOOLS=ON` and runs the new `tools_check` test.
+  `symbol_lengths.sh`), and the weekly CI run keeps them so: its release
+  configuration builds with `LIBQ_BUILD_TOOLS=ON` and runs the new
+  `tools_check` test.
   `tools/convert_ids.py` and `convert_ids_symbols.cpp` are gone: they rewrote
   0.11 spellings, and the v0.12.0 tag keeps them.
 - The weekly CI run gates performance against a committed baseline
@@ -192,6 +193,14 @@ github.com/PeterNeiss/libq.
 - The property fuzzer is built only with the new option `LIBQ_FUZZ` (a minute
   to compile in each configuration): the weekly CI run builds and runs it
   (`release-fuzz`), pull requests no longer do.
+- Pull requests are checked in three parallel parts per configuration, chosen
+  with the new option `LIBQ_PART` (`math`, `tests`, `programs`; `all` is the
+  default), the release ones at `-O2`. The weekly CI run builds everything whole
+  and at `-O3`. The tests compile faster too: those of text past 64 bits hide
+  their literals from GCC, which folded the whole wide parse (84 → 14 s); the
+  sweeps over every math function on every fine grid family run under
+  `LIBQ_SLOW_TESTS`, which the weekly run turns on in its release builds; and
+  seven determinism pins that `docs/certified.md` holds as hashes are gone.
 - The programs of *int considered harmful* use today's API and run as tests
   (`ctest -L paper`); the paper quotes their current output, today's
   benchmark figures and the current paths.
@@ -226,6 +235,13 @@ github.com/PeterNeiss/libq.
   string id (0.12.0) a demangled type spells its key text as a char array,
   which the script did not read, so it found no pair; it now reads that text
   and writes `id<"…">` types (it wrote `num<…>`, which no longer exist).
+- `q::sum` over continuous elements with too large a denominator bound is
+  rejected at once (4.9 s → 0.6 s of compile time), with its own message alone:
+  the least common multiple that the check rules out was still computed, until
+  GCC gave up with a second error.
+- `to_string` of a quantity with a decimal notch no longer draws two false
+  `-Wstringop-overflow` warnings from GCC at `-O2`. CI's release builds treat
+  warnings as errors now, as the debug build does.
 - `tools/perf_gate/perfmap.py` parses again (three rows held unescaped
   quotes since the `_q` literal).
 - Wrong results on a grid that does not pass through 0 (`[0.5..3.5] 1`: its
@@ -235,13 +251,6 @@ github.com/PeterNeiss/libq.
   and `value_cast` of an angle in degrees, the arcs into degrees, `log` and
   `sqrt` of a multivector and `power_sum` rounded onto such an output as if it
   passed through 0, so they could miss the nearest point. Radian functions
-- `q::sum` over continuous elements with too large a denominator bound is
-  rejected at once (4.9 s → 0.6 s of compile time), with its own message alone:
-  the least common multiple that the check rules out was still computed, until
-  GCC gave up with a second error.
-- `to_string` of a quantity with a decimal notch no longer draws two false
-  `-Wstringop-overflow` warnings from GCC at `-O2`. CI's release builds treat
-  warnings as errors now, as the debug build does.
   were right.
 - `math::log` and `math::sqrt` of a multivector compile for parts past about
   ±709: they computed the bounds of `exp`'s result, which overflow there.

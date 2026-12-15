@@ -49,15 +49,33 @@ option(
     OFF
 )
 
-# Tests too slow for every run, and unable to run in an optimized build:
-# find_grids reads the math instantiations of the unoptimized examples. The
-# weekly CI run turns them on. (The exhaustive sweeps that can run optimized
-# do so in every release build instead, see tests/support.hpp.)
+# Tests too slow for every run, which the weekly CI run turns on: the math
+# sweeps over every pair of a function and a grid family (math_instrument,
+# geoalg_wide: two minutes to compile), and find_grids, which needs an
+# unoptimized build (it reads the examples' math instantiations). (The
+# exhaustive sweeps that are slow only unoptimized run in every release build
+# instead, see tests/support.hpp.)
 option(
     LIBQ_SLOW_TESTS
-    "Run the slow debug-only tests (find_grids). Default: OFF. Values: { ON, OFF }."
+    "Run the slow tests (the full math sweeps; find_grids in a debug build). Default: OFF. Values: { ON, OFF }."
     OFF
 )
+
+# One third of the tests and examples, about equal in compile time, so that CI
+# builds them in parallel jobs:
+#   math      the math and geometric-algebra tests, accuracy and certify
+#   tests     every other test in tests/
+#   programs  the examples and the programs of the papers (and, as its own
+#             target, all_verify_interface_header_sets)
+set(LIBQ_PART
+    all
+    CACHE STRING
+    "The part of the tests and examples to build. Default: all. Values: { all, math, tests, programs }."
+)
+set_property(CACHE LIBQ_PART PROPERTY STRINGS all math tests programs)
+if(NOT LIBQ_PART MATCHES "^(all|math|tests|programs)$")
+    message(FATAL_ERROR "LIBQ_PART is all, math, tests or programs, not '${LIBQ_PART}'")
+endif()
 
 # The property fuzzer (tests/fuzz.test.cpp): a minute to compile in each
 # build, so the weekly CI run builds it (and runs it, in an optimized build,
@@ -203,12 +221,16 @@ endif()
 
 if(LIBQ_BUILD_TESTS)
     enable_testing()
-    add_subdirectory(tests)
-    add_subdirectory(docs/proposal)
-    add_subdirectory(docs/int-considered-harmful)
+    if(NOT LIBQ_PART STREQUAL "programs")
+        add_subdirectory(tests)
+    endif()
+    if(LIBQ_PART MATCHES "^(all|programs)$")
+        add_subdirectory(docs/proposal)
+        add_subdirectory(docs/int-considered-harmful)
+    endif()
 endif()
 
-if(LIBQ_BUILD_EXAMPLES)
+if(LIBQ_BUILD_EXAMPLES AND LIBQ_PART MATCHES "^(all|programs)$")
     if(NOT LIBQ_BUILD_TESTS)
         enable_testing()
     endif()

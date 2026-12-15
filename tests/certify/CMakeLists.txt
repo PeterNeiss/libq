@@ -24,6 +24,7 @@ string(TOUPPER "${CMAKE_BUILD_TYPE}" build_type)
 if(
     LIBQ_SLOW_TESTS
     AND LIBQ_BUILD_EXAMPLES
+    AND LIBQ_PART STREQUAL "all"
     AND CMAKE_NM
     AND (build_type STREQUAL "" OR build_type STREQUAL "DEBUG")
 )
