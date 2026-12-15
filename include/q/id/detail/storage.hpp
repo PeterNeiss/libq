@@ -542,7 +542,8 @@ namespace q::detail
       std::int64_t   t;
       return max_index_of<B> < (std::uint64_t{1} << 62)
           && !mul_overflow(static_cast<std::int64_t>(max_index_of<B>), c.S, &t)
-          && t + (c.M < 0 ? -c.M : c.M) < (std::int64_t{1} << 53);
+          && t < (std::int64_t{1} << 53)
+          && (c.M < 0 ? -c.M : c.M) < (std::int64_t{1} << 53) - t; // (M alone may be near 2^63)
     }
   }();
 

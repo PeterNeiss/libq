@@ -229,6 +229,14 @@ TEST(NumToTest, as_t_is_a_non_expected_shortcut_for_to_t_value) {
 template <typename B, typename T>
 concept has_member_to = requires(B b) { b.template to<T>(); };
 
+// Whether the grid's values are doubles was decided in 64 bits that Lower plus the range could pass: not a constant
+// expression, so to<double>() did not compile.
+TEST(NumToTest, a_grid_to_the_ends_of_64_bits) {
+    using T = id<key{grid{{-4000000000000000000, 4000000000000000000}, 100000000000000}, round_half_away}>;
+    static_assert(to<double>(T{-4000000000000000000}) == -4e18);
+    EXPECT_EQ(to<double>(test::at_run_time(T{1392400000000000000})), 1.3924e18);
+}
+
 // A double is read from every num, rounded once, by to<double>() (the only spelling: no operator double).
 TEST(NumToTest, double_is_read_from_every_num) {
     using strict_b  = id<"[0..100]">; // no rounding flag

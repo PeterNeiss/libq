@@ -919,6 +919,21 @@ TEST(BigGridTest, wide_store_from_an_offset_lattice) {
     EXPECT_EQ(*trunc_t::try_make(neg{rational{-5, 2}}), -2_q);
 }
 
+// A grid of small values alone: the exact paths took its (negative) magnitude off the bits of its denominator,
+// so the value did not fit them. A constant in range was refused, and a store or a product came out wrong.
+TEST(BigGridTest, a_grid_of_small_values_alone) {
+    using tiny   = id<key{grid{{1e-200_g, 1e-195_g}, 1e-200_g}}>;
+    using coarse = id<key{grid{{1e-199_g, 1e-190_g}, 1e-199_g}, round_half_away | clamp}>;
+    using square = id<key{grid{{1e-400_g, 1e-390_g}, 1e-400_g}}>;
+    constexpr tiny x{1234e-200_g};
+    static_assert(coarse{x} == coarse{123e-199_g});
+    const tiny y{test::at_run_time(x)};
+    EXPECT_EQ(coarse{y}, coarse{123e-199_g});
+    EXPECT_EQ(y * y, square{1522756e-400_g});
+    EXPECT_EQ(y + y, tiny{2468e-200_g});
+    EXPECT_TRUE(y < coarse{124e-199_g} && coarse{123e-199_g} < y);
+}
+
 // numeric_limits built min/max/lowest/epsilon from the 64-bit rational: on
 // a grid past 64 bits they did not compile.
 TEST(BigGridTest, numeric_limits_of_a_big_grid) {
