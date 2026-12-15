@@ -846,8 +846,12 @@ namespace q
                       "4096 bits) - store them onto a notched grid first");
         constexpr int bits{detail::continuous_sum_bits<B>};
         using N = detail::wide_uint<detail::limbs_for_bits(bits)>;
-        constexpr N L{static_cast<N>(
-          detail::lcm_up_to(static_cast<std::uint64_t>(detail::grid_numerator(grid_of<B>.MaxDenominator))))};
+        // (A rejected bound forms no lcm: that takes the compiler seconds, to fail a second time.)
+        constexpr std::uint64_t D{
+          bits > detail::max_continuous_sum_bits
+            ? std::uint64_t{1}
+            : static_cast<std::uint64_t>(detail::grid_numerator(grid_of<B>.MaxDenominator))};
+        constexpr N L{static_cast<N>(detail::lcm_up_to(D))};
         constexpr std::size_t K{detail::limbs_for_bits(bits + detail::exact_value_bits<B> + 66)};
         using I = detail::wide_sint<K>;
         I total{0};

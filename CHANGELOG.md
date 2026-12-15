@@ -235,6 +235,13 @@ github.com/PeterNeiss/libq.
   and `value_cast` of an angle in degrees, the arcs into degrees, `log` and
   `sqrt` of a multivector and `power_sum` rounded onto such an output as if it
   passed through 0, so they could miss the nearest point. Radian functions
+- `q::sum` over continuous elements with too large a denominator bound is
+  rejected at once (4.9 s → 0.6 s of compile time), with its own message alone:
+  the least common multiple that the check rules out was still computed, until
+  GCC gave up with a second error.
+- `to_string` of a quantity with a decimal notch no longer draws two false
+  `-Wstringop-overflow` warnings from GCC at `-O2`. CI's release builds treat
+  warnings as errors now, as the debug build does.
   were right.
 - `math::log` and `math::sqrt` of a multivector compile for parts past about
   ±709: they computed the bounds of `exp`'s result, which overflow there.
