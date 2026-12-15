@@ -633,7 +633,7 @@ namespace q::detail
     {
       const auto j{exact_index<L, rounding_for<L, P>>(exact_of(v)).Index}; // L's slot offset
       using I = std::remove_cvref_t<decltype(j)>;
-      if (j.negative() || static_cast<I>(grid_of<L>.step_count()) < j) // (max_index_of is 0 past 64 bits)
+      if (j.negative() || static_cast<I>(steps_of<L>()) < j) // (max_index_of is 0 past 64 bits)
         return {raw_t<L>{}, false};
       return {raw_of_slot<L>(j), true};
     }

@@ -1212,6 +1212,16 @@ namespace q
     }
     return d.intern();
   }
+  // The same of a constant unit, computed once for each unit: GCC keeps the result of a consteval call, but not of one
+  // that interns or reflects, which runs again at every use. A static constexpr variable keeps it.
+  // (Only for a result that depends on the template arguments alone: what units are visible depends on where the
+  // call is, see readable_units.)
+  template <unit_value U>
+  consteval dimension dimension_of()
+  {
+    static constexpr dimension d = dimension_of(U);
+    return d;
+  }
   namespace detail
   {
     // The sign of the product of u's blade atoms in stored order against the canonical blade of their product:
@@ -1241,6 +1251,12 @@ namespace q
       m = m * (u.Atoms[i].U->Mag * detail::ten_pow(u.Atoms[i].Prefix)).pow(u.Atoms[i].Exp);
     if (detail::has_blade_atoms(u))
       m = m * magnitude{grid_number{detail::atoms_blade_sign(u)}};
+    return m;
+  }
+  template <unit_value U>
+  consteval magnitude magnitude_of() // (once for each unit, as dimension_of<U>)
+  {
+    static constexpr magnitude m = magnitude_of(U);
     return m;
   }
 
@@ -1745,7 +1761,7 @@ namespace q
     }
 
     template <unit_value From, unit_value To>
-    inline constexpr magnitude conversion_factor = magnitude_of(From) / magnitude_of(To);
+    inline constexpr magnitude conversion_factor = magnitude_of<From>() / magnitude_of<To>();
 
     // A fixed order of units: fewer atoms first, then by symbol and exponent.
     consteval bool unit_before(const unit_value& a, const unit_value& b)
@@ -1812,11 +1828,15 @@ namespace q
     template <unit_value From, unit_value To>
     consteval in_error in_error_of()
     {
-      if (dimension_of(From) != dimension_of(To))
-        return in_error::dimension;
-      if (magnitude_of(From).Pi != magnitude_of(To).Pi)
-        return in_error::pi;
-      return in_error::none;
+      static constexpr in_error why = [] // (once for each pair, as dimension_of<U>: every overload's constraint asks)
+      {
+        if (dimension_of<From>() != dimension_of<To>())
+          return in_error::dimension;
+        if (magnitude_of<From>().Pi != magnitude_of<To>().Pi)
+          return in_error::pi;
+        return in_error::none;
+      }();
+      return why;
     }
   } // namespace detail
 } // namespace q

@@ -182,7 +182,8 @@ namespace q::detail
   template <num_like L, typename R, typename Q>
   constexpr auto make_wrap_carry(const Q& q)
   {
-    using C = q::id<q::key{wrap_carry_grid<L, R>()}>;
+    static constexpr key carry_key{wrap_carry_grid<L, R>()}; // (once, not at every mention of C)
+    using C = q::id<carry_key>;
     if constexpr (std::integral<Q> && notched<C> && !wide_valued<C>)
     {
       C carry;
@@ -425,7 +426,7 @@ namespace q::detail
       constexpr std::size_t KK{sizeof(I) / sizeof(std::uint64_t)};
       const I               index{slot.Index};
       const bool            inexact{!slot.Exact && !uses_flag<L, P, snap> && policy.checks_rounding()};
-      constexpr I           count{static_cast<I>(grid_of<L>.step_count())};
+      constexpr I           count{static_cast<I>(steps_of<L>())};
       // Without a rounding flag the range test reads the value itself, before the notch, as the builtin stores do:
       // an off-notch value past a limit is out of range (it clamps, or reports overflow).
       bool low{index.negative()}, out{low || index > count};

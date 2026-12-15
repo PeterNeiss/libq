@@ -315,7 +315,8 @@ namespace q::detail
         return *(grid_of<L> / grid_of<R>);
     }();
 
-    using result = id<key{result_grid, result_flags<L, R>}>; // the operands' shared policy
+    static constexpr key result_key{result_grid, result_flags<L, R>}; // the operands' shared policy
+    using result = id<result_key>;
 
     // The exact quotient of two anchored integer raws as one 64-bit fraction:
     // |J_L|·p_L·q_R and |J_R|·p_R·q_L stay below 2^62 for every value.
@@ -568,7 +569,8 @@ namespace q::detail
         return grid{lo, hi};
     }();
 
-    using result = id<key{result_grid, result_flags<L, R>}>; // the operands' shared policy
+    static constexpr key result_key{result_grid, result_flags<L, R>}; // the operands' shared policy
+    using result = id<result_key>;
 
     // Modulo never overflows (the remainder fits result_grid):
     // the only failure is a zero divisor, and a grid that excludes it gives a plain result.
