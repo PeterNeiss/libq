@@ -128,6 +128,9 @@ add_subdirectory(fail)
 # The differential oracle against Python Fraction (differential/check.py).
 add_subdirectory(differential)
 
+# The gdb printers against to_string (gdb/check.py).
+add_subdirectory(gdb)
+
 # The property fuzzer, as a test with LIBQ_FUZZ: a fixed seed and few
 # iterations (a scheduled CI run takes a random seed and more, see
 # fuzz.test.cpp). It runs in an optimized build only: its exact oracles take
@@ -156,6 +159,15 @@ add_test(
         ${CMAKE_CURRENT_SOURCE_DIR}/no_compat_code.cmake
 )
 set_tests_properties(libq.tests.no_compat_code PROPERTIES LABELS "tooling")
+
+# Every header is installed (header_set.cmake).
+add_test(
+    NAME libq.tests.header_set
+    COMMAND
+        ${CMAKE_COMMAND} -D LIBQ_ROOT=${PROJECT_SOURCE_DIR} -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_set.cmake
+)
+set_tests_properties(libq.tests.header_set PROPERTIES LABELS "tooling")
 
 # Freestanding-leaning smoke: every public header but the text ones, with
 # exceptions off, installing an error handler of its own (set_error_handler) in place of the

@@ -231,3 +231,24 @@ static_assert(!can_add<decltype(1_q * si::metre), decltype(1_q * si::second)>);
 
 An impossible operator is a deleted overload whose message names the reason
 (`use of deleted function …: division: no result type - …`).
+
+## Values in gdb
+
+Without help gdb prints a num member by member: a raw step, and nothing that
+says 20 ℃. Load the library's printers in a session, or in `~/.gdbinit` for all
+of them (they need a gdb with Python; an installed library has the file in
+`share/libq/gdb/`):
+
+```text
+(gdb) source /path/to/libq/tools/gdb/libq_printers.py
+(gdb) info locals
+items = std::vector of length 2, capacity 2 = {19.99 USD, 4.50 USD}
+room = 20.0 deg_C @ice_point
+third = -2/3
+```
+
+A number has the digits `to_string` gives it, a unit the spelling of its type.
+The containers the standard library's printers show (a map, a tuple, a
+`unique_ptr`) hold them as usual, and a backtrace names a function's nums by
+their text, `work(q::id<"[0..100] 1/4">)`. A variable that is not initialized
+yet shows as `<no value of [0..100]: raw 65535>`; `print /r x` shows the members.
