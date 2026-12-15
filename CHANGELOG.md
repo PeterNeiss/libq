@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Math results next to a rational value are rounded the right way however near they are.
+  `atan` of 10⁻³⁰ under `round_ceil` gave 0, not one notch, and `log2(8 + 10⁻³⁰)` under
+  `round_floor` gave the notch below 3: past four times the output's bits the engine
+  stored its last approximation. `tan`, `atan`, `asin`, `acos`, `asinh`, `acosh`, `atanh`,
+  `atan2`, `log`, `log2`, `log10`, `sqrt`, `cbrt`, `hypot`, `pow` and `pow_base`, and the
+  functions of units across π, now run once more with the bits that the input's grid
+  calls for, as `sin`, `exp` and `tanh` did.
+- `tan` next to a pole gave 0 where the result lies past the output's range: it clamps or
+  reports now. And `tan` onto a notch finer than about 2⁻¹⁰⁰⁰ compiles.
+- A math function of an input grid with small values alone and a fine notch
+  (`[1e-25..1e-20]` by 1e-25) computed with a cut-off denominator at compile time and
+  under `LIBQ_MATH_NO_FP` (`sqrt` of 4·10⁻²² gave 5·10⁻⁸). So did the exact arithmetic of
+  nums from about 10⁻⁸⁰ down: a constant in range was refused.
+- `tan` and `atanh` next to a pole and `pow` with an exponent past 2⁴⁰, of an input that is
+  no exact double and onto a very coarse output, could differ between run time and a
+  constant expression (`pow` of 1 + 3.3·10⁻¹⁶ to 5.4·10¹⁶ onto a notch of 5·10⁷ gave 0 at
+  run time): the double tier's error bound held to the first order alone. It leaves those
+  calls to the other paths.
+- `to<double>()` of a grid that reaches near ±2⁶³ compiles.
+
 ## 0.13.0 — 2026-12-15
 
 The library is libq, the quantity library, named the way libm is the math

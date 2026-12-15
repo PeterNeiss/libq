@@ -316,8 +316,9 @@ def check (f : Array String) : Bool := Id.run do
     let bits := (z 7).toNat
     let x : ℚ := mkRat (z 8) (z 9).toNat
     let W := startBits o
-    let j := if x = 1 then some 0 else o.firstSlot (steps (logCore bits x) (noQuick o) (precisions W 0))
-    return z 10 = W ∧ z 11 = 0 ∧ precisions W 0 = [W, 2 * W, 4 * W]
+    let deep := W + min bits 2048
+    let j := if x = 1 then some 0 else o.firstSlot (steps (logCore bits x) (noQuick o) (precisions W bits))
+    return z 10 = W ∧ z 11 = deep ∧ precisions W bits = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
       ∧ 1 ≤ x * 2 ^ bits ∧ x ≤ 2 ^ bits ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p -- what log_determinism asks of bits and W
       ∧ j.map o.store = some (.slot (z 12))
   | _ => return false

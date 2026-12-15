@@ -398,7 +398,7 @@ namespace q::math::detail::entry
     template <num_like In>
     using cbrt = engine::cbrt_core<engine::input_limbs<In>, engine::input_bits<In>>;
     template <num_like In>
-    using atan = engine::atan_core<engine::input_limbs<In>>;
+    using atan = engine::atan_core<engine::input_limbs<In>, engine::input_bits<In>>;
     template <num_like In>
     using asin = engine::asin_core<engine::input_limbs<In>, engine::input_bits<In>>;
     template <num_like In>
@@ -609,8 +609,8 @@ namespace q::math::detail::entry
                       cores::acos<In>)
   LIBQ_ENGINE_UNARY(acosh, (lower_of<In0> >= 1), "input must be at least 1", engine::in_max<In> <= 0x1p500,
                       cores::ahyp<In, engine::ahyp::acosh>)
-  LIBQ_ENGINE_UNARY(atanh, (lower_of<In0> > -1 && upper_of<In0> < 1), "input must be in (-1, 1)", true,
-                      cores::ahyp<In, engine::ahyp::atanh>)
+  LIBQ_ENGINE_UNARY(atanh, (lower_of<In0> > -1 && upper_of<In0> < 1), "input must be in (-1, 1)",
+                      (engine::near_pole_ok<Out, In>), cores::ahyp<In, engine::ahyp::atanh>)
 #undef LIBQ_ENGINE_UNARY
 
   // sqrt of a non-negative input.
@@ -664,7 +664,8 @@ namespace q::math::detail::entry
       {
         using core = cores::tan<In, engine::out_kmax<Out>>;
         LIBQ_ENGINE_TIERS(Out,
-                            (engine::fp_tier<Out, engine::fp_tan, In> && engine::in_max<In> <= 0x1p20),
+                            (engine::fp_tier<Out, engine::fp_tan, In> && engine::in_max<In> <= 0x1p20
+                             && engine::near_pole_ok<Out, In>),
                             (engine::dd_tier<Out, In> && engine::in_max<In> <= 0x1p20),
                             (engine::fp_attempt_tan<Out>(x, r)),
                             (engine::dd_attempt_tan<Out>(x, r)),
@@ -687,6 +688,7 @@ namespace q::math::detail::entry
       else
       {
         constexpr std::size_t E{std::max(engine::input_limbs<InY>, engine::input_limbs<InX>)};
+        constexpr int         Near{engine::input_bits<InY> + engine::input_bits<InX>};
         using F = ::q::detail::wide_rational<E>;
         LIBQ_ENGINE_TIERS(Out,
                             (engine::fp_tier<Out, engine::fp_atan2, InY, InX> && engine::in_max<InY> <= 0x1p500
@@ -695,7 +697,7 @@ namespace q::math::detail::entry
                             (engine::fp_attempt_atan2<Out>(y, x, r)),
                             (engine::dd_attempt_atan2<Out>(y, x, r)),
                             engine::evaluate<Out, engine::start_bits<Out>>(
-                              engine::atan2_core<E>{F{engine::exact_input(y)}, F{engine::exact_input(x)}}))
+                              engine::atan2_core<E, Near>{F{engine::exact_input(y)}, F{engine::exact_input(x)}}))
       }
     }
   };
@@ -723,8 +725,9 @@ namespace q::math::detail::entry
                             (engine::fp_attempt_hypot<Out>(x, y, r)),
                             (engine::dd_attempt_hypot<Out>(x, y, r)),
                             engine::evaluate<Out, engine::start_bits<Out>>(
-                              engine::sqrt_core<E, Bits>{F{engine::exact_input(x)} * F{engine::exact_input(x)}
-                                                         + F{engine::exact_input(y)} * F{engine::exact_input(y)}}))
+                              engine::sqrt_core<E, Bits, engine::hypot_near<InX, InY>>{
+                                F{engine::exact_input(x)} * F{engine::exact_input(x)}
+                                + F{engine::exact_input(y)} * F{engine::exact_input(y)}}))
       }
     }
   };
@@ -782,8 +785,9 @@ namespace q::math::detail::entry
             return engine::evaluate<Out, engine::start_bits<Out>>(core{b, engine::exact_input(exp)});
         };
         LIBQ_ENGINE_TIERS(Out,
-                            (engine::fp_tier<Out, engine::fp_pow, InB, InE>),
-                            (engine::dd_tier<Out, InB, InE>),
+                            (engine::fp_tier<Out, engine::fp_pow, InB, InE>
+                             && (engine::fp_exact_input<InB> || engine::in_max<InE> <= 0x1p40)),
+                            (engine::dd_tier<Out, InB, InE> && engine::in_max<InE> <= 0x1p62),
                             (engine::fp_attempt_pow<Out>(base, exp, r)),
                             (engine::dd_attempt_pow<Out>(base, exp, r)),
                             integer())

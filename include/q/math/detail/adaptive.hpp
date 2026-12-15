@@ -323,7 +323,7 @@ namespace q::math::detail::engine
 
   // v at scale S within err units (a double of any size): past 2^Bits units v moves to a coarser scale until the
   // bound fits (halving a double is exact; the shift rounds within ½, so 2 more units).
-  template <int Bits = 62, std::size_t K>
+  template <int Bits, std::size_t K>
   constexpr approx<K> approx_within(const wide_sint<K>& v, int S, double err) noexcept
   {
     int sh{0};
@@ -696,7 +696,7 @@ namespace q::math::detail::engine
   // (taken as is). It starts at W0 and doubles W while the result is undecided, up to Cap.
 
   // The deep step: a function whose results come close to a grid point by an amount the input bounds
-  // (tanh x → 1 as 2e^−2x, sin x → x by x³/6, e^x → 0) declares deep_extra,
+  // (tanh x → 1 as 2e^−2x, sin x → x by x³/6, e^x → 0, atan x → 0 as x) declares deep_extra,
   // the bits past W0 that separate such a result from the point.
   // Still undecided at the cap, the driver runs once at W0 + deep_extra before it falls back to the nearest slot.
   inline constexpr int deep_limit = 2048; // past it a result stays the cap's guess

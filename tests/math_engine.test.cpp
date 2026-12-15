@@ -25,6 +25,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1901,6 +1902,138 @@ TEST(MathEngineTest, tan_near_its_pole_with_a_bound_past_64_bits) {
         const auto m = test::at_run_time(r.M);
         EXPECT_EQ(math::tan<O>(Lo::from_raw(j0 - m - p, unsafe)), r.Below) << r.M;
         EXPECT_EQ(math::tan<O>(Hi::from_raw(m, unsafe)), r.Above) << r.M;
+    }
+}
+
+// A result next to a rational value v = N/256 by an amount that only the input's grid bounds: the precision cap
+// stored v itself, under every mode. The deep step decides the side (Above: past v).
+template <policy_flag M> // (clamp: no range of the function to compute)
+using next_to = id<key{grid{{-8, 8}, per<256>}, M | clamp}>;
+
+constexpr int rounded_256ths(policy_flag m, int n, bool above) {
+    const bool up = m == round_ceil || (m == round_toward_zero && n < 0);
+    const bool down = m == round_floor || (m == round_toward_zero && n > 0);
+    return above && up ? n + 1 : !above && down ? n - 1 : n;
+}
+
+template <policy_flag... M, class F>
+void next_to_a_rational(const char* name, F f, int n, bool above) {
+    const auto check = [&](auto got, policy_flag m) {
+        EXPECT_EQ(got, (rational{rounded_256ths(m, n, above), 256})) << name;
+    };
+    (check(f.template operator()<next_to<M>>(), M), ...);
+}
+
+#define NEXT_TO_ROUNDED(modes, fn, n, above, ...)                                                           \
+    next_to_a_rational<modes>(                                                                              \
+        #fn " " #__VA_ARGS__,                                                                               \
+        []<class O>() {                                                                                     \
+            return std::apply([](auto... x) { return math::fn<O>(test::at_run_time(x)...); },               \
+                              std::tuple{__VA_ARGS__});                                                     \
+        },                                                                                                  \
+        n, above)
+#define BOTH_WAYS round_floor, round_ceil // (a mode costs its own instantiation)
+#define ALL_MODES round_half_away, round_half_even, round_floor, round_ceil, round_toward_zero
+#define NEXT_TO(...) NEXT_TO_ROUNDED(BOTH_WAYS, __VA_ARGS__)
+
+// 10^-30 alone on its grid (few bits, a fine notch), and on one around the values below.
+constexpr grid_number eps = 1e-30_g;
+using tiny_in             = id<key{grid{{-100 * eps, 100 * eps}, eps}}>;
+using around              = id<key{grid{{0.5_g, 16}, eps}}>;
+using whole               = id<"[-16..16]">;
+constexpr tiny_in up{eps}, dn{-eps};
+
+TEST(MathEngineTest, results_next_to_a_rational_value) {
+    static_assert(math::atan<next_to<round_ceil>>(up) == per<256> && math::tan<next_to<round_floor>>(dn) == -per<256>);
+    // near 0, as their argument
+    NEXT_TO(tan, 0, true, up);
+    NEXT_TO(tan, 0, false, dn);
+    NEXT_TO_ROUNDED(ALL_MODES, atan, 0, true, up);
+    NEXT_TO_ROUNDED(ALL_MODES, atan, 0, false, dn);
+    NEXT_TO(asin, 0, true, up);
+    NEXT_TO(asin, 0, false, dn);
+    NEXT_TO(asinh, 0, true, up);
+    NEXT_TO(asinh, 0, false, dn);
+    NEXT_TO(atanh, 0, true, up);
+    NEXT_TO(atanh, 0, false, dn);
+    NEXT_TO(atan2, 0, true, up, whole{3});
+    NEXT_TO(atan2, 0, false, dn, whole{3});
+    // at 1 and the other powers
+    NEXT_TO(log, 0, true, around{1 + eps});
+    NEXT_TO(log, 0, false, around{1 - eps});
+    NEXT_TO_ROUNDED(ALL_MODES, log2, 3 * 256, true, around{8 + eps});
+    NEXT_TO_ROUNDED(ALL_MODES, log2, 3 * 256, false, around{8 - eps});
+    NEXT_TO(log10, 256, true, around{10 + eps});
+    NEXT_TO(log10, 256, false, around{10 - eps});
+    NEXT_TO(acosh, 0, true, id<key{grid{{1, 2}, eps}}>{1 + eps});
+    NEXT_TO(acos, 0, true, id<key{grid{{-1, 1}, eps}}>{1 - eps});
+    NEXT_TO(pow, 2 * 256, true, around{4 + eps}, id<"[-2..2] 1/2">{0.5_g});
+    NEXT_TO(pow, 2 * 256, false, around{4 - eps}, id<"[-2..2] 1/2">{0.5_g});
+    NEXT_TO(pow, 256, true, id<"[1..10] 1/10">{2.5_g}, up);
+    NEXT_TO(pow, 256, false, id<"[1..10] 1/10">{2.5_g}, dn);
+    EXPECT_EQ((math::pow_base<2, next_to<round_ceil>>(test::at_run_time(around{1 + eps}))), 2 + per<256>);
+    EXPECT_EQ((math::pow_base<10, next_to<round_floor>>(test::at_run_time(dn))), 1 - per<256>);
+    // roots, and a sum of squares that is a square and a little more
+    NEXT_TO(sqrt, 2 * 256, true, around{4 + eps});
+    NEXT_TO(sqrt, 2 * 256, false, around{4 - eps});
+    NEXT_TO(cbrt, 2 * 256, true, around{8 + eps});
+    NEXT_TO(cbrt, 2 * 256, false, around{8 - eps});
+    NEXT_TO(hypot, 5 * 256, true, whole{3}, around{4 + eps});
+    NEXT_TO(hypot, 3 * 256, true, whole{3}, up);
+    NEXT_TO(hypot, 0, true, up, dn);
+}
+
+// tan next to a pole was 0, the slot of its unresolved value; it is past every output's end.
+TEST(MathEngineTest, tan_next_to_a_pole_lies_past_the_end) {
+    constexpr grid_number below = 1.570796326794896619231321691639751442098_g; // π/2 − 6e-40
+    using Lo                    = id<key{grid{{0, below}, 1e-39_g}}>;
+    using Hi                    = id<key{grid{{below + 1e-39_g, 2}, 1e-39_g}}>;
+    using C                     = id<"[-100..100] 1/256 round_half_away|clamp">;
+    constexpr Lo lo{below};
+    constexpr Hi hi{below + 1e-39_g};
+    static_assert(math::tan<C>(lo) == 100 && math::tan<C>(hi) == -100);
+    EXPECT_EQ(math::tan<C>(test::at_run_time(lo)), 100);
+    EXPECT_EQ(math::tan<C>(test::at_run_time(hi)), -100);
+}
+
+#ifdef LIBQ_SLOW_TESTS // (its constants take 7 s to compile)
+// tan onto a notch past 2^-1000: its error bound was a double, ∞/∞ there.
+TEST(MathEngineTest, tan_onto_a_notch_past_the_doubles) {
+    using fine = id<key{grid{{-2, 2}, 0x1p-1100_g}, round_floor | clamp}>;
+    using less = id<key{grid{{-2, 2}, 0x1p-120_g}, round_floor | clamp}>;
+    const auto x = test::at_run_time(id<"[-1..1] 1/1024">{0.625_g});
+    EXPECT_EQ(less{math::tan<fine>(x)}, math::tan<less>(x));
+}
+#endif
+
+// An input that its double reads with an error of about its distance to a pole (tan, atanh), or an exponent that
+// multiplies the base's error past the result itself (pow): the double tier's bound held to the first order alone,
+// and it decided slots that constant evaluation did not give.
+TEST(MathEngineTest, an_input_rounded_next_to_a_pole) {
+    {
+        using In  = id<key{grid{{78591, 78591.65261852906255_g}, 1e-14_g}}>;
+        using Out = id<key{grid{{-4000000000000000000_g, 4000000000000000000_g}, 100000000000000_g},
+                           round_half_away | clamp}>;
+        constexpr In x{78591.65261852906255_g}; // 7e-19 below 25016.5π
+        static_assert(math::tan<Out>(x) == 1392400000000000000_g);
+        EXPECT_EQ(math::tan<Out>(test::at_run_time(x)), 1392400000000000000_g);
+    }
+    {
+        constexpr grid_number n = 4611686018427388416_g, d = 4611686018427388417_g; // its double is 1 − 2^-52
+        using In                = id<key{grid{{0, n / d}, 1536 / d}}>;
+        using Out               = id<key{grid{{0, 86.4_g}, 21.6_g}, round_floor}>;
+        constexpr In x{n / d};
+        static_assert(math::atanh<Out>(x) == 21.6_g); // ½·ln(2^63 + …) = 21.83
+        EXPECT_EQ(math::atanh<Out>(test::at_run_time(x)), 21.6_g);
+    }
+    {
+        using B   = id<key{grid{{1, 2}, 1e-17_g}}>;
+        using E   = id<"[0..1000000000000000000]">;
+        using Out = id<key{grid{{0, 4000000000000000000_g}, 50000000}, round_half_away | clamp}>;
+        constexpr B b{1 + 33e-17_g}; // its double is 1 + 22.2e-17
+        constexpr E e{54043195528445952};
+        static_assert(math::pow<Out>(b, e) == 50000000); // e^17.83
+        EXPECT_EQ(math::pow<Out>(test::at_run_time(b), test::at_run_time(e)), 50000000);
     }
 }
 

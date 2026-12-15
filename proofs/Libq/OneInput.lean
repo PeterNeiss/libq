@@ -126,6 +126,10 @@ theorem mem_precisions {W extra : ℕ} (hW : 16 ≤ W) {V : ℕ} (h : V ∈ prec
   unfold precisions at h
   split_ifs at h <;> simp at h <;> omega
 
+theorem mem_precisions_le {W extra : ℕ} (hW : W ≤ 1024) {V : ℕ} (h : V ∈ precisions W extra) : V ≤ 4096 := by
+  unfold precisions at h
+  split_ifs at h <;> simp at h <;> omega
+
 /-- The last precision: the start and the deep extra at least. -/
 theorem exists_deep (W extra : ℕ) : ∃ V ∈ precisions W extra, W + min extra 2048 ≤ V := by
   unfold precisions

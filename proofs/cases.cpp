@@ -544,23 +544,35 @@ void exact_logs(int n)
   }
 }
 
-// V: the integer path's result for log of x onto Out.
+// V: the integer path's result for log of v, an input of Bits bits, onto Out.
+template <class Out, int Bits, std::size_t E>
+void log_result(const wide_rational<E>& v)
+{
+  constexpr int W{engine::start_bits<Out>};
+  using core = engine::log_core<E, Bits>;
+  output<Out>('V');
+  put(std::int64_t{Bits});
+  put(v.Num);
+  put(v.Den);
+  put(std::int64_t{W});
+  put(std::int64_t{engine::deep_bits<core, W>});
+  put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+  std::cout << '\n';
+}
 template <class Out, class In>
 void log_results(int n)
 {
-  constexpr int Bits{engine::input_bits<In>}, W{engine::start_bits<Out>};
-  using core = engine::log_core<engine::input_limbs<In>, Bits>;
   while (n-- > 0)
-  {
-    const In x{In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)};
-    const auto v{engine::exact_input(x)};
-    output<Out>('V');
-    for (const std::int64_t i : {std::int64_t{Bits}, static_cast<std::int64_t>(v.Num), static_cast<std::int64_t>(v.Den),
-                                 std::int64_t{W}, std::int64_t{engine::deep_bits<core, W>}})
-      put(i);
-    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
-    std::cout << '\n';
-  }
+    log_result<Out, engine::input_bits<In>>(engine::exact_input(
+      In::from_raw(raw_from_offset<In>(rng() % (static_cast<std::uint64_t>(grid_of<In>.step_count()) + 1)), unsafe)));
+}
+// 1 + j/2^100 for a small j: the deep step decides these.
+template <class Out>
+void log_results_near_one(int n)
+{
+  for (int j = -n; j <= n; ++j)
+    if (j != 0)
+      log_result<Out, 103>(wide_rational<2>{(wide_sint<2>{1} << 100) + wide_sint<2>{j}, wide_sint<2>{1} << 100});
 }
 
 // B: every constant and table entry of the double-double tier, by name and index.
@@ -881,6 +893,8 @@ int main(int argc, char** argv)
   log_results<id<"[-50..50] 1/1024 round_ceil">, id<"[1/1048576..2] 1/1048576">>(100);
   log_results<id<"[-60..60] 3/1000 round_floor">, id<"[1..1000000] 1/10">>(100);
   log_results<id<"[-50..50] 2 round_half_even">, id<"[1/1000..1001/1000] 1/1000">>(100);
+  log_results_near_one<id<"[-50..50] 1/1024 round_ceil">>(20);
+  log_results_near_one<id<"[-50..50] 1/1024 round_floor">>(20);
   dd_inputs<id<"[-4..4] 1/1024">>(50), dd_inputs<id<"[-1000000..1000000] 1/1000">>(200);
   dd_inputs<id<"[-3000000..3000000] 3/1000000000007">>(200), dd_inputs<id<"[-1..1] 1/1152921504606846976">>(100);
   dd_inputs<id<"[-1..1] 1/1208925819614629174706176">>(100), dd_inputs<id<"[-1..1] 1/1000000000000000000000000">>(200);

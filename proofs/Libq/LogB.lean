@@ -774,7 +774,7 @@ theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 
 noncomputable def logBCall (ten : Bool) (x : ℚ) (bits W : ℕ) (quick : ℕ → Quick) : Call where
   y := log x / lnB ten
   exact := (logBExact ten x).map fun k : ℤ => (k : ℚ)
-  steps := steps (logBCore ten bits x) quick (precisions W 0)
+  steps := steps (logBCore ten bits x) quick (precisions W bits)
 
 theorem logBExact_one (ten : Bool) : logBExact ten 1 = some 0 := by
   cases ten <;> simp [logBExact]
@@ -812,9 +812,9 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
   have lp : 0 < lnB ten := by linarith
   have size₁ : bits.size ≤ 11 := Nat.size_le.2 (by omega)
   have size₀ : bits < 2 ^ bits.size := Nat.lt_size_self bits
-  have holds : ∀ V, 16 ≤ V → V ≤ 4 * W → (logBCore ten bits x V).Holds (log x / lnB ten) := fun V h h' =>
+  have holds : ∀ V, 16 ≤ V → V ≤ 4096 → (logBCore ten bits x V).Holds (log x / lnB ten) := fun V h h' =>
     logBCore_holds ten h (by omega) hb hx x₁ x₂
-  have top : ∀ V ∈ precisions W 0, V ≤ 4 * W := fun V h => by unfold precisions at h; simp at h; omega
+  have top : ∀ V ∈ precisions W bits, V ≤ 4096 := fun V h => mem_precisions_le hW' h
   refine one_input_at t (by simp) kernel (fun hb b full => ddLogB_result b ddSize x₃ x₄ (t.hdd hb).2.1 full)
     (fun r h => ?_) (fun s h j hj => ?_) (fun hz => ?_) hf b₁ b₂
   · -- a power of B
@@ -843,7 +843,7 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
         rw [sc, ← zpow_natCast, ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
       calc _ ≤ 78 * 2 ^ bits.size * (2 : ℝ) ^ (-a.scale) := by gcongr
         _ = _ := by rw [← split]; ring
-    refine resolves_far t kernel (holds (4 * W) (by omega) le_rfl) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
+    refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
     · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
         _ = 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
         _ ≤ 78 * (2 : ℝ) ^ (-67 : ℤ) := by gcongr <;> [norm_num; omega]
