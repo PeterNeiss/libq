@@ -126,6 +126,10 @@ namespace q
       constexpr bool tail() const { return !Rem.is_zero(); }
     };
 
+    // The characters a uint64 takes at most (18446744073709551615). A to_chars that gets these, not the rest of its
+    // buffer, leaves the writes after it provably inside the buffer (else GCC warns of an overflow, at -O2).
+    inline constexpr std::ptrdiff_t u64_digits{20};
+
     // The same for 64-bit parts, in builtin integers:
     // the decimal digits by std::to_chars, and the fraction's by one multiplication (den divides 10^digits);
     // past 19 decimals, the wide form.
@@ -150,11 +154,8 @@ namespace q
       int           fives{0};
       while (rest != 1 && rest % 5 == 0)
         rest /= 5, ++fives;
-      // Each to_chars gets the 20 characters a uint64 takes at most (18446744073709551615), so the writes after
-      // it stay provably inside buf: -num/den is at most 42 characters.
-      constexpr std::ptrdiff_t u64_digits{20};
-      char                     buf[64];
-      char*                    p{buf};
+      char  buf[64]; // (-num/den is at most 42 characters)
+      char* p{buf};
       if (neg && num != 0)
         *p++ = '-';
       if (rest != 1) // num/den
@@ -433,9 +434,8 @@ namespace q
       requires buffered_text<B>
     char* write_text(char* p, B b)
     {
-      char* const last{p + text_buffer};
       if constexpr (integer_lattice<B> && values_fit_int64<B>)
-        return std::to_chars(p, last, to_value(b)).ptr;
+        return std::to_chars(p, p + text_buffer, to_value(b)).ptr;
       else
       {
         // A notch 1/K: the integer part, then the fraction's decimals.
@@ -450,7 +450,7 @@ namespace q
         if constexpr (fixed_point_text<B>)
         {
           // a decimal notch: n decimals of the remainder (K divides 10^n)
-          p      = std::to_chars(p, last, a / K).ptr;
+          p      = std::to_chars(p, p + u64_digits, a / K).ptr;
           frac   = (a % K) * fixed_point_scale<B>;
           digits = fixed_decimals<B>;
         }
@@ -458,7 +458,7 @@ namespace q
         {
           // a binary notch 1/2^k: f/2^k has k − ctz(f) decimals
           constexpr int k{binary_point_bits<B>};
-          p = std::to_chars(p, last, a >> k).ptr;
+          p = std::to_chars(p, p + u64_digits, a >> k).ptr;
           const std::uint64_t f{a & static_cast<std::uint64_t>(K - 1)};
           if (f == 0)
             return p;

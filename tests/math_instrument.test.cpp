@@ -148,74 +148,94 @@ void fine_check(const char* what, F f) {
 }
 } // namespace
 
+// Every function on the 2^-64 family; on the others five, one of each kind (an absolute error bound, a relative one,
+// a table, an exact root, two inputs): a family is read and decided by code that no function has a part in.
+// With LIBQ_SLOW_TESTS (the weekly CI run) every function on every family.
+namespace {
+#ifdef LIBQ_SLOW_TESTS
+constexpr bool every_function = true;
+#else
+constexpr bool every_function = false;
+#endif
+} // namespace
+
 #define FINE_CHECK(fn, In) fine_check<In>(#fn, [](auto x, auto) { return am::fn<out>(x); })
 TEST(MathInstrumentTest, fine_notches_take_the_dd_tier) {
     const counts before = read();
-    const auto   sweep  = []<class sym, class open, class pos, class ge1, class out, class out22>() {
+    const auto   sweep  = []<bool All, class sym, class open, class pos, class ge1, class out, class out22>() {
         static_assert(!engine::fp_tier_available || (engine::dd_tier<out, sym> && engine::dd_tier<out, ge1>));
         FINE_CHECK(sin, sym);
-        FINE_CHECK(cos, sym);
-        FINE_CHECK(tan, sym);
-        FINE_CHECK(asin, sym);
-        FINE_CHECK(acos, sym);
-        FINE_CHECK(atan, sym);
         FINE_CHECK(exp, sym);
-        FINE_CHECK(exp2, sym);
-        FINE_CHECK(sinh, sym);
-        FINE_CHECK(cosh, sym);
-        FINE_CHECK(tanh, sym);
-        FINE_CHECK(asinh, sym);
-        fine_check<open>("atanh", [](auto x, auto) { return am::atanh<out22>(x); }); // (up to 21, next to ±1)
-        FINE_CHECK(cbrt, sym);
-        FINE_CHECK(sqrt, pos);
         FINE_CHECK(log, ge1);
-        FINE_CHECK(log2, ge1);
-        FINE_CHECK(log10, ge1);
-        FINE_CHECK(acosh, ge1);
+        FINE_CHECK(sqrt, pos);
         fine_check<sym>("atan2", [](auto x, auto y) { return am::atan2<out>(y, x); });
-        fine_check<sym>("hypot", [](auto x, auto y) { return am::hypot<out>(x, y); });
-        fine_check<ge1>("pow", [](auto x, auto y) { return am::pow<out>(x, y); });
-        fine_check<open>("pow_base", [](auto x, auto) { return am::pow_base<3, out>(x); });
+        if constexpr (All) {
+            FINE_CHECK(cos, sym);
+            FINE_CHECK(tan, sym);
+            FINE_CHECK(asin, sym);
+            FINE_CHECK(acos, sym);
+            FINE_CHECK(atan, sym);
+            FINE_CHECK(exp2, sym);
+            FINE_CHECK(sinh, sym);
+            FINE_CHECK(cosh, sym);
+            FINE_CHECK(tanh, sym);
+            FINE_CHECK(asinh, sym);
+            fine_check<open>("atanh", [](auto x, auto) { return am::atanh<out22>(x); }); // (up to 21, next to ±1)
+            FINE_CHECK(cbrt, sym);
+            FINE_CHECK(log2, ge1);
+            FINE_CHECK(log10, ge1);
+            FINE_CHECK(acosh, ge1);
+            fine_check<sym>("hypot", [](auto x, auto y) { return am::hypot<out>(x, y); });
+            fine_check<ge1>("pow", [](auto x, auto y) { return am::pow<out>(x, y); });
+            fine_check<open>("pow_base", [](auto x, auto) { return am::pow_base<3, out>(x); });
+        }
     };
-    sweep.operator()<id<"[-1..1] 0x1p-60 round_half_away">,
+    sweep.operator()<every_function,
+                     id<"[-1..1] 0x1p-60 round_half_away">,
                      id<"(-1..1) 0x1p-60 round_half_away">,
                      id<"[0..1] 0x1p-60 round_half_away">,
                      id<"[1..1.5] 0x1p-60 round_half_away">,
                      id<"[-4..4] 0x1p-60 round_half_away">,
                      id<"[-22..22] 0x1p-57 round_half_even">>();
-    sweep.operator()<id<"[-1..1] 1e-18 round_half_away">,
+    sweep.operator()<every_function,
+                     id<"[-1..1] 1e-18 round_half_away">,
                      id<"(-1..1) 1e-18 round_half_away">,
                      id<"[0..1] 1e-18 round_half_away">,
                      id<"[1..1.5] 1e-18 round_half_away">,
                      id<"[-4..4] 1e-18 round_floor">,
                      id<"[-22..22] 1e-17 round_ceil">>();
     // A notch whose denominator is no double.
-    sweep.operator()<id<"[-1..1] 1/1000000000000000003 round_half_away">,
+    sweep.operator()<every_function,
+                     id<"[-1..1] 1/1000000000000000003 round_half_away">,
                      id<"(-1..1) 1/1000000000000000003 round_half_away">,
                      id<"[0..1] 1/1000000000000000003 round_half_away">,
                      id<"[1..2] 1/1000000000000000003 round_half_away">,
                      id<"[-4..4] 1/1000000000000000003 round_half_away">,
                      id<"[-22..22] 1/100000000000000003 round_toward_zero">>();
     // Past 64 bits: 2^-64 from 2^-64; 2^-80 from doubles; 10^-24 and a notch that is no power, from themselves.
-    sweep.operator()<id<"[-1..1] 0x1p-64 round_half_away">,
+    sweep.operator()<true,
+                     id<"[-1..1] 0x1p-64 round_half_away">,
                      id<"(-1..1) 0x1p-64 round_half_away">,
                      id<"[0..1] 0x1p-64 round_half_away">,
                      id<"[1..1.5] 0x1p-64 round_half_away">,
                      id<"[-4..4] 0x1p-64 round_half_away">,
                      id<"[-24..24] 0x1p-64 round_half_even">>();
-    sweep.operator()<id<"[-1..1] 1/65536 round_half_away">,
+    sweep.operator()<every_function,
+                     id<"[-1..1] 1/65536 round_half_away">,
                      id<"(-1..1) 1/65536 round_half_away">,
                      id<"[0..1] 1/65536 round_half_away">,
                      id<"[1..1.5] 1/65536 round_half_away">,
                      id<"[-4..4] 0x1p-80 round_floor">,
                      id<"[-24..24] 0x1p-80 round_half_away">>();
-    sweep.operator()<id<"[-1..1] 1e-24 round_half_away">,
+    sweep.operator()<every_function,
+                     id<"[-1..1] 1e-24 round_half_away">,
                      id<"(-1..1) 1e-24 round_half_away">,
                      id<"[0..1] 1e-24 round_half_away">,
                      id<"[1..1.5] 1e-24 round_half_away">,
                      id<"[-4..4] 1e-24 round_ceil">,
                      id<"[-30..30] 1e-23 round_toward_zero">>();
-    sweep.operator()<id<"[-1..1] 1/1000000000000000000000007 round_half_away">,
+    sweep.operator()<every_function,
+                     id<"[-1..1] 1/1000000000000000000000007 round_half_away">,
                      id<"(-1..1) 1/1000000000000000000000007 round_half_away">,
                      id<"[0..1] 1/1000000000000000000000007 round_half_away">,
                      id<"[1..2] 1/1000000000000000000000007 round_half_away">,

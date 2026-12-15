@@ -24,6 +24,17 @@ list(
     REGEX
         "/(accuracy|bench|certify|fuzz|perf_codegen|perf_workload|(freestanding|nofp)_smoke|fwd_only)\\.test\\.cpp$"
 )
+# LIBQ_PART: these are "math" (with accuracy and certify below), every other
+# test is "tests", so a new test file runs in CI without being named here.
+set(LIBQ_MATH_TESTS
+    "/(geoalg|geoalg_exp|geoalg_wide|math|math_engine|math_instrument)\\.test\\.cpp$"
+)
+if(LIBQ_PART STREQUAL "math")
+    list(FILTER LIBQ_TEST_SOURCES INCLUDE REGEX "${LIBQ_MATH_TESTS}")
+elseif(LIBQ_PART STREQUAL "tests")
+    list(FILTER LIBQ_TEST_SOURCES EXCLUDE REGEX "${LIBQ_MATH_TESTS}")
+endif()
+
 foreach(test_src ${LIBQ_TEST_SOURCES})
     get_filename_component(test_name ${test_src} NAME)
     string(REGEX REPLACE "\\.test\\.cpp$" "" test_name "${test_name}")
@@ -33,6 +44,10 @@ foreach(test_src ${LIBQ_TEST_SOURCES})
     target_link_libraries(
         ${test_target}
         PRIVATE libq::libq libq.warnings GTest::gtest_main
+    )
+    target_compile_definitions(
+        ${test_target}
+        PRIVATE $<$<BOOL:${LIBQ_SLOW_TESTS}>:LIBQ_SLOW_TESTS>
     )
     # DISCOVERY_MODE PRE_TEST: enumerate tests at `ctest` time, not at build
     # time, so cross builds (where the host can't run the target binary)
@@ -44,6 +59,65 @@ foreach(test_src ${LIBQ_TEST_SOURCES})
     )
 endforeach()
 
+if(NOT LIBQ_PART STREQUAL "tests")
+    # The math accuracy sweep: every result within half a notch.
+    add_executable(libq.accuracy accuracy.test.cpp)
+    target_link_libraries(
+        libq.accuracy
+        PRIVATE libq::libq libq.warnings GTest::gtest # (support.hpp's checks)
+    )
+    add_test(NAME libq.tests.accuracy COMMAND libq.accuracy --check)
+    set_tests_properties(libq.tests.accuracy PROPERTIES LABELS "accuracy")
+
+    # The math certification by exhaustion (certify/): every input of each pair,
+    # a run-time call against the integer path, no guess allowed, and every
+    # result hash equal to the committed docs/certified.md. An optimized build
+    # runs the pairs up to 2^20 inputs (seconds, under sanitizers too), with
+    # LIBQ_CERTIFY_FULL every pair up to 2^32 (minutes); a debug build
+    # the small ones.
+    add_executable(libq.certify certify.test.cpp)
+    target_link_libraries(libq.certify PRIVATE libq::libq libq.warnings)
+    # The cap is passed in every build; an unoptimized one lowers it to 4096.
+    if(LIBQ_CERTIFY_FULL)
+        set(certify_cap --max-slots 4294967296)
+    else()
+        set(certify_cap --max-slots 1048576)
+    endif()
+    add_test(
+        NAME libq.tests.certify
+        COMMAND
+            libq.certify --no-progress ${certify_cap} --check
+            ${PROJECT_SOURCE_DIR}/docs/certified.md --require-all
+    )
+    set_tests_properties(
+        libq.tests.certify
+        PROPERTIES LABELS "certify" TIMEOUT 3600
+    )
+    add_custom_target(
+        libq.certify_report
+        COMMAND
+            libq.certify --no-progress --markdown
+            ${PROJECT_SOURCE_DIR}/docs/certified.md
+        COMMENT "Regenerating docs/certified.md"
+    )
+    add_subdirectory(certify)
+
+    # The Lean proofs (proofs/README.md).
+    if(LIBQ_PROOFS)
+        add_test(
+            NAME libq.tests.proofs
+            COMMAND ${PROJECT_SOURCE_DIR}/proofs/check.sh
+        )
+        set_tests_properties(
+            libq.tests.proofs
+            PROPERTIES LABELS "proofs" TIMEOUT 3600
+        )
+    endif()
+endif()
+if(LIBQ_PART STREQUAL "math")
+    return()
+endif()
+
 # units_text has a second translation unit that sees fewer units (each call site's set is its own).
 target_sources(libq.tests.units_text PRIVATE units_text_other.cpp)
 
@@ -54,11 +128,10 @@ add_subdirectory(fail)
 # The differential oracle against Python Fraction (differential/check.py).
 add_subdirectory(differential)
 
-# The property fuzzer and the math accuracy sweep, as tests: with LIBQ_FUZZ
-# a fixed seed and few iterations (a scheduled CI run takes a random seed and
-# more, see fuzz.test.cpp), and every math result within half a notch.
-# The fuzzer runs in an optimized build only: its exact oracles take minutes
-# under a debug build's sanitizers.
+# The property fuzzer, as a test with LIBQ_FUZZ: a fixed seed and few
+# iterations (a scheduled CI run takes a random seed and more, see
+# fuzz.test.cpp). It runs in an optimized build only: its exact oracles take
+# minutes under a debug build's sanitizers.
 if(LIBQ_FUZZ)
     add_executable(libq.fuzz fuzz.test.cpp)
     target_link_libraries(
@@ -69,59 +142,6 @@ if(LIBQ_FUZZ)
         add_test(NAME libq.tests.fuzz COMMAND libq.fuzz 1 300)
         set_tests_properties(libq.tests.fuzz PROPERTIES LABELS "fuzz")
     endif()
-endif()
-
-add_executable(libq.accuracy accuracy.test.cpp)
-target_link_libraries(
-    libq.accuracy
-    PRIVATE libq::libq libq.warnings GTest::gtest # (support.hpp's checks)
-)
-add_test(NAME libq.tests.accuracy COMMAND libq.accuracy --check)
-set_tests_properties(libq.tests.accuracy PROPERTIES LABELS "accuracy")
-
-# The math certification by exhaustion (certify/): every input of each pair,
-# a run-time call against the integer path, no guess allowed, and every
-# result hash equal to the committed docs/certified.md. An optimized build
-# runs the pairs up to 2^20 inputs (seconds, under sanitizers too), with
-# LIBQ_CERTIFY_FULL every pair up to 2^32 (minutes); a debug build
-# the small ones.
-add_executable(libq.certify certify.test.cpp)
-target_link_libraries(libq.certify PRIVATE libq::libq libq.warnings)
-# The cap is passed in every build; an unoptimized one lowers it to 4096.
-if(LIBQ_CERTIFY_FULL)
-    set(certify_cap --max-slots 4294967296)
-else()
-    set(certify_cap --max-slots 1048576)
-endif()
-add_test(
-    NAME libq.tests.certify
-    COMMAND
-        libq.certify --no-progress ${certify_cap} --check
-        ${PROJECT_SOURCE_DIR}/docs/certified.md --require-all
-)
-set_tests_properties(
-    libq.tests.certify
-    PROPERTIES LABELS "certify" TIMEOUT 3600
-)
-add_custom_target(
-    libq.certify_report
-    COMMAND
-        libq.certify --no-progress --markdown
-        ${PROJECT_SOURCE_DIR}/docs/certified.md
-    COMMENT "Regenerating docs/certified.md"
-)
-add_subdirectory(certify)
-
-# The Lean proofs (proofs/README.md).
-if(LIBQ_PROOFS)
-    add_test(
-        NAME libq.tests.proofs
-        COMMAND ${PROJECT_SOURCE_DIR}/proofs/check.sh
-    )
-    set_tests_properties(
-        libq.tests.proofs
-        PROPERTIES LABELS "proofs" TIMEOUT 3600
-    )
 endif()
 
 #---------------------------------------------------------------------------
@@ -232,11 +252,13 @@ if(LIBQ_BUILD_TOOLS)
     )
 
     # Accuracy characterization: the sweep (built above) as a markdown table.
-    add_custom_target(
-        libq.accuracy_report
-        COMMAND libq.accuracy ${PROJECT_SOURCE_DIR}/docs/accuracy.md
-        COMMENT "Regenerating docs/accuracy.md"
-    )
+    if(TARGET libq.accuracy)
+        add_custom_target(
+            libq.accuracy_report
+            COMMAND libq.accuracy ${PROJECT_SOURCE_DIR}/docs/accuracy.md
+            COMMENT "Regenerating docs/accuracy.md"
+        )
+    endif()
 
     # Cachegrind instruction-count workload, driven by check_perf.py.
     add_executable(libq.perf_workload perf_workload.test.cpp)

@@ -35,7 +35,8 @@ ctest --test-dir build
 | `LIBQ_BUILD_EXAMPLES` | `ON` at top level | the examples, each also a test |
 | `LIBQ_BUILD_TOOLS` | `OFF` | the benchmarks, the perf workload and the targets that regenerate `docs/performance.md` and `docs/accuracy.md` |
 | `LIBQ_CERTIFY_FULL` | `OFF` | the certify test checks every pair of `docs/certified.md` (up to 2³² inputs, minutes), not only those up to 2²⁰ |
-| `LIBQ_SLOW_TESTS` | `OFF` | the slow tests that need a Debug build (`find_grids`, which reads the examples' math instantiations) |
+| `LIBQ_SLOW_TESTS` | `OFF` | the slow tests: the math sweeps over every function on every grid family (two more minutes to compile), and in a Debug build `find_grids`, which reads the examples' math instantiations |
+| `LIBQ_PART` | `all` | build one third of the tests and examples, as CI does in parallel jobs: `math` (the math and geometric-algebra tests, accuracy, certify), `tests` (every other test) or `programs` (the examples and the papers' programs) |
 | `LIBQ_FUZZ` | `OFF` | the property fuzzer (`tests/fuzz.test.cpp`, a minute to compile), run as a test in an optimized build |
 | `LIBQ_PROOFS` | `OFF` | check the Lean proofs (`proofs/check.sh`) as a test; needs elan and a first download of about 2.5 GB ([proofs/README.md](proofs/README.md)) |
 | `LIBQ_WARNINGS_AS_ERRORS` | `OFF` | `-Werror` for the tests and examples |
@@ -83,9 +84,13 @@ runs:
 
 1. **Run the configurations CI runs** (`.github/workflows/ci.yml`): Debug
    with sanitizers (`gcc-debug`), Release, `-DLIBQ_MATH_NO_FP=ON`, and
-   Debug with `-DLIBQ_WARNINGS_AS_ERRORS=ON`. A weekly CI run adds the
-   slow tests (`-DLIBQ_SLOW_TESTS=ON`), `-DLIBQ_CERTIFY_FULL=ON`, TSan,
-   the fuzzer (`-DLIBQ_FUZZ=ON`) and the regression gate
+   Debug with `-DLIBQ_WARNINGS_AS_ERRORS=ON`. On a pull request CI builds
+   each in three parts (`LIBQ_PART`), the release ones at `-O2`, and runs
+   the `compile-fail` tests in the last one only. A weekly CI run builds
+   them whole, at `-O3` and with every compile-fail test, and adds the slow
+   tests (`-DLIBQ_SLOW_TESTS=ON`), the developer tools
+   (`-DLIBQ_BUILD_TOOLS=ON`), `-DLIBQ_CERTIFY_FULL=ON`, TSan, the fuzzer
+   (`-DLIBQ_FUZZ=ON`) and the regression gate
    (`tools/perf_gate/weekly_gate.sh`).
 2. **Update the docs and the changelog.** A user-visible change gets an entry
    under *Unreleased* in [CHANGELOG.md](CHANGELOG.md), and the pages that

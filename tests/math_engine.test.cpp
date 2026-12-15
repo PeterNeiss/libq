@@ -1785,18 +1785,10 @@ TEST(MathMinimaxTest, every_fit_stays_within_and_near_its_certified_bound) {
 #endif
 } // namespace math_minimax_tests
 
-// Determinism golden pins for the transcendental functions.
-//
-// The library advertises bit-exact reproducibility. Accuracy-vs-std tolerances do
-// NOT verify that — they would pass a sub-tolerance cross-platform drift. These
-// tests instead pin each function's EXACT output (`==`) at representative and
-// corner inputs, across a VARIETY of grids (notch resolution, interval, storage),
-// so CI (the double tier and, under LIBQ_MATH_NO_FP, the integer path alone)
-// locks the values bit-for-bit.
-//
-// Values were captured from the library itself; comments give the approximate true
-// result. Grid snapping makes many of them exact (e.g. log10(1000)=3, hypot(3,4)=5).
-// The double tier and the integer path agree on every pin here.
+// Determinism pins for atan2, atan and hypot: exact outputs (`==`) at corner inputs, the same in every build.
+// (An accuracy tolerance would pass a drift below it.) The other functions are pinned by docs/certified.md, whose
+// hashes libq.tests.certify compares over every input of a grid in each release build; atan2's and hypot's pairs are
+// past its limit of 2^20 inputs there. The values are the correctly rounded ones.
 namespace determinism_tests {
 using namespace q;
 using namespace q::formats;
@@ -1804,91 +1796,6 @@ using namespace q::detail;
 
 // rational{expr} == rational{N, D}  (sign carried in D, as the library encodes it)
 #define EXACT(expr, N, D) ASSERT_EQ(rational{(expr)}, (rational{N, D}))
-
-// These pins are the correctly rounded values: the same in every build.
-
-// determinism: asin / acos across grids and domain corners
-TEST(DeterminismTest, determinism_asin_acos_across_grids_and_domain_corners) {
-    using A1 = id<"[-1..1] 1/65536 round_half_away">;
-    using A2 = id<"[-1..1] 1/4096 round_half_away">;
-
-    EXACT(math::asin(A1{-1}), 3217, -2048);   // -pi/2
-    EXACT(math::acos(A1{-1}), 205887, 65536); //  pi
-    EXACT(math::asin(A2{-1}), 3217, -2048);
-    EXACT(math::acos(A2{-1}), 3217, 1024);
-    EXACT(math::asin(A1{rational{-1, 2}}), 34315, -65536);
-    EXACT(math::acos(A1{rational{-1, 2}}), 68629, 32768);
-    EXACT(math::asin(A2{rational{-1, 2}}), 2145, -4096);
-    EXACT(math::acos(A2{rational{-1, 2}}), 8579, 4096);
-    EXACT(math::asin(A1{0}), 0, 1);       //  0
-    EXACT(math::acos(A1{0}), 3217, 2048); //  pi/2
-    EXACT(math::asin(A2{0}), 0, 1);
-    EXACT(math::acos(A2{0}), 3217, 2048);
-    EXACT(math::asin(A1{rational{1, 2}}), 34315, 65536);
-    EXACT(math::acos(A1{rational{1, 2}}), 68629, 65536);
-    EXACT(math::asin(A2{rational{1, 2}}), 2145, 4096);
-    EXACT(math::acos(A2{rational{1, 2}}), 4289, 4096);
-    EXACT(math::asin(A1{1}), 3217, 2048); //  pi/2
-    EXACT(math::acos(A1{1}), 0, 1);       //  0
-    EXACT(math::asin(A2{1}), 3217, 2048);
-    EXACT(math::acos(A2{1}), 0, 1);
-    EXACT(math::asin(A1{rational{65535, 65536}}), 51291, 32768); // near +1
-    EXACT(math::acos(A1{rational{65535, 65536}}), 181, 32768);
-    EXACT(math::asin(A2{rational{65535, 65536}}), 3217, 2048); // snaps to 1
-    EXACT(math::acos(A2{rational{65535, 65536}}), 0, 1);
-}
-
-// determinism: sinh / cosh / tanh across grids and corners
-TEST(DeterminismTest, determinism_sinh_cosh_tanh_across_grids_and_corners) {
-    using H1 = id<"[-10..10] 1/65536 round_half_away">;
-    using H2 = id<"[-4..4] 1/4096 round_half_away">;
-
-    EXACT(math::sinh(H1{0}), 0, 1);
-    EXACT(math::cosh(H1{0}), 1, 1);
-    EXACT(math::tanh(H1{0}), 0, 1);
-    EXACT(math::sinh(H1{1}), 38509, 32768);
-    EXACT(math::cosh(H1{1}), 101127, 65536);
-    EXACT(math::tanh(H1{1}), 6239, 8192);
-    EXACT(math::sinh(H1{-1}), 38509, -32768);
-    EXACT(math::cosh(H1{-1}), 101127, 65536);
-    EXACT(math::tanh(H1{-1}), 6239, -8192);
-    EXACT(math::sinh(H1{5}), 2431491, 32768); // ~74.2
-    EXACT(math::cosh(H1{5}), 4863423, 65536);
-    EXACT(math::tanh(H1{5}), 32765, 32768); // ~0.9999
-    EXACT(math::sinh(H1{-5}), 2431491, -32768);
-    EXACT(math::cosh(H1{-5}), 4863423, 65536);
-    EXACT(math::tanh(H1{-5}), 32765, -32768);
-
-    EXACT(math::sinh(H2{0}), 0, 1);
-    EXACT(math::cosh(H2{0}), 1, 1);
-    EXACT(math::tanh(H2{0}), 0, 1);
-    EXACT(math::sinh(H2{1}), 2407, 2048);
-    EXACT(math::cosh(H2{1}), 395, 256);
-    EXACT(math::tanh(H2{1}), 3119, 4096);
-    EXACT(math::sinh(H2{-1}), 2407, -2048);
-    EXACT(math::cosh(H2{-1}), 395, 256);
-    EXACT(math::tanh(H2{-1}), 3119, -4096);
-    // sinh(4)·4096 = 111779.502…: a near-tie the engines now both round up.
-    EXACT(math::sinh(H2{4}), 27945, 1024);
-    EXACT(math::cosh(H2{4}), 111855, 4096);
-    EXACT(math::tanh(H2{4}), 4093, 4096);
-}
-
-// determinism: log10 across grids and corners
-TEST(DeterminismTest, determinism_log10_across_grids_and_corners) {
-    using L1 = id<"[1..1024] 1/65536 round_half_away">;
-    using L2 = id<"[1..256] 1/4096 round_half_away">;
-
-    EXACT(math::log10(L1{1}), 0, 1); // log10(1)   = 0
-    EXACT(math::log10(L2{1}), 0, 1);
-    EXACT(math::log10(L1{10}), 1, 1); // log10(10)  = 1
-    EXACT(math::log10(L2{10}), 1, 1);
-    EXACT(math::log10(L1{100}), 2, 1); // log10(100) = 2
-    EXACT(math::log10(L2{100}), 2, 1);
-    EXACT(math::log10(L1{1000}), 3, 1);          // log10(1000)= 3
-    EXACT(math::log10(L1{1024}), 197283, 65536); // ~3.0103, upper edge
-    EXACT(math::log10(L2{256}), 1233, 512);      // ~2.4082, upper edge
-}
 
 // determinism: hypot across grids and corners
 TEST(DeterminismTest, determinism_hypot_across_grids_and_corners) {
@@ -1903,51 +1810,6 @@ TEST(DeterminismTest, determinism_hypot_across_grids_and_corners) {
     EXACT(math::hypot(P1{-16}, P1{-16}), 741455, 32768); // sign-symmetric
     EXACT(math::hypot(P2{3}, P2{4}), 5, 1);
     EXACT(math::hypot(P2{rational{1, 2}}, P2{rational{1, 2}}), 181, 256); // ~0.7071
-}
-
-// determinism: pow across grids and corners
-TEST(DeterminismTest, determinism_pow_across_grids_and_corners) {
-    using PB1 = id<"[1..16] 1/65536 round_half_away">;
-    using PE1 = id<"[-4..8] 1/65536 round_half_away">;
-    using PB2 = id<"[1..4] 1/4096 round_half_away">;
-    using PE2 = id<"[0..4] 1/4096 round_half_away">;
-
-    EXACT(math::pow(PB1{2}, PE1{0}), 1, 1);  // b^0 = 1
-    EXACT(math::pow(PB1{2}, PE1{1}), 2, 1);  // b^1 = b
-    EXACT(math::pow(PB1{2}, PE1{4}), 16, 1); // 2^4 = 16
-    EXACT(math::pow(PB1{1}, PE1{3}), 1, 1);  // 1^e = 1
-    EXACT(math::pow(PB1{2}, PE1{-1}), 1, 2); // 2^-1 = 0.5
-    EXACT(math::pow(PB2{4}, PE2{2}), 16, 1); // 4^2 = 16 (coarse grid)
-    EXACT(math::pow(PB2{3}, PE2{0}), 1, 1);
-}
-
-// determinism: sqrt across grids and corners
-TEST(DeterminismTest, determinism_sqrt_across_grids_and_corners) {
-    using S1 = id<"[0..4] 1/65536 round_half_away">;
-    using S2 = id<"[0..256] 1/256 round_half_away">;
-
-    EXACT(math::sqrt(S1{0}), 0, 1);
-    EXACT(math::sqrt(S1{1}), 1, 1);
-    EXACT(math::sqrt(S1{4}), 2, 1);
-    EXACT(math::sqrt(S2{9}), 3, 1);
-    EXACT(math::sqrt(S2{256}), 16, 1);
-}
-
-// determinism: cbrt across grids and corners
-TEST(DeterminismTest, determinism_cbrt_across_grids_and_corners) {
-    using C1 = id<"[-16..16] 1/65536 round_half_away">;
-    using C2 = id<"[-8..8] 1/1024 round_half_away">;
-
-    EXACT(math::cbrt(C1{0}), 0, 1);
-    EXACT(math::cbrt(C2{0}), 0, 1);
-    EXACT(math::cbrt(C1{1}), 1, 1);
-    EXACT(math::cbrt(C2{1}), 1, 1);
-    EXACT(math::cbrt(C1{-1}), 1, -1);
-    EXACT(math::cbrt(C2{-1}), 1, -1); // -1
-    EXACT(math::cbrt(C1{8}), 2, 1);
-    EXACT(math::cbrt(C2{8}), 2, 1); //  2
-    EXACT(math::cbrt(C1{-8}), 2, -1);
-    EXACT(math::cbrt(C2{-8}), 2, -1); // -2
 }
 
 // determinism: atan / atan2 corners across quadrants and axes
@@ -1968,19 +1830,6 @@ TEST(DeterminismTest, determinism_atan_atan2_corners_across_quadrants_and_axes) 
     EXACT(math::atan2(AT1{-7}, AT1{2}), 2647, -2048);  // Q4
     EXACT(math::atan2(AT1{0}, AT1{4}), 0, 1);          // +x axis
     EXACT(math::atan2(AT1{4}, AT1{0}), 3217, 2048);    // +y axis (pi/2)
-}
-
-// determinism: sin / cos / tan radian corners
-TEST(DeterminismTest, determinism_sin_cos_tan_radian_corners) {
-    using RAD = id<"[-8..8] 1/16384 round_half_away">;
-
-    EXACT(math::sin(RAD{0}), 0, 1);
-    EXACT(math::cos(RAD{0}), 1, 1);
-    EXACT(math::sin(RAD{1}), 13787, 16384);                                                  // ~0.8415
-    EXACT(math::cos(RAD{1}), 2213, 4096);                                                    // ~0.5403
-    using BRANCH = id<"[-3/2..3/2] 1/16384 round_half_away">;                                // tan's
-    EXACT(math::tan(BRANCH{0}), 0, 1);
-    EXACT(math::tan(BRANCH{1}), 25517, 16384); // ~1.5574
 }
 
 // tan's domain bounds π by two literals (math/detail/entry.hpp): the engine's own bounds of atan2(0, −1) on 2^-200.
