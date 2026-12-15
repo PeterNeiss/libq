@@ -72,7 +72,7 @@ void constants()
 
 // The output: its mode, notch p/q, first and last index, and policy (0 clamp, 1 wrap, 2 report).
 template <class Out>
-void output(char tag)
+void output(const auto& tag)
 {
   using I = wide_sint<4>;
   std::cout << tag;
@@ -867,6 +867,176 @@ void dd_attempts_signed(int n)
   dd_attempts<Fn, K, Out, id<"[-3..3] 1/1208925819614629174706176">>(n), dd_attempts<Fn, K, Out, id<"[-4..4] <1000>">>(n);
 }
 
+// tan. A line's first word says what it holds:
+// tan_double   trig_k::tan at the target T: its sizes and constants, the argument, whether it answers, value and bound.
+template <int T>
+void tans(int n)
+{
+  using K = fpk::trig_k<T>;
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    if (rng() % 3 == 0) // next to a multiple of π/4, half of them poles or zeros
+      x = std::nearbyint(x) * (fpk::pi_half / 2) * (1 + std::ldexp(static_cast<double>(below(9)) - 4, -52));
+    if (!(std::fabs(x) <= 0x1p20))
+      continue;
+    double     t{0}, bound{0};
+    const bool ok{K::tan(x, t, bound)};
+    std::cout << "tan_double";
+    put(std::int64_t{K::NS}), put(std::int64_t{K::NC}), put(K::TanRel), put(K::AbsX), put(x);
+    put(std::int64_t{ok}), put(t), put(bound);
+    std::cout << '\n';
+  }
+}
+
+// x = num/den, a quarter of them next to a multiple of π/2, where tan has its zeros and poles.
+inline wide_rational<1> tan_input(int mag)
+{
+  const auto den{static_cast<std::int64_t>(rng() >> (1 + below(62))) + 1};
+  double     x{(2 * unit() - 1) * std::ldexp(1.0, mag - below(12))};
+  if (rng() % 4 == 0)
+    x = std::nearbyint(x) * fpk::pi_half;
+  const auto num{static_cast<std::int64_t>(std::fmax(-0x1p62, std::fmin(0x1p62, x * static_cast<double>(den))))};
+  return {wide_sint<1>{num}, wide_sint<1>{den}};
+}
+// tan_core     trig_core::run<W> for tan, |x| < 2^Mag.
+template <int Mag, int KMax, int... W>
+void tan_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto v{tan_input(Mag)};
+    const auto one = [&]<int P>()
+    {
+      const auto a{engine::trig_core<1, Mag, engine::trig::tan, KMax>{v}.template run<P>()};
+      std::cout << "tan_core";
+      put(std::int64_t{Mag}), put(std::int64_t{KMax}), put(v.Num), put(v.Den), put(std::int64_t{P});
+      put(a.Value), put(std::int64_t{a.Scale}), put(static_cast<wide_sint<2>>(wide_uint<1>{a.Error}));
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
+// tan_quotient on its edges: cos about as small as its error, and sin/cos about 2^KMax.
+template <int S, int KMax>
+void tan_edges(int n)
+{
+  using I = wide_sint<4>;
+  while (n-- > 0)
+  {
+    const bool          pole{rng() % 2 == 0};
+    const std::uint64_t es{18 + 2 * (rng() % 2)}, ec{38 - es};
+    I                   cs{pole ? static_cast<std::int64_t>(rng() % 60) : static_cast<std::int64_t>((1 << 20) + rng() % 1000)};
+    I                   sn{pole ? I{1} << S : ((cs + I{ec}) << KMax) + I{es} + I{static_cast<std::int64_t>(rng() % 5) - 2}};
+    if (rng() % 2 == 0)
+      cs = -cs;
+    if (rng() % 2 == 0)
+      sn = -sn;
+    const auto a{engine::tan_quotient<S, KMax>(engine::fixed_approx<4>{sn, es}, engine::fixed_approx<4>{cs, ec})};
+    std::cout << "tan_edge";
+    put(std::int64_t{S}), put(std::int64_t{KMax}), put(sn), put(cs), put(static_cast<std::int64_t>(es));
+    put(static_cast<std::int64_t>(ec)), put(a.Value), put(std::int64_t{a.Scale}), put(static_cast<wide_sint<2>>(wide_uint<1>{a.Error}));
+    std::cout << '\n';
+  }
+}
+
+// tan_path     the integer path's result onto Out (the one slot it stores), with its KMax and precisions.
+template <class Out, int Mag>
+void tan_paths(int n)
+{
+  constexpr int KMax{engine::out_kmax<Out>}, W{engine::start_bits<Out>};
+  using core = engine::trig_core<1, Mag, engine::trig::tan, KMax>;
+  while (n-- > 0)
+  {
+    const auto v{tan_input(Mag)};
+    output<Out>("tan_path");
+    put(std::int64_t{Mag}), put(std::int64_t{KMax}), put(v.Num), put(v.Den), put(std::int64_t{W});
+    put(std::int64_t{engine::deep_bits<core, W>}), put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{v})));
+    std::cout << '\n';
+  }
+}
+
+// tan_fp       fp_attempt_tan of a num of In onto Out: the sizes and constants, how the tier reads the input, the slot.
+template <class Out, class In>
+void tan_attempts(int n)
+{
+  static_assert(engine::fp_tier<Out, engine::fp_tan, In> && engine::near_pole_ok<Out, In>);
+  static_assert(engine::fp_exact_input<In> || engine::small_index<In>);
+  using K = fpk::trig_k<engine::fp_target<Out, engine::fp_tan>>;
+  while (n-- > 0)
+  {
+    const In   in{random_num<In>()};
+    Out        r{};
+    const bool decided{engine::fp_attempt_tan<Out>(in, r)};
+    output<Out>("tan_fp");
+    put(std::int64_t{K::NS}), put(std::int64_t{K::NC}), put(K::TanRel), put(K::AbsX);
+    reading(in);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
+// tan_dd       dd_attempt_tan, as Z: both sets' bounds are infinite where the code has none.
+template <class Out, class In>
+void tan_dd_attempts(int n)
+{
+  static_assert(engine::dd_output<Out> && engine::dd_input<In>);
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  while (n-- > 0)
+  {
+    const In      in{random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    const auto    bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd t{Set::tan(x, bound)};
+      bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * (1 + t.Hi * t.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt_tan<Out>(in, r)};
+    output<Out>("tan_dd");
+    put(std::int64_t{engine::lean_first<Out, engine::fp_tan>});
+    for (const double d : {lo, hi, margin, ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs})
+      put(d);
+    reading(in);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    put(std::int64_t{engine::start_bits<Out>}), put(std::int64_t{engine::out_kmax<Out>});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+void tangents()
+{
+  static_assert(!engine::near_pole_ok<id<"[-1000000..1000000] 1000 round_half_even">, id<"[-1.57..1.57] 1/100000">>);
+  []<int... T>(std::integer_sequence<int, T...>) { (tans<11 + T>(40), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  tan_cores<1, 1, 16, 17, 40, 208>(60), tan_cores<10, 8, 16, 33, 64>(60), tan_cores<21, 40, 16, 64, 256>(60);
+  tan_cores<2, 100, 16, 64>(40);
+  tan_edges<60, 2>(200), tan_edges<60, 20>(200);
+  tan_paths<id<"[-60..60] 1/1000 round_floor|clamp">, 2>(150), tan_paths<id<"[-1..1] 1/1024 round_ceil|clamp">, 10>(150);
+  tan_paths<id<"[-1000000..1000000] 1/10 round_half_away|clamp">, 2>(150), tan_paths<id<"[-8..8] 2 round_half_even|clamp">, 20>(150);
+  tan_attempts<id<"[-60..60] 1/1000 round_floor|clamp">, id<"[-3/2..3/2] 1/1024">>(150);
+  tan_attempts<id<"[-1000..1000] 1/1048576 round_half_away|clamp">, id<"[-1.57..1.57] 1/100000">>(200);
+  tan_attempts<id<"[-8..8] 1/16 round_ceil|clamp">, id<"[-100000..100000] 1/1000">>(200);
+  tan_attempts<id<"[-1000000..1000000] 1000 round_half_even|clamp">, id<"[-1000..1000] 1/1048576">>(200);
+  tan_attempts<id<"[-10000000..10000000] 1/1000 round_half_away|clamp">, id<"[1570796/1000000..1570796326/1000000000] 1/1000000000">>(300);
+  // next to π/2, where the sets' bounds end: tan past 2^39 for the lean one
+  tan_dd_attempts<id<"[0..1000000000000000] 1/1000 round_floor|clamp">,
+                  id<"[1570796326790/1000000000000..1570796326794896/1000000000000000] 1/1000000000000000000000000000000">>(200);
+  tan_dd_attempts<id<"[-100000..100000] 1/1099511627776 round_ceil|clamp">, id<"[-1.57..1.57] 1/100000">>(60);
+  tan_dd_attempts<id<"[-1000..1000] 1/1000000000000000 round_half_away|clamp">, id<"[-1000..1000] 1/1024">>(60);
+  tan_dd_attempts<id<"[-8..8] 1/1208925819614629174706176 round_floor|clamp">, id<"[-3..3] 1/1208925819614629174706176">>(60);
+  tan_dd_attempts<id<"[-1000000000000..1000000000000] 1/1000 round_half_even|clamp">, id<"[-9..9] <1000>">>(60);
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
@@ -937,4 +1107,5 @@ int main(int argc, char** argv)
   dd_attempts<3, fp_log, id<"[-60..60] 3/1000000000000000000000000 round_half_away">>(20);
   exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
+  tangents();
 }

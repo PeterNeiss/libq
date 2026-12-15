@@ -86,6 +86,12 @@ def ddConsts (o : Out) (lo hi margin : ℚ) (W : ℕ) : Bool :=
 def hypC : ℚ := 36 / 2 ^ 106
 def hypK : ℚ := 1 + 1 / 2 ^ 40
 
+/-- What `TanSize` asks of the code's constants, and `tan_determinism` of the output's ends. -/
+def tanSizes (NS NC : ℕ) (Rel AbsX : ℚ) : Bool :=
+  3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 ∧ tanRel NS NC ≤ 1001 / 1000 * Rel ∧ 12 / 10 / 2 ^ 109 ≤ AbsX
+def tanEnds (o : Out) (KMax : ℕ) : Bool :=
+  (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ -(2 ^ KMax * o.q : ℤ) ≤ (o.first - 1) * o.p
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
@@ -321,6 +327,53 @@ def check (f : Array String) : Bool := Id.run do
     return z 10 = W ∧ z 11 = deep ∧ precisions W bits = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
       ∧ 1 ≤ x * 2 ^ bits ∧ x ≤ 2 ^ bits ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p -- what log_determinism asks of bits and W
       ∧ j.map o.store = some (.slot (z 12))
+  | "tan_double" =>
+    let NS := (z 1).toNat; let NC := (z 2).toNat; let x := d 5
+    let pole : Bool := machine.quarter x % 2 = 1 ∧ machine.sinPoly NS (machine.reduced x) = 0 -- tanPole
+    let t := machine.tan NS NC x
+    return tanSizes NS NC (d 3) (d 4) ∧ pole = (z 6 = 0 : Bool) ∧ (pole ∨ t = d 7 ∧ machine.tanBound (d 3) (d 4) t x = d 8)
+  | "tan_core" =>
+    let a := tanCore (z 1).toNat (z 2).toNat (mkRat (z 3) (z 4).toNat) (z 5).toNat
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "tan_edge" =>
+    let a := tanQuotient (z 1).toNat (z 2).toNat (z 3) (z 4) (z 5).toNat (z 6).toNat
+    return a.value = z 7 ∧ a.scale = z 8 ∧ a.error = (z 9).toNat
+  | "tan_path" =>
+    let some o := parseOut f | return false
+    let KMax := (z 8).toNat; let x := mkRat (z 9) (z 10).toNat
+    let W := startBits o; let deep := W + 192
+    let j := if x = 0 then some 0 else o.firstSlot (steps (tanCore (z 7).toNat KMax x) (noQuick o) (precisions W (3 * (64 * 1))))
+    return z 11 = W ∧ z 12 = deep ∧ precisions W (3 * (64 * 1)) = [W, 2 * W, 4 * W] ++ (if 4 * W < deep then [deep] else [])
+      ∧ tanEnds o KMax ∧ o.policy ≠ .wrap ∧ j.map o.store = some (.slot (z 13))
+  | "tan_fp" =>
+    let some o := parseOut f | return false
+    let NS := (z 7).toNat; let NC := (z 8).toNat
+    let (rd, x) := parseReading f 11
+    let (X, exact) : ℚ × Bool := match rd with
+      | .index _ p q j => (machine.inputDouble p q j, false)
+      | _ => (x, true)
+    let t := machine.tan NS NC X
+    let B := machine.tanBound (d 9) (d 10) t X
+    let bound := if exact then B else machine.rnd (B + machine.prod 12 (machine.rnd (1 / 2 ^ 50 * |X|)) (machine.tanSlope 47 t))
+    let pole : Bool := machine.quarter X % 2 = 1 ∧ machine.sinPoly NS (machine.reduced X) = 0
+    return tanSizes NS NC (d 9) (d 10) ∧ (exact ∨ o.p ≤ o.q) ∧ opt 16 = if pole then none else slot o (machine.fpDecide o t bound)
+  | "tan_dd" =>
+    let some o := parseOut f | return false
+    let (rd, x) := parseReading f 14
+    let X := machine.ddRead x rd
+    let T (full : Bool) : ℚ := machine.ddTrigBound (if full then d 13 else d 11) (d 12) X.hi
+    let v (full : Bool) : DD ℚ := machine.ddTan full X
+    let far (full : Bool) : Bool := (machine.ddSinCos full true X).hi = 0 ∨ 1 / 2 ^ 32 < machine.ddTanReach (T full) (v full).hi
+    let bound (full : Bool) : ℚ := machine.ddInputBound rd (machine.ddTanBound (T full) (v full).hi) X.hi (machine.tanSlope 50 (v full).hi)
+    let one (full : Bool) : Option ℤ := if far full then none
+      else match (machine.ddTry o false (d 8) (d 9) (d 10) (v full) (bound full)).bind (o.finish false) with
+        | some (.slot j) => some j
+        | _ => none
+    let j := (if z 7 = 1 then one false else none) <|> one true
+    let W := (z 21).toNat
+    let same (full : Bool) (i : ℕ) : Bool := if far full then 2 ^ 1023 ≤ d i else bound full = d i -- infinity reads as 2^1024
+    return same false 19 ∧ same true 20 ∧ j = opt 23 ∧ ddConsts o (d 8) (d 9) (d 10) W ∧ tanEnds o (z 22).toNat
+      ∧ 412 / 10 ^ 24 ≤ d 11 ∧ 183 / 2 ^ 106 ≤ d 13 ∧ 302 / 100 / 2 ^ 106 ≤ d 12 -- DdTrigSize
   | _ => return false
 
 def main (args : List String) : IO UInt32 := do

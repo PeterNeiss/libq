@@ -1126,7 +1126,7 @@ theorem ddDiv_err {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : x.hi = 0 ∨ 2 
     rw [U_val] at *; linarith
 
 /-- `div` of a numerator near the bottom of the double range by a divisor near 1: as small, and still a double-double. -/
-theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 / 2 ^ 200) (y₀ : 1 ≤ |y.hi|) (y₁ : |y.hi| ≤ 4) :
+theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 / 2 ^ 200) (y₀ : 1 / 2 ≤ |y.hi|) (y₁ : |y.hi| ≤ 4) :
     (b.ddDiv x y).Ok ∧ |(b.ddDiv x y).val| ≤ 1 / 2 ^ 190 := by
   have hU := U_val
   have hη := η_pos
@@ -1135,14 +1135,14 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
     have : slack ≤ 1 / 2 ^ 200 := by
       rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     linarith
-  have yh₀ : y.hi ≠ 0 := by intro h; rw [h, abs_zero] at y₀; linarith
+  have yh₀ : y.hi ≠ 0 := by intro h; rw [h, abs_zero] at y₀; norm_num at y₀
   have X := abs_nonneg x.hi
   unfold Machine.ddDiv
   dsimp only
   have i₁ := b.rnd_err (1 / y.hi)
-  have i₀ : |1 / y.hi| ≤ 1 := by rw [abs_div, abs_one, div_le_one (by linarith)]; exact y₀
+  have i₀ : |1 / y.hi| ≤ 2 := by rw [abs_div, abs_one, div_le_iff₀ (by linarith)]; linarith
   set I := b.rnd (1 / y.hi)
-  have i₂ : |I| ≤ 1.0001 := by
+  have i₂ : |I| ≤ 2.0001 := by
     have := abs_sub_abs_le_abs_sub I (1 / y.hi); rw [hU] at i₁; norm_num at hη' ⊢; linarith
   have i₃ : |I * y.hi - 1| ≤ 1.001 * U := by
     have e : I * y.hi - 1 = (I - 1 / y.hi) * y.hi := by field_simp
@@ -1153,7 +1153,7 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
       _ ≤ U * 1 + η * 4 := by rw [h₁]; gcongr
       _ ≤ _ := by rw [hU]; norm_num at hη' ⊢; linarith
   have q₀ := b.rnd_err (x.hi * I)
-  have xI : |x.hi * I| ≤ 1.0001 * |x.hi| := by rw [abs_mul, mul_comm]; gcongr
+  have xI : |x.hi * I| ≤ 2.0001 * |x.hi| := by rw [abs_mul, mul_comm]; gcongr
   set q := b.rnd (x.hi * I)
   have q₁ := abs_sub_abs_le_abs_sub q (x.hi * I)
   have q₂ : |q * y.hi - x.hi| ≤ 2.01 * U * |x.hi| + 4 * η := by
@@ -1206,7 +1206,7 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
   have r₁ : |b.rnd (C + D)| ≤ 10 * U * |x.hi| + 40 * η := by rw [hU] at *; linarith
   set r := b.rnd (C + D)
   have s₁ := b.rnd_err (r * I)
-  have s₂ : |r * I| ≤ 1.0001 * |r| := by rw [abs_mul, mul_comm]; gcongr
+  have s₂ : |r * I| ≤ 2.0001 * |r| := by rw [abs_mul, mul_comm]; gcongr
   have s₃ := abs_sub_abs_le_abs_sub (b.rnd (r * I)) (r * I)
   have q₄ : 0.2499 * |x.hi| ≤ |x.hi * I| := by
     have h₁ : 1 - 1.001 * U ≤ |I| * |y.hi| := by

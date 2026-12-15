@@ -37,6 +37,10 @@ public import Libq.Hyperbolic
 public import Libq.HypCore
 public import Libq.DDHyp
 public import Libq.HypCall
+public import Libq.Tan
+public import Libq.TanDouble
+public import Libq.TanDD
+public import Libq.TanCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -71,6 +75,10 @@ public import Libq.HypCall
 /-- info: 'Libq.tanh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.tanh_determinism
+
+/-- info: 'Libq.tan_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.tan_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

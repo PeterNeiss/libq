@@ -48,9 +48,53 @@ structure DdResult (v : DD ℝ) (bound y : ℝ) : Prop where
   bound_ge : 0 ≤ bound
   close : |v.val - y| ≤ 1.2 * bound
 
-/-- **Determinism of a function of one input, on every tier.** `dbl` and `dd` say which of the tiers take the output, and
-`full` which of the two kernels answered. `deep` and `narrow` say that some precision of the integer path decides where a
-tier does. -/
+/-- What the integer path has to show after the double-double tier: some precision decides outright, or leaves an interval
+far below what the tier's margin does. -/
+def Call.Narrow (c : Call) (o : Out) : Prop := ∃ s ∈ c.steps, s.refuse = false ∧ ((o.decide s.approx).isSome
+  ∨ (s.approx.Holds c.y ∧ s.approx.error ≠ 2 ^ 64 - 1 ∧ 2 * s.approx.error * 2 ^ (-s.approx.scale) * o.factor ≤ U / 2))
+
+/-- **Determinism on every tier.** `dbl` and `dd` say which of the tiers take the output, and `full` which of the two
+kernels answered. The code leaves the calls where `pole` or `far` holds to the next path, so the kernels' facts are
+asked elsewhere alone, and the double one's for a result that decides. -/
+theorem every_tier {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
+    (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ} {pole : Build → Prop}
+    (double : dbl = true → ∀ (b : Build) (j : ℤ), ¬pole b → b.fpDecide o (value b) (bound b) = some j →
+      KernelResult (value b) (bound b) c.y
+        ∧ (c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ (o.decide s.approx).isSome))
+    {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
+    {ddb : Build → Bool → ℝ} {far : Build → Bool → Prop}
+    (ddk : dd = true → ∀ b full, ¬far b full → DdResult (ddv b full) (ddb b full) c.y ∧ (c.exact = none → c.Narrow o))
+    {fast : Build → Option Stored}
+    (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
+      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ (b.ddTry o inRange lo hi margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s))
+    (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+  have settles : ∀ {s : Step}, s.refuse = false → (o.decide s.approx).isSome → (o.settle s).isSome := fun hf hd =>
+    orElse_isSome _ (by simpa [hf] using hd)
+  refine determinism_of exact_eq cores (fun b s h => ?_) b₁ b₂
+  rcases hf b s h with h | ⟨hb, hp, h⟩ | ⟨hb, full, hp, h⟩
+  · exact .inl h
+  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨⟨k₁, k₂, k₃, k₄⟩, deep⟩ := double hb b j hp h₁
+    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
+    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
+    obtain ⟨s, hs, hf, hd⟩ := deep hz
+    exact ⟨s, hs, settles hf hd⟩
+  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨⟨k₁, k₂, k₃⟩, narrow⟩ := ddk hb b full hp
+    have input := ddTry_input b (hd hb) k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
+    refine .inr ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) (ddb b full) (b.ddValueIndex o (ddv b full)).hi
+      (b.ddValueIndex o (ddv b full)).lo, ⟨hr, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
+    obtain ⟨s, hs, hf, hd'⟩ := narrow hz
+    refine ⟨s, hs, settles hf ?_⟩
+    rcases hd' with h | ⟨h₃, h₄, h₅⟩
+    · exact h
+    · exact decide_of_dd b (hd hb) k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
+
+/-- **Determinism of a function whose kernels hold everywhere.** `deep` and `narrow` say that some precision of the integer
+path decides where a tier does. -/
 theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
     {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ}
     (kernel : dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
@@ -60,34 +104,19 @@ theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     (deep : dbl = true → c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j → ∃ s ∈ c.steps,
       s.refuse = false ∧ (o.decide s.approx).isSome)
-    (narrow : dd = true → c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ ((o.decide s.approx).isSome
-      ∨ (s.approx.Holds c.y ∧ s.approx.error ≠ 2 ^ 64 - 1 ∧ 2 * s.approx.error * 2 ^ (-s.approx.scale) * o.factor ≤ U / 2)))
+    (narrow : dd = true → c.exact = none → c.Narrow o)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
       ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
-  have settles : ∀ {s : Step}, s.refuse = false → (o.decide s.approx).isSome → (o.settle s).isSome := fun hf hd =>
-    orElse_isSome _ (by simpa [hf] using hd)
-  refine determinism_of exact_eq cores (fun b s h => ?_) b₁ b₂
+  refine every_tier hr exact_eq cores ho (value := value) (bound := bound) (pole := fun _ => False)
+    (fun hb b j _ hj => ⟨kernel hb b, fun hz => deep hb hz b j hj⟩) hd (ddv := ddv) (ddb := ddb) (far := fun _ _ => False)
+    (fun hb b full _ => ⟨ddk hb b full, narrow hb⟩) (fun b s h => ?_) b₁ b₂
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
   · exact .inl h
-  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
-    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
-    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
-    obtain ⟨s, hs, hf, hd⟩ := deep hb hz b j h₁
-    exact ⟨s, hs, settles hf hd⟩
-  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨k₁, k₂, k₃⟩ := ddk hb b full
-    have input := ddTry_input b (hd hb) k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
-    refine .inr ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) (ddb b full) (b.ddValueIndex o (ddv b full)).hi
-      (b.ddValueIndex o (ddv b full)).lo, ⟨hr, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
-    obtain ⟨s, hs, hf, hd'⟩ := narrow hb hz
-    refine ⟨s, hs, settles hf ?_⟩
-    rcases hd' with h | ⟨h₃, h₄, h₅⟩
-    · exact h
-    · exact decide_of_dd b (hd hb) k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
+  · exact .inr (.inl ⟨hb, id, h⟩)
+  · exact .inr (.inr ⟨hb, full, id, h⟩)
 
 /-! ## Roundings of the bounds -/
 

@@ -66,6 +66,34 @@ noncomputable def ddTrigAttemptBound (b : Build) (size : DdTrigSize) (x : ℚ) (
   let X := b.ddRead x rd
   b.ddInputBound rd (b.ddTrigBound (size.Abs full) size.Red X.hi) X.hi 1
 
+/-- The kernels' bound as the code rounds it. -/
+theorem ddTrigBound_ge (b : Build) {Abs Red x : ℝ} (A₀ : 0 ≤ Abs) (s₃ : 3.02 / 2 ^ 106 ≤ Red) :
+    0.999 * (Abs + Red * max 1 |x|) + 990 * η ≤ b.ddTrigBound Abs Red x := by
+  have hU := U_val
+  have hη := η_pos
+  have tiny := tiny_η
+  have M₁ := le_max_left 1 |x|
+  have R₀ : 0 ≤ Red := le_trans (by positivity) s₃
+  set M := max 1 |x| with hM
+  have M₀ : 0 ≤ M := by linarith
+  have RM : 0 ≤ Red * M := by positivity
+  unfold Machine.ddTrigBound
+  rw [← hM]
+  have a₁ := prod_ge b 30 R₀ M₀
+  have p₀ : 0 ≤ Abs + b.prod 30 Red M := by
+    have : Red * M * (1 - U) - η ≤ b.prod 30 Red M := a₁
+    have big : η ≤ Red * M * (1 - U) := by
+      have h₁ := η_le_200
+      have h₂ : 3.02 / 2 ^ 106 * 1 ≤ Red * M := mul_le_mul s₃ M₁ zero_le_one R₀
+      rw [hU]; norm_num at h₁ h₂ ⊢; linarith
+    linarith
+  have a₂ := rnd_ge b p₀
+  have a₃ := b.rnd_nonneg p₀
+  have a₄ := rnd_ge b (x := b.rnd (Abs + b.prod 30 Red M) + 1 / 2 ^ 500) (by positivity)
+  have t₀ : (0 : ℝ) ≤ 1 / 2 ^ 500 := by positivity
+  generalize (1 : ℝ) / 2 ^ 500 = τ at *
+  rw [hU] at *; linarith
+
 theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {rd : DdReading}
     (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddTrigValue b cosine x rd full) (ddTrigAttemptBound b size x rd full) (sin (x + turn cosine * (π / 2))) := by
@@ -103,23 +131,8 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
   set v := if full then b.fullTrig cosine X else b.leanTrig cosine X
   -- the bound as the code rounds it
   have RM : 0 ≤ size.Red * M := by positivity
-  have bound : 0.999 * (size.Abs full + size.Red * M) + 990 * η ≤ b.ddTrigBound (size.Abs full) size.Red X.hi := by
-    unfold Machine.ddTrigBound
-    rw [← hM]
-    have a₁ := prod_ge b 30 R₀ M₀
-    have p₀ : 0 ≤ size.Abs full + b.prod 30 size.Red M := by
-      have : size.Red * M * (1 - U) - η ≤ b.prod 30 size.Red M := a₁
-      have big : η ≤ size.Red * M * (1 - U) := by
-        have h₁ := η_le_200
-        have h₂ : 3.02 / 2 ^ 106 * 1 ≤ size.Red * M := mul_le_mul s₃ M₁ zero_le_one R₀
-        rw [hU]; norm_num at h₁ h₂ ⊢; linarith
-      linarith
-    have a₂ := rnd_ge b p₀
-    have a₃ := b.rnd_nonneg p₀
-    have a₄ := rnd_ge b (x := b.rnd (size.Abs full + b.prod 30 size.Red M) + 1 / 2 ^ 500) (by positivity)
-    have t₀ : (0 : ℝ) ≤ 1 / 2 ^ 500 := by positivity
-    generalize (1 : ℝ) / 2 ^ 500 = τ at *
-    rw [hU] at *; linarith
+  have bound : 0.999 * (size.Abs full + size.Red * M) + 990 * η ≤ b.ddTrigBound (size.Abs full) size.Red X.hi :=
+    ddTrigBound_ge b A₀ s₃
   have total := ddInputBound_ge b rd (x := X.hi) (slope := 1) zero_le_one (bound := b.ddTrigBound (size.Abs full) size.Red X.hi)
     (by
       have h₁ := η_le_200
