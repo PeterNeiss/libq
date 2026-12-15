@@ -115,9 +115,11 @@ How far that point is, nobody knows in advance for an arbitrary grid. Bounds
 on the worst case exist only for fixed formats such as binary64, found by
 long searches; this is the table-maker's dilemma, and no amount of testing
 solves it. So the engine caps the doubling at four times the start precision
-W, the output's bits plus 8 (at least 16). A function whose results can come
-close to a grid point by an amount the input bounds (tanh x → 1, sin x → x,
-eˣ → 0) then runs once more, at up to 2048 extra bits. A result still
+W, the output's bits plus 8 (at least 16). Where the input's grid bounds how
+close a result can come to a grid point without reaching it (tanh x → 1,
+atan x → 0, log₂ x near 8, √x near 2, eˣ → 0), the function then runs once more
+with the bits that this takes, up to 2048 of them. `sqrt`, `cbrt` and `hypot` onto
+a notch 1/q are always decided this way, short of that limit. A result still
 undecided after that lies within about 2^−4W of a boundary, and the engine
 stores the point nearest its last approximation: the same in every build, but
 a guess, which may be the wrong neighbour.

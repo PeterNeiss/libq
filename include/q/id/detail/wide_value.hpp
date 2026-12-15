@@ -111,6 +111,7 @@ namespace q::detail
   constexpr int grid_bits(const grid_int& v) { return bit_width_of(abs(v)); }
 
   // The bits of B's values as fractions J·n/d: the numerator and the denominator together.
+  // (A grid of small values alone, [1e-200..1e-195], has a negative magnitude, but its denominator is no shorter.)
   template <num_like B>
   inline constexpr int exact_value_bits = []
   {
@@ -124,7 +125,7 @@ namespace q::detail
       return 128; // a 64-bit rational
     else
     {
-      return grid_magnitude_bits<B> + grid_bits(grid_denominator(notch_of<B>))
+      return std::max(grid_magnitude_bits<B>, 0) + grid_bits(grid_denominator(notch_of<B>))
            + grid_bits(grid_numerator(notch_of<B>));
     }
   }();

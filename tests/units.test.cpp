@@ -1533,6 +1533,34 @@ TEST(PiTierTest, arcs_into_a_unit_of_many_turns_agree_with_the_exact_engine) {
     static_assert(math::asin<up>(wide{"1/562949953421312"_q} * one) == "1/16"_q * gturn);
 }
 
+// An angle or an argument 10^-30 off one whose result is rational (Niven): the precision cap stored that rational
+// result itself, under round_ceil and round_floor too.
+TEST(PiTierTest, results_next_to_nivens_values) {
+    constexpr grid_number e = 1e-30_g;
+    using angle             = id<quantity_key<si::degree, id<key{grid{{-180, 180}, e}}>>>;
+    using flat              = id<quantity_key<si::degree, id<key{grid{{-60, 60}, e}}>>>;
+    using ratio             = id<quantity_key<one, id<key{grid{{-2, 2}, e}}>>>;
+    using unit              = id<quantity_key<one, id<key{grid{{-1, 1}, e}}>>>;
+    using up                = id<"[-2..2] 1/256 round_ceil|clamp">;
+    using down              = id<"[-2..2] 1/256 round_floor|clamp">;
+    using up_deg            = id<"[-180..180] 1/256 [deg] round_ceil">;
+    using up_rad            = id<"[-4..4] 1/256 round_ceil|clamp">;
+    const auto at           = [](auto x) { return test::at_run_time(x); };
+    constexpr auto n        = per<256>;
+    EXPECT_EQ(math::sin<up>(at(angle{e, si::degree})), n);
+    EXPECT_EQ(math::sin<down>(at(angle{-e, si::degree})), -n);
+    EXPECT_EQ(math::sin<up>(at(angle{30 + e, si::degree})), 0.5_g + n);
+    EXPECT_EQ(math::sin<down>(at(angle{90 - e, si::degree})), 1 - n); // 1 − 1.5e-64
+    EXPECT_EQ(math::cos<down>(at(angle{e, si::degree})), 1 - n);
+    EXPECT_EQ(math::cos<up>(at(angle{60 - e, si::degree})), 0.5_g + n);
+    EXPECT_EQ(math::tan<up>(at(flat{45 + e, si::degree})), 1 + n);
+    EXPECT_TRUE(math::atan<up_deg>(at(ratio{e, one})) == "1/256"_q * si::degree);
+    EXPECT_TRUE(math::atan<up_deg>(at(ratio{1 + e, one})) == "11521/256"_q * si::degree);
+    EXPECT_TRUE(math::asin<up_deg>(at(unit{0.5_g + e, one})) == "7681/256"_q * si::degree);
+    EXPECT_TRUE(math::acos<up_deg>(at(unit{1 - e, one})) == "1/256"_q * si::degree);
+    EXPECT_TRUE((value_cast<si::radian, up_rad>(at(angle{e, si::degree})) == "1/256"_q * si::radian));
+}
+
 // tan of a degree angle: rounded once, exact at 0 and ±45°, its bound from the lattice point nearest a pole.
 TEST(PiTierTest, tan_of_degrees_rounds_once) {
     using deg = id<"[-89.75..89.75] 1/4 [deg]">;

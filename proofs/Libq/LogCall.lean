@@ -161,11 +161,11 @@ noncomputable def logAttemptBound (b : Build) (size : LogSize) (x : ℚ) (rd : R
   | .exact => b.expBound size.Rel |v|
   | .index _ _ _ => b.logSlopeBound (b.expBound size.Rel |v|) (rd.double b x)
 
-/-- The call, for an input of `bits` bits. log has no deep step. -/
+/-- The call, for an input of `bits` bits, which the deep step adds. -/
 noncomputable def logCall (x : ℚ) (bits W : ℕ) (quick : ℕ → Quick) : Call where
   y := log x
   exact := if x = 1 then some 0 else none
-  steps := steps (logCore bits x) quick (precisions W 0)
+  steps := steps (logCore bits x) quick (precisions W bits)
 
 /-! ## The double-double tier's part -/
 
@@ -342,11 +342,10 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
         linarith
   have size₁ : bits.size ≤ 11 := Nat.size_le.2 (by omega)
   have size₀ : bits < 2 ^ bits.size := Nat.lt_size_self bits
-  have holds : ∀ V, 16 ≤ V → V ≤ 4 * W → (logCore bits x V).Holds (log x) := fun V h h' =>
+  have holds : ∀ V, 16 ≤ V → V ≤ 4096 → (logCore bits x V).Holds (log x) := fun V h h' =>
     logCore_holds h (by omega) hx
-  have top : ∀ V ∈ precisions W 0, V ≤ 4 * W := fun V h => by
-    unfold precisions at h; simp at h; omega
-  have hh := holds (4 * W) (by omega) le_rfl
+  have top : ∀ V ∈ precisions W bits, V ≤ 4096 := fun V h => mem_precisions_le hW' h
+  have hh := holds (4 * W) (by omega) (by omega)
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   -- the cap: its error is 16 and the exponent, against the bits that the core adds for it
   set a := logCore bits x (4 * W) with ha

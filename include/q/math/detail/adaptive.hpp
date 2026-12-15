@@ -323,7 +323,7 @@ namespace q::math::detail::engine
 
   // v at scale S within err units (a double of any size): past 2^Bits units v moves to a coarser scale until the
   // bound fits (halving a double is exact; the shift rounds within ½, so 2 more units).
-  template <int Bits = 62, std::size_t K>
+  template <int Bits, std::size_t K>
   constexpr approx<K> approx_within(const wide_sint<K>& v, int S, double err) noexcept
   {
     int sh{0};
@@ -696,7 +696,7 @@ namespace q::math::detail::engine
   // (taken as is). It starts at W0 and doubles W while the result is undecided, up to Cap.
 
   // The deep step: a function whose results come close to a grid point by an amount the input bounds
-  // (tanh x → 1 as 2e^−2x, sin x → x by x³/6, e^x → 0) declares deep_extra,
+  // (tanh x → 1 as 2e^−2x, sin x → x by x³/6, e^x → 0, atan x → 0 as x) declares deep_extra,
   // the bits past W0 that separate such a result from the point.
   // Still undecided at the cap, the driver runs once at W0 + deep_extra before it falls back to the nearest slot.
   inline constexpr int deep_limit = 2048; // past it a result stays the cap's guess
@@ -1258,9 +1258,9 @@ namespace q::math::detail::engine
     return {horner<series::cos, S, false>(mul_unit<S>(r, r)), 4 * dr + 12};
   }
 
-  // Σ ±x^(2k+1)/(2k+1) at scale T from |x| < 1 and x² (Sign +1: atanh's series, −1: atan's alternating one),
+  // atan x = Σ (−1)^k x^(2k+1)/(2k+1) at scale T from |x| < 1 and x²,
   // until a term vanishes: on magnitudes, then x's sign.
-  template <int Sign, std::size_t K>
+  template <std::size_t K>
   constexpr wide_sint<K> odd_series(const wide_sint<K>& x, const wide_sint<K>& x2, int T) noexcept
   {
     const fraction f{magnitude(x2), T};
@@ -1268,16 +1268,15 @@ namespace q::math::detail::engine
     for (int k = 0; !p.is_zero(); ++k)
     {
       const wide_uint<K> term{divmod_small(p, static_cast<std::uint64_t>(2 * k + 1)).Quotient};
-      sum = (Sign < 0 && k % 2 != 0) ? sum - term : sum + term;
+      sum = k % 2 != 0 ? sum - term : sum + term;
       p   = p * f;
     }
     const wide_sint<K> r{sum};
     return x.negative() ? -r : r;
   }
 
-  // The tables below are one constant each up to this scale; past it one per entry,
-  // so that each entry has the compiler's whole evaluation budget
-  // (GCC's 2^25 operations, which log_table passes near S = 500 and an entry near S = 1500).
+  // atan_eighths is one constant up to this scale; past it one per entry,
+  // so that each entry has the compiler's whole evaluation budget (GCC's 2^25 operations).
   inline constexpr int whole_table_bits = 400;
 
   // Entry(0) … Entry(N − 1).
@@ -1304,19 +1303,33 @@ namespace q::math::detail::engine
     fixed_t<S + 2> Log;
     fixed_t<S + 8> Inv;
   };
+  // ½·log((j + 1)/j) = atanh(1/(2j + 1)) at scale T, by divisions by small numbers alone
+  // (a constant each, for the evaluation budget).
+  template <int T, int J>
+  inline constexpr fixed_t<T + 8> log_step = inverse_series<limbs_of<fixed_t<T + 8>>>(2 * J + 1, +1, T);
+  // log(j/32) is the sum of the steps from 32 to j.
   template <int S>
-  inline constexpr auto log_table = make_table<S, log_tab_hi - log_tab_lo + 1, [](int k)
+  inline constexpr auto log_table = []<int... K>(std::integer_sequence<int, K...>)
   {
-    constexpr int T{S + 16};
+    constexpr int T{S + 24};
     using I = fixed_t<T + 8>;
-    const int j{log_tab_lo + k};
-    // log(j/32) = 2·atanh(z), z = (j − 32)/(j + 32), |z| ≤ 0.19.
-    const I z  {div_small(I{j - 32} << T, static_cast<std::uint64_t>(j + 32))};
-    const I sum{odd_series<+1>(z, mul_q(z, z, T), T)};
-    return log_entry<S>{
-      static_cast<fixed_t<S + 2>>(round_shift(sum << 1, T - S)),
-      static_cast<fixed_t<S + 8>>(round_shift(div_small(I{32} << T, static_cast<std::uint64_t>(j)), T - S))};
-  }>();
+    const std::array<I, sizeof...(K)>       step{log_step<T, log_tab_lo + K>...};
+    std::array<log_entry<S>, sizeof...(K) + 1> t{};
+    auto set = [&](int j, const I& half)
+    {
+      t[static_cast<std::size_t>(j - log_tab_lo)] = {
+        static_cast<fixed_t<S + 2>>(round_shift(half << 1, T - S)),
+        static_cast<fixed_t<S + 8>>(round_shift(div_small(I{32} << T, static_cast<std::uint64_t>(j)), T - S))};
+    };
+    I half{0};
+    set(32, half);
+    for (int j = 32; j < log_tab_hi; ++j)
+      set(j + 1, half = half + step[static_cast<std::size_t>(j - log_tab_lo)]);
+    half = I{0};
+    for (int j = 32; j-- > log_tab_lo;)
+      set(j, half = half - step[static_cast<std::size_t>(j - log_tab_lo)]);
+    return t;
+  }(std::make_integer_sequence<int, log_tab_hi - log_tab_lo>{});
 
   // log m for m in [0.7, 1.42], m within dm units, with no division:
   // j = round(32m), u = m·(32/j) − 1 (|u| ≤ 1/44), log m = log(j/32) + log(1 + u).
@@ -1382,7 +1395,7 @@ namespace q::math::detail::engine
     for (int i = 0; i < 3; ++i)
       t = div_q(t, one + sqrt_q(one + mul_q(t, t, T), T), T);
     // |t| ≤ tan(π/32) < 0.1; a plain alternating series.
-    const I sum{odd_series<-1>(t, mul_q(t, t, T), T)};
+    const I sum{odd_series(t, mul_q(t, t, T), T)};
     return static_cast<fixed_t<S + 2>>(round_shift(sum << 3, T - S));
   }>();
 

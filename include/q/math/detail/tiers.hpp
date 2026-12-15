@@ -152,6 +152,13 @@ namespace q::math::detail::engine
   template <num_like In>
   inline constexpr double input_rel = fp_exact_input<In> ? 0.0 : 0x1p-50;
 
+  // Next to a pole of f (tan, atanh) the input's rounding times the slope there is only the first order of what it
+  // moves f by: by any amount, where the rounding is the size of the distance to the pole.
+  // A result that fp_decide takes has a bound below a third of a notch, so onto a notch of at most 1
+  // it lies far enough from the pole.
+  template <num_like Out, num_like In>
+  inline constexpr bool near_pole_ok = fp_exact_input<In> || (notched<Out> && notch_of<Out> <= 1);
+
   // An integer near t (the nearest in the default rounding mode); NaN stays NaN.
   // The tests below only need J to be an integer, so no compiler rewrite can make them pass wrongly,
   // unlike the add-and-subtract-2^52 trick, which reassociation folds away.
@@ -619,7 +626,9 @@ namespace q::math::detail::engine
     return fp_decide(t, bound, out);
   }
 
-  // pow = e^(e·ln b): the inputs' roundings move it by |e|·rel(b) and |e·ln b|·rel(e), relatively.
+  // pow = e^(e·ln b): the inputs' roundings move it by |e|·rel(b) and |e·ln b|·rel(e), relatively,
+  // which is the first order alone: the entry takes the tier for |e| ≤ 2^40 only (or an exact b), the dd tier for
+  // |e| ≤ 2^62, so that both stay below 2^-10.
   template <num_like Out, num_like InB, num_like InE>
   inline bool fp_attempt_pow(const InB& bi, const InE& ei, Out& out)
   {

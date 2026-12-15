@@ -61,7 +61,7 @@ and the speed each guard costs, are in
 - **Correctly rounded, except within about 2^−4W of a boundary.** W is the
   start precision (the output's bits plus 8, at least 16). The engine doubles
   it twice, and a function that can come close to a grid point (tanh x → 1,
-  sin x → x) runs once more at up to 2048 extra bits. A result still
+  atan x → 0, √x near 2) runs once more at up to 2048 extra bits. A result still
   undecided then is stored as the point nearest its last approximation: the
   same in every build, but possibly the wrong neighbour. Nobody knows a bound
   that rules this out for an arbitrary grid: the table-maker's dilemma.

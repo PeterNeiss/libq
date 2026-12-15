@@ -76,9 +76,11 @@ namespace q::math::detail::engine
 
   // x·(n/d)·π^P for P = ±1: π from pi_q at T = S + B bits, B covering |x·n/d|, so its error adds at most one unit;
   // the division truncates one more.
-  template <std::size_t E, int Bits, int P, std::size_t KF = 1>
+  // Near: the bits of x·n/d.
+  template <std::size_t E, int Bits, int P, std::size_t KF, int Near>
   struct pi_scale_core : pi_angle<E, KF>
   {
+    static constexpr int deep_extra = Near; // a small x
     constexpr maybe_exact<E> exact() const { return is_zero(this->X) ? maybe_exact<E>{this->X} : std::nullopt; }
 
     template <int W>
@@ -105,9 +107,12 @@ namespace q::math::detail::engine
   // sin or cos of an angle x·(n/d)·π (a unit with a factor of π: °, a turn):
   // t = x·n/d half turns is reduced exactly by k = round(2t) quarter turns, so only r = π·(t − k/2), |r| ≤ π/4,
   // is approximated. Exact where Niven's theorem allows a rational value: 0, ±1/2, ±1.
-  template <std::size_t E, bool Cos, std::size_t KF = 1>
+  // Near: the bits of t.
+  template <std::size_t E, bool Cos, std::size_t KF, int Near>
   struct pi_trig_core : pi_angle<E, KF>
   {
+    // Near ±1 a result is off by the square of t's distance: 2·Near bits, 16 of which the start has.
+    static constexpr int deep_extra = 2 * Near - 16;
     constexpr maybe_exact<E> exact() const
     {
       const auto m{this->template multiple_mod<6, 12>()}; // 6t mod 12: the angle in multiples of 30°
@@ -153,9 +158,10 @@ namespace q::math::detail::engine
   // Down more bits keep it as far from 0 as θ is. The double tier decides such a value by its relative bound,
   // so the integer path has to decide it before its cap.
   enum class arc_fn : unsigned char { asin, acos, atan, atan2 };
-  template <arc_fn Fn, std::size_t E, int Bits, int Amp, int Down>
+  template <arc_fn Fn, std::size_t E, int Bits, int Amp, int Down, int Near>
   struct pi_arc_core
   {
+    static constexpr int deep_extra = Near; // near Niven's values, as the radian cores
     wide_rational<E> Y, X; // atan2(Y, X); the others take X
     std::uint64_t    N, D; // the unit's factor n/d
 
@@ -235,11 +241,12 @@ namespace q::math::detail::engine
 
   // tan of an angle x·(n/d)·π: t = x·n/d half turns reduced exactly by k = round(2t) quarter turns,
   // r = π·(2t − k)/2 with |r| ≤ π/4, then tan = sin r/cos r for an even k and −cos r/sin r for an odd one
-  // (sin r is not 0: the input grid holds no pole). The quotient's bound as trig_core's tan. Exact by Niven at tan 0
-  // and ±1 (t ≡ 0, ±¼ mod 1).
-  template <std::size_t E, int KMax>
+  // (sin r is not 0: the input grid holds no pole). The quotient as trig_core's tan. Exact by Niven at tan 0
+  // and ±1 (t ≡ 0, ±¼ mod 1). Near: the bits of t.
+  template <std::size_t E, int KMax, int Near>
   struct pi_tan_core : pi_angle<E>
   {
+    static constexpr int deep_extra = Near; // near 0 and ±1
     constexpr maybe_exact<E> exact() const
     {
       const auto q{this->template multiple_mod<4, 4>()}; // 4t mod 4
@@ -256,22 +263,10 @@ namespace q::math::detail::engine
       using I = fixed_t<S + KMax + 4>;
       constexpr std::size_t K{limbs_of<I>};
       const auto [k, r] = this->template reduced<J, I, S, P>(); // k quarter turns and the rest
-      const bool odd{(k.Word[0] & 1u) != 0};
       const fixed_approx<K> sn{sin_series<S>(r, 2)}, cs{cos_series<S>(r, 2)};
-      const fixed_approx<K> nu{odd ? fixed_approx<K>{-cs.Value, cs.Error} : sn};
-      const fixed_approx<K> de{odd ? sn : cs};
-      // (δn + |t|·δd)/(|d| − δd) + 2 units, and the test for a value past 2^KMax: bounds, in doubles widened a hair.
-      const double nd{static_cast<double>(nu.Value)}, dd{static_cast<double>(de.Value)};
-      const double ad{dd < 0 ? -dd : dd}, an{nd < 0 ? -nd : nd};
-      const double ed{static_cast<double>(de.Error)}, en{static_cast<double>(nu.Error)};
-      if (ed < ad && (an - en) / (ad + ed) * (1 - 0x1p-40) > ::q::detail::ldexp(1.0, KMax))
-        return approx<K>::beyond(nu.Value.negative() != de.Value.negative(), KMax);
-      if (!(2 * ed < ad))
-        return approx<K>::unresolved(S);
-      const double unit_value{::q::detail::ldexp(1.0, S)};
-      const I      t  {div_q(nu.Value, de.Value, S)};
-      const double at {(an + en) / (ad - ed)};
-      return approx_within(t, S, ((en + at * ed) / (ad - ed) * unit_value + 2) * (1 + 0x1p-40) + 1);
+      if ((k.Word[0] & 1u) != 0)
+        return tan_quotient<S, KMax>(fixed_approx<K>{-cs.Value, cs.Error}, sn);
+      return tan_quotient<S, KMax>(sn, cs);
     }
   };
 } // namespace q::math::detail::engine
@@ -466,6 +461,7 @@ namespace q
       static constexpr std::size_t KF{q::detail::fits_rational(Ratio)
                                         ? 1
                                         : q::detail::limbs_for_bits(std::max(n.bit_width(), d.bit_width()) + 1)};
+      static constexpr int         bits{static_cast<int>(n.bit_width() + d.bit_width())};
       // A core of this factor on q's number.
       template <class Core, class QR>
       static constexpr Core core(const QR& q)
@@ -482,7 +478,8 @@ namespace q
     {
       namespace engine = q::math::detail::engine;
       using P          = pi_factor<magnitude_of(QR::reference.unit()).Ratio>;
-      using core       = engine::pi_trig_core<engine::input_limbs<typename QR::rep>, Cos, P::KF>;
+      using V          = typename QR::rep;
+      using core       = engine::pi_trig_core<engine::input_limbs<V>, Cos, P::KF, engine::input_bits<V> + P::bits>;
       return q::math::detail::entry::anchoring::evaluate<Out>(P::template core<core>(q));
     }
     template <num_like Out, bool Cos, quantity_like QR>
@@ -562,7 +559,7 @@ namespace q
       constexpr std::size_t E{std::max({engine::input_limbs<In>...})};
       constexpr int         bits{std::max({engine::input_bits<In>...})};
       using W = q::detail::wide_rational<E>;
-      engine::pi_arc_core<P::fn, E, bits, P::amp, P::down> core{};
+      engine::pi_arc_core<P::fn, E, bits, P::amp, P::down, (engine::input_bits<In> + ...)> core{};
       core.N = P::n;
       core.D = P::d;
       if constexpr (sizeof...(In) == 2)
@@ -694,7 +691,8 @@ namespace q
       using T = pi_tan_facts<f, V>;
       static_assert(!T::pole, "units: tan of an angle whose grid holds a pole (an odd multiple of 90°)");
       constexpr grid_int n{q::detail::grid_numerator(f)}, d{q::detail::grid_denominator(f)};
-      const engine::pi_tan_core<engine::input_limbs<V>, T::kmax> core{
+      constexpr int near{engine::input_bits<V> + n.bit_width() + d.bit_width()};
+      const engine::pi_tan_core<engine::input_limbs<V>, T::kmax, near> core{
         engine::exact_input(q::detail::value_of(q)), static_cast<std::uint64_t>(n), static_cast<std::uint64_t>(d),
         false};
       if constexpr (stores_any_value<Out> || (lower_of<Out> <= -T::bound && T::bound <= upper_of<Out>))
@@ -730,7 +728,7 @@ namespace q
       using V          = typename QR::rep;
       using P          = pi_factor<F.Ratio>;
       using core       = engine::pi_scale_core<engine::input_limbs<V>, engine::in_mag<V> + P::n.bit_width() + 4, F.Pi,
-                                               P::KF>;
+                                               P::KF, engine::input_bits<V> + P::bits>;
       return q::math::detail::entry::anchoring::evaluate<Out>(P::template core<core>(q));
     }
   } // namespace detail
