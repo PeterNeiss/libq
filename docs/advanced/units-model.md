@@ -385,7 +385,7 @@ translation units (best of three). On the maintainer's machine:
 
 | Compiler | id.hpp | units.hpp | 200 num expressions | as quantities |
 |---|---:|---:|---:|---:|
-| GCC 16, C++26 | 0.61 s | 1.23 s | 5.54 s | 10.16 s |
+| GCC 16, C++26 | 0.56 s | 1.15 s | 5.06 s | 9.22 s |
 
 The header adds about 0.6 s; printing (`units/io.hpp`, through
 `id/io.hpp`) adds another 0.4 s. Units of your own need only

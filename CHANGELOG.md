@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 — 2026-12-15
 
 The library is libq, the quantity library, named the way libm is the math
 library. Its namespace is `q` (`q::id<"[0..100] clamp">`, `q::units`,
@@ -9,6 +9,22 @@ macros and CMake options start with `LIBQ_`. An id without a unit is called a
 *num*, and the names built on the old noun follow it: `num_like`,
 `num_range`, `num_assignable`, `common_num_t`. The repository moves to
 github.com/PeterNeiss/libq.
+
+**An installed 0.12.0 does not compile**, because two headers were missing from
+its file set. 0.13.0 installs all of them, and a test compares the list.
+
+The math functions are faster, with the same results but for the fixes below: fine
+outputs (notches past 2^-52 or 10^-15) take a fast path instead of the exact engine
+(`sin` onto 2^-60 180 → 22 ns), and so do `tan` of an angle in degrees and the `log`
+and `sqrt` of a multivector. For `sin`, `cos`, `sinh`, `cosh`, `tanh`, the
+exponentials and the logarithms, Lean proofs show that every build stores the same
+result. Reading a quantity with its unit takes nanoseconds instead of microseconds.
+
+Compile times fall too, on the same machine: `units.hpp` 1.7 → 1.15 s, 200
+quantity expressions 10.2 → 9.2 s, `examples/rsa.cpp` 18 → 7 s.
+
+New are levels (dB, dBm, octaves: `<q/units/levels.hpp>`), `q::error_set` for
+checked loops that vectorize, and gdb printers that show a num as its value.
 
 ### Upgrading from 0.12.0
 
