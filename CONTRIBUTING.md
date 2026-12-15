@@ -109,8 +109,8 @@ what the headers promise together:
   so no floating-point header comes in.
 - `fwd_only`: `<q/fwd.hpp>` alone names the types and defines none.
 
-A new public header goes into `include/q/CMakeLists.txt` and into the
-smoke tests that should see it.
+A new header goes into `include/q/CMakeLists.txt` (the `header_set` test fails
+without), and a public one into the smoke tests that should see it.
 
 ## Developer tools
 

@@ -230,7 +230,8 @@ github.com/PeterNeiss/libq.
 
 - An installed library compiles: the header file set left out
   `id/detail/constant.hpp` and `units/detail/unit_text.hpp`, so
-  `#include <q/id.hpp>` failed after `cmake --install` (0.12.0 too).
+  `#include <q/id.hpp>` failed after `cmake --install` (0.12.0 too). A test now
+  compares the file set with the headers there are.
 - The weekly `find_grids` test finds the examples' pairs again. Since the
   string id (0.12.0) a demangled type spells its key text as a char array,
   which the script did not read, so it found no pair; it now reads that text

@@ -160,6 +160,15 @@ set_tests_properties(libq.tests.no_compat_code PROPERTIES LABELS "tooling")
 # Freestanding-leaning smoke: every public header but the text ones, with
 # exceptions off, installing an error handler of its own (set_error_handler) in place of the
 # default. Proves the library compiles with neither <string> nor the C++
+# Every header is installed (header_set.cmake).
+add_test(
+    NAME libq.tests.header_set
+    COMMAND
+        ${CMAKE_COMMAND} -D LIBQ_ROOT=${PROJECT_SOURCE_DIR} -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_set.cmake
+)
+set_tests_properties(libq.tests.header_set PROPERTIES LABELS "tooling")
+
 # exception ABI on its own surface.
 add_executable(libq.tests.freestanding_smoke freestanding_smoke.test.cpp)
 target_link_libraries(
