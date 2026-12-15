@@ -25,6 +25,10 @@
 #include <string_view>
 #include <utility>
 
+// Text past 64 bits is read at run time (test::at_run_time(…sv)): from a literal it can see, GCC folds the wide
+// parse, up to 20 s of compile time for one type.
+using namespace std::string_view_literals;
+
 // format
 namespace format_tests {
 using namespace q;
@@ -476,43 +480,43 @@ TEST(TextTest, parse_past_64_bits) {
     using H  = id<"[0..1] 1/100 round_half_away">;
     using HC = id<"[0..1] 1/100 round_ceil">;
     using S  = id<"[0..1] 1/100">;
-    EXPECT_EQ(*parse<H>(std::string_view{"1e-200"}), 0);
-    EXPECT_EQ(*parse<HC>(std::string_view{"1e-200"}), rational(1, 100));
-    EXPECT_EQ(parse<S>(std::string_view{"1e-200"}).error(), error::rounding_error);
-    EXPECT_EQ(*parse<HC>(std::string_view{"-1e-200"}), 0);
-    EXPECT_EQ(*parse<HC>(std::string_view{"1e-5000"}), rational(1, 100)); // past the wide parse
-    EXPECT_EQ(parse_exact<S>(std::string_view{"1e-5000"}).error(), error::rounding_error);
-    EXPECT_TRUE(*parse<uint64>(std::string_view{"0x1p63"}) == (std::uint64_t{1} << 63));
-    EXPECT_EQ(*parse<H>(std::string_view{"0x1p-70"}), 0);
-    EXPECT_TRUE(*parse<uint64>(std::string_view{"18'446'744'073'709'551'615"}) == ~std::uint64_t{0});
+    EXPECT_EQ(*parse<H>(test::at_run_time("1e-200"sv)), 0);
+    EXPECT_EQ(*parse<HC>(test::at_run_time("1e-200"sv)), rational(1, 100));
+    EXPECT_EQ(parse<S>(test::at_run_time("1e-200"sv)).error(), error::rounding_error);
+    EXPECT_EQ(*parse<HC>(test::at_run_time("-1e-200"sv)), 0);
+    EXPECT_EQ(*parse<HC>(test::at_run_time("1e-5000"sv)), rational(1, 100)); // past the wide parse
+    EXPECT_EQ(parse_exact<S>(test::at_run_time("1e-5000"sv)).error(), error::rounding_error);
+    EXPECT_TRUE(*parse<uint64>(test::at_run_time("0x1p63"sv)) == (std::uint64_t{1} << 63));
+    EXPECT_EQ(*parse<H>(test::at_run_time("0x1p-70"sv)), 0);
+    EXPECT_TRUE(*parse<uint64>(test::at_run_time("18'446'744'073'709'551'615"sv)) == ~std::uint64_t{0});
     const std::string third = "0." + std::string(299, '3') + "4";
-    EXPECT_EQ(*parse<H>(std::string_view{third}), rational(33, 100));
+    EXPECT_EQ(*parse<H>(test::at_run_time(std::string_view{third})), rational(33, 100));
     const std::string over_half = "0.5" + std::string(298, '0') + "1";
-    EXPECT_EQ((*parse<id<"[0..1] round_half_away">>(std::string_view{over_half})), 1);
+    EXPECT_EQ((*parse<id<"[0..1] round_half_away">>(test::at_run_time(std::string_view{over_half}))), 1);
 }
 
 // Text past the wide parse ignored clamp (1e1300 overflowed) and N/D text
 // had no tiny stand-in.
 TEST(TextTest, from_chars_stand_ins_for_huge_and_fraction_text) {
     using price = id<"[0..1'000'000] 1/100 round_half_away|clamp">;
-    EXPECT_EQ(*parse<price>("1e1300"), 1'000'000);
-    EXPECT_EQ(*parse<price>("-1e1300"), 0);
-    EXPECT_EQ(*parse<price>("1/3e5000"), 0);
-    EXPECT_EQ(*parse<price>("1e-5000"), 0);
+    EXPECT_EQ(*parse<price>(test::at_run_time("1e1300"sv)), 1'000'000);
+    EXPECT_EQ(*parse<price>(test::at_run_time("-1e1300"sv)), 0);
+    EXPECT_EQ(*parse<price>(test::at_run_time("1/3e5000"sv)), 0);
+    EXPECT_EQ(*parse<price>(test::at_run_time("1e-5000"sv)), 0);
     using checked_price = id<"[0..1'000'000] 1/100">;
-    EXPECT_EQ(parse<checked_price>("1e1300").error(), error::overflow);
-    EXPECT_EQ(parse_exact<price>("1/3e5000").error(), error::rounding_error);
-    EXPECT_EQ(parse_exact<price>("1e1300").error(), error::overflow);
+    EXPECT_EQ(parse<checked_price>(test::at_run_time("1e1300"sv)).error(), error::overflow);
+    EXPECT_EQ(parse_exact<price>(test::at_run_time("1/3e5000"sv)).error(), error::rounding_error);
+    EXPECT_EQ(parse_exact<price>(test::at_run_time("1e1300"sv)).error(), error::overflow);
 }
 
 // parse_exact rounded off-grid wide text onto a bounded continuous
 // grid under a rounding policy instead of reporting rounding_error.
 TEST(TextTest, from_chars_exact_bounded_continuous) {
     using B = id<"[0..1] <5> round_half_away">;
-    EXPECT_EQ(parse_exact<B>("0.40000000000000000000000000001").error(), error::rounding_error);
-    EXPECT_EQ(parse_exact<B>("1e-5000").error(), error::rounding_error);
-    EXPECT_EQ(parse_exact<B>("0.41").error(), error::rounding_error);
-    EXPECT_EQ(*parse_exact<B>("0.4"), rational(2, 5));
+    EXPECT_EQ(parse_exact<B>(test::at_run_time("0.40000000000000000000000000001"sv)).error(), error::rounding_error);
+    EXPECT_EQ(parse_exact<B>(test::at_run_time("1e-5000"sv)).error(), error::rounding_error);
+    EXPECT_EQ(parse_exact<B>(test::at_run_time("0.41"sv)).error(), error::rounding_error);
+    EXPECT_EQ(*parse_exact<B>(test::at_run_time("0.4"sv)), rational(2, 5));
 }
 
 //---------------------------------------------------------------------------
@@ -603,10 +607,10 @@ using namespace q::formats;
 // huge is past the grid.
 TEST(TextArmTest, numbers_past_the_wide_parse) {
     using I = id<"[0..10] 1/1024 round_half_away">;
-    EXPECT_TRUE((*parse<I>("1e-5000") == 0));
-    EXPECT_TRUE((*parse<I>("0x1p-5000") == 0));
-    EXPECT_TRUE((*parse<I>("0.0001e-5000") == 0));
-    EXPECT_EQ(parse<I>("1e5000").error(), error::overflow);
+    EXPECT_TRUE((*parse<I>(test::at_run_time("1e-5000"sv)) == 0));
+    EXPECT_TRUE((*parse<I>(test::at_run_time("0x1p-5000"sv)) == 0));
+    EXPECT_TRUE((*parse<I>(test::at_run_time("0.0001e-5000"sv)) == 0));
+    EXPECT_EQ(parse<I>(test::at_run_time("1e5000"sv)).error(), error::overflow);
 }
 } // namespace reached_arms_tests
 
@@ -625,7 +629,7 @@ using namespace q::formats;
 // 1e-19 reduces to a denominator past int64: taken exactly, off a small bound;
 // a grid number of 512 to 4096 bits prints in full.
 TEST(TextArmTest, denominator_past_int64_and_a_kilobit_grid_number) {
-    EXPECT_EQ((parse<id<"[0..1] <1000>">>("1e-19").error()), error::rounding_error);
+    EXPECT_EQ((parse<id<"[0..1] <1000>">>(test::at_run_time("1e-19"sv)).error()), error::rounding_error);
     constexpr auto g = grid_number{detail::grid_int{1} << 1000} / 7;
     EXPECT_EQ(to_string(g).substr(0, 12), "107150860718");
 }

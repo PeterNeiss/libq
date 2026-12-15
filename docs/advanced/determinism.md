@@ -205,7 +205,8 @@ The other half of the promise: an input keeps producing the same bits from one
 release to the next, so stored results, golden files and replay logs survive
 an upgrade.
 
-- The transcendental values are pinned by exact-value tests
+- The transcendental values are pinned by the result hashes of
+  [certified.md](../certified.md) and by exact-value tests
   (`math_engine.test.cpp`, `constexpr.test.cpp`).
   They are the contract: a change to any of them does not merge silently.
 - Values change only on purpose, in a release that re-pins the tests and lists

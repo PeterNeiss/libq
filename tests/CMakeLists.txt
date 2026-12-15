@@ -45,6 +45,10 @@ foreach(test_src ${LIBQ_TEST_SOURCES})
 endforeach()
 
 # units_text has a second translation unit that sees fewer units (each call site's set is its own).
+    target_compile_definitions(
+        ${test_target}
+        PRIVATE $<$<BOOL:${LIBQ_SLOW_TESTS}>:LIBQ_SLOW_TESTS>
+    )
 target_sources(libq.tests.units_text PRIVATE units_text_other.cpp)
 
 # Compile-fail diagnostics suite — regression-tests that ill-formed uses stay

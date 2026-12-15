@@ -78,23 +78,32 @@ void wide_grids_agree(const char* what, Make make) {
 
 } // namespace
 
+namespace {
+using I             = id<"[-1..1] 0x1p-64 round_half_away">;
+using O             = id<"[-64..64] 0x1p-64 round_half_away">;
+constexpr auto part = std::type_identity<I>{};
+} // namespace
+
 TEST(GeoalgWideTest, wide_grids_agree_with_the_exact_engine) {
-    using I             = id<"[-1..1] 0x1p-64 round_half_away">;
-    using O             = id<"[-64..64] 0x1p-64 round_half_away">;
-    constexpr auto part = std::type_identity<I>{};
-    // A rotation, a boost (a domain error where |b| ≥ s), and three blades.
-    wide_grids_agree<multivector<I, id<quantity_key<i, I>>>, multivector<O, id<quantity_key<i, O>>>>(
-        "complex", [&](auto r) { return r(part) + r(part) * i; });
+    // A boost (a domain error where |b| ≥ s).
     wide_grids_agree<multivector<I, id<quantity_key<e1, I>>>, multivector<O, id<quantity_key<e1, O>>>>(
-        "split", [&](auto r) { return r(part) + r(part) * e1; });
-    wide_grids_agree<multivector<I, id<quantity_key<i, I>>, id<quantity_key<j, I>>, id<quantity_key<k, I>>>,
-                     multivector<O, id<quantity_key<i, O>>, id<quantity_key<j, O>>, id<quantity_key<k, O>>>>(
-        "quaternion", [&](auto r) { return r(part) + r(part) * i + r(part) * j + r(part) * k; });
-    // Onto a decimal notch, from doubles.
+        "split", [](auto r) { return r(part) + r(part) * e1; });
+    // A rotation, onto a decimal notch from doubles.
     using D          = id<"[-1..1] 1/1024 round_half_away">;
     using P          = id<"[-64..64] 1e-24 round_floor">;
     constexpr auto d = std::type_identity<D>{};
     wide_grids_agree<multivector<D, id<quantity_key<i, D>>>, multivector<P, id<quantity_key<i, P>>>>(
-        "complex onto 1e-24", [&](auto r) { return r(d) + r(d) * i; });
+        "complex onto 1e-24", [](auto r) { return r(d) + r(d) * i; });
 }
+
+// The same kernels on one blade and on three, 60 s of compile time: in the weekly CI run.
+#ifdef LIBQ_SLOW_TESTS
+TEST(GeoalgWideTest, rotations_agree_with_the_exact_engine) {
+    wide_grids_agree<multivector<I, id<quantity_key<i, I>>>, multivector<O, id<quantity_key<i, O>>>>(
+        "complex", [](auto r) { return r(part) + r(part) * i; });
+    wide_grids_agree<multivector<I, id<quantity_key<i, I>>, id<quantity_key<j, I>>, id<quantity_key<k, I>>>,
+                     multivector<O, id<quantity_key<i, O>>, id<quantity_key<j, O>>, id<quantity_key<k, O>>>>(
+        "quaternion", [](auto r) { return r(part) + r(part) * i + r(part) * j + r(part) * k; });
+}
+#endif
 } // namespace q::units::geoalg_wide_tests
