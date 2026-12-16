@@ -564,7 +564,7 @@ namespace q::math::detail::fp
     // Relative to |ln x|, the error is HlRel:
     // - e = 0 (|ln x| ≥ |2f|), in units of |2f|: q evaluated at f, not f +
     //   Fl (the slope of 2·atanh f − 2f is 2z/(1 − z): 2U·z_log/(1 −
-    //   z_log)); Fl's own error; Horner and the truncation; the product
+    //   z_log)); Fl's own error; Horner and the truncation; z, the product
     //   2f·z and T's fma (U each);
     // - e ≠ 0 (|ln x| ≥ 0.3466·|e|, |2f| ≤ 0.3432): that, plus the two
     //   additions of the low parts, e·Lo's rounding and ln2_res, per |e|.
@@ -573,7 +573,7 @@ namespace q::math::detail::fp
       const horner_bound h{horner_error(log_tail_c<NT - 1>, z_log, unit_roundoff)};
       const double       t{z_log * h.Mag + 2 * unit_roundoff}; // |T|/|2f|
       const double a2f{2 * unit_roundoff * z_log / (1 - z_log) + 4 * unit_roundoff2 / (1 - z_log) + log_trunc(NT)
-                       + z_log * (h.Err + unit_roundoff * h.Mag) + unit_roundoff * t};
+                       + z_log * (h.Err + 2 * unit_roundoff * h.Mag) + unit_roundoff * t};
       const double per_e{2 * unit_roundoff * (0.7 * unit_roundoff + ln2_lo) + unit_roundoff * ln2_lo + ln2_res};
       const double rest {2 * unit_roundoff * (0.35 * unit_roundoff + 0.3432 * t)};
       return up(std::max(a2f, (0.3432 * a2f + rest + per_e) / 0.3466));

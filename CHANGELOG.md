@@ -29,6 +29,8 @@
   run time): the double tier's error bound held to the first order alone. It leaves those
   calls to the other paths.
 - `to<double>()` of a grid that reaches near ±2⁶³ compiles.
+- The error bound of the logarithm inside `pow` and `cbrt` on the double tier left out one
+  rounding: it was 8 % too small. The decision's margin covered it, so no result was wrong.
 
 ## 0.13.0 — 2026-12-15
 
