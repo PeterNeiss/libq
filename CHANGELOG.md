@@ -6,7 +6,8 @@
 
 - The logarithms' tables build about four times faster at compile time, and ten times
   for outputs or inputs of several hundred bits. Same results.
-- The Lean proofs that every build stores the same result cover `tan` too.
+- The Lean proofs that every build stores the same result cover `tan`, `pow` and
+  `pow_base` too.
 
 ### Fixed
 

@@ -182,6 +182,24 @@ noncomputable def ddLogAttemptBound (b : Build) (size : DdLogSize) (x : ℚ) (rd
   let X := b.ddRead x rd
   b.ddInputBound rd (b.ddLogBound (size.Abs full) (size.Per full) (ddLogValue b x rd full).hi) X.hi (b.rnd (1 / |X.hi|))
 
+theorem DdLogSize.nonneg (size : DdLogSize) (full : Bool) : 8 / 2 ^ 106 ≤ size.Abs full ∧ 0 ≤ size.Per full := by
+  obtain ⟨⟨s₁, s₂⟩, s₃, s₄⟩ := (⟨size.hLean, size.hFull⟩ : _ ∧ _)
+  cases full
+  · rw [U_val] at s₁; norm_num at s₁ ⊢; exact ⟨by linarith, le_trans (by positivity) s₂⟩
+  · exact ⟨le_trans (by norm_num) s₃, le_trans (by positivity) s₄⟩
+
+/-- The two kernels of log at any pair from 2^-100 to 2^100. -/
+theorem ddLog_near (b : Build) (size : DdLogSize) {X : DD ℝ} (r₁ : X.Ok) (lo : 1 / 2 ^ 100 ≤ X.hi) (hi : X.hi ≤ 2 ^ 100)
+    (full : Bool) : (if full then b.fullLog X else b.leanLog X).Ok
+      ∧ |(if full then b.fullLog X else b.leanLog X).val - log X.val|
+        ≤ size.Abs full + size.Per full * |(if full then b.fullLog X else b.leanLog X).hi| := by
+  obtain ⟨⟨s₁, s₂⟩, s₃, s₄⟩ := (⟨size.hLean, size.hFull⟩ : _ ∧ _)
+  cases full
+  · obtain ⟨k₁, k₂⟩ := leanLog_err b r₁ lo hi
+    exact ⟨k₁, k₂.trans (add_le_add s₁ (mul_le_mul_of_nonneg_right s₂ (abs_nonneg _)))⟩
+  · obtain ⟨k₁, k₂⟩ := fullLog_err b r₁ lo hi
+    exact ⟨k₁, k₂.trans (add_le_add s₃ (mul_le_mul_of_nonneg_right s₄ (abs_nonneg _)))⟩
+
 theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddLogValue b x rd full) (ddLogAttemptBound b size x rd full) (log x) := by
@@ -209,22 +227,10 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
   have Xa : |X.hi| = X.hi := abs_of_pos X₀
   have lo : 1 / 2 ^ 100 ≤ X.hi := le_trans (by norm_num) ((mul_le_mul_of_nonneg_left x₃ (by norm_num)).trans X₁)
   have hi : X.hi ≤ 2 ^ 100 := X₂.trans ((mul_le_mul_of_nonneg_left x₄ (by norm_num)).trans (by norm_num))
-  obtain ⟨⟨s₁, s₂⟩, s₃, s₄⟩ := (⟨size.hLean, size.hFull⟩ : _ ∧ _)
-  have A₀ : 8 / 2 ^ 106 ≤ size.Abs full := by
-    cases full
-    · rw [hU] at s₁; norm_num at s₁ ⊢; linarith
-    · exact le_trans (by norm_num) s₃
-  have P₀ : 0 ≤ size.Per full := by cases full <;> [exact le_trans (by positivity) s₂; exact le_trans (by positivity) s₄]
-  -- the kernel
-  have kernel : (ddLogValue b x rd full).Ok ∧ |(ddLogValue b x rd full).val - log X.val|
-      ≤ size.Abs full + size.Per full * |(ddLogValue b x rd full).hi| := by
-    unfold ddLogValue
-    cases full
-    · obtain ⟨k₁, k₂⟩ := leanLog_err b r₁ lo hi
-      exact ⟨k₁, k₂.trans (add_le_add s₁ (mul_le_mul_of_nonneg_right s₂ (abs_nonneg _)))⟩
-    · obtain ⟨k₁, k₂⟩ := fullLog_err b r₁ lo hi
-      exact ⟨k₁, k₂.trans (add_le_add s₃ (mul_le_mul_of_nonneg_right s₄ (abs_nonneg _)))⟩
-  obtain ⟨k₁, k₂⟩ := kernel
+  obtain ⟨A₀, P₀⟩ := size.nonneg full
+  obtain ⟨k₁, k₂⟩ := ddLog_near b size r₁ lo hi full
+  change (ddLogValue b x rd full).Ok at k₁
+  change |(ddLogValue b x rd full).val - _| ≤ _ + _ * |(ddLogValue b x rd full).hi| at k₂
   set v := ddLogValue b x rd full
   have Pv : 0 ≤ size.Per full * |v.hi| := mul_nonneg P₀ (abs_nonneg _)
   have base : 0.999 * (size.Abs full + size.Per full * |v.hi|) ≤ b.ddLogBound (size.Abs full) (size.Per full) v.hi := by
@@ -350,21 +356,7 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
   -- the cap: its error is 16 and the exponent, against the bits that the core adds for it
   set a := logCore bits x (4 * W) with ha
   have sc : a.scale = ((4 * W + 8 + bits.size : ℕ) : ℤ) := rfl
-  have er : a.error ≤ 17 + bits := by
-    have l : Int.log 2 x ≤ bits := by
-      have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)
-      have : ((2 : ℝ) ^ Int.log 2 x) ≤ 2 ^ (bits : ℤ) := by
-        have := (Rat.cast_le (K := ℝ)).2 this
-        push_cast at this; exact this.trans x₂
-      exact (zpow_le_zpow_iff_right₀ (by norm_num)).1 this
-    have l' : -(bits : ℤ) ≤ Int.log 2 x + 1 := by
-      have := Int.lt_zpow_succ_log_self (b := 2) (by norm_num) x
-      have : (2 : ℝ) ^ (-(bits : ℤ)) < 2 ^ (Int.log 2 x + 1) := by
-        have := (Rat.cast_lt (K := ℝ)).2 this
-        push_cast at this; exact lt_of_le_of_lt x₁ this
-      exact ((zpow_lt_zpow_iff_right₀ (by norm_num)).1 this).le
-    rw [ha]; unfold logCore logExact; dsimp only
-    split_ifs <;> omega
+  have er : a.error ≤ 17 + bits := logExact_error hx x₁ x₂ _
   have er₀ : 1 ≤ a.error := by rw [ha]; unfold logCore logExact; dsimp only; omega
   have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := by
     have : 2 * a.error ≤ 40 * 2 ^ bits.size := by omega

@@ -19,11 +19,11 @@ integer path decides too. -/
 theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     (from_ : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s) ∨ ∃ a : Attempt, a.Proved o c.y
-      ∧ (c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome) ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
+      ∧ (c.exact = none → o.Resolves c.steps c.y) ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   classical
   -- the attempt that answers, where one does
-  let good (b : Build) (a : Attempt) : Prop := a.Proved o c.y ∧ (c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome)
+  let good (b : Build) (a : Attempt) : Prop := a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
     ∧ ∃ s j, fast b = some s ∧ a.index b o = some j ∧ o.finish a.inRange j = some s
   let attempts (b : Build) : List Attempt := if h : ∃ a, good b a then [h.choose] else []
   have mem : ∀ {b a}, a ∈ attempts b → good b a := fun {b a} h => by
@@ -48,8 +48,12 @@ structure DdResult (v : DD ℝ) (bound y : ℝ) : Prop where
   bound_ge : 0 ≤ bound
   close : |v.val - y| ≤ 1.2 * bound
 
-/-- What the integer path has to show after the double-double tier: some precision decides outright, or leaves an interval
-far below what the tier's margin does. -/
+/-- What the integer path has to show after the double tier: some precision decides, or the guess is right. -/
+def Call.Decides (c : Call) (o : Out) : Prop :=
+  (∃ s ∈ c.steps, s.refuse = false ∧ (o.decide s.approx).isSome) ∨ o.store (o.guess c.steps) = o.correct c.y
+
+/-- And after the double-double tier: some precision decides outright, or leaves an interval far below what the tier's
+margin does. -/
 def Call.Narrow (c : Call) (o : Out) : Prop := ∃ s ∈ c.steps, s.refuse = false ∧ ((o.decide s.approx).isSome
   ∨ (s.approx.Holds c.y ∧ s.approx.error ≠ 2 ^ 64 - 1 ∧ 2 * s.approx.error * 2 ^ (-s.approx.scale) * o.factor ≤ U / 2))
 
@@ -61,8 +65,7 @@ theorem every_tier {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true �
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ} {pole : Build → Prop}
     (double : dbl = true → ∀ (b : Build) (j : ℤ), ¬pole b → b.fpDecide o (value b) (bound b) = some j →
-      KernelResult (value b) (bound b) c.y
-        ∧ (c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ (o.decide s.approx).isSome))
+      KernelResult (value b) (bound b) c.y ∧ (c.exact = none → c.Decides o))
     {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
     {ddb : Build → Bool → ℝ} {far : Build → Bool → Prop}
     (ddk : dd = true → ∀ b full, ¬far b full → DdResult (ddv b full) (ddb b full) c.y ∧ (c.exact = none → c.Narrow o))
@@ -80,15 +83,16 @@ theorem every_tier {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true �
     obtain ⟨⟨k₁, k₂, k₃, k₄⟩, deep⟩ := double hb b j hp h₁
     have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
     refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
-    obtain ⟨s, hs, hf, hd⟩ := deep hz
-    exact ⟨s, hs, settles hf hd⟩
+    rcases deep hz with ⟨s, hs, hf, hd⟩ | hg
+    · exact .inl ⟨s, hs, settles hf hd⟩
+    · exact .inr hg
   · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨⟨k₁, k₂, k₃⟩, narrow⟩ := ddk hb b full hp
     have input := ddTry_input b (hd hb) k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
     refine .inr ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) (ddb b full) (b.ddValueIndex o (ddv b full)).hi
       (b.ddValueIndex o (ddv b full)).lo, ⟨hr, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
     obtain ⟨s, hs, hf, hd'⟩ := narrow hz
-    refine ⟨s, hs, settles hf ?_⟩
+    refine .inl ⟨s, hs, settles hf ?_⟩
     rcases hd' with h | ⟨h₃, h₄, h₅⟩
     · exact h
     · exact decide_of_dd b (hd hb) k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
@@ -111,7 +115,7 @@ theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
       ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   refine every_tier hr exact_eq cores ho (value := value) (bound := bound) (pole := fun _ => False)
-    (fun hb b j _ hj => ⟨kernel hb b, fun hz => deep hb hz b j hj⟩) hd (ddv := ddv) (ddb := ddb) (far := fun _ _ => False)
+    (fun hb b j _ hj => ⟨kernel hb b, fun hz => .inl (deep hb hz b j hj)⟩) hd (ddv := ddv) (ddb := ddb) (far := fun _ _ => False)
     (fun hb b full _ => ⟨ddk hb b full, narrow hb⟩) (fun b s h => ?_) b₁ b₂
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
   · exact .inl h

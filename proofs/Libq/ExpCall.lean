@@ -57,6 +57,43 @@ noncomputable def ddExpAttemptBound (b : Build) (size : DdExpSize) (x : ℚ) (rd
   let v := ddExpValue b x rd full
   b.ddInputBound rd (b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi) X.hi |v.hi|
 
+/-- The relative bound of the double-double kernel at `x`. -/
+noncomputable def DdExpSize.rel (size : DdExpSize) (full : Bool) (x : ℝ) : ℝ := size.Rel full + size.Red full * max 1 |x|
+
+/-- The two kernels of exp at any pair up to 701. -/
+theorem ddExp_near (b : Build) (size : DdExpSize) {X : DD ℝ} (r₁ : X.Ok) (X₁ : |X.hi| ≤ 701) (full : Bool) :
+    (if full then b.fullExp X else b.leanExp X).Ok ∧ 2 ^ (-1015 : ℤ) ≤ (if full then b.fullExp X else b.leanExp X).hi
+      ∧ |(if full then b.fullExp X else b.leanExp X).val - exp X.val|
+        ≤ 1.0101 * size.rel full X.hi * (if full then b.fullExp X else b.leanExp X).hi + η
+      ∧ 0 ≤ size.Red full ∧ 19 / 2 ^ 106 ≤ size.rel full X.hi ∧ size.rel full X.hi ≤ 1e-3 ∧ 0 ≤ size.Rel full := by
+  have hU := U_val
+  have M₁ := le_max_left 1 |X.hi|
+  have M₂ : max 1 |X.hi| ≤ 701 := max_le (by norm_num) X₁
+  unfold DdExpSize.rel
+  set M := max 1 |X.hi|
+  obtain ⟨s₁, s₂, s₃, s₄⟩ := (⟨size.hLean, size.hFull, size.hRed, size.hZero⟩ : _ ∧ _ ∧ _ ∧ _)
+  have K₁ : size.Rel full + size.Red full * M ≤ 1e-3 := by
+    obtain ⟨h₁, h₂⟩ := size.top full
+    have : size.Red full * M ≤ 1 / 10 ^ 9 * 701 := mul_le_mul h₂ M₂ (by linarith) (by norm_num)
+    norm_num at h₁ this ⊢; linarith
+  cases full
+  · obtain ⟨k₁, k₂, k₃, -⟩ := leanExp_err b r₁ X₁
+    have v₀ : 0 ≤ (b.leanExp X).hi := le_trans (by positivity) k₂
+    rw [s₄, zero_mul, add_zero] at K₁ ⊢
+    refine ⟨k₁, k₂, k₃.trans (add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl), le_rfl, ?_, K₁, ?_⟩
+    · have : 3.03 / 2 ^ 106 * M ≤ 3.03 / 2 ^ 106 * 701 := by gcongr
+      rw [hU] at s₁ ⊢; norm_num at *; linarith
+    · rw [hU] at s₁; norm_num at s₁ ⊢; linarith
+    · have := U_pos; linarith
+  · obtain ⟨k₁, k₂, k₃, -⟩ := fullExp_err b r₁ X₁
+    have v₀ : 0 ≤ (b.fullExp X).hi := le_trans (by positivity) k₂
+    have r : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
+    have p₀ : (0 : ℝ) ≤ 3 / 2 ^ 106 * M := by positivity
+    have p₁ : (0 : ℝ) ≤ 19.41 / 2 ^ 106 := by positivity
+    refine ⟨k₁, k₂, k₃.trans (add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl), le_trans (by positivity) s₃, ?_, K₁, by linarith⟩
+    · linarith
+    · norm_num at p₀ s₂ r ⊢; linarith
+
 theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {rd : DdReading} (hrd : rd.Fits x)
     (full : Bool) : DdResult (ddExpValue b x rd full) (ddExpAttemptBound b size x rd full) (exp x) := by
   obtain ⟨r₁, r₂, r₃⟩ := ddRead_near b hrd
@@ -71,53 +108,23 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
     have h₃ : 46 / 2 ^ 106 * |(x : ℝ)| ≤ 46 / 2 ^ 106 * 700 := by gcongr
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
+  obtain ⟨-, s₂, s₃, s₄⟩ := (⟨size.hLean, size.hFull, size.hRed, size.hZero⟩ : _ ∧ _ ∧ _ ∧ _)
+  obtain ⟨k₁, k₂, k₃, R₀, K₀, K₁, A₀⟩ := ddExp_near b size r₁ X₁ full
+  change (ddExpValue b x rd full).Ok at k₁
+  change _ ≤ (ddExpValue b x rd full).hi at k₂
+  change |(ddExpValue b x rd full).val - _| ≤ _ * (ddExpValue b x rd full).hi + η at k₃
   have M₁ := le_max_left 1 |X.hi|
-  have M₂ : max 1 |X.hi| ≤ 701 := max_le (by norm_num) X₁
+  unfold DdExpSize.rel at k₃ K₀ K₁
   set M := max 1 |X.hi| with hM
-  obtain ⟨s₁, s₂, s₃, s₄⟩ := (⟨size.hLean, size.hFull, size.hRed, size.hZero⟩ : _ ∧ _ ∧ _ ∧ _)
   set K := size.Rel full + size.Red full * M with hK
-  -- the kernel
-  have kernel : (ddExpValue b x rd full).Ok ∧ 2 ^ (-1015 : ℤ) ≤ (ddExpValue b x rd full).hi
-      ∧ |(ddExpValue b x rd full).val - exp X.val| ≤ 1.0101 * K * (ddExpValue b x rd full).hi + η ∧ 0 ≤ K := by
-    unfold ddExpValue
-    cases full
-    · obtain ⟨k₁, k₂, k₃, -⟩ := leanExp_err b r₁ X₁
-      refine ⟨k₁, k₂, k₃.trans ?_, ?_⟩
-      · have v₀ : 0 ≤ (b.leanExp X).hi := le_trans (by positivity) k₂
-        refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
-        rw [hK, s₄, zero_mul, add_zero]
-        have : 3.03 / 2 ^ 106 * M ≤ 3.03 / 2 ^ 106 * 701 := by gcongr
-        rw [hU] at s₁ ⊢; norm_num at *; linarith
-      · rw [hK, s₄, zero_mul, add_zero]; have := U_pos; linarith
-    · obtain ⟨k₁, k₂, k₃, -⟩ := fullExp_err b r₁ X₁
-      have r : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
-      refine ⟨k₁, k₂, k₃.trans ?_, ?_⟩
-      · have v₀ : 0 ≤ (b.fullExp X).hi := le_trans (by positivity) k₂
-        refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
-        rw [hK]; linarith
-      · rw [hK]; have : (0 : ℝ) ≤ 3 / 2 ^ 106 * M := by positivity
-        have : (0 : ℝ) ≤ 19.41 / 2 ^ 106 := by positivity
-        linarith
-  obtain ⟨k₁, k₂, k₃, K₀⟩ := kernel
   set v := ddExpValue b x rd full
   have v₀ : 0 < v.hi := lt_of_lt_of_le (by positivity) k₂
   have va : |v.hi| = v.hi := abs_of_pos v₀
-  have Kv : 0 ≤ K * v.hi := by positivity
-  have K₁ : K ≤ 1e-3 := by
-    obtain ⟨h₁, h₂⟩ := size.top full
-    have : size.Red full * M ≤ 1 / 10 ^ 9 * 701 := mul_le_mul h₂ M₂ (by linarith) (by norm_num)
-    rw [hK]; norm_num at h₁ this ⊢; linarith
+  have Kv : 0 ≤ K * v.hi := mul_nonneg (le_trans (by positivity) K₀) v₀.le
   -- the bound as the code rounds it
   have base : 0.999 * (K * v.hi) + 990 * η ≤ b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi := by
     unfold Machine.ddExpBound
     rw [← hM]
-    have R₀ : 0 ≤ size.Red full := by
-      cases full
-      · rw [s₄]
-      · exact le_trans (by positivity) s₃
-    have A₀ : 0 ≤ size.Rel full := by
-      have := U_pos
-      cases full <;> [exact le_trans (by positivity) s₁; exact le_trans (by positivity) s₂]
     have rel : 0.9999 * K - 3 * η ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M))
         ∧ 0 ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M)) := by
       split_ifs with h
@@ -144,12 +151,7 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       rw [← mul_assoc]
       refine mul_le_mul_of_nonneg_right ?_ v₀.le
       have h₁ := η_le_200
-      have h₂ : 19.41 / 2 ^ 106 ≤ 1.0000001 * K := by
-        cases full
-        · rw [hK, s₄, zero_mul, add_zero]; rw [hU] at s₁; norm_num at s₁ ⊢; linarith
-        · rw [hK]; have : (0 : ℝ) ≤ size.Red true * M := by positivity
-          linarith
-      norm_num at h₁ h₂; linarith
+      norm_num at h₁ K₀; linarith
     have Rv : 0 ≤ R * v.hi := by positivity
     generalize (1 : ℝ) / 2 ^ 500 = τ at *
     have q₀ : 0 ≤ b.prod 32 R v.hi + τ := by rw [hU] at a₃; linarith
@@ -158,14 +160,7 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
   have total := ddInputBound_ge b rd (x := X.hi) (slope := |v.hi|) (abs_nonneg _)
     (bound := b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi) (by
       have h₁ := η_le_200
-      have h₂ : 1000 * η ≤ 1e-6 * K := by
-        have h₃ : 19.41 / 2 ^ 106 ≤ 1.0000001 * K := by
-          cases full
-          · rw [hK, s₄, zero_mul, add_zero]; rw [hU] at s₁; norm_num at s₁ ⊢; linarith
-          · rw [hK]; have : (0 : ℝ) ≤ 3 / 2 ^ 106 * M := by positivity
-            have : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
-            linarith
-        norm_num at h₁ h₃; linarith
+      have h₂ : 1000 * η ≤ 1e-6 * K := by norm_num at h₁ K₀ ⊢; linarith
       have h₄ : 1000 * η * v.hi ≤ 1e-6 * K * v.hi := by gcongr
       rw [va]; linarith)
   rw [va] at total

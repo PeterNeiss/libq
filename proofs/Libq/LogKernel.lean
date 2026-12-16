@@ -199,15 +199,14 @@ theorem abs_log_le {δ : ℝ} (h : |δ| ≤ 1 / 1000) : |log (1 + δ)| ≤ 1.001
   rw [div_le_iff₀ (by linarith)]; nlinarith [abs_nonneg δ]
 
 set_option maxHeartbeats 1000000 in
-/-- ln m from the rounded quotient and polynomial, relatively. -/
-theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 ≤ m)
-    (m₂ : m ≤ 1.4142136) :
-    let f := b.rnd (b.rnd (m - 1) / b.rnd (m + 1))
-    |b.rnd (2 * f * b.horner (fun k => (((atanhFit N).at k : ℚ) : ℝ)) (b.rnd (f * f)) N 0) - log m|
-      ≤ |log m| * (1.001 * ((logHornerErr N : ℚ) : ℝ) + 1.151 * ((dyadic (atanhFit N).err : ℚ) : ℝ) + 3.07 * U) + η
-      ∧ |log m| ≤ 0.347 := by
-  intro f
-  have hη := η_pos
+/-- The rounded quotient `f` of m − 1 and m + 1 against the exact one, `g`, and ln m from that. -/
+theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 ≤ m) (m₂ : m ≤ 1.4142136) :
+    let d := b.rnd (m + 1)
+    let f := b.rnd (b.rnd (m - 1) / d)
+    let g := (m - 1) / (m + 1)
+    b.rnd (m - 1) = m - 1 ∧ (∃ n : ℤ, m - 1 = n * 2 ^ (-53 : ℤ)) ∧ |d - (m + 1)| ≤ U * (m + 1) ∧ 1.7 ≤ d ∧ d ≤ 2.5
+      ∧ |g| ≤ 0.171574 ∧ |f - g| ≤ 2.001 * U * |g| ∧ |f| ≤ ((fMax : ℚ) : ℝ) ∧ log m = log ((1 + g) / (1 - g)) := by
+  intro d' f g'
   have hU := U_val
   have F : ((fMax : ℚ) : ℝ) = 0.1716 := by norm_num [fMax]
   -- m − 1 is exact
@@ -225,7 +224,7 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
     rw [abs_le]; constructor <;> omega
   -- the quotient, within 2U of itself
   obtain ⟨d₁, d₂⟩ := b.rnd_between (x := m + 1) ((zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)).trans (by linarith))
-  set d := b.rnd (m + 1)
+  set d := b.rnd (m + 1) with hd
   have d₀ : 1.7 ≤ d := by rw [hU] at d₁; linarith
   set g := (m - 1) / (m + 1) with hg
   have gm : g * (m + 1) = m - 1 := by rw [hg]; field_simp
@@ -274,11 +273,32 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
       _ ≤ _ := by rw [hU] at f₁; linarith
   have fF' := fF
   rw [F] at fF'
-  -- ln at the two quotients
   have lm : log m = log ((1 + g) / (1 - g)) := by
     congr 1
     have : 1 - g ≠ 0 := by have := (abs_le.1 g₁).2; linarith
     rw [eq_div_iff this]; linarith
+  refine ⟨ex, ⟨n - 9007199254740992, by rw [hn, z]; push_cast; ring⟩, ?_, d₀, ?_, g₁, f₁, fF, lm⟩
+  · rw [abs_le]; constructor <;> linarith
+  · rw [hU] at d₂; linarith
+
+set_option maxHeartbeats 1000000 in
+/-- ln m from the rounded quotient and polynomial, relatively. -/
+theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 ≤ m)
+    (m₂ : m ≤ 1.4142136) :
+    let f := b.rnd (b.rnd (m - 1) / b.rnd (m + 1))
+    |b.rnd (2 * f * b.horner (fun k => (((atanhFit N).at k : ℚ) : ℝ)) (b.rnd (f * f)) N 0) - log m|
+      ≤ |log m| * (1.001 * ((logHornerErr N : ℚ) : ℝ) + 1.151 * ((dyadic (atanhFit N).err : ℚ) : ℝ) + 3.07 * U) + η
+      ∧ |log m| ≤ 0.347 := by
+  intro f
+  have hη := η_pos
+  have hU := U_val
+  have F : ((fMax : ℚ) : ℝ) = 0.1716 := by norm_num [fMax]
+  obtain ⟨ex, -, -, d₀, -, g₁, f₁, fF, lm⟩ := logFrac_err b hm m₁ m₂
+  change |f - (m - 1) / (m + 1)| ≤ _ at f₁
+  change |f| ≤ _ at fF
+  set g := (m - 1) / (m + 1)
+  have fF' := fF
+  rw [F] at fF'
   obtain ⟨p₁, p₂, p₃⟩ := atanhFit_err h₁ h₂ fF
   obtain ⟨-, p₄, p₅⟩ := atanhFit_err h₁ h₂ (f := g) (by rw [F]; linarith)
   rw [← lm] at p₄ p₅

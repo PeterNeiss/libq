@@ -93,6 +93,33 @@ theorem inputDouble_err (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' :
   · simp [Machine.inputDouble, b.rnd_eq isDouble_zero]
   · exact pos j hj
 
+/-! ## What a decision says about the bound -/
+
+theorem round_err (m : Mode) (x : ℝ) : |x - round m x| ≤ 1 := by
+  have h₁ := round_mono m (Int.floor_le x)
+  have h₂ := round_mono m (Int.lt_floor_add_one x).le
+  have h₃ := round_int m (⌊x⌋ + 1)
+  push_cast at h₃
+  rw [round_int] at h₁; rw [h₃] at h₂
+  have h₁ : ((⌊x⌋ : ℤ) : ℝ) ≤ round m x := by exact_mod_cast h₁
+  have h₂ : (round m x : ℝ) ≤ ⌊x⌋ + 1 := by exact_mod_cast h₂
+  rw [abs_le]; constructor <;> linarith [Int.floor_le x, Int.lt_floor_add_one x]
+
+/-- A bound that decides is below 0.8 of a notch: the whole interval around the value rounds to one index. -/
+theorem fpDecide_bound (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
+    (hr : U * |v| ≤ bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) : bound * o.factor ≤ 0.8 := by
+  have b₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
+  have e₁ := b.fpDecide_sound h hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
+  have e₂ := b.fpDecide_sound h hv hb hr (y := v + 5 / 4 * bound)
+    (by rw [sub_add_cancel_left, abs_neg, abs_of_pos (by positivity)]) hj
+  have r₁ := abs_le.1 (round_err o.mode (o.index (v - 5 / 4 * bound)))
+  have r₂ := abs_le.1 (round_err o.mode (o.index (v + 5 / 4 * bound)))
+  rw [← e₁] at r₁; rw [← e₂] at r₂
+  rw [o.index_eq] at r₁ r₂
+  linarith [r₁.1, r₂.2]
+
+/-! ## A call -/
+
 /-- How the double tier reads an input: a value that is a double, or index `j` on the notch `p/q`. -/
 inductive Reading
   | exact

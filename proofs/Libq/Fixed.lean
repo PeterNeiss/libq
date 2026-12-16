@@ -26,8 +26,8 @@ def seriesQ (den : ℕ → ℕ) (x : ℤ) (S : ℕ) : ℕ → ℕ → ℤ
   | n + 1, j => coefQ (den j) S - truncDiv (seriesQ den x S n (j + 1) * x) (2 ^ S)
 
 /-- Whether a series for |x| ≤ R may stop after the term of index `n`: the next one, `R^m / m!` with `m = 2n + off`, is
-below `2^-(S+3)` (`series_terms`). -/
-def lastTerm (R : ℚ) (off S n : ℕ) : Prop := R ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3)
+below `2^-(S+3)` by its exponent (`series_terms`, `scaled_bound::below`): that is, below half of it. -/
+def lastTerm (R : ℚ) (off S n : ℕ) : Prop := R ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 4)
 instance (R : ℚ) (off S n : ℕ) : Decidable (lastTerm R off S n) := inferInstanceAs (Decidable (_ < _))
 def seriesTerms (R : ℚ) (off S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => lastTerm R off S n).getD (S + 4)
 
@@ -154,6 +154,9 @@ theorem two_pow_le_factorial (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by
     calc 2 ^ n * 2 ≤ (n + 1).factorial * (n + 1 + 1) := Nat.mul_le_mul ih (by omega)
       _ = _ := by ring
 
+theorem of_half {a : ℚ} {S : ℕ} (h : a < 1 / 2 ^ (S + 4)) : a < 1 / 2 ^ (S + 3) :=
+  h.trans (by gcongr 1 / ?_; exact pow_lt_pow_right₀ (by norm_num) (by omega))
+
 /-- The code's rule holds for the length it gives: some length does, as `m!` grows past every power of 2. -/
 theorem seriesTerms_spec {R : ℚ} (R₀ : 0 ≤ R) (R₁ : R ≤ 1) {off : ℕ} (h : 2 ≤ off) (S : ℕ) :
     lastTerm R off S (seriesTerms R off S) := by
@@ -162,14 +165,14 @@ theorem seriesTerms_spec {R : ℚ} (R₀ : 0 ≤ R) (R₁ : R ≤ 1) {off : ℕ}
   | some n => simpa using List.find?_some hf
   | none =>
     rw [Option.getD_none, lastTerm]
-    have f : 2 ^ (S + 4) ≤ (2 * (S + 4) + off).factorial := by
-      calc 2 ^ (S + 4) ≤ (S + 4 + 1).factorial := two_pow_le_factorial _
+    have f : 2 ^ (S + 5) ≤ (2 * (S + 4) + off).factorial := by
+      calc 2 ^ (S + 5) ≤ (S + 5 + 1).factorial := two_pow_le_factorial _
         _ ≤ _ := Nat.factorial_le (by omega)
-    have f' : ((2 ^ (S + 4) : ℕ) : ℚ) ≤ (2 * (S + 4) + off).factorial := by exact_mod_cast f
+    have f' : ((2 ^ (S + 5) : ℕ) : ℚ) ≤ (2 * (S + 4) + off).factorial := by exact_mod_cast f
     push_cast at f'
-    calc R ^ (2 * (S + 4) + off) / (2 * (S + 4) + off).factorial ≤ 1 / 2 ^ (S + 4) := by
+    calc R ^ (2 * (S + 4) + off) / (2 * (S + 4) + off).factorial ≤ 1 / 2 ^ (S + 5) := by
           gcongr; exact pow_le_one₀ R₀ R₁
-      _ < 1 / 2 ^ (S + 3) := by
+      _ < 1 / 2 ^ (S + 4) := by
           gcongr 1 / ?_; exact pow_lt_pow_right₀ (by norm_num) (by omega)
 
 /-! ## The reduction -/
@@ -326,7 +329,7 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
   have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 := fun off n h => by
     have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
       have : (((4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
-        Rat.cast_lt.2 h
+        Rat.cast_lt.2 (of_half h)
       push_cast at this; exact this
     calc _ ≤ (4 / 5 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S := by gcongr; linarith
       _ ≤ 1 / 2 ^ (S + 3) * 2 ^ S := by gcongr

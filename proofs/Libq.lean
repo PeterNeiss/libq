@@ -41,6 +41,12 @@ public import Libq.Tan
 public import Libq.TanDouble
 public import Libq.TanDD
 public import Libq.TanCall
+public import Libq.LogHL
+public import Libq.PowDouble
+public import Libq.PowBase
+public import Libq.PowDD
+public import Libq.PowCore
+public import Libq.PowCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -79,6 +85,14 @@ public import Libq.TanCall
 /-- info: 'Libq.tan_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.tan_determinism
+
+/-- info: 'Libq.pow_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.pow_determinism
+
+/-- info: 'Libq.powBase_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.powBase_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -25,7 +25,7 @@ def tableLog (S j : ℕ) : ℤ := nearDiv (2 * halfLog (S + 24) j) (2 ^ 24)
 def tableInv (S j : ℕ) : ℤ := nearDiv (truncDiv (32 * 2 ^ (S + 24)) j) (2 ^ 24)
 
 /-- `series_terms` for ln(1 + u): the first term left out, `0.025^(n+2) / (n+2)`, is below `2^-(S+3)`. -/
-def logLastTerm (S n : ℕ) : Prop := (1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) < 1 / 2 ^ (S + 3)
+def logLastTerm (S n : ℕ) : Prop := (1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) < 1 / 2 ^ (S + 4)
 instance (S n : ℕ) : Decidable (logLastTerm S n) := inferInstanceAs (Decidable (_ < _))
 def logTerms (S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => logLastTerm S n).getD (S + 4)
 
@@ -135,7 +135,7 @@ theorem logTerms_spec (S : ℕ) : logLastTerm S (logTerms S) ∧ logTerms S ≤ 
     calc (1 / 40 : ℚ) ^ (S + 4 + 2) / ((S + 4 + 2 : ℕ) : ℚ) ≤ (1 / 40 : ℚ) ^ (S + 4 + 2) :=
           div_le_self (by positivity) (by exact_mod_cast (by omega : 1 ≤ S + 4 + 2))
       _ ≤ (1 / 2 : ℚ) ^ (S + 4 + 2) := by gcongr; norm_num
-      _ < 1 / 2 ^ (S + 3) := by
+      _ < 1 / 2 ^ (S + 4) := by
         rw [div_pow, one_pow]; gcongr 1 / ?_; exact pow_lt_pow_right₀ (by norm_num) (by omega)
 
 /-- ln(1 + u)'s series in fixed point, for either sign of `u`. -/
@@ -201,7 +201,7 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
       _ = _ := by ring
   have unit : q / (n + 2) * 2 ^ S ≤ 1 / 8 := by
     have l' : ((1 / 40 : ℝ)) ^ (n + 2) / ((n + 2 : ℕ) : ℝ) < 1 / 2 ^ (S + 3) := by
-      have : (((1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 last
+      have : (((1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half last)
       push_cast at this ⊢; exact this
     push_cast at l'
     calc _ ≤ (1 / 40 : ℝ) ^ (n + 2) / (n + 2) * 2 ^ S := by rw [hq]; gcongr; linarith
@@ -431,5 +431,32 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
     push Not at hc
     have := mul_lt_mul_of_pos_right hc s₀
     linarith [t.1]
+
+/-- The same of `log_exact` itself, and its error's size. -/
+theorem logExact_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {x : ℚ} (hx : 0 < x) :
+    |((logExact S x).1 : ℝ) - log x * 2 ^ S| ≤ (logExact S x).2 := by
+  have h := logCore_holds (bits := 0) (W := S - 8) (by omega) (by simpa using by omega) hx
+  have e : S - 8 + 8 + Nat.size 0 = S := by rw [Nat.size_zero]; omega
+  unfold logCore Approx.Holds at h
+  dsimp only at h
+  rw [e, zpow_natCast] at h
+  rwa [abs_sub_comm]
+
+theorem logExact_error {bits : ℕ} {x : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (S : ℕ) :
+    (logExact S x).2 ≤ 17 + bits := by
+  have l : Int.log 2 x ≤ bits := by
+    have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)
+    have : ((2 : ℝ) ^ Int.log 2 x) ≤ 2 ^ (bits : ℤ) := by
+      have := (Rat.cast_le (K := ℝ)).2 this
+      push_cast at this; exact this.trans x₂
+    exact (zpow_le_zpow_iff_right₀ (by norm_num)).1 this
+  have l' : -(bits : ℤ) ≤ Int.log 2 x + 1 := by
+    have := Int.lt_zpow_succ_log_self (b := 2) (by norm_num) x
+    have : (2 : ℝ) ^ (-(bits : ℤ)) < 2 ^ (Int.log 2 x + 1) := by
+      have := (Rat.cast_lt (K := ℝ)).2 this
+      push_cast at this; exact lt_of_le_of_lt x₁ this
+    exact ((zpow_lt_zpow_iff_right₀ (by norm_num)).1 this).le
+  unfold logExact; dsimp only
+  split_ifs <;> omega
 
 end Libq

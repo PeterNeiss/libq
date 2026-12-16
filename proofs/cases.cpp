@@ -1037,6 +1037,350 @@ void tangents()
   tan_dd_attempts<id<"[-1000000000000..1000000000000] 1/1000 round_half_even|clamp">, id<"[-9..9] <1000>">>(60);
 }
 
+// pow and pow_base. pow_log: log_k::value_hl at the target T, the argument and the pair.
+template <int T>
+void pow_logs(int n)
+{
+  while (n-- > 0)
+  {
+    double x{std::ldexp(1 + unit(), below(140) - 70)};
+    if (rng() % 2 == 0) // next to 1, and to the powers of 2 and √2 where the mantissa turns
+      x = std::ldexp(rng() % 2 == 0 ? 1.0 : 0x1.6a09e667f3bcdp+0, below(5) - 2) * (1 + std::ldexp(2 * unit() - 1, -below(rng() % 2 == 0 ? 54 : 12)));
+    double       lo;
+    const double hi{fpk::log_k<T>::value_hl(x, lo)};
+    std::cout << "pow_log";
+    put(std::int64_t{fpk::log_k<T>::NT}), put(x), put(hi), put(lo);
+    std::cout << '\n';
+  }
+}
+
+// A base from 2^-64 to 2^64, and an exponent with |e·ln b| up to about `most`.
+inline std::pair<double, double> pow_input(double most)
+{
+  double b{std::ldexp(1 + unit(), below(127) - 63)};
+  if (rng() % 3 == 0)
+    b = 1 + std::ldexp(2 * unit() - 1, -below(50));
+  const double l{std::log(b)};
+  if (l == 0)
+    return {b, 8 * unit()};
+  const double y{rng() % 8 == 0 ? (rng() % 2 == 0 ? 743 + 4 * unit() : -743 - 4 * unit()) // where the kernel stops
+                                : (2 * unit() - 1) * std::ldexp(most, -below(20))};
+  return {b, y / l};
+}
+template <int T>
+using pow_size = std::integral_constant<int, T>;
+template <int T>
+void put_size(pow_size<T>)
+{
+  using P = fpk::pow_k<T>;
+  put(std::int64_t{P::Hl}), put(std::int64_t{P::E::N}), put(std::int64_t{P::L::N}), put(P::ERel), put(P::YRel);
+}
+// pow_double   pow_k::pow at the target T: its sizes and constants, base and exponent, whether it answers, y, value, bound.
+template <int T>
+void pows(int n)
+{
+  while (n-- > 0)
+  {
+    const auto [b, e] = pow_input(750);
+    double     v{0}, bound{0}, y{0};
+    const bool ok{fpk::pow_k<T>::pow(b, e, v, bound, y)};
+    if (ok && !(v < 0x1p1023))
+      continue; // past the doubles
+    std::cout << "pow_double";
+    put_size(pow_size<T>{});
+    put(b), put(e), put(std::int64_t{ok}), put(y), put(v), put(bound);
+    std::cout << '\n';
+  }
+}
+// pow_ln       pow_k::pow_ln for the base B: its size and constant, ln B, the exponent, y, value and bound.
+template <int T, std::int64_t B>
+void pow_lns(int n)
+{
+  using E = fpk::exp_k<T>;
+  while (n-- > 0)
+  {
+    const double x{(2 * unit() - 1) * std::ldexp(1000, -below(20))};
+    double       bound, y;
+    const double v{fpk::pow_k<T>::pow_ln(x, engine::ln_base<B>.Hi, engine::ln_base<B>.Lo, bound, y)};
+    if (!(v < 0x1p1023))
+      continue;
+    std::cout << "pow_ln";
+    put(std::int64_t{E::N}), put(E::RelLo), put(B), put(engine::ln_base<B>.Hi), put(engine::ln_base<B>.Lo);
+    put(x), put(y), put(v), put(bound);
+    std::cout << '\n';
+  }
+}
+
+// num/den with at most `bits` bits each, and a value below 2^mag.
+inline wide_rational<1> pow_fraction(int bits, int mag)
+{
+  const auto den{static_cast<std::int64_t>(rng() >> (64 - 1 - below(bits))) + 1};
+  const auto num{std::fmin(std::ldexp(1.0, bits) - 1, unit() * std::ldexp(static_cast<double>(den), mag - below(mag + 6)))};
+  return {wide_sint<1>{static_cast<std::int64_t>(num)}, wide_sint<1>{den}};
+}
+inline wide_rational<1> negated(wide_rational<1> v, bool minus) { return minus ? wide_rational<1>{-v.Num, v.Den} : v; }
+// pow_core     pow_core::run<W> for a base of BitsB bits and an exponent below 2^MagE.
+template <int MagE, int KMax, int BitsB, int... W>
+void pow_cores(int n)
+{
+  while (n-- > 0)
+  {
+    auto b{pow_fraction(BitsB, BitsB < 20 ? BitsB : 20)};
+    if (b.Num.is_zero())
+      b.Num = wide_sint<1>{1};
+    const auto e{negated(pow_fraction(30, MagE), rng() % 2 == 0)};
+    const auto one = [&]<int P>()
+    {
+      const auto a{engine::pow_core<1, 1, MagE, KMax, BitsB, 31>{b, e}.template run<P>()};
+      std::cout << "pow_core";
+      put(std::int64_t{MagE}), put(std::int64_t{KMax}), put(std::int64_t{BitsB}), put(b.Num), put(b.Den), put(e.Num), put(e.Den);
+      put(std::int64_t{P}), put(a.Value), put(std::int64_t{a.Scale}), put(static_cast<wide_sint<2>>(wide_uint<1>{a.Error}));
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+// pow_exact    exact_pow with PL limbs, its result or -; half of the bases are powers of the exponent's denominator.
+template <std::size_t PL>
+void exact_pows(int n)
+{
+  while (n-- > 0)
+  {
+    const int        q{1 + below(5)};
+    wide_rational<1> b{wide_sint<1>{1 + below(400)}, wide_sint<1>{1 + below(400)}};
+    if (rng() % 2 == 0)
+    {
+      const std::int64_t r{1 + below(40)}, s{1 + below(40)};
+      b = {pow_by_squaring(wide_sint<1>{r}, static_cast<unsigned>(q)), pow_by_squaring(wide_sint<1>{s}, static_cast<unsigned>(q))};
+    }
+    const wide_rational<1> e{wide_sint<1>{below(60) - 30}, wide_sint<1>{q}};
+    const auto             r{engine::exact_pow<PL>(b, e)};
+    std::cout << "pow_exact";
+    put(static_cast<std::int64_t>(PL)), put(b.Num), put(b.Den), put(e.Num), put(e.Den);
+    if (r)
+      put(r->Num), put(r->Den);
+    else
+      std::cout << " - -";
+    std::cout << '\n';
+  }
+}
+
+// pow_path     the integer path's result onto Out (the one slot it stores), with what the code derives from the grids.
+template <class Out, class InB, class InE>
+void pow_paths(int n)
+{
+  constexpr int KMax{engine::pow_out_kmax<Out, InB, InE>}, W{engine::start_bits<Out>};
+  constexpr std::size_t PL{engine::pow_exact_limbs<Out, KMax>};
+  using core = engine::pow_core<engine::input_limbs<InB>, engine::input_limbs<InE>, engine::in_mag<InE>, KMax,
+                                engine::input_bits<InB>, engine::input_bits<InE>, 0, PL>;
+  while (n-- > 0)
+  {
+    const auto b{engine::exact_input(random_num<InB>())};
+    const auto e{engine::exact_input(random_num<InE>())};
+    if (b.Num.is_zero())
+      continue;
+    output<Out>("pow_path");
+    for (const int i : {engine::in_mag<InE>, KMax, engine::input_bits<InB>, engine::input_bits<InE>, static_cast<int>(PL), W,
+                        engine::deep_bits<core, W>})
+      put(std::int64_t{i});
+    put(b.Num), put(b.Den), put(e.Num), put(e.Den);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{b, e})));
+    std::cout << '\n';
+  }
+}
+// base_path    the same for pow_base.
+template <class Out, std::int64_t B, class In>
+void base_paths(int n)
+{
+  constexpr int KMax{engine::pow_base_out_kmax<Out, In, B>}, W{engine::start_bits<Out>};
+  constexpr std::size_t PL{engine::pow_exact_limbs<Out, KMax>};
+  using core = engine::pow_core<engine::base_limbs<B>, engine::input_limbs<In>, engine::in_mag<In>, KMax, 66,
+                                engine::input_bits<In>, B, PL>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(random_num<In>())};
+    output<Out>("base_path");
+    for (const int i : {engine::in_mag<In>, KMax, 66, engine::input_bits<In>, static_cast<int>(PL), W, engine::deep_bits<core, W>})
+      put(std::int64_t{i});
+    put(B), put(x.Num), put(x.Den);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{engine::exact_base<B>(), x})));
+    std::cout << '\n';
+  }
+}
+
+// pow_fp       fp_attempt_pow of nums of InB and InE onto Out: the sizes and constants, both readings, the slot.
+template <class Out, class InB, class InE>
+void pow_attempts(int n)
+{
+  static_assert(engine::fp_tier<Out, engine::fp_pow, InB, InE> && (engine::fp_exact_input<InB> || engine::in_max<InE> <= 0x1p40));
+  while (n-- > 0)
+  {
+    const InB  b{random_num<InB>()};
+    const InE  e{random_num<InE>()};
+    Out        r{};
+    const bool decided{engine::fp_attempt_pow<Out>(b, e, r)};
+    output<Out>("pow_fp");
+    put_size(pow_size<engine::fp_target<Out, engine::fp_pow>>{});
+    reading(b), reading(e);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+// base_fp      fp_attempt_pow_base.
+template <class Out, std::int64_t B, class In>
+void base_attempts(int n)
+{
+  static_assert(engine::fp_tier<Out, engine::fp_pow_base, In> && engine::in_max<In> <= 1000);
+  using E = fpk::exp_k<engine::fp_target<Out, engine::fp_pow_base>>;
+  while (n-- > 0)
+  {
+    const In   x{random_num<In>()};
+    Out        r{};
+    const bool decided{engine::fp_attempt_pow_base<Out, B>(x, r)};
+    output<Out>("base_fp");
+    put(std::int64_t{E::N}), put(E::RelLo), put(B);
+    reading(x);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
+// pow_dd       dd_attempt_pow: the decision's and the sets' constants, both readings, both bounds (0 past the sets'
+// range), the start precision, the slot. base_dd: dd_attempt_pow_base.
+template <class Out, class K>
+void dd_frame()
+{
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  put(std::int64_t{engine::lean_first<Out, K>}), put(std::int64_t{engine::start_bits<Out>});
+  for (const double d : {lo, hi, margin, ddk::lean_exp::Rel, ddk::full_exp::Rel, ddk::full_exp::RelX, ddk::log_abs<ddk::lean_log>,
+                         ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>})
+    put(d);
+}
+template <class Out, class InB, class InE>
+void pow_dd_attempts(int n)
+{
+  static_assert(engine::dd_tier<Out, InB, InE> && engine::in_max<InE> <= 0x1p62);
+  while (n-- > 0)
+  {
+    const InB     bi{random_num<InB>()};
+    const InE     ei{random_num<InE>()};
+    const ddk::dd b{engine::dd_read(bi)}, e{engine::dd_read(ei)};
+    if (!(b.Hi > 0))
+      continue;
+    const auto bound_of = [&]<class Set>() -> double
+    {
+      const ddk::dd l{Set::log_of(ddk::log_reduce(b))}, y{ddk::mul(l, e)};
+      const double  L{__builtin_fabs(y.Hi)};
+      if (!(L <= 700))
+        return 0;
+      return __builtin_fabs(Set::exp_value(y).Hi)
+               * (Set::exp_rel(y.Hi) + __builtin_fabs(e.Hi) * Set::log_bound(l.Hi) * (1 + 0x1p-40) + ddk::mul_err * L
+                  + engine::dd_input_rel<InB> * __builtin_fabs(e.Hi) + engine::dd_input_rel<InE> * L)
+             + fpk::tiny;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt_pow<Out>(bi, ei, r)};
+    output<Out>("pow_dd");
+    dd_frame<Out, engine::fp_pow>();
+    reading(bi), reading(ei);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+template <class Out, std::int64_t B, class In>
+void base_dd_attempts(int n)
+{
+  static_assert(engine::dd_tier<Out, In> && engine::in_max<In> <= 700);
+  while (n-- > 0)
+  {
+    const In      xi{random_num<In>()};
+    const ddk::dd y{ddk::mul(engine::dd_read(xi), engine::ln_base<B>)};
+    const double  L{__builtin_fabs(y.Hi)};
+    const auto    bound_of = [&]<class Set>() -> double
+    {
+      if (!(L <= 700))
+        return 0;
+      return __builtin_fabs(Set::exp_value(y).Hi) * (Set::exp_rel(y.Hi) + (ddk::mul_err + ddk::table_err + engine::dd_input_rel<In>) * L)
+             + fpk::tiny;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt_pow_base<Out, B>(xi, r)};
+    output<Out>("base_dd");
+    dd_frame<Out, engine::fp_pow_base>();
+    put(B), reading(xi);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
+void powers()
+{
+  pow_logs<58>(1500);
+  []<int... T>(std::integer_sequence<int, T...>) { (pows<11 + T>(40), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  pow_lns<11, 10>(60), pow_lns<30, 2>(60), pow_lns<53, 3>(60), pow_lns<58, 10>(150), pow_lns<58, 9223372036854775807>(60);
+  pow_cores<3, 8, 10, 16, 40, 200>(60), pow_cores<10, 20, 31, 16, 33, 64>(80), pow_cores<14, 2, 31, 16, 64, 1200>(60);
+  pow_cores<1, 1, 1, 16, 64>(40);
+  exact_pows<32>(300), exact_pows<2>(200);
+  pow_paths<id<"[0..1000] 1/1000 round_floor|clamp">, id<"[0..100] 1/100">, id<"[-5..5] 1/4">>(150);
+  pow_paths<id<"[0..1] 1/16 round_ceil|clamp">, id<"[0..16] 1/16">, id<"[-300..300] 1/10">>(200);
+  pow_paths<id<"[0..1000000] 1/10 round_half_away|clamp">, id<"[1..1000000] 1">, id<"[0..2] 1/64">>(150);
+  pow_paths<id<"[0..8] 2 round_half_even|clamp">, id<"[1/8..8] 1/8">, id<"[-3..3] 1/2">>(150);
+  base_paths<id<"[0..1000] 1/1000 round_floor|clamp">, 10, id<"[-40..3] 1/100">>(150);
+  base_paths<id<"[0..1] 1/16 round_ceil|clamp">, 2, id<"[-1000..1] 1/3">>(150);
+  base_paths<id<"[0..1000000] 1/10 round_half_away|clamp">, 9223372036854775807, id<"[-2..1] 1/64">>(100);
+  pow_attempts<id<"[0..1000] 1/1000 round_floor|clamp">, id<"[0..100] 1/100">, id<"[-5..5] 1/4">>(250);
+  pow_attempts<id<"[0..1] 1/16 round_ceil|clamp">, id<"[0..16] 1/16">, id<"[-300..300] 1/10">>(250);
+  pow_attempts<id<"[0..1000000] 1/1048576 round_half_away|clamp">, id<"[1/4..4] 1/1000">, id<"[-9..9] 1/128">>(250);
+  pow_attempts<id<"[0..1000000000] 1000 round_half_even|clamp">, id<"[1..1000000] 1">, id<"[-20..60] 1/3">>(250);
+  pow_attempts<id<"[0..1000] 1/4294967296 round_half_even|clamp">, id<"[1/2..2] 1/4294967296">, id<"[-9..9] 1/1000000000">>(300);
+  pow_attempts<id<"[0..8] 1/8 round_floor|clamp">, id<"[999999/1000000..1000001/1000000] 1/1000000000">, id<"[-1000000000..1000000000] 1/7">>(250);
+  // where the inputs' roundings weigh on the decision
+  pow_attempts<id<"[0..8] 1/1073741824 round_floor|clamp">, id<"[999999/1000000..1000001/1000000] 1/1000000000">,
+               id<"[-1000000..1000000] 1/7">>(250);
+  base_attempts<id<"[0..1000] 1/4294967296 round_floor|clamp">, 3, id<"[5..6] 1/1000000000">>(300);
+  base_attempts<id<"[0..1000] 1/1000 round_floor|clamp">, 10, id<"[-400..400] 1/100">>(250);
+  base_attempts<id<"[0..1000000] 1/1048576 round_half_away|clamp">, 2, id<"[-1000..1000] 1/64">>(250);
+  base_attempts<id<"[0..1000] 1/4294967296 round_half_even|clamp">, 3, id<"[-20..6] 1/1000000000">>(300);
+  pow_dd_attempts<id<"[0..1000] 1/1099511627776 round_floor|clamp">, id<"[0..100] 1/100">, id<"[-5..5] 1/4">>(80);
+  pow_dd_attempts<id<"[0..100000] 1/1000000000000000 round_half_away|clamp">, id<"[1/4..4] 1/1024">, id<"[-9..9] 1/1000">>(80);
+  pow_dd_attempts<id<"[0..4] 1/1208925819614629174706176 round_ceil|clamp">, id<"[1..4] 1/1208925819614629174706176">,
+                  id<"[-3..1] 1/1208925819614629174706176">>(80);
+  pow_dd_attempts<id<"[0..1000000000000] 1/1000 round_half_even|clamp">, id<"[1/1000..1000] <1000>">, id<"[-200..200] <1000>">>(80);
+  pow_dd_attempts<id<"[0..8] 1/1099511627776 round_floor|clamp">, id<"[999999/1000000..1000001/1000000] 1/1000000000000000">,
+                  id<"[-1000000000..1000000000] 1/7">>(80);
+  // 93 bits, where the product's error weighs on the decision
+  pow_dd_attempts<id<"[0..1152921504606846976] 1/8589934592 round_floor|clamp">, id<"[3/2..5/2] 1/1024">, id<"[40..45] 1/64">>(300);
+  base_dd_attempts<id<"[0..1000] 1/1099511627776 round_floor|clamp">, 10, id<"[-400..400] 1/100">>(80);
+  base_dd_attempts<id<"[0..4] 1/1208925819614629174706176 round_ceil|clamp">, 2, id<"[-3..2] 1/1208925819614629174706176">>(80);
+  base_dd_attempts<id<"[0..1000000000000] 1/1000 round_half_even|clamp">, 3, id<"[-20..25] <1000>">>(80);
+}
+
+// terms: series_terms, the length of a series' sum at scale S, for every S of 18 to 317 and some larger ones.
+template <engine::series Kind, int From, int... I>
+void terms(std::integer_sequence<int, I...>)
+{
+  ((std::cout << "terms", put(static_cast<std::int64_t>(Kind)), put(std::int64_t{From + I}),
+    put(std::int64_t{engine::series_terms<Kind, From + I>}), std::cout << '\n'), ...);
+}
+template <engine::series... Kind>
+void all_terms()
+{
+  (terms<Kind, 18>(std::make_integer_sequence<int, 300>{}), ...);
+  (terms<Kind, 1200>(std::make_integer_sequence<int, 12>{}), ...);
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
@@ -1108,4 +1452,7 @@ int main(int argc, char** argv)
   exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
   tangents();
+  powers();
+  using enum engine::series;
+  all_terms<exp, sin, cos, sinh, cosh, log1p>();
 }

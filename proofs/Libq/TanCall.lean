@@ -123,7 +123,7 @@ theorem tan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x 
     obtain ⟨⟨k₁, k₂, k₃, k₄⟩, cx, w, small⟩ := tan_double b size ho hx hrd fine np hj
     refine ⟨⟨k₁, k₂, k₃, k₄⟩, fun _ => ?_⟩
     obtain ⟨V, hV, h⟩ := tanCore_deep (KMax := KMax) hMag hW hE hx' cx small o
-    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
+    refine .inl ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
     rcases h with h | ⟨h₁, h₂, h₃⟩
     · exact h
     refine decide_of_fp b ho k₁ k₂ k₃ k₄ hj h₁ h₂ (h₃.trans ?_)
