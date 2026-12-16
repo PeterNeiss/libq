@@ -19,8 +19,15 @@ def toDouble (x : ℚ) : ℚ := Id.run do
   let k := max (e - 52) (-1074)
   return toEven (x / 2 ^ k) * 2 ^ k
 
+/-- √x rounded once, from 700 bits past the point: an inexact root lies between two multiples of 2^-700, so rounds as the
+middle between them does. -/
+def rootDouble (x : ℚ) : ℚ :=
+  let n := ⌊x * 4 ^ 700⌋.toNat
+  let r := Nat.sqrt n
+  if (r * r : ℚ) = x * 4 ^ 700 then toDouble (r / 2 ^ 700) else toDouble ((2 * r + 1) / 2 ^ 701)
+
 /-- What cases.cpp is built with: ties to even, and no fusing. -/
-def machine : Machine ℚ := ⟨toDouble, toEven, fun _ => false⟩
+def machine : Machine ℚ := ⟨toDouble, toEven, fun _ => false, rootDouble⟩
 
 /-- `ddExpTable` with its entries computed once. -/
 def expTable₁ : Array (DD ℚ) := (Array.range 64).map machine.expTable
@@ -135,7 +142,7 @@ def check (f : Array String) : Bool := Id.run do
       | "two_over_pi" => twoOverPi | "pi_half" => piHalfHi | "half_pi_lo" => piHalfLo
       | "log2e" => log2e | "ln2_hi" => ln2Hi | "ln2_lo" => ln2Lo | "sqrt_half" => sqrtHalf
       | "inv_pi_by_128" => invPi128 | "pi_0" => piPart 0 | "pi_1" => piPart 1 | "pi_2" => piPart 2 | "pi_3" => piPart 3
-      | "inv_ln2_by_4096" => invLn4096 | "ln2_0" => lnPart 0 | "ln2_1" => lnPart 1 | "ln2_2" => lnPart 2
+      | "inv_ln2_by_4096" => invLn4096 | "ln2_0" => lnPart 0 | "ln2_1" => lnPart 1 | "ln2_2" => lnPart 2 | "third" => thirdHi | "third_lo" => thirdLo
       | _ => none
     return c = some (d 2)
   | "M" =>
@@ -146,7 +153,8 @@ def check (f : Array String) : Bool := Id.run do
     let i := (z 2).toNat
     let v : Option (DD ℚ) := match f[1]! with
       | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => expTable₁[i]! | "exp'" => expTable₂[i]!
-      | "sin" => machine.sinTable i | "log" => machine.logTable i
+      | "sin" => machine.sinTable i | "log" => machine.logTable i | "cbrt" => machine.cbrtTable i
+      | "cbrt2" => machine.cbrtTable2 i | "cbrt_point" => some ⟨cbrtNum i / 2 ^ 11, 0⟩
       | _ => none
     return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
   | "A" =>
@@ -486,6 +494,75 @@ def check (f : Array String) : Bool := Id.run do
           (12 / 2 ^ 106 + rd.rel) v.hi y.hi)
     let (j, sizes) := powDd o f one
     return sizes ∧ ((one false).map (·.2)).getD 0 = d 25 ∧ ((one true).map (·.2)).getD 0 = d 26 ∧ j = opt 27
+  | "root" => return rootDouble (d 1) = d 2
+  | "hypot_double" => return machine.hypot (d 1) (d 2) = d 3
+  | "iroot" => return iroot (z 1).toNat (z 2).toNat = (z 3).toNat
+  | "root_core" =>
+    let x := mkRat (z 2) (z 3).toNat; let W := (z 4).toNat
+    let a := if z 1 = 2 then sqrtCore x W else cbrtCore x W
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+  | "root_exact" =>
+    let x := mkRat (z 2) (z 3).toNat
+    return (if z 1 = 2 then sqrtExact x else cbrtExact x) = if f[4]! = "-" then none else some (mkRat (z 4) (z 5).toNat)
+  | "cbrt_double" =>
+    let fine := z 1 = 1; let N := (z 2).toNat; let M := (z 3).toNat; let x := d 6
+    return powSizes fine N M (d 4) (d 5) ∧ machine.cbrtValue fine N M x = d 7 ∧ machine.cbrtBound fine N M (d 4) (d 5) x = d 8
+  | "root_kernel" =>
+    let x : DD ℚ := ⟨d 2, d 3⟩
+    let v := match z 1 with | 2 => machine.ddSqrt x | 3 => machine.leanCbrt x | _ => machine.fullCbrt x
+    return v.hi = d 4 ∧ v.lo = d 5
+  | "root_path" =>
+    let some o := parseOut f | return false
+    let near := (z 8).toNat; let W := startBits o
+    let x := mkRat (z 11) (z 12).toNat; let y := mkRat (z 13) (z 14).toNat
+    let (run, exact, extra) : (ℕ → Approx) × Option ℚ × ℕ := match z 7 with
+      | 2 => (sqrtCore x, sqrtExact x, 3 * near / 2 - 24)
+      | 3 => (cbrtCore x, cbrtExact x, 3 * near - 76)
+      | _ => (sqrtCore (x ^ 2 + y ^ 2), sqrtExact (x ^ 2 + y ^ 2), 3 * near / 2 - 24)
+    let slot := match exact with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps run (noQuick o) (precisions W extra))
+    return z 9 = W ∧ z 10 = W + min extra 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p ∧ slot = .slot (z 15)
+  | "root_fp" =>
+    let some o := parseOut f | return false
+    let (X, re) := fpRead (parseReading f 13)
+    if z 7 = 2 then
+      let v := machine.root X
+      return 10000000001 / 10000000000 * u ≤ d 11 ∧ opt 18 = slot o (machine.fpDecide o v (machine.sqrtBound (d 11) re X v))
+    let fine := z 8 = 1; let N := (z 9).toNat; let M := (z 10).toNat
+    let v := machine.cbrtValue fine N M X; let B := machine.cbrtBound fine N M (d 11) (d 12) X
+    let bound := if re = 0 then B
+      else machine.rnd (B + machine.prod 12 (machine.rnd (1 / 2 ^ 50 * |X|)) |if X = 0 then 0 else machine.rnd (v / X)|)
+    return powSizes fine N M (d 11) (d 12) ∧ opt 18 = slot o (machine.fpDecide o v bound)
+  | "hypot_fp" =>
+    let some o := parseOut f | return false
+    let (X, rx) := fpRead (parseReading f 8); let (Y, ry) := fpRead (parseReading f 13)
+    let v := machine.hypot X Y
+    return 2 * u ≤ d 7 ∧ opt 18 = slot o (machine.fpDecide o v (machine.hypotBound (d 7) rx ry X Y v))
+  | "root_dd" =>
+    let some o := parseOut f | return false
+    let (rd, x) := parseReading f 15
+    let X := machine.ddRead x rd
+    let v (full : Bool) : DD ℚ := if z 14 = 2 then machine.ddSqrt X else if full then machine.fullCbrt X else machine.leanCbrt X
+    let bound (full : Bool) : ℚ := machine.ddInputBound rd (machine.ddRootBound (if full then d 13 else d 12) |(v full).hi|) X.hi
+      |if X.hi = 0 then 0 else machine.rnd ((v full).hi / X.hi)|
+    let one (full : Bool) : Option ℤ :=
+      match (machine.ddTry o false (d 9) (d 10) (d 11) (v full) (bound full)).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return (if z 14 = 2 then 7 / 2 ^ 106 else 212 / 10 ^ 7 * u) ≤ d 12 ∧ 7 / 2 ^ 106 ≤ d 13
+      ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ bound false = d 20 ∧ bound true = d 21
+      ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 22
+  | "hypot_dd" =>
+    let some o := parseOut f | return false
+    let (rx, x) := parseReading f 14; let (ry, y) := parseReading f 19
+    let X := machine.ddRead x rx; let Y := machine.ddRead y ry
+    let v := machine.ddHypot X Y
+    let bound := machine.ddHypotBound (d 13) rx.rel ry.rel X.hi Y.hi v.hi
+    let j := match (machine.ddTry o false (d 9) (d 10) (d 11) v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return 13 / 2 ^ 106 ≤ d 13 ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ v.hi = d 24 ∧ v.lo = d 25 ∧ bound = d 26 ∧ j = opt 27
   | _ => return false
 
 def main (args : List String) : IO UInt32 := do

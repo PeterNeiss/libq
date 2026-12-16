@@ -292,6 +292,45 @@ theorem one_input_at {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W
     · exact .inl h
     · exact .inr ⟨h₁, h₂, h₃ hb⟩
 
+/-- Near 0, within 9/20 of a notch, an interval that keeps the value's sign decides. -/
+theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1)
+    (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 0.001) (gap : 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|)
+    (small : |y| * o.factor ≤ 9 / 20) : (o.decide a).isSome := by
+  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
+  set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
+  obtain ⟨l₁, l₂⟩ := hh.le
+  have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
+    rw [o.exactIndex_eq, o.index_eq, o.index_eq]
+    set y' := (n : ℝ) * 2 ^ (-a.scale)
+    have d : |y' * o.factor - y * o.factor| ≤ 0.001 := by
+      rw [← sub_mul, abs_mul, abs_of_pos f₀]
+      exact (mul_le_mul_of_nonneg_right h f₀.le).trans g₂
+    have s : |y * o.factor| ≤ 9 / 20 := by rw [abs_mul, abs_of_pos f₀]; exact small
+    have b₁ := abs_le.1 s; have b₂ := abs_le.1 d
+    by_cases hm : o.mode.isNearest = true
+    · rw [round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2, b₂.1, b₂.2]),
+        round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
+    · have hm' : o.mode.isNearest = false := by simpa using hm
+      have h' := abs_le.1 h
+      have g₀ : 0 ≤ g := (abs_nonneg _).trans h
+      rcases le_total 0 y with hp | hp
+      · rw [abs_of_nonneg hp] at gap
+        have p₁ : 0 < y' := by linarith [h'.1]
+        have p₂ : 0 < y := by linarith
+        rw [round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2, b₂.2]),
+          round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2])]
+      · rw [abs_of_nonpos hp] at gap
+        have p₁ : y' * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith [h'.2]) f₀
+        have p₂ : y * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith) f₀
+        rw [round_inside hm' (j := -1) (by push_cast; linarith [b₁.1, b₂.1]) (by push_cast; linarith),
+          round_inside hm' (j := -1) (by push_cast; linarith [b₁.1]) (by push_cast; linarith)]
+  have lo := both (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+  have hi := both (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+  unfold Out.decide
+  rw [lo, hi]
+  split_ifs <;> simp_all
+
 /-- For functions with a relative error that also reach 0: an interval of at most 2^-59.6 of a notch resolves them, if it
 keeps the value's sign where the double tier is in use. -/
 theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
@@ -325,39 +364,6 @@ theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     rw [U_val] at this
     norm_num at g₂ this; linarith
   · -- near 0 both ends of the interval keep the value's sign, and stay within a notch of 0
-    left
-    have gap := gap hb
-    obtain ⟨l₁, l₂⟩ := hh.le
-    have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
-      rw [o.exactIndex_eq, o.index_eq, o.index_eq]
-      set y' := (n : ℝ) * 2 ^ (-a.scale)
-      have d : |y' * o.factor - y * o.factor| ≤ 40 / 2 ^ 65 := by
-        rw [← sub_mul, abs_mul, abs_of_pos f₀]
-        exact (mul_le_mul_of_nonneg_right h f₀.le).trans g₂
-      have s : |y * o.factor| ≤ 1 / 4 := by rw [abs_mul, abs_of_pos f₀]; exact small
-      have c : (40 : ℝ) / 2 ^ 65 ≤ 0.001 := by norm_num
-      have b₁ := abs_le.1 s; have b₂ := abs_le.1 (d.trans c)
-      by_cases hm : o.mode.isNearest = true
-      · rw [round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2, b₂.1, b₂.2]),
-          round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
-      · have hm' : o.mode.isNearest = false := by simpa using hm
-        have h' := abs_le.1 h
-        have g₀ : 0 ≤ g := (abs_nonneg _).trans h
-        rcases le_total 0 y with hp | hp
-        · rw [abs_of_nonneg hp] at gap
-          have p₁ : 0 < y' := by linarith [h'.1]
-          have p₂ : 0 < y := by linarith
-          rw [round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2, b₂.2]),
-            round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2])]
-        · rw [abs_of_nonpos hp] at gap
-          have p₁ : y' * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith [h'.2]) f₀
-          have p₂ : y * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith) f₀
-          rw [round_inside hm' (j := -1) (by push_cast; linarith [b₁.1, b₂.1]) (by push_cast; linarith),
-            round_inside hm' (j := -1) (by push_cast; linarith [b₁.1]) (by push_cast; linarith)]
-    have lo := both (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
-    have hi := both (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
-    unfold Out.decide
-    rw [lo, hi]
-    split_ifs <;> simp_all
+    exact .inl (decide_near_zero hh ne (g₂.trans (by norm_num)) (gap hb) (small.trans (by norm_num)))
 
 end Libq

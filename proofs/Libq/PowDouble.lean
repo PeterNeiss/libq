@@ -364,10 +364,10 @@ theorem powInputs_ge (b : Build) {rb re B v y e : ℝ} (dB : IsDouble B) (b₀ :
   rw [U_val] at *; linarith
 
 /-- The result from its parts: the polynomial's error `R`, and the exponent's, of which `Qy` and `I` enter the bound. -/
-theorem pow_result {v Y T R Qy I B : ℝ} (vd : IsDouble v) (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η)
+theorem pow_result' {v Y T R Qy I B : ℝ} (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η)
     (h₂ : exp Y ≤ 1.001 * v + 4 * η) (R₁ : 1.4 * U ≤ R) (Q₀ : 0 ≤ Qy) (I₀ : 0 ≤ I)
     (YT : |Y - T| ≤ 1.1813 * Qy + 1.0012 * I + 1 / 2 ^ 100) (small : 1.1813 * Qy + 1.0012 * I ≤ 1 / 501)
-    (g₁ : 2 ^ (-500 : ℤ) ≤ B) (g₂ : 0.998 * ((R + Qy + I) * v) + 800 * η ≤ B) : KernelResult v B (exp T) := by
+    (g₂ : 0.998 * ((R + Qy + I) * v) + 800 * η ≤ B) : 1.39 * (U * v) ≤ B ∧ |v - exp T| ≤ 1.19 * B := by
   have hη := η_pos
   have hU := U_val
   have total := exp_total v₀ h₁ h₂ YT (by norm_num at *; linarith)
@@ -376,7 +376,15 @@ theorem pow_result {v Y T R Qy I B : ℝ} (vd : IsDouble v) (v₀ : 0 ≤ v) (h�
   have Qv : 0 ≤ Qy * v := by positivity
   have Iv : 0 ≤ I * v := by positivity
   have κv : 1 / 2 ^ 100 * v ≤ 0.001 * (U * v) := by rw [← mul_assoc]; gcongr; rw [hU]; norm_num
-  exact ⟨vd, g₁, by rw [abs_of_nonneg v₀]; linarith, total.trans (by linarith)⟩
+  exact ⟨by linarith, total.trans (by linarith)⟩
+
+theorem pow_result {v Y T R Qy I B : ℝ} (vd : IsDouble v) (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η)
+    (h₂ : exp Y ≤ 1.001 * v + 4 * η) (R₁ : 1.4 * U ≤ R) (Q₀ : 0 ≤ Qy) (I₀ : 0 ≤ I)
+    (YT : |Y - T| ≤ 1.1813 * Qy + 1.0012 * I + 1 / 2 ^ 100) (small : 1.1813 * Qy + 1.0012 * I ≤ 1 / 501)
+    (g₁ : 2 ^ (-500 : ℤ) ≤ B) (g₂ : 0.998 * ((R + Qy + I) * v) + 800 * η ≤ B) : KernelResult v B (exp T) := by
+  obtain ⟨a, c⟩ := pow_result' v₀ h₁ h₂ R₁ Q₀ I₀ YT small g₂
+  have Uv : 0 ≤ U * v := mul_nonneg U_pos.le v₀
+  exact ⟨vd, g₁, by rw [abs_of_nonneg v₀]; linarith, c.trans (by linarith)⟩
 
 /-- The sizes of `pow_k` at the output's target, and its constants. -/
 structure PowSize where
@@ -390,6 +398,33 @@ structure PowSize where
   hE : (((if fine then expRelLo N else expRel N) : ℚ) : ℝ) ≤ 1.001 * ERel
   hY : ((powYRel fine M : ℚ) : ℝ) ≤ 1.001 * YRel
   top : YRel ≤ 1 / 2 ^ 20
+
+/-- What the sizes say of the constants. -/
+theorem powSize_rel {fine : Bool} {N : ℕ} {R : ℝ} (n₁ : 4 ≤ N) (n₂ : N ≤ 13)
+    (hR : (((if fine then expRelLo N else expRel N) : ℚ) : ℝ) ≤ 1.001 * R) : 1.4 * U ≤ R := by
+  have h : ((3 / 2 * u : ℚ) : ℝ) ≤ ((expRel N : ℚ) : ℝ) := by exact_mod_cast (expRel_facts n₁ n₂).2.1
+  have h' : ((expRel N : ℚ) : ℝ) ≤ (((if fine then expRelLo N else expRel N) : ℚ) : ℝ) := by
+    have : expRel N ≤ if fine then expRelLo N else expRel N := by
+      split_ifs
+      · unfold expRelLo u rExp; norm_num
+      · exact le_rfl
+    exact_mod_cast this
+  rw [Rat.cast_mul, u_cast] at h; push_cast at h
+  have := U_pos; linarith
+
+theorem powYRel_nonneg (fine : Bool) {M : ℕ} (m₁ : 2 ≤ M) (m₂ : M ≤ 9) : (0 : ℝ) ≤ ((powYRel fine M : ℚ) : ℝ) := by
+  have : (0 : ℚ) ≤ powYRel fine M := by
+    unfold powYRel; split_ifs
+    · have h := splitRel_facts
+      have : (0 : ℚ) ≤ 10 / 100 * u := by unfold u; norm_num
+      have := this.trans (h.2.1.trans h.1)
+      positivity
+    · have a := (logRel_facts m₁ m₂).1
+      have c : (0 : ℚ) < dyadic (atanhFit M).err := (atanhFit_facts m₁ m₂).2.1
+      have z : (0 : ℚ) ≤ 2 * u / (1 - zLog) := by decide +kernel
+      have u₀ : (0 : ℚ) < u := by unfold u; norm_num
+      unfold logRel; positivity
+  exact_mod_cast this
 
 set_option maxHeartbeats 1000000 in
 /-- **The kernel of pow keeps its bound**, at the doubles `x'` and `e'` read for `x` and `e`, unless it answers `false`: where
@@ -421,32 +456,8 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
     calc η * |e'| ≤ η * 2 ^ (400 : ℤ) := by gcongr; exact_mod_cast hE
       _ = 2 ^ (-675 : ℤ) := by unfold η; rw [← zpow_add₀ (by norm_num)]; norm_num
       _ ≤ _ := by rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  -- the polynomial's part
-  have R₁ : 1.4 * U ≤ R := by
-    have h : ((3 / 2 * u : ℚ) : ℝ) ≤ ((expRel N : ℚ) : ℝ) := by exact_mod_cast (expRel_facts n₁ n₂).2.1
-    have h' : ((expRel N : ℚ) : ℝ) ≤ (((if fine then expRelLo N else expRel N) : ℚ) : ℝ) := by
-      have : expRel N ≤ if fine then expRelLo N else expRel N := by
-        split_ifs
-        · unfold expRelLo u rExp; norm_num
-        · exact le_rfl
-      exact_mod_cast this
-    rw [Rat.cast_mul, u_cast] at h; push_cast at h
-    have := U_pos; linarith
-  have P₀ : (0 : ℝ) ≤ ((powYRel fine M : ℚ) : ℝ) := by
-    have := (abs_nonneg _).trans near
-    by_contra hc
-    have : (0 : ℚ) ≤ powYRel fine M := by
-      unfold powYRel; split_ifs
-      · have h := splitRel_facts
-        have : (0 : ℚ) ≤ 10 / 100 * u := by unfold u; norm_num
-        have := this.trans (h.2.1.trans h.1)
-        positivity
-      · have a := (logRel_facts m₁ m₂).1
-        have c : (0 : ℚ) < dyadic (atanhFit M).err := (atanhFit_facts m₁ m₂).2.1
-        have z : (0 : ℚ) ≤ 2 * u / (1 - zLog) := by decide +kernel
-        have u₀ : (0 : ℚ) < u := by unfold u; norm_num
-        unfold logRel; positivity
-    exact hc (by exact_mod_cast this)
+  have R₁ := powSize_rel n₁ n₂ hR
+  have P₀ := powYRel_nonneg fine m₁ m₂
   have Q₀ : 0 ≤ Q := by linarith
   set w := b.powExponent fine M x' e' with hw
   set v := b.powValue fine N M x' e' with hv

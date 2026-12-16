@@ -1367,6 +1367,308 @@ void powers()
   base_dd_attempts<id<"[0..1000000000000] 1/1000 round_half_even|clamp">, 3, id<"[-20..25] <1000>">>(80);
 }
 
+// The roots. root: std::sqrt. iroot: isqrt (2) and icbrt (3) of an integer of any size.
+void roots_of_doubles(int n)
+{
+  while (n-- > 0)
+  {
+    const double x{std::ldexp(1 + unit(), below(2000) - 1000)};
+    std::cout << "root";
+    put(x), put(std::sqrt(x));
+    std::cout << '\n';
+  }
+}
+template <std::size_t K>
+void integer_roots(int n)
+{
+  while (n-- > 0)
+  {
+    wide_sint<K> v{};
+    for (std::size_t i = 0; i < K; ++i)
+      v.Word[i] = rng();
+    v = static_cast<wide_sint<K>>(static_cast<wide_uint<K>>(v) >> (1 + below(64 * static_cast<int>(K) - 1)));
+    const std::int64_t N{2 + below(2)};
+    if (rng() % 2 == 0) // next to a power
+    {
+      const auto r{static_cast<wide_sint<K>>(static_cast<wide_uint<K>>(v) >> (bit_width_of(v) * (static_cast<int>(N) - 1) / static_cast<int>(N) + 1))};
+      v = (N == 2 ? r * r : r * r * r) + wide_sint<K>{below(3) - 1};
+      if (v.negative())
+        v = wide_sint<K>{};
+    }
+    std::cout << "iroot";
+    put(N), put(v), put(N == 2 ? engine::isqrt(v) : engine::icbrt(v));
+    std::cout << '\n';
+  }
+}
+// root_core    sqrt_core (2) and cbrt_core (3) at precision W, for x = num/den, and root_exact their exact results or -.
+template <int... W>
+void root_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const std::int64_t N{2 + below(2)};
+    auto               v{pow_fraction(40, 20)};
+    if (rng() % 3 == 0) // a power of a fraction
+    {
+      const std::int64_t r{below(1000)}, s{1 + below(1000)};
+      v = N == 2 ? wide_rational<1>{wide_sint<1>{r * r}, wide_sint<1>{s * s}} : wide_rational<1>{wide_sint<1>{r * r * r}, wide_sint<1>{s * s * s}};
+    }
+    if (N == 3 && rng() % 2 == 0)
+      v.Num = -v.Num;
+    const auto line = [&](const auto& core)
+    {
+      const auto one = [&]<int P>()
+      {
+        const auto a{core.template run<P>()};
+        std::cout << "root_core";
+        put(N), put(v.Num), put(v.Den), put(std::int64_t{P}), put(a.Value), put(std::int64_t{a.Scale});
+        put(static_cast<std::int64_t>(a.Error));
+        std::cout << '\n';
+      };
+      (one.template operator()<W>(), ...);
+      const auto r{core.exact()};
+      std::cout << "root_exact";
+      put(N), put(v.Num), put(v.Den);
+      if (r)
+        put(r->Num), put(r->Den);
+      else
+        std::cout << " - -";
+      std::cout << '\n';
+    };
+    if (N == 2)
+      line(engine::sqrt_core<1, 41>{v});
+    else
+      line(engine::cbrt_core<1, 41>{v});
+  }
+}
+
+// cbrt_double  pow_k::cbrt at the target T: its sizes and constants, the argument, value and bound.
+template <int T>
+void cbrts(int n)
+{
+  while (n-- > 0)
+  {
+    const double x{(rng() % 2 == 0 ? -1 : 1) * std::ldexp(1 + unit(), below(127) - 63) * (rng() % 30 == 0 ? 0 : 1)};
+    double       bound{0};
+    const double v{fpk::pow_k<T>::cbrt(x, bound)};
+    std::cout << "cbrt_double";
+    put_size(pow_size<T>{});
+    put(x), put(v), put(bound);
+    std::cout << '\n';
+  }
+}
+// root_kernel  ddk::sqrt (2), and the lean (3) and the full (4) set's cbrt: argument and value; hypot_kernel: ddk::hypot.
+inline ddk::dd random_dd(int from, int to)
+{
+  const double hi{std::ldexp(1 + unit(), from + below(to - from))};
+  return {hi, (rng() % 8 == 0 ? 0 : 1) * hi * std::ldexp(2 * unit() - 1, -53 - below(30))};
+}
+void root_kernels(int n)
+{
+  while (n-- > 0)
+  {
+    ddk::dd            x{random_dd(-255, 380)};
+    const std::int64_t N{2 + below(3)};
+    if (N > 2 && rng() % 2 == 0)
+      x = {-x.Hi, -x.Lo};
+    double        bound;
+    const ddk::dd v{N == 2 ? ddk::sqrt(x, bound) : N == 3 ? ddk::lean::cbrt_value(x) : ddk::full::cbrt_value(x)};
+    std::cout << "root_kernel";
+    put(N), put(x.Hi), put(x.Lo), put(v.Hi), put(v.Lo);
+    std::cout << '\n';
+  }
+}
+
+// What a call of sqrt (2), cbrt (3) or hypot (5) gives: root_path the integer path's slot, root_fp and root_dd the attempts'.
+template <class Out, int N, class In>
+void root_paths(int n)
+{
+  constexpr int W{engine::start_bits<Out>};
+  using core = std::conditional_t<N == 2, engine::sqrt_core<engine::input_limbs<In>, engine::input_bits<In>>,
+                                  engine::cbrt_core<engine::input_limbs<In>, engine::input_bits<In>>>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(random_num<In>())};
+    output<Out>("root_path");
+    put(std::int64_t{N}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(x.Num), put(x.Den), put(std::int64_t{0}), put(std::int64_t{1});
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x})));
+    std::cout << '\n';
+  }
+}
+template <class Out, class InX, class InY>
+void hypot_paths(int n)
+{
+  constexpr int         W{engine::start_bits<Out>}, Bits{engine::hypot_bits<InX, InY>};
+  constexpr std::size_t E{limbs_for_bits(Bits)};
+  using F    = wide_rational<E>;
+  using core = engine::sqrt_core<E, Bits, engine::hypot_near<InX, InY>>;
+  while (n-- > 0)
+  {
+    const F x{engine::exact_input(random_num<InX>())}, y{engine::exact_input(random_num<InY>())};
+    output<Out>("root_path");
+    put(std::int64_t{5}), put(std::int64_t{engine::hypot_near<InX, InY>}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(x.Num), put(x.Den), put(y.Num), put(y.Den);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x * x + y * y})));
+    std::cout << '\n';
+  }
+}
+template <class Out, int N, class In>
+void root_attempts(int n)
+{
+  using K = std::conditional_t<N == 2, engine::fp_sqrt, engine::fp_cbrt>;
+  static_assert(engine::fp_tier<Out, K, In> && !engine::most_in_range<Out, K>);
+  while (n-- > 0)
+  {
+    const In   in{random_num<In>()};
+    Out        r{};
+    const bool decided{engine::fp_attempt<Out, K>(in, r)};
+    output<Out>("root_fp");
+    put(std::int64_t{N});
+    if constexpr (N == 2)
+      put(std::int64_t{0}), put(std::int64_t{0}), put(std::int64_t{0}), put(fpk::sqrt_rel), put(0.0);
+    else
+      put_size(pow_size<engine::fp_target<Out, K>>{});
+    reading(in);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+template <class Out, class InX, class InY>
+void hypot_attempts(int n)
+{
+  static_assert(engine::fp_tier<Out, engine::fp_hypot, InX, InY>);
+  while (n-- > 0)
+  {
+    const InX  x{random_num<InX>()};
+    const InY  y{random_num<InY>()};
+    Out        r{};
+    const bool decided{engine::fp_attempt_hypot<Out>(x, y, r)};
+    output<Out>("hypot_fp");
+    put(fpk::hypot_rel), reading(x), reading(y);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+template <class Out>
+void root_frame(bool lean, double rel, double full)
+{
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  put(std::int64_t{lean}), put(std::int64_t{engine::start_bits<Out>}), put(lo), put(hi), put(margin), put(rel), put(full);
+}
+template <class Out, int N, class In>
+void root_dd_attempts(int n)
+{
+  using K = std::conditional_t<N == 2, engine::fp_sqrt, engine::fp_cbrt>;
+  static_assert(engine::dd_tier<Out, In> && !engine::most_in_range<Out, K>);
+  while (n-- > 0)
+  {
+    const In      in{random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    const auto    bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd v{K::template dd_value<Set>(x, bound)};
+      if constexpr (engine::dd_input_rel<In> != 0)
+        bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>("root_dd");
+    root_frame<Out>(engine::lean_first<Out, K>, N == 2 ? ddk::sqrt_err * (1 + 0x1p-30) : ddk::lean::CbrtRel,
+                    N == 2 ? ddk::sqrt_err * (1 + 0x1p-30) : ddk::full::CbrtRel);
+    put(std::int64_t{N});
+    reading(in);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+template <class Out, class InX, class InY>
+void hypot_dd_attempts(int n)
+{
+  static_assert(engine::dd_tier<Out, InX, InY>);
+  while (n-- > 0)
+  {
+    const InX     xi{random_num<InX>()};
+    const InY     yi{random_num<InY>()};
+    const ddk::dd x{engine::dd_read(xi)}, y{engine::dd_read(yi)};
+    double        bound;
+    const ddk::dd v{ddk::hypot(x, y, bound)};
+    bound += engine::dd_input_rel<InX> * __builtin_fabs(x.Hi) + engine::dd_input_rel<InY> * __builtin_fabs(y.Hi);
+    Out        r{};
+    const bool decided{engine::dd_attempt_hypot<Out>(xi, yi, r)};
+    output<Out>("hypot_dd");
+    root_frame<Out>(false, 0, (6 * fpk::unit_roundoff2 + ddk::sqrt_err) * (1 + 0x1p-30));
+    reading(xi), reading(yi);
+    put(v.Hi), put(v.Lo), put(bound);
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+// hypot_double: fp_hypot of two doubles.
+void hypots(int n)
+{
+  while (n-- > 0)
+  {
+    const double x{std::ldexp(1 + unit(), below(60) - 30)}, y{x * std::ldexp(1 + unit(), below(40) - 20)};
+    std::cout << "hypot_double";
+    put(x), put(y), put(fpk::fp_hypot(x, y));
+    std::cout << '\n';
+  }
+}
+void roots()
+{
+  using C = ddk::consts<ddk::dd>;
+  constant("third", fpk::third), constant("third_lo", fpk::third_lo);
+  for (std::size_t i = 0; i < 128; ++i)
+    entry("cbrt", static_cast<std::int64_t>(i), C::Cbrt[i]), entry("cbrt_point", static_cast<std::int64_t>(i), {C::CbrtPoint[i], 0});
+  for (std::size_t i = 0; i < 3; ++i)
+    entry("cbrt2", static_cast<std::int64_t>(i), C::Cbrt2[i]);
+  roots_of_doubles(500), hypots(500);
+  integer_roots<1>(300), integer_roots<2>(500), integer_roots<3>(300), integer_roots<8>(300);
+  root_cores<16, 17, 64, 200>(150);
+  []<int... T>(std::integer_sequence<int, T...>) { (cbrts<11 + T>(30), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  root_kernels(3000);
+  root_paths<id<"[0..100] 1/1000 round_floor|clamp">, 2, id<"[0..10000] 1/64">>(150);
+  root_paths<id<"[0..1] 1/16 round_ceil|clamp">, 2, id<"[0..1] 1/1000000">>(150);
+  root_paths<id<"[-30..30] 1/100 round_half_away|clamp">, 3, id<"[-27000..27000] 1/8">>(150);
+  root_paths<id<"[-1..1] 1/16 round_floor|clamp">, 3, id<"[-1..1] 1/1000000">>(150);
+  root_paths<id<"[-10..10] 1/8 round_ceil|clamp">, 3, id<"[-1000..1000] 1/1000000000">>(100);
+  hypot_paths<id<"[0..300] 1/100 round_half_even|clamp">, id<"[-100..100] 1/10">, id<"[-200..200] 1/4">>(150);
+  root_attempts<id<"[0..100] 1/1000 round_floor|clamp">, 2, id<"[0..10000] 1/64">>(250);
+  root_attempts<id<"[0..1000] 1/4294967296 round_half_even|clamp">, 2, id<"[0..1000000] 1/1000">>(400);
+  root_attempts<id<"[0..1000] 1/1000 round_ceil|clamp">, 2, id<"[0..9] 1">>(60);
+  root_attempts<id<"[-30..30] 1/100 round_half_away|clamp">, 3, id<"[-27000..27000] 1/8">>(250);
+  root_attempts<id<"[-100..100] 1/1099511627776 round_half_even|clamp">, 3, id<"[-1000000..1000000] 1/1000">>(400);
+  root_attempts<id<"[-3..3] 1/1000 round_floor|clamp">, 3, id<"[-8..8] 1">>(60);
+  hypot_attempts<id<"[0..300] 1/100 round_half_even|clamp">, id<"[-100..100] 1/10">, id<"[-200..200] 1/4">>(250);
+  hypot_attempts<id<"[0..1500] 1/4294967296 round_floor|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(400);
+  // where the inputs' roundings weigh on the decision
+  hypot_attempts<id<"[0..1500] 1/4294967296 round_half_even|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1000">>(3000);
+  hypot_dd_attempts<id<"[0..1500] 1/4835703278458516698824704 round_floor|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1000">>(800);
+  hypot_attempts<id<"[0..9] 1/8 round_ceil|clamp">, id<"[-3..3] 1">, id<"[-4..4] 1">>(60);
+  root_dd_attempts<id<"[0..1000] 1/1000000000000000 round_floor|clamp">, 2, id<"[0..1000000] 1/1000">>(150);
+  root_dd_attempts<id<"[0..4] 1/1208925819614629174706176 round_ceil|clamp">, 2, id<"[0..9] 1/1208925819614629174706176">>(150);
+  root_dd_attempts<id<"[0..100000000000000] 1/1000000000000 round_half_even|clamp">, 2, id<"[0..9] <1000>">>(150);
+  root_dd_attempts<id<"[-100..100] 1/1000000000000000 round_floor|clamp">, 3, id<"[-1000000..1000000] 1/1000">>(150);
+  root_dd_attempts<id<"[-4..4] 1/1208925819614629174706176 round_ceil|clamp">, 3, id<"[-9..9] 1/1208925819614629174706176">>(150);
+  root_dd_attempts<id<"[-4..4] 1/2475880078570760549798248448 round_half_away|clamp">, 3, id<"[-9..9] 1/1024">>(200);
+  hypot_dd_attempts<id<"[0..1500] 1/1000000000000000 round_floor|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(150);
+  hypot_dd_attempts<id<"[0..14] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-9..9] 1/1208925819614629174706176">, id<"[-9..9] <1000>">>(150);
+}
+
 // terms: series_terms, the length of a series' sum at scale S, for every S of 18 to 317 and some larger ones.
 template <engine::series Kind, int From, int... I>
 void terms(std::integer_sequence<int, I...>)
@@ -1453,6 +1755,7 @@ int main(int argc, char** argv)
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
   tangents();
   powers();
+  roots();
   using enum engine::series;
   all_terms<exp, sin, cos, sinh, cosh, log1p>();
 }

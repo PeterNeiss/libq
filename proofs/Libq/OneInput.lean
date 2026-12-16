@@ -164,16 +164,16 @@ theorem exists_deep (W extra : ℕ) : ∃ V ∈ precisions W extra, W + min extr
   · exact ⟨W + min extra 2048, by simp, le_rfl⟩
   · exact ⟨4 * W, by simp, by omega⟩
 
-/-- A kernel's result that decides leaves room around the true value, so an interval of the integer path that is narrow
-against the bound decides as well. -/
-theorem decide_of_fp (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv : IsDouble v)
-    (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) (hy : |v - y| ≤ 1.2 * bound) {j : ℤ}
+/-- A kernel's result that decides leaves room around the true value, 5/4 of its bound from the kernel's, so an interval of
+the integer path that fits there decides as well. -/
+theorem decide_of_fp' (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv : IsDouble v)
+    (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) {j : ℤ}
     (hj : b.fpDecide o v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
-    (hn : 2 * a.error * 2 ^ (-a.scale) ≤ 0.05 * bound) : (o.decide a).isSome := by
+    (hn : |v - y| + 2 * a.error * 2 ^ (-a.scale) ≤ 5 / 4 * bound) : (o.decide a).isSome := by
   have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   obtain ⟨l₁, l₂⟩ := ha.le
   -- both ends are values that the kernel's result decides too
-  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 0.05 * bound → o.exactIndex n a.scale = j := fun n h => by
+  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j := fun n h => by
     rw [o.exactIndex_eq]
     refine (b.fpDecide_sound ho hv hb hr ?_ hj).symm
     calc |v - n * 2 ^ (-a.scale)| = |(v - y) - (n * 2 ^ (-a.scale) - y)| := by congr 1; ring
@@ -184,6 +184,12 @@ theorem decide_of_fp (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv 
   unfold Out.decide
   rw [lo, hi]
   split_ifs <;> simp_all
+
+theorem decide_of_fp (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv : IsDouble v)
+    (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) (hy : |v - y| ≤ 1.2 * bound) {j : ℤ}
+    (hj : b.fpDecide o v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
+    (hn : 2 * a.error * 2 ^ (-a.scale) ≤ 0.05 * bound) : (o.decide a).isSome :=
+  decide_of_fp' b ho hv hb hr hj ha he (by linarith)
 
 theorem orElse_isSome (a : Option ℤ) {b : Option ℤ} (h : b.isSome) : (a <|> b).isSome := by
   cases a with

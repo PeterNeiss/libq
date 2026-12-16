@@ -47,6 +47,15 @@ public import Libq.PowBase
 public import Libq.PowDD
 public import Libq.PowCore
 public import Libq.PowCall
+public import Libq.Roots
+public import Libq.RootCore
+public import Libq.Sqrt
+public import Libq.SqrtCall
+public import Libq.CbrtDouble
+public import Libq.CbrtSeries
+public import Libq.CbrtDD
+public import Libq.CbrtNewton
+public import Libq.CbrtCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -93,6 +102,18 @@ public import Libq.PowCall
 /-- info: 'Libq.powBase_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.powBase_determinism
+
+/-- info: 'Libq.sqrt_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.sqrt_determinism
+
+/-- info: 'Libq.hypot_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.hypot_determinism
+
+/-- info: 'Libq.cbrt_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.cbrt_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

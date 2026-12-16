@@ -5,6 +5,7 @@ public import Mathlib.Algebra.Order.Floor.Ring
 public import Mathlib.Algebra.Order.Round
 public import Mathlib.Algebra.Order.Archimedean.Basic
 public import Mathlib.Algebra.Order.Field.Power
+public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.NormNum
@@ -123,12 +124,13 @@ theorem IsDouble.sub_int {x : ℝ} (h : IsDouble x) {n : ℤ} (hn : |x - n| ≤ 
         exact Int.abs_lt_one_iff.1 (by exact_mod_cast h₆)
       rw [h₅, Int.cast_zero, sub_zero]; exact ⟨m, -k, hm, he, rfl⟩
 
-/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, and whether the product at a
-numbered place in the code is fused into the sum after it. -/
+/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, whether the product at a numbered place
+in the code is fused into the sum after it, and `std::sqrt`. -/
 structure Machine (α : Type) where
   rnd : α → α
   nint : α → ℤ
   fuse : ℕ → Bool
+  root : α → α
 
 /-- The product `x·y` at place `n`, as the sum after it reads it. -/
 def Machine.prod {α : Type} [Mul α] (b : Machine α) (n : ℕ) (x y : α) : α := if b.fuse n then x * y else b.rnd (x * y)
@@ -141,6 +143,8 @@ structure Build extends Machine ℝ where
   rnd_neg : ∀ x, rnd (-x) = -rnd x
   /-- `nearbyint` gives an integer within ½, whichever one on a tie. -/
   nint_near : ∀ x, |x - nint x| ≤ 1 / 2
+  /-- The square root is the true one, rounded once. -/
+  root_eq : ∀ x, root x = rnd (Real.sqrt x)
   /-- Whether the floating-point tiers run: not under `LIBQ_MATH_NO_FP`, nor in constant evaluation. -/
   tiers : Bool
 
@@ -349,6 +353,8 @@ noncomputable def someBuild (fuse : ℕ → Bool) (tiers : Bool) : Build where
   nint := _root_.round
   nint_near := abs_sub_round
   fuse := fuse
+  root x := if 0 ≤ Real.sqrt x then (exists_nearest (Real.sqrt x)).choose else -(exists_nearest (-Real.sqrt x)).choose
+  root_eq _ := rfl
   tiers := tiers
 
 end Libq
