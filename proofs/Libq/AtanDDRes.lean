@@ -19,23 +19,23 @@ open Real
 noncomputable def octVal (oct : ℕ) (r : ℝ) : ℝ :=
   if oct = 0 then arctan r else if oct = 1 then π / 2 - arctan r else if oct = 2 then π - arctan r else π / 2 + arctan r
 
-theorem octVal_split (oct j : ℕ) {r t : ℝ} (h : arctan ((j : ℝ) / 32) + arctan t = arctan r) :
+theorem octVal_split (oct j : ℕ) {r t : ℝ} (h : arctan ((j : ℝ) / 64) + arctan t = arctan r) :
     octVal oct r = angleVal oct j + (if oct = 1 ∨ oct = 2 then -1 else 1) * arctan t := by
   unfold octVal angleVal; dsimp only
   rw [← h]
   split_ifs <;> first | ring1 | omega
 
-theorem angleVal_bounds {oct j : ℕ} (hj : j ≤ 32) : 0 ≤ angleVal oct j ∧ angleVal oct j ≤ 3.1416 := by
-  have hτ₀ : (0 : ℝ) ≤ (j : ℝ) / 32 := by positivity
-  have a₀ : 0 ≤ arctan ((j : ℝ) / 32) := arctan_nonneg.2 hτ₀
-  have a₁ : arctan ((j : ℝ) / 32) ≤ π / 4 := by
+theorem angleVal_bounds {oct j : ℕ} (hj : j ≤ 64) : 0 ≤ angleVal oct j ∧ angleVal oct j ≤ 3.1416 := by
+  have hτ₀ : (0 : ℝ) ≤ (j : ℝ) / 64 := by positivity
+  have a₀ : 0 ≤ arctan ((j : ℝ) / 64) := arctan_nonneg.2 hτ₀
+  have a₁ : arctan ((j : ℝ) / 64) ≤ π / 4 := by
     rw [← arctan_one]; exact arctan_le_arctan_iff.2 (by rw [div_le_one (by norm_num)]; exact_mod_cast hj)
   have π₁ := pi_lt_d4; have π₀ := pi_gt_d4
   unfold angleVal; dsimp only
   split_ifs <;> constructor <;> linarith
 
-/-- What the kernel of a tier is within: the lean one 1.4451·10^-21, the full one 28.3·U². -/
-noncomputable def angleBound (full : Bool) : ℝ := if full then 28.3 / 2 ^ 106 else 1.4451e-21
+/-- What the kernel of a tier is within: the lean one 1.7701·10^-22, the full one 28.3·U². -/
+noncomputable def angleBound (full : Bool) : ℝ := if full then 28.3 / 2 ^ 106 else 1.7701e-22
 
 set_option maxHeartbeats 4000000 in
 /-- **One octant**: `Set::angle(atan_reduce(n, d, q0, oct))` for 0 ≤ n ≤ d, q0 within a rounding of n.hi/d.hi. -/
@@ -48,29 +48,29 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
   have d₀ : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   unfold Machine.ddOctant; dsimp only
   set j := b.atanStep q0 with hj
-  -- j: the step nearest 32·q0
-  have r₁ := b.rnd_err (q0 * 32)
-  have nr := abs_le.1 (b.nint_near (b.rnd (q0 * 32)))
-  have hj' : (j : ℝ) = b.nint (b.rnd (q0 * 32)) := rfl
-  have R₀ : 0 ≤ b.rnd (q0 * 32) := b.rnd_nonneg (by linarith)
-  have R₁ : b.rnd (q0 * 32) ≤ 32 := by
-    calc b.rnd (q0 * 32) ≤ b.rnd 32 := b.rnd_mono (by linarith)
-      _ = 32 := b.rnd_eq (by simpa using isDouble_int (n := 32) (by norm_num))
+  -- j: the step nearest 64·q0
+  have r₁ := b.rnd_err (q0 * 64)
+  have nr := abs_le.1 (b.nint_near (b.rnd (q0 * 64)))
+  have hj' : (j : ℝ) = b.nint (b.rnd (q0 * 64)) := rfl
+  have R₀ : 0 ≤ b.rnd (q0 * 64) := b.rnd_nonneg (by linarith)
+  have R₁ : b.rnd (q0 * 64) ≤ 64 := by
+    calc b.rnd (q0 * 64) ≤ b.rnd 64 := b.rnd_mono (by linarith)
+      _ = 64 := b.rnd_eq (by simpa using isDouble_int (n := 64) (by norm_num))
   have j₀ : 0 ≤ j := by
     have : (-1 : ℝ) < j := by rw [hj']; linarith
     exact_mod_cast (show (-1 : ℤ) < j by exact_mod_cast this)
-  have j₁ : j ≤ 32 := by
-    have : (j : ℝ) < 33 := by rw [hj']; linarith
-    have : j < 33 := by exact_mod_cast this
+  have j₁ : j ≤ 64 := by
+    have : (j : ℝ) < 65 := by rw [hj']; linarith
+    have : j < 65 := by exact_mod_cast this
     omega
-  have jq : |(j : ℝ) / 32 - q0| ≤ 1 / 64 + U * q0 + η := by
-    have e : (j : ℝ) / 32 - q0 = ((j : ℝ) - b.rnd (q0 * 32)) / 32 + (b.rnd (q0 * 32) - q0 * 32) / 32 := by ring
+  have jq : |(j : ℝ) / 64 - q0| ≤ 1 / 128 + U * q0 + η := by
+    have e : (j : ℝ) / 64 - q0 = ((j : ℝ) - b.rnd (q0 * 64)) / 64 + (b.rnd (q0 * 64) - q0 * 64) / 64 := by ring
     rw [e]
-    have k₁ : |((j : ℝ) - b.rnd (q0 * 32)) / 32| ≤ 1 / 64 := by
-      rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 32), div_le_iff₀ (by norm_num), abs_le, hj']; constructor <;> linarith
-    have k₂ : |(b.rnd (q0 * 32) - q0 * 32) / 32| ≤ U * q0 + η := by
-      rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 32), div_le_iff₀ (by norm_num)]
-      rw [abs_of_nonneg (by linarith : 0 ≤ q0 * 32)] at r₁
+    have k₁ : |((j : ℝ) - b.rnd (q0 * 64)) / 64| ≤ 1 / 128 := by
+      rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 64), div_le_iff₀ (by norm_num), abs_le, hj']; constructor <;> linarith
+    have k₂ : |(b.rnd (q0 * 64) - q0 * 64) / 64| ≤ U * q0 + η := by
+      rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 64), div_le_iff₀ (by norm_num)]
+      rw [abs_of_nonneg (by linarith : 0 ≤ q0 * 64)] at r₁
       nlinarith
     exact (abs_add_le _ _).trans (by linarith)
   -- n/d against n.hi/d.hi
@@ -98,22 +98,22 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
       have : n.hi * (0.9999 * d.hi) ≤ n.hi * d.val := by gcongr
       nlinarith [mul_nonneg n₀ d₀.le]
     linarith
-  have small : |n.val - (j : ℝ) / 32 * d.val| ≤ 0.0156251 * d.val := by
-    have e : n.val - (j : ℝ) / 32 * d.val = d.val * (n.val / d.val - (j : ℝ) / 32) := by field_simp
+  have small : |n.val - (j : ℝ) / 64 * d.val| ≤ 0.0078126 * d.val := by
+    have e : n.val - (j : ℝ) / 64 * d.val = d.val * (n.val / d.val - (j : ℝ) / 64) := by field_simp
     rw [e, abs_mul, abs_of_pos D₀, mul_comm]
     refine mul_le_mul_of_nonneg_right ?_ D₀.le
     have := abs_sub_le (n.val / d.val) r₀ q0
-    have := abs_sub_le (n.val / d.val) q0 ((j : ℝ) / 32)
+    have := abs_sub_le (n.val / d.val) q0 ((j : ℝ) / 64)
     rw [abs_sub_comm] at jq hq
     have : U * r₀ ≤ U := by nlinarith
     have : U * q0 ≤ U := by nlinarith
     rw [hU] at *; linarith
   obtain ⟨tt₁, tE, tOk⟩ := atanT_err b hn hd j₀ j₁ n₀ nd d₁ d₂ nz small
   set t := b.ddAtanT n d j
-  set c : ℝ := (j : ℝ) / 32 with hc
+  set c : ℝ := (j : ℝ) / 64 with hc
   set tt := (n.val - c * d.val) / (d.val + c * n.val) with htt
   -- the table's entry
-  have jn : j.toNat ≤ 32 := by omega
+  have jn : j.toNat ≤ 64 := by omega
   have jc : ((j.toNat : ℕ) : ℝ) = (j : ℝ) := by exact_mod_cast Int.toNat_of_nonneg j₀
   have A := angleTable_near b (oct := oct) jn
   obtain ⟨B₀, B₁⟩ := angleVal_bounds (oct := oct) jn
@@ -134,7 +134,7 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
     field_simp
   rw [split]
   -- the base, and what the kernels ask of t
-  have hB0 : (b.angleTable oct j.toNat = ⟨0, 0⟩ ∧ t.Ok) ∨ 0.0312 ≤ B := by
+  have hB0 : (b.angleTable oct j.toNat = ⟨0, 0⟩ ∧ t.Ok) ∨ 0.0156 ≤ B := by
     by_cases h0 : oct = 0 ∧ j = 0
     · left
       obtain ⟨ho0, hj0⟩ := h0
@@ -146,37 +146,37 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   have Ut : |side * arctan t.val - side * arctan tt| ≤ 12 * (U * U) := by
     rw [← mul_sub, abs_mul, sa, one_mul]; exact (arctan_lip _ _).trans tE
-  have tv : |t.val| ≤ 0.0156261 := by
+  have tv : |t.val| ≤ 0.0078127 := by
     have := abs_sub_abs_le_abs_sub t.val tt; rw [UU] at tE; linarith
   cases full
   · -- the lean kernel
     have K : (b.leanAngle t (b.angleTable oct j.toNat) side).Ok ∧
-        |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val)| ≤ 1.445e-21 := by
+        |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val)| ≤ 1.77e-22 := by
       rcases tOk with tO | ⟨d₁', -, h₁, h₂, hj1⟩
       · have th := tO.hi_le
-        have th₁ : |t.hi| ≤ 0.015628 := by rw [hU] at th; nlinarith [abs_nonneg t.val]
+        have th₁ : |t.hi| ≤ 0.007813 := by rw [hU] at th; nlinarith [abs_nonneg t.val]
         have tl := tO.small
-        have tl₁ : |t.lo| ≤ 1.74e-18 := by
-          have : U * |t.hi| ≤ U * 0.015628 := by gcongr
+        have tl₁ : |t.lo| ≤ 8.7e-19 := by
+          have : U * |t.hi| ≤ U * 0.007813 := by gcongr
           rw [hU] at this tl; linarith
-        have tl₂ : |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 4.3e-22 := by
-          have k₁ : |t.lo| ≤ U * 0.015628 := tl.trans (by gcongr)
-          have k₂ : |t.hi| + |t.lo| ≤ 0.015629 := by rw [hU] at k₁; linarith
-          calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ (U * 0.015628) * 0.015629 ^ 2 := by gcongr
+        have tl₂ : |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 5.3e-23 := by
+          have k₁ : |t.lo| ≤ U * 0.007813 := tl.trans (by gcongr)
+          have k₂ : |t.hi| + |t.lo| ≤ 0.0078131 := by rw [hU] at k₁; linarith
+          calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ (U * 0.007813) * 0.0078131 ^ 2 := by gcongr
             _ ≤ _ := by rw [hU]; norm_num
         exact leanAngle_err b hs A.ok A.err B₀ B₁ (hB0.imp (fun h => ⟨h.1, tl⟩) id) tO.hi th₁ tl₁ tl₂
-      · have hB : 0.0312 ≤ B := angleVal_ge ho jn (.inr (by omega))
+      · have hB : 0.0156 ≤ B := angleVal_ge ho jn (.inr (by omega))
         have e : (1 : ℝ) / 2 ^ 135 ≤ 1e-40 := by norm_num
         refine leanAngle_err b hs A.ok A.err B₀ B₁ (.inr hB) d₁' (by linarith) (by linarith) ?_
         have : |t.hi| + |t.lo| ≤ 1 := by linarith
         calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 1e-40 * 1 ^ 2 := by gcongr; linarith
           _ ≤ _ := by norm_num
     refine ⟨K.1, ?_⟩
-    change |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan tt)| ≤ 1.4451e-21
+    change |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan tt)| ≤ 1.7701e-22
     calc _ = |((b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val))
           + (side * arctan t.val - side * arctan tt)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ 1.445e-21 + 12 * (U * U) := add_le_add K.2 Ut
+      _ ≤ 1.77e-22 + 12 * (U * U) := add_le_add K.2 Ut
       _ ≤ _ := by rw [UU]; norm_num
   · -- the full kernel
     have K := fullAngle_err b (t := t) (base := b.angleTable oct j.toNat) hs A.ok A.err B₀ B₁ (by
@@ -197,7 +197,7 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
 /-- The kernels' bound `Set::Angle`, as `cases.cpp` prints it. -/
 structure DdAtanSize where
   Angle : Bool → ℝ
-  hLean : 1.417e-21 ≤ Angle false
+  hLean : 1.736e-22 ≤ Angle false
   hFull : 27.8 / 2 ^ 106 ≤ Angle true
 
 theorem DdAtanSize.ge (size : DdAtanSize) (full : Bool) : angleBound full ≤ 1.02 * size.Angle full ∧ 1 / 2 ^ 120 ≤ size.Angle full

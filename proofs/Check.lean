@@ -156,7 +156,7 @@ def check (f : Array String) : Bool := Id.run do
       | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => expTable₁[i]! | "exp'" => expTable₂[i]!
       | "sin" => machine.sinTable i | "log" => machine.logTable i | "cbrt" => machine.cbrtTable i
       | "cbrt2" => machine.cbrtTable2 i | "cbrt_point" => some ⟨cbrtNum i / 2 ^ 11, 0⟩
-      | "angle" => machine.angleTable (i / 33) (i % 33)
+      | "angle" => machine.angleTable (i / 65) (i % 65)
       | _ => none
     return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
   | "A" =>
@@ -706,7 +706,7 @@ def check (f : Array String) : Bool := Id.run do
     let most : ℚ := if z 14 = 0 then 2 else 4
     let held : Bool := !inRange ∨ (o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)
     let range (w : ℚ) : Bool := (w = 0 ∨ 1 / 2 ^ 256 ≤ |w|) ∧ |w| ≤ 2 ^ 380
-    return 1417 / 1000 / 10 ^ 21 ≤ d 12 ∧ 278 / 10 / 2 ^ 106 ≤ d 13 ∧ held ∧ range x ∧ range y
+    return 1736 / 1000 / 10 ^ 22 ≤ d 12 ∧ 278 / 10 / 2 ^ 106 ≤ d 13 ∧ held ∧ range x ∧ range y
       ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ bound false = d 26 ∧ bound true = d 27
       ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 28
   | "atan_dd" =>

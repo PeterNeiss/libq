@@ -6,7 +6,7 @@ public import Libq.DDInvHypRes
 /-!
 # atan and atan2 of the double-double tier
 
-`atan_reduce`, `lean::angle`, `full::angle`, `kernels::atan` and `kernels::atan2` (include/q/math/detail/dd.hpp): with c = j/32
+`atan_reduce`, `lean::angle`, `full::angle`, `kernels::atan` and `kernels::atan2` (include/q/math/detail/dd.hpp): with c = j/64
 nearest n/d, atan(n/d) = atan c + atan t, t = (n − c·d)/(d + c·n), and the angle of the octant is the table's base plus or
 minus atan t.
 -/
@@ -18,14 +18,14 @@ open Real
 
 /-! ## The code -/
 
-/-- `consts::Angle`: in octant `oct`, at j, the angle atan(j/32), π/2 − it, π − it or π/2 + it at scale 2^136. -/
+/-- `consts::Angle`: in octant `oct`, at j, the angle atan(j/64), π/2 − it, π − it or π/2 + it at scale 2^136. -/
 def angleFixed (oct j : ℕ) : ℤ :=
-  let e := atanFixed 136 ((j : ℤ) * 2 ^ 131)
+  let e := atanFixed 136 ((j : ℤ) * 2 ^ 130)
   if oct = 0 then e else if oct = 1 then piQ 135 - e else if oct = 2 then piQ 136 - e else piQ 135 + e
 
 /-- The value of an entry. -/
 noncomputable def angleVal (oct j : ℕ) : ℝ :=
-  let a := arctan ((j : ℝ) / 32)
+  let a := arctan ((j : ℝ) / 64)
   if oct = 0 then a else if oct = 1 then π / 2 - a else if oct = 2 then π - a else π / 2 + a
 
 namespace Machine
@@ -33,12 +33,12 @@ variable {α : Type} [Field α] [LinearOrder α] (b : Machine α)
 
 def angleTable (oct j : ℕ) : DD α := b.ofFixed (angleFixed oct j) 136
 
-/-- `atan_reduce`'s step: j, the nearest integer to 32·q0. -/
-def atanStep (q0 : α) : ℤ := b.nint (b.rnd (q0 * 32))
+/-- `atan_reduce`'s step: j, the nearest integer to 64·q0. -/
+def atanStep (q0 : α) : ℤ := b.nint (b.rnd (q0 * 64))
 
-/-- `atan_reduce`'s t = (n − c·d)/(d + c·n), c = j/32: the high parts' products exact, the low parts summed in double. -/
+/-- `atan_reduce`'s t = (n − c·d)/(d + c·n), c = j/64: the high parts' products exact, the low parts summed in double. -/
 def ddAtanT (n d : DD α) (j : ℤ) : DD α :=
-  let c : α := (j : α) / 32
+  let c : α := (j : α) / 64
   let p := b.twoProd c d.hi
   let r := b.twoProd c n.hi
   let u := b.twoSum n.hi (-p.hi)
@@ -109,18 +109,18 @@ theorem angleTable_zero (b : Build) : b.angleTable 0 0 = ⟨0, 0⟩ := by
   simp [Machine.ofFixed, Machine.fastTwoSum, b.rnd_zero]
 
 /-- **Every entry** within 3.2·2^-105 of its angle. -/
-theorem angleTable_near (b : Build) {oct j : ℕ} (hj : j ≤ 32) :
+theorem angleTable_near (b : Build) {oct j : ℕ} (hj : j ≤ 64) :
     (b.angleTable oct j).Near (angleVal oct j) (3.2 / 2 ^ 105) := by
   have P : (0 : ℝ) < 2 ^ 136 := by positivity
-  have hτ : |(j : ℝ) / 32| ≤ 1 := by
-    rw [abs_of_nonneg (by positivity), div_le_one (by norm_num)]; exact_mod_cast (by omega : j ≤ 32)
-  have te : |(((j : ℤ) * 2 ^ 131 : ℤ) : ℝ) - (j : ℝ) / 32 * 2 ^ 136| ≤ 0 :=
+  have hτ : |(j : ℝ) / 64| ≤ 1 := by
+    rw [abs_of_nonneg (by positivity), div_le_one (by norm_num)]; exact_mod_cast (by omega : j ≤ 64)
+  have te : |(((j : ℤ) * 2 ^ 130 : ℤ) : ℝ) - (j : ℝ) / 64 * 2 ^ 136| ≤ 0 :=
     le_of_eq (by rw [abs_eq_zero, sub_eq_zero]; push_cast; ring)
   have e := atanFixed_err (S := 136) (by norm_num) (by norm_num) hτ (by norm_num) te
   have p₁ := piQ_err 135
   have p₂ := piQ_err 136
-  have a₀ : 0 ≤ arctan ((j : ℝ) / 32) := arctan_nonneg.2 (by positivity)
-  have a₁ : arctan ((j : ℝ) / 32) ≤ π / 4 := by rw [← arctan_one]; exact arctan_le_arctan_iff.2 (le_of_abs_le hτ)
+  have a₀ : 0 ≤ arctan ((j : ℝ) / 64) := arctan_nonneg.2 (by positivity)
+  have a₁ : arctan ((j : ℝ) / 64) ≤ π / 4 := by rw [← arctan_one]; exact arctan_le_arctan_iff.2 (le_of_abs_le hτ)
   have π₁ := pi_lt_d4; have π₀ := pi_gt_d4
   have scale : ∀ y : ℤ, ∀ w : ℝ, |(y : ℝ) - w * 2 ^ 136| ≤ 6 → |(y : ℝ) / 2 ^ 136 - w| ≤ 6 / 2 ^ 136 := fun y w h => by
     rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, mul_comm]; exact h
@@ -132,19 +132,19 @@ theorem angleTable_near (b : Build) {oct j : ℕ} (hj : j ≤ 32) :
     split_ifs
     · linarith
     · push_cast
-      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136) - ((atanFixed 136 ((j : ℤ) * 2 ^ 131) : ℝ) - arctan ((j : ℝ) / 32) * 2 ^ 136)| := by
+      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136) - ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
             congr 1; ring_nf
         _ ≤ _ := abs_sub _ _
         _ ≤ 1 + (0 + 5) := add_le_add h135 e
         _ = 6 := by norm_num
     · push_cast
-      calc _ = |((piQ 136 : ℝ) - π * 2 ^ 136) - ((atanFixed 136 ((j : ℤ) * 2 ^ 131) : ℝ) - arctan ((j : ℝ) / 32) * 2 ^ 136)| := by
+      calc _ = |((piQ 136 : ℝ) - π * 2 ^ 136) - ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
             congr 1; ring_nf
         _ ≤ _ := abs_sub _ _
         _ ≤ 1 + (0 + 5) := add_le_add p₂ e
         _ = 6 := by norm_num
     · push_cast
-      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136) + ((atanFixed 136 ((j : ℤ) * 2 ^ 131) : ℝ) - arctan ((j : ℝ) / 32) * 2 ^ 136)| := by
+      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136) + ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
             congr 1; ring_nf
         _ ≤ _ := abs_add_le _ _
         _ ≤ 1 + (0 + 5) := add_le_add h135 e
@@ -152,22 +152,22 @@ theorem angleTable_near (b : Build) {oct j : ℕ} (hj : j ≤ 32) :
   · unfold angleVal; dsimp only
     split_ifs <;> rw [abs_le] <;> constructor <;> linarith
 
-/-- The base past atan(1/32) but at j = 0 of the first octant, where it is 0. -/
-theorem angleVal_ge {oct j : ℕ} (ho : oct ≤ 3) (hj : j ≤ 32) (h : oct ≠ 0 ∨ j ≠ 0) : 0.0312 ≤ angleVal oct j := by
-  have hτ₀ : (0 : ℝ) ≤ (j : ℝ) / 32 := by positivity
-  have a₀ : 0 ≤ arctan ((j : ℝ) / 32) := arctan_nonneg.2 hτ₀
-  have a₁ : arctan ((j : ℝ) / 32) ≤ π / 4 := by
+/-- The base past atan(1/64) but at j = 0 of the first octant, where it is 0. -/
+theorem angleVal_ge {oct j : ℕ} (ho : oct ≤ 3) (hj : j ≤ 64) (h : oct ≠ 0 ∨ j ≠ 0) : 0.0156 ≤ angleVal oct j := by
+  have hτ₀ : (0 : ℝ) ≤ (j : ℝ) / 64 := by positivity
+  have a₀ : 0 ≤ arctan ((j : ℝ) / 64) := arctan_nonneg.2 hτ₀
+  have a₁ : arctan ((j : ℝ) / 64) ≤ π / 4 := by
     rw [← arctan_one]; exact arctan_le_arctan_iff.2 (by rw [div_le_one (by norm_num)]; exact_mod_cast hj)
   have π₀ := pi_gt_d4
   unfold angleVal; dsimp only
   split_ifs with h₀
   · subst h₀
     have hj' : 1 ≤ j := by omega
-    -- atan(1/32) ≥ 1/32 − (1/32)³/3
-    have s := atan_sub_atanSum 1 (x := (1 : ℝ) / 32) (by norm_num)
-    have hs : atanSum 1 ((1 : ℝ) / 32) = 1 / 32 := by simp [atanSum]
+    -- atan(1/64) ≥ 1/64 − (1/64)³/3
+    have s := atan_sub_atanSum 1 (x := (1 : ℝ) / 64) (by norm_num)
+    have hs : atanSum 1 ((1 : ℝ) / 64) = 1 / 64 := by simp [atanSum]
     rw [hs] at s
-    have m : arctan (1 / 32) ≤ arctan ((j : ℝ) / 32) :=
+    have m : arctan (1 / 64) ≤ arctan ((j : ℝ) / 64) :=
       arctan_le_arctan_iff.2 (by gcongr; exact_mod_cast hj')
     have := (abs_le.1 s).1
     norm_num at this
@@ -777,23 +777,23 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
     calc _ ≤ |(b.ddDiv num den).val| + |Nt / Dt| := abs_sub _ _
       _ ≤ _ := by linarith
 
-/-- **`atan_reduce`'s t**, for 0 ≤ n ≤ d with d from 2^-258 to 2^390, n 0 or past 2^-260, and c = j/32 within 1/64 and
+/-- **`atan_reduce`'s t**, for 0 ≤ n ≤ d with d from 2^-258 to 2^390, n 0 or past 2^-260, and c = j/64 within 1/128 and
 a hair of n/d: within 12·U² of (n − c·d)/(d + c·n), and a double-double, or below 2^-135 with j ≥ 1. -/
-theorem atanT_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {j : ℤ} (j₀ : 0 ≤ j) (j₁ : j ≤ 32) (n₀ : 0 ≤ n.hi)
+theorem atanT_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {j : ℤ} (j₀ : 0 ≤ j) (j₁ : j ≤ 64) (n₀ : 0 ≤ n.hi)
     (nd : n.hi ≤ d.hi) (d₁ : 1 / 2 ^ 258 ≤ d.hi) (d₂ : d.hi ≤ 2 ^ 390) (nz : n.hi = 0 ∨ 1 / 2 ^ 260 ≤ n.hi)
-    (small : |n.val - (j : ℝ) / 32 * d.val| ≤ 0.0156251 * d.val) :
-    |(n.val - (j : ℝ) / 32 * d.val) / (d.val + (j : ℝ) / 32 * n.val)| ≤ 0.015626
-      ∧ |(b.ddAtanT n d j).val - (n.val - (j : ℝ) / 32 * d.val) / (d.val + (j : ℝ) / 32 * n.val)| ≤ 12 * (U * U)
+    (small : |n.val - (j : ℝ) / 64 * d.val| ≤ 0.0078126 * d.val) :
+    |(n.val - (j : ℝ) / 64 * d.val) / (d.val + (j : ℝ) / 64 * n.val)| ≤ 0.0078126
+      ∧ |(b.ddAtanT n d j).val - (n.val - (j : ℝ) / 64 * d.val) / (d.val + (j : ℝ) / 64 * n.val)| ≤ 12 * (U * U)
       ∧ ((b.ddAtanT n d j).Ok ∨ (IsDouble (b.ddAtanT n d j).hi ∧ IsDouble (b.ddAtanT n d j).lo
         ∧ |(b.ddAtanT n d j).hi| ≤ 1 / 2 ^ 135 ∧ |(b.ddAtanT n d j).lo| ≤ 1 / 2 ^ 135 ∧ 1 ≤ j)) := by
   have U₀ := U_pos
   have d₀ : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have d₁' : 1 / 2 ^ 260 ≤ d.hi := le_trans (pow_le_pow' (by norm_num)) d₁
-  set c : ℝ := (j : ℝ) / 32 with hc
+  set c : ℝ := (j : ℝ) / 64 with hc
   have c₀ : 0 ≤ c := by positivity
   have c₁ : c ≤ 1 := by rw [hc, div_le_one (by norm_num)]; exact_mod_cast j₁
   have cd : IsDouble c := by
-    have : c = (j : ℤ) * 2 ^ (-5 : ℤ) := by rw [hc]; norm_num; ring
+    have : c = (j : ℤ) * 2 ^ (-6 : ℤ) := by rw [hc]; norm_num; ring
     rw [this]; exact isDouble_of_le (by rw [abs_of_nonneg j₀]; exact_mod_cast (by omega : j ≤ 2 ^ 53)) (by norm_num)
   have dl := hd.small; rw [abs_of_pos d₀] at dl
   have Ud := U_le d₀.le
@@ -804,13 +804,15 @@ theorem atanT_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {j : ℤ} (
   have small' : |n.val - c * d.val| ≤ 0.016 * d.hi := by linarith
   have Dt₁ : d.val ≤ d.val + c * n.val := by have : 0 ≤ c * n.val := mul_nonneg c₀ N₀; linarith
   have Dt₀ : 0 < d.val + c * n.val := by linarith
+  have hNt' : |n.val - c * d.val| ≤ 0.0078126 * (d.val + c * n.val) := by
+    have : 0.0078126 * d.val ≤ 0.0078126 * (d.val + c * n.val) := by gcongr
+    linarith
   have hNt : |n.val - c * d.val| ≤ 0.0156251 * (d.val + c * n.val) := by
-    have : 0.0156251 * d.val ≤ 0.0156251 * (d.val + c * n.val) := by gcongr
+    have : 0 ≤ d.val + c * n.val := by linarith
     linarith
   refine ⟨?_, ?_⟩
   · rw [abs_div, abs_of_pos Dt₀, div_le_iff₀ Dt₀]
-    have : 0 ≤ d.val + c * n.val := by linarith
-    linarith
+    exact hNt'
   obtain ⟨numOk, numE⟩ := atanNum_err b hn hd cd c₀ c₁ n₀ nd d₁' small'
   obtain ⟨denOk, denE, denLo, denHi⟩ := atanDen_err b hn hd cd c₀ c₁ n₀ nd d₁'
   have key : b.ddAtanT n d j = b.ddDiv (b.twoSum (b.twoSum n.hi (-(b.twoProd c d.hi).hi)).hi

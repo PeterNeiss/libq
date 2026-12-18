@@ -46,7 +46,7 @@ The deep step of `asinh`, `acosh`, `atanh` and `atan` takes the bits of the inpu
 that is not exact is at least 2^-(bits + 2) from it. `atan2`'s adds those of y's denominator and of x's magnitude
 (`in_mag`); the proof asks that bits ≤ 2048, where the deep step stops. Both of its tiers
 skip the range check where the output holds [−4, 4]. The double-double reduction's t can be a pair below 2⁻¹³⁵ that is no
-double-double, but only next to a table entry past atan(1/32), which then dominates the sum.
+double-double, but only next to a table entry past atan(1/64), which then dominates the sum.
 
 A call that no tier answers takes the integer path in every build, so there is nothing to prove (`untiered`): `pow` of 0 or
 with |e·ln b| past 745, `pow_base` of a base past 64 bits. A result of `pow` too small for every precision leaves the

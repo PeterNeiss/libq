@@ -33,29 +33,34 @@ theorem fullAtanCoef_err (b : Build) {k : ℕ} (hk : k < 20) :
 
 theorem tAtan_val : ((tAtan ^ 2 : ℚ) : ℝ) = (15628 / 1000000) ^ 2 := by norm_num [tAtan]
 
+/-- What |t.hi| is bounded by on the lean kernel: `atan_t` at steps of 1/64, and its rounding. -/
+def tLean : ℚ := 7813 / 1000000
+
+theorem tLean_val : ((tLean ^ 2 : ℚ) : ℝ) = (7813 / 1000000) ^ 2 := by norm_num [tLean]
+
 set_option maxHeartbeats 1000000 in
-/-- **The lean kernel's tail**: th·zh·P(zh) against th − atan th, for |th| ≤ 0.015628. -/
-theorem atanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.015628) :
-    |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1 - (th - arctan th)| ≤ 5.8e-22
-      ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1| ≤ 1.2726e-6
+/-- **The lean kernel's tail**: th·zh·P(zh) against th − atan th, for |th| ≤ 0.007813. -/
+theorem atanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
+    |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1 - (th - arctan th)| ≤ 7.07e-23
+      ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1| ≤ 1.59e-7
       ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1| ≤ 0.3336 * |th| ^ 3 + η := by
   have U₀ := U_pos; have hη := η_pos
   have hU := U_val
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
-  have tt : |th * th| ≤ ((tAtan ^ 2 : ℚ) : ℝ) := by
-    rw [tAtan_val, abs_mul, ← sq]; gcongr; norm_num; linarith
-  have z₂ : |b.rnd (th * th) - th * th| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((tAtan ^ 2 : ℚ) : ℝ) := by
+  have tt : |th * th| ≤ ((tLean ^ 2 : ℚ) : ℝ) := by
+    rw [tLean_val, abs_mul, ← sq]; gcongr; norm_num; linarith
+  have z₂ : |b.rnd (th * th) - th * th| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((tLean ^ 2 : ℚ) : ℝ) := by
     have r := b.rnd_err (th * th)
     have tt' := tt
-    rw [tAtan_val] at tt' ⊢
+    rw [tLean_val] at tt' ⊢
     rw [show ((10001 / 10000 * u : ℚ) : ℝ) = 10001 / 10000 * U by rw [Rat.cast_mul, u_cast]; norm_num]
-    have : U * |th * th| ≤ U * (15628 / 1000000) ^ 2 := by gcongr
+    have : U * |th * th| ≤ U * (7813 / 1000000) ^ 2 := by gcongr
     rw [hU] at *; linarith
-  have hR : (0 : ℚ) ≤ tAtan ^ 2 := by positivity
+  have hR : (0 : ℚ) ≤ tLean ^ 2 := by positivity
   obtain ⟨g₁, g₂⟩ := horner_err b (c := b.leanAtanCoef) (a := leanA) (e := fun k => coefErr (2 * k + 1)) hR
     (by unfold u; norm_num) (fun k => coefErr_nonneg _) tt z₂ 5 1 (fun i hi => leanAtanCoef_err b (by omega))
-  have v : (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tAtan ^ 2) (10001 / 10000 * u) 5 1).1 ≤ 333383 / 1000000
-      ∧ (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tAtan ^ 2) (10001 / 10000 * u) 5 1).2 ≤ 666863 / 1000000 * u := by
+  have v : (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tLean ^ 2) (10001 / 10000 * u) 5 1).1 ≤ 333347 / 1000000
+      ∧ (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tLean ^ 2) (10001 / 10000 * u) 5 1).2 ≤ 666720 / 1000000 * u := by
     decide +kernel
   have w₁ := (Rat.cast_le (K := ℝ)).2 v.1
   have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
@@ -63,21 +68,21 @@ theorem atanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.015628) :
   push_cast at w₁ w₂
   set g := b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1
   set G := polyFrom (fun k => ((leanA k : ℚ) : ℝ)) (th * th) 5 1 with hG
-  have G₁ : |G| ≤ 0.333383 := (g₁.trans w₁).trans (by norm_num)
-  have gG : |g - G| ≤ 0.666863 * U := (g₂.trans w₂).trans (by norm_num)
-  have g₃ : |g| ≤ 0.333384 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at gG; linarith
+  have G₁ : |G| ≤ 0.333347 := (g₁.trans w₁).trans (by norm_num)
+  have gG : |g - G| ≤ 0.66672 * U := (g₂.trans w₂).trans (by norm_num)
+  have g₃ : |g| ≤ 0.333348 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at gG; linarith
   -- th³ and its computed form
   set zh := b.rnd (th * th)
   have t₀ := abs_nonneg th
-  have th2 : |th * th| ≤ 0.000244235 := by rw [abs_mul]; nlinarith
+  have th2 : |th * th| ≤ 0.000061044 := by rw [abs_mul]; nlinarith
   have z₃ : |zh - th * th| ≤ U * |th * th| + η := b.rnd_err (th * th)
   have r₁ := b.rnd_err (th * zh)
   set rp := b.rnd (th * zh)
   have c₁ : |th * zh - th * (th * th)| ≤ |th| * (U * |th * th| + η) := by
     rw [← mul_sub, abs_mul]; gcongr
-  have T₃ : |th * (th * th)| ≤ 3.817e-6 := by
+  have T₃ : |th * (th * th)| ≤ 4.7694e-7 := by
     rw [abs_mul]
-    calc |th| * |th * th| ≤ 0.015628 * 0.000244235 := mul_le_mul h th2 (abs_nonneg _) (by norm_num)
+    calc |th| * |th * th| ≤ 0.007813 * 0.000061044 := mul_le_mul h th2 (abs_nonneg _) (by norm_num)
       _ ≤ _ := by norm_num
   have rp₁ : |rp - th * (th * th)| ≤ 2.0001 * U * |th * (th * th)| + 2 * η := by
     have h₁ : |th * zh| ≤ |th * (th * th)| + |th| * (U * |th * th| + η) := by
@@ -98,12 +103,12 @@ theorem atanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.015628) :
     rw [hG, polyFrom_eq]
     norm_num [atanSum, Finset.sum_range_succ, leanA]; ring
   have tail := abs_arctan_sub_atanSum 6 th
-  have tail' : |th| ^ (2 * 6 + 1) / (2 * 6 + 1) ≤ 2.7e-25 := by
-    calc |th| ^ (2 * 6 + 1) / (2 * 6 + 1) ≤ (0.015628 : ℝ) ^ (2 * 6 + 1) / (2 * 6 + 1) := by gcongr
+  have tail' : |th| ^ (2 * 6 + 1) / (2 * 6 + 1) ≤ 3.2e-29 := by
+    calc |th| ^ (2 * 6 + 1) / (2 * 6 + 1) ≤ (0.007813 : ℝ) ^ (2 * 6 + 1) / (2 * 6 + 1) := by gcongr
       _ ≤ _ := by norm_num
   push_cast at tail
-  have rg : |rp * g| ≤ 1.2726e-6 := by
-    have h₁ : |rp| ≤ 3.8171e-6 := by
+  have rg : |rp * g| ≤ 1.59e-7 := by
+    have h₁ : |rp| ≤ 4.7695e-7 := by
       have := abs_sub_abs_le_abs_sub rp (th * (th * th)); rw [hU] at rp₁; nlinarith
     rw [abs_mul]; nlinarith [abs_nonneg rp, abs_nonneg g]
   have rel : |rp * g| ≤ 0.3336 * |th| ^ 3 + η := by
@@ -115,19 +120,19 @@ theorem atanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.015628) :
       have := U_le p₃
       linarith
     rw [abs_mul]
-    calc |rp| * |g| ≤ (1.0001 * |th| ^ 3 + 2 * η) * 0.333384 :=
+    calc |rp| * |g| ≤ (1.0001 * |th| ^ 3 + 2 * η) * 0.333348 :=
           mul_le_mul h₁ g₃ (abs_nonneg _) (by linarith [pow_nonneg (abs_nonneg th) 3])
       _ ≤ _ := by nlinarith [pow_nonneg (abs_nonneg th) 3]
   refine ⟨?_, rg, rel⟩
   have split : rp * g - (th - arctan th) = (rp - th * (th * th)) * g + th * (th * th) * (g - G) + (arctan th - atanSum 6 th) := by
     linear_combination S
   rw [split]
-  have m₁ : |(rp - th * (th * th)) * g| ≤ (2.0001 * U * 3.817e-6 + 2 * η) * 0.333384 := by
-    have k : 2.0001 * U * |th * (th * th)| ≤ 2.0001 * U * 3.817e-6 := by gcongr
+  have m₁ : |(rp - th * (th * th)) * g| ≤ (2.0001 * U * 4.7694e-7 + 2 * η) * 0.333348 := by
+    have k : 2.0001 * U * |th * (th * th)| ≤ 2.0001 * U * 4.7694e-7 := by gcongr
     rw [abs_mul]; exact mul_le_mul (rp₁.trans (by linarith)) g₃ (abs_nonneg _) (by linarith)
-  have m₂ : |th * (th * th) * (g - G)| ≤ 3.817e-6 * (0.666863 * U) := by
+  have m₂ : |th * (th * th) * (g - G)| ≤ 4.7694e-7 * (0.66672 * U) := by
     rw [abs_mul]; exact mul_le_mul T₃ gG (abs_nonneg _) (by norm_num)
-  have m₃ : |arctan th - atanSum 6 th| ≤ 2.7e-25 := tail.trans tail'
+  have m₃ : |arctan th - atanSum 6 th| ≤ 3.2e-29 := tail.trans tail'
   calc _ ≤ |(rp - th * (th * th)) * g| + |th * (th * th) * (g - G)| + |arctan th - atanSum 6 th| :=
         (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
     _ ≤ _ := by rw [hU] at m₁ m₂; linarith
@@ -183,14 +188,14 @@ theorem side_double {side x : ℝ} (hs : side = 1 ∨ side = -1) (hx : IsDouble 
   · rw [neg_one_mul]; exact hx.neg
 
 set_option maxHeartbeats 1000000 in
-/-- **The lean kernel**: base ± (t + T), for |t.hi| ≤ 0.015628 and a base past atan(1/32), or of 0 with t a
+/-- **The lean kernel**: base ± (t + T), for |t.hi| ≤ 0.007813 and a base past atan(1/64), or of 0 with t a
 double-double. -/
 theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 1 ∨ side = -1)
     (bOk : base.Ok) (hb : |base.val - B| ≤ 3.2 / 2 ^ 105) (hB : 0 ≤ B) (hB' : B ≤ 3.1416)
-    (hB0 : (base = ⟨0, 0⟩ ∧ |t.lo| ≤ U * |t.hi|) ∨ 0.0312 ≤ B)
-    (thd : IsDouble t.hi) (th₁ : |t.hi| ≤ 0.015628) (tl₁ : |t.lo| ≤ 1.74e-18)
-    (tl₂ : |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 4.3e-22) :
-    (b.leanAngle t base side).Ok ∧ |(b.leanAngle t base side).val - (B + side * arctan t.val)| ≤ 1.445e-21 := by
+    (hB0 : (base = ⟨0, 0⟩ ∧ |t.lo| ≤ U * |t.hi|) ∨ 0.0156 ≤ B)
+    (thd : IsDouble t.hi) (th₁ : |t.hi| ≤ 0.007813) (tl₁ : |t.lo| ≤ 8.7e-19)
+    (tl₂ : |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 5.3e-23) :
+    (b.leanAngle t base side).Ok ∧ |(b.leanAngle t base side).val - (B + side * arctan t.val)| ≤ 1.77e-22 := by
   have U₀ := U_pos; have hη := η_pos
   have hU := U_val
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
@@ -202,30 +207,30 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
   set h := b.horner b.leanAtanCoef (b.rnd (th * th)) 5 1
   have q := b.prod_err 64 rp h
   set Pr := b.prod 64 rp h
-  have Pr₁ : |Pr| ≤ 1.2727e-6 := by
+  have Pr₁ : |Pr| ≤ 1.5901e-7 := by
     have := abs_sub_abs_le_abs_sub Pr (rp * h); have := U_le (abs_nonneg (rp * h)); linarith
   have x₁ := b.rnd_err (tl - Pr)
   set X := b.rnd (tl - Pr)
-  have tP : |tl - Pr| ≤ 1.2728e-6 := by have := abs_sub tl Pr; linarith
-  have X₁ : |X| ≤ 1.2729e-6 := by
+  have tP : |tl - Pr| ≤ 1.5902e-7 := by have := abs_sub tl Pr; linarith
+  have X₁ : |X| ≤ 1.5903e-7 := by
     have := abs_sub_abs_le_abs_sub X (tl - Pr); have := U_le (abs_nonneg (tl - Pr)); linarith
   -- what the result adds up to
   have shift := arctan_shift (a := th) (e := tl) (by linarith) (by linarith)
-  have shift' : |arctan t.val - arctan th - tl| ≤ 4.31e-22 := by
+  have shift' : |arctan t.val - arctan th - tl| ≤ 5.31e-23 := by
     have e : t.val = th + tl := rfl
     rw [e]
-    have : 1.0004 * (|tl| * (|th| + |tl|) ^ 2) ≤ 1.0004 * 4.3e-22 := by gcongr
+    have : 1.0004 * (|tl| * (|th| + |tl|) ^ 2) ≤ 1.0004 * 5.3e-23 := by gcongr
     linarith
-  have inner : |side * (th + X - arctan t.val)| ≤ 5.8e-22 + 4.31e-22 + 2 * (U * 1.2728e-6) + 3 * η := by
+  have inner : |side * (th + X - arctan t.val)| ≤ 7.07e-23 + 5.31e-23 + 2 * (U * 1.5902e-7) + 3 * η := by
     rw [abs_mul, sa, one_mul]
     have e : th + X - arctan t.val = (X - (tl - Pr)) - (Pr - rp * h) - (rp * h - (th - arctan th))
         - (arctan t.val - arctan th - tl) := by ring
     rw [e]
-    have k₁ : |X - (tl - Pr)| ≤ U * 1.2728e-6 + η := by
-      have : U * |tl - Pr| ≤ U * 1.2728e-6 := by gcongr
+    have k₁ : |X - (tl - Pr)| ≤ U * 1.5902e-7 + η := by
+      have : U * |tl - Pr| ≤ U * 1.5902e-7 := by gcongr
       linarith
-    have k₂ : |Pr - rp * h| ≤ U * 1.2728e-6 + η := by
-      have : U * |rp * h| ≤ U * 1.2728e-6 := by gcongr; linarith
+    have k₂ : |Pr - rp * h| ≤ U * 1.5902e-7 + η := by
+      have : U * |rp * h| ≤ U * 1.5902e-7 := by gcongr; linarith
       linarith
     refine (abs_sub _ _).trans ?_
     refine (add_le_add ((abs_sub _ _).trans (add_le_add ((abs_sub _ _).trans (add_le_add k₁ k₂)) T₁)) shift').trans ?_
@@ -234,11 +239,11 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
   have e105 : (3.2 : ℝ) / 2 ^ 105 ≤ 1e-31 := by norm_num
   unfold Machine.leanAngle
   dsimp only
-  have Pr₂ : |Pr - rp * h| ≤ U * 1.2727e-6 + η := by
-    have : U * |rp * h| ≤ U * 1.2727e-6 := by gcongr; linarith
+  have Pr₂ : |Pr - rp * h| ≤ U * 1.5901e-7 + η := by
+    have : U * |rp * h| ≤ U * 1.5901e-7 := by gcongr; linarith
     linarith
-  have X₂ : |X - (tl - Pr)| ≤ U * 1.2728e-6 + η := by
-    have : U * |tl - Pr| ≤ U * 1.2728e-6 := by gcongr
+  have X₂ : |X - (tl - Pr)| ≤ U * 1.5902e-7 + η := by
+    have : U * |tl - Pr| ≤ U * 1.5902e-7 := by gcongr
     linarith
   rcases hB0 with ⟨hz, tlU⟩ | hbig
   · -- a base of 0: s is ±th exactly
@@ -256,7 +261,7 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
     -- X against th
     have Xr : |X| ≤ 0.0001 * |th| + 4 * η := by
       have k : |th| ^ 3 ≤ 0.000245 * |th| := by
-        have : |th| ^ 2 ≤ 0.015628 ^ 2 := by gcongr
+        have : |th| ^ 2 ≤ 0.007813 ^ 2 := by gcongr
         nlinarith [abs_nonneg th]
       have a₁ := abs_sub_abs_le_abs_sub X (tl - Pr)
       have a₂ := abs_sub_abs_le_abs_sub Pr (rp * h)
@@ -291,12 +296,12 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
     have hB1 : |B| ≤ 3.2 / 2 ^ 105 := by rw [abs_le]; constructor <;> linarith
     calc _ ≤ |side * (th + X - arctan t.val)| + |B| := abs_sub _ _
       _ ≤ _ := by rw [hU] at inner; linarith
-  · -- a base past atan(1/32): the base's high part leads
-    have bv₁ : 0.0311 ≤ base.val := by linarith
+  · -- a base past atan(1/64): the base's high part leads
+    have bv₁ : 0.0155 ≤ base.val := by linarith
     have bv₂ : base.val ≤ 3.1417 := by linarith
     have bh := bOk.hi_le
     have bl := bOk.small
-    have bh₁ : 0.031 ≤ base.hi := by
+    have bh₁ : 0.0154 ≤ base.hi := by
       have := bOk.val_le
       have k₂ : 0 ≤ base.hi := by
         by_contra hneg; push Not at hneg
@@ -319,8 +324,8 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
       left; rw [abs_mul, sa, one_mul, abs_of_nonneg (by linarith : 0 ≤ base.hi)]; linarith
     obtain ⟨s₁, s₂, s₃⟩ := b.fastTwoSum_spec bOk.hi sd lead₁
     set s := b.fastTwoSum base.hi (side * th)
-    have st : |side * th| ≤ 0.015628 := by rw [abs_mul, sa, one_mul]; exact th₁
-    have sh₁ : 0.0153 ≤ s.hi := by
+    have st : |side * th| ≤ 0.007813 := by rw [abs_mul, sa, one_mul]; exact th₁
+    have sh₁ : 0.0075 ≤ s.hi := by
       rw [s₃]
       have r := abs_le.1 (b.rnd_err (base.hi + side * th))
       have : |base.hi + side * th| ≤ 3.2 := by have := abs_add_le base.hi (side * th); rw [abs_of_nonneg (by linarith : 0 ≤ base.hi)] at this; linarith
@@ -346,19 +351,19 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
       have : U * (U * 6.3418) ≤ 1 / 10 ^ 15 * (U * 6.3418) := U_le (by positivity)
       have : η ≤ U * 0.0001 := by rw [hU]; linarith
       linarith
-    have sX : |side * X| ≤ 1.2729e-6 := by rw [abs_mul, sa, one_mul]; exact X₁
+    have sX : |side * X| ≤ 1.5903e-7 := by rw [abs_mul, sa, one_mul]; exact X₁
     have z₁ := b.rnd_err (Y + side * X)
     set Z := b.rnd (Y + side * X)
-    have YX : |Y + side * X| ≤ 1.273e-6 := by
+    have YX : |Y + side * X| ≤ 1.5904e-7 := by
       have := abs_add_le Y (side * X)
       have : U * 6.35 ≤ 1 / 10 ^ 15 * 6.35 := U_le (by norm_num)
       linarith
-    have Z₁ : |Z - (Y + side * X)| ≤ U * 1.273e-6 + η := by
-      have : U * |Y + side * X| ≤ U * 1.273e-6 := by gcongr
+    have Z₁ : |Z - (Y + side * X)| ≤ U * 1.5904e-7 + η := by
+      have : U * |Y + side * X| ≤ U * 1.5904e-7 := by gcongr
       linarith
-    have Z₂ : |Z| ≤ 1.2731e-6 := by
+    have Z₂ : |Z| ≤ 1.5905e-7 := by
       have := abs_sub_abs_le_abs_sub Z (Y + side * X)
-      have : U * 1.273e-6 ≤ 1 / 10 ^ 15 * 1.273e-6 := U_le (by norm_num)
+      have : U * 1.5904e-7 ≤ 1 / 10 ^ 15 * 1.5904e-7 := U_le (by norm_num)
       linarith
     have lead₂ : Leads s.hi Z := by
       left; rw [abs_of_nonneg (by linarith : 0 ≤ s.hi)]; linarith
@@ -682,11 +687,11 @@ theorem fullAtanSeries_tiny (b : Build) {t : DD ℝ} (h₁ : |t.hi| ≤ 1 / 2 ^ 
 
 /-! ## The full kernel's sum with the base -/
 
-theorem base_bounds {base : DD ℝ} {B : ℝ} (bOk : base.Ok) (hb : |base.val - B| ≤ 3.2 / 2 ^ 105) (hB : 0.0312 ≤ B)
-    (hB' : B ≤ 3.1416) : 0.031 ≤ base.hi ∧ base.hi ≤ 3.1418 ∧ |base.lo| ≤ U * 3.1418 := by
+theorem base_bounds {base : DD ℝ} {B : ℝ} (bOk : base.Ok) (hb : |base.val - B| ≤ 3.2 / 2 ^ 105) (hB : 0.0156 ≤ B)
+    (hB' : B ≤ 3.1416) : 0.0154 ≤ base.hi ∧ base.hi ≤ 3.1418 ∧ |base.lo| ≤ U * 3.1418 := by
   have hb' := abs_le.1 hb
   have e105 : (3.2 : ℝ) / 2 ^ 105 ≤ 1e-31 := by norm_num
-  have bv₁ : 0.0311 ≤ base.val := by linarith
+  have bv₁ : 0.0155 ≤ base.val := by linarith
   have bv₂ : base.val ≤ 3.1417 := by linarith
   have bl := bOk.small
   have k₂ : 0 ≤ base.hi := by
@@ -696,7 +701,7 @@ theorem base_bounds {base : DD ℝ} {B : ℝ} (bOk : base.Ok) (hb : |base.val - 
     unfold DD.val at bv₁; linarith [le_abs_self base.lo]
   rw [abs_of_nonneg k₂] at bl
   have := U_le k₂
-  have h₁ : 0.031 ≤ base.hi := by unfold DD.val at bv₁; linarith [le_abs_self base.lo]
+  have h₁ : 0.0154 ≤ base.hi := by unfold DD.val at bv₁; linarith [le_abs_self base.lo]
   have h₂ : base.hi ≤ 3.1418 := by unfold DD.val at bv₂; linarith [neg_abs_le base.lo]
   exact ⟨h₁, h₂, bl.trans (mul_le_mul_of_nonneg_left h₂ U_pos.le)⟩
 
@@ -719,8 +724,8 @@ theorem timesSign_ok {x : DD ℝ} {side : ℝ} (hs : side = 1 ∨ side = -1) (h 
   obtain ⟨d₁, d₂⟩ := timesSign_double (x := x) hs h.hi h.lo
   exact ⟨d₁, d₂, by rw [p₁, p₂]; exact h.small⟩
 
-/-- `add_dominant` of a double-double from 0.03 to 4 and a pair far below it, of doubles. -/
-theorem ddAddBig_small (b : Build) {x y : DD ℝ} {Y : ℝ} (hx : x.Ok) (x₁ : 0.03 ≤ x.hi) (x₂ : x.hi ≤ 4)
+/-- `add_dominant` of a double-double from 0.015 to 4 and a pair far below it, of doubles. -/
+theorem ddAddBig_small (b : Build) {x y : DD ℝ} {Y : ℝ} (hx : x.Ok) (x₁ : 0.015 ≤ x.hi) (x₂ : x.hi ≤ 4)
     (y₁ : IsDouble y.hi) (h₁ : |y.hi| ≤ Y) (h₂ : |y.lo| ≤ Y) (hY : Y ≤ 0.001) :
     (b.ddAddBig x y).Ok ∧ |(b.ddAddBig x y).val - (x.val + y.val)| ≤ 3.01 * (U * U) * x.hi + 3 * (U * Y) + 4 * η := by
   have U₀ := U_pos; have hη := η_pos
@@ -741,7 +746,7 @@ theorem ddAddBig_small (b : Build) {x y : DD ℝ} {Y : ℝ} (hx : x.Ok) (x₁ : 
   have xy : |x.hi + y.hi| ≤ x.hi + Y := (abs_add_le _ _).trans (by rw [abs_of_nonneg x₀]; linarith)
   have xyU : U * |x.hi + y.hi| ≤ U * x.hi + U * Y := by
     have := mul_le_mul_of_nonneg_left xy U₀.le; linarith
-  have sh₁ : 0.0289 ≤ s.hi := by linarith [(abs_le.1 sh).1, (abs_le.1 h₁).1]
+  have sh₁ : 0.0139 ≤ s.hi := by linarith [(abs_le.1 sh).1, (abs_le.1 h₁).1]
   have sh₂ : s.hi ≤ x.hi + Y + (U * x.hi + U * Y) + η := by linarith [(abs_le.1 sh).2, (abs_le.1 h₁).2]
   have sl := s₁.small; rw [abs_of_nonneg (by linarith : 0 ≤ s.hi)] at sl
   have sl' : |s.lo| ≤ U * x.hi + U * Y + U * (U * x.hi) + U * (U * Y) + U * η := by
@@ -793,12 +798,12 @@ theorem ddAddBig_small (b : Build) {x y : DD ℝ} {Y : ℝ} (hx : x.Ok) (x₁ : 
   linarith
 
 set_option maxHeartbeats 1000000 in
-/-- **The full kernel**: base ± atan t, for a double-double t with |t| ≤ 0.015627 and any base of the table, or a t below
-2^-135 and a base past atan(1/32). -/
+/-- **The full kernel**: base ± atan t, for a double-double t with |t| ≤ 0.0078127 and any base of the table, or a t below
+2^-135 and a base past atan(1/64). -/
 theorem fullAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 1 ∨ side = -1)
     (bOk : base.Ok) (hb : |base.val - B| ≤ 3.2 / 2 ^ 105) (hB : 0 ≤ B) (hB' : B ≤ 3.1416)
-    (ht : (t.Ok ∧ |t.val| ≤ 0.015627 ∧ (base = ⟨0, 0⟩ ∨ 0.0312 ≤ B))
-      ∨ (|t.hi| ≤ 1 / 2 ^ 135 ∧ |t.lo| ≤ 1 / 2 ^ 135 ∧ 0.0312 ≤ B)) :
+    (ht : (t.Ok ∧ |t.val| ≤ 0.0078127 ∧ (base = ⟨0, 0⟩ ∨ 0.0156 ≤ B))
+      ∨ (|t.hi| ≤ 1 / 2 ^ 135 ∧ |t.lo| ≤ 1 / 2 ^ 135 ∧ 0.0156 ≤ B)) :
     (b.fullAngle t base side).Ok ∧ |(b.fullAngle t base side).val - (B + side * arctan t.val)| ≤ 16.2 / 2 ^ 106 := by
   have U₀ := U_pos; have hη := η_pos
   have hU := U_val
@@ -812,9 +817,10 @@ theorem fullAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
   set y := Machine.ddTimesSign a side
   obtain ⟨yh, yl, yv⟩ := timesSign_parts (x := a) hs
   rcases ht with ⟨tOk, tv, hB0⟩ | ⟨t₁, t₂, hbig⟩
-  · have A := fullAtanSeries_err b tOk tv
-    have at₁ : |arctan t.val| ≤ 0.015627 := (abs_arctan_le t.val).trans tv
-    have ah : |a.hi| ≤ 0.01563 := (A.hi_le at₁).trans (by norm_num)
+  · have A := fullAtanSeries_err b tOk (tv.trans (by norm_num))
+    have at₁ : |arctan t.val| ≤ 0.0078127 := (abs_arctan_le t.val).trans tv
+    have ah' : |a.hi| ≤ 0.007813 := (A.hi_le at₁).trans (by norm_num)
+    have ah : |a.hi| ≤ 0.01563 := ah'.trans (by norm_num)
     have yOk := timesSign_ok hs A.ok
     have yE : |y.val - side * arctan t.val| ≤ 0.271 / 2 ^ 106 := by
       rw [yv, ← mul_sub, abs_mul, sa, one_mul]; exact A.err
