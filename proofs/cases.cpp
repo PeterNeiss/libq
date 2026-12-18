@@ -1900,6 +1900,326 @@ void inverse_hyperbolics()
   ahyp_dd_attempts<id<"[-40..40] 1/1208925819614629174706176 round_ceil|clamp">, 2, id<"[-1208925819614629174706175/1208925819614629174706176..1208925819614629174706175/1208925819614629174706176] 1/1208925819614629174706176">>(150);
 }
 
+// atan_eighths  atan(j/8) at scale S.
+template <int... S>
+void atan_eighths_lines()
+{
+  const auto one = []<int T>()
+  {
+    for (std::size_t j = 0; j < 9; ++j)
+    {
+      std::cout << "atan_eighths";
+      put(std::int64_t{T}), put(static_cast<std::int64_t>(j)), put(engine::atan_eighths<T>[j]);
+      std::cout << '\n';
+    }
+  };
+  (one.template operator()<S>(), ...);
+}
+
+// A random fraction as the code may hold it, not reduced: sometimes 0, past 1, or next to a step j/8.
+wide_rational<1> atan_fraction()
+{
+  const std::int64_t d{static_cast<std::int64_t>((rng() >> (1 + below(62))) | 1)};
+  std::int64_t       n{static_cast<std::int64_t>(rng() >> (1 + below(62)))};
+  if (rng() % 8 == 0)
+    n = 0;
+  else if (rng() % 4 == 0 && d < (std::int64_t{1} << 55)) // next to j/8 of d
+    n = d * below(9) / 8 + static_cast<std::int64_t>(below(5)) - 2;
+  if (rng() % 2)
+    n = -n;
+  return {wide_sint<1>{n}, wide_sint<1>{d}};
+}
+
+// atan_core   atan_core::run<W> of n/d as held.
+template <int... W>
+void atan_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto                x{atan_fraction()};
+    const engine::atan_core<1> core{x};
+    const auto one = [&]<int P>()
+    {
+      const auto a{core.template run<P>()};
+      std::cout << "atan_core";
+      put(x.Num), put(x.Den), put(std::int64_t{P}), put(a.Value), put(std::int64_t{a.Scale}), put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
+// atan2_core  atan2_core::run<W> of y and x as held.
+template <int... W>
+void atan2_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto y{atan_fraction()}, x{atan_fraction()};
+    const engine::atan2_core<1> core{y, x};
+    const auto one = [&]<int P>()
+    {
+      const auto a{core.template run<P>()};
+      std::cout << "atan2_core";
+      put(y.Num), put(y.Den), put(x.Num), put(x.Den), put(std::int64_t{P}), put(a.Value), put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    if (!(y.Num.is_zero() && !x.Num.negative())) // run only where the result is not exact
+      (one.template operator()<W>(), ...);
+  }
+}
+
+// atan_double  atan_k<T>::value, atan2_double its atan2, atan_size its sizes and constants.
+template <int T>
+void atans(int n)
+{
+  using K = fpk::atan_k<T>;
+  std::cout << "atan_size";
+  put(std::int64_t{T}), put(std::int64_t{K::N}), put(K::Rel), put(K::Abs), put(K::Atan2Rel), put(K::Atan2Abs);
+  std::cout << '\n';
+  while (n-- > 0)
+  {
+    double x{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    if (rng() % 4 == 0) // next to tan(π/12) or 1
+      x = (rng() % 2 ? fpk::tan_pi12 : 1.0) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+    if (rng() % 16 == 0)
+      x = 0;
+    std::cout << "atan_double";
+    put(std::int64_t{T}), put(std::int64_t{K::N}), put(x), put(K::value(x));
+    std::cout << '\n';
+    double y{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    if (rng() % 8 == 0)
+      y = 0;
+    if (rng() % 4 == 0) // next to the octant's or the step's edge
+      y = x * (rng() % 2 ? 1.0 : fpk::tan_pi12) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+    double bound;
+    std::cout << "atan2_double";
+    put(std::int64_t{T}), put(std::int64_t{K::N}), put(y), put(x), put(K::atan2(y, x, bound));
+    std::cout << '\n';
+  }
+}
+
+// atan_dd     atan of the double-double kernels (0 lean, 1 full); atan2_dd their atan2.
+template <class Set>
+void dd_atans(std::int64_t set, int n)
+{
+  const auto dd_of = [](double h) { return ddk::fast_two_sum(h, h * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20))); };
+  while (n-- > 0)
+  {
+    double h{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    if (rng() % 4 == 0) // next to a step j/32 or to 1
+      h = (below(33) / 32.0) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+    if (rng() % 16 == 0)
+      h = 0;
+    const ddk::dd x{dd_of(h)};
+    const ddk::dd v{Set::atan(x)};
+    std::cout << "atan_dd";
+    put(set);
+    for (const double d : {x.Hi, x.Lo, v.Hi, v.Lo})
+      put(d);
+    std::cout << '\n';
+    double g{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    if (rng() % 8 == 0)
+      g = 0;
+    if (rng() % 4 == 0)
+      g = h * (below(33) / 32.0) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+    const ddk::dd y{dd_of(g)};
+    const ddk::dd w{Set::atan2(y, x)};
+    std::cout << "atan2_dd";
+    put(set);
+    for (const double d : {y.Hi, y.Lo, x.Hi, x.Lo, w.Hi, w.Lo})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
+// atan_path   the integer path's slot of atan (0) or atan2 (1) onto Out: the deep step's bits, the start and last
+//             precisions, the inputs as held, the slot, and the bits of y and x apart.
+template <class Out, class In>
+void atan_paths(int n)
+{
+  constexpr int W{engine::start_bits<Out>};
+  using core = engine::atan_core<engine::input_limbs<In>, engine::input_bits<In>>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(n % 10 == 0 ? In{0} : random_num<In>())};
+    output<Out>("atan_path");
+    put(std::int64_t{0}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(x.Num), put(x.Den), put(std::int64_t{0}), put(std::int64_t{1});
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x})));
+    put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{0});
+    std::cout << '\n';
+  }
+}
+template <class Out, class InY, class InX>
+void atan2_paths(int n)
+{
+  constexpr int         W{engine::start_bits<Out>}, Near{engine::input_bits<InY> + engine::input_bits<InX>};
+  constexpr std::size_t E{std::max(engine::input_limbs<InY>, engine::input_limbs<InX>)};
+  using F    = wide_rational<E>;
+  using core = engine::atan2_core<E, Near>;
+  while (n-- > 0)
+  {
+    const F y{engine::exact_input(n % 7 == 0 ? InY{0} : random_num<InY>())};
+    const F x{engine::exact_input(n % 11 == 0 ? InX{0} : random_num<InX>())};
+    output<Out>("atan_path");
+    put(std::int64_t{1}), put(std::int64_t{Near}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(y.Num), put(y.Den), put(x.Num), put(x.Den);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{y, x})));
+    put(std::int64_t{engine::input_bits<InY>}), put(std::int64_t{engine::input_bits<InX>});
+    std::cout << '\n';
+  }
+}
+
+// atan_fp     fp_attempt of atan (0) or fp_attempt_atan2 (1) onto Out: whether the range check is skipped, atan_k's sizes
+//             and constants at the target, the readings of y and x (atan's input twice), the value and bound, the slot.
+template <class Out, class In>
+void atan_attempts(int n)
+{
+  using K = engine::fp_atan;
+  constexpr int T{engine::fp_target<Out, K>};
+  using A = fpk::atan_k<T>;
+  static_assert(engine::fp_tier<Out, K, In>);
+  while (n-- > 0)
+  {
+    const In     in{random_num<In>()};
+    const double x{engine::input_double(in)};
+    double       bound;
+    const double v{K::template value<T>(x, bound)};
+    if constexpr (!engine::fp_exact_input<In>)
+      bound += engine::input_rel<In> * __builtin_fabs(x) * K::slope(x, v);
+    Out        r{};
+    const bool decided{engine::fp_attempt<Out, K>(in, r)};
+    output<Out>("atan_fp");
+    put(std::int64_t{0}), put(std::int64_t{engine::most_in_range<Out, K>}), put(std::int64_t{A::N});
+    put(A::Rel), put(A::Abs), put(A::Atan2Rel), put(A::Atan2Abs);
+    reading(in), reading(in);
+    put(v), put(bound);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+template <class Out, class InY, class InX>
+void atan2_attempts(int n)
+{
+  constexpr int T{engine::fp_target<Out, engine::fp_atan2>};
+  using A = fpk::atan_k<T>;
+  static_assert(engine::fp_tier<Out, engine::fp_atan2, InY, InX>);
+  while (n-- > 0)
+  {
+    const InY    yi{random_num<InY>()};
+    const InX    xi{random_num<InX>()};
+    const double y{engine::input_double(yi)}, x{engine::input_double(xi)};
+    double       bound;
+    const double v{A::atan2(y, x, bound)};
+    bound += engine::input_rel<InY> + engine::input_rel<InX>;
+    Out        r{};
+    const bool decided{engine::fp_attempt_atan2<Out>(yi, xi, r)};
+    output<Out>("atan_fp");
+    put(std::int64_t{1}), put(std::int64_t{0}), put(std::int64_t{A::N});
+    put(A::Rel), put(A::Abs), put(A::Atan2Rel), put(A::Atan2Abs);
+    reading(yi), reading(xi);
+    put(v), put(bound);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
+// atan_dd_try dd_attempt of atan (0) or dd_attempt_atan2 (1) onto Out: dd_decide's constants, both kernels' bounds,
+//             whether the range check is skipped, the readings (atan's input twice), both bounds of the attempt, the slot.
+template <class Out, class In>
+void atan_dd_attempts(int n)
+{
+  using K = engine::fp_atan;
+  static_assert(engine::dd_tier<Out, In>);
+  while (n-- > 0)
+  {
+    const In      in{random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    const auto    bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd v{K::template dd_value<Set>(x, bound)};
+      if constexpr (engine::dd_input_rel<In> != 0)
+        bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>("atan_dd_try");
+    root_frame<Out>(engine::lean_first<Out, K>, ddk::kernels<ddk::lean>::atan_err(), ddk::kernels<ddk::full>::atan_err());
+    put(std::int64_t{0}), put(std::int64_t{engine::most_in_range<Out, K>});
+    reading(in), reading(in);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+template <class Out, class InY, class InX>
+void atan2_dd_attempts(int n)
+{
+  static_assert(engine::dd_tier<Out, InY, InX>);
+  while (n-- > 0)
+  {
+    const InY     yi{random_num<InY>()};
+    const InX     xi{random_num<InX>()};
+    const ddk::dd y{engine::dd_read(yi)}, x{engine::dd_read(xi)};
+    const auto    bound_of = [&]<class Set>()
+    {
+      double bound;
+      static_cast<void>(Set::atan2(y, x, bound));
+      bound += engine::dd_input_rel<InY> + engine::dd_input_rel<InX>;
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt_atan2<Out>(yi, xi, r)};
+    output<Out>("atan_dd_try");
+    root_frame<Out>(engine::lean_first<Out, engine::fp_atan2>, ddk::kernels<ddk::lean>::atan2_err(),
+                    ddk::kernels<ddk::full>::atan2_err());
+    put(std::int64_t{1}), put(std::int64_t{engine::most_in_range<Out, engine::fp_atan2>});
+    reading(yi), reading(xi);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
+void arctangents()
+{
+  using C = ddk::consts<ddk::dd>;
+  constant("pi_double", fpk::pi_double), constant("pi_sixth", fpk::pi_sixth), constant("inv_sqrt3", fpk::inv_sqrt3);
+  constant("tan_pi12", fpk::tan_pi12);
+  []<int... I>(std::integer_sequence<int, I...>) { (fit("atan", fpk::minimax::atan_fit<2 + I>), ...); }(
+    std::make_integer_sequence<int, fpk::minimax::atan_max - 1>{});
+  for (std::size_t k = 0; k < C::Angle.size(); ++k)
+    entry("angle", static_cast<std::int64_t>(k), C::Angle[k]);
+  atan_eighths_lines<24, 25, 40, 64, 100, 136, 200, 401, 1000>();
+  atan_cores<16, 17, 40, 64, 200>(150), atan2_cores<16, 33, 64, 150>(150);
+  []<int... T>(std::integer_sequence<int, T...>) { (atans<11 + T>(40), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  dd_atans<ddk::lean>(0, 400), dd_atans<ddk::full>(1, 400);
+  atan_paths<id<"[-2..2] 1/1024 round_floor|clamp">, id<"[-1000..1000] 1/1000">>(120);
+  atan_paths<id<"[-2..2] 1/65536 round_ceil|clamp">, id<"[-1..1] 1/1000000">>(120);
+  atan2_paths<id<"[-4..4] 1/1024 round_half_away|clamp">, id<"[-100..100] 1/10">, id<"[-200..200] 1/4">>(150);
+  atan2_paths<id<"[-4..4] 1/4096 round_toward_zero|clamp">, id<"[-1..1] 1/1000000">, id<"[-1000000..1000000] 1">>(150);
+  atan_attempts<id<"[-2..2] 1/4294967296 round_half_even|clamp">, id<"[-1000000..1000000] 1/1000">>(400);
+  atan_attempts<id<"[-1..1] 1/1099511627776 round_ceil|clamp">, id<"[-1..1] 1/1000000">>(400);
+  atan_attempts<id<"[-2..2] 1/1024 round_floor|clamp">, id<"[-8..8] 1/8">>(100);
+  atan2_attempts<id<"[-4..4] 1/4294967296 round_half_even|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(400);
+  atan2_attempts<id<"[-4..4] 1/1099511627776 round_floor|clamp">, id<"[-1..1] 1/1000000">, id<"[-1..1] 1/1000000">>(400);
+  atan_dd_attempts<id<"[-2..2] 1/1000000000000000 round_floor|clamp">, id<"[-1000000..1000000] 1/1000">>(150);
+  atan_dd_attempts<id<"[-1..1] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-1..1] 1/1208925819614629174706176">>(150);
+  atan2_dd_attempts<id<"[-4..4] 1/1000000000000000 round_half_even|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(150);
+  atan2_dd_attempts<id<"[-3..3] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-9..9] 1/1208925819614629174706176">,
+                    id<"[-9..9] 1/1000">>(150);
+}
+
 // terms: series_terms, the length of a series' sum at scale S, for every S of 18 to 317 and some larger ones.
 template <engine::series Kind, int From, int... I>
 void terms(std::integer_sequence<int, I...>)
@@ -1988,6 +2308,7 @@ int main(int argc, char** argv)
   powers();
   roots();
   inverse_hyperbolics();
+  arctangents();
   using enum engine::series;
-  all_terms<exp, sin, cos, sinh, cosh, log1p>();
+  all_terms<exp, sin, cos, sinh, cosh, log1p, atanh>();
 }

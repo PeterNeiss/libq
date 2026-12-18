@@ -63,6 +63,13 @@ public import Libq.InvHypDouble
 public import Libq.DDInvHyp
 public import Libq.DDInvHypRes
 public import Libq.InvHypCall
+public import Libq.AtanCore
+public import Libq.AtanFit
+public import Libq.AtanDouble
+public import Libq.AtanDD
+public import Libq.AtanDDK
+public import Libq.AtanDDRes
+public import Libq.AtanCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -133,6 +140,14 @@ public import Libq.InvHypCall
 /-- info: 'Libq.atanh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.atanh_determinism
+
+/-- info: 'Libq.atan_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.atan_determinism
+
+/-- info: 'Libq.atan2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.atan2_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

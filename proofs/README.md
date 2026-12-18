@@ -3,29 +3,30 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot` | other functions |
+| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot` | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
 | The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size | assumed |
 | The lean and the full kernel of the double-double tier stay within their bounds, in every build | **proved** | assumed |
-| The integer path's core stays within its error, at every precision | **proved** (the logarithms, the inverse hyperbolics and the powers: up to 2¹⁴ bits) | assumed |
+| The integer path's core stays within its error, at every precision | **proved** (the logarithms, the inverse hyperbolics and the powers: up to 2¹⁴ bits; the arctangents: up to 8000) | assumed |
 | The integer path decides every result that a fast tier decides, so it does not guess there | **proved** | assumed |
 | Two builds store the same result | **proved** | proved from the claims above, as hypotheses (`Call.Proved`) |
 
 The proofs of these functions (`trig_determinism`, `tan_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
 `logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`, `asinh_determinism`, `acosh_determinism`,
-`atanh_determinism`, `pow_determinism`, `powBase_determinism` for a constant to the power x, `sqrt_determinism`,
-`cbrt_determinism`, `hypot_determinism`) cover:
+`atanh_determinism`, `atan_determinism`, `atan2_determinism`, `pow_determinism`, `powBase_determinism` for a constant to the
+power x, `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism`) cover:
 
 - **Arguments**: radians up to 2²⁰ for `sin`, `cos` and `tan`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
   for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms and the base of `pow`, up to 2⁶⁴ for `asinh` and `acosh` and all of
   (−1, 1) for `atanh`, with exponents up to 2⁶⁴, and up to 1000 for
-  `pow_base`; 0 and magnitudes from 2⁻²⁵⁶ to 2⁴⁰⁰ for the roots. That is as far as the fast tiers go, and every input of 64
+  `pow_base`; 0 and magnitudes from 2⁻²⁵⁶ to 2⁴⁰⁰ for the roots; for `atan` and `atan2` any on the double tier (an x of
+  `atan2` 0 or from 2⁻⁶⁴) and 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier. That is as far as the fast tiers go, and every input of 64
   bits for the logarithms, `pow` and the roots.
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
 
-**The other functions** are `atan`, `atan2`, `asin` and `acos`, and all that `units/math.hpp` does
+**The other functions** are `asin` and `acos`, and all that `units/math.hpp` does
 across π: the trigonometric functions of angles in degrees or turns, arcs into such units, and their conversions.
 
 **Outside the proofs** are the sums of levels, and the functions of multivectors, whose integer path takes some of its error
@@ -40,6 +41,12 @@ kernels at each of these doubles (`ahyp_pole`), and the proof leaves such a call
 the double tier decides, its bound puts the input's rounding within half of the distance to the pole, and there the
 first order of the move is within the bound. A double-double reading's low part stays within half a last bit of its high
 part, so its distance to ±1 is at least half of the high part's.
+
+`atan2`'s deep step adds the bits of y's denominator and of x's magnitude (`input_bits` counts both), so a result that is
+not 0 is at least 2^-(bits + 2) from it; the proof asks that bits ≤ 2048, where the deep step stops. Its double tier checks
+the range of every result, and its double-double tier not where the output holds [−4, 4]: the frame takes a flag for each
+tier (`every_tier₂`). The double-double reduction's t can be a pair below 2⁻¹³⁵ that is no double-double, but only next to
+a table entry past atan(1/32), which then dominates the sum.
 
 A call that no tier answers takes the integer path in every build, so there is nothing to prove (`untiered`): `pow` of 0 or
 with |e·ln b| past 745, `pow_base` of a base past 64 bits. A result of `pow` too small for every precision leaves the
@@ -123,6 +130,12 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/InvHypDouble.lean` | `asinh_result`, `acosh_result`, `atanh_result`; `arcosh_move`, `artanh_move`: the input's rounding next to 1 | `fp_attempt` |
 | `Libq/DDInvHyp.lean`, `DDInvHypRes.lean` | `ddRatio_near`: the logarithm of n/d without its quotient; the double-double results | `log_reduce(n, d)`, `add_positive`, `kernels::asinh`, `acosh`, `atanh` |
 | `Libq/InvHypCall.lean` | `asinh_determinism`, `acosh_determinism`, `atanh_determinism` | `asinh_fn`, `acosh_fn`, `atanh_fn` |
+| `Libq/AtanCore.lean` | `atanFixed_err`, `atanCore_spec`, `atan2Core_spec` | `atan_eighths`, `atan_series`, `atan_fixed`, `atan_exact`, `atan_core`, `atan2_core` |
+| `Libq/AtanFit.lean`, `AtanDouble.lean` | the fit's certificate; `atan_result`, `atan2_result`; `atan2_move`: the inputs move the angle by half their roundings | `atan_fit`, `atan_k`, `fp_attempt`, `fp_attempt_atan2` |
+| `Libq/AtanDD.lean` | `atanT_err`: the reduced argument within 12·U²; `angleTable_near` | `atan_reduce`, `consts::Angle` |
+| `Libq/AtanDDK.lean` | `leanAngle_err`, `fullAngle_err` | `lean::angle`, `full::angle` |
+| `Libq/AtanDDRes.lean` | `ddOctant_err`, `ddAtan_result`, `ddAtan2_result` | `kernels::atan`, `atan2`, `dd_attempt`, `dd_attempt_atan2` |
+| `Libq/AtanCall.lean` | `atan_determinism`, `atan2_determinism` | `atan_fn`, `atan2_fn` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, rounds a square root once, and fuses any set

@@ -186,11 +186,12 @@ theorem ahyp_frame {c : Call} {o : Out} {run : ℕ → Approx} {W bits : ℕ} {q
     {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
     {ddb : Build → Bool → ℝ} {far : Build → Bool → Prop}
     (ddk : dd = true → ∀ b full, ¬far b full → DdResult (ddv b full) (ddb b full) c.y)
-    {fast : Build → Option Stored}
+    {fast : Build → Option Stored} {inRange ddIn : Bool}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
-      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ (b.ddTry o false lo hi margin (ddv b full) (ddb b full)).bind (o.finish false) = some s))
-    (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ (b.ddTry o ddIn lo hi margin (ddv b full) (ddb b full)).bind (o.finish ddIn) = some s))
+    (hr : inRange = true → o.Holds c.y) (hrd : ddIn = true → o.Holds c.y) (b₁ b₂ : Build) :
+    c.result o fast b₁ = c.result o fast b₂ := by
   have nz : c.exact = none → c.y ≠ 0 := fun hz h => by
     have := gap hz; rw [h, abs_zero] at this; have : (0 : ℝ) < 1 / 2 ^ (bits + 2) := by positivity
     linarith
@@ -201,7 +202,7 @@ theorem ahyp_frame {c : Call} {o : Out} {run : ℕ → Approx} {W bits : ℕ} {q
       exact absurd (exact_zero r hr) hy)
   have step : (⟨run V, (quick V).quick, (quick V).K, (quick V).Q, (quick V).shift, false⟩ : Step) ∈ c.steps := by
     rw [hs]; exact List.mem_map.2 ⟨V, hV, rfl⟩
-  refine every_tier (inRange := false) (by simp) exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound) (pole := pole)
+  refine every_tier₂ (inRange := inRange) (ddIn := ddIn) hr hrd exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound) (pole := pole)
     (fun hb b j np hj => ⟨double hb b j np hj, fun hz => .inl ⟨_, step, rfl,
       decides_of_kernel b (ho hb) (double hb b j np hj) hj cs.holds cs.error g₂ (g₃ (nz hz))⟩⟩) hd (ddv := ddv) (ddb := ddb)
     (far := far) (fun hb b full nf => ⟨ddk hb b full nf, fun _ => ⟨_, step, rfl, .inr ⟨cs.holds, cs.error,
@@ -228,13 +229,13 @@ theorem asinh_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ 
       ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddAsinhValue b x ddRd full) (ddAsinhBound b ddSize x ddRd full)).bind
           (o.finish false) = some s))
     (b₁ b₂ : Build) : (asinhCall x bits mag W quick).result o fast b₁ = (asinhCall x bits mag W quick).result o fast b₂ := by
-  refine ahyp_frame (c := asinhCall x bits mag W quick) rfl hW (by omega) hf'
+  refine ahyp_frame (c := asinhCall x bits mag W quick) (inRange := false) (ddIn := false) rfl hW (by omega) hf'
     (fun V hV => asinhCore_spec hb hb' (mem_precisions hW hV) (mem_precisions_le hW' hV) hm)
     (fun hz => arsinh_gap (fun h => by simp [asinhCall, h] at hz) hd)
     (fun r h => by unfold asinhCall at h ⊢; split_ifs at h with h₀; cases h; simp [h₀])
     (fun r h => by unfold asinhCall at h ⊢; split_ifs at h with h₀; simp [h₀]) hq (fun h => (hdbl h).1)
     (pole := fun _ => False) (fun h b j _ _ => asinh_result b size (hdbl h).2.1 (hdbl h).2.2 x₁) (fun h => (hdd h).1)
-    (far := fun _ _ => False) (fun h b full _ => ddAsinh_result b ddSize x₀ x₁ (hdd h).2 full) (fun b s h => ?_) b₁ b₂
+    (far := fun _ _ => False) (fun h b full _ => ddAsinh_result b ddSize x₀ x₁ (hdd h).2 full) (fun b s h => ?_) (by simp) (by simp) b₁ b₂
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
   · exact .inl h
   · exact .inr (.inl ⟨hb, id, h⟩)
@@ -263,7 +264,7 @@ theorem acosh_determinism {o : Out} {x : ℚ} (x₀ : 1 ≤ x) (x₁ : (x : ℝ)
     (fun r h => by unfold acoshCall at h ⊢; split_ifs at h with h₀; simp [h₀, arcosh_zero]) hq (fun h => (hdbl h).1)
     (pole := fun b => acoshPole size.sharp rd (rd.double b x)) (fun h b j np _ => acosh_result b size (hdbl h).2 x₀' x₁ np)
     (fun h => (hdd h).1) (far := fun b _ => ddAcoshFar b x ddRd)
-    (fun h b full nf => ddAcosh_result b ddSize x₀' x₁ (hdd h).2 nf full) hf b₁ b₂
+    (fun h b full nf => ddAcosh_result b ddSize x₀' x₁ (hdd h).2 nf full) hf (by simp) (by simp) b₁ b₂
 
 /-- **atanh stores the same result in every build**, inside (−1, 1). An input that the double tier does not read exactly
 needs a notch of at most 1 there (`near_pole_ok`); the tiers leave a call whose reading reaches ±1. -/
@@ -289,6 +290,6 @@ theorem atanh_determinism {o : Out} {x : ℚ} (x₀ : |x| < 1)
     (pole := fun b => atanhPole (rd.double b x))
     (fun h b j np hj => atanh_result b size (hdbl h).1 (hdbl h).2.1 x₀' (hdbl h).2.2 np hj)
     (fun h => (hdd h).1) (far := fun b _ => ddAtanhFar b x ddRd)
-    (fun h b full nf => ddAtanh_result b ddSize x₀' (hdd h).2 nf full) hf b₁ b₂
+    (fun h b full nf => ddAtanh_result b ddSize x₀' (hdd h).2 nf full) hf (by simp) (by simp) b₁ b₂
 
 end Libq
