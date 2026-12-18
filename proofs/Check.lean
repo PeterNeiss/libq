@@ -575,15 +575,18 @@ def check (f : Array String) : Bool := Id.run do
     return e = if f[4]! = "-" then none else some (mkRat (z 4) (z 5).toNat)
   | "ahyp_path" =>
     let some o := parseOut f | return false
-    let bits := (z 8).toNat; let mag := (z 9).toNat; let x := mkRat (z 12) (z 13).toNat; let W := startBits o
+    let bits := (z 8).toNat; let mag := (z 9).toNat; let deep := (z 10).toNat; let x := mkRat (z 13) (z 14).toNat
+    let W := startBits o
     let (run, exact) : (ℕ → Approx) × Option ℚ := match z 7 with
       | 0 => (asinhCore bits mag x, if x = 0 then some 0 else none)
       | 1 => (acoshCore bits mag x, if x = 1 then some 0 else none)
       | _ => (atanhCore bits mag x, if x = 0 then some 0 else none)
     let slot := match exact with
       | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
-      | none => o.escalate (steps run (noQuick o) (precisions W bits))
-    return z 10 = W ∧ z 11 = W + min bits 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p ∧ slot = .slot (z 14)
+      | none => o.escalate (steps run (noQuick o) (precisions W deep))
+    -- and what the theorems ask of the bits
+    return z 11 = W ∧ z 12 = W + min deep 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p ∧ slot = .slot (z 15)
+      ∧ deep ≤ bits ∧ 0 < z 14 ∧ x.den ≤ 2 ^ deep ∧ |x| ≤ 2 ^ mag
   | "ahyp_fp" =>
     let some o := parseOut f | return false
     let sharp := z 8 = 1; let N := (z 9).toNat

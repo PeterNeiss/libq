@@ -42,8 +42,9 @@ the double tier decides, its bound puts the input's rounding within half of the 
 first order of the move is within the bound. A double-double reading's low part stays within half a last bit of its high
 part, so its distance to ±1 is at least half of the high part's.
 
-`atan2`'s deep step adds the bits of y's denominator and of x's magnitude (`input_bits` counts both), so a result that is
-not 0 is at least 2^-(bits + 2) from it; the proof asks that bits ≤ 2048, where the deep step stops. Both of its tiers
+The deep step of `asinh`, `acosh`, `atanh` and `atan` takes the bits of the input's denominator (`input_den_bits`): a result
+that is not exact is at least 2^-(bits + 2) from it. `atan2`'s adds those of y's denominator and of x's magnitude
+(`in_mag`); the proof asks that bits ≤ 2048, where the deep step stops. Both of its tiers
 skip the range check where the output holds [−4, 4]. The double-double reduction's t can be a pair below 2⁻¹³⁵ that is no
 double-double, but only next to a table entry past atan(1/32), which then dominates the sum.
 

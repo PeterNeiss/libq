@@ -1731,17 +1731,20 @@ void ahyp_cores(int n)
   }
 }
 
-// ahyp_path   the integer path's slot of Fn onto Out.
+// ahyp_path   the integer path's slot of Fn onto Out: the core's bits, the magnitude's and the deep step's, the start and
+//             last precision, x, the slot.
 template <class Out, int Fn, class In>
 void ahyp_paths(int n)
 {
   constexpr int W{engine::start_bits<Out>};
-  using core = engine::ahyp_core<engine::input_limbs<In>, engine::in_mag<In>, ahyp_of[Fn], engine::input_bits<In>>;
+  using core = engine::ahyp_core<engine::input_limbs<In>, engine::in_mag<In>, ahyp_of[Fn], engine::input_bits<In>,
+                                 engine::input_den_bits<In>>;
   while (n-- > 0)
   {
     const auto x{engine::exact_input(random_num<In>())};
     output<Out>("ahyp_path");
-    put(std::int64_t{Fn}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{engine::in_mag<In>}), put(std::int64_t{W});
+    put(std::int64_t{Fn}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{engine::in_mag<In>});
+    put(std::int64_t{engine::input_den_bits<In>}), put(std::int64_t{W});
     put(std::int64_t{engine::deep_bits<core, W>}), put(x.Num), put(x.Den);
     put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x})));
     std::cout << '\n';
@@ -1879,6 +1882,11 @@ void inverse_hyperbolics()
   ahyp_paths<id<"[0..1] 1/4096 round_toward_zero|clamp">, 1, id<"[1..2] 1/1000000">>(120);
   ahyp_paths<id<"[-10..10] 1/1024 round_half_even|clamp">, 2, id<"[-999/1000..999/1000] 1/1000">>(120);
   ahyp_paths<id<"[-20..20] 1/1000 round_ceil|clamp">, 2, id<"[-999999/1000000..999999/1000000] 1/1000000">>(120);
+  // wide grids with a fine notch, where the deep step takes the denominator's bits alone
+  ahyp_paths<id<"[-20..20] 1/1024 round_floor|clamp">, 0, id<"[-1000000..1000000] 1/1000000000000000000000000000000">>(60);
+  ahyp_paths<id<"[0..20] 1/1024 round_ceil|clamp">, 1, id<"[1..1000000] 1/1000000000000000000000000000000">>(60);
+  ahyp_paths<id<"[-40..40] 1/1024 round_half_even|clamp">, 2,
+             id<"[-999999999999999999999999999999/1000000000000000000000000000000..999999999999999999999999999999/1000000000000000000000000000000] 1/1000000000000000000000000000000">>(60);
   ahyp_attempts<id<"[-10..10] 1/1000 round_floor|clamp">, 0, id<"[-10000..10000] 1/64">>(300);
   ahyp_attempts<id<"[-15..15] 1/1099511627776 round_half_even|clamp">, 0, id<"[-1000000..1000000] 1/1000">>(300);
   ahyp_attempts<id<"[-1..1] 1/1099511627776 round_ceil|clamp">, 0, id<"[-1..1] 1/1000000">>(300);
@@ -2040,22 +2048,22 @@ template <class Out, class In>
 void atan_paths(int n)
 {
   constexpr int W{engine::start_bits<Out>};
-  using core = engine::atan_core<engine::input_limbs<In>, engine::input_bits<In>>;
+  using core = engine::atan_core<engine::input_limbs<In>, engine::input_den_bits<In>>;
   while (n-- > 0)
   {
     const auto x{engine::exact_input(n % 10 == 0 ? In{0} : random_num<In>())};
     output<Out>("atan_path");
-    put(std::int64_t{0}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(std::int64_t{0}), put(std::int64_t{engine::input_den_bits<In>}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
     put(x.Num), put(x.Den), put(std::int64_t{0}), put(std::int64_t{1});
     put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x})));
-    put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{0});
+    put(std::int64_t{engine::input_den_bits<In>}), put(std::int64_t{0});
     std::cout << '\n';
   }
 }
 template <class Out, class InY, class InX>
 void atan2_paths(int n)
 {
-  constexpr int         W{engine::start_bits<Out>}, Near{engine::input_bits<InY> + engine::input_bits<InX>};
+  constexpr int         W{engine::start_bits<Out>}, Near{engine::input_den_bits<InY> + engine::in_mag<InX>};
   constexpr std::size_t E{std::max(engine::input_limbs<InY>, engine::input_limbs<InX>)};
   using F    = wide_rational<E>;
   using core = engine::atan2_core<E, Near>;
@@ -2067,7 +2075,7 @@ void atan2_paths(int n)
     put(std::int64_t{1}), put(std::int64_t{Near}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
     put(y.Num), put(y.Den), put(x.Num), put(x.Den);
     put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{y, x})));
-    put(std::int64_t{engine::input_bits<InY>}), put(std::int64_t{engine::input_bits<InX>});
+    put(std::int64_t{engine::input_den_bits<InY>}), put(std::int64_t{engine::in_mag<InX>});
     std::cout << '\n';
   }
 }
@@ -2208,6 +2216,9 @@ void arctangents()
   atan_paths<id<"[-2..2] 1/65536 round_ceil|clamp">, id<"[-1..1] 1/1000000">>(120);
   atan2_paths<id<"[-4..4] 1/1024 round_half_away|clamp">, id<"[-100..100] 1/10">, id<"[-200..200] 1/4">>(150);
   atan2_paths<id<"[-4..4] 1/4096 round_toward_zero|clamp">, id<"[-1..1] 1/1000000">, id<"[-1000000..1000000] 1">>(150);
+  atan_paths<id<"[-2..2] 1/1024 round_half_even|clamp">, id<"[-1000000..1000000] 1/1000000000000000000000000000000">>(60);
+  atan2_paths<id<"[-4..4] 1/1024 round_floor|clamp">, id<"[-1000000..1000000] 1/1000000000000000000000000000000">,
+              id<"[-10000000000000000000000000000000000000000..10000000000000000000000000000000000000000] 1">>(60);
   atan_attempts<id<"[-2..2] 1/4294967296 round_half_even|clamp">, id<"[-1000000..1000000] 1/1000">>(400);
   atan_attempts<id<"[-1..1] 1/1099511627776 round_ceil|clamp">, id<"[-1..1] 1/1000000">>(400);
   atan_attempts<id<"[-2..2] 1/1024 round_floor|clamp">, id<"[-8..8] 1/8">>(100);

@@ -17,18 +17,18 @@ open Real
 
 /-! ## The calls -/
 
-noncomputable def asinhCall (x : ℚ) (bits mag W : ℕ) (quick : ℕ → Quick) : Call where
+noncomputable def asinhCall (x : ℚ) (bits deep mag W : ℕ) (quick : ℕ → Quick) : Call where
   y := arsinh x
   exact := if x = 0 then some 0 else none
-  steps := steps (asinhCore bits mag x) quick (precisions W bits)
-noncomputable def acoshCall (x : ℚ) (bits mag W : ℕ) (quick : ℕ → Quick) : Call where
+  steps := steps (asinhCore bits mag x) quick (precisions W deep)
+noncomputable def acoshCall (x : ℚ) (bits deep mag W : ℕ) (quick : ℕ → Quick) : Call where
   y := arcosh x
   exact := if x = 1 then some 0 else none
-  steps := steps (acoshCore bits mag x) quick (precisions W bits)
-noncomputable def atanhCall (x : ℚ) (bits mag W : ℕ) (quick : ℕ → Quick) : Call where
+  steps := steps (acoshCore bits mag x) quick (precisions W deep)
+noncomputable def atanhCall (x : ℚ) (bits deep mag W : ℕ) (quick : ℕ → Quick) : Call where
   y := artanh x
   exact := if x = 0 then some 0 else none
-  steps := steps (atanhCore bits mag x) quick (precisions W bits)
+  steps := steps (atanhCore bits mag x) quick (precisions W deep)
 
 /-! ## The integer path's last step -/
 
@@ -216,20 +216,22 @@ theorem ahyp_frame {c : Call} {o : Out} {run : ℕ → Approx} {W bits : ℕ} {q
 /-! ## The three functions -/
 
 /-- **asinh stores the same result in every build**, for `x` 0 or from 2^-256 to 2^64 in magnitude, and on the double tier
-from 2^-64; `bits` bound the input's denominator and `mag` its magnitude (`input_bits`, `in_mag`). -/
+from 2^-64; `bits` bound the input (`input_bits`), `mag` its magnitude (`in_mag`) and `deep` its denominator
+(`input_den_bits`), the deep step's bits. -/
 theorem asinh_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 64)
-    {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hm : |(x : ℝ)| ≤ 2 ^ mag) (hd : x.den ≤ 2 ^ bits)
+    {bits deep mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hm : |(x : ℝ)| ≤ 2 ^ mag) (hdb : deep ≤ bits)
+    (hd : x.den ≤ 2 ^ deep)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AHypSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|))
     {dd : Bool} (ddSize : DdAHypSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
     {fast : Build → Option Stored}
-    (hf : ∀ b s, fast b = some s → (∃ n, (asinhCall x bits mag W quick).tableEntry o n = some s)
+    (hf : ∀ b s, fast b = some s → (∃ n, (asinhCall x bits deep mag W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (asinhFpValue b size x rd) (asinhFpBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddAsinhValue b x ddRd full) (ddAsinhBound b ddSize x ddRd full)).bind
           (o.finish false) = some s))
-    (b₁ b₂ : Build) : (asinhCall x bits mag W quick).result o fast b₁ = (asinhCall x bits mag W quick).result o fast b₂ := by
-  refine ahyp_frame (c := asinhCall x bits mag W quick) (inRange := false) rfl hW (by omega) hf'
+    (b₁ b₂ : Build) : (asinhCall x bits deep mag W quick).result o fast b₁ = (asinhCall x bits deep mag W quick).result o fast b₂ := by
+  refine ahyp_frame (c := asinhCall x bits deep mag W quick) (inRange := false) rfl hW (by omega) hf'
     (fun V hV => asinhCore_spec hb hb' (mem_precisions hW hV) (mem_precisions_le hW' hV) hm)
     (fun hz => arsinh_gap (fun h => by simp [asinhCall, h] at hz) hd)
     (fun r h => by unfold asinhCall at h ⊢; split_ifs at h with h₀; cases h; simp [h₀])
@@ -244,20 +246,21 @@ theorem asinh_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ 
 /-- **acosh stores the same result in every build**, from 1 to 2^64. The tiers leave a call where what they read gives no
 number, or an infinite bound (`acoshPole`, `ddAcoshFar`). -/
 theorem acosh_determinism {o : Out} {x : ℚ} (x₀ : 1 ≤ x) (x₁ : (x : ℝ) ≤ 2 ^ 64)
-    {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hm : (x : ℝ) ≤ 2 ^ mag) (hd : x.den ≤ 2 ^ bits)
+    {bits deep mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hm : (x : ℝ) ≤ 2 ^ mag) (hdb : deep ≤ bits)
+    (hd : x.den ≤ 2 ^ deep)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AHypSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdAHypSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
     {fast : Build → Option Stored}
-    (hf : ∀ b s, fast b = some s → (∃ n, (acoshCall x bits mag W quick).tableEntry o n = some s)
+    (hf : ∀ b s, fast b = some s → (∃ n, (acoshCall x bits deep mag W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬acoshPole size.sharp rd (rd.double b x)
         ∧ (b.fpDecide o (acoshFpValue b size x rd) (acoshAttemptBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, ¬ddAcoshFar b x ddRd
         ∧ (b.ddTry o false lo hi margin (ddAcoshValue b x ddRd full) (ddAcoshBound b ddSize x ddRd full)).bind (o.finish false) = some s))
-    (b₁ b₂ : Build) : (acoshCall x bits mag W quick).result o fast b₁ = (acoshCall x bits mag W quick).result o fast b₂ := by
+    (b₁ b₂ : Build) : (acoshCall x bits deep mag W quick).result o fast b₁ = (acoshCall x bits deep mag W quick).result o fast b₂ := by
   have x₀' : (1 : ℝ) ≤ x := by exact_mod_cast x₀
-  refine ahyp_frame (c := acoshCall x bits mag W quick) rfl hW (by omega) hf'
+  refine ahyp_frame (c := acoshCall x bits deep mag W quick) rfl hW (by omega) hf'
     (fun V hV => acoshCore_spec hb hb' (mem_precisions hW hV) (mem_precisions_le hW' hV) x₀ hm)
     (fun hz => arcosh_gap x₀ (fun h => by simp [acoshCall, h] at hz) hd)
     (fun r h => by unfold acoshCall at h ⊢; split_ifs at h with h₀; cases h; simp [h₀, arcosh_zero])
@@ -269,21 +272,22 @@ theorem acosh_determinism {o : Out} {x : ℚ} (x₀ : 1 ≤ x) (x₁ : (x : ℝ)
 /-- **atanh stores the same result in every build**, inside (−1, 1). An input that the double tier does not read exactly
 needs a notch of at most 1 there (`near_pole_ok`); the tiers leave a call whose reading reaches ±1. -/
 theorem atanh_determinism {o : Out} {x : ℚ} (x₀ : |x| < 1)
-    {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hd : x.den ≤ 2 ^ bits)
+    {bits deep mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hdb : deep ≤ bits) (hd : x.den ≤ 2 ^ deep)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AHypSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x ∧ (rd = .exact ∨ o.p ≤ o.q))
     {dd : Bool} (ddSize : DdAHypSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
     {fast : Build → Option Stored}
-    (hf : ∀ b s, fast b = some s → (∃ n, (atanhCall x bits mag W quick).tableEntry o n = some s)
+    (hf : ∀ b s, fast b = some s → (∃ n, (atanhCall x bits deep mag W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬atanhPole (rd.double b x)
         ∧ (b.fpDecide o (atanhFpValue b size x rd) (atanhAttemptBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, ¬ddAtanhFar b x ddRd
         ∧ (b.ddTry o false lo hi margin (ddAtanhValue b x ddRd full) (ddAtanhAttemptBound b ddSize x ddRd full)).bind (o.finish false) = some s))
-    (b₁ b₂ : Build) : (atanhCall x bits mag W quick).result o fast b₁ = (atanhCall x bits mag W quick).result o fast b₂ := by
+    (b₁ b₂ : Build) : (atanhCall x bits deep mag W quick).result o fast b₁ = (atanhCall x bits deep mag W quick).result o fast b₂ := by
   have x₀' : |(x : ℝ)| < 1 := by rw [← Rat.cast_abs]; exact_mod_cast x₀
-  refine ahyp_frame (c := atanhCall x bits mag W quick) rfl hW (by omega) hf'
-    (fun V hV => atanhCore_spec hb hb' (mem_precisions hW hV) (mem_precisions_le hW' hV) x₀ hd)
+  refine ahyp_frame (c := atanhCall x bits deep mag W quick) rfl hW (by omega) hf'
+    (fun V hV => atanhCore_spec hb hb' (mem_precisions hW hV) (mem_precisions_le hW' hV) x₀
+      (hd.trans (Nat.pow_le_pow_right (by norm_num) hdb)))
     (fun hz => artanh_gap (fun h => by simp [atanhCall, h] at hz) x₀' hd)
     (fun r h => by unfold atanhCall at h ⊢; split_ifs at h with h₀; cases h; simp [h₀, artanh_zero])
     (fun r h => by unfold atanhCall at h ⊢; split_ifs at h with h₀; simp [h₀, artanh_zero]) hq (fun h => (hdbl h).1)
