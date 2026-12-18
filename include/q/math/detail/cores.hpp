@@ -40,6 +40,18 @@ namespace q::math::detail::engine
   template <num_like In>
   inline constexpr std::size_t input_limbs = limbs_for_bits(input_bits<In>);
 
+  // The bits of the values' denominators d alone (d < 2^input_den_bits): the notch's, or the raw's.
+  template <num_like In>
+  inline constexpr int input_den_bits = []
+  {
+    if constexpr (fraction_storage<In>)
+      return decltype(raw_t<In>::Den)::bits;
+    else if constexpr (!notched<In>)
+      return 130;
+    else
+      return grid_bits(grid_denominator(notch_of<In>));
+  }();
+
   template <num_like In>
   constexpr wide_rational<input_limbs<In>> exact_input(const In& x)
   {
@@ -460,7 +472,7 @@ namespace q::math::detail::engine
 
   // atan2(y, x) in [−π, π]; 0 for y = 0, x ≥ 0 (and the (0, 0) convention).
   // Every other result is irrational (Lindemann–Weierstrass), ±π and ±π/2 too.
-  // Near: the bits of y/x, the sum of both inputs'.
+  // Near: bits that bound how near 0 y/x comes: y's denominator's and x's magnitude's (|y/x| ≥ 1/(d_y·|x|)).
   template <std::size_t E, int Near = 2 * fraction_bits<E>>
   struct atan2_core
   {
@@ -617,11 +629,12 @@ namespace q::math::detail::engine
   // Exact at 0 (acosh: 1): each is a log of an algebraic number ≠ 1 elsewhere (Lindemann–Weierstrass).
   enum class ahyp { asinh, acosh, atanh };
 
-  template <std::size_t E, int Mag, ahyp Fn, int Bits = fraction_bits<E>>
+  // Bits: the input's (input_bits); Deep: its denominator's (input_den_bits), which bound how near 0 a result comes.
+  template <std::size_t E, int Mag, ahyp Fn, int Bits = fraction_bits<E>, int Deep = Bits>
   struct ahyp_core
   {
     wide_rational<E>     X;
-    static constexpr int deep_extra = Bits; // ~ x near 0, acosh x ~ √(2(x − 1)) near 1
+    static constexpr int deep_extra = Deep; // ~ x near 0, acosh x ~ √(2(x − 1)) near 1
     constexpr maybe_exact<E> exact() const
     {
       if (Fn == ahyp::acosh)

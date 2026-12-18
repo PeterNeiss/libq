@@ -15,6 +15,10 @@
   are now the ones the Lean proofs show, up to 1.6 times smaller. Onto that bit `sin`,
   `cos`, `tan`, `exp`, `exp2`, `sinh`, `cosh`, `tanh`, `log2`, `pow_base`, `atan` and
   `atan2` are 12–43 % faster (`atan` onto 2⁻⁶⁵ takes 28 ns, was 43). Same results.
+- `asinh`, `acosh`, `atanh`, `atan` and `atan2` next to 0 run their last, deepest step
+  with the bits of the input's denominator alone (and of `atan2`'s x's magnitude), as
+  their proofs need: on an input grid of wide range it is up to a quarter faster, or not
+  needed at all, and such a call compiles up to 10 % faster. Same results.
 
 ### Fixed
 
