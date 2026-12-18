@@ -82,6 +82,15 @@ namespace q::math::detail::dd
     return fast_two_sum(s.Hi, s.Lo + a.Lo);
   }
 
+  // a + b for a, b ≥ 0 of any order: no cancellation, and two_sum on the high parts.
+  // For operands that may be equal up to their last bits: there rounding can put the larger one's high part
+  // below the other's, and across a power of two fast_two_sum then depends on how a tie rounds.
+  constexpr dd add_positive(dd a, dd b) noexcept
+  {
+    const dd s{two_sum(a.Hi, b.Hi)};
+    return fast_two_sum(s.Hi, s.Lo + (a.Lo + b.Lo));
+  }
+
   constexpr dd mul(dd a, dd b) noexcept
   {
     const dd p{two_prod(a.Hi, b.Hi)};
@@ -717,12 +726,12 @@ namespace q::math::detail::dd
     {
       const double sign{x.Hi < 0 ? -1.0 : 1.0};
       const D      a   {times_sign(x, sign)};
-      return times_sign(Set::log_of(log_reduce(add_dominant(sqrt(add(sqr(a), 1.0)), a))), sign);
+      return times_sign(Set::log_of(log_reduce(add_positive(sqrt(add(sqr(a), 1.0)), a))), sign);
     }
     template <dd_type D>
     static D acosh(D x) noexcept
     {
-      return Set::log_of(log_reduce(add_dominant(x, sqrt(mul(add(x, -1.0), add(x, 1.0))))));
+      return Set::log_of(log_reduce(add_positive(x, sqrt(mul(add_dominant(x, -1.0), add_dominant(x, 1.0))))));
     }
     template <dd_type D>
     static D atanh(D x) noexcept
