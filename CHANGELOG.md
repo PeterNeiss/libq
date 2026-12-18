@@ -21,6 +21,10 @@
   needed at all, and such a call compiles up to 10 % faster. Same results.
 - `atan` and `atan2` on the double tier take no branch that depends on the input: 7–15 %
   faster onto notches down to 2⁻⁴⁶, on inputs in random order. Same results.
+- `atan` and `atan2` on the double-double tier reduce their argument in steps of 1/64, not
+  1/32, so their lean kernel reaches three more bits of output: 13–50 % faster onto 2⁻⁶⁴ to
+  2⁻⁶⁸ (`atan` onto 2⁻⁶⁶ takes 24 ns, was 44). A file that calls them compiles about 0.15 s
+  longer, for the larger table. Same results.
 
 ### Fixed
 

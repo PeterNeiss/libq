@@ -220,22 +220,22 @@ namespace q::math::detail::dd
     return t;
   }
 
-  // atan(j/32) at scale S, from the integer atan:
+  // atan(j/64) at scale S, from the integer atan:
   // one constant expression per entry, so each has the compiler's whole evaluation budget.
   template <int S, int J>
-  inline constexpr fixed atan_entry = static_cast<fixed>(engine::atan_fixed<S>(fixed{J} << (S - 5), 0).Value);
+  inline constexpr fixed atan_entry = static_cast<fixed>(engine::atan_fixed<S>(fixed{J} << (S - 6), 0).Value);
 
   // The angle of a point (x, y), y ≥ 0, from u = atan of the smaller coordinate over the larger, by octant:
-  // u, π/2 − u (y > x ≥ 0), π − u (x < 0), π/2 + u (y > −x > 0); here at u = atan(j/32), j = 0 … 32.
+  // u, π/2 − u (y > x ≥ 0), π − u (x < 0), π/2 + u (y > −x > 0); here at u = atan(j/64), j = 0 … 64.
   template <int S>
-  constexpr std::array<dd, 4 * 33> angle_table() noexcept
+  constexpr std::array<dd, 4 * 65> angle_table() noexcept
   {
     const fixed half{static_cast<fixed>(engine::pi_q<S - 1>)}, pi{static_cast<fixed>(engine::pi_q<S>)};
     return [&]<int... J>(std::integer_sequence<int, J...>)
     {
-      return std::array<dd, 4 * 33>{of_fixed(atan_entry<S, J>, S)..., of_fixed(half - atan_entry<S, J>, S)...,
+      return std::array<dd, 4 * 65>{of_fixed(atan_entry<S, J>, S)..., of_fixed(half - atan_entry<S, J>, S)...,
                                     of_fixed(pi - atan_entry<S, J>, S)..., of_fixed(half + atan_entry<S, J>, S)...};
-    }(std::make_integer_sequence<int, 33>{});
+    }(std::make_integer_sequence<int, 65>{});
   }
 
   // ln(j/128), j = 96 … 192: sums of ln(i/(i − 1)) = 2·atanh(1/(2i − 1)) outward from j = 128,
@@ -324,7 +324,7 @@ namespace q::math::detail::dd
     static constexpr std::array<D, 256>    Sin        = sin_table<S>();
     static constexpr std::array<std::uint8_t, 92> AsinStep = asin_steps(Sin);
     static constexpr D                     PiStep     = scale(Pi, -7); // π/128
-    static constexpr std::array<D, 4 * 33> Angle      = angle_table<S>();
+    static constexpr std::array<D, 4 * 65> Angle      = angle_table<S>();
     static constexpr std::array<D, 97>     Log        = log_table<S>();
     static constexpr std::array<double, 128> CbrtPoint = cbrt_points();
     static constexpr std::array<D, 128>      Cbrt      = cbrt_table<S>();
@@ -537,11 +537,11 @@ namespace q::math::detail::dd
             C::Sin[static_cast<std::size_t>((j + 64) & 255)]};
   }
 
-  // atan(n/d) for 0 ≤ n ≤ d (n.Hi ≤ d.Hi), q0 = n/d in double: c = j/32 nearest q0,
+  // atan(n/d) for 0 ≤ n ≤ d (n.Hi ≤ d.Hi), q0 = n/d in double: c = j/64 nearest q0,
   // atan(n/d) = atan c + atan t with t = (n/d − c)/(1 + c·n/d) = (n − c·d)/(d + c·n), |t| ≤ atan_t: one dd quotient.
   // With d = 1: n − c·d within 9U² (the high parts subtract exactly; four roundings of the low ones, within 3U each),
   // d + c·n within 11U² of itself, the quotient 32U²; so t is within 12U², absolutely.
-  inline constexpr double atan_t     = 0.015626; // ≥ 1/64
+  inline constexpr double atan_t     = 0.0078126; // ≥ 1/128
   inline constexpr double atan_t_err = 12 * unit_roundoff2;
   inline constexpr double angle_max  = 3.1416; // ≥ π
 
@@ -556,13 +556,13 @@ namespace q::math::detail::dd
   template <dd_type D>
   [[gnu::always_inline]] inline atan_reduced<D> atan_reduce(D n, D d, double q0, std::size_t octant) noexcept
   {
-    const double j{__builtin_nearbyint(q0 * 32)};
-    const double c{j * (1.0 / 32)};
+    const double j{__builtin_nearbyint(q0 * 64)};
+    const double c{j * (1.0 / 64)};
     const D      p{two_prod(c, d.Hi)}, r{two_prod(c, n.Hi)};
     const D      u{two_sum(n.Hi, -p.Hi)}, s{fast_two_sum(d.Hi, r.Hi)};
     const D      num{two_sum(u.Hi, u.Lo + (n.Lo - (p.Lo + c * d.Lo)))};
     const D      den{fast_two_sum(s.Hi, s.Lo + (d.Lo + r.Lo + c * n.Lo))};
-    return {div(num, den), consts<D>::Angle[octant * 33 + static_cast<std::size_t>(j)],
+    return {div(num, den), consts<D>::Angle[octant * 65 + static_cast<std::size_t>(j)],
             octant == 1 || octant == 2 ? -1.0 : 1.0};
   }
 
@@ -1094,16 +1094,16 @@ namespace q::math::detail::dd
     fpk::series<5>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 3}; });
 
   // The angle A ± (t + T) from the table's A, T = −th·zh·P(zh) in double (th = t.Hi, zh = th²);
-  // A ± t.Hi in one exact fast two-sum (A ≥ atan(1/32) > S unless A = 0). Absolute: within 1.445·10^-21
+  // A ± t.Hi in one exact fast two-sum (A ≥ atan(1/64) > S unless A = 0). Absolute: within 1.77·10^-22
   // (leanAngle_err, proofs/Libq/AtanDDK.lean), and t's error of 12U²:
-  // - th·zh·P(zh): 5.8·10^-22 (atanTail_err): zh's and th·zh's roundings, P's Horner error at zh, the
+  // - th·zh·P(zh): 7.07·10^-23 (atanTail_err): zh's and th·zh's roundings, P's Horner error at zh, the
   //   alternating series' first omitted term S¹³/13;
-  // - T taken at th, not t: 4.31·10^-22 (arctan_shift);
-  // - the product with P, t.Lo + T and the last sum: three roundings within U·1.273·10^-6 each;
+  // - T taken at th, not t: 5.31·10^-23 (arctan_shift);
+  // - the product with P, t.Lo + T and the last sum: three roundings within U·1.5904·10^-7 each;
   //   s.Lo + A.Lo: 6.4U²; the table's 3.2·2^-105 of A.
   struct lean_atan
   {
-    static constexpr double Abs = up(1.4451e-21);
+    static constexpr double Abs = up(1.7701e-22);
   };
 
   // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.
