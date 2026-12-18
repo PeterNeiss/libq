@@ -32,20 +32,40 @@ variable {α : Type} [Field α] [LinearOrder α] (b : Machine α)
 def atanCore (N : ℕ) (t off : α) : α :=
   b.rnd (t * b.horner (fun k => (((atanFit N).at k : ℚ) : α)) (b.rnd (t * t)) N 0 + off)
 
-/-- `atan_k::reduced`: atan(lo/hi) for 0 ≤ lo ≤ hi, hi > 0. -/
+/-- atan(lo/hi) for 0 ≤ lo ≤ hi, hi > 0, by paths: the proofs' form of `atan_k::ratio` (`atanSelect_eq`). -/
 def atanReduced (N : ℕ) (lo hi : α) : α :=
   if b.rnd ((tanPi12 : α) * hi) < lo then
     b.atanCore N (b.rnd (b.rnd (lo - (invSqrt3 : α) * hi) / b.rnd (hi + (invSqrt3 : α) * lo))) (piSixth : α)
   else b.atanCore N (b.rnd (lo / hi)) 0
 
-/-- `atan_k::ratio`: atan(n/d) for n, d ≥ 0, not both 0. -/
+/-- atan(n/d) for n, d ≥ 0, not both 0, by paths. -/
 def atanRatio (N : ℕ) (n d : α) : α := if d < n then b.rnd ((piHalfHi : α) - b.atanReduced N d n) else b.atanReduced N n d
 
-/-- `atan_k::value`: the angle of |x| over 1, signed (its branches are those of `ratio`). -/
-def atanValue (N : ℕ) (x : α) : α := Machine.signed x (b.atanRatio N |x| 1)
+/-- `atan_k::ratio`: the same without a branch. The π/6 step and the swap are 0 or 1, so c and the offset are their
+products with the constants (exact), and π/2 − r is one fma. -/
+def atanSelect (N : ℕ) (n d : α) : α :=
+  let lo := if n < d then n else d
+  let hi := if n < d then d else n
+  let step : α := if b.rnd ((tanPi12 : α) * hi) < lo then 1 else 0
+  let swap : α := if d < n then 1 else 0
+  let c := step * (invSqrt3 : α)
+  let r := b.atanCore N (b.rnd (b.rnd (lo - c * hi) / b.rnd (hi + c * lo))) (step * (piSixth : α))
+  b.rnd ((1 - 2 * swap) * r + swap * (piHalfHi : α))
 
-/-- `atan_k::atan2`. -/
+/-- `atan_k::value`: the angle of |x| over 1, signed. -/
+def atanValue (N : ℕ) (x : α) : α := Machine.signed x (b.atanSelect N |x| 1)
+
+/-- `atan_k::atan2`, with π − r for x < 0 as one fma. -/
 def atan2Value (N : ℕ) (y x : α) : α :=
+  if x = 0 then (if 0 < y then (piHalfHi : α) else if y < 0 then -(piHalfHi : α) else 0)
+  else
+    let r := b.atanSelect N |y| |x|
+    let w : α := if x < 0 then 1 else 0
+    let q := b.rnd ((1 - 2 * w) * r + w * (piDouble : α))
+    if y < 0 then -q else q
+
+/-- The same by paths: the proofs' form (`atan2Value_eq`). -/
+def atan2Paths (N : ℕ) (y x : α) : α :=
   if x = 0 then (if 0 < y then (piHalfHi : α) else if y < 0 then -(piHalfHi : α) else 0)
   else
     let r := b.atanRatio N |y| |x|
@@ -53,6 +73,34 @@ def atan2Value (N : ℕ) (y x : α) : α :=
     if y < 0 then -q else q
 
 end Machine
+
+/-! ## The selects against the paths -/
+
+/-- For doubles n and d, the code's selects compute what its former paths did. -/
+theorem atanSelect_eq (b : Build) (N : ℕ) {n d : ℝ} (hn : IsDouble n) (hd : IsDouble d) :
+    b.atanSelect N n d = b.atanRatio N n d := by
+  have cd : ∀ t off, b.rnd (b.atanCore N t off) = b.atanCore N t off := fun _ _ => by
+    unfold Machine.atanCore; exact b.rnd_eq (b.rnd_double _)
+  unfold Machine.atanSelect Machine.atanRatio Machine.atanReduced
+  dsimp only
+  rcases lt_trichotomy n d with h | rfl | h
+  · simp only [h, not_lt.2 h.le, ite_true, ite_false]
+    split_ifs <;> simp [b.rnd_eq hn, b.rnd_eq hd, cd]
+  · simp only [lt_irrefl, ite_false]
+    split_ifs <;> simp [b.rnd_eq hn, cd]
+  · simp only [h, not_lt.2 h.le, ite_true, ite_false]
+    split_ifs <;> simp only [one_mul, zero_mul, sub_zero, add_zero, b.rnd_eq hn, b.rnd_eq hd] <;> congr 1 <;> ring
+
+/-- And atan2's fma for π − r what its difference did. -/
+theorem atan2Value_eq (b : Build) (N : ℕ) {y x : ℝ} (hy : IsDouble y) (hx : IsDouble x) :
+    b.atan2Value N y x = b.atan2Paths N y x := by
+  have rd : IsDouble (b.atanRatio N |y| |x|) := by
+    unfold Machine.atanRatio Machine.atanReduced Machine.atanCore; split_ifs <;> exact b.rnd_double _
+  unfold Machine.atan2Value Machine.atan2Paths
+  dsimp only
+  rw [atanSelect_eq b N hy.abs hx.abs]
+  have e : ∀ a c : ℝ, (1 - 2 * 1) * a + c = c - a := fun a c => by ring
+  split_ifs <;> simp only [mul_zero, zero_mul, sub_zero, add_zero, one_mul, b.rnd_eq rd, e]
 
 /-! ## arctan -/
 
@@ -866,7 +914,9 @@ theorem atan_result (b : Build) (size : AtanSize) {x : ℚ} {rd : Reading} (hrd 
   have θ : atan2R |X| 1 = arctan (|X|) := by rw [atan2R, ite_eq_left one_pos, div_one]
   rw [θ] at rE
   obtain ⟨se, sa⟩ := signed_err arctan_neg X m
-  have vE : atanFpValue b size x rd = Machine.signed X m := rfl
+  have vE : atanFpValue b size x rd = Machine.signed X m := by
+    unfold atanFpValue Machine.atanValue
+    rw [atanSelect_eq b size.N Xd.abs (by simpa using isDouble_int (n := 1) (by norm_num))]
   have R₀ := atanRel_nonneg size.N size.h₁ size.h₂
   have A₁ := atanAbs_ge size.N size.h₁ size.h₂
   have hR := size.hRel; have hA := size.hAbs; have hT := size.hTop.1
@@ -950,7 +1000,8 @@ theorem atan2R_abs_le (y x : ℝ) : |atan2R y x| ≤ π := by
   all_goals rw [abs_le]; constructor <;> linarith
 
 /-- **atan2's kernel** at doubles Y and X, X 0 or past 2^-65. -/
-theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y X : ℝ} (X₀ : X = 0 ∨ 1 / 2 ^ 65 ≤ |X|) :
+theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y X : ℝ} (X₀ : X = 0 ∨ 1 / 2 ^ 65 ≤ |X|)
+    (Yd : IsDouble Y) (Xd : IsDouble X) :
     |b.atan2Value N Y X - atan2R Y X|
       ≤ 1.17 * ((((atanRel N : ℚ) : ℝ) + U) * |b.atan2Value N Y X| + ((atanAbs N : ℚ) : ℝ) + 1.61 * U) + 3 * tiny900 := by
   have U₀ := U_pos; have hη := η_pos
@@ -973,7 +1024,8 @@ theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y
   have ph := piHalfHi_near
   have pd := piDouble_near
   have π₁ := pi_lt_d4; have π₀ := pi_gt_d4
-  unfold Machine.atan2Value
+  rw [atan2Value_eq b N Yd Xd]
+  unfold Machine.atan2Paths
   by_cases hx : X = 0
   · -- x = 0: ±π/2 or 0
     rw [ite_eq_left hx]
@@ -1079,9 +1131,7 @@ theorem atan2Value_double (b : Build) (N : ℕ) (Y X : ℝ) : IsDouble (b.atan2V
   obtain ⟨-, -, -, hD, -⟩ := atan_doubles
   unfold Machine.atan2Value
   dsimp only
-  split_ifs
-  exacts [hD, hD.neg, isDouble_zero, (b.rnd_double _).neg, (atanRatio_double b N _ _).neg, b.rnd_double _,
-    atanRatio_double b N _ _]
+  split_ifs <;> first | exact hD | exact hD.neg | exact isDouble_zero | exact (b.rnd_double _).neg | exact b.rnd_double _
 
 /-- A coordinate known within a relative α < 1 keeps its sign. -/
 theorem sign_kept {Y y α : ℝ} (h : |Y - y| ≤ α * |Y|) (α₁ : α < 1) :
@@ -1200,7 +1250,7 @@ theorem atan2_result (b : Build) (size : AtanSize) {y x : ℚ} {ry rx : Reading}
   have M := atan2_move ny nx rY₀ rY₁ rX₀ rX₁
   set v := atan2FpValue b size y x ry rx with hv
   have K : |v - atan2R Y X| ≤ 1.17 * ((((atanRel size.N : ℚ) : ℝ) + U) * |v| + ((atanAbs size.N : ℚ) : ℝ) + 1.61 * U)
-      + 3 * tiny900 := atan2_kernel b size.h₁ size.h₂ (Y := Y) sz
+      + 3 * tiny900 := atan2_kernel b size.h₁ size.h₂ (Y := Y) sz Yd Xd
   have R₀ := atanRel_nonneg size.N size.h₁ size.h₂
   have A₁ := atanAbs_ge size.N size.h₁ size.h₂
   have hR := size.hRel2; have hA := size.hAbs2; have hT := size.hTop.2
