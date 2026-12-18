@@ -702,7 +702,7 @@ def check (f : Array String) : Bool := Id.run do
     let most : ℚ := if z 14 = 0 then 2 else 4
     let held : Bool := !inRange ∨ (o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)
     let range (w : ℚ) : Bool := (w = 0 ∨ 1 / 2 ^ 256 ≤ |w|) ∧ |w| ≤ 2 ^ 380
-    return 167 / 100 / 10 ^ 21 ≤ d 12 ∧ 278 / 10 / 2 ^ 106 ≤ d 13 ∧ held ∧ range x ∧ range y
+    return 1417 / 1000 / 10 ^ 21 ≤ d 12 ∧ 278 / 10 / 2 ^ 106 ≤ d 13 ∧ held ∧ range x ∧ range y
       ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ bound false = d 26 ∧ bound true = d 27
       ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 28
   | "atan_dd" =>

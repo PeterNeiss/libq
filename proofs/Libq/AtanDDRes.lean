@@ -34,8 +34,8 @@ theorem angleVal_bounds {oct j : ℕ} (hj : j ≤ 32) : 0 ≤ angleVal oct j ∧
   unfold angleVal; dsimp only
   split_ifs <;> constructor <;> linarith
 
-/-- What the kernel of a tier is within: the lean one 1.7001·10^-21, the full one 28.3·U². -/
-noncomputable def angleBound (full : Bool) : ℝ := if full then 28.3 / 2 ^ 106 else 1.7001e-21
+/-- What the kernel of a tier is within: the lean one 1.4451·10^-21, the full one 28.3·U². -/
+noncomputable def angleBound (full : Bool) : ℝ := if full then 28.3 / 2 ^ 106 else 1.4451e-21
 
 set_option maxHeartbeats 4000000 in
 /-- **One octant**: `Set::angle(atan_reduce(n, d, q0, oct))` for 0 ≤ n ≤ d, q0 within a rounding of n.hi/d.hi. -/
@@ -151,7 +151,7 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
   cases full
   · -- the lean kernel
     have K : (b.leanAngle t (b.angleTable oct j.toNat) side).Ok ∧
-        |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val)| ≤ 1.7e-21 := by
+        |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val)| ≤ 1.445e-21 := by
       rcases tOk with tO | ⟨d₁', -, h₁, h₂, hj1⟩
       · have th := tO.hi_le
         have th₁ : |t.hi| ≤ 0.015628 := by rw [hU] at th; nlinarith [abs_nonneg t.val]
@@ -172,11 +172,11 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
         calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 1e-40 * 1 ^ 2 := by gcongr; linarith
           _ ≤ _ := by norm_num
     refine ⟨K.1, ?_⟩
-    change |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan tt)| ≤ 1.7001e-21
+    change |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan tt)| ≤ 1.4451e-21
     calc _ = |((b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val))
           + (side * arctan t.val - side * arctan tt)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ 1.7e-21 + 12 * (U * U) := add_le_add K.2 Ut
+      _ ≤ 1.445e-21 + 12 * (U * U) := add_le_add K.2 Ut
       _ ≤ _ := by rw [UU]; norm_num
   · -- the full kernel
     have K := fullAngle_err b (t := t) (base := b.angleTable oct j.toNat) hs A.ok A.err B₀ B₁ (by
@@ -197,7 +197,7 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
 /-- The kernels' bound `Set::Angle`, as `cases.cpp` prints it. -/
 structure DdAtanSize where
   Angle : Bool → ℝ
-  hLean : 1.67e-21 ≤ Angle false
+  hLean : 1.417e-21 ≤ Angle false
   hFull : 27.8 / 2 ^ 106 ≤ Angle true
 
 theorem DdAtanSize.ge (size : DdAtanSize) (full : Bool) : angleBound full ≤ 1.02 * size.Angle full ∧ 1 / 2 ^ 120 ≤ size.Angle full

@@ -190,7 +190,7 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
     (hB0 : (base = ⟨0, 0⟩ ∧ |t.lo| ≤ U * |t.hi|) ∨ 0.0312 ≤ B)
     (thd : IsDouble t.hi) (th₁ : |t.hi| ≤ 0.015628) (tl₁ : |t.lo| ≤ 1.74e-18)
     (tl₂ : |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 4.3e-22) :
-    (b.leanAngle t base side).Ok ∧ |(b.leanAngle t base side).val - (B + side * arctan t.val)| ≤ 1.7e-21 := by
+    (b.leanAngle t base side).Ok ∧ |(b.leanAngle t base side).val - (B + side * arctan t.val)| ≤ 1.445e-21 := by
   have U₀ := U_pos; have hη := η_pos
   have hU := U_val
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
