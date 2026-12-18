@@ -11,6 +11,10 @@
 - `asinh` and `acosh` on the double-double tier add their argument's two parts with
   `two_sum`: `fast_two_sum` relied on ties rounding to even next to a power of two.
   `asinh` takes about 0.5 ns more there, `acosh` the same.
+- The double-double tier's lean kernels reach one more bit of output: their error bounds
+  are now the ones the Lean proofs show, up to 1.6 times smaller. Onto that bit `sin`,
+  `cos`, `tan`, `exp`, `exp2`, `sinh`, `cosh`, `tanh`, `log2`, `pow_base`, `atan` and
+  `atan2` are 12–43 % faster (`atan` onto 2⁻⁶⁵ takes 28 ns, was 43). Same results.
 
 ### Fixed
 
