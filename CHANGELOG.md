@@ -19,6 +19,8 @@
   with the bits of the input's denominator alone (and of `atan2`'s x's magnitude), as
   their proofs need: on an input grid of wide range it is up to a quarter faster, or not
   needed at all, and such a call compiles up to 10 % faster. Same results.
+- `atan` and `atan2` on the double tier take no branch that depends on the input: 7–15 %
+  faster onto notches down to 2⁻⁴⁶, on inputs in random order. Same results.
 
 ### Fixed
 

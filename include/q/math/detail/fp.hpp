@@ -731,32 +731,22 @@ namespace q::math::detail::fp
     {
       return fma(t, horner(t * t, minimax::atan_fit<N>.C), off);
     }
-    // atan(lo/hi), 0 ≤ lo ≤ hi, hi > 0.
-    [[gnu::always_inline]] static double reduced(double lo, double hi)
-    {
-      if (lo > tan_pi12 * hi)
-        return core(fma(-inv_sqrt3, hi, lo) / fma(inv_sqrt3, lo, hi), pi_sixth);
-      return core(lo / hi, 0.0);
-    }
-    // atan(n/d), n, d ≥ 0, not both 0.
+    // atan(n/d), n, d ≥ 0, not both 0, without a branch (which way an input goes is random): the π/6 step and the
+    // swap are 0 or 1, so c and the offset are 0 or exact, the quotient lo/hi without the step,
+    // and π/2 − r one fma that rounds as the difference does.
     [[gnu::always_inline]] static double ratio(double n, double d)
     {
-      if (n > d)
-        return pi_half - reduced(d, n);
-      return reduced(n, d);
+      const double lo  {n < d ? n : d}, hi{n < d ? d : n};
+      const double step{static_cast<double>(lo > tan_pi12 * hi)};
+      const double swap{static_cast<double>(n > d)};
+      const double c   {step * inv_sqrt3};
+      const double r   {core(fma(-c, hi, lo) / fma(c, lo, hi), step * pi_sixth)};
+      return fma(1 - 2 * swap, r, swap * pi_half);
     }
     [[gnu::always_inline]] static double value(double x)
     {
-      const bool   neg{x < 0};
-      const double a  {neg ? -x : x};
-      double       r;
-      if (a > 1.0)
-        r = pi_half - reduced(1.0, a);
-      else if (a > tan_pi12)
-        r = core(fma(-inv_sqrt3, 1.0, a) / fma(inv_sqrt3, a, 1.0), pi_sixth);
-      else
-        r = core(a, 0.0); // no division
-      return neg ? -r : r;
+      const double r{ratio(__builtin_fabs(x), 1.0)};
+      return x < 0 ? -r : r;
     }
     static double atan(double x, double& bound)
     {
@@ -775,8 +765,9 @@ namespace q::math::detail::fp
         v = y > 0.0 ? pi_half : y < 0.0 ? -pi_half : 0.0;
       else
       {
-        const double r{ratio(y < 0.0 ? -y : y, x < 0.0 ? -x : x)};
-        const double q{x < 0.0 ? pi_double - r : r};
+        const double r{ratio(__builtin_fabs(y), __builtin_fabs(x))};
+        const double w{static_cast<double>(x < 0.0)}; // π − r as one fma, as above
+        const double q{fma(1 - 2 * w, r, w * pi_double)};
         v = y < 0.0 ? -q : q;
       }
       bound = Atan2Rel * __builtin_fabs(v) + Atan2Abs + tiny;
