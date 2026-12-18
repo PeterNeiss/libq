@@ -56,6 +56,13 @@ public import Libq.CbrtSeries
 public import Libq.CbrtDD
 public import Libq.CbrtNewton
 public import Libq.CbrtCall
+public import Libq.Relative
+public import Libq.InvHypCore
+public import Libq.InvHyp
+public import Libq.InvHypDouble
+public import Libq.DDInvHyp
+public import Libq.DDInvHypRes
+public import Libq.InvHypCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -114,6 +121,18 @@ public import Libq.CbrtCall
 /-- info: 'Libq.cbrt_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.cbrt_determinism
+
+/-- info: 'Libq.asinh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.asinh_determinism
+
+/-- info: 'Libq.acosh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.acosh_determinism
+
+/-- info: 'Libq.atanh_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.atanh_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -125,7 +125,7 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     rw [mul_zero, mul_zero, zero_add] at g
     have g' := ddInputBound_ge b rd (x := 0) (slope := 0) (bound := b.ddRootBound (size.Rel full) 0) le_rfl (by linarith)
     simp only [mul_zero, abs_zero, add_zero] at g'
-    refine ⟨⟨isDouble_zero, isDouble_zero, by simp⟩, by linarith, ?_⟩
+    refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by linarith, ?_⟩
     rw [Rat.cast_zero, cbrt_zero]; simp [DD.val]; linarith
   obtain ⟨o, r₂, r₃⟩ := ddRead_near b hrd
   have xp : 0 < |(x : ℝ)| := lt_of_lt_of_le (by positivity) x₀

@@ -3,27 +3,29 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot` | other functions |
+| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot` | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
 | The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size | assumed |
 | The lean and the full kernel of the double-double tier stay within their bounds, in every build | **proved** | assumed |
-| The integer path's core stays within its error, at every precision | **proved** (the logarithms and the powers: up to 2¹⁴ bits) | assumed |
+| The integer path's core stays within its error, at every precision | **proved** (the logarithms, the inverse hyperbolics and the powers: up to 2¹⁴ bits) | assumed |
 | The integer path decides every result that a fast tier decides, so it does not guess there | **proved** | assumed |
 | Two builds store the same result | **proved** | proved from the claims above, as hypotheses (`Call.Proved`) |
 
 The proofs of these functions (`trig_determinism`, `tan_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
-`logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`, `pow_determinism`, `powBase_determinism` for a
-constant to the power x, `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism`) cover:
+`logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`, `asinh_determinism`, `acosh_determinism`,
+`atanh_determinism`, `pow_determinism`, `powBase_determinism` for a constant to the power x, `sqrt_determinism`,
+`cbrt_determinism`, `hypot_determinism`) cover:
 
 - **Arguments**: radians up to 2²⁰ for `sin`, `cos` and `tan`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
-  for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms and the base of `pow`, with exponents up to 2⁶⁴, and up to 1000 for
+  for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms and the base of `pow`, up to 2⁶⁴ for `asinh` and `acosh` and all of
+  (−1, 1) for `atanh`, with exponents up to 2⁶⁴, and up to 1000 for
   `pow_base`; 0 and magnitudes from 2⁻²⁵⁶ to 2⁴⁰⁰ for the roots. That is as far as the fast tiers go, and every input of 64
   bits for the logarithms, `pow` and the roots.
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
 
-**The other functions** are `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin` and `acos`, and all that `units/math.hpp` does
+**The other functions** are `atan`, `atan2`, `asin` and `acos`, and all that `units/math.hpp` does
 across π: the trigonometric functions of angles in degrees or turns, arcs into such units, and their conversions.
 
 **Outside the proofs** are the sums of levels, and the functions of multivectors, whose integer path takes some of its error
@@ -31,6 +33,13 @@ bounds from doubles: a build's fusing could change such a bound, and so a guess 
 
 `tan`'s bounds say nothing next to a pole. There no tier decides, which its proof shows from the decision itself, and the
 integer path resolves the pole in its deep step.
+
+`acosh` next to 1 and `atanh` next to ±1 take more care. A reading of `atanh`'s input can round to ±1 or one or two last
+bits past it, where the code's quotient is infinite or its bound so large that it decides nothing: `check.sh` runs the
+kernels at each of these doubles (`ahyp_pole`), and the proof leaves such a call to the integer path (`atanhPole`). Where
+the double tier decides, its bound puts the input's rounding within half of the distance to the pole, and there the
+first order of the move is within the bound. A double-double reading's low part stays within half a last bit of its high
+part, so its distance to ±1 is at least half of the high part's.
 
 A call that no tier answers takes the integer path in every build, so there is nothing to prove (`untiered`): `pow` of 0 or
 with |e·ln b| past 745, `pow_base` of a base past 64 bits. A result of `pow` too small for every precision leaves the
@@ -108,6 +117,12 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/CbrtSeries.lean`, `CbrtDD.lean` | `cbrt_series`: ∛(1 + u) to u⁸; `leanCbrt_err` | `lean_cbrt_c`, `cbrt_table`, `lean::cbrt_value` |
 | `Libq/CbrtNewton.lean` | `fullCbrt_err`; `ddAdd_hi_cancel`: a sum that cancels | `full::cbrt_value` |
 | `Libq/CbrtCall.lean` | `cbrt_determinism` | `cbrt_fn` |
+| `Libq/Relative.lean` | `Rel`, `RelDD`: relative errors through sums, products, quotients and roots | |
+| `Libq/InvHypCore.lean` | `rsqrtQ_err`, `asinhCore_spec`, `acoshCore_spec`, `atanhCore_spec` | `rsqrt_q`, `log_fixed`, `ahyp_core` |
+| `Libq/InvHyp.lean` | `log1p_err`, the plain and sharp kernels of `asinh` and `acosh`, `atanhValue_err` | `log_k::log1p_hl`, `asinh`, `acosh`, `atanh` |
+| `Libq/InvHypDouble.lean` | `asinh_result`, `acosh_result`, `atanh_result`; `arcosh_move`, `artanh_move`: the input's rounding next to 1 | `fp_attempt` |
+| `Libq/DDInvHyp.lean`, `DDInvHypRes.lean` | `ddRatio_near`: the logarithm of n/d without its quotient; the double-double results | `log_reduce(n, d)`, `add_positive`, `kernels::asinh`, `acosh`, `atanh` |
+| `Libq/InvHypCall.lean` | `asinh_determinism`, `acosh_determinism`, `atanh_determinism` | `asinh_fn`, `acosh_fn`, `atanh_fn` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, rounds a square root once, and fuses any set

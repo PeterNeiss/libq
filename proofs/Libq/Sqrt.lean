@@ -534,7 +534,7 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
     rw [mul_zero, mul_zero, zero_add] at g
     have g' := ddInputBound_ge b rd (x := 0) (slope := 0) (bound := b.ddRootBound rel 0) le_rfl (by linarith)
     simp only [mul_zero, abs_zero, add_zero] at g'
-    refine ⟨⟨isDouble_zero, isDouble_zero, by simp⟩, by linarith, ?_⟩
+    refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by linarith, ?_⟩
     simp [DD.val]; linarith
   obtain ⟨r₁, r₂, X₁, X₂, X₃, X₄⟩ := ddRead_tiny b hrd x₀
   have xp : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₀

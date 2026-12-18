@@ -18,15 +18,15 @@ namespace Libq
 def Machine.inputDouble {α : Type} [Field α] (b : Machine α) (p q : ℕ) (j : ℤ) : α :=
   b.rnd (b.rnd ((j : α) * b.rnd p) / b.rnd q)
 
-/-- It is within `input_rel` of the exact value. -/
-theorem inputDouble_err (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' : q < 2 ^ 64) (j : ℤ) :
-    |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := by
+/-- Its four roundings. -/
+theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' : q < 2 ^ 64) (j : ℤ) :
+    |b.inputDouble p q j - j * p / q| ≤ 4.01 * U * |b.inputDouble p q j| := by
   have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 ^ 66 := by
     have : (1 : ℝ) / 2 ^ 66 = 2 ^ (-66 : ℤ) := by norm_num
     rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have small : (1 : ℝ) / 2 ^ 66 ≤ 1 / 2 := by norm_num
   have hU := U_val
-  have pos : ∀ j : ℤ, 0 < j → |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := fun j hj => by
+  have pos : ∀ j : ℤ, 0 < j → |b.inputDouble p q j - j * p / q| ≤ 4.01 * U * |b.inputDouble p q j| := fun j hj => by
     have j₁ : (1 : ℝ) ≤ j := by exact_mod_cast hj
     have p₁ : (1 : ℝ) ≤ p := by exact_mod_cast hp
     have q₁ : (1 : ℝ) ≤ q := by exact_mod_cast hq
@@ -93,6 +93,11 @@ theorem inputDouble_err (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' :
   · simp [Machine.inputDouble, b.rnd_eq isDouble_zero]
   · exact pos j hj
 
+/-- It is within `input_rel` of the exact value. -/
+theorem inputDouble_err (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' : q < 2 ^ 64) (j : ℤ) :
+    |b.inputDouble p q j - j * p / q| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| :=
+  (inputDouble_err4 b hp hq hq' j).trans (by gcongr; rw [U_val]; norm_num)
+
 /-! ## What a decision says about the bound -/
 
 theorem round_err (m : Mode) (x : ℝ) : |x - round m x| ≤ 1 := by
@@ -117,6 +122,53 @@ theorem fpDecide_bound (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv :
   rw [← e₁] at r₁; rw [← e₂] at r₂
   rw [o.index_eq] at r₁ r₂
   linarith [r₁.1, r₂.2]
+
+/-- A rounding to nearest, and a floor, stay within half an integer and one. -/
+theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : ℝ} (h : round m x = round m y) : |x - y| ≤ 1 := by
+  rcases hm with hm | rfl
+  · have half : ∀ x : ℝ, |x - round m x| ≤ 1 / 2 := fun x => by
+      have f₁ := Int.floor_le x; have f₂ := Int.lt_floor_add_one x
+      cases m <;> simp [Mode.isNearest] at hm <;> simp only [round]
+      · split_ifs
+        · have := Int.floor_le (x + 1 / 2); have := Int.lt_floor_add_one (x + 1 / 2)
+          rw [abs_le]; constructor <;> linarith
+        · have := Int.le_ceil (x - 1 / 2); have := Int.ceil_lt_add_one (x - 1 / 2)
+          rw [abs_le]; constructor <;> linarith
+      · split_ifs <;> push_cast <;> rw [abs_le] <;> constructor <;> linarith
+    have a := abs_le.1 (half x); have c := abs_le.1 (half y)
+    rw [h] at a
+    rw [abs_le]; constructor <;> linarith
+  · simp only [round] at h
+    have := Int.floor_le x; have := Int.lt_floor_add_one x
+    have := Int.floor_le y; have := Int.lt_floor_add_one y
+    rw [h] at *
+    rw [abs_le]; constructor <;> linarith
+
+/-- More closely: the interval lies within one step of the index, where a directed mode decides as the floor does. -/
+theorem fpDecide_bound' (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
+    (hr : U * |v| ≤ bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) : bound * o.factor ≤ 0.4 := by
+  have b₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
+  have key : ∀ o' : Out, o'.Small → o'.factor = o.factor → (o'.mode.isNearest = true ∨ o'.mode = .floor) →
+      (∃ j, b.fpDecide o' v bound = some j) → bound * o.factor ≤ 0.4 := fun o' h' hf hm ⟨j, hj⟩ => by
+    have e₁ := b.fpDecide_sound h' hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
+    have e₂ := b.fpDecide_sound h' hv hb hr (y := v + 5 / 4 * bound)
+      (by rw [sub_add_cancel_left, abs_neg, abs_of_pos (by positivity)]) hj
+    have s := (abs_le.1 (round_same hm (e₁.symm.trans e₂))).1
+    rw [o'.index_eq, o'.index_eq, hf] at s
+    linarith
+  by_cases hm : o.mode.isNearest = true
+  · exact key o h rfl (.inl hm) ⟨j, hj⟩
+  · have hm' : o.mode.isNearest = false := by simpa using hm
+    refine key { o with mode := .floor } ⟨h.p_lt, h.q_lt⟩ rfl (.inr rfl) ?_
+    have f : b.factor { o with mode := .floor } = b.factor o := rfl
+    have d : ({ o with mode := .floor } : Out).Dyadic = o.Dyadic := rfl
+    unfold Machine.fpDecide at hj ⊢
+    simp only [hm', Bool.false_eq_true, ite_false] at hj
+    simp only [Mode.isNearest, Bool.false_eq_true, ite_false, f]
+    simp only [d]
+    split_ifs at hj with h₁ h₂ h₂
+    · simp only [ite_eq_left h₁]; exact ⟨_, ite_eq_left h₂⟩
+    · simp only [ite_eq_right h₁]; exact ⟨_, ite_eq_left h₂⟩
 
 /-! ## A call -/
 

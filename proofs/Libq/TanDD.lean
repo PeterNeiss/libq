@@ -81,7 +81,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
       calc |c.val| = |cos y + (c.val - cos y)| := by congr 1; ring
         _ ≤ _ := (abs_add_le _ _).trans (by norm_num at e₁ ⊢; linarith)
     have near1 : 1 / 2 ≤ |c.hi| := by rw [hU] at ck; norm_num at cv₁ ck ⊢; linarith
-    have top : |c.hi| ≤ 4 := by rw [hU] at cl; linarith
+    have top : |c.hi| ≤ 5 := by rw [hU] at cl; linarith
     obtain ⟨o₁, o₂⟩ := b.ddDiv_small hs hc t₁ near1 top
     have cy : cos y ≠ 0 := abs_pos.1 (by norm_num at C₁; linarith)
     refine ⟨o₁, cy, ?_⟩
@@ -229,7 +229,7 @@ theorem ddTan_result (b : Build) (size : DdTrigSize) {x : ℚ} (hx : |(x : ℝ)|
   have X₁ : |X.hi| ≤ 2 ^ 20 + 1 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
-    have h₃ : 46 / 2 ^ 106 * |(x : ℝ)| ≤ 46 / 2 ^ 106 * 2 ^ 20 := by gcongr
+    have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 2 ^ 20 := by gcongr
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
   have M₁ := le_max_left 1 |X.hi|
   have M₂ : max 1 |X.hi| ≤ 2 ^ 20 + 1 := max_le (by norm_num) X₁

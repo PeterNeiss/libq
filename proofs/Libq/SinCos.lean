@@ -107,7 +107,7 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
   have X₁ : |X.hi| ≤ 2 ^ 20 + 1 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
-    have h₃ : 46 / 2 ^ 106 * |(x : ℝ)| ≤ 46 / 2 ^ 106 * 2 ^ 20 := by gcongr
+    have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 2 ^ 20 := by gcongr
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
   have M₁ := le_max_left 1 |X.hi|
   set M := max 1 |X.hi| with hM

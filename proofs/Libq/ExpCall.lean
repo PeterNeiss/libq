@@ -106,7 +106,7 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
   have X₁ : |X.hi| ≤ 701 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
-    have h₃ : 46 / 2 ^ 106 * |(x : ℝ)| ≤ 46 / 2 ^ 106 * 700 := by gcongr
+    have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 700 := by gcongr
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
   obtain ⟨-, s₂, s₃, s₄⟩ := (⟨size.hLean, size.hFull, size.hRed, size.hZero⟩ : _ ∧ _ ∧ _ ∧ _)
   obtain ⟨k₁, k₂, k₃, R₀, K₀, K₁, A₀⟩ := ddExp_near b size r₁ X₁ full

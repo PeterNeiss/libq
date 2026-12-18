@@ -563,6 +563,78 @@ def check (f : Array String) : Bool := Id.run do
       | some (.slot j) => some j
       | _ => none
     return 13 / 2 ^ 106 ≤ d 13 ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ v.hi = d 24 ∧ v.lo = d 25 ∧ bound = d 26 ∧ j = opt 27
+  | "ahyp_core" =>
+    let x := mkRat (z 4) (z 5).toNat; let bits := (z 2).toNat; let mag := (z 3).toNat; let W := (z 6).toNat
+    let a := match z 1 with | 0 => asinhCore bits mag x W | 1 => acoshCore bits mag x W | _ => atanhCore bits mag x W
+    return a.value = z 7 ∧ a.scale = z 8 ∧ a.error = (z 9).toNat
+  | "ahyp_exact" =>
+    let x := mkRat (z 2) (z 3).toNat
+    let e : Option ℚ := match z 1 with | 1 => (if x = 1 then some 0 else none) | _ => (if x = 0 then some 0 else none)
+    return e = if f[4]! = "-" then none else some (mkRat (z 4) (z 5).toNat)
+  | "ahyp_path" =>
+    let some o := parseOut f | return false
+    let bits := (z 8).toNat; let mag := (z 9).toNat; let x := mkRat (z 12) (z 13).toNat; let W := startBits o
+    let (run, exact) : (ℕ → Approx) × Option ℚ := match z 7 with
+      | 0 => (asinhCore bits mag x, if x = 0 then some 0 else none)
+      | 1 => (acoshCore bits mag x, if x = 1 then some 0 else none)
+      | _ => (atanhCore bits mag x, if x = 0 then some 0 else none)
+    let slot := match exact with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps run (noQuick o) (precisions W bits))
+    return z 10 = W ∧ z 11 = W + min bits 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p ∧ slot = .slot (z 14)
+  | "ahyp_fp" =>
+    let some o := parseOut f | return false
+    let sharp := z 8 = 1; let N := (z 9).toNat
+    let (X, re) := fpRead (parseReading f 18)
+    let input (B slope : ℚ) : ℚ := if re = 0 then B else machine.rnd (B + machine.prod 12 (machine.rnd (1 / 2 ^ 50 * |X|)) slope)
+    let (pole, v, bound) : Bool × ℚ × ℚ := match z 7 with
+      | 0 =>
+        let m := machine.asinhMag sharp N |X|
+        (false, Machine.signed X m, input (machine.asinhBound sharp (d 16) (d 11) (d 12) m) 1)
+      | 1 =>
+        let v := machine.acoshValue sharp N X
+        (!(1 < X ∨ (X = 1 ∧ sharp ∧ re = 0)), v,
+          input (machine.acoshFpBound sharp (d 17) (d 11) (d 13) (d 14) X v) (machine.acoshSlope X))
+      | _ =>
+        let m := machine.atanhValue N |X|
+        (1 ≤ |X|, Machine.signed X m, input (machine.logAbsBound (d 10) (d 15) m) (machine.atanhSlope X))
+    let sizes : Bool := 2 ≤ N ∧ N ≤ 9 ∧ logRel N ≤ 1001 / 1000 * d 10 ∧ logRel N + u ≤ 1001 / 1000 * d 11 ∧ d 11 ≤ 1 / 100
+      ∧ d 10 ≤ 1 / 100 ∧ 5 / 2 * u ≤ d 12 ∧ 2 * u ≤ d 13 ∧ 2 * u ≤ d 14 ∧ 3 / 2 * u ≤ d 15
+      ∧ 2 * hlRel + 541 / 100 * u ≤ 10001 / 10000 * d 16 ∧ 2 * hlRel + 602 / 100 * u ≤ 10001 / 10000 * d 17
+      ∧ (z 7 ≠ 2 ∨ re = 0 ∨ o.p ≤ o.q)
+    return sizes ∧ if pole then opt 25 = none else v = d 23 ∧ bound = d 24 ∧ opt 25 = slot o (machine.fpDecide o v bound)
+  | "ahyp_double" =>
+    let sharp := z 2 = 1; let N := (z 3).toNat; let x := d 12
+    let (v, bound) : ℚ × ℚ := match z 1 with
+      | 0 => let m := machine.asinhMag sharp N |x|; (Machine.signed x m, machine.asinhBound sharp (d 10) (d 5) (d 6) m)
+      | 1 => let v := machine.acoshValue sharp N x; (v, machine.acoshFpBound sharp (d 11) (d 5) (d 7) (d 8) x v)
+      | _ => let m := machine.atanhValue N |x|; (Machine.signed x m, machine.logAbsBound (d 4) (d 9) m)
+    return 2 ≤ N ∧ N ≤ 9 ∧ v = d 13 ∧ bound = d 14
+  | "ahyp_pole" => return z 4 = 0
+  | "ahyp_dd" =>
+    let some o := parseOut f | return false
+    let (rd, x) := parseReading f 24
+    let X := machine.ddRead x rd
+    let A (full : Bool) := if full then d 17 else d 15
+    let P (full : Bool) := if full then d 18 else d 16
+    let (far, v, bound) : Bool × (Bool → DD ℚ) × (Bool → ℚ) := match z 14 with
+      | 0 => (false, fun full => machine.ddAsinh full X,
+          fun full => machine.ddInputBound rd (machine.ddLogPlus (A full) (P full) (d 19) (machine.ddAsinh full X).hi) X.hi 1)
+      | 1 => (!(1 < X.hi ∨ (X.hi = 1 ∧ rd.rel = 0)), fun full => machine.ddAcosh full X,
+          fun full => machine.ddInputBound rd (machine.ddLogPlus (A full) (P full) (d 20) (machine.ddAcosh full X).hi) X.hi
+            (machine.acoshSlope X.hi))
+      | _ => (1 ≤ |X.hi|, fun full => machine.ddAtanh full X,
+          fun full => machine.ddInputBound rd (machine.ddAtanhBound (A full) (P full) (d 21) (d 22) (d 23) (machine.ddAtanh full X).hi)
+            X.hi (machine.atanhSlope X.hi))
+    let one (full : Bool) : Option ℤ := if far then none
+      else match (machine.ddTry o false (d 9) (d 10) (d 11) (v full) (bound full)).bind (o.finish false) with
+        | some (.slot j) => some j
+        | _ => none
+    let same (full : Bool) (i : ℕ) : Bool := if far then 2 ^ 1023 ≤ |d i| else bound full = d i
+    let sizes : Bool := 126 / 10 ^ 9 * u ≤ d 15 ∧ 21 / 2 ^ 106 ≤ d 16 ∧ 83 / 10 / 2 ^ 106 ≤ d 17 ∧ 113 / 10 / 2 ^ 106 ≤ d 18
+      ∧ d 16 ≤ 1 ∧ d 18 ≤ 1 ∧ 17 / 2 ^ 106 ≤ d 19 ∧ 23 / 2 ^ 106 ≤ d 20 ∧ 8 / 2 ^ 106 ≤ d 21 ∧ 12 / 2 ^ 106 ≤ d 22 ∧ 1 ≤ d 23
+    return sizes ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ same false 29 ∧ same true 30
+      ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 31
   | _ => return false
 
 def main (args : List String) : IO UInt32 := do

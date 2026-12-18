@@ -44,7 +44,7 @@ theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (ex
 
 /-- What a double-double kernel's proof gives: its value and bound for the true value `y`. -/
 structure DdResult (v : DD ℝ) (bound y : ℝ) : Prop where
-  ok : v.Ok
+  ok : v.Fair
   bound_ge : 0 ≤ bound
   close : |v.val - y| ≤ 1.2 * bound
 
@@ -224,6 +224,44 @@ theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : �
         _ ≤ _ := abs_add_le _ _
     generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
     rw [U_val] at *; linarith
+
+/-- The input's part of the bound, for an input that is no double exactly. -/
+theorem fpInputBound_input (b : Build) {rd : Reading} (h : rd ≠ .exact) {B x slope : ℝ} (s₀ : 0 ≤ slope)
+    (hη : 3 * η * (1 + slope) ≤ 0.001 * B) : 0.99 * (1 / 2 ^ 50 * |x| * slope) ≤ b.fpInputBound rd B x slope := by
+  cases rd with
+  | exact => exact absurd rfl h
+  | index p q j =>
+    change _ ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope)
+    have hU := U_val
+    have hη₀ := η_pos
+    have ηs : 0 ≤ η * slope := by positivity
+    set Y := 1 / 2 ^ 50 * |x|
+    have Y₀ : 0 ≤ Y := by positivity
+    have r₀ : 0 ≤ b.rnd Y := b.rnd_nonneg Y₀
+    have a₁ := rnd_ge b Y₀
+    have a₂ := prod_ge b 12 r₀ s₀
+    have a₃ : (Y * (1 - U) - η) * slope ≤ b.rnd Y * slope := by gcongr
+    have Ys : 0 ≤ Y * slope := by positivity
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd Y) slope := by
+      unfold Machine.prod; split_ifs
+      · positivity
+      · exact b.rnd_nonneg (by positivity)
+    have a₄ := rnd_ge b (by linarith : 0 ≤ B + b.prod 12 (b.rnd Y) slope)
+    rw [hU] at a₂ a₃ a₄; linarith
+
+theorem fpInputBound_ge (b : Build) (rd : Reading) {B x slope : ℝ} (hB : IsDouble B) (s₀ : 0 ≤ slope) :
+    B ≤ b.fpInputBound rd B x slope := by
+  cases rd with
+  | exact => exact le_rfl
+  | index p q j =>
+    change B ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope)
+    have r₀ : 0 ≤ b.rnd (1 / 2 ^ 50 * |x|) := b.rnd_nonneg (by positivity)
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope := by
+      unfold Machine.prod; split_ifs
+      · positivity
+      · exact b.rnd_nonneg (by positivity)
+    calc B = b.rnd B := (b.rnd_eq hB).symm
+      _ ≤ _ := b.rnd_mono (by linarith)
 
 /-- The double-double tier's result from a kernel's at the double-double that it reads. -/
 theorem dd_result (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {f : ℝ → ℝ} {v : DD ℝ} {A B slope : ℝ} (hv : v.Ok)

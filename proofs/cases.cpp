@@ -1669,6 +1669,237 @@ void roots()
   hypot_dd_attempts<id<"[0..14] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-9..9] 1/1208925819614629174706176">, id<"[-9..9] <1000>">>(150);
 }
 
+// The inverse hyperbolics: Fn 0 asinh, 1 acosh, 2 atanh.
+inline constexpr engine::ahyp ahyp_of[3]{engine::ahyp::asinh, engine::ahyp::acosh, engine::ahyp::atanh};
+
+// An argument of Fn below 2^mag: any for asinh, from 1 for acosh, inside (-1, 1) for atanh; some on the exact points.
+inline wide_rational<1> ahyp_argument(int fn, int mag)
+{
+  const auto den{static_cast<std::int64_t>(rng() >> (64 - 1 - below(40))) + 1};
+  const bool minus{rng() % 2 == 0};
+  if (rng() % 8 == 0) // the exact point, or next to it
+  {
+    const std::int64_t k{below(3)};
+    return fn == 1 ? wide_rational<1>{wide_sint<1>{den + k}, wide_sint<1>{den}} : wide_rational<1>{wide_sint<1>{minus ? -k : k}, wide_sint<1>{den}};
+  }
+  if (fn == 2)
+  {
+    const auto num{static_cast<std::int64_t>(rng() % static_cast<std::uint64_t>(den))};
+    return {wide_sint<1>{minus ? -num : num}, wide_sint<1>{den}};
+  }
+  const auto v{pow_fraction(40, mag - 1)};
+  if (fn == 1)
+    return {v.Num + v.Den, v.Den};
+  return negated(v, minus);
+}
+
+// ahyp_core   ahyp_core::run<W> of Fn, and its exact result.
+template <int Mag, int Bits, int... W>
+void ahyp_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const int  fn{below(3)};
+    const auto v{ahyp_argument(fn, Mag)};
+    const auto line = [&]<engine::ahyp F>()
+    {
+      const engine::ahyp_core<1, Mag, F, Bits> core{v};
+      const auto one = [&]<int P>()
+      {
+        const auto a{core.template run<P>()};
+        std::cout << "ahyp_core";
+        put(std::int64_t{fn}), put(std::int64_t{Bits}), put(std::int64_t{Mag}), put(v.Num), put(v.Den), put(std::int64_t{P});
+        put(a.Value), put(std::int64_t{a.Scale}), put(static_cast<std::int64_t>(a.Error));
+        std::cout << '\n';
+      };
+      (one.template operator()<W>(), ...);
+      const auto r{core.exact()};
+      std::cout << "ahyp_exact";
+      put(std::int64_t{fn}), put(v.Num), put(v.Den);
+      if (r)
+        put(r->Num), put(r->Den);
+      else
+        std::cout << " - -";
+      std::cout << '\n';
+    };
+    if (fn == 0)
+      line.template operator()<engine::ahyp::asinh>();
+    else if (fn == 1)
+      line.template operator()<engine::ahyp::acosh>();
+    else
+      line.template operator()<engine::ahyp::atanh>();
+  }
+}
+
+// ahyp_path   the integer path's slot of Fn onto Out.
+template <class Out, int Fn, class In>
+void ahyp_paths(int n)
+{
+  constexpr int W{engine::start_bits<Out>};
+  using core = engine::ahyp_core<engine::input_limbs<In>, engine::in_mag<In>, ahyp_of[Fn], engine::input_bits<In>>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(random_num<In>())};
+    output<Out>("ahyp_path");
+    put(std::int64_t{Fn}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{engine::in_mag<In>}), put(std::int64_t{W});
+    put(std::int64_t{engine::deep_bits<core, W>}), put(x.Num), put(x.Den);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x})));
+    std::cout << '\n';
+  }
+}
+
+template <int Fn>
+using ahyp_kernel = std::conditional_t<Fn == 0, engine::fp_asinh, std::conditional_t<Fn == 1, engine::fp_acosh, engine::fp_atanh>>;
+
+// ahyp_fp     fp_attempt of Fn onto Out: the sizes and constants of log_k at the target, the reading, the value and bound,
+//             and the slot.
+template <class Out, int Fn, class In>
+void ahyp_attempts(int n)
+{
+  using K = ahyp_kernel<Fn>;
+  constexpr int T{engine::fp_target<Out, K>};
+  using L = fpk::log_k<T>;
+  static_assert(engine::fp_tier<Out, K, In> && !engine::most_in_range<Out, K>);
+  while (n-- > 0)
+  {
+    const In     in{random_num<In>()};
+    const double x{engine::input_double(in)};
+    double       bound;
+    const double v{K::template value<T>(x, bound)};
+    if constexpr (!engine::fp_exact_input<In>)
+      bound += engine::input_rel<In> * __builtin_fabs(x) * K::slope(x, v);
+    Out        r{};
+    const bool decided{engine::fp_attempt<Out, K>(in, r)};
+    output<Out>("ahyp_fp");
+    put(std::int64_t{Fn}), put(std::int64_t{T > fpk::plain_bits}), put(std::int64_t{L::N});
+    put(L::Rel), put(L::AhRel), put(L::AsinhAbs), put(fpk::up(2 * fpk::unit_roundoff)), put(fpk::up(2 * fpk::unit_roundoff * (1 + 0x1p-50)));
+    put(L::AtanhAbs), put(L::AsinhRel), put(L::AcoshRel);
+    reading(in);
+    put(v), put(bound);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
+// ahyp_pole   what the double kernels give where a reading reaches a pole: an infinite bound, or none (0), or a finite
+//             one that would decide (1).
+template <int T>
+void ahyp_poles()
+{
+  using L = fpk::log_k<T>;
+  for (const double x : {1.0, 1 + 0x1p-52, 1 + 0x1p-51, -1.0, -1 - 0x1p-52, -1 - 0x1p-51})
+  {
+    double       bound;
+    const double v{L::atanh(x, bound)};
+    bound += 0x1p-50 * __builtin_fabs(x) * engine::fp_atanh::slope(x, v);
+    std::cout << "ahyp_pole";
+    put(std::int64_t{2}), put(std::int64_t{T}), put(x), put(std::int64_t{std::isfinite(v) && std::isfinite(bound) && bound < 0x1p60});
+    std::cout << '\n';
+  }
+  for (const double x : {1.0, 1 - 0x1p-53, 1 - 0x1p-52, 1 - 0x1p-51})
+  {
+    double       bound;
+    const double v{L::acosh(x, bound)};
+    bound += 0x1p-50 * __builtin_fabs(x) * engine::fp_acosh::slope(x, v);
+    std::cout << "ahyp_pole";
+    put(std::int64_t{1}), put(std::int64_t{T}), put(x), put(std::int64_t{std::isfinite(v) && std::isfinite(bound) && bound < 0x1p60});
+    std::cout << '\n';
+  }
+}
+
+// ahyp_dd     dd_attempt of Fn onto Out: dd_decide's constants, the log kernels' and the arguments', the reading, both
+//             bounds, and the slot.
+template <class Out, int Fn, class In>
+void ahyp_dd_attempts(int n)
+{
+  using K = ahyp_kernel<Fn>;
+  static_assert(engine::dd_tier<Out, In> && !engine::most_in_range<Out, K>);
+  while (n-- > 0)
+  {
+    const In      in{random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    const auto    bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd v{K::template dd_value<Set>(x, bound)};
+      if constexpr (engine::dd_input_rel<In> != 0)
+        bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>("ahyp_dd");
+    root_frame<Out>(engine::lean_first<Out, K>, 0, 0);
+    put(std::int64_t{Fn});
+    put(ddk::log_abs<ddk::lean_log>), put(ddk::log_per<ddk::lean_log>), put(ddk::log_abs<ddk::full_log>), put(ddk::log_per<ddk::full_log>);
+    put(17 * fpk::unit_roundoff2 * (1 + 0x1p-40)), put(23 * fpk::unit_roundoff2 * (1 + 0x1p-40)), put(8 * fpk::unit_roundoff2), put(ddk::log_ratio_err);
+    put(1 + 0x1p-40);
+    reading(in);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
+// ahyp_double  log_k<T>'s asinh, acosh and atanh at a double, plain and sharp: the sizes, constants, value and bound.
+template <int T>
+void ahyp_doubles(int n)
+{
+  using L = fpk::log_k<T>;
+  while (n-- > 0)
+  {
+    const int fn{below(3)};
+    double    x{};
+    if (fn == 0)
+      x = (rng() % 2 ? 1 : -1) * std::ldexp(1 + unit(), 30 - below(70));
+    else if (fn == 1)
+      x = 1 + std::ldexp(1 + unit(), 20 - below(70));
+    else
+      x = (rng() % 2 ? 1 : -1) * (rng() % 2 ? unit() : 1 - std::ldexp(1 + unit(), -1 - below(50)));
+    double       bound;
+    const double v{fn == 0 ? L::asinh(x, bound) : fn == 1 ? L::acosh(x, bound) : L::atanh(x, bound)};
+    std::cout << "ahyp_double";
+    put(std::int64_t{fn}), put(std::int64_t{T > fpk::plain_bits}), put(std::int64_t{L::N});
+    put(L::Rel), put(L::AhRel), put(L::AsinhAbs), put(fpk::up(2 * fpk::unit_roundoff)), put(fpk::up(2 * fpk::unit_roundoff * (1 + 0x1p-50)));
+    put(L::AtanhAbs), put(L::AsinhRel), put(L::AcoshRel);
+    put(x), put(v), put(bound);
+    std::cout << '\n';
+  }
+}
+
+void inverse_hyperbolics()
+{
+  ahyp_cores<20, 41, 16, 17, 37, 64, 95, 200, 210>(150), ahyp_cores<1, 41, 16, 40, 100>(150);
+  ahyp_paths<id<"[-10..10] 1/1000 round_floor|clamp">, 0, id<"[-10000..10000] 1/64">>(120);
+  ahyp_paths<id<"[-1..1] 1/65536 round_ceil|clamp">, 0, id<"[-1..1] 1/1000000">>(120);
+  ahyp_paths<id<"[0..20] 1/100 round_half_away|clamp">, 1, id<"[1..100000] 1/8">>(120);
+  ahyp_paths<id<"[0..1] 1/4096 round_toward_zero|clamp">, 1, id<"[1..2] 1/1000000">>(120);
+  ahyp_paths<id<"[-10..10] 1/1024 round_half_even|clamp">, 2, id<"[-999/1000..999/1000] 1/1000">>(120);
+  ahyp_paths<id<"[-20..20] 1/1000 round_ceil|clamp">, 2, id<"[-999999/1000000..999999/1000000] 1/1000000">>(120);
+  ahyp_attempts<id<"[-10..10] 1/1000 round_floor|clamp">, 0, id<"[-10000..10000] 1/64">>(300);
+  ahyp_attempts<id<"[-15..15] 1/1099511627776 round_half_even|clamp">, 0, id<"[-1000000..1000000] 1/1000">>(300);
+  ahyp_attempts<id<"[-1..1] 1/1099511627776 round_ceil|clamp">, 0, id<"[-1..1] 1/1000000">>(300);
+  ahyp_attempts<id<"[0..20] 1/100 round_half_away|clamp">, 1, id<"[1..100000] 1/8">>(300);
+  ahyp_attempts<id<"[0..2] 1/1099511627776 round_floor|clamp">, 1, id<"[1..2] 1/1000000">>(300);
+  ahyp_attempts<id<"[0..1] 1/1099511627776 round_half_even|clamp">, 1, id<"[1..2] 1/4096">>(300);
+  ahyp_attempts<id<"[-10..10] 1/1024 round_half_even|clamp">, 2, id<"[-1023/1024..1023/1024] 1/1024">>(300);
+  ahyp_attempts<id<"[-20..20] 1/4 round_toward_zero|clamp">, 2, id<"[-999999/1000000..999999/1000000] 1/1000000">>(300);
+  ahyp_attempts<id<"[-1..1] 1/1099511627776 round_ceil|clamp">, 2, id<"[-1/2..1/2] 1/1000">>(300);
+  []<int... T>(std::integer_sequence<int, T...>) { (ahyp_poles<11 + T>(), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  []<int... T>(std::integer_sequence<int, T...>) { (ahyp_doubles<11 + T>(200), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  ahyp_attempts<id<"[-1..1] 1/70368744177664 round_half_even|clamp">, 0, id<"[-1..1] 1/1000000">>(300);
+  ahyp_attempts<id<"[0..1] 1/70368744177664 round_floor|clamp">, 1, id<"[1..3/2] 1/1000000">>(300);
+  ahyp_dd_attempts<id<"[-15..15] 1/1000000000000000 round_floor|clamp">, 0, id<"[-1000000..1000000] 1/1000">>(150);
+  ahyp_dd_attempts<id<"[-2..2] 1/1208925819614629174706176 round_ceil|clamp">, 0, id<"[-2..2] 1/1208925819614629174706176">>(150);
+  ahyp_dd_attempts<id<"[0..15] 1/1000000000000000 round_half_even|clamp">, 1, id<"[1..1000000] 1/1000">>(150);
+  ahyp_dd_attempts<id<"[0..2] 1/1208925819614629174706176 round_floor|clamp">, 1, id<"[1..2] 1/1208925819614629174706176">>(150);
+  ahyp_dd_attempts<id<"[-20..20] 1/1000000000000000 round_half_away|clamp">, 2, id<"[-999999/1000000..999999/1000000] 1/1000000">>(150);
+  ahyp_dd_attempts<id<"[-40..40] 1/1208925819614629174706176 round_ceil|clamp">, 2, id<"[-1208925819614629174706175/1208925819614629174706176..1208925819614629174706175/1208925819614629174706176] 1/1208925819614629174706176">>(150);
+}
+
 // terms: series_terms, the length of a series' sum at scale S, for every S of 18 to 317 and some larger ones.
 template <engine::series Kind, int From, int... I>
 void terms(std::integer_sequence<int, I...>)
@@ -1756,6 +1987,7 @@ int main(int argc, char** argv)
   tangents();
   powers();
   roots();
+  inverse_hyperbolics();
   using enum engine::series;
   all_terms<exp, sin, cos, sinh, cosh, log1p>();
 }
