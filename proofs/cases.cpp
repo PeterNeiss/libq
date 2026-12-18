@@ -2117,7 +2117,7 @@ void atan2_attempts(int n)
     Out        r{};
     const bool decided{engine::fp_attempt_atan2<Out>(yi, xi, r)};
     output<Out>("atan_fp");
-    put(std::int64_t{1}), put(std::int64_t{0}), put(std::int64_t{A::N});
+    put(std::int64_t{1}), put(std::int64_t{engine::most_in_range<Out, engine::fp_atan2>}), put(std::int64_t{A::N});
     put(A::Rel), put(A::Abs), put(A::Atan2Rel), put(A::Atan2Abs);
     reading(yi), reading(xi);
     put(v), put(bound);
@@ -2213,6 +2213,7 @@ void arctangents()
   atan_attempts<id<"[-2..2] 1/1024 round_floor|clamp">, id<"[-8..8] 1/8">>(100);
   atan2_attempts<id<"[-4..4] 1/4294967296 round_half_even|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(400);
   atan2_attempts<id<"[-4..4] 1/1099511627776 round_floor|clamp">, id<"[-1..1] 1/1000000">, id<"[-1..1] 1/1000000">>(400);
+  atan2_attempts<id<"[-3..3] 1/1048576 round_ceil|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(200);
   atan_dd_attempts<id<"[-2..2] 1/1000000000000000 round_floor|clamp">, id<"[-1000000..1000000] 1/1000">>(150);
   atan_dd_attempts<id<"[-1..1] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-1..1] 1/1208925819614629174706176">>(150);
   atan2_dd_attempts<id<"[-4..4] 1/1000000000000000 round_half_even|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(150);

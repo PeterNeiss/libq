@@ -680,7 +680,8 @@ def check (f : Array String) : Bool := Id.run do
         (v, machine.rnd (machine.logAbsBound (d 12) (d 13) |v| + (ry + rx)))
     let sizes : Bool := 2 ≤ N ∧ N ≤ 11 ∧ atanRel N ≤ 1001 / 1000 * d 10 ∧ atanAbs N ≤ 1001 / 1000 * d 11
       ∧ atanRel N + u ≤ 1001 / 1000 * d 12 ∧ atanAbs N + 161 / 100 * u ≤ 1001 / 1000 * d 13 ∧ d 10 ≤ 1 / 100 ∧ d 12 ≤ 1 / 100
-    let held : Bool := (!inRange ∨ (z 7 = 0 ∧ o.first * o.p ≤ -2 * o.q ∧ 2 * o.q ≤ o.last * o.p))
+    let most : ℤ := if z 7 = 0 then 2 else 4
+    let held : Bool := (!inRange ∨ (o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p))
       ∧ (z 7 = 0 ∨ x = 0 ∨ 1 / 2 ^ 64 ≤ |x|)
     let j := match (machine.fpDecide o v bound).bind (o.finish inRange) with
       | some (.slot j) => some j

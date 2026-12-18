@@ -121,7 +121,7 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
         rw [abs_lt]; exact ⟨neg_pi_div_two_lt_arctan _, arctan_lt_pi_div_two _⟩
       linarith [pi_lt_d2])
     exact ⟨(hr hi).1.trans (o.index_mono a.1.le), (o.index_mono a.2.le).trans (hr hi).2⟩
-  refine ahyp_frame (c := atanCall x n d bits W quick) (inRange := inRange) (ddIn := inRange) rfl hW hb hf'
+  refine ahyp_frame (c := atanCall x n d bits W quick) (inRange := inRange) rfl hW hb hf'
     (fun V hV => by
       have := atanCore_spec (mem_precisions hW hV) ((mem_precisions_le hW' hV).trans (by norm_num)) (n := n) d₀
       change CoreSpec _ (arctan (x : ℝ)) V
@@ -131,7 +131,7 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
     (fun r h => by unfold atanCall at h ⊢; split_ifs at h with h₀; simp [h₀]) hq (fun h => (hdbl h).1)
     (pole := fun _ => False) (fun h b j _ _ => atan_result b size (hdbl h).2) (fun h => (hdd h).1)
     (far := fun _ _ => False) (fun h b full _ => ddAtan_result b ddSize (hdd h).2.2.1 (hdd h).2.2.2 (hdd h).2.1 full)
-    (fun b s h => ?_) (fun hi => holds hi) (fun hi => holds hi) b₁ b₂
+    (fun b s h => ?_) (fun hi => holds hi) b₁ b₂
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
   · exact .inl h
   · exact .inr (.inl ⟨hb, id, h⟩)
@@ -139,8 +139,8 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
 
 /-- **atan2 stores the same result in every build**, for y and x held as yn/yd and xn/xd, with `y.den ≤ 2^by` and
 `|x| ≤ 2^bx` where by + bx are the bits of the deep step (`input_bits` of both: a magnitude's bits and a denominator's).
-The double tier reads an x that is 0 or past 2^-64 and checks the range; the double-double tier inputs that are 0 or
-from 2^-256 to 2^380, and skips the check where the output holds [−4, 4] (`inRange`). -/
+The double tier reads an x that is 0 or past 2^-64, the double-double tier inputs that are 0 or from 2^-256 to 2^380;
+both skip the range check where the output holds [−4, 4] (`inRange`). -/
 theorem atan2_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.first ≤ o.index (-4) ∧ o.index 4 ≤ o.last)
     {y x : ℚ} {yn yd xn xd : ℤ} (hy : (y : ℝ) = yn / yd) (hx : (x : ℝ) = xn / xd) (yd₀ : 0 < yd) (xd₀ : 0 < xd)
     {by' bx bits W : ℕ} (hbits : by' + bx = bits) (hb : bits ≤ 2048) (hd : y.den ≤ 2 ^ by') (hm : |(x : ℝ)| ≤ 2 ^ bx)
@@ -153,12 +153,12 @@ theorem atan2_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.
       ∧ |(y : ℝ)| ≤ 2 ^ 380 ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) ∧ |(x : ℝ)| ≤ 2 ^ 380)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n', (atan2Call y x yn yd xn xd bits W quick).tableEntry o n' = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx)).bind (o.finish false) = some s)
+      ∨ (dbl = true ∧ (b.fpDecide o (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx)).bind (o.finish inRange) = some s)
       ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full)).bind
           (o.finish inRange) = some s))
     (b₁ b₂ : Build) :
     (atan2Call y x yn yd xn xd bits W quick).result o fast b₁ = (atan2Call y x yn yd xn xd bits W quick).result o fast b₂ := by
-  refine ahyp_frame (c := atan2Call y x yn yd xn xd bits W quick) (inRange := false) (ddIn := inRange) rfl hW hb hf'
+  refine ahyp_frame (c := atan2Call y x yn yd xn xd bits W quick) (inRange := inRange) rfl hW hb hf'
     (fun V hV => by
       have := atan2Core_spec (mem_precisions hW hV) ((mem_precisions_le hW' hV).trans (by norm_num)) (yn := yn) (xn := xn)
         yd₀ xd₀
@@ -186,7 +186,7 @@ theorem atan2_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.
     (fun h b full _ => by
       obtain ⟨-, f₁, f₂, f₃, f₄, f₅, f₆⟩ := hdd h
       exact ddAtan2_result b ddSize f₃ f₄ f₅ f₆ f₁ f₂ full)
-    (fun b s h => ?_) (by simp) (fun hi => ?_) b₁ b₂
+    (fun b s h => ?_) (fun hi => ?_) b₁ b₂
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
     · exact .inl h
     · exact .inr (.inl ⟨hb, id, h⟩)
