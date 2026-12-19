@@ -3,27 +3,66 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh` | other functions |
+| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin`, `acos`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot` | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
 | The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size | assumed |
 | The lean and the full kernel of the double-double tier stay within their bounds, in every build | **proved** | assumed |
-| The integer path's core stays within its error, at every precision | **proved** (the logarithms: up to 2¹⁴ bits) | assumed |
+| The integer path's core stays within its error, at every precision | **proved** (the logarithms, the inverse hyperbolics and the powers: up to 2¹⁴ bits; the arctangents: up to 8000; `asin` and `acos`: up to 4096) | assumed |
 | The integer path decides every result that a fast tier decides, so it does not guess there | **proved** | assumed |
 | Two builds store the same result | **proved** | proved from the claims above, as hypotheses (`Call.Proved`) |
 
-The proofs of these functions (`trig_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
-`logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`) cover:
+The proofs of these functions (`trig_determinism`, `tan_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
+`logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`, `asinh_determinism`, `acosh_determinism`,
+`atanh_determinism`, `atan_determinism`, `atan2_determinism`, `arc_determinism` for `asin` and `acos`, `pow_determinism`,
+`powBase_determinism` for a constant to the power x, `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism`) cover:
 
-- **Arguments**: radians up to 2²⁰ for `sin` and `cos`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
-  for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms. That is as far as the fast tiers go, and every input of 64 bits for the
-  logarithms.
+- **Arguments**: radians up to 2²⁰ for `sin`, `cos` and `tan`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
+  for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms and the base of `pow`, up to 2⁶⁴ for `asinh` and `acosh` and all of
+  (−1, 1) for `atanh`, with exponents up to 2⁶⁴, and up to 1000 for
+  `pow_base`; 0 and magnitudes from 2⁻²⁵⁶ to 2⁴⁰⁰ for the roots; for `atan` and `atan2` any on the double tier (an x of
+  `atan2` 0 or from 2⁻⁶⁴) and 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier; for `asin` and `acos` all of [−1, 1] on
+  the double tier, and 0 or from 2⁻²⁵⁶ on the double-double tier. That is as far as the fast tiers go, and every input of 64
+  bits for the logarithms, `pow` and the roots.
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
 
-**The other functions** are `tan`, `asinh`, `acosh`, `atanh`, `pow`, `pow_base` (a constant to the power x), `atan`,
-`atan2`, `asin`, `acos`, `sqrt`, `cbrt` and `hypot`, and all that `units/math.hpp` does across π: the trigonometric
-functions of angles in degrees or turns, arcs into such units, and their conversions.
+**The other functions** are all that `units/math.hpp` does across π: the trigonometric functions of angles in degrees
+or turns, arcs into such units, and their conversions.
+
+**Outside the proofs** are the sums of levels, and the functions of multivectors, whose integer path takes some of its error
+bounds from doubles: a build's fusing could change such a bound, and so a guess at the precision cap.
+
+`tan`'s bounds say nothing next to a pole. There no tier decides, which its proof shows from the decision itself, and the
+integer path resolves the pole in its deep step.
+
+`acosh` next to 1 and `atanh` next to ±1 take more care. A reading of `atanh`'s input can round to ±1 or one or two last
+bits past it, where the code's quotient is infinite or its bound so large that it decides nothing: `check.sh` runs the
+kernels at each of these doubles (`ahyp_pole`), and the proof leaves such a call to the integer path (`atanhPole`). Where
+the double tier decides, its bound puts the input's rounding within half of the distance to the pole, and there the
+first order of the move is within the bound. A double-double reading's low part stays within half a last bit of its high
+part, so its distance to ±1 is at least half of the high part's.
+
+`asin` and `acos` add the input's rounding times the slope 1/√(1 − x²), taken at the double that the tier reads. Where
+that double is ±1 and the reading inexact, or past ±1, the slope is infinite or no number and nothing decides: the proofs
+leave such a call to the integer path (`asinPole`, `ddAsinFar`). Elsewhere the distance to ±1 shrinks by at most half
+between the reading and the input, and the move stays within what the bound adds (`arcsin_move`, `arcsin_read_move`).
+`asin` is exact at 0 and `acos` at 1; any other result is at least 2^-(bits + 2) from 0, where bits are those of the deep
+step (`input_bits`).
+
+The deep step of `asinh`, `acosh`, `atanh` and `atan` takes the bits of the input's denominator (`input_den_bits`): a result
+that is not exact is at least 2^-(bits + 2) from it. `atan2`'s adds those of y's denominator and of x's magnitude
+(`in_mag`); the proof asks that bits ≤ 2048, where the deep step stops. Both of its tiers
+skip the range check where the output holds [−4, 4]. The double-double reduction's t can be a pair below 2⁻¹³⁵ that is no
+double-double, but only next to a table entry past atan(1/64), which then dominates the sum.
+
+A call that no tier answers takes the integer path in every build, so there is nothing to prove (`untiered`): `pow` of 0 or
+with |e·ln b| past 745, `pow_base` of a base past 64 bits. A result of `pow` too small for every precision leaves the
+integer path at its stand-in for a tiny value, and the proof shows that this rounds as the true value does.
+
+The integer path of the roots is within one unit at every precision, so four times the start precision decides wherever a
+tier does. `std::sqrt` is the correctly rounded root in every build. For the input 0 the double tier's bound is 0, and its
+answer is the exact result.
 
 The double-double bounds of `sinh` and `cosh` are proved for |x| ≤ 278. Past 277 the results lie past 2³⁹⁰, so past every
 output that this tier takes, and the proof shows that it decides nothing there.
@@ -39,7 +78,7 @@ proofs/check.sh
 
 It checks the proofs, then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16 for the comparison. The first run
-downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about a minute (six
+downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about three minutes (six
 minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's three standard ones fails it.
 
 ## What is where
@@ -71,16 +110,51 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
 | `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does | `dd_of`, `dd_read`, `dd_decide` |
-| `Libq/Tiers.lean`, `ExpLike.lean` | `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share | `fp_attempt`, `dd_attempt`, `tiers` |
+| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share | `fp_attempt`, `dd_attempt`, `tiers` |
 | `Libq/Exp2.lean` | `exp2_determinism` | `exp_k::exp2`, `kernels::exp2`, `exp2_core` |
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |
 | `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddTry_far` | `kernels::sinh`, `cosh`, `tanh` |
 | `Libq/HypCall.lean` | `hyp_determinism`, `tanh_determinism` | `sinh_fn`, `cosh_fn`, `tanh_fn` |
+| `Libq/Tan.lean` | `tan_quot`, `tan_move`; `tanQuotient_spec`: the integer path's quotient, or its stand-in | `tan_quotient`, `trig_core` for tan |
+| `Libq/TanDouble.lean`, `TanDD.lean` | `tan_double`, `ddTan_result`: the bounds hold where a tier decides | `trig_k::tan`, `fp_attempt_tan`, `kernels::tan`, `tan_bound`, `dd_attempt_tan` |
+| `Libq/TanCall.lean` | `tan_determinism` | `tan_fn` |
+| `Libq/LogHL.lean` | `logHL_err`: ln x as a pair of doubles, within about an eighth of 2⁻⁵³ | `log_k::value_hl` |
+| `Libq/PowDouble.lean`, `PowBase.lean` | `pow_kernel`, `powBase_kernel`; `lnBase_near`: ln of the base to 2⁻¹⁰⁴ | `exp_k::value` of a pair, `pow_k`, `fp_attempt_pow`, `ln_base` |
+| `Libq/PowDD.lean` | `ddPow_result`, `ddPowBase_result` | `dd_attempt_pow`, `dd_attempt_pow_base` |
+| `Libq/PowCore.lean` | `powCore_spec`; `exactPow_spec`: an exact power is the true value | `pow_core`, `exact_pow`, `exact_root` |
+| `Libq/PowCall.lean` | `pow_determinism`, `powBase_determinism` | `pow_fn`, `pow_base_fn` |
+| `Libq/Roots.lean` | `iroot_spec`: the integer roots are floor roots, at every size | `isqrt64`, `icbrt64`, `iroot128`, `iroot` |
+| `Libq/RootCore.lean` | `sqrtCore_holds`, `cbrtCore_holds`; `rootLike_determinism`, their frame | `sqrt_core`, `cbrt_core`, `sqrt_exact_q` |
+| `Libq/Sqrt.lean` | `sqrt_kernel`, `hypot_kernel`, `ddSqrt_err`, `ddHypot_result` | `fp_sqrt`, `fp_hypot`, `dd::sqrt`, `dd::hypot`, their attempts |
+| `Libq/SqrtCall.lean` | `sqrt_determinism`, `hypot_determinism` | `sqrt_fn`, `hypot_fn` |
+| `Libq/CbrtDouble.lean` | `cbrt_kernel` | `pow_k::cbrt` |
+| `Libq/CbrtSeries.lean`, `CbrtDD.lean` | `cbrt_series`: ∛(1 + u) to u⁸; `leanCbrt_err` | `lean_cbrt_c`, `cbrt_table`, `lean::cbrt_value` |
+| `Libq/CbrtNewton.lean` | `fullCbrt_err`; `ddAdd_hi_cancel`: a sum that cancels | `full::cbrt_value` |
+| `Libq/CbrtCall.lean` | `cbrt_determinism` | `cbrt_fn` |
+| `Libq/Relative.lean` | `Rel`, `RelDD`: relative errors through sums, products, quotients and roots | |
+| `Libq/InvHypCore.lean` | `rsqrtQ_err`, `asinhCore_spec`, `acoshCore_spec`, `atanhCore_spec` | `rsqrt_q`, `log_fixed`, `ahyp_core` |
+| `Libq/InvHyp.lean` | `log1p_err`, the plain and sharp kernels of `asinh` and `acosh`, `atanhValue_err` | `log_k::log1p_hl`, `asinh`, `acosh`, `atanh` |
+| `Libq/InvHypDouble.lean` | `asinh_result`, `acosh_result`, `atanh_result`; `arcosh_move`, `artanh_move`: the input's rounding next to 1 | `fp_attempt` |
+| `Libq/DDInvHyp.lean`, `DDInvHypRes.lean` | `ddRatio_near`: the logarithm of n/d without its quotient; the double-double results | `log_reduce(n, d)`, `add_positive`, `kernels::asinh`, `acosh`, `atanh` |
+| `Libq/InvHypCall.lean` | `asinh_determinism`, `acosh_determinism`, `atanh_determinism` | `asinh_fn`, `acosh_fn`, `atanh_fn` |
+| `Libq/AtanCore.lean` | `atanFixed_err`, `atanCore_spec`, `atan2Core_spec` | `atan_eighths`, `atan_series`, `atan_fixed`, `atan_exact`, `atan_core`, `atan2_core` |
+| `Libq/AtanFit.lean`, `AtanDouble.lean` | the fit's certificate; `atan_result`, `atan2_result`; `atan2_move`: the inputs move the angle by half their roundings | `atan_fit`, `atan_k`, `fp_attempt`, `fp_attempt_atan2` |
+| `Libq/AtanDD.lean` | `atanT_err`: the reduced argument within 12·U²; `angleTable_near` | `atan_reduce`, `consts::Angle` |
+| `Libq/AtanDDK.lean` | `leanAngle_err`, `fullAngle_err` | `lean::angle`, `full::angle` |
+| `Libq/AtanDDRes.lean` | `ddOctant_err`, `ddAtan_result`, `ddAtan2_result` | `kernels::atan`, `atan2`, `dd_attempt`, `dd_attempt_atan2` |
+| `Libq/AtanCall.lean` | `atan_determinism`, `atan2_determinism` | `atan_fn`, `atan2_fn` |
+| `Libq/AsinCore.lean` | `asinQ_err`, `arcsin_half_angle`, `arcsinCore_spec` | `asin_q`, `sqrt_exact_q`, `arcsin_core` |
+| `Libq/AsinSeries.lean`, `AsinFit.lean` | `arcsin_sub_asinSum`: arcsin against its series; the fits' certificates | `asin_fit` |
+| `Libq/AsinDouble.lean` | `asin_result`, `acos_result`; `arcsin_chord`, `arcsin_move`: the input's rounding next to ±1 | `asin_k`, `fp_attempt` |
+| `Libq/AsinDD.lean`, `AsinDDK.lean`, `AsinTail.lean`, `AsinLean.lean` | `step_angle`: the table's step; `ddArcLean_err` | `asin_steps`, `lean::arc_value` |
+| `Libq/AsinFull.lean` | `cofactor_rel`: √((1 − x)(1 + x)) within 13.41·U²; `ddArcFull_err` | `asin_cofactor`, `full::arc_value` |
+| `Libq/AsinRes.lean` | `ddArc_result`; `arcsin_read_move`: the reading's move next to ±1 | `kernels::asin`, `acos`, `dd_attempt` |
+| `Libq/AsinCall.lean` | `arc_determinism` | `asin_fn`, `acos_fn` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
-A `Build` rounds every operation to a nearest double, with any rule for ties, and fuses any set of products into the sums
-after them (`-ffp-contract=fast`). The theorems hold for every `Build`.
+A `Build` rounds every operation to a nearest double, with any rule for ties, rounds a square root once, and fuses any set
+of products into the sums after them (`-ffp-contract=fast`). The theorems hold for every `Build`.
 
 ## The definitions and the C++
 

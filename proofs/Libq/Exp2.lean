@@ -222,7 +222,7 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
   have X₁ : |X.hi| ≤ 1001 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
-    have h₃ : 46 / 2 ^ 106 * |(x : ℝ)| ≤ 46 / 2 ^ 106 * 1000 := by gcongr
+    have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 1000 := by gcongr
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
   have X₂ := abs_nonneg X.hi
   -- the product with ln 2

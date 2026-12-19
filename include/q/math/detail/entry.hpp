@@ -398,13 +398,14 @@ namespace q::math::detail::entry
     template <num_like In>
     using cbrt = engine::cbrt_core<engine::input_limbs<In>, engine::input_bits<In>>;
     template <num_like In>
-    using atan = engine::atan_core<engine::input_limbs<In>, engine::input_bits<In>>;
+    using atan = engine::atan_core<engine::input_limbs<In>, engine::input_den_bits<In>>;
     template <num_like In>
     using asin = engine::asin_core<engine::input_limbs<In>, engine::input_bits<In>>;
     template <num_like In>
     using acos = engine::acos_core<engine::input_limbs<In>, engine::input_bits<In>>;
     template <num_like In, engine::ahyp F>
-    using ahyp = engine::ahyp_core<engine::input_limbs<In>, engine::in_mag<In>, F, engine::input_bits<In>>;
+    using ahyp = engine::ahyp_core<engine::input_limbs<In>, engine::in_mag<In>, F, engine::input_bits<In>,
+                                   engine::input_den_bits<In>>;
   } // namespace cores
 
   // Deduced outputs on notch N: the range the function takes over In, rounded outward to N,
@@ -688,7 +689,7 @@ namespace q::math::detail::entry
       else
       {
         constexpr std::size_t E{std::max(engine::input_limbs<InY>, engine::input_limbs<InX>)};
-        constexpr int         Near{engine::input_bits<InY> + engine::input_bits<InX>};
+        constexpr int         Near{engine::input_den_bits<InY> + engine::in_mag<InX>};
         using F = ::q::detail::wide_rational<E>;
         LIBQ_ENGINE_TIERS(Out,
                             (engine::fp_tier<Out, engine::fp_atan2, InY, InX> && engine::in_max<InY> <= 0x1p500

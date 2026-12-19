@@ -196,10 +196,11 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
   compile.
 - Lean proofs (`proofs/`) cover the decision steps: where the integer path or
   a fast tier decides, the slot is the correctly rounded one, in every build.
-  For `sin`, `cos`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh` and
-  `tanh` they prove the whole claim, with every tier: two builds store the
-  same result. [Its README](../../proofs/README.md) lists what is proved, for
-  which arguments, and what is still assumed for the other functions.
+  For `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`,
+  `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin`, `acos`, `pow`, `pow_base`, `sqrt`, `cbrt` and `hypot` they prove the whole
+  claim, with every tier: two builds store the same result.
+  [Its README](../../proofs/README.md) lists what is proved, for which
+  arguments, and what is still assumed for the functions of `units/math.hpp` across π.
 
 ## Value stability across releases
 

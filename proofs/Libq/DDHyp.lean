@@ -34,9 +34,6 @@ def ddTanh (exp : DD α → DD α) (x : DD α) : DD α :=
   let e := exp (b.ddScale x 1)
   b.ddDiv (b.ddAddOne e (-1)) (b.ddAddOne e 1)
 
-/-- `exp_rel(x)`. -/
-def ddExpRel (Rel Red x : α) : α := if Red = 0 then Rel else b.rnd (Rel + b.prod 31 Red (max 1 |x|))
-
 /-- The bounds: `C` is the double 36·U², and `K` 1 + 2^-40. -/
 def ddHypBound (cosine : Bool) (Rel Red C K x v : α) : α :=
   b.rnd (b.prod 37 (b.rnd (b.rnd (b.ddExpRel Rel Red x + C) * K)) (if cosine then v else b.rnd (|v| + 1)) + 1 / 2 ^ 500)

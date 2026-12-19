@@ -351,7 +351,7 @@ theorem ddRead_hi (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {M : 
   set X := b.ddRead (x : ℝ) rd
   have h₁ := r₁.hi_le
   have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
-  have h₃ : 46 / 2 ^ 106 * |(x : ℝ)| ≤ 46 / 2 ^ 106 * 1000 := by gcongr; linarith
+  have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 1000 := by gcongr; linarith
   have h₄ := abs_sub_abs_le_abs_sub (x : ℝ) X.val
   have h₅ := r₁.val_le
   rw [abs_sub_comm] at h₄

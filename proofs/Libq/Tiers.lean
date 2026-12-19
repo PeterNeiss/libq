@@ -19,11 +19,11 @@ integer path decides too. -/
 theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     (from_ : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s) ∨ ∃ a : Attempt, a.Proved o c.y
-      ∧ (c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome) ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
+      ∧ (c.exact = none → o.Resolves c.steps c.y) ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   classical
   -- the attempt that answers, where one does
-  let good (b : Build) (a : Attempt) : Prop := a.Proved o c.y ∧ (c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome)
+  let good (b : Build) (a : Attempt) : Prop := a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
     ∧ ∃ s j, fast b = some s ∧ a.index b o = some j ∧ o.finish a.inRange j = some s
   let attempts (b : Build) : List Attempt := if h : ∃ a, good b a then [h.choose] else []
   have mem : ∀ {b a}, a ∈ attempts b → good b a := fun {b a} h => by
@@ -44,13 +44,63 @@ theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (ex
 
 /-- What a double-double kernel's proof gives: its value and bound for the true value `y`. -/
 structure DdResult (v : DD ℝ) (bound y : ℝ) : Prop where
-  ok : v.Ok
+  ok : v.Fair
   bound_ge : 0 ≤ bound
   close : |v.val - y| ≤ 1.2 * bound
 
-/-- **Determinism of a function of one input, on every tier.** `dbl` and `dd` say which of the tiers take the output, and
-`full` which of the two kernels answered. `deep` and `narrow` say that some precision of the integer path decides where a
-tier does. -/
+/-- What the integer path has to show after the double tier: some precision decides, or the guess is right. -/
+def Call.Decides (c : Call) (o : Out) : Prop :=
+  (∃ s ∈ c.steps, s.refuse = false ∧ (o.decide s.approx).isSome) ∨ o.store (o.guess c.steps) = o.correct c.y
+
+/-- And after the double-double tier: some precision decides outright, or leaves an interval far below what the tier's
+margin does. -/
+def Call.Narrow (c : Call) (o : Out) : Prop := ∃ s ∈ c.steps, s.refuse = false ∧ ((o.decide s.approx).isSome
+  ∨ (s.approx.Holds c.y ∧ s.approx.error ≠ 2 ^ 64 - 1 ∧ 2 * s.approx.error * 2 ^ (-s.approx.scale) * o.factor ≤ U / 2))
+
+/-- **Determinism on every tier.** `dbl` and `dd` say which of the tiers take the output, and `full` which of the two
+kernels answered. The code leaves the calls where `pole` or `far` holds to the next path, so the kernels' facts are
+asked elsewhere alone, and the double one's for a result that decides. The tiers may skip the range check (`inRange`)
+where the output holds every value. -/
+theorem every_tier {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
+    (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ} {pole : Build → Prop}
+    (double : dbl = true → ∀ (b : Build) (j : ℤ), ¬pole b → b.fpDecide o (value b) (bound b) = some j →
+      KernelResult (value b) (bound b) c.y ∧ (c.exact = none → c.Decides o))
+    {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
+    {ddb : Build → Bool → ℝ} {far : Build → Bool → Prop}
+    (ddk : dd = true → ∀ b full, ¬far b full → DdResult (ddv b full) (ddb b full) c.y ∧ (c.exact = none → c.Narrow o))
+    {fast : Build → Option Stored}
+    (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
+      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ (b.ddTry o inRange lo hi margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s))
+    (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+  have settles : ∀ {s : Step}, s.refuse = false → (o.decide s.approx).isSome → (o.settle s).isSome := fun hf hd =>
+    orElse_isSome _ (by simpa [hf] using hd)
+  refine determinism_of exact_eq cores (fun b s h => ?_) b₁ b₂
+  rcases hf b s h with h | ⟨hb, hp, h⟩ | ⟨hb, full, hp, h⟩
+  · exact .inl h
+  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨⟨k₁, k₂, k₃, k₄⟩, deep⟩ := double hb b j hp h₁
+    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
+    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
+    rcases deep hz with ⟨s, hs, hf, hd⟩ | hg
+    · exact .inl ⟨s, hs, settles hf hd⟩
+    · exact .inr hg
+  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨⟨k₁, k₂, k₃⟩, narrow⟩ := ddk hb b full hp
+    have input := ddTry_input b (hd hb) k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
+    refine .inr ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) (ddb b full) (b.ddValueIndex o (ddv b full)).hi
+      (b.ddValueIndex o (ddv b full)).lo, ⟨hr, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
+    obtain ⟨s, hs, hf, hd'⟩ := narrow hz
+    refine .inl ⟨s, hs, settles hf ?_⟩
+    rcases hd' with h | ⟨h₃, h₄, h₅⟩
+    · exact h
+    · exact decide_of_dd b (hd hb) k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
+
+
+/-- **Determinism of a function whose kernels hold everywhere.** `deep` and `narrow` say that some precision of the integer
+path decides where a tier does. -/
 theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
     {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ}
     (kernel : dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
@@ -60,34 +110,19 @@ theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     (deep : dbl = true → c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j → ∃ s ∈ c.steps,
       s.refuse = false ∧ (o.decide s.approx).isSome)
-    (narrow : dd = true → c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ ((o.decide s.approx).isSome
-      ∨ (s.approx.Holds c.y ∧ s.approx.error ≠ 2 ^ 64 - 1 ∧ 2 * s.approx.error * 2 ^ (-s.approx.scale) * o.factor ≤ U / 2)))
+    (narrow : dd = true → c.exact = none → c.Narrow o)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
       ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddv b full) (ddb b full)).bind (o.finish inRange) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
-  have settles : ∀ {s : Step}, s.refuse = false → (o.decide s.approx).isSome → (o.settle s).isSome := fun hf hd =>
-    orElse_isSome _ (by simpa [hf] using hd)
-  refine determinism_of exact_eq cores (fun b s h => ?_) b₁ b₂
+  refine every_tier hr exact_eq cores ho (value := value) (bound := bound) (pole := fun _ => False)
+    (fun hb b j _ hj => ⟨kernel hb b, fun hz => .inl (deep hb hz b j hj)⟩) hd (ddv := ddv) (ddb := ddb) (far := fun _ _ => False)
+    (fun hb b full _ => ⟨ddk hb b full, narrow hb⟩) (fun b s h => ?_) b₁ b₂
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
   · exact .inl h
-  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
-    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
-    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
-    obtain ⟨s, hs, hf, hd⟩ := deep hb hz b j h₁
-    exact ⟨s, hs, settles hf hd⟩
-  · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨k₁, k₂, k₃⟩ := ddk hb b full
-    have input := ddTry_input b (hd hb) k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
-    refine .inr ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) (ddb b full) (b.ddValueIndex o (ddv b full)).hi
-      (b.ddValueIndex o (ddv b full)).lo, ⟨hr, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
-    obtain ⟨s, hs, hf, hd'⟩ := narrow hb hz
-    refine ⟨s, hs, settles hf ?_⟩
-    rcases hd' with h | ⟨h₃, h₄, h₅⟩
-    · exact h
-    · exact decide_of_dd b (hd hb) k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
+  · exact .inr (.inl ⟨hb, id, h⟩)
+  · exact .inr (.inr ⟨hb, full, id, h⟩)
 
 /-! ## Roundings of the bounds -/
 
@@ -192,6 +227,44 @@ theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : �
     generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
     rw [U_val] at *; linarith
 
+/-- The input's part of the bound, for an input that is no double exactly. -/
+theorem fpInputBound_input (b : Build) {rd : Reading} (h : rd ≠ .exact) {B x slope : ℝ} (s₀ : 0 ≤ slope)
+    (hη : 3 * η * (1 + slope) ≤ 0.001 * B) : 0.99 * (1 / 2 ^ 50 * |x| * slope) ≤ b.fpInputBound rd B x slope := by
+  cases rd with
+  | exact => exact absurd rfl h
+  | index p q j =>
+    change _ ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope)
+    have hU := U_val
+    have hη₀ := η_pos
+    have ηs : 0 ≤ η * slope := by positivity
+    set Y := 1 / 2 ^ 50 * |x|
+    have Y₀ : 0 ≤ Y := by positivity
+    have r₀ : 0 ≤ b.rnd Y := b.rnd_nonneg Y₀
+    have a₁ := rnd_ge b Y₀
+    have a₂ := prod_ge b 12 r₀ s₀
+    have a₃ : (Y * (1 - U) - η) * slope ≤ b.rnd Y * slope := by gcongr
+    have Ys : 0 ≤ Y * slope := by positivity
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd Y) slope := by
+      unfold Machine.prod; split_ifs
+      · positivity
+      · exact b.rnd_nonneg (by positivity)
+    have a₄ := rnd_ge b (by linarith : 0 ≤ B + b.prod 12 (b.rnd Y) slope)
+    rw [hU] at a₂ a₃ a₄; linarith
+
+theorem fpInputBound_ge (b : Build) (rd : Reading) {B x slope : ℝ} (hB : IsDouble B) (s₀ : 0 ≤ slope) :
+    B ≤ b.fpInputBound rd B x slope := by
+  cases rd with
+  | exact => exact le_rfl
+  | index p q j =>
+    change B ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope)
+    have r₀ : 0 ≤ b.rnd (1 / 2 ^ 50 * |x|) := b.rnd_nonneg (by positivity)
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope := by
+      unfold Machine.prod; split_ifs
+      · positivity
+      · exact b.rnd_nonneg (by positivity)
+    calc B = b.rnd B := (b.rnd_eq hB).symm
+      _ ≤ _ := b.rnd_mono (by linarith)
+
 /-- The double-double tier's result from a kernel's at the double-double that it reads. -/
 theorem dd_result (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {f : ℝ → ℝ} {v : DD ℝ} {A B slope : ℝ} (hv : v.Ok)
     (A₀ : 0 ≤ A) (close : |v.val - f (b.ddRead x rd).val| ≤ A) (hB : 0.98 * A ≤ B) (hs : 0 ≤ slope)
@@ -259,6 +332,45 @@ theorem one_input_at {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W
     · exact .inl h
     · exact .inr ⟨h₁, h₂, h₃ hb⟩
 
+/-- Near 0, within 9/20 of a notch, an interval that keeps the value's sign decides. -/
+theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1)
+    (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 0.001) (gap : 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|)
+    (small : |y| * o.factor ≤ 9 / 20) : (o.decide a).isSome := by
+  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
+  set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
+  obtain ⟨l₁, l₂⟩ := hh.le
+  have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
+    rw [o.exactIndex_eq, o.index_eq, o.index_eq]
+    set y' := (n : ℝ) * 2 ^ (-a.scale)
+    have d : |y' * o.factor - y * o.factor| ≤ 0.001 := by
+      rw [← sub_mul, abs_mul, abs_of_pos f₀]
+      exact (mul_le_mul_of_nonneg_right h f₀.le).trans g₂
+    have s : |y * o.factor| ≤ 9 / 20 := by rw [abs_mul, abs_of_pos f₀]; exact small
+    have b₁ := abs_le.1 s; have b₂ := abs_le.1 d
+    by_cases hm : o.mode.isNearest = true
+    · rw [round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2, b₂.1, b₂.2]),
+        round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
+    · have hm' : o.mode.isNearest = false := by simpa using hm
+      have h' := abs_le.1 h
+      have g₀ : 0 ≤ g := (abs_nonneg _).trans h
+      rcases le_total 0 y with hp | hp
+      · rw [abs_of_nonneg hp] at gap
+        have p₁ : 0 < y' := by linarith [h'.1]
+        have p₂ : 0 < y := by linarith
+        rw [round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2, b₂.2]),
+          round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2])]
+      · rw [abs_of_nonpos hp] at gap
+        have p₁ : y' * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith [h'.2]) f₀
+        have p₂ : y * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith) f₀
+        rw [round_inside hm' (j := -1) (by push_cast; linarith [b₁.1, b₂.1]) (by push_cast; linarith),
+          round_inside hm' (j := -1) (by push_cast; linarith [b₁.1]) (by push_cast; linarith)]
+  have lo := both (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+  have hi := both (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
+  unfold Out.decide
+  rw [lo, hi]
+  split_ifs <;> simp_all
+
 /-- For functions with a relative error that also reach 0: an interval of at most 2^-59.6 of a notch resolves them, if it
 keeps the value's sign where the double tier is in use. -/
 theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
@@ -292,39 +404,6 @@ theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     rw [U_val] at this
     norm_num at g₂ this; linarith
   · -- near 0 both ends of the interval keep the value's sign, and stay within a notch of 0
-    left
-    have gap := gap hb
-    obtain ⟨l₁, l₂⟩ := hh.le
-    have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
-      rw [o.exactIndex_eq, o.index_eq, o.index_eq]
-      set y' := (n : ℝ) * 2 ^ (-a.scale)
-      have d : |y' * o.factor - y * o.factor| ≤ 40 / 2 ^ 65 := by
-        rw [← sub_mul, abs_mul, abs_of_pos f₀]
-        exact (mul_le_mul_of_nonneg_right h f₀.le).trans g₂
-      have s : |y * o.factor| ≤ 1 / 4 := by rw [abs_mul, abs_of_pos f₀]; exact small
-      have c : (40 : ℝ) / 2 ^ 65 ≤ 0.001 := by norm_num
-      have b₁ := abs_le.1 s; have b₂ := abs_le.1 (d.trans c)
-      by_cases hm : o.mode.isNearest = true
-      · rw [round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2, b₂.1, b₂.2]),
-          round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
-      · have hm' : o.mode.isNearest = false := by simpa using hm
-        have h' := abs_le.1 h
-        have g₀ : 0 ≤ g := (abs_nonneg _).trans h
-        rcases le_total 0 y with hp | hp
-        · rw [abs_of_nonneg hp] at gap
-          have p₁ : 0 < y' := by linarith [h'.1]
-          have p₂ : 0 < y := by linarith
-          rw [round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2, b₂.2]),
-            round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2])]
-        · rw [abs_of_nonpos hp] at gap
-          have p₁ : y' * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith [h'.2]) f₀
-          have p₂ : y * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith) f₀
-          rw [round_inside hm' (j := -1) (by push_cast; linarith [b₁.1, b₂.1]) (by push_cast; linarith),
-            round_inside hm' (j := -1) (by push_cast; linarith [b₁.1]) (by push_cast; linarith)]
-    have lo := both (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
-    have hi := both (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
-    unfold Out.decide
-    rw [lo, hi]
-    split_ifs <;> simp_all
+    exact .inl (decide_near_zero hh ne (g₂.trans (by norm_num)) (gap hb) (small.trans (by norm_num)))
 
 end Libq

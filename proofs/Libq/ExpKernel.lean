@@ -168,9 +168,11 @@ theorem IsDouble.multiple_of {x : ℝ} (h : IsDouble x) {t : ℤ} (hx : 2 ^ (t +
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega), mul_assoc, ← zpow_add₀ (by norm_num)]
   congr 2; ring
 
-theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) :
-    |b.expRest x| ≤ rExp ∧ |(b.expQuotient x : ℝ)| ≤ 1012
-      ∧ |b.expRest x - (x - b.expQuotient x * log 2)| ≤ ((u * rExp + 1100 / 2 ^ 86 : ℚ) : ℝ) := by
+/-- The reduction of any double up to 2^16. -/
+theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 65536) :
+    |b.expRest x| ≤ 0.34661 ∧ |x - b.expQuotient x * log 2| ≤ 0.34659
+      ∧ |b.expRest x - (x - b.expQuotient x * log 2)|
+        ≤ U * 0.34662 + |(b.expQuotient x : ℝ)| * (1 / 77371252455336267181195264) := by
   have hη := η_pos
   have hη' := Build.η_le_U
   have hc : ((log2e : ℚ) : ℝ) = 6497320848556798 / 4503599627370496 := by norm_num [log2e]
@@ -178,10 +180,7 @@ theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) 
   have hLo : ((ln2Lo : ℚ) : ℝ) = 7382048951581814 / 38685626227668133590597632 := by norm_num [ln2Lo]
   have hl := log_two_near
   have hε : (2 : ℝ) ^ (-86 : ℤ) = 1 / 77371252455336267181195264 := by norm_num
-  have target : ((u * rExp + 1100 / 2 ^ 86 : ℚ) : ℝ) = U * (355 / 1024) + 1100 * (1 / 77371252455336267181195264) := by
-    push_cast; rw [u_cast, rExp_val]; norm_num
   rw [Rat.cast_add, hε] at hl
-  rw [target, rExp_val]
   obtain ⟨l₁, l₂⟩ := abs_le.1 hl
   unfold Machine.expRest
   have t₁ := b.rnd_err (x * (log2e : ℚ))
@@ -191,14 +190,14 @@ theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) 
   set t := b.rnd (x * (log2e : ℚ))
   set L := log 2
   rw [abs_mul, hc, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at t₁
-  have e₁ : |t - x * (6497320848556798 / 4503599627370496)| ≤ 1 / 2 ^ 42 := by
+  have e₁ : |t - x * (6497320848556798 / 4503599627370496)| ≤ 1 / 2 ^ 36 := by
     have := abs_nonneg x; rw [U_val] at *; norm_num at *; linarith
-  have k₁ : |(k : ℝ)| ≤ 1012 := by
+  have k₁ : |(k : ℝ)| ≤ 94549 := by
     calc |(k : ℝ)| = |x * (6497320848556798 / 4503599627370496) + (t - x * (6497320848556798 / 4503599627370496)) - (t - k)| := by
           congr 1; ring
       _ ≤ |x * (6497320848556798 / 4503599627370496)| + |t - x * (6497320848556798 / 4503599627370496)| + |t - k| :=
         (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
-      _ ≤ 701 * (6497320848556798 / 4503599627370496) + 1 / 2 ^ 42 + 1 / 2 := by
+      _ ≤ 65536 * (6497320848556798 / 4503599627370496) + 1 / 2 ^ 36 + 1 / 2 := by
         rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)]; gcongr
       _ ≤ _ := by norm_num
   have r₁ : |x - k * L| ≤ 0.34659 := by
@@ -211,17 +210,17 @@ theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) 
       rw [e]
       calc _ ≤ |-(t - x * (6497320848556798 / 4503599627370496))| + |t - k|
             + |k * (1 - 6497320848556798 / 4503599627370496 * L)| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
-        _ ≤ 1 / 2 ^ 42 + 1 / 2 + 1012 * (1 / 2 ^ 50) := by rw [abs_neg, abs_mul]; gcongr
+        _ ≤ 1 / 2 ^ 36 + 1 / 2 + 94549 * (1 / 2 ^ 50) := by rw [abs_neg, abs_mul]; gcongr
         _ ≤ _ := by norm_num
     rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at a
     linarith
-  have kε : |k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))| ≤ 1012 * (1 / 77371252455336267181195264) := by
+  have kε : |k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))| ≤ |(k : ℝ)| * (1 / 77371252455336267181195264) := by
     rw [abs_mul]
     have : |L - (ln2Hi : ℚ) - (ln2Lo : ℚ)| ≤ 1 / 77371252455336267181195264 := by rw [abs_le]; constructor <;> linarith
     gcongr
-  have kLo : |k * ((ln2Lo : ℚ) : ℝ)| ≤ 0.000001 := by
+  have kLo : |k * ((ln2Lo : ℚ) : ℝ)| ≤ 0.0001 := by
     rw [abs_mul, hLo, abs_of_pos (by norm_num : (0 : ℝ) < 7382048951581814 / 38685626227668133590597632)]
-    calc _ ≤ (1012 : ℝ) * (7382048951581814 / 38685626227668133590597632) := by gcongr
+    calc _ ≤ (94549 : ℝ) * (7382048951581814 / 38685626227668133590597632) := by gcongr
       _ ≤ _ := by norm_num
   have first : b.rnd (-(k : ℝ) * (ln2Hi : ℚ) + x) = -(k : ℝ) * (ln2Hi : ℚ) + x := by
     by_cases h₀ : k = 0
@@ -260,12 +259,26 @@ theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) 
   have w₁ := b.rnd_err ((x - k * L) + δ)
   have w₃ : |(x - k * L) + δ| ≤ 0.3466 := (abs_add_le _ _).trans (by linarith)
   set rc := b.rnd ((x - k * L) + δ)
-  refine ⟨?_, k₁, ?_⟩
+  refine ⟨?_, r₁, ?_⟩
   · calc |rc| = |((x - k * L) + δ) + (rc - ((x - k * L) + δ))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by rw [U_val] at *; linarith
   · calc |rc - (x - k * L)| = |(rc - ((x - k * L) + δ)) + δ| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by rw [U_val] at *; linarith
+
+theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) :
+    |b.expRest x| ≤ 0.34661 ∧ |(b.expQuotient x : ℝ)| ≤ 1077
+      ∧ |b.expRest x - (x - b.expQuotient x * log 2)| ≤ ((u * rExp + 1100 / 2 ^ 86 : ℚ) : ℝ) := by
+  obtain ⟨h₁, h₂, h₃⟩ := expRest_wide b hx (hx'.trans (by norm_num))
+  have l := log_two_gt_d9
+  have k₁ : |(b.expQuotient x : ℝ)| ≤ 1077 := by
+    have : |(b.expQuotient x : ℝ) * log 2| ≤ |x| + |x - b.expQuotient x * log 2| := by
+      calc _ = |x - (x - b.expQuotient x * log 2)| := by congr 1; ring
+        _ ≤ _ := abs_sub _ _
+    rw [abs_mul, abs_of_pos (by linarith : 0 < log 2)] at this
+    nlinarith [abs_nonneg (b.expQuotient x : ℝ)]
+  refine ⟨h₁, k₁, h₃.trans ?_⟩
+  push_cast; rw [u_cast, rExp_val, U_val]; norm_num; linarith
 
 end Libq

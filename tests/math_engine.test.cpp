@@ -1396,7 +1396,7 @@ TEST(MathAdaptiveTest, dd_table_steps_reduce_as_far_as_proved) {
 TEST(MathAdaptiveTest, full_dd_bounds_are_fine_enough) {
     EXPECT_LT(ddk::full::trig_bound(1), 0x1p-98);
     EXPECT_LT(ddk::full::exp_rel(1), 0x1p-101);
-    EXPECT_LT(ddk::full_log::Abs, 0x1p-103);
+    EXPECT_LT(ddk::full::log_bound(1), 0x1p-101);
     EXPECT_LT(ddk::full::asin_err(), 0x1p-99);
 }
 
@@ -1942,6 +1942,14 @@ using tiny_in             = id<key{grid{{-100 * eps, 100 * eps}, eps}}>;
 using around              = id<key{grid{{0.5_g, 16}, eps}}>;
 using whole               = id<"[-16..16]">;
 constexpr tiny_in up{eps}, dn{-eps};
+// The same on wide grids, where the deep step counts the bits of the denominator (and of atan2's x) alone.
+using wide_in   = id<key{grid{{-1000000, 1000000}, eps}}>;
+using open_in   = id<key{grid{{-1 + eps, 1 - eps}, eps}}>;
+using from_one  = id<key{grid{{1, 1000000}, eps}}>;
+using far_in    = id<key{grid{{-1e40_g, 1e40_g}, 1}}>;
+constexpr wide_in wide_up{eps}, wide_dn{-eps};
+constexpr open_in open_up{eps}, open_dn{-eps};
+constexpr far_in  far_x{1e40_g};
 
 TEST(MathEngineTest, results_next_to_a_rational_value) {
     static_assert(math::atan<next_to<round_ceil>>(up) == per<256> && math::tan<next_to<round_floor>>(dn) == -per<256>);
@@ -1958,6 +1966,20 @@ TEST(MathEngineTest, results_next_to_a_rational_value) {
     NEXT_TO(atanh, 0, false, dn);
     NEXT_TO(atan2, 0, true, up, whole{3});
     NEXT_TO(atan2, 0, false, dn, whole{3});
+    // on wide grids
+    static_assert(math::asinh<next_to<round_ceil>>(wide_up) == per<256> && math::atan<next_to<round_floor>>(wide_dn) == -per<256>
+                  && math::atanh<next_to<round_ceil>>(open_up) == per<256>
+                  && math::acosh<next_to<round_ceil>>(from_one{1 + eps}) == per<256>
+                  && math::atan2<next_to<round_floor>>(wide_dn, far_x) == -per<256>);
+    NEXT_TO_ROUNDED(ALL_MODES, asinh, 0, true, wide_up);
+    NEXT_TO_ROUNDED(ALL_MODES, asinh, 0, false, wide_dn);
+    NEXT_TO_ROUNDED(ALL_MODES, atan, 0, true, wide_up);
+    NEXT_TO_ROUNDED(ALL_MODES, atan, 0, false, wide_dn);
+    NEXT_TO_ROUNDED(ALL_MODES, atanh, 0, true, open_up);
+    NEXT_TO_ROUNDED(ALL_MODES, atanh, 0, false, open_dn);
+    NEXT_TO_ROUNDED(ALL_MODES, acosh, 0, true, from_one{1 + eps});
+    NEXT_TO_ROUNDED(ALL_MODES, atan2, 0, true, wide_up, far_x);
+    NEXT_TO_ROUNDED(ALL_MODES, atan2, 0, false, wide_dn, far_x);
     // at 1 and the other powers
     NEXT_TO(log, 0, true, around{1 + eps});
     NEXT_TO(log, 0, false, around{1 - eps});

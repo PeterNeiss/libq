@@ -45,7 +45,7 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     0 < e ∧ |e - exp x| ≤ ε * exp x ∧ |b.rnd (1 / e) - exp (-x)| ≤ (1.001 * ε + 1.001 * U) * exp (-x)
       ∧ 1.7 * U ≤ ε ∧ ε ≤ 0.00024 ∧ 2 ^ (-1012 : ℤ) ≤ exp x ∧ 2 ^ (-1012 : ℤ) ≤ exp (-x) := by
   intro e ε
-  obtain ⟨a₁, a₂, a₃⟩ := expValue_err b h₁ h₂ hx hx'
+  obtain ⟨a₁, a₂, a₃⟩ := expValue_err b h₁ h₂ hx (hx'.trans (by norm_num))
   change |e - exp x| ≤ 1.16 * ((expRel N : ℚ) : ℝ) * e + 4 * η at a₁
   change 0 ≤ e at a₂
   have hη := η_pos

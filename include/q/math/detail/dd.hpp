@@ -82,6 +82,15 @@ namespace q::math::detail::dd
     return fast_two_sum(s.Hi, s.Lo + a.Lo);
   }
 
+  // a + b for a, b ≥ 0 of any order: no cancellation, and two_sum on the high parts.
+  // For operands that may be equal up to their last bits: there rounding can put the larger one's high part
+  // below the other's, and across a power of two fast_two_sum then depends on how a tie rounds.
+  constexpr dd add_positive(dd a, dd b) noexcept
+  {
+    const dd s{two_sum(a.Hi, b.Hi)};
+    return fast_two_sum(s.Hi, s.Lo + (a.Lo + b.Lo));
+  }
+
   constexpr dd mul(dd a, dd b) noexcept
   {
     const dd p{two_prod(a.Hi, b.Hi)};
@@ -211,22 +220,22 @@ namespace q::math::detail::dd
     return t;
   }
 
-  // atan(j/32) at scale S, from the integer atan:
+  // atan(j/64) at scale S, from the integer atan:
   // one constant expression per entry, so each has the compiler's whole evaluation budget.
   template <int S, int J>
-  inline constexpr fixed atan_entry = static_cast<fixed>(engine::atan_fixed<S>(fixed{J} << (S - 5), 0).Value);
+  inline constexpr fixed atan_entry = static_cast<fixed>(engine::atan_fixed<S>(fixed{J} << (S - 6), 0).Value);
 
   // The angle of a point (x, y), y ≥ 0, from u = atan of the smaller coordinate over the larger, by octant:
-  // u, π/2 − u (y > x ≥ 0), π − u (x < 0), π/2 + u (y > −x > 0); here at u = atan(j/32), j = 0 … 32.
+  // u, π/2 − u (y > x ≥ 0), π − u (x < 0), π/2 + u (y > −x > 0); here at u = atan(j/64), j = 0 … 64.
   template <int S>
-  constexpr std::array<dd, 4 * 33> angle_table() noexcept
+  constexpr std::array<dd, 4 * 65> angle_table() noexcept
   {
     const fixed half{static_cast<fixed>(engine::pi_q<S - 1>)}, pi{static_cast<fixed>(engine::pi_q<S>)};
     return [&]<int... J>(std::integer_sequence<int, J...>)
     {
-      return std::array<dd, 4 * 33>{of_fixed(atan_entry<S, J>, S)..., of_fixed(half - atan_entry<S, J>, S)...,
+      return std::array<dd, 4 * 65>{of_fixed(atan_entry<S, J>, S)..., of_fixed(half - atan_entry<S, J>, S)...,
                                     of_fixed(pi - atan_entry<S, J>, S)..., of_fixed(half + atan_entry<S, J>, S)...};
-    }(std::make_integer_sequence<int, 33>{});
+    }(std::make_integer_sequence<int, 65>{});
   }
 
   // ln(j/128), j = 96 … 192: sums of ln(i/(i − 1)) = 2·atanh(1/(2i − 1)) outward from j = 128,
@@ -315,7 +324,7 @@ namespace q::math::detail::dd
     static constexpr std::array<D, 256>    Sin        = sin_table<S>();
     static constexpr std::array<std::uint8_t, 92> AsinStep = asin_steps(Sin);
     static constexpr D                     PiStep     = scale(Pi, -7); // π/128
-    static constexpr std::array<D, 4 * 33> Angle      = angle_table<S>();
+    static constexpr std::array<D, 4 * 65> Angle      = angle_table<S>();
     static constexpr std::array<D, 97>     Log        = log_table<S>();
     static constexpr std::array<double, 128> CbrtPoint = cbrt_points();
     static constexpr std::array<D, 128>      Cbrt      = cbrt_table<S>();
@@ -441,12 +450,6 @@ namespace q::math::detail::dd
   inline constexpr double log_s = 0.002612; // ≥ (1/256)/1.4961
   inline constexpr double log_c = 0.4055;   // ≥ ln 1.5
 
-  // A log kernel's bound Abs + PerM·|m| from its value v instead: |m|·ln 2 ≤ |ln x| + ln 1.5.
-  template <class L>
-  inline constexpr double log_per = up(L::PerM / 0.6931);
-  template <class L>
-  inline constexpr double log_abs = up(L::Abs + log_per<L> * log_c);
-
   template <dd_type D>
   struct log_reduced
   {
@@ -528,11 +531,11 @@ namespace q::math::detail::dd
             C::Sin[static_cast<std::size_t>((j + 64) & 255)]};
   }
 
-  // atan(n/d) for 0 ≤ n ≤ d (n.Hi ≤ d.Hi), q0 = n/d in double: c = j/32 nearest q0,
+  // atan(n/d) for 0 ≤ n ≤ d (n.Hi ≤ d.Hi), q0 = n/d in double: c = j/64 nearest q0,
   // atan(n/d) = atan c + atan t with t = (n/d − c)/(1 + c·n/d) = (n − c·d)/(d + c·n), |t| ≤ atan_t: one dd quotient.
   // With d = 1: n − c·d within 9U² (the high parts subtract exactly; four roundings of the low ones, within 3U each),
   // d + c·n within 11U² of itself, the quotient 32U²; so t is within 12U², absolutely.
-  inline constexpr double atan_t     = 0.015626; // ≥ 1/64
+  inline constexpr double atan_t     = 0.0078126; // ≥ 1/128
   inline constexpr double atan_t_err = 12 * unit_roundoff2;
   inline constexpr double angle_max  = 3.1416; // ≥ π
 
@@ -547,13 +550,13 @@ namespace q::math::detail::dd
   template <dd_type D>
   [[gnu::always_inline]] inline atan_reduced<D> atan_reduce(D n, D d, double q0, std::size_t octant) noexcept
   {
-    const double j{__builtin_nearbyint(q0 * 32)};
-    const double c{j * (1.0 / 32)};
+    const double j{__builtin_nearbyint(q0 * 64)};
+    const double c{j * (1.0 / 64)};
     const D      p{two_prod(c, d.Hi)}, r{two_prod(c, n.Hi)};
     const D      u{two_sum(n.Hi, -p.Hi)}, s{fast_two_sum(d.Hi, r.Hi)};
     const D      num{two_sum(u.Hi, u.Lo + (n.Lo - (p.Lo + c * d.Lo)))};
     const D      den{fast_two_sum(s.Hi, s.Lo + (d.Lo + r.Lo + c * n.Lo))};
-    return {div(num, den), consts<D>::Angle[octant * 33 + static_cast<std::size_t>(j)],
+    return {div(num, den), consts<D>::Angle[octant * 65 + static_cast<std::size_t>(j)],
             octant == 1 || octant == 2 ? -1.0 : 1.0};
   }
 
@@ -717,12 +720,12 @@ namespace q::math::detail::dd
     {
       const double sign{x.Hi < 0 ? -1.0 : 1.0};
       const D      a   {times_sign(x, sign)};
-      return times_sign(Set::log_of(log_reduce(add_dominant(sqrt(add(sqr(a), 1.0)), a))), sign);
+      return times_sign(Set::log_of(log_reduce(add_positive(sqrt(add(sqr(a), 1.0)), a))), sign);
     }
     template <dd_type D>
     static D acosh(D x) noexcept
     {
-      return Set::log_of(log_reduce(add_dominant(x, sqrt(mul(add(x, -1.0), add(x, 1.0))))));
+      return Set::log_of(log_reduce(add_positive(x, sqrt(mul(add_dominant(x, -1.0), add_dominant(x, 1.0))))));
     }
     template <dd_type D>
     static D atanh(D x) noexcept
@@ -793,24 +796,14 @@ namespace q::math::detail::dd
     fpk::series<4>([](int k) { return fpk::term{k % 2 ? 1.0 : -1.0, fpk::factorial(2 * k + 6)}; });
 
   // All bounds are absolute (|sin|, |cos| ≤ 1 in the table, whose least nonzero entry sin(π/128) is past 2·trig_r,
-  // so the last sum is a dominant one):
-  // - sin r: r³·S (z's and the two products' roundings) and the sum with r;
-  // - cos r − 1: z·C;
-  // - the products with the table, their sum, the sum with the table, the table's own error times 1 + P.
+  // so the last sum is a dominant one). fullTrig_err (proofs/Libq/DDTrigFull.lean) proves the kernel within 183U² and
+  // the reduction's error:
+  // - sin r within 0.42U² and cos r − 1 within 177U² (fullParts_err): z's and the products' roundings, the tails'
+  //   Horner error and truncation, the sums;
+  // - the products with the table, their sum, the sum with the table, the table's own error (fullRotate_err).
   struct full_trig
   {
-    static constexpr double      R  = trig_r, Z = R * R;
-    static constexpr partial_sum S1 = tail_step(1.0 / 120, Z, fpk::horner_error(full_sin_c, Z, 2 * unit_roundoff),
-                                                fpk::pow_n(Z, 3) / fpk::factorial(13));
-    static constexpr partial_sum S  = horner_step(1.0 / 6, Z, S1);
-    static constexpr partial_sum C1 = tail_step(1.0 / 24, Z, fpk::horner_error(full_cos_c, Z, 2 * unit_roundoff),
-                                                fpk::pow_n(Z, 4) / fpk::factorial(14));
-    static constexpr partial_sum C  = horner_step(1.0 / 2, Z, C1);
-    static constexpr double      SinMag = R + R * Z * S.Mag, CosMag = Z * C.Mag, P = SinMag + CosMag;
-    static constexpr double      SinErr = R * Z * (S.Err + 3 * mul_err * S.Mag) + sum_err * SinMag;
-    static constexpr double      CosErr = Z * (C.Err + 2 * mul_err * C.Mag);
-    static constexpr double      Abs =
-      up(SinErr + CosErr + (mul_err + sum_err) * P + sum_err * (1 + P) + table_err * (1 + P));
+    static constexpr double Abs = up(183 * unit_roundoff2);
   };
 
   // e^r − 1 = r + r²·(1/2! + r·(1/3! + r·T)), T = 1/4! + r/5! + r²/6! + r³/7!.
@@ -835,39 +828,29 @@ namespace q::math::detail::dd
   // atanh s = s + s·z·(1/3 + z·(1/5 + z·T)), T = 1/7 + z/9 + z²/11, z = s².
   inline constexpr fpk::poly<3> full_log_c = fpk::series<3>([](int k) { return fpk::term{1.0, 2.0 * k + 7}; });
 
-  // All bounds absolute:
-  // - 2·atanh s: s·z·(…) (z's and the two products' roundings), the sum with s, and s's own error (slope ≤ 1.0001);
+  // All bounds absolute. fullLog_err (proofs/Libq/DDLog.lean) proves the kernel within 8.3U² + 11.3U²·|v|: s's own error,
+  // and the kernel's at m, s and ln c within 3.5U² + 7.8U²·|m| (fullLogOf_err):
+  // - 2·atanh s: s·z·(…) (z's and the two products' roundings), the sum with s;
   // - ln c's table entry; the sum of m·ln 2 and ln c and the last sum;
-  // - per unit of |m|: ln 2's table_err, its product with m and the two sums (PerM).
+  // - per unit of |m|: ln 2's table_err, its product with m and the two sums.
+  // Per is per unit of |v| (|m|·ln 2 ≤ |v| + ln 1.5).
   struct full_log
   {
-    static constexpr double      Z  = log_s * log_s;
-    static constexpr partial_sum P1 = tail_step(1.0 / 5, Z, fpk::horner_error(full_log_c, Z, 2 * unit_roundoff),
-                                                fpk::pow_n(Z, 3) / 13 * 1.01);
-    static constexpr partial_sum P  = horner_step(1.0 / 3, Z, P1);
-    static constexpr double      A  = log_s + log_s * Z * P.Mag; // ≥ |atanh s|
-    static constexpr double      AE =
-      log_s * Z * (P.Err + 3 * mul_err * P.Mag) + sum_err * A + div_err * log_s * 1.0001;
-    static constexpr double Abs  = up(2 * AE + table_err * log_c + sum_err * log_c + sum_err * (log_c + 2 * A));
-    static constexpr double PerM = up(0.6932 * (table_err + mul_err + 2 * sum_err));
+    static constexpr double Abs = up(8.3 * unit_roundoff2);
+    static constexpr double Per = up(11.3 * unit_roundoff2);
   };
 
-  // atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))), T = 1/9 − z/11 + … − z⁵/19, z = t².
-  inline constexpr fpk::poly<6> full_atan_c =
-    fpk::series<6>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 9}; });
+  // atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))), T = 1/9 − z/11 + z²/13 − z³/15, z = t²
+  // (|t| ≤ 1/128 leaves t¹⁷/17 < 10^-37).
+  inline constexpr fpk::poly<4> full_atan_c =
+    fpk::series<4>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 9}; });
 
-  // Absolute: atan t (z's and the two products' roundings, the sum with t, t's own error),
-  // the sum with the table entry and its error.
+  // Absolute: within 28.3U², the bound of the kernel (fullAngle_err, proofs/Libq/AtanDDK.lean: 16.2U²) and t's own
+  // error: atan t within 0.271U² (fullAtanSeries_err: z's and the products' roundings, the tail's Horner error and
+  // truncation, the sums), the sum with the table entry and its error.
   struct full_atan
   {
-    static constexpr double      Z  = atan_t * atan_t;
-    static constexpr partial_sum P1 = tail_step(1.0 / 7, Z, fpk::horner_error(full_atan_c, Z, 2 * unit_roundoff),
-                                                fpk::pow_n(Z, 6) / 21);
-    static constexpr partial_sum P  = horner_step(1.0 / 3, Z, horner_step(1.0 / 5, Z, P1));
-    static constexpr double      A  = atan_t + atan_t * Z * P.Mag; // ≥ |atan t|
-    static constexpr double      AE =
-      atan_t * Z * (P.Err + 3 * mul_err * P.Mag) + sum_err * A + atan_t_err;
-    static constexpr double Abs = up(AE + sum_err * (angle_max + A) + table_err * angle_max);
+    static constexpr double Abs = up(28.3 * unit_roundoff2);
   };
 
   // (1 + u)^(1/3) = 1 + u/3 + u²·Q(u), Q = −1/9 + 5u/81 − 10u²/243 + … (the binomial series to u⁸).
@@ -882,27 +865,18 @@ namespace q::math::detail::dd
   // ∛x for x > 0: x = 2^(3q + r)·f, r = 0 … 2, f in [1, 2) on the table's i-th step, c = c_i,
   // ∛x = 2^q·T·(1 + u)^(1/3), T = ∛(2^r)·∛(1/c) (a dd product, within exp_table_err), u = f·c − 1:
   // |u| ≤ R, half a step over m_i and c_i's rounding. u = uh + ul, uh exactly (f.Hi·c − 1 by Sterbenz after its
-  // rounding), ul = the product's error + f.Lo·c (UL ≥ |ul|).
+  // rounding), ul = the product's error + f.Lo·c.
   // ∛(1 + u) − 1 = th + w: th = uh/3's high part, w = its low part + uh²·Q(uh) + ul·(1/3 + 2uh·Q(uh)) in double.
-  // T.Hi·th is error-free and joins T.Hi in an exact fast two-sum. Relative to T:
+  // T.Hi·th is error-free and joins T.Hi in an exact fast two-sum.
+  // leanCbrt_err (proofs/Libq/CbrtDD.lean) proves the kernel within 2.12·10^-5·U of the result, relative to T:
   // - uh²·Q(uh): uh²'s, Q's (Horner at uh, exact) and the product's roundings, the first omitted term (21505/1594323·u⁹);
-  // - ul's term: ul's own roundings (3U²), the derivative's omitted part uh²·Q′ (|Q′| ≤ 0.065), its three roundings;
-  // - w: three sums within W;
-  // - the low parts: 5 roundings within L, the dropped T.Lo·w, T's error times 1 + R;
+  // - ul's term: ul's own roundings, the derivative's omitted part uh²·Q′ (|Q′| ≤ 0.065), its three roundings;
+  // - w: three sums; the low parts: 5 roundings, the dropped T.Lo·w, T's error times 1 + |u|;
   // over the least (1 + u)^(1/3).
   struct lean_cbrt
   {
-    static constexpr double            R  = 0.00416; // ≥ 2^-8 + 2^-12
-    static constexpr double            UL = 2.02 * unit_roundoff;
-    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_cbrt_c, R, 0);
-    static constexpr double Q  = R * R * (HP.Mag + HP.Err);
-    static constexpr double EQ = R * R * (HP.Err + 2 * unit_roundoff * HP.Mag) + 0.0135 * fpk::pow_n(R, 9) * 1.01;
-    static constexpr double EL = UL * (R * R * 0.065 + 3 * unit_roundoff) + 3 * unit_roundoff2;
-    static constexpr double W  = Q + unit_roundoff * R + UL * 0.34;
-    static constexpr double L  = unit_roundoff * (2 + 3 * R) + W;
-    static constexpr double Rel =
-      up((EQ + EL + 4 * unit_roundoff * W + 5 * unit_roundoff * L + unit_roundoff * W + exp_table_err * (1 + R))
-         / (1 - R));
+    static constexpr double R   = 0.00416; // ≥ 2^-8 + 2^-12
+    static constexpr double Rel = up(2.12e-5 * unit_roundoff);
   };
 
   struct full : kernels<full>
@@ -956,7 +930,7 @@ namespace q::math::detail::dd
       const D t{add(mul(C::Ln2, static_cast<double>(m)), lc)};
       return add(t, D{2 * p.Hi, 2 * p.Lo});
     }
-    static double log_bound(double v) noexcept { return log_abs<full_log> + log_per<full_log> * __builtin_fabs(v); }
+    static double log_bound(double v) noexcept { return full_log::Abs + full_log::Per * __builtin_fabs(v); }
 
     template <dd_type D>
     static D angle(const atan_reduced<D>& a) noexcept
@@ -971,8 +945,9 @@ namespace q::math::detail::dd
     }
     static constexpr double Angle = full_atan::Abs;
 
-    // asin, acos = atan2 with √((1 − x)(1 + x)) as one argument: 1 ∓ x within 6U² (as x ± 1 above),
-    // the product 8U², the root 8U² + 7U², 15U² relative, which moves the angle by at most half of it.
+    // asin, acos = atan2 with √((1 − x)(1 + x)) as one argument: 1 ∓ x within 6.1U² (exact past ½) and 2.02U²,
+    // the product 8.05U² more, the root 13.41U² relative (cofactor_rel), which moves the angle by 0.51 of it:
+    // within Angle + 6.84U² (ddArcFull_err, proofs/Libq/AsinFull.lean).
     template <bool Acos, dd_type D>
     static D arc_value(D x) noexcept
     {
@@ -982,13 +957,11 @@ namespace q::math::detail::dd
     static constexpr double Arc = up(Angle + 8 * unit_roundoff2);
 
     // One Newton step from the lean kernel's root y, a double, so within ε = U + its bound of ∛x relatively:
-    // the step leaves ε² (1% more for its cube); y³'s and the residual's roundings add U²,
-    // the correction's (the residual's low part, 3y² and the quotient) 4U of its ε.
+    // the step leaves ε² (1% more for its cube); y³'s and the residual's roundings and the correction's add the rest.
+    // Within 7U² (fullCbrt_err, proofs/Libq/CbrtNewton.lean).
     template <dd_type D>
     static D cbrt_value(D x) noexcept;
-    static constexpr double CbrtEps = up(unit_roundoff + lean_cbrt::Rel);
-    static constexpr double CbrtRel =
-      up(1.01 * CbrtEps * CbrtEps + 4 * unit_roundoff * CbrtEps + 4 * unit_roundoff2);
+    static constexpr double CbrtRel = up(7 * unit_roundoff2);
   };
 
   // The lean kernels, which decide nearly every result up to about 2^66 notches:
@@ -1010,35 +983,18 @@ namespace q::math::detail::dd
   // ts = rh·zh·S + rl and tc = zh²·C − zl/2 − rh·rl in double.
   // The products B·rh and A·(−zh/2) are error-free and join A in two exact fast two-sums
   // (|A| ≥ sin(π/128) > 2|B·rh| unless A = 0); everything else is summed in double.
-  // All bounds are absolute (|A|, |B| ≤ 1):
-  // - sr: rl·(cos − 1) for rl·cos (U·R³/2); rh·zh's two roundings, S's
-  //   Horner error at zh (horner_error with Dz = U), its truncation; ts's
-  //   fma (U·|ts|);
-  // - cm: rl·(rh − sin rh) and rl² (U·R⁴/6, U²·Z); zh²'s three roundings,
-  //   C's Horner error and truncation; the fmas of tc and of rh·rl + zl/2;
-  // - the sum of the low parts: at most 10 roundings of U, each partial sum
-  //   within Lmax; the dropped B.Lo·ts and A.Lo·tc; the table's 2^-104 of A
-  //   and B times (1 + R).
+  // All bounds are absolute (|A|, |B| ≤ 1). leanTrig_err (proofs/Libq/DDTrig.lean) proves the kernel within
+  // 4.12·10^-22 and the reduction's error, the sum of:
+  // - sr: 2.7·10^-6·U (leanSin_err): rl·(cos − 1) for rl·cos; rh·zh's two roundings, S's Horner error at zh,
+  //   its truncation; ts's fma;
+  // - cm: 1.02·10^-8·U (leanCos_err): rl·(rh − sin rh) and rl²; zh²'s three roundings, C's Horner error and
+  //   truncation; the fmas of tc and of rh·rl + zl/2;
+  // - the sum of the low parts: 10^-6·U (leanRotate_err), each rounding within U of its own partial sum
+  //   (the two after B.Hi·ts carry U·|ts| ≤ 3.6·10^-7·U); the dropped B.Lo·ts and A.Lo·tc; the table's 2^-104
+  //   of A and B times (1 + R).
   struct lean_trig
   {
-    static constexpr double            R  = trig_r;
-    static constexpr double            Z  = R * R, R3 = Z * R, R4 = Z * Z;
-    static constexpr fpk::horner_bound HS = fpk::horner_error(lean_sin_c, Z, unit_roundoff);
-    static constexpr fpk::horner_bound HC = fpk::horner_error(lean_cos_c, Z, unit_roundoff);
-    static constexpr double TS =
-      R3 * HS.Mag * (1 + 4 * unit_roundoff) + unit_roundoff * R * (1 + unit_roundoff); // ≥ |ts|
-    static constexpr double TC =
-      R4 * HC.Mag * (1 + 4 * unit_roundoff) + 1.5 * unit_roundoff * Z * (1 + unit_roundoff); // ≥ |tc|
-    static constexpr double SinR =
-      unit_roundoff * R3 / 2 + R3 * (2 * unit_roundoff * HS.Mag + HS.Err + fpk::pow_n(Z, 3) / fpk::factorial(9))
-      + unit_roundoff * TS;
-    static constexpr double CosR =
-      unit_roundoff * R4 / 6 + 2 * unit_roundoff2 * Z
-      + R4 * (3 * unit_roundoff * HC.Mag + HC.Err + fpk::pow_n(Z, 3) / fpk::factorial(10)) + unit_roundoff * TC;
-    static constexpr double Lmax = 2 * unit_roundoff * (1 + R + Z) + unit_roundoff * R + unit_roundoff * Z / 2
-                                 + unit_roundoff + TS + unit_roundoff * R + TC + unit_roundoff * Z / 2;
-    static constexpr double Abs =
-      up(SinR + CosR + 10 * unit_roundoff * Lmax + unit_roundoff * (TS + TC) + table_err * (1 + R));
+    static constexpr double Abs = up(4.12e-22);
   };
 
   // A + B·(rh + ts) + A·(h + tc), h = −zh/2, as above.
@@ -1062,27 +1018,16 @@ namespace q::math::detail::dd
   // e^x, reduced as above.
   // With r = rh + rl and T = 2^(i/64)·2^(j/4096) (within exp_table_err),
   // e^x = 2^m·(T + T·(rh + tp)), tp = rh²·P(rh) + rl in double;
-  // T.Hi·rh is error-free and joins T.Hi in an exact fast two-sum. Relative to T:
-  // - rh + tp: rl·(e^rh·(e^rl − 1)/rl − 1) (U·R²·(1 + R)); rh²'s rounding,
-  //   P's Horner error (at rh, exact) and truncation, tp's fma;
-  // - the low parts: 5 roundings within Lmax, the dropped T.Lo·tp, T's error
-  //   times 1 + R + TP;
-  // divided by the least e^r/T = 1 − R − TP,
-  // plus the reduction's error at |x| = 700.
+  // T.Hi·rh is error-free and joins T.Hi in an exact fast two-sum.
+  // leanExp_err (proofs/Libq/DDExp.lean) proves the kernel within 2.602·10^-8·U of the result and the reduction's
+  // 3.03U² per unit of |x| ≤ 701 (under 10^-11·U), relatively:
+  // - before the scaling 2.6·10^-8·U of T (leanExpCore_err): rl·(e^rh·(e^rl − 1)/rl − 1); rh²'s rounding,
+  //   P's Horner error (at rh, exact) and truncation, tp's fma; the low parts' 5 roundings, each within U of its
+  //   own partial sum; the dropped T.Lo·tp; T's error times 1 + R + |tp|; over the least e^r/T = 1 − R − |tp|;
+  // - the result against T: 1.0004 of it.
   struct lean_exp
   {
-    static constexpr double            R  = exp_r;
-    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_exp_c, R, 0);
-    static constexpr double TP =
-      R * R * HP.Mag * (1 + 3 * unit_roundoff) + unit_roundoff * R * (1 + unit_roundoff); // ≥ |tp|
-    static constexpr double ER =
-      unit_roundoff * R * R * (1 + R) + R * R * (unit_roundoff * HP.Mag + HP.Err + fpk::pow_n(R, 4) / 720 * 1.0001)
-      + unit_roundoff * TP;
-    static constexpr double Lmax =
-      unit_roundoff * (1 + R) + unit_roundoff * R + unit_roundoff + TP + unit_roundoff * R;
-    static constexpr double Rel =
-      up((ER + exp_table_err * (1 + R + TP) + 5 * unit_roundoff * Lmax + unit_roundoff * TP) / (1 - R - TP)
-         + 700 * exp_reduce_err);
+    static constexpr double Rel = up(2.603e-8 * unit_roundoff);
   };
 
   // 2·atanh s = 2s + 2s·z·P(z), P = 1/3 + z/5 + z²/7.
@@ -1092,27 +1037,20 @@ namespace q::math::detail::dd
   // m·Ln2.Hi, ln c's high part and 2s join in two exact fast two-sums
   // (|m·ln 2| ≥ ln 2 > B unless m = 0, and |m·ln 2 + ln c| ≥ ln(129/128) > 2S unless it is 0);
   // the tail t = 2·sh·zh·P(zh) (sh = s.Hi, zh = sh²) and the low parts are summed in double.
-  // All bounds absolute, with S = log_s and B = log_c:
-  // - t: zh, sh·zh and the product with P round (3U of |t|); P's Horner
-  //   error at zh; the truncation (2S⁹/9, widened 1%); and t taken at sh, not
-  //   s (|s.Lo| ≤ U·S moves it by 2S²·U·S);
+  // All bounds absolute, with S = log_s and B = log_c. leanLog_err (proofs/Libq/DDLog.lean) proves the kernel within
+  // 1.26·10^-7·U + 21U²·|v|: s's own error, and the kernel's at m, s and ln c (leanLogOf_err) within
+  // 1.25·10^-7·U + 14.5U²·|m|:
+  // - t: zh, sh·zh and the product with P round (3U of |t|); P's Horner error at zh; the truncation (2S⁹/9);
+  //   t taken at sh, not s (|s.Lo| ≤ U·S moves it by 2S²·U·S);
   // - 2s: 64U²·S;
-  // - the low sum: 7 roundings within Lsum = 5U·(B + 2S) + |t|, plus per
-  //   unit of |m|·ln 2 the same 5U in Lsum (35U²), the product
-  //   m·Ln2.Lo's rounding (U²) and Ln2's 2^-104 (PerM);
+  // - the low sum: 7 roundings, each within U of its own partial sum; per unit of |m| its part of them, the
+  //   product m·Ln2.Lo's rounding and Ln2's 2^-104;
   // - ln c's table entry: 2^-104 of B.
+  // Per is per unit of |v| (|m|·ln 2 ≤ |v| + ln 1.5).
   struct lean_log
   {
-    static constexpr double            S  = log_s;
-    static constexpr double            Z  = S * S;
-    static constexpr double            B  = log_c;
-    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_log_c, Z, unit_roundoff);
-    static constexpr double            TT = 2 * S * Z * HP.Mag * (1 + 4 * unit_roundoff); // ≥ |t|
-    static constexpr double ET   = 3 * unit_roundoff * TT + 2 * S * Z * HP.Err + 2 * fpk::pow_n(S, 9) / 9 * 1.01
-                                 + 2 * Z * unit_roundoff * S * 1.0001;
-    static constexpr double Lsum = 5 * unit_roundoff * (B + 2 * S) + TT;
-    static constexpr double Abs  = up(ET + 64 * unit_roundoff2 * S + 7 * unit_roundoff * Lsum + table_err * B);
-    static constexpr double PerM = up(0.6932 * (36 * unit_roundoff2 + table_err));
+    static constexpr double Abs = up(1.26e-7 * unit_roundoff);
+    static constexpr double Per = up(21 * unit_roundoff2);
   };
 
   // atan t = t − t·z·P(z), P = 1/3 − z/5 + z²/7 − z³/9 + z⁴/11.
@@ -1120,23 +1058,16 @@ namespace q::math::detail::dd
     fpk::series<5>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 3}; });
 
   // The angle A ± (t + T) from the table's A, T = −th·zh·P(zh) in double (th = t.Hi, zh = th²);
-  // A ± t.Hi in one exact fast two-sum (A ≥ atan(1/32) > S unless A = 0). Absolute:
-  // - T: three roundings (3U of |T|), P's Horner error at zh, the
-  //   alternating series' first omitted term S¹³/13, and T taken at th, not
-  //   t (U·S·S²);
-  // - t: atan_t_err;
-  // - the low sum: 4 roundings within Lsum; the table's 2^-104 of A.
+  // A ± t.Hi in one exact fast two-sum (A ≥ atan(1/64) > S unless A = 0). Absolute: within 1.77·10^-22
+  // (leanAngle_err, proofs/Libq/AtanDDK.lean), and t's error of 12U²:
+  // - th·zh·P(zh): 7.07·10^-23 (atanTail_err): zh's and th·zh's roundings, P's Horner error at zh, the
+  //   alternating series' first omitted term S¹³/13;
+  // - T taken at th, not t: 5.31·10^-23 (arctan_shift);
+  // - the product with P, t.Lo + T and the last sum: three roundings within U·1.5904·10^-7 each;
+  //   s.Lo + A.Lo: 6.4U²; the table's 3.2·2^-105 of A.
   struct lean_atan
   {
-    static constexpr double            S  = atan_t;
-    static constexpr double            Z  = S * S;
-    static constexpr double            A  = angle_max;
-    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_atan_c, Z, unit_roundoff);
-    static constexpr double            TT = S * Z * HP.Mag * (1 + 4 * unit_roundoff); // ≥ |T|
-    static constexpr double ET =
-      3 * unit_roundoff * TT + S * Z * HP.Err + fpk::pow_n(S, 13) / 13 + unit_roundoff * S * Z;
-    static constexpr double Lsum = 2 * unit_roundoff * (A + S) + unit_roundoff * A + unit_roundoff * S + TT;
-    static constexpr double Abs  = up(ET + atan_t_err + 4 * unit_roundoff * Lsum + table_err * A);
+    static constexpr double Abs = up(1.7701e-22);
   };
 
   // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.
@@ -1150,28 +1081,20 @@ namespace q::math::detail::dd
   // asin and acos for |x| ≤ 1, a = |x|, w = √(1 − a²): with θ = jπ/128 near asin a,
   // asin a = θ + asin(sin(asin a − θ)) = θ + asin d, d = a·cos θ − w·sin θ; acos x = π/2 − asin x.
   // j comes from the smaller m of a and w (m ≤ √½, the other side by 64 − j): the table's step at m rounded to 1/128,
-  // so |d| ≤ R: the rounding moves asin m by 1/256·1.43, and sin θ is the nearest to it (π/256 and a hair).
-  // 1 − a² = 1 − p − (p's error + 2a.Hi·a.Lo), in an exact sum: for p ≥ ½ the sum is exact but for
-  // a.Lo's terms (4U², 0 for a double a), and w ≥ 2^-26.5 there, or a.Hi = 1 and 1 − a² = −2a.Lo within 2^-54 of it;
-  // below, within 9U² with w ≥ √½. So w is within DW.
-  // d = dh + dl: the products' high parts are subtracted exactly. All bounds absolute (|a|, |w|, the table ≤ 1):
-  // - dl: 8 roundings within 7U, the dropped products of low parts (3U²), the table's error in both products, DW;
-  // - asin dh = dh + dh·t·P(t): four roundings, P's Horner error at t (Dz = U), the first omitted term (231/13312·d¹³);
-  //   dl's slope 1 + t/2 (omitted: ⅜t², with its rounding);
-  // - nπ/128 (n ≤ 128): the product's low part and π's error; it joins dh in an exact fast two-sum (π/128 > R, or n = 0);
-  // - the low sum: 4 roundings within L.
+  // where |asin m − θ| ≤ 0.0171 on every step (step_angle, proofs/Libq/AsinDD.lean), so |d.Hi| ≤ R.
+  // 1 − a² = 1 − p − (p's error + 2a.Hi·a.Lo) in an exact sum, within 10.1U², and w within 2^-75 (arcRoot_err).
+  // d = dh + dl: the products' high parts are subtracted exactly, |dl| ≤ 7U (arcD_err).
+  // asin d = dh + e + c: e = dl·(1 + t/2) in one fma, c = dh·t·P(t) with t = dh². The last fma takes c's product
+  // with the small terms s = v.Lo + q.Lo + n·π/128's low part ± e already summed, so only it rounds at c's size.
+  // Absolute: within 5.35·10^-22 (ddArcLean_err, proofs/Libq/AsinLean.lean), the sum of:
+  // - the tail: 4.12·10^-22 (arcTail_err): t's and dh·t's roundings, P's Horner error at t (Dz = U), the first
+  //   omitted term (231/13312·d¹³), dl's slope 1 + t/2 (omitted: ⅜t²); d's own error, 2.67·10^-23, mostly w's;
+  // - the sums: 0.96·10^-22 (arcSum_err): the last fma at |c| ≤ 8.634·10^-7, s's three roundings, and nπ/128's error
+  //   (n ≤ 128), which joins dh in an exact fast two-sum (π/128 > R, or n = 0).
   struct lean_asin
   {
-    static constexpr double            R  = 0.0183, T = R * R;
-    static constexpr double            DW = 0x1p-78;
-    static constexpr double            DL = 7 * unit_roundoff; // ≥ |dl|
-    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_asin_c, T, unit_roundoff);
-    static constexpr double C  = R * T * HP.Mag; // ≥ |dh³·P|
-    static constexpr double ED = 8 * unit_roundoff * DL + 3 * unit_roundoff2 + 2 * table_err + DW;
-    static constexpr double EC = R * T * HP.Err + 4 * unit_roundoff * C + 0.01736 * fpk::pow_n(R, 13) * 1.01
-                               + DL * (0.4 * T * T + 2 * unit_roundoff);
-    static constexpr double L  = C + DL + 8 * unit_roundoff;
-    static constexpr double Abs = up(ED + EC + 4 * unit_roundoff * L + (table_err + 2 * unit_roundoff2) * 3.1416);
+    static constexpr double R   = 0.0173; // ≥ |d.Hi|
+    static constexpr double Abs = up(5.35e-22);
   };
 
   struct lean : kernels<lean>
@@ -1222,7 +1145,7 @@ namespace q::math::detail::dd
       const double lo{(((s1.Lo + s2.Lo) + (a.Lo + md * consts<D>::Ln2.Lo)) + (lc.Lo + 2 * s.Lo)) + t};
       return fast_two_sum(s2.Hi, lo);
     }
-    static double log_bound(double v) noexcept { return log_abs<lean_log> + log_per<lean_log> * __builtin_fabs(v); }
+    static double log_bound(double v) noexcept { return lean_log::Abs + lean_log::Per * __builtin_fabs(v); }
 
     template <dd_type D>
     [[gnu::always_inline]] static D angle(const atan_reduced<D>& a) noexcept
@@ -1279,12 +1202,13 @@ namespace q::math::detail::dd
       const double dl  {(d.Lo + (p1.Lo - p2.Lo))
                         + (std::fma(a.Hi, cj.Lo, a.Lo * cj.Hi) - std::fma(w.Hi, sj.Lo, w.Lo * sj.Hi))};
       const double t   {d.Hi * d.Hi};
-      const double lo  {std::fma(dl, 0.5 * t, dl) + d.Hi * t * fpk::horner(t, lean_asin_c.C)};
+      const double e   {std::fma(dl, 0.5 * t, dl)};
       const double side{Acos ? -sign : 1.0};
       const double n   {Acos ? 64 - sign * j : static_cast<double>(j)};
       const D      q   {two_prod(n, C::PiStep.Hi)};
       const D      v   {fast_two_sum(q.Hi, side * d.Hi)};
-      const D      r   {fast_two_sum(v.Hi, v.Lo + (q.Lo + (n * C::PiStep.Lo + side * lo)))};
+      const double s   {v.Lo + (q.Lo + (n * C::PiStep.Lo + side * e))};
+      const D      r   {fast_two_sum(v.Hi, std::fma(side * (d.Hi * t), fpk::horner(t, lean_asin_c.C), s))};
       return Acos ? r : D{r.Hi * sign, r.Lo * sign};
     }
     static constexpr double Arc = lean_asin::Abs;

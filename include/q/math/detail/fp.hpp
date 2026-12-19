@@ -564,7 +564,7 @@ namespace q::math::detail::fp
     // Relative to |ln x|, the error is HlRel:
     // - e = 0 (|ln x| ≥ |2f|), in units of |2f|: q evaluated at f, not f +
     //   Fl (the slope of 2·atanh f − 2f is 2z/(1 − z): 2U·z_log/(1 −
-    //   z_log)); Fl's own error; Horner and the truncation; the product
+    //   z_log)); Fl's own error; Horner and the truncation; z, the product
     //   2f·z and T's fma (U each);
     // - e ≠ 0 (|ln x| ≥ 0.3466·|e|, |2f| ≤ 0.3432): that, plus the two
     //   additions of the low parts, e·Lo's rounding and ln2_res, per |e|.
@@ -573,7 +573,7 @@ namespace q::math::detail::fp
       const horner_bound h{horner_error(log_tail_c<NT - 1>, z_log, unit_roundoff)};
       const double       t{z_log * h.Mag + 2 * unit_roundoff}; // |T|/|2f|
       const double a2f{2 * unit_roundoff * z_log / (1 - z_log) + 4 * unit_roundoff2 / (1 - z_log) + log_trunc(NT)
-                       + z_log * (h.Err + unit_roundoff * h.Mag) + unit_roundoff * t};
+                       + z_log * (h.Err + 2 * unit_roundoff * h.Mag) + unit_roundoff * t};
       const double per_e{2 * unit_roundoff * (0.7 * unit_roundoff + ln2_lo) + unit_roundoff * ln2_lo + ln2_res};
       const double rest {2 * unit_roundoff * (0.35 * unit_roundoff + 0.3432 * t)};
       return up(std::max(a2f, (0.3432 * a2f + rest + per_e) / 0.3466));
@@ -731,32 +731,22 @@ namespace q::math::detail::fp
     {
       return fma(t, horner(t * t, minimax::atan_fit<N>.C), off);
     }
-    // atan(lo/hi), 0 ≤ lo ≤ hi, hi > 0.
-    [[gnu::always_inline]] static double reduced(double lo, double hi)
-    {
-      if (lo > tan_pi12 * hi)
-        return core(fma(-inv_sqrt3, hi, lo) / fma(inv_sqrt3, lo, hi), pi_sixth);
-      return core(lo / hi, 0.0);
-    }
-    // atan(n/d), n, d ≥ 0, not both 0.
+    // atan(n/d), n, d ≥ 0, not both 0, without a branch (which way an input goes is random): the π/6 step and the
+    // swap are 0 or 1, so c and the offset are 0 or exact, the quotient lo/hi without the step,
+    // and π/2 − r one fma that rounds as the difference does.
     [[gnu::always_inline]] static double ratio(double n, double d)
     {
-      if (n > d)
-        return pi_half - reduced(d, n);
-      return reduced(n, d);
+      const double lo  {n < d ? n : d}, hi{n < d ? d : n};
+      const double step{static_cast<double>(lo > tan_pi12 * hi)};
+      const double swap{static_cast<double>(n > d)};
+      const double c   {step * inv_sqrt3};
+      const double r   {core(fma(-c, hi, lo) / fma(c, lo, hi), step * pi_sixth)};
+      return fma(1 - 2 * swap, r, swap * pi_half);
     }
     [[gnu::always_inline]] static double value(double x)
     {
-      const bool   neg{x < 0};
-      const double a  {neg ? -x : x};
-      double       r;
-      if (a > 1.0)
-        r = pi_half - reduced(1.0, a);
-      else if (a > tan_pi12)
-        r = core(fma(-inv_sqrt3, 1.0, a) / fma(inv_sqrt3, a, 1.0), pi_sixth);
-      else
-        r = core(a, 0.0); // no division
-      return neg ? -r : r;
+      const double r{ratio(__builtin_fabs(x), 1.0)};
+      return x < 0 ? -r : r;
     }
     static double atan(double x, double& bound)
     {
@@ -775,8 +765,9 @@ namespace q::math::detail::fp
         v = y > 0.0 ? pi_half : y < 0.0 ? -pi_half : 0.0;
       else
       {
-        const double r{ratio(y < 0.0 ? -y : y, x < 0.0 ? -x : x)};
-        const double q{x < 0.0 ? pi_double - r : r};
+        const double r{ratio(__builtin_fabs(y), __builtin_fabs(x))};
+        const double w{static_cast<double>(x < 0.0)}; // π − r as one fma, as above
+        const double q{fma(1 - 2 * w, r, w * pi_double)};
         v = y < 0.0 ? -q : q;
       }
       bound = Atan2Rel * __builtin_fabs(v) + Atan2Abs + tiny;

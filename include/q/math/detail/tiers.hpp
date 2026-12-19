@@ -600,7 +600,7 @@ namespace q::math::detail::engine
     double       bound;
     const double v{fpk::atan_k<fp_target<Out, fp_atan2>>::atan2(y, x, bound)};
     bound += input_rel<InY> + input_rel<InX>;
-    return fp_decide(v, bound, out);
+    return fp_decide<Out, most_in_range<Out, fp_atan2>>(v, bound, out);
   }
 
   template <num_like Out, num_like InX, num_like InY>

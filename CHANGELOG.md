@@ -6,6 +6,37 @@
 
 - The logarithms' tables build about four times faster at compile time, and ten times
   for outputs or inputs of several hundred bits. Same results.
+- The Lean proofs that every build stores the same result cover `tan`, `pow`,
+  `pow_base`, `sqrt`, `cbrt`, `hypot`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin` and
+  `acos` too.
+- `asinh` and `acosh` on the double-double tier add their argument's two parts with
+  `two_sum`: `fast_two_sum` relied on ties rounding to even next to a power of two.
+  `asinh` takes about 0.5 ns more there, `acosh` the same.
+- The double-double tier's lean kernels reach one more bit of output: their error bounds
+  are now the ones the Lean proofs show, up to 1.6 times smaller. Onto that bit `sin`,
+  `cos`, `tan`, `exp`, `exp2`, `sinh`, `cosh`, `tanh`, `log2`, `pow_base`, `atan` and
+  `atan2` are 12–43 % faster (`atan` onto 2⁻⁶⁵ takes 28 ns, was 43). Same results.
+- `asinh`, `acosh`, `atanh`, `atan` and `atan2` next to 0 run their last, deepest step
+  with the bits of the input's denominator alone (and of `atan2`'s x's magnitude), as
+  their proofs need: on an input grid of wide range it is up to a quarter faster, or not
+  needed at all, and such a call compiles up to 10 % faster. Same results.
+- `atan` and `atan2` on the double tier take no branch that depends on the input: 7–15 %
+  faster onto notches down to 2⁻⁴⁶, on inputs in random order. Same results.
+- `atan` and `atan2` on the double-double tier reduce their argument in steps of 1/64, not
+  1/32, so their lean kernel reaches three more bits of output: 13–50 % faster onto 2⁻⁶⁴ to
+  2⁻⁶⁸ (`atan` onto 2⁻⁶⁶ takes 24 ns, was 44). A file that calls them compiles about 0.15 s
+  longer, for the larger table. Same results.
+- The double-double tier's full kernels and `cbrt`'s lean one take their error bounds from
+  the Lean proofs too, up to 1.8 times smaller: fewer results fall to the integer path onto
+  the finest notches, up to 6 % faster there (`cbrt` onto 2⁻⁶⁴ 7 %). Same results.
+- `asin` and `acos` on the double-double tier take the tail of their lean kernel's series in
+  one fma, after its small parts: one rounding at the tail's size, not four. The error bound
+  is 2.2 times smaller (5.35·10⁻²², as the Lean proof shows), so the lean kernel reaches one
+  more bit of output: `asin` onto 2⁻⁶⁶ takes 38 ns, was 65; `acos` onto 2⁻⁶⁵ 35 ns, was 63;
+  both are 8–11 % faster one notch coarser. Same results.
+- The full atan kernel's series is two terms shorter (its argument is within 1/128 now, so
+  the rest stays below 10⁻³⁷): `atan`, `atan2`, `asin` and `acos` are 3–5 % faster onto the
+  notches it takes. Same results.
 
 ### Fixed
 
@@ -28,6 +59,8 @@
   run time): the double tier's error bound held to the first order alone. It leaves those
   calls to the other paths.
 - `to<double>()` of a grid that reaches near ±2⁶³ compiles.
+- The error bound of the logarithm inside `pow` and `cbrt` on the double tier left out one
+  rounding: it was 8 % too small. The decision's margin covered it, so no result was wrong.
 
 ## 0.13.0 — 2026-12-15
 

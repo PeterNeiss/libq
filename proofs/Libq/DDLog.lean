@@ -812,15 +812,16 @@ theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
 
 /-- From the kernels' sums to ln x, and from |m| to the result. -/
 theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ ≤ 1.5001) (hc : 0.75 ≤ c)
-    (hσ : |(φ - c) / (φ + c)| ≤ 0.002612) (hs : |σ - (φ - c) / (φ + c)| ≤ 0.07 / 2 ^ 106)
+    (hσ : |(φ - c) / (φ + c)| ≤ 0.002612) {g : ℝ} (g₁ : g ≤ 7) (hs : |σ - (φ - c) / (φ + c)| ≤ g / 2 ^ 106)
     (hx : log x = m * log 2 + log φ) (hv : |v - (m * log 2 + log c + log ((1 + σ) / (1 - σ)))| ≤ E + P / 2 ^ 106 * |m|)
     (hh : |h - v| ≤ 2 * U * |v|) (E₁ : E ≤ 1e-20) (P₀ : 0 ≤ P) (P₁ : P ≤ 20) :
-    |v - log x| ≤ E + (0.142 + 0.59 * P) / 2 ^ 106 + 1.444 * P / 2 ^ 106 * |h| := by
+    |v - log x| ≤ E + (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106 + 1.444 * P / 2 ^ 106 * |h| := by
   have hU := U_val
   set τ := (φ - c) / (φ + c) with hτ
   have S : 0 < φ + c := by linarith
   obtain ⟨σ₁, σ₂⟩ := abs_le.1 hσ
-  obtain ⟨σ₃, σ₄⟩ := abs_le.1 hs
+  have hs' : |σ - τ| ≤ 7 / 2 ^ 106 := hs.trans (by gcongr)
+  obtain ⟨σ₃, σ₄⟩ := abs_le.1 hs'
   norm_num at σ₃ σ₄
   have d₁ : 0 < 1 - σ := by linarith
   have d₂ : 0 < 1 + τ := by linarith
@@ -833,17 +834,19 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
   have logs : log φ = log c + log ((1 + τ) / (1 - τ)) := by
     rw [ratio, log_div (by linarith) (by linarith)]; ring
   -- the quotient's error moves the logarithm by twice as much
-  have move : |log ((1 + σ) / (1 - σ)) - log ((1 + τ) / (1 - τ))| ≤ 0.1412 / 2 ^ 106 := by
+  have move : |log ((1 + σ) / (1 - σ)) - log ((1 + τ) / (1 - τ))| ≤ 2.012 * (g / 2 ^ 106) := by
     have e : (1 + σ) / (1 - σ) / ((1 + τ) / (1 - τ)) = 1 + 2 * (σ - τ) / ((1 - σ) * (1 + τ)) := by field_simp; ring
     rw [← log_div (by positivity) (by positivity), e]
     have D : 0.99 ≤ (1 - σ) * (1 + τ) := by nlinarith
-    have small : |2 * (σ - τ) / ((1 - σ) * (1 + τ))| ≤ 2.0065 * (0.07 / 2 ^ 106) := by
+    have small : |2 * (σ - τ) / ((1 - σ) * (1 + τ))| ≤ 2.0065 * (g / 2 ^ 106) := by
       have D' : 0.997 ≤ (1 - σ) * (1 + τ) := by nlinarith
       rw [abs_div, abs_of_pos (by linarith : 0 < (1 - σ) * (1 + τ)), div_le_iff₀ (by linarith), abs_mul, abs_two]
       nlinarith [abs_nonneg (σ - τ)]
-    refine (abs_log_le (small.trans (by norm_num))).trans ?_
-    norm_num at small ⊢; linarith
-  have near : |v - log x| ≤ E + P / 2 ^ 106 * |m| + 0.1412 / 2 ^ 106 := by
+    have top : g / 2 ^ 106 ≤ 7 / 2 ^ 106 := by gcongr
+    have g₀ : 0 ≤ g / 2 ^ 106 := (abs_nonneg _).trans hs
+    refine (abs_log_le (small.trans (le_trans (by gcongr) (by norm_num : 2.0065 * ((7 : ℝ) / 2 ^ 106) ≤ _)))).trans ?_
+    linarith
+  have near : |v - log x| ≤ E + P / 2 ^ 106 * |m| + 2.012 * (g / 2 ^ 106) := by
     rw [hx, logs]
     calc _ = |(v - (m * log 2 + log c + log ((1 + σ) / (1 - σ)))) + (log ((1 + σ) / (1 - σ)) - log ((1 + τ) / (1 - τ)))| := by
           congr 1; ring
@@ -881,12 +884,15 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
   rw [hU] at hh
   have Pm : P / 2 ^ 106 * |m| ≤ 1e-30 * |m| := by
     gcongr; rw [div_le_iff₀ (by positivity)]; norm_num; linarith
-  have m₂ : |m| ≤ 1.4428 * |h| + 0.5853 := by norm_num at near; linarith [abs_nonneg v]
+  have top : g / 2 ^ 106 ≤ 7 / 2 ^ 106 := by gcongr
+  have m₂ : |m| ≤ 1.4428 * |h| + 0.5853 := by
+    generalize g / (2 : ℝ) ^ 106 = G at *
+    norm_num at top; linarith [abs_nonneg v]
   have H := abs_nonneg h
   have Q : 0 ≤ P / 2 ^ 106 := by positivity
   have : P / 2 ^ 106 * |m| ≤ P / 2 ^ 106 * (1.4428 * |h| + 0.5853) := by gcongr
   have e₁ : 1.444 * P / 2 ^ 106 * |h| = 1.444 * (P / 2 ^ 106 * |h|) := by ring
-  have e₂ : (0.142 + 0.59 * P) / 2 ^ 106 = 0.142 / 2 ^ 106 + 0.59 * (P / 2 ^ 106) := by ring
+  have e₂ : (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106 = 2.012 * (g / 2 ^ 106) + 0.001 / 2 ^ 106 + 0.59 * (P / 2 ^ 106) := by ring
   have e₃ : 0 ≤ P / 2 ^ 106 * |h| := by positivity
   rw [e₁, e₂]
   generalize P / (2 : ℝ) ^ 106 * |h| = R at *
@@ -943,7 +949,7 @@ theorem leanLog_err (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤
   have hi := o₁.hi_near
   have U₀ := U_pos
   rw [UU_val] at o₂
-  refine (logOf_shift (E := 1.25e-7 * U) (P := 14.5) r₂ r₃ c₁ r₄ r₅ e
+  refine (logOf_shift (E := 1.25e-7 * U) (P := 14.5) r₂ r₃ c₁ r₄ (g := 0.07) (by norm_num) r₅ e
     (by rw [show (14.5 : ℝ) / 2 ^ 106 = 14.5 * (1 / 2 ^ 106) by ring]; exact o₂)
     (hi.trans (by gcongr; linarith)) (by rw [U_val]; norm_num) (by norm_num) (by norm_num)).trans ?_
   change _ ≤ _ + _ * |(b.leanLogOf _ _ _).hi|
@@ -964,7 +970,7 @@ theorem fullLog_err (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤
     linarith
   have hi := o₁.hi_near
   have U₀ := U_pos
-  refine (logOf_shift (E := 3.5 / 2 ^ 106) (P := 7.8) r₂ r₃ c₁ r₄ r₅ e o₂
+  refine (logOf_shift (E := 3.5 / 2 ^ 106) (P := 7.8) r₂ r₃ c₁ r₄ (g := 0.07) (by norm_num) r₅ e o₂
     (hi.trans (by gcongr; linarith)) (by norm_num) (by norm_num) (by norm_num)).trans ?_
   change _ ≤ _ + _ * |(b.fullLogOf _ _ _).hi|
   have H := abs_nonneg (b.fullLogOf (Machine.logScale x.hi) (b.ddLogRest x) (b.logTable (b.logPoint x.hi).toNat)).hi

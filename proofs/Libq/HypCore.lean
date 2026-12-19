@@ -42,7 +42,7 @@ def hypCore (cosine : Bool) (KMax : ℕ) (x : ℚ) (W : ℕ) : Approx :=
 /-- `hyp_core::run<W>` for tanh: (1 − g)/(1 + g) with g = e^(−2|x|). -/
 def tanhCore (x : ℚ) (W : ℕ) : Approx :=
   let A := W + 10
-  let g := expFixed 1 (A + 5) (-(2 * absQ x (A + 5)))
+  let g := expFixed 1 (A + 5) 1 (-(2 * absQ x (A + 5)))
   let sh := (g.scale - A).toNat
   let v := nearDiv g.value (2 ^ sh)
   let t := truncDiv ((2 ^ A - v) * 2 ^ A) (2 ^ A + v).toNat
@@ -218,7 +218,7 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
   -- the terms left out, at scale S
   have omitted : ∀ off n, lastTerm (9 / 25) off S n → 1.5 * (|R| ^ (2 * n + off) / (2 * n + off).factorial) * D ≤ 0.1875 := fun off n h => by
     have h' : ((9 / 25 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
-      have : (((9 / 25 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 h
+      have : (((9 / 25 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half h)
       push_cast at this; exact this
     calc _ ≤ 1.5 * ((9 / 25 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial) * D := by gcongr; linarith
       _ ≤ 1.5 * (1 / 2 ^ (S + 3)) * D := by gcongr
@@ -322,9 +322,10 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
   unfold hypCore
   dsimp only
   set S := W + KMax + 15 with hS
-  obtain ⟨k₁, r₁, err, k₄⟩ := expSteps_spec (S := S) (by omega) (x := |(x : ℝ)|) (by rwa [abs_abs]) ((absQ_err x S).trans (by norm_num))
+  obtain ⟨k₁, r₁, err, k₄⟩ := expSteps_spec (S := S) (by omega) (x := |(x : ℝ)|) (by rw [abs_abs]; linarith) (dt := 1) (by norm_num) ((absQ_err x S).trans (by norm_num))
   set a := absQ x S
   set k := expSteps S a
+  replace k₄ : |(k : ℝ)| ≤ 1478 := by rw [abs_abs] at k₄; linarith
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
   set L := log 2
@@ -346,7 +347,7 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
     have h₁' : (KMax : ℝ) + 2 ≤ k := by exact_mod_cast h₁
     have far : (KMax : ℝ) * L + 1 ≤ |(x : ℝ)| := by
       have e : |(x : ℝ)| = |(x : ℝ)| * (1 / L) * L := by rw [mul_assoc, cL, mul_one]
-      have : (KMax + 1.4999) * L ≤ |(x : ℝ)| * (1 / L) * L := by gcongr; linarith
+      have : (KMax + 1.4956) * L ≤ |(x : ℝ)| * (1 / L) * L := by gcongr; linarith
       rw [← e] at this; linarith
     have E₁ : 2 ^ KMax * 2.7 ≤ exp |(x : ℝ)| := by
       refine le_trans ?_ (exp_le_exp.2 far)
@@ -464,8 +465,8 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
 
 /-- For a negative exponent the scale grows faster than the error. -/
 theorem expFixed_small {KMax S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) (x₀ : x ≤ 0) {t : ℤ} (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ 1) :
-    ∃ n : ℕ, (expFixed KMax S t).scale = (S + n : ℕ) ∧ (expFixed KMax S t).error ≤ 12 * 2 ^ n := by
-  obtain ⟨k₁, -, -, -⟩ := expSteps_spec hS hx e₁
+    ∃ n : ℕ, (expFixed KMax S 1 t).scale = (S + n : ℕ) ∧ (expFixed KMax S 1 t).error ≤ 12 * 2 ^ n := by
+  obtain ⟨k₁, -, -, -⟩ := expSteps_spec hS (hx.trans (by norm_num)) (dt := 1) (by norm_num) e₁
   have l₁ := log_two_gt_d9
   unfold expFixed
   dsimp only
@@ -509,9 +510,9 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
   obtain ⟨n, g₁, g₂⟩ := expFixed_small (KMax := 1) (S := A + 5) (by omega) y₁ y₀ e₁
   have G₁ : exp y ≤ 1 := exp_le_one_iff.2 y₀
   have G₀ := exp_pos y
-  rcases expFixed_spec (KMax := 1) (S := A + 5) (by omega) y₁ e₁ with ⟨-, h⟩ | ⟨h, -, -, -, -⟩
+  rcases expFixed_spec (KMax := 1) (S := A + 5) (dt := 1) (by omega) y₁ (by norm_num) (by rw [Nat.cast_one]; exact e₁) with ⟨-, h⟩ | ⟨h, -, -, -, -⟩
   · norm_num at h; linarith
-  set g := expFixed 1 (A + 5) (-(2 * absQ x (A + 5)))
+  set g := expFixed 1 (A + 5) 1 (-(2 * absQ x (A + 5)))
   have sh : (g.scale - (A : ℤ)).toNat = n + 5 := by rw [g₁]; push_cast; omega
   rw [sh]
   set B : ℝ := 2 ^ A with hB

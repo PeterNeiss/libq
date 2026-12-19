@@ -138,11 +138,11 @@ The **output's** notch decides the cost:
 
 | Output notch | `sin` | `exp` | `atan` | Computed in |
 |---|---|---|---|---|
-| 2⁻²⁰ | 4.4 ns | 5.0 ns | 6.0 ns | `double` |
-| 2⁻⁴⁰ | 5.6 ns | 6.2 ns | 7.5 ns | `double` |
-| 2⁻⁴⁶ | 7.0 ns | 8.3 ns | 13 ns | mostly `double` |
-| 2⁻⁵² to 2⁻⁶⁰ | 12 ns | 13 ns | 18 ns | pairs of `double`s |
-| 2⁻⁶⁴ | 20 ns | 17 ns | 28 ns | pairs of `double`s |
+| 2⁻²⁰ | 4.4 ns | 5.0 ns | 5.4 ns | `double` |
+| 2⁻⁴⁰ | 5.6 ns | 6.2 ns | 6.4 ns | `double` |
+| 2⁻⁴⁶ | 7.0 ns | 8.3 ns | 12 ns | mostly `double` |
+| 2⁻⁵² to 2⁻⁶⁰ | 12 ns | 13 ns | 17 ns | pairs of `double`s |
+| 2⁻⁶⁴ | 20 ns | 17 ns | 23 ns | pairs of `double`s |
 | 2⁻⁸⁰ | 34 ns | 27 ns | 46 ns | pairs of `double`s |
 | 2⁻⁹⁶ | 120 ns | 110 ns | 130 ns | wide integers |
 

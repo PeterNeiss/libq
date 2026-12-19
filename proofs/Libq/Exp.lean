@@ -113,7 +113,7 @@ theorem expPoly_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r 
   · linarith [(abs_le.1 close).1, s.1]
 
 /-- The kernel against exp at the double that it is given. -/
-theorem expValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) :
+theorem expValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) :
     |b.expValue N x - exp x| ≤ 1.16 * ((expRel N : ℚ) : ℝ) * b.expValue N x + 4 * η ∧ 0 ≤ b.expValue N x
       ∧ exp x ≤ 1.001 * b.expValue N x + 4 * η := by
   obtain ⟨r₁, -, r₃⟩ := expRest_err b hx hx'
@@ -127,7 +127,7 @@ theorem expValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     have : ((expRel N : ℚ) : ℝ) ≤ ((1 / 5000 : ℚ) : ℝ) := by exact_mod_cast (expRel_facts h₁ h₂).2.2
     push_cast at this; linarith
   rw [rel] at R₁ ⊢
-  exact expPoly_err b h₁ h₂ r₁ r₃ dl R₁ (by rw [← exp_int_mul_log_two, ← exp_add]; congr 1; ring)
+  exact expPoly_err b h₁ h₂ (r₁.trans (by rw [rExp_val]; norm_num)) r₃ dl R₁ (by rw [← exp_int_mul_log_two, ← exp_add]; congr 1; ring)
 
 /-- The bound as the code rounds it. -/
 theorem expBound_ge (b : Build) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
@@ -161,7 +161,7 @@ theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x
     (hb : (x' = x ∧ bound = b.expBound Rel (b.expValue N x'))
       ∨ (|x' - x| ≤ 1 / 2 ^ 50 * |x'| ∧ bound = b.slopeBound (b.expBound Rel (b.expValue N x')) x' (b.expValue N x'))) :
     KernelResult (b.expValue N x') bound (exp x) := by
-  obtain ⟨e₁, v₀, e₂⟩ := expValue_err b h₁ h₂ hx hx'
+  obtain ⟨e₁, v₀, e₂⟩ := expValue_err b h₁ h₂ hx (hx'.trans (by norm_num))
   have rU : 1.4 * U ≤ Rel := by
     have h : ((3 / 2 * u : ℚ) : ℝ) ≤ ((expRel N : ℚ) : ℝ) := by exact_mod_cast (expRel_facts h₁ h₂).2.1
     rw [Rat.cast_mul, u_cast] at h; push_cast at h
@@ -246,25 +246,25 @@ def expSeriesQ (x : ℤ) (S : ℕ) : ℕ → ℕ → ℤ
   | 0, j => coefQ j.factorial S
   | n + 1, j => coefQ j.factorial S + truncDiv (expSeriesQ x S n (j + 1) * x) (2 ^ S)
 
-/-- `series_terms` for exp: the first term left out, `0.36^(n+1) / (n+1)!`, is below `2^-(S+3)`. -/
-def expLastTerm (S n : ℕ) : Prop := (9 / 25 : ℚ) ^ (n + 1) / (n + 1).factorial < 1 / 2 ^ (S + 3)
+/-- `series_terms` for exp: the first term left out, `0.36^(n+1) / (n+1)!`, is below `2^-(S+3)` as `lastTerm` has it. -/
+def expLastTerm (S n : ℕ) : Prop := (9 / 25 : ℚ) ^ (n + 1) / (n + 1).factorial < 1 / 2 ^ (S + 4)
 instance (S n : ℕ) : Decidable (expLastTerm S n) := inferInstanceAs (Decidable (_ < _))
 def expTerms (S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => expLastTerm S n).getD (S + 4)
 
 /-- The power of 2 that an argument `t` at scale `2^S` leaves out: `t/ln 2` to the nearest. -/
 def expSteps (S : ℕ) (t : ℤ) : ℤ := nearDiv (truncDiv (t * log2eQ S) (2 ^ S)) (2 ^ S)
 
-/-- `exp_fixed` of `t` at scale `2^S`, within one unit: values past `2^KMax` get a stand-in far above the output, values
+/-- `exp_fixed` of `t` at scale `2^S`, within `dt` units: values past `2^KMax` get a stand-in far above the output, values
 below `2^-(S+1)` an interval from 0. -/
-def expFixed (KMax S : ℕ) (t : ℤ) : Approx :=
+def expFixed (KMax S dt : ℕ) (t : ℤ) : Approx :=
   let k := expSteps S t
   if (KMax : ℤ) < k then ⟨1, -(KMax + 2), 0⟩
   else if k < -(S + 2) then ⟨1, S + 2, 1⟩
-  else ⟨expSeriesQ (t - k * ln2Q S) S (expTerms S) 0, S - k, 8 + 2 * (1 + k.natAbs + 1)⟩
+  else ⟨expSeriesQ (t - k * ln2Q S) S (expTerms S) 0, S - k, 8 + 2 * (dt + k.natAbs + 1)⟩
 
 /-- `exp_core::run<W>`. -/
 def expCore (KMax : ℕ) (x : ℚ) (W : ℕ) : Approx :=
-  expFixed KMax (W + 8 + KMax) (nearDiv (x.num * 2 ^ (W + 8 + KMax)) x.den)
+  expFixed KMax (W + 8 + KMax) 1 (nearDiv (x.num * 2 ^ (W + 8 + KMax)) x.den)
 
 theorem expTerms_spec (S : ℕ) : expLastTerm S (expTerms S) := by
   unfold expTerms
@@ -274,9 +274,9 @@ theorem expTerms_spec (S : ℕ) : expLastTerm S (expTerms S) := by
     rw [Option.getD_none, expLastTerm]
     have f : ((2 ^ (S + 4) : ℕ) : ℚ) ≤ (S + 4 + 1).factorial := by exact_mod_cast two_pow_le_factorial (S + 4)
     push_cast at f
-    calc (9 / 25 : ℚ) ^ (S + 4 + 1) / (S + 4 + 1).factorial ≤ 1 / 2 ^ (S + 4) := by
-          gcongr; exact pow_le_one₀ (by norm_num) (by norm_num)
-      _ < 1 / 2 ^ (S + 3) := by gcongr 1 / ?_; exact pow_lt_pow_right₀ (by norm_num) (by omega)
+    calc (9 / 25 : ℚ) ^ (S + 4 + 1) / (S + 4 + 1).factorial ≤ (9 / 25) ^ 1 / 2 ^ (S + 4) := by
+          gcongr ?_ / ?_; exact pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
+      _ < 1 / 2 ^ (S + 4) := by gcongr; norm_num
 
 noncomputable def expTail (y : ℝ) : ℕ → ℕ → ℝ
   | 0, j => 1 / j.factorial
@@ -353,7 +353,7 @@ theorem expSeries_run {S : ℕ} {t : ℤ} {ρ dr : ℝ} (hρ : |ρ| ≤ 0.35) (h
     have h := exp_bound (x := r) (by linarith) (n := n + 1) (by omega)
     rw [← tail] at h
     have l' : ((9 / 25 : ℝ)) ^ (n + 1) / (n + 1).factorial < 1 / 2 ^ (S + 3) := by
-      have : (((9 / 25 : ℚ) ^ (n + 1) / (n + 1).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 last
+      have : (((9 / 25 : ℚ) ^ (n + 1) / (n + 1).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half last)
       push_cast at this; exact this
     have two : (((n + 1).succ : ℕ) : ℝ) / ((n + 1).factorial * ((n + 1 : ℕ) : ℝ)) ≤ 2 * (1 / (n + 1).factorial) := by
       rw [div_le_iff₀ (by positivity)]
@@ -388,12 +388,13 @@ theorem expSeries_run {S : ℕ} {t : ℤ} {ρ dr : ℝ} (hρ : |ρ| ≤ 0.35) (h
   rw [abs_mul, abs_mul, abs_of_pos D₀]
   linarith
 
-/-- **The reduction**, for an argument within a unit of `x`, `|x| ≤ 1024`: `k` is the integer nearest x/ln 2, and the rest
-is as near as `1 + |k|` units. -/
-theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) {t : ℤ} (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ 1) :
-    |(expSteps S t : ℝ) - x * (1 / log 2)| ≤ 0.5001 ∧ |x - expSteps S t * log 2| ≤ 0.35
-      ∧ |((t - expSteps S t * ln2Q S : ℤ) : ℝ) - (x - expSteps S t * log 2) * 2 ^ S| ≤ 1 + |(expSteps S t : ℝ)|
-      ∧ |(expSteps S t : ℝ)| ≤ 1478 := by
+/-- **The reduction**, for an argument within `dt` units of `x`, `|x| ≤ 2^16`: `k` is the integer nearest x/ln 2, and the
+rest is as near as `dt + |k|` units. -/
+theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 65536) {dt : ℝ} (hd : dt ≤ 300) {t : ℤ}
+    (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ dt) :
+    |(expSteps S t : ℝ) - x * (1 / log 2)| ≤ 0.5044 ∧ |x - expSteps S t * log 2| ≤ 0.35
+      ∧ |((t - expSteps S t * ln2Q S : ℤ) : ℝ) - (x - expSteps S t * log 2) * 2 ^ S| ≤ dt + |(expSteps S t : ℝ)|
+      ∧ |(expSteps S t : ℝ)| ≤ 1.4427 * |x| + 0.5044 := by
   set k := expSteps S t with hk
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
@@ -417,7 +418,7 @@ theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) {t
   generalize (log2eQ S : ℝ) = q at *
   generalize (truncDiv _ _ : ℝ) = g at *
   -- k against x / ln 2
-  have m₁ : |(t : ℝ) * q / D - x * c * D| ≤ 1129 := by
+  have m₁ : |(t : ℝ) * q / D - x * c * D| ≤ 72523 := by
     have e : (t : ℝ) * q / D - x * c * D = ((t - x * D) * q + x * D * (q - c * D)) / D := by field_simp; ring
     rw [e, abs_div, abs_of_pos D₀, div_le_iff₀ D₀]
     have q₁ : |q| ≤ 1.4428 * D := by
@@ -427,12 +428,13 @@ theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) {t
         _ ≤ _ := by linarith
     calc _ ≤ |(t - x * D) * q| + |x * D * (q - c * D)| := abs_add_le _ _
       _ = |t - x * D| * |q| + |x| * D * |q - c * D| := by rw [abs_mul, abs_mul, abs_mul, abs_of_pos D₀]
-      _ ≤ 1 * (1.4428 * D) + 1024 * D * 1.1 := by gcongr
+      _ ≤ 300 * (1.4428 * D) + 65536 * D * 1.1 := by
+        have := e₁.trans hd; gcongr
       _ ≤ _ := by linarith
-  have k₁ : |(k : ℝ) - x * c| ≤ 0.5001 := by
+  have k₁ : |(k : ℝ) - x * c| ≤ 0.5044 := by
     have e : (k : ℝ) - x * c = (k - g / D) + ((g - t * q / D) + (t * q / D - x * c * D)) / D := by field_simp; ring
     rw [e]
-    have : |((g - t * q / D) + (t * q / D - x * c * D)) / D| ≤ 0.0001 := by
+    have : |((g - t * q / D) + (t * q / D - x * c * D)) / D| ≤ 0.0044 := by
       rw [abs_div, abs_of_pos D₀, div_le_iff₀ D₀]
       exact (abs_add_le _ _).trans (by linarith)
     exact (abs_add_le _ _).trans (by linarith)
@@ -441,29 +443,38 @@ theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) {t
       have : x = x * c * L := by rw [mul_assoc, cL, mul_one]
       linarith
     rw [e, abs_neg, abs_mul, abs_of_pos L₀]
-    calc _ ≤ 0.5001 * L := by gcongr
+    calc _ ≤ 0.5044 * L := by gcongr
       _ ≤ _ := by linarith
   · have e : ((t - k * ln2Q S : ℤ) : ℝ) - (x - k * L) * D = (t - x * D) - k * (ln2Q S - L * D) := by push_cast; ring
     calc _ ≤ |(t : ℝ) - x * D| + |(k : ℝ) * (ln2Q S - L * D)| := by rw [e]; exact abs_sub _ _
-      _ ≤ 1 + |(k : ℝ)| * 1 := by rw [abs_mul]; gcongr
+      _ ≤ dt + |(k : ℝ)| * 1 := by rw [abs_mul]; gcongr
       _ = _ := by ring
-  · have : |x * c| ≤ 1024 * 1.4427 := by rw [abs_mul, abs_of_pos c₀]; gcongr
+  · have : |x * c| ≤ |x| * 1.4427 := by rw [abs_mul, abs_of_pos c₀]; gcongr
     have : |(k : ℝ)| ≤ |(k : ℝ) - x * c| + |x * c| := by
       calc |(k : ℝ)| = |(k - x * c) + x * c| := by congr 1; ring
         _ ≤ _ := abs_add_le _ _
     linarith
 
+theorem two_pow_past {n : ℕ} (hn : 24 ≤ n) : (n + 400) * 1000 ≤ 2 ^ n := by
+  induction n, hn using Nat.le_induction with
+  | base => norm_num
+  | succ m hm ih =>
+    rw [Nat.pow_succ]; linarith
+
 set_option maxHeartbeats 1000000 in
-/-- What `exp_fixed` gives for `|x| ≤ 1024`: a stand-in only past `2^KMax`, and else a value within its error, whose error
-is small against it unless `x` lies below the scale. -/
-theorem expFixed_spec {KMax S : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) {t : ℤ} (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ 1) :
-    ((expFixed KMax S t) = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ exp x)
-      ∨ ((expFixed KMax S t).Holds (exp x) ∧ (expFixed KMax S t).error ≤ 12 + 2 * (S + 1492)
-        ∧ (expFixed KMax S t).error ≠ 2 ^ 64 - 1 ∧ exp x ≤ 2 ^ (KMax + 1)
-        ∧ (-(S + 1 : ℝ) * log 2 ≤ x → 2 ^ (-(expFixed KMax S t).scale) ≤ 1.5 * 2 ^ (-(S : ℤ)) * exp x)) := by
+/-- What `exp_fixed` gives for `|x| ≤ 2^16`: a stand-in only past `2^KMax`, another one only below the scale, and else a
+value within its error, which is small against it. -/
+theorem expFixed_cases {KMax S dt : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : |x| ≤ 65536) (hd : dt ≤ 300) {t : ℤ}
+    (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ dt) :
+    ((expFixed KMax S dt t) = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ exp x)
+      ∨ ((expFixed KMax S dt t) = ⟨1, S + 2, 1⟩ ∧ exp x ≤ 2 ^ (-(S + 2 : ℤ)))
+      ∨ ((expFixed KMax S dt t).Holds (exp x) ∧ (expFixed KMax S dt t).error ≤ 14 + 2 * dt + 2 * S
+        ∧ (expFixed KMax S dt t).error ≠ 2 ^ 64 - 1 ∧ exp x ≤ 2 ^ (KMax + 1)
+        ∧ 2 ^ (-(expFixed KMax S dt t).scale) ≤ 1.5 * 2 ^ (-(S : ℤ)) * exp x) := by
   unfold expFixed
   dsimp only
-  obtain ⟨k₁, r₁, err, k₄⟩ := expSteps_spec (by omega : 24 ≤ S) hx e₁
+  obtain ⟨k₁, r₁, err, k₄⟩ := expSteps_spec (by omega : 24 ≤ S) hx (by exact_mod_cast hd : (dt : ℝ) ≤ 300) e₁
+  have hd' : (dt : ℝ) ≤ 300 := by exact_mod_cast hd
   set k := expSteps S t
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
@@ -487,34 +498,27 @@ theorem expFixed_spec {KMax S : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : |x| 
     have : ((KMax : ℤ) : ℝ) * L ≤ x := by push_cast; nlinarith
     calc (2 : ℝ) ^ KMax = exp (((KMax : ℤ) : ℝ) * L) := by rw [exp_int_mul_log_two, zpow_natCast]
       _ ≤ _ := exp_le_exp.2 this
-  · right
+  · right; left
     have h₂' : (k : ℝ) + 1 ≤ -(S + 2) := by exact_mod_cast h₂
-    refine ⟨?_, by dsimp only; omega, by dsimp only; norm_num, ?_, fun h => ?_⟩
-    rotate_left
-    · have x₀ : exp x ≤ 1 := by
-        rw [exp_le_one_iff]; nlinarith [(by positivity : (0 : ℝ) ≤ S)]
-      exact x₀.trans (one_le_pow₀ (by norm_num))
-    rotate_left
-    · have : x ≤ ((-(S + 2 : ℤ) : ℤ) : ℝ) * L := by push_cast; nlinarith
-      have up : exp x ≤ 2 ^ (-(S + 2 : ℤ)) := by rw [← exp_int_mul_log_two]; exact exp_le_exp.2 this
-      unfold Approx.Holds
-      dsimp only
-      have z : (2 : ℝ) ^ (-(S + 2 : ℤ)) * 2 ^ (S + 2 : ℤ) = 1 := by rw [← zpow_add₀ (by norm_num)]; simp
-      have p : (0 : ℝ) < 2 ^ (S + 2 : ℤ) := by positivity
-      have up' : exp x * 2 ^ (S + 2 : ℤ) ≤ 1 := by rw [← z]; gcongr
-      have lo : 0 < exp x * 2 ^ (S + 2 : ℤ) := mul_pos (exp_pos _) p
-      push_cast; rw [abs_le]; constructor <;> linarith
-    · exfalso
-      nlinarith
-  · right
+    have : x ≤ ((-(S + 2 : ℤ) : ℤ) : ℝ) * L := by push_cast; nlinarith
+    exact ⟨rfl, by rw [← exp_int_mul_log_two]; exact exp_le_exp.2 this⟩
+  · right; right
     have h₁' : (k : ℝ) ≤ KMax := by exact_mod_cast not_lt.1 h₁
     have h₂' : -(S + 2 : ℝ) ≤ k := by exact_mod_cast not_lt.1 h₂
     have kn : ((k.natAbs : ℕ) : ℝ) = |(k : ℝ)| := by rw [Nat.cast_natAbs, Int.cast_abs]
-    obtain ⟨se, range⟩ := expSeries_run r₁ err (by linarith)
+    have kS : |(k : ℝ)| ≤ S + 2 := abs_le.2 ⟨by linarith, by
+      have : (KMax : ℝ) + 24 ≤ S := by exact_mod_cast hS
+      linarith⟩
+    obtain ⟨se, range⟩ := expSeries_run r₁ err (by
+      have : (S : ℝ) + 400 ≤ 2 ^ S / 1000 := by
+        have g : (((S + 400) * 1000 : ℕ) : ℝ) ≤ ((2 ^ S : ℕ) : ℝ) := Nat.cast_le.2 (two_pow_past (by omega))
+        rw [le_div_iff₀ (by norm_num)]
+        push_cast at g; exact g
+      linarith)
     generalize (expSeriesQ _ S (expTerms S) 0) = v at *
     have sc : (2 : ℝ) ^ ((S : ℤ) - k) = D * 2 ^ (-k) := by rw [sub_eq_add_neg, zpow_add₀ (by norm_num), zpow_natCast]
     have kk : (2 : ℝ) ^ k * 2 ^ (-k) = 1 := by rw [← zpow_add₀ (by norm_num)]; simp
-    refine ⟨?_, ?_, by dsimp only; omega, ?_, fun _ => ?_⟩
+    refine ⟨?_, ?_, by dsimp only; omega, ?_, ?_⟩
     rotate_left 2
     · rw [ex]
       have : (2 : ℝ) ^ k ≤ 2 ^ (KMax : ℤ) := zpow_le_zpow_right₀ (by norm_num) (not_lt.1 h₁)
@@ -530,10 +534,7 @@ theorem expFixed_spec {KMax S : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : |x| 
       rw [abs_sub_comm]; push_cast; rw [kn]
       exact se.trans (by linarith [abs_nonneg (k : ℝ)])
     · dsimp only
-      have : |(k : ℝ)| ≤ S + 1492 := by have : (0 : ℝ) ≤ S := by positivity
-                                        linarith
-      rw [← kn] at this
-      have : k.natAbs ≤ S + 1492 := by exact_mod_cast this
+      have : k.natAbs ≤ S + 2 := by rw [← kn] at kS; exact_mod_cast kS
       omega
     · dsimp only
       rw [neg_sub, sub_eq_add_neg, zpow_add₀ (by norm_num), ex]
@@ -542,6 +543,35 @@ theorem expFixed_spec {KMax S : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : |x| 
       calc (2 : ℝ) ^ k * 2 ^ (-(S : ℤ)) = 1 * (2 ^ k * 2 ^ (-(S : ℤ))) := by ring
         _ ≤ 1.5 * exp (x - k * L) * (2 ^ k * 2 ^ (-(S : ℤ))) := by gcongr; linarith [range.1]
         _ = _ := by ring
+
+/-- The stand-in below the scale holds every value there. -/
+theorem below_holds {S : ℕ} {y : ℝ} (y₀ : 0 < y) (h : y ≤ 2 ^ (-(S + 2 : ℤ))) : (⟨1, S + 2, 1⟩ : Approx).Holds y := by
+  unfold Approx.Holds
+  dsimp only
+  have z : (2 : ℝ) ^ (-(S + 2 : ℤ)) * 2 ^ (S + 2 : ℤ) = 1 := by rw [← zpow_add₀ (by norm_num)]; simp
+  have p : (0 : ℝ) < 2 ^ (S + 2 : ℤ) := by positivity
+  have up : y * 2 ^ (S + 2 : ℤ) ≤ 1 := by rw [← z]; gcongr
+  have lo : 0 < y * 2 ^ (S + 2 : ℤ) := mul_pos y₀ p
+  push_cast; rw [abs_le]; constructor <;> linarith
+
+/-- The same without the stand-in below the scale: a value within its error, which is small unless `x` lies there. -/
+theorem expFixed_spec {KMax S dt : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) (hd : dt ≤ 300) {t : ℤ}
+    (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ dt) :
+    ((expFixed KMax S dt t) = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ exp x)
+      ∨ ((expFixed KMax S dt t).Holds (exp x) ∧ (expFixed KMax S dt t).error ≤ 10 + 2 * dt + 2 * (S + 1492)
+        ∧ (expFixed KMax S dt t).error ≠ 2 ^ 64 - 1 ∧ exp x ≤ 2 ^ (KMax + 1)
+        ∧ (-(S + 1 : ℝ) * log 2 ≤ x → 2 ^ (-(expFixed KMax S dt t).scale) ≤ 1.5 * 2 ^ (-(S : ℤ)) * exp x)) := by
+  rcases expFixed_cases hS (hx.trans (by norm_num)) hd e₁ with h | ⟨h₁, h₂⟩ | ⟨h₁, h₂, h₅, h₃, h₄⟩
+  · exact .inl h
+  · right
+    rw [h₁]
+    refine ⟨below_holds (exp_pos x) h₂, by dsimp only; omega, by norm_num, ?_, fun h => ?_⟩
+    · exact h₂.trans ((zpow_le_one_of_nonpos₀ (by norm_num) (by omega)).trans (one_le_pow₀ (by norm_num)))
+    · exfalso
+      rw [← exp_int_mul_log_two, exp_le_exp] at h₂
+      push_cast at h₂
+      linarith [log_two_gt_d9]
+  · exact .inr ⟨h₁, by omega, h₅, h₃, fun _ => h₄⟩
 
 theorem expCore_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 1024) :
     ((expCore KMax x W) = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ exp x)
@@ -554,7 +584,7 @@ theorem expCore_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x 
   have e : ((x.num * 2 ^ (W + 8 + KMax) : ℤ) : ℝ) / x.den = x * 2 ^ (W + 8 + KMax) := by
     rw [Rat.cast_def x]; push_cast; field_simp
   rw [e] at h
-  rcases expFixed_spec (by omega : KMax + 24 ≤ W + 8 + KMax) hx (h.trans (by norm_num)) with h | ⟨h₁, h₂, h₃, h₄, h₅⟩
+  rcases expFixed_spec (by omega : KMax + 24 ≤ W + 8 + KMax) hx (dt := 1) (by norm_num) (h.trans (by norm_num)) with h | ⟨h₁, h₂, h₃, h₄, h₅⟩
   · exact .inl h
   · exact .inr ⟨h₁, le_trans h₂ (by omega), h₃, h₄, fun h => h₅ (by push_cast; exact h)⟩
 

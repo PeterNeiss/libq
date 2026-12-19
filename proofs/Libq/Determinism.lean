@@ -58,19 +58,23 @@ def Out.guess (o : Out) (steps : List Step) : ℤ :=
 /-- `escalate`: `steps` are W, 2W, 4W and the deep step where the function has one. -/
 def Out.escalate (o : Out) (steps : List Step) : Stored := o.store ((o.firstSlot steps).getD (o.guess steps))
 
-/-- Where some precision decides, the integer path stores the correctly rounded value. -/
+/-- The integer path stores the correctly rounded value where some precision decides, or where its guess is that value. -/
+def Out.Resolves (o : Out) (steps : List Step) (y : ℝ) : Prop :=
+  (∃ s ∈ steps, (o.settle s).isSome) ∨ o.store (o.guess steps) = o.correct y
+
 theorem Out.escalate_correct (o : Out) {steps : List Step} {y : ℝ}
-    (h : ∀ s ∈ steps, ∀ j, o.settle s = some j → o.store j = o.correct y)
-    (hd : ∃ s ∈ steps, (o.settle s).isSome) : o.escalate steps = o.correct y := by
-  obtain ⟨j, hj⟩ : ∃ j, o.firstSlot steps = some j := by
-    rw [← Option.isSome_iff_exists]
-    unfold Out.firstSlot
-    rw [List.findSome?_isSome_iff]
-    exact hd
-  obtain ⟨s, hs, hs'⟩ := List.exists_of_findSome?_eq_some hj
+    (h : ∀ s ∈ steps, ∀ j, o.settle s = some j → o.store j = o.correct y) (hd : o.Resolves steps y) :
+    o.escalate steps = o.correct y := by
   unfold Out.escalate
-  rw [hj, Option.getD_some]
-  exact h s hs j hs'
+  cases hj : o.firstSlot steps with
+  | some j =>
+    obtain ⟨s, hs, hs'⟩ := List.exists_of_findSome?_eq_some hj
+    exact h s hs j hs'
+  | none =>
+    rcases hd with hd | hd
+    · have : (o.firstSlot steps).isSome := by unfold Out.firstSlot; rw [List.findSome?_isSome_iff]; exact hd
+      rw [hj] at this; cases this
+    · exact hd
 
 /-! ## A call -/
 
@@ -149,17 +153,17 @@ structure Call.Proved (c : Call) (o : Out) (attempts : Build → List Attempt) (
   cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y
   /-- Each kernel's value is within its bound, in every build. -/
   kernels : ∀ b, ∀ a ∈ attempts b, a.Proved o c.y
-  /-- Where a fast tier decides, some precision of the integer path decides too: it does not guess. -/
-  no_guess : ∀ b, ∀ a ∈ attempts b, (a.index b o).isSome → c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome
+  /-- Where a fast tier decides, some precision of the integer path decides too, or its guess is right. -/
+  no_guess : ∀ b, ∀ a ∈ attempts b, (a.index b o).isSome → c.exact = none → o.Resolves c.steps c.y
 
 /-- What a build stores: the fast tiers' answer where they run and have one, else the integer path's. -/
 noncomputable def Call.result (c : Call) (o : Out) (fast : Build → Option Stored) (b : Build) : Stored :=
   (if b.tiers then fast b else none).getD (c.integerPath o)
 
-/-- Where the integer path does not guess, it stores the correctly rounded value. -/
+/-- Where the integer path does not guess wrong, it stores the correctly rounded value. -/
 theorem Call.integerPath_correct {c : Call} {o : Out} (he : ∀ r, c.exact = some r → c.y = r)
     (hc : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
-    (hd : c.exact = none → ∃ s ∈ c.steps, (o.settle s).isSome) : c.integerPath o = o.correct c.y := by
+    (hd : c.exact = none → o.Resolves c.steps c.y) : c.integerPath o = o.correct c.y := by
   unfold Call.integerPath
   split
   · next r hr => rw [he r hr]

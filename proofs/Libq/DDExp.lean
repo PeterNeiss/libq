@@ -57,6 +57,9 @@ def expOf (core : DD α → DD α → DD α) (table : ℤ → DD α) (x : DD α)
 def leanExp : DD α → DD α := b.expOf b.leanExpCore b.ddExpTable
 def fullExp : DD α → DD α := b.expOf b.fullExpCore b.ddExpTable
 
+/-- `exp_rel(x)`. -/
+def ddExpRel (Rel Red x : α) : α := if Red = 0 then Rel else b.rnd (Rel + b.prod 31 Red (max 1 |x|))
+
 /-- `exp_rel(x)·v + tiny`: the lean set's relative bound is one constant (`Red` 0), the full one grows with |x|. -/
 def ddExpBound (Rel Red x v : α) : α :=
   b.rnd (b.prod 32 (if Red = 0 then Rel else b.rnd (Rel + b.prod 31 Red (max 1 |x|))) v + 1 / 2 ^ 500)

@@ -1360,7 +1360,7 @@ namespace q::math::detail::engine
     return static_cast<wide_sint<K>>(isqrt(D{a} << S));
   }
 
-  // 1/√m for m in [1/4, 4) at scale S, within 6 units, by multiplications only:
+  // 1/√m for m in [0.7, 4) at scale S, within 4 units, by multiplications only:
   // a 29-bit seed from the top bits (isqrt64), then Newton steps y ← y·(3 − m·y²)/2, each doubling the correct bits.
   template <int S, std::size_t K>
   constexpr wide_sint<K> rsqrt_q(const wide_sint<K>& m) noexcept

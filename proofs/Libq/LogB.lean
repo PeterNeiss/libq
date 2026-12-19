@@ -689,23 +689,6 @@ def logBCore (ten : Bool) (bits : ℕ) (x : ℚ) (W : ℕ) : Approx :=
   let S := W + 10 + bits.size
   ⟨truncDiv ((logExact S x).1 * logEQ ten S) (2 ^ S), S, 2 * (logExact S x).2 + 2 + bits⟩
 
-theorem logExact_error {bits : ℕ} {x : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (S : ℕ) :
-    (logExact S x).2 ≤ 17 + bits := by
-  have l : Int.log 2 x ≤ bits := by
-    have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)
-    have : ((2 : ℝ) ^ Int.log 2 x) ≤ 2 ^ (bits : ℤ) := by
-      have := (Rat.cast_le (K := ℝ)).2 this
-      push_cast at this; exact this.trans x₂
-    exact (zpow_le_zpow_iff_right₀ (by norm_num)).1 this
-  have l' : -(bits : ℤ) ≤ Int.log 2 x + 1 := by
-    have := Int.lt_zpow_succ_log_self (b := 2) (by norm_num) x
-    have : (2 : ℝ) ^ (-(bits : ℤ)) < 2 ^ (Int.log 2 x + 1) := by
-      have := (Rat.cast_lt (K := ℝ)).2 this
-      push_cast at this; exact lt_of_le_of_lt x₁ this
-    exact ((zpow_lt_zpow_iff_right₀ (by norm_num)).1 this).le
-  unfold logExact; dsimp only
-  split_ifs <;> omega
-
 theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 + bits.size ≤ 2 ^ 14) (hb : 1 ≤ bits) {x : ℚ} (hx : 0 < x)
     (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) :
     (logBCore ten bits x W).Holds (log x / lnB ten) := by
