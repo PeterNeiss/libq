@@ -132,6 +132,11 @@ def powDd (o : Out) (f : Array String) (one : Bool → Option (DD ℚ × ℚ)) :
       ∧ d 14 ≤ 1 / 10 ^ 9 ∧ 126 / 10 ^ 9 * u ≤ d 15 ∧ 21 / 2 ^ 106 ≤ d 16 ∧ 83 / 10 / 2 ^ 106 ≤ d 17 ∧ 113 / 10 / 2 ^ 106 ≤ d 18
       ∧ d 15 ≤ 1 / 2 ^ 74 ∧ d 16 ≤ 1 / 2 ^ 100 ∧ d 17 ≤ 1 / 2 ^ 74 ∧ d 18 ≤ 1 / 2 ^ 100)
 
+/-- What `AsinSize` asks of the code's constants. -/
+def asinSizes (N : ℕ) (Rel AcosRel : ℚ) : Bool :=
+  3 ≤ N ∧ N ≤ 14 ∧ asinLoRel N ≤ 1001 / 1000 * Rel ∧ asinHiRel N ≤ 1001 / 1000 * Rel
+    ∧ asinAcosRel N ≤ 1001 / 1000 * AcosRel ∧ Rel ≤ 1 / 10000 ∧ AcosRel ≤ 1 / 10000
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
@@ -147,7 +152,8 @@ def check (f : Array String) : Bool := Id.run do
       | _ => none
     return c = some (d 2)
   | "M" =>
-    let g := (if f[1]! = "exp" then expFit else if f[1]! = "atan" then atanFit else atanhFit) (z 2).toNat
+    let g := (if f[1]! = "exp" then expFit else if f[1]! = "atan" then atanFit else if f[1]! = "asin" then asinFit
+      else atanhFit) (z 2).toNat
     let c := (f.toList.drop 3).map parseDouble
     return g.poly ++ [dyadic g.err] = c ∧ g.coef.length = (z 2).toNat
   | "B" =>
@@ -156,7 +162,7 @@ def check (f : Array String) : Bool := Id.run do
       | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => expTable₁[i]! | "exp'" => expTable₂[i]!
       | "sin" => machine.sinTable i | "log" => machine.logTable i | "cbrt" => machine.cbrtTable i
       | "cbrt2" => machine.cbrtTable2 i | "cbrt_point" => some ⟨cbrtNum i / 2 ^ 11, 0⟩
-      | "angle" => machine.angleTable (i / 65) (i % 65)
+      | "angle" => machine.angleTable (i / 65) (i % 65) | "pi_step" => some machine.ddPiStep
       | _ => none
     return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
   | "A" =>
@@ -709,6 +715,72 @@ def check (f : Array String) : Bool := Id.run do
     return 1736 / 1000 / 10 ^ 22 ≤ d 12 ∧ 278 / 10 / 2 ^ 106 ≤ d 13 ∧ held ∧ range x ∧ range y
       ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ bound false = d 26 ∧ bound true = d 27
       ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 28
+  | "asin_core" =>
+    let a := arcsinCore (z 1 = 1) (mkRat (z 2) (z 3).toNat) (z 4).toNat
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat
+  | "asin_size" => return asinSizes (z 2).toNat (d 3) (d 4)
+  | "asin_double" =>
+    let N := (z 2).toNat; let x := d 5
+    return asinSizes N (d 3) (d 4) ∧ machine.asinValue N x = d 6 ∧ machine.relBound 92 (d 3) (machine.asinAbs N |x|) = d 7
+      ∧ machine.acosValue N x = d 8 ∧ machine.relBound 93 (d 4) (machine.acosValue N x) = d 9
+  | "asin_fp" =>
+    let some o := parseOut f | return false
+    let inRange := z 8 = 1; let N := (z 9).toNat
+    let (X, rx) := fpRead (parseReading f 12)
+    let x := (parseReading f 12).2
+    -- where the reading leaves (−1, 1) inexactly the code's slope is infinite or no number, and nothing decides
+    let pole : Bool := !(|X| < 1 ∨ (|X| = 1 ∧ rx = 0))
+    let (v, B) : ℚ × ℚ := if z 7 = 0 then (machine.asinValue N X, machine.relBound 92 (d 10) (machine.asinAbs N |X|))
+      else (machine.acosValue N X, machine.relBound 93 (d 11) (machine.acosValue N X))
+    let bound := if rx = 0 then B else machine.rnd (B + machine.prod 12 (machine.rnd (1 / 2 ^ 50 * |X|)) (machine.asinSlope X))
+    let most : ℤ := if z 7 = 0 then 2 else 4
+    let held : Bool := (!inRange ∨ (o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)) ∧ |x| ≤ 1
+    let j := match (machine.fpDecide o v bound).bind (o.finish inRange) with
+      | some (.slot j) => some j
+      | _ => none
+    return asinSizes N (d 10) (d 11) ∧ held ∧ (if pole then opt 19 = none else v = d 17 ∧ bound = d 18 ∧ j = opt 19)
+  | "asin_path" =>
+    let some o := parseOut f | return false
+    let acos := z 7 = 1
+    let bits := (z 8).toNat; let W := startBits o
+    let x := mkRat (z 11) (z 12).toNat
+    let exact : Option ℚ := if (if acos then x = 1 else x = 0) then some 0 else none
+    let slot := match exact with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps (arcsinCore acos x) (noQuick o) (precisions W bits))
+    -- what `arc_determinism` asks of the input, the bits and the start
+    let held : Bool := 0 < z 12 ∧ |x| ≤ 1 ∧ x.den ≤ 2 ^ bits
+    return held ∧ bits ≤ 2048 ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 9 = W ∧ z 10 = W + min bits 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 13)
+  | "asin_dd_try" =>
+    let some o := parseOut f | return false
+    let inRange := z 15 = 1; let acos := z 14 = 1
+    let (rx, x) := parseReading f 16
+    let X := machine.ddRead x rx
+    let A (full : Bool) : ℚ := if full then d 13 else d 12
+    let bound (full : Bool) : ℚ := machine.ddInputBound rx (A full) X.hi (machine.asinSlope X.hi)
+    -- where the reading's high part leaves (−1, 1), or reaches ±1 inexactly, the code's slope is infinite or no number
+    let far : Bool := !(|X.hi| < 1 ∨ (|X.hi| = 1 ∧ rx.rel = 0))
+    let one (full : Bool) : Option ℤ :=
+      match (machine.ddTry o inRange (d 9) (d 10) (d 11) (machine.ddArc full acos X) (bound full)).bind (o.finish inRange) with
+      | some (.slot j) => some j
+      | _ => none
+    let most : ℚ := if acos then 4 else 2
+    let held : Bool := (!inRange ∨ (o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)) ∧ |x| ≤ 1
+      ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |x|)
+    return 113 / 100 / 10 ^ 21 ≤ d 12 ∧ 36 / 2 ^ 106 ≤ d 13 ∧ held ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat
+      ∧ (if far then opt 23 = none
+         else bound false = d 21 ∧ bound true = d 22 ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 23)
+  | "coef" => -- the double-double series' coefficients: a last bit rarely shows in a result
+    let k := (z 2).toNat
+    let c : Option ℚ := match f[1]! with
+      | "lean_asin" => some (machine.leanAsinCoef k) | "lean_atan" => some (machine.leanAtanCoef (k + 1))
+      | "full_atan" => some (machine.fullAtanCoef (k + 4)) | _ => none
+    return c = some (d 3)
+  | "asin_step" => return asinStep.getD (z 1).toNat 0 = (z 2).toNat ∧ asinStep.length = 92
+  | "asin_dd" =>
+    let v := machine.ddArc (z 2 = 1) (z 1 = 1) ⟨d 3, d 4⟩
+    return v.hi = d 5 ∧ v.lo = d 6
   | "atan_dd" =>
     let v := machine.ddAtan (z 1 = 1) ⟨d 2, d 3⟩
     return v.hi = d 4 ∧ v.lo = d 5

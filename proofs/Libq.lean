@@ -70,6 +70,17 @@ public import Libq.AtanDD
 public import Libq.AtanDDK
 public import Libq.AtanDDRes
 public import Libq.AtanCall
+public import Libq.AsinCore
+public import Libq.AsinSeries
+public import Libq.AsinFit
+public import Libq.AsinDouble
+public import Libq.AsinDD
+public import Libq.AsinDDK
+public import Libq.AsinTail
+public import Libq.AsinLean
+public import Libq.AsinFull
+public import Libq.AsinRes
+public import Libq.AsinCall
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -148,6 +159,10 @@ public import Libq.AtanCall
 /-- info: 'Libq.atan2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.atan2_determinism
+
+/-- info: 'Libq.arc_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.arc_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

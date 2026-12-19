@@ -2199,6 +2199,14 @@ void atan2_dd_attempts(int n)
   }
 }
 
+// coef        a double-double kernel's series coefficient of z^k, by name.
+template <std::size_t N>
+void coefs(const char* name, const fpk::poly<N>& p)
+{
+  for (std::size_t k = 0; k < N; ++k)
+    std::cout << "coef " << name, put(static_cast<std::int64_t>(k)), put(p.C[N - 1 - k]), std::cout << '\n';
+}
+
 void arctangents()
 {
   using C = ddk::consts<ddk::dd>;
@@ -2212,6 +2220,7 @@ void arctangents()
   atan_cores<16, 17, 40, 64, 200>(150), atan2_cores<16, 33, 64, 150>(150);
   []<int... T>(std::integer_sequence<int, T...>) { (atans<11 + T>(40), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
   dd_atans<ddk::lean>(0, 400), dd_atans<ddk::full>(1, 400);
+  coefs("lean_atan", ddk::lean_atan_c), coefs("full_atan", ddk::full_atan_c);
   atan_paths<id<"[-2..2] 1/1024 round_floor|clamp">, id<"[-1000..1000] 1/1000">>(120);
   atan_paths<id<"[-2..2] 1/65536 round_ceil|clamp">, id<"[-1..1] 1/1000000">>(120);
   atan2_paths<id<"[-4..4] 1/1024 round_half_away|clamp">, id<"[-100..100] 1/10">, id<"[-200..200] 1/4">>(150);
@@ -2230,6 +2239,228 @@ void arctangents()
   atan2_dd_attempts<id<"[-4..4] 1/1000000000000000 round_half_even|clamp">, id<"[-1000..1000] 1/1000">, id<"[-1000..1000] 1/1024">>(150);
   atan2_dd_attempts<id<"[-3..3] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-9..9] 1/1208925819614629174706176">,
                     id<"[-9..9] 1/1000">>(150);
+}
+
+// A random fraction in [-1, 1] as the code may hold it, not reduced: sometimes 0, ±1, ±1/2, or next to them.
+// Below 2^62, as input_bits leaves room for the comparison with 1/2 in the limbs of the input.
+wide_rational<1> arcsin_fraction()
+{
+  const std::int64_t d{static_cast<std::int64_t>((rng() >> (2 + below(61))) | 2)};
+  std::int64_t       n{static_cast<std::int64_t>(static_cast<double>(d) * unit())};
+  switch (rng() % 8)
+  {
+  case 0: n = 0; break;
+  case 1: n = d - below(3); break;
+  case 2: n = d / 2 + below(3) - 1; break;
+  default: break;
+  }
+  n = std::max(std::int64_t{0}, std::min(n, d));
+  if (rng() % 2)
+    n = -n;
+  return {wide_sint<1>{n}, wide_sint<1>{d}};
+}
+
+// asin_core   arcsin_core::run<W> of n/d as held: Fn 0 asin, 1 acos.
+template <int... W>
+void asin_cores(int n)
+{
+  while (n-- > 0)
+  {
+    const auto x{arcsin_fraction()};
+    const auto one = [&]<bool Acos, int P>()
+    {
+      const auto a{engine::arcsin_core<1, 64, Acos>{x}.template run<P>()};
+      std::cout << "asin_core";
+      put(std::int64_t{Acos}), put(x.Num), put(x.Den), put(std::int64_t{P}), put(a.Value), put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<false, W>(), ...), (one.template operator()<true, W>(), ...);
+  }
+}
+
+// asin_size   asin_k<T>'s sizes and constants; asin_double its asin and acos at a double in [-1, 1], with their bounds.
+template <int T>
+void asins(int n)
+{
+  using K = fpk::asin_k<T>;
+  std::cout << "asin_size";
+  put(std::int64_t{T}), put(std::int64_t{K::N}), put(K::Rel), put(K::AcosRel);
+  std::cout << '\n';
+  while (n-- > 0)
+  {
+    double x{unit() * std::ldexp(1.0, -below(60))};
+    switch (rng() % 8)
+    {
+    case 0: x = 1.0 - std::ldexp(static_cast<double>(below(8)), -53); break;
+    case 1: x = 0.5 + std::ldexp(static_cast<double>(below(9)) - 4, -54); break;
+    case 2: x = 0; break;
+    default: break;
+    }
+    if (rng() % 2)
+      x = -x;
+    double       b1, b2;
+    const double v{K::asin(x, b1)}, w{K::acos(x, b2)};
+    std::cout << "asin_double";
+    put(std::int64_t{T}), put(std::int64_t{K::N}), put(K::Rel), put(K::AcosRel), put(x), put(v), put(b1), put(w), put(b2);
+    std::cout << '\n';
+  }
+}
+
+// A num of In, now and then one of the first or last few.
+template <class In>
+In edge_num()
+{
+  using J = wide_uint<2>;
+  const J count{static_cast<J>(grid_of<In>.step_count())};
+  J       i{};
+  i.Word[0] = rng(), i.Word[1] = rng();
+  i = i % (count + J{1});
+  if (rng() % 3 == 0)
+    i = J{rng() % 4};
+  else if (rng() % 2 == 0)
+    i = count - J{rng() % 4};
+  return In::from_raw(raw_of_slot<In>(static_cast<wide_sint<2>>(i)), unsafe);
+}
+
+// asin_fp     fp_attempt of asin (0) or acos (1) onto Out: whether the range check is skipped, asin_k's sizes and constants
+//             at the target, the reading, the value and bound, the slot.
+template <int Fn, class Out, class In>
+void asin_attempts(int n)
+{
+  using K = std::conditional_t<Fn == 0, engine::fp_asin, engine::fp_acos>;
+  constexpr int T{engine::fp_target<Out, K>};
+  using A = fpk::asin_k<T>;
+  static_assert(engine::fp_tier<Out, K, In>);
+  while (n-- > 0)
+  {
+    const In     in{edge_num<In>()};
+    const double x{engine::input_double(in)};
+    double       bound;
+    const double v{K::template value<T>(x, bound)};
+    if constexpr (!engine::fp_exact_input<In>)
+      bound += engine::input_rel<In> * __builtin_fabs(x) * K::slope(x, v);
+    Out        r{};
+    const bool decided{engine::fp_attempt<Out, K>(in, r)};
+    output<Out>("asin_fp");
+    put(std::int64_t{Fn}), put(std::int64_t{engine::most_in_range<Out, K>}), put(std::int64_t{A::N}), put(A::Rel);
+    put(A::AcosRel);
+    reading(in);
+    put(v), put(bound);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
+// asin_path   the integer path's slot of asin (Fn 0) or acos (1) onto Out: the deep step's bits, the start and last
+//             precisions, the input as held, the slot.
+template <int Fn, class Out, class In>
+void asin_paths(int n)
+{
+  constexpr int W{engine::start_bits<Out>};
+  using core = engine::arcsin_core<engine::input_limbs<In>, engine::input_bits<In>, Fn == 1>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(n % 10 == 0 ? (Fn == 1 ? In{1} : In{0}) : random_num<In>())};
+    output<Out>("asin_path");
+    put(std::int64_t{Fn}), put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(x.Num), put(x.Den);
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(core{x})));
+    std::cout << '\n';
+  }
+}
+
+// asin_dd_try dd_attempt of asin (Fn 0) or acos (1) onto Out: dd_decide's constants, both kernels' bounds,
+//             whether the range check is skipped, the reading, both bounds of the attempt, the slot.
+template <int Fn, class Out, class In>
+void asin_dd_attempts(int n)
+{
+  using K = std::conditional_t<Fn == 0, engine::fp_asin, engine::fp_acos>;
+  static_assert(engine::dd_tier<Out, In>);
+  while (n-- > 0)
+  {
+    const In      in{n % 10 == 0 ? (n % 20 == 0 ? In{1} : In{-1}) : random_num<In>()};
+    const ddk::dd x{engine::dd_read(in)};
+    const auto    bound_of = [&]<class Set>()
+    {
+      double        bound;
+      const ddk::dd v{K::template dd_value<Set>(x, bound)};
+      if constexpr (engine::dd_input_rel<In> != 0)
+        bound += engine::dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      return bound;
+    };
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>("asin_dd_try");
+    root_frame<Out>(engine::lean_first<Out, K>, ddk::kernels<ddk::lean>::asin_err(), ddk::kernels<ddk::full>::asin_err());
+    put(std::int64_t{Fn}), put(std::int64_t{engine::most_in_range<Out, K>});
+    reading(in);
+    put(bound_of.template operator()<ddk::lean>()), put(bound_of.template operator()<ddk::full>());
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
+// asin_dd     asin (Fn 0) and acos (1) of the double-double kernels (0 lean, 1 full).
+template <class Set>
+void dd_arcs(std::int64_t set, int n)
+{
+  while (n-- > 0)
+  {
+    double h{unit()};
+    switch (rng() % 8)
+    {
+    case 0: h = 1.0 - std::ldexp(static_cast<double>(below(8)), -53); break;
+    case 1: h = 0x1.6a09e667f3bcdp-1 + std::ldexp(static_cast<double>(below(17)) - 8, -53); break; // near √½
+    case 2: h = std::ldexp(unit(), -below(80)); break;
+    case 3: h = static_cast<double>(below(129)) / 128; break;
+    default: break;
+    }
+    double l{(2 * unit() - 1) * std::ldexp(h, -54)};
+    if (rng() % 4 == 0 || h == 1.0)
+      l = h == 1.0 ? -std::fabs(l) : 0.0;
+    const ddk::dd x{rng() % 2 ? ddk::dd{-h, -l} : ddk::dd{h, l}};
+    const ddk::dd v{Set::asin(x)}, w{Set::acos(x)};
+    std::cout << "asin_dd";
+    put(std::int64_t{0}), put(set), put(x.Hi), put(x.Lo), put(v.Hi), put(v.Lo);
+    std::cout << '\n' << "asin_dd";
+    put(std::int64_t{1}), put(set), put(x.Hi), put(x.Lo), put(w.Hi), put(w.Lo);
+    std::cout << '\n';
+  }
+}
+
+void arcsines()
+{
+  coefs("lean_asin", ddk::lean_asin_c);
+  for (std::size_t k = 0; k < ddk::consts<ddk::dd>::AsinStep.size(); ++k)
+    std::cout << "asin_step", put(static_cast<std::int64_t>(k)), put(static_cast<std::int64_t>(ddk::consts<ddk::dd>::AsinStep[k])), std::cout << '\n';
+  entry("pi_step", 0, ddk::consts<ddk::dd>::PiStep);
+  dd_arcs<ddk::lean>(0, 500), dd_arcs<ddk::full>(1, 500);
+  []<int... I>(std::integer_sequence<int, I...>) { (fit("asin", fpk::minimax::asin_fit<2 + I>), ...); }(
+    std::make_integer_sequence<int, fpk::minimax::asin_max - 1>{});
+  asin_cores<16, 17, 40, 64, 200>(150);
+  []<int... T>(std::integer_sequence<int, T...>) { (asins<11 + T>(40), ...); }(std::make_integer_sequence<int, fpk::full_bits - 10>{});
+  asin_attempts<0, id<"[-2..2] 1/4294967296 round_half_even|clamp">, id<"[-1..1] 1/1000">>(300);
+  asin_attempts<0, id<"[-2..2] 1/1099511627776 round_ceil|clamp">, id<"[-1..1] 1/1048576">>(300);
+  asin_attempts<0, id<"[-1..1] 1/1024 round_floor|clamp">, id<"[-1..1] 1/3">>(100);
+  asin_attempts<1, id<"[0..4] 1/4294967296 round_half_away|clamp">, id<"[-1..1] 1/1000">>(300);
+  asin_attempts<1, id<"[-4..4] 1/1099511627776 round_floor|clamp">, id<"[-1..1] 1/1048576">>(300);
+  asin_attempts<1, id<"[0..4] 1/1024 round_ceil|clamp">, id<"[-1..1] 1/7">>(100);
+  asin_paths<0, id<"[-2..2] 1/1024 round_floor|clamp">, id<"[-1..1] 1/1000">>(120);
+  asin_paths<0, id<"[-2..2] 1/65536 round_half_even|clamp">, id<"[-1..1] 1/1048576">>(120);
+  asin_paths<1, id<"[0..4] 1/1024 round_ceil|clamp">, id<"[-1..1] 1/1000">>(120);
+  asin_paths<1, id<"[-4..4] 1/65536 round_half_away|clamp">, id<"[-1..1] 1/3">>(120);
+  asin_paths<0, id<"[-2..2] 1/1024 round_toward_zero|clamp">, id<"[-1..1] 1/1000000000000000000000000000000">>(60);
+  asin_paths<1, id<"[0..4] 1/1024 round_floor|clamp">, id<"[-1..1] 1/1000000000000000000000000000000">>(60);
+  asin_dd_attempts<0, id<"[-2..2] 1/1000000000000000 round_floor|clamp">, id<"[-1..1] 1/1000">>(150);
+  asin_dd_attempts<0, id<"[-1..1] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-1..1] 1/1208925819614629174706176">>(150);
+  asin_dd_attempts<0, id<"[-2..2] 1/1000000000000000 round_half_even|clamp">, id<"[-1..1] 1/1024">>(100);
+  asin_dd_attempts<1, id<"[0..4] 1/1000000000000000 round_half_away|clamp">, id<"[-1..1] 1/1000">>(150);
+  asin_dd_attempts<1, id<"[-4..4] 1/1208925819614629174706176 round_floor|clamp">, id<"[-1..1] 1/1208925819614629174706176">>(150);
+  asin_dd_attempts<1, id<"[0..4] 1/1000000000000000 round_ceil|clamp">, id<"[-1..1] 1/1024">>(100);
 }
 
 // terms: series_terms, the length of a series' sum at scale S, for every S of 18 to 317 and some larger ones.
@@ -2321,6 +2552,7 @@ int main(int argc, char** argv)
   roots();
   inverse_hyperbolics();
   arctangents();
+  arcsines();
   using enum engine::series;
   all_terms<exp, sin, cos, sinh, cosh, log1p, atanh>();
 }

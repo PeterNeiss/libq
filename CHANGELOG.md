@@ -7,7 +7,8 @@
 - The logarithms' tables build about four times faster at compile time, and ten times
   for outputs or inputs of several hundred bits. Same results.
 - The Lean proofs that every build stores the same result cover `tan`, `pow`,
-  `pow_base`, `sqrt`, `cbrt`, `hypot`, `asinh`, `acosh`, `atanh`, `atan` and `atan2` too.
+  `pow_base`, `sqrt`, `cbrt`, `hypot`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin` and
+  `acos` too.
 - `asinh` and `acosh` on the double-double tier add their argument's two parts with
   `two_sum`: `fast_two_sum` relied on ties rounding to even next to a power of two.
   `asinh` takes about 0.5 ns more there, `acosh` the same.
