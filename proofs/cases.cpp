@@ -2,6 +2,7 @@
 // Results of the library's own functions on random inputs, one case per line, for Check.lean to compute again with the
 // definitions that the proofs are about. check.sh builds and runs it. Doubles print as their bits.
 #include <q/math.hpp>
+#include <q/units/math.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -18,7 +19,7 @@ namespace ddk    = q::math::detail::dd;
 
 std::mt19937_64 rng;
 
-double unit() { return std::ldexp(static_cast<double>(rng() >> 11), -53); } // in [0, 1)
+double unit01() { return std::ldexp(static_cast<double>(rng() >> 11), -53); } // in [0, 1)
 int    below(int n) { return static_cast<int>(rng() % static_cast<std::uint64_t>(n)); }
 
 void put(double d) { std::cout << ' ' << std::bit_cast<std::uint64_t>(d); }
@@ -129,7 +130,7 @@ template <class Out>
 double value()
 {
   const double lo{static_cast<double>(lower_of<Out>)}, hi{static_cast<double>(upper_of<Out>)};
-  const double notch{static_cast<double>(notch_of<Out>)}, v{lo + (hi - lo) * (1.1 * unit() - 0.05)};
+  const double notch{static_cast<double>(notch_of<Out>)}, v{lo + (hi - lo) * (1.1 * unit01() - 0.05)};
   if (rng() % 2)
     return v;
   return std::nearbyint(v / notch * 2) * notch / 2 + std::ldexp(notch * (below(3) - 1), -below(50));
@@ -163,12 +164,12 @@ void double_doubles(int n)
   while (n-- > 0)
   {
     const double notch{static_cast<double>(notch_of<Out>)};
-    double       h{value<Out>()}, l{std::ldexp(h * (2 * unit() - 1), -54 - below(8))};
+    double       h{value<Out>()}, l{std::ldexp(h * (2 * unit01() - 1), -54 - below(8))};
     double       bound{std::ldexp(notch, -1 - below(60))};
     if (rng() % 2) // about the margin away from a boundary, where the margin alone decides
     {
       h     = std::nearbyint(h / notch * 2) * notch / 2;
-      l     = (2 * unit() - 1) * 3 * margin * notch;
+      l     = (2 * unit01() - 1) * 3 * margin * notch;
       bound = std::ldexp(notch, -70);
     }
     const ddk::dd v{ddk::fast_two_sum(h, l)};
@@ -205,7 +206,7 @@ void trig(int n)
   using K = fpk::trig_k<T>;
   while (n-- > 0)
   {
-    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    double x{(2 * unit01() - 1) * std::ldexp(1.0, 20 - below(40))};
     if (rng() % 4 == 0) // next to a quadrant's edge
       x = std::nearbyint(x) * fpk::pi_half / 2;
     if (!(std::fabs(x) <= 0x1p20))
@@ -250,7 +251,7 @@ void cores(int n)
   while (n-- > 0)
   {
     const auto          den{static_cast<std::int64_t>(rng() >> (1 + below(62))) + 1};
-    const double        x{(2 * unit() - 1) * std::ldexp(1.0, Mag - below(12))};
+    const double        x{(2 * unit01() - 1) * std::ldexp(1.0, Mag - below(12))};
     const auto          num{static_cast<std::int64_t>(std::fmax(-0x1p62, std::fmin(0x1p62, x * static_cast<double>(den))))};
     const wide_rational<1> v{wide_sint<1>{num}, wide_sint<1>{den}};
     const auto one = [&]<engine::trig Fn, int P>()
@@ -305,7 +306,7 @@ void exps(int n)
   using K = fpk::exp_k<T>;
   while (n-- > 0)
   {
-    const double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    const double x{(2 * unit01() - 1) * std::ldexp(700.0, -below(30))};
     double       bound;
     const double v{K::exp(x, bound)};
     std::cout << 'E';
@@ -326,7 +327,7 @@ void exps_logs_base(int n)
   using L = fpk::log_k<T>;
   while (n-- > 0)
   {
-    const double x{(2 * unit() - 1) * std::ldexp(1000.0, -below(30))}, y{std::ldexp(1 + unit(), 64 - below(128))};
+    const double x{(2 * unit01() - 1) * std::ldexp(1000.0, -below(30))}, y{std::ldexp(1 + unit01(), 64 - below(128))};
     const bool   ten{rng() % 2 != 0};
     double       bound, bound_l;
     const double v{K::exp2(x, bound)}, l{ten ? L::log10(y, bound_l) : L::log2(y, bound_l)};
@@ -347,7 +348,7 @@ void hyperbolics(int n)
   constexpr bool plain{T <= fpk::plain_bits};
   while (n-- > 0)
   {
-    const double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    const double x{(2 * unit01() - 1) * std::ldexp(700.0, -below(30))};
     double       bound;
     const auto   line = [&](std::int64_t fn, double v, double rel, double abs)
     {
@@ -368,8 +369,8 @@ void hyperbolics(int n)
 std::pair<std::int64_t, std::int64_t> growing_argument(int mag, int kmax)
 {
   const auto   den{static_cast<std::int64_t>(rng() >> (13 + below(50))) + 1};
-  const double x{rng() % 2 ? (2 * unit() - 1) * std::ldexp(1.0, mag - below(22))
-                           : (rng() % 2 ? 1 : -1) * (kmax + 3 * unit()) * fpk::ln2_full};
+  const double x{rng() % 2 ? (2 * unit01() - 1) * std::ldexp(1.0, mag - below(22))
+                           : (rng() % 2 ? 1 : -1) * (kmax + 3 * unit01()) * fpk::ln2_full};
   return {static_cast<std::int64_t>(x * static_cast<double>(den)), den};
 }
 
@@ -474,9 +475,9 @@ void logs(int n)
   using K = fpk::log_k<T>;
   while (n-- > 0)
   {
-    double x{std::ldexp(1 + unit(), 64 - below(128))};
+    double x{std::ldexp(1 + unit01(), 64 - below(128))};
     if (rng() % 3 == 0) // near 1
-      x = 1 + (2 * unit() - 1) * std::ldexp(1.0, -below(52));
+      x = 1 + (2 * unit01() - 1) * std::ldexp(1.0, -below(52));
     if (!(x > 0))
       continue;
     double       bound;
@@ -603,11 +604,11 @@ void tables()
 }
 
 // A: the double-double operations on operands of any size.
-double operand() { return (2 * unit() - 1) * std::ldexp(1.0, 30 - below(60)); }
+double operand() { return (2 * unit01() - 1) * std::ldexp(1.0, 30 - below(60)); }
 ddk::dd dd_operand()
 {
   const double h{rng() % 8 ? operand() : 0.0};
-  return ddk::fast_two_sum(h, h * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)));
+  return ddk::fast_two_sum(h, h * (2 * unit01() - 1) * std::ldexp(1.0, -53 - below(20)));
 }
 void operations(int n)
 {
@@ -639,12 +640,12 @@ void dd_trig(std::int64_t set, double abs, int n)
 {
   while (n-- > 0)
   {
-    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    double x{(2 * unit01() - 1) * std::ldexp(1.0, 20 - below(40))};
     if (rng() % 4 == 0) // next to a step of the reduction
       x = std::nearbyint(x) * (fpk::pi_double / 128);
     if (!(std::fabs(x) <= 0x1p20))
       continue;
-    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit01() - 1) * std::ldexp(1.0, -53 - below(20)))};
     const bool    cos{rng() % 2 != 0};
     double        bound;
     const ddk::dd v{cos ? Set::cos(a, bound) : Set::sin(a, bound)};
@@ -663,12 +664,12 @@ void dd_exp(std::int64_t set, double rel, double red, int n)
 {
   while (n-- > 0)
   {
-    double x{(2 * unit() - 1) * std::ldexp(700.0, -below(30))};
+    double x{(2 * unit01() - 1) * std::ldexp(700.0, -below(30))};
     if (rng() % 4 == 0) // next to a step of the reduction
       x = std::nearbyint(x * 5909) * (fpk::ln2_full / 4096);
     if (!(std::fabs(x) <= 700))
       continue;
-    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit01() - 1) * std::ldexp(1.0, -53 - below(20)))};
     double        bound;
     const ddk::dd v{Set::exp(a, bound)};
     std::cout << 'P';
@@ -685,8 +686,8 @@ void dd_hyp(std::int64_t set, double rel, double red, int n)
 {
   while (n-- > 0)
   {
-    const double  x{(2 * unit() - 1) * std::ldexp(700.0, -below(80))}; // also where e^x is 1 with a tiny low part
-    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const double  x{(2 * unit01() - 1) * std::ldexp(700.0, -below(80))}; // also where e^x is 1 with a tiny low part
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit01() - 1) * std::ldexp(1.0, -53 - below(20)))};
     const auto    line = [&](std::int64_t fn, ddk::dd v, double bound)
     {
       std::cout << 'd';
@@ -714,12 +715,12 @@ void dd_log(std::int64_t set, double abs, double per, int n)
 {
   while (n-- > 0)
   {
-    double x{std::ldexp(1 + unit(), 64 - below(128))};
+    double x{std::ldexp(1 + unit01(), 64 - below(128))};
     if (rng() % 3 == 0) // near 1
-      x = 1 + (2 * unit() - 1) * std::ldexp(1.0, -1 - below(52));
+      x = 1 + (2 * unit01() - 1) * std::ldexp(1.0, -1 - below(52));
     if (rng() % 4 == 0) // on a point of the table
       x = std::ldexp(static_cast<double>(96 + below(97)), -7 - below(3));
-    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20)))};
+    const ddk::dd a{ddk::fast_two_sum(x, x * (2 * unit01() - 1) * std::ldexp(1.0, -53 - below(20)))};
     double        bound;
     const ddk::dd v{Set::log(a, bound)};
     std::cout << 'Q';
@@ -757,7 +758,7 @@ In random_num()
   {
     const auto   den{static_cast<std::int64_t>(1 + rng() % static_cast<std::uint64_t>(grid_numerator(grid_of<In>.MaxDenominator)))};
     const double lo{static_cast<double>(lower_of<In>)}, hi{static_cast<double>(upper_of<In>)};
-    const double v{std::nearbyint((lo + (hi - lo) * unit()) * static_cast<double>(den))};
+    const double v{std::nearbyint((lo + (hi - lo) * unit01()) * static_cast<double>(den))};
     return In::from_raw(rational{static_cast<std::int64_t>(v), den}, unsafe);
   }
   else
@@ -875,7 +876,7 @@ void tans(int n)
   using K = fpk::trig_k<T>;
   while (n-- > 0)
   {
-    double x{(2 * unit() - 1) * std::ldexp(1.0, 20 - below(40))};
+    double x{(2 * unit01() - 1) * std::ldexp(1.0, 20 - below(40))};
     if (rng() % 3 == 0) // next to a multiple of π/4, half of them poles or zeros
       x = std::nearbyint(x) * (fpk::pi_half / 2) * (1 + std::ldexp(static_cast<double>(below(9)) - 4, -52));
     if (!(std::fabs(x) <= 0x1p20))
@@ -893,7 +894,7 @@ void tans(int n)
 inline wide_rational<1> tan_input(int mag)
 {
   const auto den{static_cast<std::int64_t>(rng() >> (1 + below(62))) + 1};
-  double     x{(2 * unit() - 1) * std::ldexp(1.0, mag - below(12))};
+  double     x{(2 * unit01() - 1) * std::ldexp(1.0, mag - below(12))};
   if (rng() % 4 == 0)
     x = std::nearbyint(x) * fpk::pi_half;
   const auto num{static_cast<std::int64_t>(std::fmax(-0x1p62, std::fmin(0x1p62, x * static_cast<double>(den))))};
@@ -1043,9 +1044,9 @@ void pow_logs(int n)
 {
   while (n-- > 0)
   {
-    double x{std::ldexp(1 + unit(), below(140) - 70)};
+    double x{std::ldexp(1 + unit01(), below(140) - 70)};
     if (rng() % 2 == 0) // next to 1, and to the powers of 2 and √2 where the mantissa turns
-      x = std::ldexp(rng() % 2 == 0 ? 1.0 : 0x1.6a09e667f3bcdp+0, below(5) - 2) * (1 + std::ldexp(2 * unit() - 1, -below(rng() % 2 == 0 ? 54 : 12)));
+      x = std::ldexp(rng() % 2 == 0 ? 1.0 : 0x1.6a09e667f3bcdp+0, below(5) - 2) * (1 + std::ldexp(2 * unit01() - 1, -below(rng() % 2 == 0 ? 54 : 12)));
     double       lo;
     const double hi{fpk::log_k<T>::value_hl(x, lo)};
     std::cout << "pow_log";
@@ -1057,14 +1058,14 @@ void pow_logs(int n)
 // A base from 2^-64 to 2^64, and an exponent with |e·ln b| up to about `most`.
 inline std::pair<double, double> pow_input(double most)
 {
-  double b{std::ldexp(1 + unit(), below(127) - 63)};
+  double b{std::ldexp(1 + unit01(), below(127) - 63)};
   if (rng() % 3 == 0)
-    b = 1 + std::ldexp(2 * unit() - 1, -below(50));
+    b = 1 + std::ldexp(2 * unit01() - 1, -below(50));
   const double l{std::log(b)};
   if (l == 0)
-    return {b, 8 * unit()};
-  const double y{rng() % 8 == 0 ? (rng() % 2 == 0 ? 743 + 4 * unit() : -743 - 4 * unit()) // where the kernel stops
-                                : (2 * unit() - 1) * std::ldexp(most, -below(20))};
+    return {b, 8 * unit01()};
+  const double y{rng() % 8 == 0 ? (rng() % 2 == 0 ? 743 + 4 * unit01() : -743 - 4 * unit01()) // where the kernel stops
+                                : (2 * unit01() - 1) * std::ldexp(most, -below(20))};
   return {b, y / l};
 }
 template <int T>
@@ -1099,7 +1100,7 @@ void pow_lns(int n)
   using E = fpk::exp_k<T>;
   while (n-- > 0)
   {
-    const double x{(2 * unit() - 1) * std::ldexp(1000, -below(20))};
+    const double x{(2 * unit01() - 1) * std::ldexp(1000, -below(20))};
     double       bound, y;
     const double v{fpk::pow_k<T>::pow_ln(x, engine::ln_base<B>.Hi, engine::ln_base<B>.Lo, bound, y)};
     if (!(v < 0x1p1023))
@@ -1115,7 +1116,7 @@ void pow_lns(int n)
 inline wide_rational<1> pow_fraction(int bits, int mag)
 {
   const auto den{static_cast<std::int64_t>(rng() >> (64 - 1 - below(bits))) + 1};
-  const auto num{std::fmin(std::ldexp(1.0, bits) - 1, unit() * std::ldexp(static_cast<double>(den), mag - below(mag + 6)))};
+  const auto num{std::fmin(std::ldexp(1.0, bits) - 1, unit01() * std::ldexp(static_cast<double>(den), mag - below(mag + 6)))};
   return {wide_sint<1>{static_cast<std::int64_t>(num)}, wide_sint<1>{den}};
 }
 inline wide_rational<1> negated(wide_rational<1> v, bool minus) { return minus ? wide_rational<1>{-v.Num, v.Den} : v; }
@@ -1372,7 +1373,7 @@ void roots_of_doubles(int n)
 {
   while (n-- > 0)
   {
-    const double x{std::ldexp(1 + unit(), below(2000) - 1000)};
+    const double x{std::ldexp(1 + unit01(), below(2000) - 1000)};
     std::cout << "root";
     put(x), put(std::sqrt(x));
     std::cout << '\n';
@@ -1448,7 +1449,7 @@ void cbrts(int n)
 {
   while (n-- > 0)
   {
-    const double x{(rng() % 2 == 0 ? -1 : 1) * std::ldexp(1 + unit(), below(127) - 63) * (rng() % 30 == 0 ? 0 : 1)};
+    const double x{(rng() % 2 == 0 ? -1 : 1) * std::ldexp(1 + unit01(), below(127) - 63) * (rng() % 30 == 0 ? 0 : 1)};
     double       bound{0};
     const double v{fpk::pow_k<T>::cbrt(x, bound)};
     std::cout << "cbrt_double";
@@ -1460,8 +1461,8 @@ void cbrts(int n)
 // root_kernel  ddk::sqrt (2), and the lean (3) and the full (4) set's cbrt: argument and value; hypot_kernel: ddk::hypot.
 inline ddk::dd random_dd(int from, int to)
 {
-  const double hi{std::ldexp(1 + unit(), from + below(to - from))};
-  return {hi, (rng() % 8 == 0 ? 0 : 1) * hi * std::ldexp(2 * unit() - 1, -53 - below(30))};
+  const double hi{std::ldexp(1 + unit01(), from + below(to - from))};
+  return {hi, (rng() % 8 == 0 ? 0 : 1) * hi * std::ldexp(2 * unit01() - 1, -53 - below(30))};
 }
 void root_kernels(int n)
 {
@@ -1622,7 +1623,7 @@ void hypots(int n)
 {
   while (n-- > 0)
   {
-    const double x{std::ldexp(1 + unit(), below(60) - 30)}, y{x * std::ldexp(1 + unit(), below(40) - 20)};
+    const double x{std::ldexp(1 + unit01(), below(60) - 30)}, y{x * std::ldexp(1 + unit01(), below(40) - 20)};
     std::cout << "hypot_double";
     put(x), put(y), put(fpk::fp_hypot(x, y));
     std::cout << '\n';
@@ -1857,11 +1858,11 @@ void ahyp_doubles(int n)
     const int fn{below(3)};
     double    x{};
     if (fn == 0)
-      x = (rng() % 2 ? 1 : -1) * std::ldexp(1 + unit(), 30 - below(70));
+      x = (rng() % 2 ? 1 : -1) * std::ldexp(1 + unit01(), 30 - below(70));
     else if (fn == 1)
-      x = 1 + std::ldexp(1 + unit(), 20 - below(70));
+      x = 1 + std::ldexp(1 + unit01(), 20 - below(70));
     else
-      x = (rng() % 2 ? 1 : -1) * (rng() % 2 ? unit() : 1 - std::ldexp(1 + unit(), -1 - below(50)));
+      x = (rng() % 2 ? 1 : -1) * (rng() % 2 ? unit01() : 1 - std::ldexp(1 + unit01(), -1 - below(50)));
     double       bound;
     const double v{fn == 0 ? L::asinh(x, bound) : fn == 1 ? L::acosh(x, bound) : L::atanh(x, bound)};
     std::cout << "ahyp_double";
@@ -1988,19 +1989,19 @@ void atans(int n)
   std::cout << '\n';
   while (n-- > 0)
   {
-    double x{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    double x{(2 * unit01() - 1) * std::ldexp(1.0, 64 - below(128))};
     if (rng() % 4 == 0) // next to tan(π/12) or 1
-      x = (rng() % 2 ? fpk::tan_pi12 : 1.0) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+      x = (rng() % 2 ? fpk::tan_pi12 : 1.0) * (1 + (2 * unit01() - 1) * std::ldexp(1.0, -40 - below(13)));
     if (rng() % 16 == 0)
       x = 0;
     std::cout << "atan_double";
     put(std::int64_t{T}), put(std::int64_t{K::N}), put(x), put(K::value(x));
     std::cout << '\n';
-    double y{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    double y{(2 * unit01() - 1) * std::ldexp(1.0, 64 - below(128))};
     if (rng() % 8 == 0)
       y = 0;
     if (rng() % 4 == 0) // next to the octant's or the step's edge
-      y = x * (rng() % 2 ? 1.0 : fpk::tan_pi12) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+      y = x * (rng() % 2 ? 1.0 : fpk::tan_pi12) * (1 + (2 * unit01() - 1) * std::ldexp(1.0, -40 - below(13)));
     double bound;
     std::cout << "atan2_double";
     put(std::int64_t{T}), put(std::int64_t{K::N}), put(y), put(x), put(K::atan2(y, x, bound));
@@ -2012,12 +2013,12 @@ void atans(int n)
 template <class Set>
 void dd_atans(std::int64_t set, int n)
 {
-  const auto dd_of = [](double h) { return ddk::fast_two_sum(h, h * (2 * unit() - 1) * std::ldexp(1.0, -53 - below(20))); };
+  const auto dd_of = [](double h) { return ddk::fast_two_sum(h, h * (2 * unit01() - 1) * std::ldexp(1.0, -53 - below(20))); };
   while (n-- > 0)
   {
-    double h{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    double h{(2 * unit01() - 1) * std::ldexp(1.0, 64 - below(128))};
     if (rng() % 4 == 0) // next to a step j/32 or to 1
-      h = (below(33) / 32.0) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+      h = (below(33) / 32.0) * (1 + (2 * unit01() - 1) * std::ldexp(1.0, -40 - below(13)));
     if (rng() % 16 == 0)
       h = 0;
     const ddk::dd x{dd_of(h)};
@@ -2027,11 +2028,11 @@ void dd_atans(std::int64_t set, int n)
     for (const double d : {x.Hi, x.Lo, v.Hi, v.Lo})
       put(d);
     std::cout << '\n';
-    double g{(2 * unit() - 1) * std::ldexp(1.0, 64 - below(128))};
+    double g{(2 * unit01() - 1) * std::ldexp(1.0, 64 - below(128))};
     if (rng() % 8 == 0)
       g = 0;
     if (rng() % 4 == 0)
-      g = h * (below(33) / 32.0) * (1 + (2 * unit() - 1) * std::ldexp(1.0, -40 - below(13)));
+      g = h * (below(33) / 32.0) * (1 + (2 * unit01() - 1) * std::ldexp(1.0, -40 - below(13)));
     const ddk::dd y{dd_of(g)};
     const ddk::dd w{Set::atan2(y, x)};
     std::cout << "atan2_dd";
@@ -2246,7 +2247,7 @@ void arctangents()
 wide_rational<1> arcsin_fraction()
 {
   const std::int64_t d{static_cast<std::int64_t>((rng() >> (2 + below(61))) | 2)};
-  std::int64_t       n{static_cast<std::int64_t>(static_cast<double>(d) * unit())};
+  std::int64_t       n{static_cast<std::int64_t>(static_cast<double>(d) * unit01())};
   switch (rng() % 8)
   {
   case 0: n = 0; break;
@@ -2289,7 +2290,7 @@ void asins(int n)
   std::cout << '\n';
   while (n-- > 0)
   {
-    double x{unit() * std::ldexp(1.0, -below(60))};
+    double x{unit01() * std::ldexp(1.0, -below(60))};
     switch (rng() % 8)
     {
     case 0: x = 1.0 - std::ldexp(static_cast<double>(below(8)), -53); break;
@@ -2410,16 +2411,16 @@ void dd_arcs(std::int64_t set, int n)
 {
   while (n-- > 0)
   {
-    double h{unit()};
+    double h{unit01()};
     switch (rng() % 8)
     {
     case 0: h = 1.0 - std::ldexp(static_cast<double>(below(8)), -53); break;
     case 1: h = 0x1.6a09e667f3bcdp-1 + std::ldexp(static_cast<double>(below(17)) - 8, -53); break; // near √½
-    case 2: h = std::ldexp(unit(), -below(80)); break;
+    case 2: h = std::ldexp(unit01(), -below(80)); break;
     case 3: h = static_cast<double>(below(129)) / 128; break;
     default: break;
     }
-    double l{(2 * unit() - 1) * std::ldexp(h, -54)};
+    double l{(2 * unit01() - 1) * std::ldexp(h, -54)};
     if (rng() % 4 == 0 || h == 1.0)
       l = h == 1.0 ? -std::fabs(l) : 0.0;
     const ddk::dd x{rng() % 2 ? ddk::dd{-h, -l} : ddk::dd{h, l}};
@@ -2430,6 +2431,173 @@ void dd_arcs(std::int64_t set, int n)
     put(std::int64_t{1}), put(set), put(x.Hi), put(x.Lo), put(w.Hi), put(w.Lo);
     std::cout << '\n';
   }
+}
+
+// pi_trig_core  sin (Fn 0) or cos (1) of t = num/den half turns at W: the approximation, and exact() ("-" for none).
+// pi_scale_core t·π (Fn 1) or t/π (0) at W for |t| ≤ 2^Bits: the approximation.
+template <int W>
+void pi_core_lines(const wide_rational<1>& x, std::uint64_t n, std::uint64_t d, bool neg)
+{
+  using J = wide_sint<3>;
+  const J num{J{x.Num} * J{n} * J{neg ? -1 : 1}}, den{J{x.Den} * J{d}};
+  [&]<bool... C>(std::integer_sequence<bool, C...>)
+  {
+    ((
+       [&]
+       {
+         const engine::pi_trig_core<1, C, 1, 64> core{x, n, d, neg};
+         const auto a{core.template run<W>()};
+         std::cout << "pi_trig_core", put(std::int64_t{C}), put(num), put(den), put(std::int64_t{W});
+         put(static_cast<wide_sint<5>>(a.Value)), put(static_cast<std::int64_t>(a.Scale)), put(static_cast<std::int64_t>(a.Error));
+         if (const auto e{core.exact()})
+           put(static_cast<J>(e->Num)), put(static_cast<J>(e->Den));
+         else
+           std::cout << " - -";
+         std::cout << '\n';
+       }()),
+     ...);
+  }(std::integer_sequence<bool, false, true>{});
+  [&]<int... P>(std::integer_sequence<int, P...>)
+  {
+    ((
+       [&]
+       {
+         const engine::pi_scale_core<1, 80, P, 1, 64> core{x, n, d, neg};
+         const auto a{core.template run<W>()};
+         std::cout << "pi_scale_core", put(std::int64_t{P > 0}), put(std::int64_t{80}), put(num), put(den);
+         put(std::int64_t{W}), put(static_cast<wide_sint<5>>(a.Value)), put(static_cast<std::int64_t>(a.Scale));
+         put(static_cast<std::int64_t>(a.Error)), std::cout << '\n';
+       }()),
+     ...);
+  }(std::integer_sequence<int, 1, -1>{});
+}
+void pi_cores(int n)
+{
+  for (std::int64_t k = -48; k <= 48; ++k) // every multiple of 15°: each of Niven's values and its neighbours
+    pi_core_lines<16>({wide_sint<1>{15 * k}, wide_sint<1>{1}}, 1, 180, false);
+  while (n-- > 0)
+  {
+    wide_rational<1> x{wide_sint<1>{static_cast<std::int64_t>(rng() >> (24 + below(30))) - (1LL << 20)},
+                       wide_sint<1>{static_cast<std::int64_t>((rng() >> (40 + below(20))) | 1)}};
+    std::uint64_t f{(rng() >> (44 + below(18))) | 1}, d{(rng() >> (44 + below(18))) | 1};
+    if (rng() % 3 == 0) // whole degrees: Niven's values at multiples of 30°
+      x = {wide_sint<1>{15 * (static_cast<std::int64_t>(below(97)) - 48)}, wide_sint<1>{1}}, f = 1, d = 180;
+    const bool neg{rng() % 4 == 0};
+    pi_core_lines<16>(x, f, d, neg), pi_core_lines<40>(x, f, d, neg), pi_core_lines<64>(x, f, d, neg);
+    pi_core_lines<200>(x, f, d, neg);
+  }
+}
+
+// pi_trig_path  the integer path's slot of sin (Fn 0) or cos (1) of In in a unit of factor N/D·π: near, the start and
+//               deep precisions, t as num/den, the slot.
+// pi_cast_path  value_cast's: up, Bits, near, the start and deep precisions, num, den, the slot.
+template <bool Cos, class Out, class In, std::int64_t N, std::int64_t D>
+void pi_trig_paths(int n)
+{
+  constexpr int W{engine::start_bits<Out>}, near{engine::input_bits<In> + std::bit_width(std::uint64_t{N})
+                                                                       + std::bit_width(std::uint64_t{D})};
+  using core = engine::pi_trig_core<engine::input_limbs<In>, Cos, 1, near>;
+  using J    = wide_sint<engine::input_limbs<In> + 2>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(n % 9 == 0 ? In{0} : random_num<In>())};
+    const core c{x, static_cast<std::uint64_t>(N), static_cast<std::uint64_t>(D), false};
+    output<Out>("pi_trig_path");
+    put(std::int64_t{Cos}), put(std::int64_t{near}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(static_cast<wide_sint<4>>(J{x.Num} * J{N})), put(static_cast<wide_sint<4>>(J{x.Den} * J{D}));
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(c))), std::cout << '\n';
+  }
+}
+template <bool Up, class Out, class In, std::int64_t N, std::int64_t D>
+void pi_cast_paths(int n)
+{
+  constexpr int W{engine::start_bits<Out>}, near{engine::input_bits<In> + std::bit_width(std::uint64_t{N})
+                                                                       + std::bit_width(std::uint64_t{D})};
+  constexpr int bits{engine::in_mag<In> + std::bit_width(std::uint64_t{N}) + 4};
+  using core = engine::pi_scale_core<engine::input_limbs<In>, bits, Up ? 1 : -1, 1, near>;
+  using J    = wide_sint<engine::input_limbs<In> + 2>;
+  while (n-- > 0)
+  {
+    const auto x{engine::exact_input(n % 9 == 0 ? In{0} : random_num<In>())};
+    const core c{x, static_cast<std::uint64_t>(N), static_cast<std::uint64_t>(D), false};
+    output<Out>("pi_cast_path");
+    put(std::int64_t{Up}), put(std::int64_t{bits}), put(std::int64_t{near}), put(std::int64_t{W});
+    put(std::int64_t{engine::deep_bits<core, W>});
+    put(static_cast<wide_sint<4>>(J{x.Num} * J{N})), put(static_cast<wide_sint<4>>(J{x.Den} * J{D}));
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(c))), std::cout << '\n';
+  }
+}
+
+// pi_trig_fp  pi_trig_double onto Out of sin (Fn 0) or cos (1) of a QR (a π unit): trig_k's sizes and Rel, j·A and B,
+//             the value, the bound, the slot.
+// pi_cast_fp  value_cast's double tier: up, j·A, B, the value, the bound, the slot.
+template <bool Cos, class Out, class QR>
+void pi_trig_attempts(int n)
+{
+  namespace fpk = q::math::detail::fp;
+  constexpr q::reference R{QR::reference};
+  using V = typename QR::rep;
+  using S = q::detail::pi_scaled<q::magnitude_of(R.unit()).Ratio, V>;
+  using K = fpk::trig_k<engine::fp_target<Out, engine::fp_sin>>;
+  static_assert(q::detail::pi_trig_fp<Out, Cos, R, V>);
+  while (n-- > 0)
+  {
+    const V            x{random_num<V>()};
+    constexpr double   c2{fpk::pi_double / (2.0 * static_cast<double>(S::b))};
+    std::int64_t       rem;
+    const std::int64_t k{S::reduce(x, rem)};
+    const double       r{static_cast<double>(rem) * c2};
+    const unsigned     qd{(static_cast<unsigned>(k) + (Cos ? 1u : 0u)) & 3u};
+    const double       p{(qd & 1u) != 0 ? fpk::cos_poly<K::NC>(r) : fpk::sin_poly<K::NS>(r)};
+    const double       v{(qd & 2u) != 0 ? -p : p};
+    const double       bound{K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny};
+    Out                out{};
+    const bool         decided{q::detail::pi_trig_double<Out, Cos, R, V>(x, out)};
+    output<Out>("pi_trig_fp");
+    put(std::int64_t{Cos}), put(std::int64_t{K::NS}), put(std::int64_t{K::NC}), put(K::Rel);
+    put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
+    put(v), put(bound), put(decided, out), std::cout << '\n';
+  }
+}
+template <class Out, class QR, auto U>
+void pi_cast_attempts(int n)
+{
+  namespace fpk = q::math::detail::fp;
+  constexpr q::reference  R{QR::reference};
+  constexpr q::unit_value u{decltype(U)::value};
+  constexpr q::magnitude  f{q::detail::conversion_factor<R.unit(), u>};
+  using V = typename QR::rep;
+  using S = q::detail::pi_scaled<f.Ratio, V>;
+  static_assert(S::ints && engine::fp_output<Out>);
+  while (n-- > 0)
+  {
+    const V          x{random_num<V>()};
+    constexpr double pi{fpk::pi_double};
+    constexpr double c{f.Pi == 1 ? pi / static_cast<double>(S::b) : 1.0 / (pi * static_cast<double>(S::b))};
+    const double     y{static_cast<double>(S::units(x) * S::a) * c};
+    const double     bound{0x1p-50 * __builtin_fabs(y)};
+    Out              out{};
+    const bool       decided{engine::fp_decide<Out>(y, bound, out)};
+    output<Out>("pi_cast_fp");
+    put(std::int64_t{f.Pi == 1}), put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
+    put(y), put(bound), put(decided, out), std::cout << '\n';
+  }
+}
+
+void pi_functions()
+{
+  pi_cores(60);
+  pi_trig_paths<false, id<"[-1..1] 1/1024 round_floor|clamp">, id<"[-1000..1000] 1/4">, 1, 180>(150);
+  pi_trig_paths<true, id<"[-1..1] 1/65536 round_half_even|clamp">, id<"[-1000..1000] 1/100">, 1, 180>(150);
+  pi_trig_paths<false, id<"[-1..1] 1/1024 round_ceil|clamp">, id<"[-4..4] 1/4096">, 2, 1>(150);
+  pi_trig_paths<true, id<"[-1..1] 1/1048576 round_half_away|clamp">, id<"[-1000000..1000000] 1/1000">, 1, 180>(100);
+  pi_cast_paths<true, id<"[-8..8] 1/1048576 round_half_even|clamp">, id<"[-360..360] 1/4">, 1, 180>(150);
+  pi_cast_paths<false, id<"[-1000..1000] 1/1024 round_floor|clamp">, id<"[-4..4] 1/4096">, 1, 1>(150);
+  pi_trig_attempts<false, id<"[-1..1] 1/1048576 round_half_even|clamp">, id<"[-1000..1000] 1/4 [deg]">>(300);
+  pi_trig_attempts<true, id<"[-1..1] 1/1099511627776 round_floor|clamp">, id<"[-1000..1000] 1/100 [deg]">>(300);
+  pi_trig_attempts<true, id<"[-1..1] 1/1024 round_ceil|clamp">, id<"[-360..360] [deg]">>(200);
+  pi_cast_attempts<id<"[-8..8] 1/1048576 round_half_even|clamp">, id<"[-360..360] 1/4 [deg]">, si::radian>(300);
+  pi_cast_attempts<id<"[-1000..1000] 1/1024 round_floor|clamp">, id<"[-8..8] 1/4096 [rad]">, si::degree>(300);
 }
 
 void arcsines()
@@ -2553,6 +2721,7 @@ int main(int argc, char** argv)
   inverse_hyperbolics();
   arctangents();
   arcsines();
+  pi_functions();
   using enum engine::series;
   all_terms<exp, sin, cos, sinh, cosh, log1p, atanh>();
 }

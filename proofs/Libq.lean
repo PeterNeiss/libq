@@ -81,6 +81,9 @@ public import Libq.AsinLean
 public import Libq.AsinFull
 public import Libq.AsinRes
 public import Libq.AsinCall
+public import Libq.PiCore
+public import Libq.PiCall
+public import Libq.PiTrig
 
 /-! The proofs rest on Lean's three standard axioms only: no `sorry`, no compiled evaluation. -/
 
@@ -163,6 +166,14 @@ public import Libq.AsinCall
 /-- info: 'Libq.arc_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.arc_determinism
+
+/-- info: 'Libq.piCast_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.piCast_determinism
+
+/-- info: 'Libq.piTrig_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.piTrig_determinism
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

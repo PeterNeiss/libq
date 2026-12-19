@@ -777,6 +777,54 @@ def check (f : Array String) : Bool := Id.run do
       | "lean_asin" => some (machine.leanAsinCoef k) | "lean_atan" => some (machine.leanAtanCoef (k + 1))
       | "full_atan" => some (machine.fullAtanCoef (k + 4)) | _ => none
     return c = some (d 3)
+  | "pi_trig_core" =>
+    let a := piTrigCore (z 1 = 1) (z 2) (z 3).toNat (z 4).toNat
+    let e : Option ℚ := if f[8]! = "-" then none else some (mkRat (z 8) (z 9).toNat)
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat ∧ piTrigExact (z 1 = 1) (z 2) (z 3).toNat = e
+  | "pi_scale_core" =>
+    let a := piScaleCore (z 1 = 1) (z 2).toNat (z 3) (z 4).toNat (z 5).toNat
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "pi_trig_path" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let near := (z 8).toNat; let W := startBits o
+    let num := z 11; let den := (z 12).toNat
+    let slot := match piTrigExact cosine num den with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps (piTrigCore cosine num den) (noQuick o) (precisions W (2 * near - 16)))
+    -- what `piTrig_determinism` asks of the input, the bits and the start
+    let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 1032
+    return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 9 = W ∧ z 10 = W + min (2 * near - 16) 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 13)
+  | "pi_cast_path" =>
+    let some o := parseOut f | return false
+    let up := z 7 = 1; let Bits := (z 8).toNat; let near := (z 9).toNat; let W := startBits o
+    let num := z 12; let den := (z 13).toNat
+    let slot := if num = 0 then o.store (roundedDiv o.mode 0 o.p)
+      else o.escalate (steps (piScaleCore up Bits num den) (noQuick o) (precisions W near))
+    -- what `piCast_determinism` asks
+    let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 2048 ∧ |mkRat num den| ≤ 2 ^ Bits
+    return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 10 = W ∧ z 11 = W + min near 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 14)
+  | "pi_trig_fp" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let NS := (z 8).toNat; let NC := (z 9).toNat
+    let ja := z 11; let B := (z 12).toNat
+    let v := machine.piTrigDouble NS NC cosine (piQuarter ja B).1 (piQuarter ja B).2 (B : ℚ)
+    let bound := machine.piTrigBound (d 10) v (machine.piTrigR (piQuarter ja B).2 (B : ℚ))
+    let j := match (machine.fpDecide o v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return 3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 ∧ trigRel NS NC ≤ 1001 / 1000 * d 10 -- what `TrigSize` asks
+      ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52 ∧ v = d 13 ∧ bound = d 14 ∧ j = opt 15
+  | "pi_cast_fp" =>
+    let some o := parseOut f | return false
+    let up := z 7 = 1; let ja := z 8; let B := (z 9).toNat
+    let v := machine.piCastDouble up (ja : ℚ) (B : ℚ)
+    let bound := machine.piCastBound v
+    let j := match (machine.fpDecide o v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 53 ∧ v = d 10 ∧ bound = d 11 ∧ j = opt 12
   | "asin_step" => return asinStep.getD (z 1).toNat 0 = (z 2).toNat ∧ asinStep.length = 92
   | "asin_dd" =>
     let v := machine.ddArc (z 2 = 1) (z 1 = 1) ⟨d 3, d 4⟩
