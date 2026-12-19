@@ -945,8 +945,9 @@ namespace q::math::detail::dd
     }
     static constexpr double Angle = full_atan::Abs;
 
-    // asin, acos = atan2 with √((1 − x)(1 + x)) as one argument: 1 ∓ x within 6U² (as x ± 1 above),
-    // the product 8U², the root 8U² + 7U², 15U² relative, which moves the angle by at most half of it.
+    // asin, acos = atan2 with √((1 − x)(1 + x)) as one argument: 1 ∓ x within 6.1U² (exact past ½) and 2.02U²,
+    // the product 8.05U² more, the root 13.41U² relative (cofactor_rel), which moves the angle by 0.51 of it:
+    // within Angle + 6.84U² (ddArcFull_err, proofs/Libq/AsinFull.lean).
     template <bool Acos, dd_type D>
     static D arc_value(D x) noexcept
     {
@@ -1080,28 +1081,20 @@ namespace q::math::detail::dd
   // asin and acos for |x| ≤ 1, a = |x|, w = √(1 − a²): with θ = jπ/128 near asin a,
   // asin a = θ + asin(sin(asin a − θ)) = θ + asin d, d = a·cos θ − w·sin θ; acos x = π/2 − asin x.
   // j comes from the smaller m of a and w (m ≤ √½, the other side by 64 − j): the table's step at m rounded to 1/128,
-  // so |d| ≤ R: the rounding moves asin m by 1/256·1.43, and sin θ is the nearest to it (π/256 and a hair).
-  // 1 − a² = 1 − p − (p's error + 2a.Hi·a.Lo), in an exact sum: for p ≥ ½ the sum is exact but for
-  // a.Lo's terms (4U², 0 for a double a), and w ≥ 2^-26.5 there, or a.Hi = 1 and 1 − a² = −2a.Lo within 2^-54 of it;
-  // below, within 9U² with w ≥ √½. So w is within DW.
-  // d = dh + dl: the products' high parts are subtracted exactly. All bounds absolute (|a|, |w|, the table ≤ 1):
-  // - dl: 8 roundings within 7U, the dropped products of low parts (3U²), the table's error in both products, DW;
-  // - asin dh = dh + dh·t·P(t): four roundings, P's Horner error at t (Dz = U), the first omitted term (231/13312·d¹³);
-  //   dl's slope 1 + t/2 (omitted: ⅜t², with its rounding);
-  // - nπ/128 (n ≤ 128): the product's low part and π's error; it joins dh in an exact fast two-sum (π/128 > R, or n = 0);
-  // - the low sum: 4 roundings within L.
+  // where |asin m − θ| ≤ 0.0171 on every step (step_angle, proofs/Libq/AsinDD.lean), so |d.Hi| ≤ R.
+  // 1 − a² = 1 − p − (p's error + 2a.Hi·a.Lo) in an exact sum, within 10.1U², and w within 2^-75 (arcRoot_err).
+  // d = dh + dl: the products' high parts are subtracted exactly, |dl| ≤ 7U (arcD_err).
+  // asin d = dh + e + c: e = dl·(1 + t/2) in one fma, c = dh·t·P(t) with t = dh². The last fma takes c's product
+  // with the small terms s = v.Lo + q.Lo + n·π/128's low part ± e already summed, so only it rounds at c's size.
+  // Absolute: within 5.35·10^-22 (ddArcLean_err, proofs/Libq/AsinLean.lean), the sum of:
+  // - the tail: 4.12·10^-22 (arcTail_err): t's and dh·t's roundings, P's Horner error at t (Dz = U), the first
+  //   omitted term (231/13312·d¹³), dl's slope 1 + t/2 (omitted: ⅜t²); d's own error, 2.67·10^-23, mostly w's;
+  // - the sums: 0.96·10^-22 (arcSum_err): the last fma at |c| ≤ 8.634·10^-7, s's three roundings, and nπ/128's error
+  //   (n ≤ 128), which joins dh in an exact fast two-sum (π/128 > R, or n = 0).
   struct lean_asin
   {
-    static constexpr double            R  = 0.0183, T = R * R;
-    static constexpr double            DW = 0x1p-78;
-    static constexpr double            DL = 7 * unit_roundoff; // ≥ |dl|
-    static constexpr fpk::horner_bound HP = fpk::horner_error(lean_asin_c, T, unit_roundoff);
-    static constexpr double C  = R * T * HP.Mag; // ≥ |dh³·P|
-    static constexpr double ED = 8 * unit_roundoff * DL + 3 * unit_roundoff2 + 2 * table_err + DW;
-    static constexpr double EC = R * T * HP.Err + 4 * unit_roundoff * C + 0.01736 * fpk::pow_n(R, 13) * 1.01
-                               + DL * (0.4 * T * T + 2 * unit_roundoff);
-    static constexpr double L  = C + DL + 8 * unit_roundoff;
-    static constexpr double Abs = up(ED + EC + 4 * unit_roundoff * L + (table_err + 2 * unit_roundoff2) * 3.1416);
+    static constexpr double R   = 0.0173; // ≥ |d.Hi|
+    static constexpr double Abs = up(5.35e-22);
   };
 
   struct lean : kernels<lean>
@@ -1209,12 +1202,13 @@ namespace q::math::detail::dd
       const double dl  {(d.Lo + (p1.Lo - p2.Lo))
                         + (std::fma(a.Hi, cj.Lo, a.Lo * cj.Hi) - std::fma(w.Hi, sj.Lo, w.Lo * sj.Hi))};
       const double t   {d.Hi * d.Hi};
-      const double lo  {std::fma(dl, 0.5 * t, dl) + d.Hi * t * fpk::horner(t, lean_asin_c.C)};
+      const double e   {std::fma(dl, 0.5 * t, dl)};
       const double side{Acos ? -sign : 1.0};
       const double n   {Acos ? 64 - sign * j : static_cast<double>(j)};
       const D      q   {two_prod(n, C::PiStep.Hi)};
       const D      v   {fast_two_sum(q.Hi, side * d.Hi)};
-      const D      r   {fast_two_sum(v.Hi, v.Lo + (q.Lo + (n * C::PiStep.Lo + side * lo)))};
+      const double s   {v.Lo + (q.Lo + (n * C::PiStep.Lo + side * e))};
+      const D      r   {fast_two_sum(v.Hi, std::fma(side * (d.Hi * t), fpk::horner(t, lean_asin_c.C), s))};
       return Acos ? r : D{r.Hi * sign, r.Lo * sign};
     }
     static constexpr double Arc = lean_asin::Abs;

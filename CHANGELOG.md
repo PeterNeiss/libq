@@ -29,6 +29,11 @@
 - The double-double tier's full kernels and `cbrt`'s lean one take their error bounds from
   the Lean proofs too, up to 1.8 times smaller: fewer results fall to the integer path onto
   the finest notches, up to 6 % faster there (`cbrt` onto 2⁻⁶⁴ 7 %). Same results.
+- `asin` and `acos` on the double-double tier take the tail of their lean kernel's series in
+  one fma, after its small parts: one rounding at the tail's size, not four. The error bound
+  is 2.2 times smaller (5.35·10⁻²², as the Lean proof shows), so the lean kernel reaches one
+  more bit of output: `asin` onto 2⁻⁶⁶ takes 38 ns, was 65; `acos` onto 2⁻⁶⁵ 35 ns, was 63;
+  both are 8–11 % faster one notch coarser. Same results.
 - The full atan kernel's series is two terms shorter (its argument is within 1/128 now, so
   the rest stays below 10⁻³⁷): `atan`, `atan2`, `asin` and `acos` are 3–5 % faster onto the
   notches it takes. Same results.
