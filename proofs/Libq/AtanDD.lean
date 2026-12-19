@@ -62,10 +62,10 @@ def leanAngle (t base : DD α) (side : α) : DD α :=
   b.fastTwoSum s.hi (b.rnd (b.rnd (s.lo + base.lo)
     + side * b.rnd (t.lo - b.prod 64 (b.rnd (th * zh)) (b.horner b.leanAtanCoef zh 5 1))))
 
-/-- `full::angle`: atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))) in double-double but for T. -/
+/-- `full::angle`: atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))) in double-double but for T, T = 1/9 − z/11 + z²/13 − z³/15. -/
 def fullAngle (t base : DD α) (side : α) : DD α :=
   let z := b.ddSqr t
-  let p := b.ddAddBigOne (ddNeg (b.ddInv 7)) (b.rnd (z.hi * b.horner b.fullAtanCoef z.hi 6 4))
+  let p := b.ddAddBigOne (ddNeg (b.ddInv 7)) (b.rnd (z.hi * b.horner b.fullAtanCoef z.hi 4 4))
   let p := b.ddAddBig (b.ddInv 5) (b.ddMul z p)
   let p := b.ddAddBig (ddNeg (b.ddInv 3)) (b.ddMul z p)
   b.ddAddBig base (ddTimesSign (b.ddAddBig t (b.ddMul (b.ddMul t z) p)) side)

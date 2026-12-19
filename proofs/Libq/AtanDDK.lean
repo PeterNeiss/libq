@@ -390,7 +390,7 @@ variable {α : Type} [Field α] [LinearOrder α] (b : Machine α)
 /-- `full::angle`'s atan t, before the base. -/
 def fullAtanSeries (t : DD α) : DD α :=
   let z := b.ddSqr t
-  let p := b.ddAddBigOne (ddNeg (b.ddInv 7)) (b.rnd (z.hi * b.horner b.fullAtanCoef z.hi 6 4))
+  let p := b.ddAddBigOne (ddNeg (b.ddInv 7)) (b.rnd (z.hi * b.horner b.fullAtanCoef z.hi 4 4))
   let p := b.ddAddBig (b.ddInv 5) (b.ddMul z p)
   let p := b.ddAddBig (ddNeg (b.ddInv 3)) (b.ddMul z p)
   b.ddAddBig t (b.ddMul (b.ddMul t z) p)
@@ -402,13 +402,13 @@ theorem fullAngle_eq (b : Build) (t base : DD ℝ) (side : ℝ) :
 
 theorem fullAtanTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (tAtan ^ 2 : ℚ))
     (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (tAtan ^ 2 : ℚ)) :
-    |polyFrom (fun k => ((fullA k : ℚ) : ℝ)) z 6 4| ≤ 0.111134
-      ∧ |b.horner b.fullAtanCoef z' 6 4 - polyFrom (fun k => ((fullA k : ℚ) : ℝ)) z 6 4| ≤ 0.222334 * U := by
+    |polyFrom (fun k => ((fullA k : ℚ) : ℝ)) z 4 4| ≤ 0.111134
+      ∧ |b.horner b.fullAtanCoef z' 4 4 - polyFrom (fun k => ((fullA k : ℚ) : ℝ)) z 4 4| ≤ 0.222334 * U := by
   have hR : (0 : ℚ) ≤ tAtan ^ 2 := by positivity
   have h := horner_err b (c := b.fullAtanCoef) (a := fullA) (e := fun k => coefErr (2 * k + 1)) hR
-    (by unfold u; norm_num) (fun k => coefErr_nonneg _) hz hz' 6 4 (fun i hi => fullAtanCoef_err b (by omega))
-  have v : (hornerBound fullA (fun k => coefErr (2 * k + 1)) (tAtan ^ 2) (2 * u) 6 4).1 ≤ 111134 / 1000000
-      ∧ (hornerBound fullA (fun k => coefErr (2 * k + 1)) (tAtan ^ 2) (2 * u) 6 4).2 ≤ 222334 / 1000000 * u := by
+    (by unfold u; norm_num) (fun k => coefErr_nonneg _) hz hz' 4 4 (fun i hi => fullAtanCoef_err b (by omega))
+  have v : (hornerBound fullA (fun k => coefErr (2 * k + 1)) (tAtan ^ 2) (2 * u) 4 4).1 ≤ 111134 / 1000000
+      ∧ (hornerBound fullA (fun k => coefErr (2 * k + 1)) (tAtan ^ 2) (2 * u) 4 4).2 ≤ 222334 / 1000000 * u := by
     decide +kernel
   have w₁ := (Rat.cast_le (K := ℝ)).2 v.1
   have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
@@ -418,7 +418,7 @@ theorem fullAtanTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (tAtan ^ 2 : ℚ
 
 set_option maxHeartbeats 2000000 in
 /-- **The full kernel's atan t**, every step in double-double but the tail's. -/
-theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| ≤ 0.015627) :
+theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| ≤ 0.0078127) :
     (b.fullAtanSeries t).Near (arctan t.val) (0.271 / 2 ^ 106) := by
   have hU := U_val
   have hη := η_pos
@@ -426,7 +426,7 @@ theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| �
   have hη'' := Build.η_le_U
   have hsl := Build.η_le_slack
   have v₂ : |t.val ^ 2| ≤ 2.44204e-4 := by
-    rw [abs_pow]; calc _ ≤ (0.015627 : ℝ) ^ 2 := by gcongr
+    rw [abs_pow]; calc _ ≤ (0.0078127 : ℝ) ^ 2 := by gcongr
       _ ≤ _ := by norm_num
   have t₀ : t.Near t.val 0 := ⟨ht, by simp⟩
   have hz : (b.ddSqr t).Near (t.val ^ 2) (1.48e-3 / 2 ^ 106) := t₀.sqr b hv (by norm_num)
@@ -437,8 +437,8 @@ theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| �
   unfold Machine.fullAtanSeries
   dsimp only
   set z := b.ddSqr t
-  set g := b.horner b.fullAtanCoef z.hi 6 4
-  set G := polyFrom (fun k => ((fullA k : ℚ) : ℝ)) (t.val ^ 2) 6 4 with hG
+  set g := b.horner b.fullAtanCoef z.hi 4 4
+  set G := polyFrom (fun k => ((fullA k : ℚ) : ℝ)) (t.val ^ 2) 4 4 with hG
   have w : |b.rnd (z.hi * g) - t.val ^ 2 * G| ≤ 1.09e-4 / 2 ^ 53 := by
     have e₁ := b.rnd_err (z.hi * g)
     have g₃ : |g| ≤ 0.111135 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
@@ -496,16 +496,16 @@ theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| �
     linarith)
   refine ⟨o₁, ?_⟩
   have S : t.val + t.val * t.val ^ 2 * (-(1 / 3) + t.val ^ 2 * (1 / 5 + t.val ^ 2 * (-(1 / 7) + t.val ^ 2 * G)))
-      = atanSum 10 t.val := by
+      = atanSum 8 t.val := by
     rw [hG, polyFrom_eq]
     norm_num [atanSum, Finset.sum_range_succ, fullA]; ring
-  have t₃ := abs_arctan_sub_atanSum 10 t.val
-  have t₄ : |t.val| ^ (2 * 10 + 1) / (2 * 10 + 1) ≤ 0.0001 / 2 ^ 106 := by
-    calc _ ≤ (0.015627 : ℝ) ^ (2 * 10 + 1) / (2 * 10 + 1) := by gcongr
+  have t₃ := abs_arctan_sub_atanSum 8 t.val
+  have t₄ : |t.val| ^ (2 * 8 + 1) / (2 * 8 + 1) ≤ 0.0001 / 2 ^ 106 := by
+    calc _ ≤ (0.0078127 : ℝ) ^ (2 * 8 + 1) / (2 * 8 + 1) := by gcongr
       _ ≤ _ := by norm_num
   have split : (b.ddAddBig t y₂).val - arctan t.val = ((b.ddAddBig t y₂).val - (t.val + y₂.val))
       + (y₂.val - t.val * t.val ^ 2 * (-(1 / 3) + t.val ^ 2 * (1 / 5 + t.val ^ 2 * (-(1 / 7) + t.val ^ 2 * G))))
-      - (arctan t.val - atanSum 10 t.val) := by rw [← S]; ring
+      - (arctan t.val - atanSum 8 t.val) := by rw [← S]; ring
   rw [split]
   refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
   have e := t₂.err
@@ -652,8 +652,8 @@ theorem fullAtanSeries_tiny (b : Build) {t : DD ℝ} (h₁ : |t.hi| ≤ 1 / 2 ^ 
     have : τ ≤ 1e-30 := by linarith
     norm_num; linarith
   obtain ⟨g₁, g₂⟩ := fullAtanTail_err b (z := 0) (z' := z.hi) (by rw [abs_zero]; exact_mod_cast hR) zh
-  set g := b.horner b.fullAtanCoef z.hi 6 4
-  have g₃ : |g| ≤ 1 := by have := abs_sub_abs_le_abs_sub g (polyFrom (fun k => ((fullA k : ℚ) : ℝ)) 0 6 4); rw [U_val] at g₂; linarith
+  set g := b.horner b.fullAtanCoef z.hi 4 4
+  have g₃ : |g| ≤ 1 := by have := abs_sub_abs_le_abs_sub g (polyFrom (fun k => ((fullA k : ℚ) : ℝ)) 0 4 4); rw [U_val] at g₂; linarith
   have w₁ := rnd_crude b (x := z.hi * g) (X := τ) (by rw [abs_mul]; nlinarith [abs_nonneg g, abs_nonneg z.hi])
   obtain ⟨i₁, i₂⟩ := ddInv_parts b (n := 7) (by norm_num)
   obtain ⟨j₁, j₂⟩ := ddInv_parts b (n := 5) (by norm_num)
@@ -817,7 +817,7 @@ theorem fullAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
   set y := Machine.ddTimesSign a side
   obtain ⟨yh, yl, yv⟩ := timesSign_parts (x := a) hs
   rcases ht with ⟨tOk, tv, hB0⟩ | ⟨t₁, t₂, hbig⟩
-  · have A := fullAtanSeries_err b tOk (tv.trans (by norm_num))
+  · have A := fullAtanSeries_err b tOk tv
     have at₁ : |arctan t.val| ≤ 0.0078127 := (abs_arctan_le t.val).trans tv
     have ah' : |a.hi| ≤ 0.007813 := (A.hi_le at₁).trans (by norm_num)
     have ah : |a.hi| ≤ 0.01563 := ah'.trans (by norm_num)
