@@ -8,7 +8,8 @@ public import Libq.AtanDDRes
 
 `lean::arc_value` and `full::arc_value` (include/q/math/detail/dd.hpp). The lean kernel takes θ = jπ/128 near asin a,
 a = |x|, from the table step of the smaller of a and w = √(1 − a²), and adds asin d, d = a·cos θ − w·sin θ, by a short
-series; acos is π/2 − asin x. The full kernel is atan2 with the cofactor √((1 − x)(1 + x)) as one argument.
+series, whose product joins the small terms in one fma; acos is π/2 − asin x. The full kernel is atan2 with the
+cofactor √((1 − x)(1 + x)) as one argument.
 -/
 
 @[expose] public section
@@ -54,12 +55,13 @@ def ddArcLean [FloorSemiring α] (acos : Bool) (x : DD α) : DD α :=
   let dl := b.rnd (b.rnd (d.lo + b.rnd (p1.lo - p2.lo))
     + b.rnd (b.rnd (a.hi * cj.lo + b.rnd (a.lo * cj.hi)) - b.rnd (w.hi * sj.lo + b.rnd (w.lo * sj.hi))))
   let t := b.rnd (d.hi * d.hi)
-  let lo := b.rnd (b.rnd (dl * (1 / 2 * t) + dl) + b.prod 95 (b.rnd (d.hi * t)) (b.horner b.leanAsinCoef t 5 0))
+  let e := b.rnd (dl * (1 / 2 * t) + dl)
   let side : α := if acos then -sign else 1
   let n : α := if acos then 64 - sign * j else j
   let q := b.twoProd n b.ddPiStep.hi
   let v := b.fastTwoSum q.hi (side * d.hi)
-  let r := b.fastTwoSum v.hi (b.rnd (v.lo + b.rnd (q.lo + b.rnd (b.prod 96 n b.ddPiStep.lo + side * lo))))
+  let s := b.rnd (v.lo + b.rnd (q.lo + b.rnd (b.prod 96 n b.ddPiStep.lo + side * e)))
+  let r := b.fastTwoSum v.hi (b.rnd (side * (b.rnd (d.hi * t) * b.horner b.leanAsinCoef t 5 0) + s))
   if acos then r else ⟨r.hi * sign, r.lo * sign⟩
 
 /-- `asin_cofactor`: √((1 − x)(1 + x)). -/

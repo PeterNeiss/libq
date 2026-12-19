@@ -5,7 +5,7 @@ public import Libq.AsinDDK
 /-!
 # The tail of the lean double-double kernel of asin
 
-asin d − d.hi from its series of six terms and d's low part, as `lean::arc_value` adds them.
+asin d − d.hi from its series of six terms and d's low part, as `lean::arc_value` forms them.
 -/
 
 @[expose] public section
@@ -135,16 +135,18 @@ theorem leanAsinCoef_err (b : Build) {k : ℕ} (hk : k < 5) :
     nlinarith [U_pos]
   push_cast; linarith
 
-/-- The tail's value lo, as the code adds dl·(1 + t/2) and d·t·P(t). -/
-noncomputable def arcLo (b : Build) (dh dl : ℝ) : ℝ :=
+/-- dl's share dl·(1 + t/2), rounded, and the series' d·t·P(t), which the code's last fma takes unrounded. -/
+noncomputable def arcE (b : Build) (dh dl : ℝ) : ℝ := b.rnd (dl * (1 / 2 * b.rnd (dh * dh)) + dl)
+noncomputable def arcC (b : Build) (dh : ℝ) : ℝ :=
   let t := b.rnd (dh * dh)
-  b.rnd (b.rnd (dl * (1 / 2 * t) + dl) + b.prod 95 (b.rnd (dh * t)) (b.horner b.leanAsinCoef t 5 0))
+  b.rnd (dh * t) * b.horner b.leanAsinCoef t 5 0
 
 set_option maxHeartbeats 2000000 in
-/-- **The tail**: d.hi + lo against asin D, for d.hi + dl within 10^-22 of D. -/
+/-- **The tail**: d.hi + e + c against asin D, for d.hi + dl within 10^-22 of D. -/
 theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁ : |dl| ≤ 7 * U)
     (hD : |dh + dl - D| ≤ 1e-22) :
-    |dh + arcLo b dh dl - arcsin D| ≤ 6.5e-22 + 1.0003 * |dh + dl - D| ∧ |arcLo b dh dl| ≤ 8.7e-7 := by
+    |dh + arcE b dh dl + arcC b dh - arcsin D| ≤ 4.12e-22 + 1.0003 * |dh + dl - D|
+      ∧ |arcC b dh| ≤ 8.6336e-7 ∧ |arcE b dh dl| ≤ 7.0016 * U := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   have ηU : η ≤ 1e-20 * U := by
@@ -213,24 +215,15 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
   have p5m : |p5| ≤ 5.1786e-6 := by
     have := abs_sub_abs_le_abs_sub p5 (dh * t); have : U * |dh * t| ≤ U * 5.1785e-6 := by gcongr
     rw [hU] at *; linarith
-  have q₁ := b.prod_err 95 p5 h
-  set q5 := b.prod 95 p5 h
   have pq : |p5 * h| ≤ 8.6336e-7 := by rw [abs_mul]; nlinarith [abs_nonneg p5, abs_nonneg h]
-  have q5m : |q5| ≤ 8.634e-7 := by
-    have := abs_sub_abs_le_abs_sub q5 (p5 * h); have : U * |p5 * h| ≤ U * 8.6336e-7 := by gcongr
-    rw [hU] at *; linarith
   have F₂ : |F| ≤ 7.0016 * U := by
     have := abs_sub_abs_le_abs_sub F (dl * (1 / 2 * t) + dl); have : U * |dl * (1 / 2 * t) + dl| ≤ U * (7.0015 * U) := by gcongr
     have : U * (7.0015 * U) ≤ 1e-15 * U := by rw [hU]; norm_num
     linarith
-  have l₁ := b.rnd_err (F + q5)
-  have lo_eq : arcLo b dh dl = b.rnd (F + q5) := rfl
-  have Fq : |F + q5| ≤ 8.6341e-7 := by have := abs_add_le F q5; rw [hU] at F₂; linarith
-  refine ⟨?_, ?_⟩
-  swap
-  · rw [lo_eq]; have := abs_sub_abs_le_abs_sub (b.rnd (F + q5)) (F + q5)
-    have : U * |F + q5| ≤ U * 8.6341e-7 := by gcongr
-    rw [hU] at *; linarith
+  have eE : arcE b dh dl = F := rfl
+  have eC : arcC b dh = p5 * h := rfl
+  rw [eE, eC]
+  refine ⟨?_, pq, F₂⟩
   -- the mathematics
   have D₁ : |dh + dl| ≤ 0.01731 := by have := abs_add_le dh dl; rw [hU] at dl₁; linarith
   have sh₁ := asin_shift (x := dh + dl) (e := D - (dh + dl)) (by linarith) (by rw [abs_sub_comm]; linarith)
@@ -276,11 +269,10 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
     have : 7 * U * (2.9931e-4 * U) / 2 ≤ 0.0011 * (U * U) := by nlinarith
     have t₁ := abs_add_le (F - (dl * (1 / 2 * t) + dl)) (dl * (t - z) / 2)
     linarith only [a₁, a₂, this, t₁, ηs]
-  have i₂ : |q5 - dh ^ 3 * P| ≤ 4.67e-6 * U := by
-    have e : q5 - dh ^ 3 * P = (q5 - p5 * h) + (p5 - dh * t) * h + dh * (t - z) * h + (dh * z) * (h - P) := by
+  have i₂ : |p5 * h - dh ^ 3 * P| ≤ 3.46e-6 * U := by
+    have e : p5 * h - dh ^ 3 * P = (p5 - dh * t) * h + dh * (t - z) * h + (dh * z) * (h - P) := by
       rw [zsq]; ring
     rw [e]
-    have a₁ : |q5 - p5 * h| ≤ U * 8.6336e-7 + η := q₁.trans (by gcongr)
     have a₂ : |(p5 - dh * t) * h| ≤ (U * 5.1785e-6 + η) * 0.16671 := by
       rw [abs_mul]; exact mul_le_mul (p₁.trans (by gcongr)) hP (abs_nonneg _) (by positivity)
     have a₃ : |dh * (t - z) * h| ≤ 0.0173 * (2.9931e-4 * U) * 0.16671 := by
@@ -288,26 +280,21 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
       exact mul_le_mul (mul_le_mul dh₁ tz' (abs_nonneg _) (by norm_num)) hP (abs_nonneg _) (by positivity)
     have a₄ : |(dh * z) * (h - P)| ≤ 5.1778e-6 * (0.334 * U) := by
       rw [abs_mul]; exact mul_le_mul d3 (he.trans H₂') (abs_nonneg _) (by norm_num)
-    have t₁ := abs_add_le (q5 - p5 * h + (p5 - dh * t) * h + dh * (t - z) * h) ((dh * z) * (h - P))
-    have t₂ := abs_add_le (q5 - p5 * h + (p5 - dh * t) * h) (dh * (t - z) * h)
-    have t₃ := abs_add_le (q5 - p5 * h) ((p5 - dh * t) * h)
-    linarith only [a₁, a₂, a₃, a₄, t₁, t₂, t₃, ηU, U₀]
-  have i₃ : |b.rnd (F + q5) - (F + q5)| ≤ 8.6342e-7 * U := by
-    have : U * |F + q5| ≤ U * 8.6341e-7 := by gcongr
-    linarith
-  rw [lo_eq]
-  have e : dh + b.rnd (F + q5) - arcsin D = (b.rnd (F + q5) - (F + q5)) + (F - dl * (1 + dh ^ 2 / 2))
-      + (q5 - dh ^ 3 * P) - (arcsin D - arcsin (dh + dl))
+    have t₁ := abs_add_le ((p5 - dh * t) * h + dh * (t - z) * h) ((dh * z) * (h - P))
+    have t₂ := abs_add_le ((p5 - dh * t) * h) (dh * (t - z) * h)
+    linarith only [a₂, a₃, a₄, t₁, t₂, ηU, U₀]
+  have e : dh + F + p5 * h - arcsin D = (F - dl * (1 + dh ^ 2 / 2))
+      + (p5 * h - dh ^ 3 * P) - (arcsin D - arcsin (dh + dl))
       - (arcsin (dh + dl) - arcsin dh - dl / √(1 - dh ^ 2)) - (dl / √(1 - dh ^ 2) - dl * (1 + dh ^ 2 / 2))
       - (arcsin dh - (dh + dh ^ 3 * evalP leanP (dh ^ 2))) := by rw [hPdef, zsq]; ring
   rw [e]
-  have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : ℝ, |x₁ + x₂ + x₃ - x₄ - x₅ - x₆ - x₇| ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| + |x₇| :=
-    fun x₁ x₂ x₃ x₄ x₅ x₆ x₇ => by
-      have := abs_add_le x₁ x₂; have := abs_add_le (x₁ + x₂) x₃; have := abs_sub (x₁ + x₂ + x₃) x₄
-      have := abs_sub (x₁ + x₂ + x₃ - x₄) x₅; have := abs_sub (x₁ + x₂ + x₃ - x₄ - x₅) x₆
-      have := abs_sub (x₁ + x₂ + x₃ - x₄ - x₅ - x₆) x₇; linarith
-  refine (tri _ _ _ _ _ _ _).trans ?_
-  have : (8.6342e-7 + 4.67e-6 + 2.36e-7) * U + (7.003 + 1.97) * (U * U) + 1.2e-24 ≤ 6.5e-22 := by
+  have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ : ℝ, |x₁ + x₂ - x₃ - x₄ - x₅ - x₆| ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| :=
+    fun x₁ x₂ x₃ x₄ x₅ x₆ => by
+      have := abs_add_le x₁ x₂; have := abs_sub (x₁ + x₂) x₃
+      have := abs_sub (x₁ + x₂ - x₃) x₄; have := abs_sub (x₁ + x₂ - x₃ - x₄) x₅
+      have := abs_sub (x₁ + x₂ - x₃ - x₄ - x₅) x₆; linarith
+  refine (tri _ _ _ _ _ _).trans ?_
+  have : (3.46e-6 + 2.36e-7) * U + (7.003 + 1.97) * (U * U) + 1.2e-24 ≤ 4.12e-22 := by
     rw [UU, hU]; norm_num
   linarith
 

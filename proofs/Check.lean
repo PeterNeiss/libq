@@ -768,7 +768,7 @@ def check (f : Array String) : Bool := Id.run do
     let most : ℚ := if acos then 4 else 2
     let held : Bool := (!inRange ∨ (o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)) ∧ |x| ≤ 1
       ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |x|)
-    return 113 / 100 / 10 ^ 21 ≤ d 12 ∧ 36 / 2 ^ 106 ≤ d 13 ∧ held ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat
+    return 535 / 100 / 10 ^ 22 ≤ d 12 ∧ 36 / 2 ^ 106 ≤ d 13 ∧ held ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat
       ∧ (if far then opt 23 = none
          else bound false = d 21 ∧ bound true = d 22 ∧ ((if z 7 = 1 then one false else none) <|> one true) = opt 23)
   | "coef" => -- the double-double series' coefficients: a last bit rarely shows in a result

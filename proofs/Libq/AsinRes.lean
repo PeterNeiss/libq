@@ -18,11 +18,11 @@ open Real
 /-- The kernels' bounds `Set::Arc`, as `cases.cpp` prints them. -/
 structure DdAsinSize where
   Arc : Bool → ℝ
-  hLean : 1.13e-21 ≤ Arc false
+  hLean : 5.35e-22 ≤ Arc false
   hFull : 36 / 2 ^ 106 ≤ Arc true
 
 /-- What the proofs give each set. -/
-noncomputable def arcBound (full : Bool) : ℝ := if full then 35.2 / 2 ^ 106 else 1.1e-21
+noncomputable def arcBound (full : Bool) : ℝ := if full then 35.2 / 2 ^ 106 else 5.35e-22
 
 theorem DdAsinSize.ge (size : DdAsinSize) (full : Bool) : 0.98 * arcBound full ≤ size.Arc full ∧ 0 ≤ arcBound full
     ∧ 1 / 2 ^ 110 ≤ size.Arc full := by
