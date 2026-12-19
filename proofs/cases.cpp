@@ -17,6 +17,13 @@ namespace engine = q::math::detail::engine;
 namespace fpk    = q::math::detail::fp;
 namespace ddk    = q::math::detail::dd;
 
+// Angle units with a factor of π besides the degree, for tan across π (in q::units, where a unit's text finds them).
+namespace q::units::proof_units
+{
+  inline constexpr auto turn = q::unit<"tr", 360_q * si::degree>;
+  inline constexpr auto gon  = q::unit<"gon", 0.9_q * si::degree>;
+} // namespace q::units::proof_units
+
 std::mt19937_64 rng;
 
 double unit01() { return std::ldexp(static_cast<double>(rng() >> 11), -53); } // in [0, 1)
@@ -2434,6 +2441,7 @@ void dd_arcs(std::int64_t set, int n)
 }
 
 // pi_trig_core  sin (Fn 0) or cos (1) of t = num/den half turns at W: the approximation, and exact() ("-" for none).
+// pi_tan_core   tan of t = num/den half turns at W with KMax: the approximation, and exact() ("-" for none).
 // pi_scale_core t·π (Fn 1) or t/π (0) at W for |t| ≤ 2^Bits: the approximation.
 template <int W>
 void pi_core_lines(const wide_rational<1>& x, std::uint64_t n, std::uint64_t d, bool neg)
@@ -2457,6 +2465,24 @@ void pi_core_lines(const wide_rational<1>& x, std::uint64_t n, std::uint64_t d, 
        }()),
      ...);
   }(std::integer_sequence<bool, false, true>{});
+  [&]<int... K>(std::integer_sequence<int, K...>)
+  {
+    ((
+       [&]
+       {
+         const engine::pi_tan_core<1, K, 64> core{x, n, d, neg};
+         const auto a{core.template run<W>()};
+         std::cout << "pi_tan_core", put(std::int64_t{K}), put(num), put(den), put(std::int64_t{W});
+         put(static_cast<wide_sint<6>>(a.Value)), put(static_cast<std::int64_t>(a.Scale));
+         put(static_cast<wide_sint<2>>(wide_uint<1>{a.Error}));
+         if (const auto e{core.exact()})
+           put(static_cast<J>(e->Num)), put(static_cast<J>(e->Den));
+         else
+           std::cout << " - -";
+         std::cout << '\n';
+       }()),
+     ...);
+  }(std::integer_sequence<int, 2, 12, 40>{});
   [&]<int... P>(std::integer_sequence<int, P...>)
   {
     ((
@@ -2528,6 +2554,43 @@ void pi_cast_paths(int n)
   }
 }
 
+// pi_tan_path  the integer path's slot of tan of a QR (a π unit of factor N/D): KMax (pi_tan_facts), near, the start and
+//              deep precisions, t as num/den, the slot. Niven: some inputs are 0 and ±45 (a degree grid that holds them);
+//              n < 0: every value of the grid.
+template <class Out, class QR, bool Niven = false>
+void pi_tan_paths(int n)
+{
+  using V = typename QR::rep;
+  constexpr q::grid_number f{q::magnitude_of(QR::reference.unit()).Ratio};
+  using T = q::detail::pi_tan_facts<f, V>;
+  constexpr std::int64_t N{static_cast<std::int64_t>(q::detail::grid_numerator(f))};
+  constexpr std::int64_t D{static_cast<std::int64_t>(q::detail::grid_denominator(f))};
+  constexpr int          W{engine::start_bits<Out>};
+  constexpr int near{engine::input_bits<V> + std::bit_width(std::uint64_t{N}) + std::bit_width(std::uint64_t{D})};
+  using core = engine::pi_tan_core<engine::input_limbs<V>, T::kmax, near>;
+  using J    = wide_sint<engine::input_limbs<V> + 2>;
+  const auto one = [&](const V& v)
+  {
+    const auto x{engine::exact_input(v)};
+    const core c{x, static_cast<std::uint64_t>(N), static_cast<std::uint64_t>(D), false};
+    output<Out>("pi_tan_path");
+    put(std::int64_t{T::kmax}), put(std::int64_t{near}), put(std::int64_t{W}), put(std::int64_t{engine::deep_bits<core, W>});
+    put(static_cast<wide_sint<4>>(J{x.Num} * J{N})), put(static_cast<wide_sint<4>>(J{x.Den} * J{D}));
+    put(value_index<std::int64_t>(engine::evaluate<Out, W>(c))), std::cout << '\n';
+  };
+  if (n < 0)
+    for (const V v : values<V>)
+      one(v);
+  while (n-- > 0)
+  {
+    V v{random_num<V>()};
+    if constexpr (Niven)
+      if (n % 9 == 0)
+        v = n % 27 == 0 ? V{0} : n % 27 == 9 ? V{45} : V{-45};
+    one(v);
+  }
+}
+
 // pi_trig_fp  pi_trig_double onto Out of sin (Fn 0) or cos (1) of a QR (a π unit): trig_k's sizes and Rel, j·A and B,
 //             the value, the bound, the slot.
 // pi_cast_fp  value_cast's double tier: up, j·A, B, the value, the bound, the slot.
@@ -2557,6 +2620,36 @@ void pi_trig_attempts(int n)
     put(std::int64_t{Cos}), put(std::int64_t{K::NS}), put(std::int64_t{K::NC}), put(K::Rel);
     put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
     put(v), put(bound), put(decided, out), std::cout << '\n';
+  }
+}
+// pi_tan_fp   pi_tan_double onto Out of a QR (a π unit): trig_k's sizes, TanRel and AbsX, j·A and B, the value, the bound,
+//             the slot ("-" where it stops at a pole of its quotient).
+template <class Out, class QR>
+void pi_tan_attempts(int n)
+{
+  namespace fpk = q::math::detail::fp;
+  constexpr q::reference R{QR::reference};
+  using V = typename QR::rep;
+  using S = q::detail::pi_scaled<q::magnitude_of(R.unit()).Ratio, V>;
+  using K = fpk::trig_k<engine::fp_target<Out, engine::fp_tan>>;
+  static_assert(q::detail::pi_tan_fp<Out, R, V>);
+  while (n-- > 0)
+  {
+    const V            x{random_num<V>()};
+    constexpr double   c2{fpk::pi_double / (2.0 * static_cast<double>(S::b))};
+    std::int64_t       rem;
+    const std::int64_t k{S::reduce(x, rem)};
+    const double       r{static_cast<double>(rem) * c2};
+    const double       sr{fpk::sin_poly<K::NS>(r)}, cr{fpk::cos_poly<K::NC>(r)};
+    const bool         pole{(k & 1) != 0 && sr == 0.0};
+    const double       t{pole ? 0.0 : (k & 1) != 0 ? -cr / sr : sr / cr};
+    const double       bound{(K::TanRel + 0x1p-50) * __builtin_fabs(t) + fpk::tiny};
+    Out                out{};
+    const bool         decided{q::detail::pi_tan_double<Out, R, V>(x, out)};
+    output<Out>("pi_tan_fp");
+    put(std::int64_t{K::NS}), put(std::int64_t{K::NC}), put(K::TanRel), put(K::AbsX);
+    put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
+    put(t), put(bound), put(decided, out), std::cout << '\n';
   }
 }
 template <class Out, class QR, auto U>
@@ -2596,6 +2689,19 @@ void pi_functions()
   pi_trig_attempts<false, id<"[-1..1] 1/1048576 round_half_even|clamp">, id<"[-1000..1000] 1/4 [deg]">>(300);
   pi_trig_attempts<true, id<"[-1..1] 1/1099511627776 round_floor|clamp">, id<"[-1000..1000] 1/100 [deg]">>(300);
   pi_trig_attempts<true, id<"[-1..1] 1/1024 round_ceil|clamp">, id<"[-360..360] [deg]">>(200);
+  pi_tan_paths<id<"[-512..512] 1/4096 round_half_away|clamp">, id<"[-89.75..89.75] 1/4 [deg]">, true>(150);
+  pi_tan_paths<id<"[-8..8] 1/1048576 round_half_even|clamp">, id<"[-80..80] 1/64 [deg]">, true>(150);
+  pi_tan_paths<id<"[-512..512] 1/65536 round_floor|clamp">, id<"[-3..3] 1/1002 [tr]">>(150);
+  pi_tan_paths<id<"[-4..4] 1/1000 round_half_away|clamp">, id<"[-700.25..700.25] 1/2 [deg]">>(100);
+  pi_tan_paths<id<"[-1024..1024] 1/4096 round_ceil|clamp">, id<"[-99.9..99.9] 1/10 [gon]">>(100);
+  pi_tan_paths<id<"[-512..512] 1/4096 round_half_even|clamp">, id<"[-100.2..100.05] 1/4 [deg]">>(-1); // poles 0.05° off
+  pi_tan_attempts<id<"[-512..512] 1/1048576 round_half_even|clamp">, id<"[-89.75..89.75] 1/4 [deg]">>(300);
+  pi_tan_attempts<id<"[-8..8] 1/1073741824 round_ceil|clamp">, id<"[-80..80] 1/64 [deg]">>(300);
+  pi_tan_attempts<id<"[-32..32] 1/1048576 round_floor|clamp">, id<"[-0.234375..0.234375] 1/4096 [tr]">>(300);
+  pi_tan_attempts<id<"[-1024..1024] 1/4096 round_half_even|clamp">, id<"[-99.9..99.9] 1/10 [gon]">>(200);
+  pi_tan_attempts<id<"[-4..4] 1/1000 round_half_away|clamp">, id<"[-700.25..700.25] 1/2 [deg]">>(200);
+  // a notch of 2^-43: the bound's 2^-50·|t| is a few percent of it
+  pi_tan_attempts<id<"[-4..4] 1/8796093022208 round_half_even|clamp">, id<"[-75..75] 1/64 [deg]">>(1000);
   pi_cast_attempts<id<"[-8..8] 1/1048576 round_half_even|clamp">, id<"[-360..360] 1/4 [deg]">, si::radian>(300);
   pi_cast_attempts<id<"[-1000..1000] 1/1024 round_floor|clamp">, id<"[-8..8] 1/4096 [rad]">, si::degree>(300);
 }

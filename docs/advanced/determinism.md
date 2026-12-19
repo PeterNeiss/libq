@@ -198,9 +198,9 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
   a fast tier decides, the slot is the correctly rounded one, in every build.
   For `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`,
   `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin`, `acos`, `pow`, `pow_base`, `sqrt`, `cbrt` and `hypot`, and
-  for `sin`, `cos` and `value_cast` of angles with a factor of π, they prove the whole claim, with every tier: two builds
-  store the same result. [Its README](../../proofs/README.md) lists what is proved, for which arguments, and what is
-  still assumed for `tan` and the arcs across π.
+  for `sin`, `cos`, `tan` and `value_cast` of angles with a factor of π, they prove the whole claim, with every tier: two
+  builds store the same result. [Its README](../../proofs/README.md) lists what is proved, for which arguments, and what
+  is still assumed for the arcs into such units.
 
 ## Value stability across releases
 

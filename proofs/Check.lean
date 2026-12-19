@@ -781,6 +781,10 @@ def check (f : Array String) : Bool := Id.run do
     let a := piTrigCore (z 1 = 1) (z 2) (z 3).toNat (z 4).toNat
     let e : Option ℚ := if f[8]! = "-" then none else some (mkRat (z 8) (z 9).toNat)
     return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat ∧ piTrigExact (z 1 = 1) (z 2) (z 3).toNat = e
+  | "pi_tan_core" =>
+    let a := piTanCore (z 1).toNat (z 2) (z 3).toNat (z 4).toNat
+    let e : Option ℚ := if f[8]! = "-" then none else some (mkRat (z 8) (z 9).toNat)
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat ∧ piTanExact (z 2) (z 3).toNat = e
   | "pi_scale_core" =>
     let a := piScaleCore (z 1 = 1) (z 2).toNat (z 3) (z 4).toNat (z 5).toNat
     return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
@@ -805,6 +809,18 @@ def check (f : Array String) : Bool := Id.run do
     let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 2048 ∧ |mkRat num den| ≤ 2 ^ Bits
     return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 10 = W ∧ z 11 = W + min near 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
       ∧ slot = .slot (z 14)
+  | "pi_tan_path" =>
+    let some o := parseOut f | return false
+    let KMax := (z 7).toNat; let near := (z 8).toNat; let W := startBits o
+    let num := z 11; let den := (z 12).toNat
+    let slot := match piTanExact num den with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps (piTanCore KMax num den) (noQuick o) (precisions W near))
+    -- what `piTan_determinism` asks of the input: its bits, and 2^-KMax to the nearest pole ⌊t⌋ + ½
+    let t := mkRat num den
+    let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 2048 ∧ 1 / 2 ^ KMax ≤ |t - ((t.floor : ℚ) + 1 / 2)|
+    return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 9 = W ∧ z 10 = W + min near 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 13)
   | "pi_trig_fp" =>
     let some o := parseOut f | return false
     let cosine := z 7 = 1; let NS := (z 8).toNat; let NC := (z 9).toNat
@@ -816,6 +832,19 @@ def check (f : Array String) : Bool := Id.run do
       | _ => none
     return 3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 ∧ trigRel NS NC ≤ 1001 / 1000 * d 10 -- what `TrigSize` asks
       ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52 ∧ v = d 13 ∧ bound = d 14 ∧ j = opt 15
+  | "pi_tan_fp" =>
+    let some o := parseOut f | return false
+    let NS := (z 7).toNat; let NC := (z 8).toNat
+    let ja := z 11; let B := (z 12).toNat
+    let k := (piQuarter ja B).1; let rem := (piQuarter ja B).2
+    let pole : Bool := k % 2 = 1 ∧ machine.sinPoly NS (machine.piTrigR rem (B : ℚ)) = 0 -- piTanPole
+    let v := machine.piTanDouble NS NC k rem (B : ℚ)
+    let bound := machine.piTanBound (d 9) v
+    let j := match (machine.fpDecide o v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return tanSizes NS NC (d 9) (d 10) ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52
+      ∧ (if pole then opt 15 = none else v = d 13 ∧ bound = d 14 ∧ j = opt 15)
   | "pi_cast_fp" =>
     let some o := parseOut f | return false
     let up := z 7 = 1; let ja := z 8; let B := (z 9).toNat

@@ -3,7 +3,7 @@
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
 They are in progress: this table says what is proved and what is still assumed.
 
-| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin`, `acos`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot`; `sin`, `cos` and `value_cast` across π | other functions |
+| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin`, `acos`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot`; `sin`, `cos`, `tan` and `value_cast` across π | other functions |
 |---|---|---|
 | The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** | **proved** |
 | The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size | assumed |
@@ -16,7 +16,8 @@ The proofs of these functions (`trig_determinism`, `tan_determinism`, `exp_deter
 `logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`, `asinh_determinism`, `acosh_determinism`,
 `atanh_determinism`, `atan_determinism`, `atan2_determinism`, `arc_determinism` for `asin` and `acos`, `pow_determinism`,
 `powBase_determinism` for a constant to the power x, `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism`;
-`piTrig_determinism` for `sin` and `cos` of angles in degrees or turns, `piCast_determinism` for `value_cast` across π)
+`piTrig_determinism` for `sin` and `cos` of angles in degrees or turns, `piTan_determinism` for their `tan`,
+`piCast_determinism` for `value_cast` across π)
 cover:
 
 - **Arguments**: radians up to 2²⁰ for `sin`, `cos` and `tan`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
@@ -25,14 +26,15 @@ cover:
   `pow_base`; 0 and magnitudes from 2⁻²⁵⁶ to 2⁴⁰⁰ for the roots; for `atan` and `atan2` any on the double tier (an x of
   `atan2` 0 or from 2⁻⁶⁴) and 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier; for `asin` and `acos` all of [−1, 1] on
   the double tier, and 0 or from 2⁻²⁵⁶ on the double-double tier; across π every angle whose t = x·n/d half turns has a
-  denominator of at most 2¹⁰³² (the deep step's bits), and on the double tier every input that reduces in int64
+  denominator of at most 2¹⁰³² (the deep step's bits; 2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole,
+  as `pi_tan_facts` finds for the angle's grid), and on the double tier every input that reduces in int64
   (`pi_scaled::ints`). That is as far as the fast tiers go, and every input of 64 bits for the logarithms, `pow` and the
   roots.
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
 
-**The other functions** are what remains of `units/math.hpp` across π: `tan` of angles in degrees or turns, and
-`asin`, `acos`, `atan` and `atan2` into such units.
+**The other functions** are what remains of `units/math.hpp` across π: `asin`, `acos`, `atan` and `atan2` into units
+with a factor of π.
 
 Across π an angle x·(n/d)·π is t = ±x·n/d half turns, reduced exactly by k = round(2t) quarter turns: the double tier in
 int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approximated (`piReduce_spec`, `piTrigR_err`).
@@ -40,6 +42,12 @@ int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approx
 is at least 1/den from it (`sin_pi_rat`, Jordan's inequality), which the deep step of 2·near − 16 bits resolves.
 `value_cast`'s core is within 2 units at W + 2, an interval of 2^-W; its double bound of 2⁻⁵⁰·|y| leaves room for that
 (`piCast_last`). At 0 its bound is 0, and its answer is the exact one.
+`tan` across π reads the radian tan's polynomials at the same r; the reduction's rounding moves it by at most 4.77·U of
+itself, which the bound's 2⁻⁵⁰·|t| covers (`piTan_kernel`). No grid holds a pole, and the lattice keeps 2^-KMax from
+each, so |cos| ≥ 2^(1−KMax) and |tan| ≤ 2^(KMax−1) (`piTan_far`): the core resolves cos and takes no stand-in. Its error
+grows as tan², which past 1 the 2⁻⁵⁰·|t| leaves room for; below 1 a value that is not 0 is at least |sin| ≥ 2/den from
+it, which the deep step of near bits resolves (`piTan_last`). `exact()` gives 0 and ±1 where 4t is an integer
+(`piTanExact_spec`).
 
 **Outside the proofs** are the sums of levels, and the functions of multivectors, whose integer path takes some of its error
 bounds from doubles: a build's fusing could change such a bound, and so a guess at the precision cap.
@@ -165,6 +173,7 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/PiCore.lean` | `trigSeries_holds`, `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
 | `Libq/PiCall.lean` | `pi_frame`, `pi_last`; `piCast_kernel`, `piCast_determinism` | `value_cast` across π, its double tier |
 | `Libq/PiTrig.lean` | `piTrig_kernel`, `piTrigExact_spec`, `sin_pi_rat`, `piTrig_determinism` | `pi_scaled::reduce`, `pi_trig_double`, `pi_trig_core::exact` |
+| `Libq/PiTan.lean` | `piTan_kernel`, `piTanExact_spec`, `piTan_far`, `piTan_last`, `piTan_determinism` | `pi_tan_double`, `pi_tan_core::exact`, `pi_tan_facts` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
 A `Build` rounds every operation to a nearest double, with any rule for ties, rounds a square root once, and fuses any set
