@@ -806,10 +806,10 @@ void dd_attempts(int n)
     {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
     {ddk::lean_trig::Abs, ddk::trig_reduce_err, ddk::full_trig::Abs, ddk::trig_reduce_err},
     {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
-    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
+    {ddk::lean_log::Abs, ddk::lean_log::Per, ddk::full_log::Abs, ddk::full_log::Per},
     {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
-    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
-    {ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>},
+    {ddk::lean_log::Abs, ddk::lean_log::Per, ddk::full_log::Abs, ddk::full_log::Per},
+    {ddk::lean_log::Abs, ddk::lean_log::Per, ddk::full_log::Abs, ddk::full_log::Per},
     {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
     {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX},
     {ddk::lean_exp::Rel, 0, ddk::full_exp::Rel, ddk::full_exp::RelX}};
@@ -1256,8 +1256,8 @@ void dd_frame()
   constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
   constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
   put(std::int64_t{engine::lean_first<Out, K>}), put(std::int64_t{engine::start_bits<Out>});
-  for (const double d : {lo, hi, margin, ddk::lean_exp::Rel, ddk::full_exp::Rel, ddk::full_exp::RelX, ddk::log_abs<ddk::lean_log>,
-                         ddk::log_per<ddk::lean_log>, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>})
+  for (const double d : {lo, hi, margin, ddk::lean_exp::Rel, ddk::full_exp::Rel, ddk::full_exp::RelX, ddk::lean_log::Abs,
+                         ddk::lean_log::Per, ddk::full_log::Abs, ddk::full_log::Per})
     put(d);
 }
 template <class Out, class InB, class InE>
@@ -1834,7 +1834,7 @@ void ahyp_dd_attempts(int n)
     output<Out>("ahyp_dd");
     root_frame<Out>(engine::lean_first<Out, K>, 0, 0);
     put(std::int64_t{Fn});
-    put(ddk::log_abs<ddk::lean_log>), put(ddk::log_per<ddk::lean_log>), put(ddk::log_abs<ddk::full_log>), put(ddk::log_per<ddk::full_log>);
+    put(ddk::lean_log::Abs), put(ddk::lean_log::Per), put(ddk::full_log::Abs), put(ddk::full_log::Per);
     put(17 * fpk::unit_roundoff2 * (1 + 0x1p-40)), put(23 * fpk::unit_roundoff2 * (1 + 0x1p-40)), put(8 * fpk::unit_roundoff2), put(ddk::log_ratio_err);
     put(1 + 0x1p-40);
     reading(in);
@@ -2252,8 +2252,8 @@ int main(int argc, char** argv)
   constants(), tables(), operations(200);
   dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
   dd_exp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 500), dd_exp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 500);
-  dd_log<ddk::lean>(0, ddk::log_abs<ddk::lean_log>, ddk::log_per<ddk::lean_log>, 500);
-  dd_log<ddk::full>(1, ddk::log_abs<ddk::full_log>, ddk::log_per<ddk::full_log>, 500);
+  dd_log<ddk::lean>(0, ddk::lean_log::Abs, ddk::lean_log::Per, 500);
+  dd_log<ddk::full>(1, ddk::full_log::Abs, ddk::full_log::Per, 500);
   dd_hyp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 300), dd_hyp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 300);
   decisions<round_toward_zero>(200), decisions<round_half_away>(200), decisions<round_floor>(200);
   decisions<round_ceil>(200), decisions<round_half_even>(200);
