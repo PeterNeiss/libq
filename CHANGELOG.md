@@ -25,6 +25,9 @@
   1/32, so their lean kernel reaches three more bits of output: 13–50 % faster onto 2⁻⁶⁴ to
   2⁻⁶⁸ (`atan` onto 2⁻⁶⁶ takes 24 ns, was 44). A file that calls them compiles about 0.15 s
   longer, for the larger table. Same results.
+- The double-double tier's full kernels and `cbrt`'s lean one take their error bounds from
+  the Lean proofs too, up to 1.8 times smaller: fewer results fall to the integer path onto
+  the finest notches, up to 6 % faster there (`cbrt` onto 2⁻⁶⁴ 7 %). Same results.
 
 ### Fixed
 

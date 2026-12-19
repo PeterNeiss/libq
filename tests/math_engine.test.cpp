@@ -1396,7 +1396,7 @@ TEST(MathAdaptiveTest, dd_table_steps_reduce_as_far_as_proved) {
 TEST(MathAdaptiveTest, full_dd_bounds_are_fine_enough) {
     EXPECT_LT(ddk::full::trig_bound(1), 0x1p-98);
     EXPECT_LT(ddk::full::exp_rel(1), 0x1p-101);
-    EXPECT_LT(ddk::full_log::Abs, 0x1p-103);
+    EXPECT_LT(ddk::full::log_bound(1), 0x1p-101);
     EXPECT_LT(ddk::full::asin_err(), 0x1p-99);
 }
 
