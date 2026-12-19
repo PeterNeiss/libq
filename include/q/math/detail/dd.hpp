@@ -840,9 +840,10 @@ namespace q::math::detail::dd
     static constexpr double Per = up(11.3 * unit_roundoff2);
   };
 
-  // atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))), T = 1/9 − z/11 + … − z⁵/19, z = t².
-  inline constexpr fpk::poly<6> full_atan_c =
-    fpk::series<6>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 9}; });
+  // atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))), T = 1/9 − z/11 + z²/13 − z³/15, z = t²
+  // (|t| ≤ 1/128 leaves t¹⁷/17 < 10^-37).
+  inline constexpr fpk::poly<4> full_atan_c =
+    fpk::series<4>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 9}; });
 
   // Absolute: within 28.3U², the bound of the kernel (fullAngle_err, proofs/Libq/AtanDDK.lean: 16.2U²) and t's own
   // error: atan t within 0.271U² (fullAtanSeries_err: z's and the products' roundings, the tail's Horner error and

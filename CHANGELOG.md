@@ -28,6 +28,9 @@
 - The double-double tier's full kernels and `cbrt`'s lean one take their error bounds from
   the Lean proofs too, up to 1.8 times smaller: fewer results fall to the integer path onto
   the finest notches, up to 6 % faster there (`cbrt` onto 2⁻⁶⁴ 7 %). Same results.
+- The full atan kernel's series is two terms shorter (its argument is within 1/128 now, so
+  the rest stays below 10⁻³⁷): `atan`, `atan2`, `asin` and `acos` are 3–5 % faster onto the
+  notches it takes. Same results.
 
 ### Fixed
 
