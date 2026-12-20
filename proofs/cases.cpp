@@ -22,6 +22,7 @@ namespace q::units::proof_units
 {
   inline constexpr auto turn = q::unit<"tr", 360_q * si::degree>;
   inline constexpr auto gon  = q::unit<"gon", 0.9_q * si::degree>;
+  inline constexpr auto gturn = q::unit<"Gtr", 2'000'000'000_q * pi * si::radian>; // 10⁹ turns: Down = 30
 } // namespace q::units::proof_units
 
 std::mt19937_64 rng;
@@ -2677,6 +2678,184 @@ void pi_cast_attempts(int n)
   }
 }
 
+// pi_arc_core  pi_arc_core::run<W> of asin (Fn 0), acos (1), atan (2) or atan2 (3) into a unit of factor N/D·π, with Amp
+//              and Down as pi_arc_facts takes them: y and x as held (y = 0/1 but for atan2), N, D, Amp, Down, W, and
+//              exact(), or "- -" and the approximation (evaluate runs the core only where exact() has no answer).
+template <std::uint64_t N, std::uint64_t D>
+struct arc_unit
+{
+  static constexpr int amp{std::max(std::bit_width(D) - std::bit_width(N) + 1, 0)};
+  static constexpr int down{std::max(std::bit_width(N) - std::bit_width(D), 0)};
+};
+template <int Fn, std::uint64_t N, std::uint64_t D>
+void pi_arc_core_lines(const wide_rational<1>& y, const wide_rational<1>& x)
+{
+  using U = arc_unit<N, D>;
+  engine::pi_arc_core<static_cast<engine::arc_fn>(Fn), 1, 64, U::amp, U::down, 64> core{};
+  core.Y = y, core.X = x, core.N = N, core.D = D;
+  const auto one = [&]<int P>()
+  {
+    std::cout << "pi_arc_core", put(std::int64_t{Fn}), put(y.Num), put(y.Den), put(x.Num), put(x.Den);
+    put(static_cast<std::int64_t>(N)), put(static_cast<std::int64_t>(D)), put(std::int64_t{U::amp});
+    put(std::int64_t{U::down}), put(std::int64_t{P});
+    if (const auto e{core.exact()})
+      put(static_cast<wide_sint<4>>(e->Num)), put(static_cast<wide_sint<4>>(e->Den));
+    else
+    {
+      const auto a{core.template run<P>()};
+      std::cout << " - -", put(static_cast<wide_sint<6>>(a.Value)), put(static_cast<std::int64_t>(a.Scale));
+      put(static_cast<wide_sint<2>>(wide_uint<1>{a.Error}));
+    }
+    std::cout << '\n';
+  };
+  one.template operator()<16>(), one.template operator()<40>(), one.template operator()<64>();
+  one.template operator()<200>();
+}
+template <std::uint64_t N, std::uint64_t D>
+void pi_arc_unit_cores(int n)
+{
+  using R = wide_rational<1>;
+  const auto r = [](std::int64_t a, std::int64_t b) { return R{wide_sint<1>{a}, wide_sint<1>{b}}; };
+  for (const R x : {r(-1, 1), r(-1, 2), r(0, 1), r(1, 2), r(1, 1), r(2, 4), r(-3, 3)}) // Niven's values, held unreduced too
+    pi_arc_core_lines<0, N, D>(r(0, 1), x), pi_arc_core_lines<1, N, D>(r(0, 1), x);
+  for (const R x : {r(0, 1), r(1, 1), r(-1, 1), r(2, 2), r(-3, 3), r(1, 3)})
+    pi_arc_core_lines<2, N, D>(r(0, 1), x);
+  for (const R y : {r(0, 1), r(1, 1), r(-1, 1), r(2, 3)})
+    for (const R x : {r(0, 1), r(1, 1), r(-1, 1), r(4, 6), r(-2, 3), r(1, 2)})
+      pi_arc_core_lines<3, N, D>(y, x);
+  while (n-- > 0)
+  {
+    const R a{arcsin_fraction()};
+    pi_arc_core_lines<0, N, D>(r(0, 1), a), pi_arc_core_lines<1, N, D>(r(0, 1), a);
+    pi_arc_core_lines<2, N, D>(r(0, 1), atan_fraction());
+    pi_arc_core_lines<3, N, D>(atan_fraction(), atan_fraction());
+  }
+}
+
+// pi_arc_path  the integer path's slot of asin (Fn 0), acos (1), atan (2) or atan2 (3) of In… into C (a π unit), as
+//              pi_arc_core_of builds it: Amp, Down, N, D, near, the start and deep precisions, y and x as held (y = 0/1
+//              but for atan2), input_bits of y and of x (0 and near but for atan2), the slot. Special inputs first.
+template <int Fn>
+using arc_entry = std::conditional_t<
+  Fn == 0, q::math::detail::entry::asin_fn,
+  std::conditional_t<Fn == 1, q::math::detail::entry::acos_fn,
+                     std::conditional_t<Fn == 2, q::math::detail::entry::atan_fn, q::math::detail::entry::atan2_fn>>>;
+template <int Fn, class C, class InY, class InX>
+void pi_arc_paths(int n, std::initializer_list<std::pair<InY, InX>> special = {})
+{
+  using NO = typename C::rep;
+  using P  = q::detail::pi_arc_facts<arc_entry<Fn>, C>;
+  constexpr int W{engine::start_bits<NO>};
+  const auto    one = [&](const InY& yi, const InX& xi)
+  {
+    const auto core{[&]
+                    {
+                      if constexpr (Fn == 3)
+                        return q::detail::pi_arc_core_of<arc_entry<Fn>, C>(yi, xi);
+                      else
+                        return q::detail::pi_arc_core_of<arc_entry<Fn>, C>(xi);
+                    }()};
+    using core_t = std::remove_cvref_t<decltype(core)>;
+    constexpr int near{Fn == 3 ? engine::input_bits<InY> + engine::input_bits<InX> : engine::input_bits<InX>};
+    using J = wide_sint<4>;
+    output<NO>("pi_arc_path");
+    put(std::int64_t{Fn}), put(std::int64_t{P::amp}), put(std::int64_t{P::down}), put(static_cast<std::int64_t>(P::n));
+    put(static_cast<std::int64_t>(P::d)), put(std::int64_t{near}), put(std::int64_t{W});
+    put(std::int64_t{engine::deep_bits<core_t, W>});
+    if constexpr (Fn == 3)
+      put(static_cast<J>(core.Y.Num)), put(static_cast<J>(core.Y.Den));
+    else
+      put(std::int64_t{0}), put(std::int64_t{1});
+    put(static_cast<J>(core.X.Num)), put(static_cast<J>(core.X.Den));
+    put(std::int64_t{Fn == 3 ? engine::input_bits<InY> : 0}), put(std::int64_t{Fn == 3 ? engine::input_bits<InX> : near});
+    put(value_index<std::int64_t>(engine::evaluate<NO, W>(core))), std::cout << '\n';
+  };
+  for (const auto& [yi, xi] : special)
+    one(yi, xi);
+  while (n-- > 0)
+    one(random_num<InY>(), random_num<InX>());
+}
+
+// pi_arc_fp    pi_arc_double onto C's number of asin (Fn 0), acos (1), atan (2) or atan2 (3): the full kernel's size and
+//              constants (asin_k: Rel, AcosRel, 0, 0; atan_k: Rel, Abs, Atan2Rel, Atan2Abs), N, D, the readings of y and
+//              x (x twice but for atan2), the radian value and bound, the slot.
+template <int Fn, class C, class InY, class InX>
+void pi_arc_attempts(int n, std::initializer_list<std::pair<InY, InX>> special = {})
+{
+  using NO = typename C::rep;
+  using P  = q::detail::pi_arc_facts<arc_entry<Fn>, C>;
+  using A  = std::conditional_t<Fn <= 1, fpk::asin_k<fpk::full_bits>, fpk::atan_k<fpk::full_bits>>;
+  constexpr double c{static_cast<double>(P::d) / (static_cast<double>(P::n) * fpk::pi_double)};
+  const auto       one = [&](const InY& yi, const InX& xi)
+  {
+    const double y{engine::input_double(yi)}, x{engine::input_double(xi)};
+    double       bound{0}, v{0};
+    NO           out{};
+    bool         decided;
+    if constexpr (Fn == 3)
+    {
+      v = A::atan2(y, x, bound);
+      bound += engine::input_rel<InY> + engine::input_rel<InX>;
+      decided = q::detail::pi_arc_double<engine::arc_fn::atan2>(c, out, yi, xi);
+    }
+    else
+    {
+      if constexpr (Fn == 0)
+        v = A::asin(x, bound);
+      else if constexpr (Fn == 1)
+        v = A::acos(x, bound);
+      else
+        v = A::atan(x, bound);
+      decided = q::detail::pi_arc_double<static_cast<engine::arc_fn>(Fn)>(c, out, xi);
+    }
+    output<NO>("pi_arc_fp");
+    put(std::int64_t{Fn}), put(std::int64_t{A::N});
+    if constexpr (Fn <= 1)
+      put(A::Rel), put(A::AcosRel), put(0.0), put(0.0);
+    else
+      put(A::Rel), put(A::Abs), put(A::Atan2Rel), put(A::Atan2Abs);
+    put(static_cast<std::int64_t>(P::n)), put(static_cast<std::int64_t>(P::d));
+    if constexpr (Fn == 3)
+      reading(yi);
+    else
+      reading(xi);
+    reading(xi);
+    put(v), put(bound), put(decided, out), std::cout << '\n';
+  };
+  for (const auto& [yi, xi] : special)
+    one(yi, xi);
+  while (n-- > 0)
+    one(random_num<InY>(), random_num<InX>());
+}
+
+void pi_arcs()
+{
+  pi_arc_unit_cores<1, 180>(30);        // a degree
+  pi_arc_unit_cores<2, 1>(30);          // a turn
+  pi_arc_unit_cores<1, 200>(15);        // a gon
+  pi_arc_unit_cores<2000000000, 1>(15); // 10⁹ turns
+  using unit_x = id<"[-1..1] 1/4">;     // Niven's values often
+  using fine_x = id<"[-1..1] 1/1048576">;
+  using wide_x = id<"[-1000..1000] 1/1024">;
+  using deg_s  = id<"[-90..90] 1/4096 [deg] round_half_even|clamp">;
+  using deg_c  = id<"[0..180] 1/1048576 [deg] round_floor|clamp">;
+  using deg_2  = id<"[-180..180] 1/65536 [deg] round_ceil|clamp">;
+  using tr_s   = id<"[-0.25..0.25] 1/1048576 [tr] round_half_away|clamp">;
+  using gon_c  = id<"[0..200] 1/1000 [gon] round_half_even|clamp">;
+  using gtr_s  = id<"[-1/2147483648..1/2147483648] 1/1208925819614629174706176 [Gtr] round_half_even|clamp">;
+  using sp1    = std::initializer_list<std::pair<unit_x, unit_x>>;
+  const sp1 niven{{unit_x{0}, unit_x{-1}}, {unit_x{0}, unit_x{0}}, {unit_x{0}, unit_x{1}}};
+  pi_arc_paths<0, deg_s, unit_x, unit_x>(60, niven), pi_arc_paths<1, deg_c, unit_x, unit_x>(60, niven);
+  pi_arc_paths<0, tr_s, fine_x, fine_x>(80), pi_arc_paths<1, gon_c, fine_x, fine_x>(80);
+  pi_arc_paths<2, tr_s, wide_x, wide_x>(80), pi_arc_paths<2, gtr_s, wide_x, wide_x>(60);
+  pi_arc_paths<2, deg_s, unit_x, unit_x>(30, niven);
+  pi_arc_paths<3, deg_2, unit_x, unit_x>(80, niven), pi_arc_paths<3, deg_2, wide_x, wide_x>(80);
+  pi_arc_attempts<0, deg_s, fine_x, fine_x>(200), pi_arc_attempts<1, deg_c, fine_x, fine_x>(200);
+  pi_arc_attempts<0, tr_s, unit_x, unit_x>(40, niven), pi_arc_attempts<1, gon_c, fine_x, fine_x>(200);
+  pi_arc_attempts<2, tr_s, wide_x, wide_x>(200), pi_arc_attempts<2, gtr_s, wide_x, wide_x>(200);
+  pi_arc_attempts<3, deg_2, wide_x, wide_x>(300), pi_arc_attempts<3, deg_2, unit_x, unit_x>(60, niven);
+}
+
 void pi_functions()
 {
   pi_cores(60);
@@ -2828,6 +3007,7 @@ int main(int argc, char** argv)
   arctangents();
   arcsines();
   pi_functions();
+  pi_arcs();
   using enum engine::series;
   all_terms<exp, sin, cos, sinh, cosh, log1p, atanh>();
 }
