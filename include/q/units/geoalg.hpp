@@ -240,7 +240,15 @@ namespace q
     template <class T, class U, class... R>
     constexpr auto mv_sum(const T& t, const U& u, const R&... r)
     {
-      return mv_sum(mv_add(t, u), r...);
+      // Parts already in order, of distinct blades (what each_part gives when f keeps each part's blade): the
+      // multivector of them, formed once.
+      if constexpr (std::same_as<T, multivector<>> && (is_part<U>() && ... && is_part<R>()))
+        if constexpr (canonical_parts<U, R...>())
+          return collapse(u, r...);
+        else
+          return mv_sum(mv_add(t, u), r...);
+      else
+        return mv_sum(mv_add(t, u), r...);
     }
 
     // f applied to each part, the results summed (f may drop a part as zero or move it to another blade).
@@ -283,33 +291,111 @@ namespace q
       return false;
     }
 
+    // Parts i and j of two multivectors' parts multiplied, as a part (multivector<> when the product vanishes).
+    template <std::size_t I, std::size_t J, class PA, class PB>
+    constexpr auto part_product(const PA& pa, const PB& pb)
+    {
+      return as_part(std::get<I>(pa) * std::get<J>(pb));
+    }
+    template <class PA, class PB, std::size_t K>
+    using part_product_t = decltype(part_product<K / std::tuple_size_v<PB>, K % std::tuple_size_v<PB>>(
+      std::declval<const PA&>(), std::declval<const PB&>()));
+
+    // Parts of one blade added left to right, each sum a part: ((p1 + p2) + p3)…
+    template <class Acc>
+    constexpr auto add_parts(const Acc& acc)
+    {
+      return acc;
+    }
+    template <class Acc, class X, class... R>
+    constexpr auto add_parts(const Acc& acc, const X& x, const R&... r)
+    {
+      return add_parts(as_part(acc + x), r...);
+    }
+
+    // A bilinear product's plan: the products it keeps (pair K = i·NB + j) grouped by their blade, the groups in
+    // blade order and each in pair order, as adding the products one after another into a sum would place them;
+    // group g is Order[Start[g]] .. Order[Start[g + 1] - 1].
+    template <std::size_t N>
+    struct product_plan
+    {
+      std::array<std::size_t, N>     Order{};
+      std::array<std::size_t, N + 1> Start{};
+      std::size_t                    Groups{0};
+    };
+    template <product_rule Rule, class PA, class PB>
+    consteval auto make_product_plan()
+    {
+      constexpr std::size_t NA{std::tuple_size_v<PA>}, NB{std::tuple_size_v<PB>}, N{NA * NB};
+      constexpr auto        da{dims_of<PA>()}, db{dims_of<PB>()};
+      std::array<bool, N>      kept{};
+      std::array<dimension, N> dim{};
+      [&]<std::size_t... K>(std::index_sequence<K...>)
+      {
+        (
+          [&]
+          {
+            if constexpr (keeps(Rule, da[K / NB], db[K % NB]))
+              if constexpr (using T = part_product_t<PA, PB, K>; !std::same_as<T, multivector<>>)
+              {
+                kept[K] = true;
+                dim[K]  = part_dim<T>();
+              }
+          }(),
+          ...);
+      }(std::make_index_sequence<N>{});
+      product_plan<N>     p;
+      std::size_t         n{0};
+      std::array<bool, N> placed{};
+      for (;;)
+      {
+        std::size_t least{N}; // the least blade not placed yet
+        for (std::size_t k = 0; k < N; ++k)
+          if (kept[k] && !placed[k] && (least == N || blade_less(dim[k], dim[least])))
+            least = k;
+        if (least == N)
+          break;
+        p.Start[p.Groups++] = n;
+        for (std::size_t k = least; k < N; ++k)
+          if (kept[k] && !placed[k] && blade_equal(dim[k], dim[least]))
+          {
+            p.Order[n++] = k;
+            placed[k]    = true;
+          }
+      }
+      p.Start[p.Groups] = n;
+      return p;
+    }
+
+    // The products' sum by the plan: each blade's products added once, the multivector formed once.
+    // (Summing them one after another formed a multivector type, a merge plan and a collapse per product.)
     template <product_rule Rule, class A, class B>
     constexpr auto mv_product(const A& a, const B& b)
     {
       using PA = parts_t<A>;
       using PB = parts_t<B>;
-      constexpr std::size_t NA{std::tuple_size_v<PA>}, NB{std::tuple_size_v<PB>};
+      constexpr std::size_t NB{std::tuple_size_v<PB>};
       static constexpr auto da = dims_of<PA>();
       static constexpr auto db = dims_of<PB>();
       static_assert(Rule == product_rule::geometric
                       || (std::ranges::none_of(da, has_inner) && std::ranges::none_of(db, has_inner)),
                     "units: the wedge, the contractions and the scalar product take geometric basis vectors - "
                     "inner ones multiply by their dot product (*)");
-      const PA              pa = parts_of(a);
-      const PB              pb = parts_of(b);
-      return [&]<std::size_t... K>(std::index_sequence<K...>)
+      static constexpr auto plan = make_product_plan<Rule, PA, PB>();
+      const PA              pa   = parts_of(a);
+      const PB              pb   = parts_of(b);
+      const auto            group = [&]<std::size_t G>(std::integral_constant<std::size_t, G>)
       {
-        return mv_sum(
-          multivector<>{},
-          [&]
-          {
-            constexpr std::size_t i{K / NB}, j{K % NB};
-            if constexpr (keeps(Rule, da[i], db[j]))
-              return as_part(std::get<i>(pa) * std::get<j>(pb));
-            else
-              return multivector<>{};
-          }()...);
-      }(std::make_index_sequence<NA * NB>{});
+        constexpr std::size_t s{plan.Start[G]};
+        return [&]<std::size_t... E>(std::index_sequence<E...>)
+        {
+          return add_parts(part_product<plan.Order[s + E] / NB, plan.Order[s + E] % NB>(pa, pb)...);
+        }(std::make_index_sequence<plan.Start[G + 1] - s>{});
+      };
+      return [&]<std::size_t... G>(std::index_sequence<G...>)
+      {
+        return collapse(group(std::integral_constant<std::size_t, G>{})...);
+      }(std::make_index_sequence<plan.Groups>{});
     }
 
     // v as an expected (a quotient is one when it can fail).
