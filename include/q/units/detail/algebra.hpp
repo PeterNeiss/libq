@@ -184,7 +184,16 @@ namespace q
         u.add(b.Base[i], b.Exp[i]);
       return u.intern();
     }
-    friend consteval dimension operator/(const dimension& a, const dimension& b) { return a * b.pow(-1); }
+    // (Merged in one pass, interned once: a * b.pow(-1) interns twice.)
+    friend consteval dimension operator/(const dimension& a, const dimension& b)
+    {
+      if (b.Size == 0)
+        return a;
+      detail::exponents u{a};
+      for (std::size_t i = 0; i < b.Size; ++i)
+        u.add(b.Base[i], -b.Exp[i]);
+      return u.intern();
+    }
     // Merged afresh: a basis vector's exponent is taken mod 2 and drops out at 0.
     consteval dimension pow(int n) const
     {
