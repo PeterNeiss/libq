@@ -5,7 +5,7 @@
 // This is the Ariane 5 failure in miniature: a 64-bit value that no longer
 // fitted a 16-bit destination, in code that had been correct on Ariane 4.
 
-#include <cstdint>
+#include <cinttypes>
 #include <cstdio>
 
 int main()
@@ -14,7 +14,7 @@ int main()
 
   std::int16_t converted = static_cast<std::int16_t>(horizontal_velocity);
 
-  std::printf("velocity (64-bit)  = %ld\n", horizontal_velocity);
+  std::printf("velocity (64-bit)  = %" PRId64 "\n", horizontal_velocity);
   std::printf("stored as 16-bit   = %d   <- sign flipped\n", converted);
 
   // Implicit narrowing compiles without a cast, and without a warning
