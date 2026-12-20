@@ -224,6 +224,7 @@ if(
     UNIX
     AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
     AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64"
+    AND CMAKE_SIZEOF_VOID_P EQUAL 8 # (-m32 code calls a PC thunk)
 )
     add_test(
         NAME libq.tests.codegen_guard

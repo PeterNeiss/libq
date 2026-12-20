@@ -50,8 +50,48 @@ namespace q::detail
       return d2;
     }
 
-    // The full product a·b as {hi, lo}:
-    // native where the target has unsigned __int128, else a schoolbook 32-bit split.
+    // The full product a·b as {hi, lo} from 32-bit halves: mul's path where the target has no
+    // unsigned __int128, compiled everywhere so that the tests compare it with the native one.
+    constexpr pair<std::uint64_t> mul_split(std::uint64_t a, std::uint64_t b) noexcept
+    {
+      const std::uint64_t al {a & 0xffffffffu}, ah{a >> 32};
+      const std::uint64_t bl {b & 0xffffffffu}, bh{b >> 32};
+      const std::uint64_t ll {al * bl}, lh{al * bh}, hl{ah * bl}, hh{ah * bh};
+      const std::uint64_t mid{(ll >> 32) + (lh & 0xffffffffu) + (hl & 0xffffffffu)};
+      return {hh + (lh >> 32) + (hl >> 32) + (mid >> 32), (ll & 0xffffffffu) | (mid << 32)};
+    }
+
+    // One 32-bit quotient digit of {n, next} / d for a normalized d (top bit set) and n < d: estimated
+    // from d's top half, corrected at most twice. n becomes the remainder.
+    constexpr std::uint64_t div_digit(std::uint64_t& n, std::uint64_t next, std::uint64_t d) noexcept
+    {
+      const std::uint64_t dh{d >> 32}, dl{d & 0xffffffffu};
+      std::uint64_t       q {n / dh}, r{n - q * dh};
+      while (q >> 32 != 0 || q * dl > ((r << 32) | next))
+      {
+        --q;
+        r += dh;
+        if (r >> 32 != 0)
+          break;
+      }
+      n = (n << 32) + next - q * d; // below d, so the wrap of each term cancels
+      return q;
+    }
+
+    // {hi, lo} / d and the remainder by 32-bit digits (Knuth's algorithm D, as Hacker's Delight's divlu),
+    // for hi < d: div's path where the target has no unsigned __int128, compiled everywhere like mul_split.
+    constexpr pair<std::uint64_t> div_split(std::uint64_t hi, std::uint64_t lo, std::uint64_t d) noexcept
+    {
+      const int s{std::countl_zero(d)};
+      d <<= s;
+      std::uint64_t       n {s == 0 ? hi : (hi << s) | (lo >> (64 - s))};
+      const std::uint64_t l {lo << s};
+      const std::uint64_t q1{div_digit(n, l >> 32, d)};
+      const std::uint64_t q0{div_digit(n, l & 0xffffffffu, d)};
+      return {(q1 << 32) | q0, n >> s};
+    }
+
+    // The full product a·b as {hi, lo}: native where the target has unsigned __int128, else mul_split.
     template <std::unsigned_integral L>
     constexpr pair<L> mul(L a, L b) noexcept
     {
@@ -67,11 +107,8 @@ namespace q::detail
         const unsigned __int128 p{static_cast<unsigned __int128>(a) * b};
         return {static_cast<L>(p >> 64), static_cast<L>(p)};
 #else
-        const L al = a & 0xffffffffu, ah = a >> 32;
-        const L bl = b & 0xffffffffu, bh = b >> 32;
-        const L ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
-        const L mid = (ll >> 32) + (lh & 0xffffffffu) + (hl & 0xffffffffu);
-        return {hh + (lh >> 32) + (hl >> 32) + (mid >> 32), (ll & 0xffffffffu) | (mid << 32)};
+        const pair<std::uint64_t> p{mul_split(a, b)};
+        return {static_cast<L>(p.Hi), static_cast<L>(p.Lo)};
 #endif
       }
     }
@@ -89,6 +126,7 @@ namespace q::detail
     }
 
     // {hi, lo} / d and the remainder, as {quotient, remainder}. Requires hi < d, so the quotient fits L.
+    // Native where the target has unsigned __int128, else div_split.
     template <std::unsigned_integral L>
     constexpr pair<L> div(L hi, L lo, L d) noexcept
     {
@@ -105,20 +143,8 @@ namespace q::detail
         const unsigned __int128 n{(static_cast<unsigned __int128>(hi) << 64) | lo};
         return {static_cast<L>(n / d), static_cast<L>(n % d)};
 #else
-        // Restoring shift-subtract; top keeps the bit shifted out of r.
-        L r = hi, q = 0;
-        for (int i = 63; i >= 0; --i)
-        {
-          const bool top = (r >> 63) != 0;
-          r = (r << 1) | ((lo >> i) & 1u);
-          q <<= 1;
-          if (top || r >= d)
-          {
-            r -= d;
-            q |= 1u;
-          }
-        }
-        return {q, r};
+        const pair<std::uint64_t> qr{div_split(hi, lo, d)};
+        return {static_cast<L>(qr.Hi), static_cast<L>(qr.Lo)};
 #endif
       }
     }

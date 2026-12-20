@@ -23,6 +23,7 @@
 #include <functional>
 #include <limits>
 #include <random>
+#include <stdfloat>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1715,7 +1716,7 @@ namespace mm  = fpk::minimax;
 namespace ddk = q::math::detail::dd;
 
 namespace {
-using quad = __float128;
+using quad = std::float128_t; // (__float128 is x86 only)
 
 template <std::size_t N>
 quad horner(quad z, const std::array<double, N>& c) {

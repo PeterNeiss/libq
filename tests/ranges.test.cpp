@@ -484,7 +484,7 @@ static_assert(std::bidirectional_iterator<cur>);
 static_assert(!std::random_access_iterator<cur>); // t - u is arithmetic, not a distance
 static_assert(std::sentinel_for<decltype(end(cur{})), cur>);
 static_assert(!std::sized_sentinel_for<cur, cur>);
-static_assert(std::same_as<std::iter_difference_t<cur>, std::int64_t>);
+static_assert(std::same_as<std::iter_difference_t<cur>, std::ptrdiff_t>);
 static_assert(std::same_as<std::iter_value_t<cur>, id<"[-4..4] 1/4 round_half_away">>);
 static_assert(std::convertible_to<std::iter_value_t<cur>, time_t_>);
 // plain nums stay numbers, not iterators

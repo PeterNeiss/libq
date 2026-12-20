@@ -90,8 +90,10 @@ runs:
    them whole, at `-O3` and with every compile-fail test, and adds the slow
    tests (`-DLIBQ_SLOW_TESTS=ON`), the developer tools
    (`-DLIBQ_BUILD_TOOLS=ON`), `-DLIBQ_CERTIFY_FULL=ON`, TSan, the fuzzer
-   (`-DLIBQ_FUZZ=ON`) and the regression gate
-   (`tools/perf_gate/weekly_gate.sh`).
+   (`-DLIBQ_FUZZ=ON`), the regression gate
+   (`tools/perf_gate/weekly_gate.sh`), and release builds on x86-64 without
+   FMA (`-DLIBQ_FMA=OFF`), on AArch64 and on 32-bit x86
+   (`-m32 -msse2 -mfpmath=sse`).
 2. **Update the docs and the changelog.** A user-visible change gets an entry
    under *Unreleased* in [CHANGELOG.md](CHANGELOG.md), and the pages that
    describe it change with it ([below](#documentation)).

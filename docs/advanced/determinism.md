@@ -177,7 +177,11 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
 
 - CI runs the exact-value pins on x86-64 Linux with GCC 16, in Debug,
   Release and sanitizer builds. It also runs an `LIBQ_MATH_NO_FP=ON`
-  cell, where the integer path computes every result alone.
+  cell, where the integer path computes every result alone. The weekly
+  run adds three platforms: x86-64 without FMA (`-DLIBQ_FMA=OFF`, so
+  `std::fma` is a library call), AArch64 (IEEE quad `long double`,
+  unsigned `char`), and 32-bit x86 on SSE2 (no `__int128`, 32-bit
+  `size_t`).
 - The differential oracle (`tests/differential`) recomputes
   arithmetic, rounding stores, `to<float>`/`to<double>` and π conversions
   exactly in Python. ctest runs a fixed seed, and a scheduled CI run takes a
@@ -186,7 +190,8 @@ real programs, such as 2⁻¹⁴ coordinates, 1/4096 ratios and decibel steps.
   [above](#when-is-a-result-decided), and checks every result hash against
   [certified.md](../certified.md): the pairs up to 2²⁰ inputs in an optimized
   build, the small ones in a debug build. Each configuration (optimized,
-  debug, the FP-free build) has to reproduce the same hashes. The weekly run
+  debug, the FP-free build) and each of the platforms above has to
+  reproduce the same hashes. The weekly run
   recomputes every pair, up to 2³² inputs, and its slow debug build
   (`-DLIBQ_SLOW_TESTS=ON`) scans the examples' symbols and fails if one of
   their pairs has no row.

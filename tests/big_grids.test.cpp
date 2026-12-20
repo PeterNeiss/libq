@@ -1101,10 +1101,12 @@ std::string sweep(const T a, const T b, std::mt19937_64& g) {
     z.on_clamp([&](auto&, auto over) { r += to_string(over); })  = a * a * a;
     z.template with<wrap>() += b;
     z.template with<wrap>() -= b;
+#if LIBQ_HAS_INT128
     if constexpr (std::integral<__int128>) {
         z.template with<clamp>() = (static_cast<__int128>(1) << 100) + 7;
         r += text_of(z.template to<__int128>());
     }
+#endif
     return r + to_string(z);
 }
 

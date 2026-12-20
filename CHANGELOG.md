@@ -38,6 +38,9 @@
 - The full atan kernel's series is two terms shorter (its argument is within 1/128 now, so
   the rest stays below 10⁻³⁷): `atan`, `atan2`, `asin` and `acos` are 3–5 % faster onto the
   notches it takes. Same results.
+- The weekly CI run tests three more platforms, each against the hashes of
+  `docs/certified.md`: x86-64 without FMA (`-DLIBQ_FMA=OFF`), AArch64, and 32-bit x86
+  on SSE2, which has no `__int128`.
 
 ### Fixed
 
@@ -60,6 +63,11 @@
   run time): the double tier's error bound held to the first order alone. It leaves those
   calls to the other paths.
 - `to<double>()` of a grid that reaches near ±2⁶³ compiles.
+- On a target without `unsigned __int128` (32-bit x86, for one) math constants and
+  functions onto outputs of several hundred bits did not compile: the division of two
+  64-bit words by one took 64 steps a call and ran out of GCC's constexpr operation limit.
+  It divides by 32-bit digits now (Knuth's algorithm D), and every 64-bit build checks
+  that path against the native 128-bit one.
 - The error bound of the logarithm inside `pow` and `cbrt` on the double tier left out one
   rounding: it was 8 % too small. The decision's margin covered it, so no result was wrong.
 
