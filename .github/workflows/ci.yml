@@ -80,7 +80,10 @@ jobs:
           case "${{ matrix.part }}" in
             all | programs) targets+=(all_verify_interface_header_sets) ;;
           esac
-          cmake --build build --target "${targets[@]}"
+          # The weekly run keeps going past a failing file, so that one run lists every failure.
+          keep=()
+          if [ "$WEEKLY" = true ]; then keep=(-- -k 0); fi
+          cmake --build build --target "${targets[@]}" "${keep[@]}"
       - name: Test
         shell: bash
         run: |
@@ -115,7 +118,7 @@ jobs:
             -DLIBQ_WARNINGS_AS_ERRORS=ON -DLIBQ_SLOW_TESTS=ON "-DCMAKE_CXX_FLAGS=-m32 -msse2 -mfpmath=sse" \
             -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER # (a GoogleTest on the runner is a 64-bit one)
       - name: Build
-        run: cmake --build build --target all all_verify_interface_header_sets
+        run: cmake --build build --target all all_verify_interface_header_sets -- -k 0
       - name: Test
         run: ctest --test-dir build --output-on-failure -j "$(nproc)"
 
