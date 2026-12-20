@@ -1,6 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 — 2026-12-20
+
+The Lean proofs that every build stores the same result cover all 23 functions of
+the math engine now: `tan`, `pow`, `pow_base`, the roots, the arcs and the inverse
+hyperbolics joined the others, and so did `sin`, `cos`, `tan` and `value_cast` of
+angles in degrees or turns and the arcs into them. The double-double tier takes its
+error bounds from the proofs, up to 2.2 times smaller than before, so it decides more
+results alone: `atan` onto 2⁻⁶⁶ takes 24 ns instead of 44, `asin` 38 instead of 65,
+with the same results.
+
+Math results next to a rational value, a pole or a large exponent are rounded the
+right way: `atan` of 10⁻³⁰ under `round_ceil` gave 0, and `tan` next to a pole gave
+0 where it should clamp or report.
+
+The weekly CI run tests AArch64, x86-64 without FMA and 32-bit x86 too, each against
+the hashes of `docs/certified.md`, and all three store the same bits. On a target
+without `__int128` math constants onto a few hundred bits compile now.
+
+### Upgrading from 0.13.0
+
+Nothing to change: no name or signature changed. Results differ only where 0.13.0
+rounded wrongly (see *Fixed*).
 
 ### Changed
 
@@ -22,7 +43,9 @@
   their proofs need: on an input grid of wide range it is up to a quarter faster, or not
   needed at all, and such a call compiles up to 10 % faster. Same results.
 - `atan` and `atan2` on the double tier take no branch that depends on the input: 7–15 %
-  faster onto notches down to 2⁻⁴⁶, on inputs in random order. Same results.
+  faster onto notches down to 2⁻⁴⁶, on inputs in random order. On inputs in order, whose
+  branches the processor predicts, they take 5–10 % more instructions
+  ([performance](docs/performance.md)). Same results.
 - `atan` and `atan2` on the double-double tier reduce their argument in steps of 1/64, not
   1/32, so their lean kernel reaches three more bits of output: 13–50 % faster onto 2⁻⁶⁴ to
   2⁻⁶⁸ (`atan` onto 2⁻⁶⁶ takes 24 ns, was 44). A file that calls them compiles about 0.15 s
