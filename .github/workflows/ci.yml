@@ -17,13 +17,15 @@ jobs:
   # (LIBQ_PART), the release ones at -O2. The weekly run (and workflow_dispatch) builds each configuration whole, at
   # Release's own -O3, and adds what is too slow for every change: the full math sweeps and find_grids
   # (LIBQ_SLOW_TESTS), the certify test over every certified pair, TSan, the property fuzzer, the developer tools, and
-  # the compile-fail tests in every configuration (pull requests run them in debug-werror).
+  # the compile-fail tests in every configuration (pull requests run them in debug-werror). It also runs the library
+  # where CI does not otherwise: x86-64 without FMA (release-nofma), AArch64 (aarch64-release) and 32-bit x86, which
+  # has no __int128 (the test-i686 job). Each one checks the certify hashes against docs/certified.md.
   test:
     name: ${{ matrix.part == 'all' && matrix.config || format('{0} / {1}', matrix.config, matrix.part) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.config == 'aarch64-release' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     env:
       WEEKLY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    # The library needs GCC 16 (C++26 static reflection).
+    # The library needs GCC 16 (C++26 static reflection). The image is multi-arch: arm64 on the AArch64 runner.
     container:
       image: gcc:16
       # TSan runs itself again with ASLR off (personality), which Docker's default seccomp profile refuses:
@@ -33,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         config: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && '["debug-maxsan", "release", "release-nofp", "debug-werror", "debug-slow", "release-certify-full", "release-tsan", "release-fuzz"]'
+          && '["debug-maxsan", "release", "release-nofp", "debug-werror", "debug-slow", "release-certify-full", "release-tsan", "release-fuzz", "release-nofma", "aarch64-release"]'
           || '["debug-maxsan", "release", "release-nofp", "debug-werror"]') }}
         part: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
           && '["all"]' || '["math", "tests", "programs"]') }}
@@ -58,11 +60,13 @@ jobs:
             release-certify-full) args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_CERTIFY_FULL=ON) ;;
             release-tsan)         args=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-fsanitize=thread) ;;
             release-fuzz)         args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_FUZZ=ON) ;;
+            release-nofma)        args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_WARNINGS_AS_ERRORS=ON -DLIBQ_FMA=OFF) ;;
+            aarch64-release)      args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_WARNINGS_AS_ERRORS=ON -DLIBQ_CERTIFY_FULL=ON) ;;
           esac
           if [ "$WEEKLY" = true ]; then
             case "${{ matrix.config }}" in
               release)      args+=(-DLIBQ_SLOW_TESTS=ON -DLIBQ_BUILD_TOOLS=ON) ;;
-              release-nofp) args+=(-DLIBQ_SLOW_TESTS=ON) ;;
+              release-nofp | release-nofma | aarch64-release) args+=(-DLIBQ_SLOW_TESTS=ON) ;;
             esac
           else
             args+=("-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG")
@@ -85,6 +89,34 @@ jobs:
             args+=(-LE compile-fail)
           fi
           ctest --test-dir build --output-on-failure -j "$(nproc)" "${args[@]}"
+
+  # 32-bit x86, weekly: no unsigned __int128, so the 64-bit limb products and divisions take their portable split;
+  # size_t, long and pointers are 32 bits. libq needs FLT_EVAL_METHOD 0, so the math runs on SSE2, not the x87.
+  # gcc:16 has no 32-bit libraries: GCC 16 with them comes from the toolchain PPA on the runner itself.
+  test-i686:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install GCC 16 with its 32-bit libraries, and Ninja
+        run: |
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get install -y --no-install-recommends g++-16 g++-16-multilib ninja-build
+      - name: Check that the target has no __int128
+        run: |
+          if g++-16 -m32 -dM -E -x c++ /dev/null | grep -q __SIZEOF_INT128__; then
+            echo "g++-16 -m32 defines __SIZEOF_INT128__: this job would not test the portable split"
+            exit 1
+          fi
+      - name: Configure
+        run: |
+          cmake -B build -G Ninja -DCMAKE_CXX_COMPILER=g++-16 -DCMAKE_CXX_STANDARD=26 -DCMAKE_BUILD_TYPE=Release \
+            -DLIBQ_WARNINGS_AS_ERRORS=ON -DLIBQ_SLOW_TESTS=ON "-DCMAKE_CXX_FLAGS=-m32 -msse2 -mfpmath=sse" \
+            -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER # (a GoogleTest on the runner is a 64-bit one)
+      - name: Build
+        run: cmake --build build --target all all_verify_interface_header_sets
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j "$(nproc)"
 
   # The weekly regression gate: compile time and the perf workload's Ir against the committed baseline
   # (tools/perf_gate/baseline, a commit), both built here with the same compiler.
@@ -111,7 +143,7 @@ jobs:
 
   # A failed weekly run opens an issue (or comments on the open one), so it is seen.
   report:
-    needs: [test, perf-gate]
+    needs: [test, test-i686, perf-gate]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

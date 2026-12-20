@@ -38,6 +38,9 @@
 - The full atan kernel's series is two terms shorter (its argument is within 1/128 now, so
   the rest stays below 10⁻³⁷): `atan`, `atan2`, `asin` and `acos` are 3–5 % faster onto the
   notches it takes. Same results.
+- The weekly CI run tests three more platforms, each against the hashes of
+  `docs/certified.md`: x86-64 without FMA (`-DLIBQ_FMA=OFF`), AArch64, and 32-bit x86
+  on SSE2, which has no `__int128`.
 
 ### Fixed
 
