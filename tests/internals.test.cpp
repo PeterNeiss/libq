@@ -984,6 +984,47 @@ TEST(WideIntTest, limb_mul_and_div_paths_agree) {
     EXPECT_EQ(back.Hi + (lo < back.Lo), std::uint64_t{d} - 1);
     EXPECT_EQ(lo, ones);
 }
+
+// The 32-bit-digit product and division, the paths of a target without __int128, against the
+// native 128-bit ones wherever those exist: at compile time (where the old bit-by-bit division
+// ran out of constexpr operations on 32-bit targets), on the digits' edges and on random words
+// with every number of leading zeros.
+static_assert(limb::div_split(0, 7, 2).Hi == 3 && limb::div_split(0, 7, 2).Lo == 1);
+static_assert(limb::div_split(ones - 1, ones, ones).Hi == ones && limb::div_split(ones - 1, ones, ones).Lo == ones - 1);
+static_assert(limb::mul_split(ones, ones).Hi == ones - 1 && limb::mul_split(ones, ones).Lo == 1);
+#if LIBQ_HAS_INT128
+TEST(WideIntTest, limb_split_paths_match_int128) {
+    using u128       = unsigned __int128;
+    const auto check = [](std::uint64_t hi, std::uint64_t lo, std::uint64_t d) {
+        const u128                      p  = static_cast<u128>(hi) * d + lo % d; // {hi, lo} of a quotient hi
+        const limb::pair<std::uint64_t> m  = limb::mul_split(hi, d);
+        const std::uint64_t             ph = static_cast<std::uint64_t>(p >> 64), pl = static_cast<std::uint64_t>(p);
+        ASSERT_EQ(m.Hi, static_cast<std::uint64_t>((static_cast<u128>(hi) * d) >> 64));
+        ASSERT_EQ(m.Lo, static_cast<std::uint64_t>(static_cast<u128>(hi) * d));
+        if (ph >= d)
+            return;
+        const limb::pair<std::uint64_t> q = limb::div_split(ph, pl, d);
+        ASSERT_EQ(q.Hi, static_cast<std::uint64_t>(p / d));
+        ASSERT_EQ(q.Lo, static_cast<std::uint64_t>(p % d));
+        const limb::pair<std::uint64_t> r = limb::div_split(d - 1, lo, d); // the largest high word
+        const u128                      n = (static_cast<u128>(d - 1) << 64) | lo;
+        ASSERT_EQ(r.Hi, static_cast<std::uint64_t>(n / d));
+        ASSERT_EQ(r.Lo, static_cast<std::uint64_t>(n % d));
+    };
+    const std::uint64_t edges[] = {1, 2, 3, 0x7fffffff, 0x80000000, 0xffffffff, 0x100000000, 0x100000001,
+                                   0x80000000ffffffff, 0xffffffff00000000, 0x7fffffffffffffff,
+                                   0x8000000000000000, 0x8000000000000001, ones - 1, ones};
+    for (const std::uint64_t d : edges)
+        for (const std::uint64_t a : edges)
+            for (const std::uint64_t lo : edges)
+                check(a, lo, d);
+    rng next{7};
+    for (int i = 0; i < 200000; ++i) {
+        const std::uint64_t d = next() >> (next() % 64) | 1;
+        check(next() >> (next() % 64), next(), i % 3 == 0 ? d | 0xffffffff : d);
+    }
+}
+#endif
 } // namespace wide_int_tests
 
 // numbers
