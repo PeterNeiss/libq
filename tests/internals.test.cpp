@@ -1364,7 +1364,11 @@ TEST(InternalsTest, rational_and_long_double) {
     static_assert(rational{1.0L + 0x1p-60L} == (rational{1} + rational{1, I64{1} << 60}));
     static_assert(rational{3} < 1e4000L && rational{3} > -1e4000L);
     EXPECT_TRUE(rational{1} < test::at_run_time(1.0L + 0x1p-63L));
-    EXPECT_TRUE((rational{1, 3} < test::at_run_time(1.0L / 3))); // 1/3 rounds up in 64 bits
+    // 1/3 = 1.0101…₂·2⁻²: the first bit a long double drops is 1 for an even number of digits, so
+    // it rounds up to 64 (x87) and down to 113 (IEEE quad, AArch64).
+    const bool up = std::numeric_limits<long double>::digits % 2 == 0;
+    EXPECT_EQ((rational{1, 3} < test::at_run_time(1.0L / 3)), up);
+    EXPECT_EQ((rational{1, 3} > test::at_run_time(1.0L / 3)), !up);
     EXPECT_EQ(rational{test::at_run_time(0.5L + 0x1p-60L)}, (rational{1, 2} + rational{1, I64{1} << 60}));
 #endif
 }
