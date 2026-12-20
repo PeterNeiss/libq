@@ -406,21 +406,66 @@ namespace q::units
 // adds the tables of q::units::si2019 and q::units::codata2022 after it.
 namespace q::detail::catalog_index
 {
+  // The units (each with its prefix), kinds and origins of the tags in q::units (not in its namespaces),
+  // q::units::isq and q::units::si, each once, in the order the walk over them finds them
+  // (collect_tags(^^q::units, t, false, false), then collect_tags(^^q::units::isq, t), then
+  // collect_tags(^^q::units::si, t)). Written out: that walk by reflection took about 0.1 s of every translation unit
+  // that includes <q/units.hpp>. tests/units_catalog.test.cpp walks the namespaces and checks this list against what
+  // it finds, entry by entry, so a tag added to the catalog is added here too.
+  consteval tag_vectors catalog_tags()
+  {
+    const auto u = [](const unit_def& d, int prefix = 0) { return unit_atom{&d, static_cast<std::int8_t>(prefix), 1}; };
+    return {.Units   = {u(percent_def), u(per_mille_def), u(si::second_def), u(si::metre_def), u(si::gram_def),
+                        u(si::gram_def, 3), u(si::ampere_def), u(si::kelvin_def), u(si::mole_def), u(si::candela_def),
+                        u(si::radian_def), u(si::steradian_def), u(si::hertz_def), u(si::newton_def), u(si::pascal_def),
+                        u(si::joule_def), u(si::watt_def), u(si::coulomb_def), u(si::volt_def), u(si::farad_def),
+                        u(si::ohm_def), u(si::siemens_def), u(si::weber_def), u(si::tesla_def), u(si::henry_def),
+                        u(si::degree_Celsius_def), u(si::lumen_def), u(si::lux_def), u(si::becquerel_def),
+                        u(si::gray_def), u(si::sievert_def), u(si::katal_def), u(si::minute_def), u(si::hour_def),
+                        u(si::day_def), u(si::astronomical_unit_def), u(si::degree_def), u(si::arcminute_def),
+                        u(si::arcsecond_def), u(si::are_def), u(si::litre_def), u(si::tonne_def), u(si::are_def, 2),
+                        u(si::dalton_def), u(si::electronvolt_def)},
+            .Kinds   = {&isq::dimensionless_def, &isq::length_def, &isq::mass_def, &isq::duration_def,
+                        &isq::electric_current_def, &isq::thermodynamic_temperature_def, &isq::amount_of_substance_def,
+                        &isq::luminous_intensity_def, &isq::width_def, &isq::thickness_def, &isq::diameter_def,
+                        &isq::radius_def, &isq::altitude_def, &isq::height_def, &isq::path_length_def,
+                        &isq::arc_length_def, &isq::distance_def, &isq::radial_distance_def, &isq::wavelength_def,
+                        &isq::displacement_def, &isq::position_vector_def, &isq::area_def, &isq::volume_def,
+                        &isq::angular_measure_def, &isq::rotational_displacement_def, &isq::phase_angle_def,
+                        &isq::solid_angular_measure_def, &isq::period_duration_def, &isq::time_constant_def,
+                        &isq::speed_def, &isq::velocity_def, &isq::acceleration_def,
+                        &isq::acceleration_of_free_fall_def, &isq::angular_velocity_def, &isq::angular_acceleration_def,
+                        &isq::frequency_def, &isq::rotation_def, &isq::rotational_frequency_def,
+                        &isq::angular_frequency_def, &isq::mass_density_def, &isq::momentum_def, &isq::force_def,
+                        &isq::weight_def, &isq::impulse_def, &isq::moment_of_force_def, &isq::torque_def,
+                        &isq::pressure_def, &isq::gauge_pressure_def, &isq::energy_def, &isq::mechanical_work_def,
+                        &isq::mechanical_energy_def, &isq::potential_energy_def, &isq::kinetic_energy_def,
+                        &isq::power_def, &isq::mechanical_power_def, &isq::action_def, &isq::mass_flow_rate_def,
+                        &isq::volume_flow_rate_def, &isq::internal_energy_def, &isq::heat_def, &isq::enthalpy_def,
+                        &isq::heat_capacity_def, &isq::entropy_def, &isq::heat_flow_rate_def, &isq::electric_charge_def,
+                        &isq::electric_potential_def, &isq::voltage_def, &isq::capacitance_def, &isq::impedance_def,
+                        &isq::resistance_def, &isq::admittance_def, &isq::conductance_def,
+                        &isq::magnetic_flux_density_def, &isq::magnetic_flux_def, &isq::inductance_def,
+                        &isq::electric_power_def, &isq::luminous_flux_def, &isq::illuminance_def,
+                        &isq::catalytic_activity_def, &isq::activity_def, &isq::absorbed_dose_def,
+                        &isq::ionizing_radiation_quality_factor_def, &isq::dose_equivalent_def},
+            .Origins = {&si::absolute_zero_def, &si::ice_point_def}};
+  }
+
   // The widely used prefixed units, which a quantity's text names by their symbols (km, ms, kHz, mV). No other
   // prefix is read into a symbol: a prefixed unit of your own is named by a tag of it
   // (inline constexpr auto kftm = si::kilo(ftm)).
+  // (Appended as they are: none is among catalog_tags(), which the test checks; tag_vectors::add would compare each
+  // with every unit there, a third of the table's cost.)
   consteval void add_prefixed(tag_vectors& t, const unit_def& u, std::initializer_list<int> powers)
   {
     for (const int p : powers)
-      t.add(unit_atom{&u, static_cast<std::int8_t>(p), 1});
+      t.Units.push_back(unit_atom{&u, static_cast<std::int8_t>(p), 1});
   }
 
   inline constexpr catalog_sets table = []
   {
-    tag_vectors tags;
-    collect_tags(^^q::units, tags, false, false);
-    collect_tags(^^q::units::isq, tags);
-    collect_tags(^^q::units::si, tags);
+    tag_vectors tags{catalog_tags()};
     add_prefixed(tags, si::metre_def, {3, -2, -3, -6, -9, -12});
     add_prefixed(tags, si::gram_def, {-3, -6, -9});
     add_prefixed(tags, si::second_def, {-3, -6, -9, -12});
