@@ -137,6 +137,22 @@ def asinSizes (N : ℕ) (Rel AcosRel : ℚ) : Bool :=
   3 ≤ N ∧ N ≤ 14 ∧ asinLoRel N ≤ 1001 / 1000 * Rel ∧ asinHiRel N ≤ 1001 / 1000 * Rel
     ∧ asinAcosRel N ≤ 1001 / 1000 * AcosRel ∧ Rel ≤ 1 / 10000 ∧ AcosRel ≤ 1 / 10000
 
+/-- What `AtanSize` asks of the code's constants. -/
+def atanSizes (N : ℕ) (Rel Abs Rel2 Abs2 : ℚ) : Bool :=
+  2 ≤ N ∧ N ≤ 11 ∧ atanRel N ≤ 1001 / 1000 * Rel ∧ atanAbs N ≤ 1001 / 1000 * Abs
+    ∧ atanRel N + u ≤ 1001 / 1000 * Rel2 ∧ atanAbs N + 161 / 100 * u ≤ 1001 / 1000 * Abs2 ∧ Rel ≤ 1 / 100 ∧ Rel2 ≤ 1 / 100
+
+/-- `pi_arc_core`'s radian core of asin (0), acos (1), atan (2) or atan2 (3), the inputs as held; and θ/π where
+`half_turns` knows it. -/
+def arcRunOf (fn yn yd xn xd : ℤ) : ℕ → Approx :=
+  if fn = 0 then arcsinCore false (mkRat xn xd.toNat) else if fn = 1 then arcsinCore true (mkRat xn xd.toNat)
+  else if fn = 2 then atanCore xn xd else atan2Core yn yd xn xd
+def arcHalfOf (fn : ℤ) (y x : ℚ) : Option ℚ :=
+  if fn = 0 then arcHalf false x else if fn = 1 then arcHalf true x else if fn = 2 then atanHalf x else atan2Half y x
+/-- What `ArcUnit` asks of the unit's n/d and `pi_arc_facts`' Amp and Down. -/
+def arcUnitOk (Amp Down N D : ℕ) : Bool :=
+  0 < N ∧ 0 < D ∧ N < 2 ^ 53 ∧ D < N * 2 ^ Amp ∧ D * 2 ^ Down < N * 2 ^ (Amp + 1) ∧ N < D * 2 ^ (Down + 1) ∧ Amp ≤ 40
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
@@ -777,6 +793,127 @@ def check (f : Array String) : Bool := Id.run do
       | "lean_asin" => some (machine.leanAsinCoef k) | "lean_atan" => some (machine.leanAtanCoef (k + 1))
       | "full_atan" => some (machine.fullAtanCoef (k + 4)) | _ => none
     return c = some (d 3)
+  | "pi_trig_core" =>
+    let a := piTrigCore (z 1 = 1) (z 2) (z 3).toNat (z 4).toNat
+    let e : Option ℚ := if f[8]! = "-" then none else some (mkRat (z 8) (z 9).toNat)
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat ∧ piTrigExact (z 1 = 1) (z 2) (z 3).toNat = e
+  | "pi_tan_core" =>
+    let a := piTanCore (z 1).toNat (z 2) (z 3).toNat (z 4).toNat
+    let e : Option ℚ := if f[8]! = "-" then none else some (mkRat (z 8) (z 9).toNat)
+    return a.value = z 5 ∧ a.scale = z 6 ∧ a.error = (z 7).toNat ∧ piTanExact (z 2) (z 3).toNat = e
+  | "pi_scale_core" =>
+    let a := piScaleCore (z 1 = 1) (z 2).toNat (z 3) (z 4).toNat (z 5).toNat
+    return a.value = z 6 ∧ a.scale = z 7 ∧ a.error = (z 8).toNat
+  | "pi_trig_path" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let near := (z 8).toNat; let W := startBits o
+    let num := z 11; let den := (z 12).toNat
+    let slot := match piTrigExact cosine num den with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps (piTrigCore cosine num den) (noQuick o) (precisions W (2 * near - 16)))
+    -- what `piTrig_determinism` asks of the input, the bits and the start
+    let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 1032
+    return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 9 = W ∧ z 10 = W + min (2 * near - 16) 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 13)
+  | "pi_cast_path" =>
+    let some o := parseOut f | return false
+    let up := z 7 = 1; let Bits := (z 8).toNat; let near := (z 9).toNat; let W := startBits o
+    let num := z 12; let den := (z 13).toNat
+    let slot := if num = 0 then o.store (roundedDiv o.mode 0 o.p)
+      else o.escalate (steps (piScaleCore up Bits num den) (noQuick o) (precisions W near))
+    -- what `piCast_determinism` asks
+    let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 2048 ∧ |mkRat num den| ≤ 2 ^ Bits
+    return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 10 = W ∧ z 11 = W + min near 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 14)
+  | "pi_tan_path" =>
+    let some o := parseOut f | return false
+    let KMax := (z 7).toNat; let near := (z 8).toNat; let W := startBits o
+    let num := z 11; let den := (z 12).toNat
+    let slot := match piTanExact num den with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps (piTanCore KMax num den) (noQuick o) (precisions W near))
+    -- what `piTan_determinism` asks of the input: its bits, and 2^-KMax to the nearest pole ⌊t⌋ + ½
+    let t := mkRat num den
+    let held : Bool := 0 < den ∧ den ≤ 2 ^ near ∧ near ≤ 2048 ∧ 1 / 2 ^ KMax ≤ |t - ((t.floor : ℚ) + 1 / 2)|
+    return held ∧ 16 ≤ W ∧ W ≤ 1024 ∧ z 9 = W ∧ z 10 = W + min near 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
+      ∧ slot = .slot (z 13)
+  | "pi_trig_fp" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let NS := (z 8).toNat; let NC := (z 9).toNat
+    let ja := z 11; let B := (z 12).toNat
+    let v := machine.piTrigDouble NS NC cosine (piQuarter ja B).1 (piQuarter ja B).2 (B : ℚ)
+    let bound := machine.piTrigBound (d 10) v (machine.piTrigR (piQuarter ja B).2 (B : ℚ))
+    let j := match (machine.fpDecide o v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return 3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 ∧ trigRel NS NC ≤ 1001 / 1000 * d 10 -- what `TrigSize` asks
+      ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52 ∧ v = d 13 ∧ bound = d 14 ∧ j = opt 15
+  | "pi_tan_fp" =>
+    let some o := parseOut f | return false
+    let NS := (z 7).toNat; let NC := (z 8).toNat
+    let ja := z 11; let B := (z 12).toNat
+    let k := (piQuarter ja B).1; let rem := (piQuarter ja B).2
+    let pole : Bool := k % 2 = 1 ∧ machine.sinPoly NS (machine.piTrigR rem (B : ℚ)) = 0 -- piTanPole
+    let v := machine.piTanDouble NS NC k rem (B : ℚ)
+    let bound := machine.piTanBound (d 9) v
+    let j := match (machine.fpDecide o v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return tanSizes NS NC (d 9) (d 10) ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52
+      ∧ (if pole then opt 15 = none else v = d 13 ∧ bound = d 14 ∧ j = opt 15)
+  | "pi_arc_core" =>
+    let fn := z 1; let yn := z 2; let yd := z 3; let xn := z 4; let xd := z 5
+    let N := (z 6).toNat; let D := (z 7).toNat; let Amp := (z 8).toNat; let Down := (z 9).toNat
+    let a := piArcCore (arcRunOf fn yn yd xn xd) Amp Down N D (z 10).toNat
+    let e : Option ℚ := if f[11]! = "-" then none else some (mkRat (z 11) (z 12).toNat)
+    let half := arcHalfOf fn (mkRat yn yd.toNat) (mkRat xn xd.toNat)
+    return arcUnitOk Amp Down N D ∧ half.map (fun h => h * (D : ℚ) / (N : ℚ)) = e
+      ∧ (e.isSome ∨ a.value = z 13 ∧ a.scale = z 14 ∧ a.error = (z 15).toNat)
+  | "pi_arc_path" =>
+    let some o := parseOut f | return false
+    let fn := z 7; let Amp := (z 8).toNat; let Down := (z 9).toNat; let N := (z 10).toNat; let D := (z 11).toNat
+    let bits := (z 12).toNat; let W := startBits o
+    let yn := z 15; let yd := z 16; let xn := z 17; let xd := z 18
+    let by' := (z 19).toNat; let bx := (z 20).toNat
+    let y := mkRat yn yd.toNat; let x := mkRat xn xd.toNat
+    let slot := match (arcHalfOf fn y x).map (fun h => h * (D : ℚ) / (N : ℚ)) with
+      | some r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p))
+      | none => o.escalate (steps (piArcCore (arcRunOf fn yn yd xn xd) Amp Down N D) (noQuick o) (precisions W bits))
+    -- what the theorems ask: the unit's constants, the precisions' cap, the inputs' bits
+    let held : Bool := arcUnitOk Amp Down N D ∧ bits ≤ 2048 ∧ 4 * W + Amp + Down + 4 ≤ 4096
+      ∧ W + bits + Amp + Down + 4 ≤ 4096 ∧ 0 < yd ∧ 0 < xd
+      ∧ (if fn = 3 then y.den ≤ 2 ^ by' ∧ |x| ≤ 2 ^ bx ∧ by' + bx = bits else x.den ≤ 2 ^ bits ∧ (fn = 2 ∨ |x| ≤ 1))
+    return held ∧ 16 ≤ W ∧ z 13 = W ∧ z 14 = W + min bits 2048 ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p ∧ slot = .slot (z 21)
+  | "pi_arc_fp" =>
+    let some o := parseOut f | return false
+    let fn := z 7; let K := (z 8).toNat; let N := (z 13).toNat; let D := (z 14).toNat
+    let (Y, ry) := fpRead (parseReading f 15); let (X, rx) := fpRead (parseReading f 20)
+    let x := (parseReading f 20).2
+    let (v, bound) : ℚ × ℚ :=
+      if fn = 0 then (machine.asinValue K X, machine.relBound 92 (d 9) (machine.asinAbs K |X|))
+      else if fn = 1 then (machine.acosValue K X, machine.relBound 93 (d 10) (machine.acosValue K X))
+      else if fn = 2 then (machine.atanValue K X, machine.logAbsBound (d 9) (d 10) |machine.atanValue K X|)
+      else (machine.atan2Value K Y X, machine.rnd (machine.logAbsBound (d 11) (d 12) |machine.atan2Value K Y X| + (ry + rx)))
+    let c := machine.piArcConst (N : ℚ) (D : ℚ)
+    let yv := machine.piArcDouble v c
+    let j := match (machine.fpDecide o yv (machine.piArcBound bound c yv)).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    let sizes : Bool := if fn ≤ 1 then asinSizes K (d 9) (d 10) else atanSizes K (d 9) (d 10) (d 11) (d 12)
+    -- the theorems' inputs: a double exactly for asin, acos and atan (in [-1, 1] for the first two), an x of atan2 that
+    -- is 0 or past 2^-64; n and d below 2^53
+    let held : Bool := 0 < N ∧ N < 2 ^ 53 ∧ 0 < D ∧ D < 2 ^ 53
+      ∧ (if fn = 3 then x = 0 ∨ 1 / 2 ^ 64 ≤ |x| else rx = 0 ∧ (fn = 2 ∨ |x| ≤ 1))
+    return sizes ∧ held ∧ v = d 25 ∧ bound = d 26 ∧ j = opt 27
+  | "pi_cast_fp" =>
+    let some o := parseOut f | return false
+    let up := z 7 = 1; let ja := z 8; let B := (z 9).toNat
+    let v := machine.piCastDouble up (ja : ℚ) (B : ℚ)
+    let bound := machine.piCastBound v
+    let j := match (machine.fpDecide o v bound).bind (o.finish false) with
+      | some (.slot j) => some j
+      | _ => none
+    return 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 53 ∧ v = d 10 ∧ bound = d 11 ∧ j = opt 12
   | "asin_step" => return asinStep.getD (z 1).toNat 0 = (z 2).toNat ∧ asinStep.length = 92
   | "asin_dd" =>
     let v := machine.ddArc (z 2 = 1) (z 1 = 1) ⟨d 3, d 4⟩
