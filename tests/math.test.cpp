@@ -809,6 +809,7 @@ TEST(MathTest, pow_base_with_a_builtin_base_past_int64) {
                   math::pow_base<18446744073709551615_g, O>(X{rational{-1, 64}}));
     static_assert(math::pow_base<9223372036854775809ull>(Y{2}) == 85070591730234615884290395931651604481_q);
     EXPECT_EQ((math::pow_base<9223372036854775809ull, O>(test::store<X>(test::at_run_time(-1)))), 0);
+#if LIBQ_HAS_INT128
     []<class W>(std::type_identity<W>) {
         if constexpr (std::integral<W>) { // __int128 under the GNU dialects
             constexpr W base = W{1} << 100;
@@ -817,6 +818,7 @@ TEST(MathTest, pow_base_with_a_builtin_base_past_int64) {
             static_assert(math::pow_base<base, O>(X{-1}) == 0);
         }
     }(std::type_identity<__int128>{});
+#endif
 }
 
 //---------------------------------------------------------------------------
