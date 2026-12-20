@@ -627,6 +627,45 @@ static_assert(g100 / g100 == 1 && (g100 / g100).Den == 1 && (g100 / g100).fits_r
 static_assert((g100 - 1) + 1 == g100 && -g100 < 0 && (-g100).negative() && abs(-g100) == g100);
 static_assert(grid_number{big_int{1}, pow2(90)} * grid_number{pow2(90)} == 1);
 static_assert(gcd(grid_number{rational{1, 4}}, grid_number{rational{1, 6}}) == grid_number{rational{1, 12}});
+
+// + − × /, gcd: two values that fit take the 64-bit checked ops, a result past them the big ones. Either way the
+// result is the one form of its value: member for member what the big operation gives.
+// (By the marks, never the pointer: a null test on an interned object is no constant expression under ASan.)
+consteval bool same_form(const grid_number& a, const grid_number& b) {
+    const bool big{a.Den == 0 && a.Num == 1}; // interned: Big set
+    return a.Num == b.Num && a.Den == b.Den && (!big || *a.Big == *b.Big);
+}
+consteval bool small_ops_take_the_one_form() {
+    constexpr uint64_t top = ~uint64_t{0};
+    constexpr int64_t  dmax = std::numeric_limits<int64_t>::max();
+    const grid_number  values[] = {grid_number{0},
+                                   grid_number{1},
+                                   grid_number{-1},
+                                   grid_number{7},
+                                   grid_number{rational{-3, 7}},
+                                   grid_number{rational{5, 12}},
+                                   grid_number{rational{1, 1024}},
+                                   grid_number{rational{top, 1}},
+                                   grid_number{rational{top, 3}},
+                                   grid_number{rational{top - 1, -2}},
+                                   grid_number{rational{1, dmax}},
+                                   grid_number{rational{3, dmax - 1}},
+                                   grid_number{rational{uint64_t{1} << 63, 5}},
+                                   grid_number{int64_t{-1} << 62},
+                                   grid_number{pow2(64)}};
+    for (const grid_number& a : values)
+        for (const grid_number& b : values) {
+            if (!same_form(grid_number::add(a, b), grid_number{big_rational::add(a.big(), b.big())})
+                || !same_form(grid_number::sub(a, b), grid_number{big_rational::sub(a.big(), b.big())})
+                || !same_form(grid_number::mul(a, b), grid_number{big_rational::mul(a.big(), b.big())})
+                || !same_form(gcd(a, b), grid_number{gcd(a.big(), b.big())}))
+                return false;
+            if (!b.is_zero() && !same_form(grid_number::div(a, b), grid_number{big_rational::div(a.big(), b.big())}))
+                return false;
+        }
+    return true;
+}
+static_assert(small_ops_take_the_one_form());
 } // namespace big_rational_tests
 
 // wide_int against builtin oracles. Small limbs (uint8_t, uint16_t) make the
