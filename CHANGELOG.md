@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Including the headers costs less: `<q/units.hpp>` alone takes about 20 % fewer compiler
+  instructions, and `<q/units/constants.hpp>` on top of it about 35 % fewer. The catalog's
+  lookup table is written out instead of found by a walk over its namespaces, the constants
+  that follow from the SI's defining ones are written as their exact values (each formula
+  is checked in `tests/units_catalog.test.cpp`), and the quotient of two dimensions is
+  formed in one step. Same units, values and types.
+
 ## 0.14.0 — 2026-12-20
 
 The Lean proofs that every build stores the same result cover all 23 functions of

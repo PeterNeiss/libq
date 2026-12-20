@@ -66,58 +66,50 @@ namespace q
 
   // The constants' units. Each is a named unit whose magnitude is the constant, in the namespace of its source,
   // after si2019's defining constants (in q::units, where a text reads them). One that follows from the defining
-  // constants is their formula, on their magnitudes and dimensions.
+  // constants is written out, its exact magnitude (a rational times a power of π) and its dimension, with its formula
+  // beside it: as a formula, σ alone took 0.15 s of every translation unit with this header.
+  // tests/units_catalog.test.cpp defines each by its formula and checks every field.
   namespace units::si2019
   {
     inline constexpr unit_def standard_atmosphere_def{"atm", detail::mag<101'325>, isq::pressure};
     inline constexpr auto     standard_atmosphere = defined_by<standard_atmosphere_def>;
     inline constexpr unit_def reduced_planck_constant_def{
-      "ħ", detail::mag_of<planck_constant_def> / (detail::mag<2> * detail::mag_pi), planck_constant_def.Dim,
-      {.ascii = "hbar"}}; // h/(2π)
+      "ħ", mag_t<magnitude{3.313035075e-34_g, -1}>{}, planck_constant_def.Dim, {.ascii = "hbar"}}; // h/(2π)
     inline constexpr auto     reduced_planck_constant = defined_by<reduced_planck_constant_def>;
     inline constexpr unit_def molar_gas_constant_def{
-      "R", detail::mag_of<avogadro_constant_def> * detail::mag_of<boltzmann_constant_def>,
-      avogadro_constant_def.Dim * boltzmann_constant_def.Dim}; // N_A·k
+      "R", detail::mag<8.31446261815324_g>,
+      detail::si_dimension({.L = 2, .M = 1, .T = -2, .Th = -1, .N = -1})}; // N_A·k
     inline constexpr auto     molar_gas_constant = defined_by<molar_gas_constant_def>;
     inline constexpr unit_def faraday_constant_def{
-      "F", detail::mag_of<avogadro_constant_def> * detail::mag_of<elementary_charge_def>,
-      avogadro_constant_def.Dim * elementary_charge_def.Dim, {.ascii = "F_Faraday"}}; // N_A·e (F is the farad)
+      "F", detail::mag<96485.3321233100184_g>, detail::si_dimension({.T = 1, .I = 1, .N = -1}),
+      {.ascii = "F_Faraday"}}; // N_A·e (F is the farad)
     inline constexpr auto     faraday_constant = defined_by<faraday_constant_def>;
     inline constexpr unit_def josephson_constant_def{
-      "K_J", detail::mag<2> * detail::mag_of<elementary_charge_def> / detail::mag_of<planck_constant_def>,
-      elementary_charge_def.Dim / planck_constant_def.Dim}; // 2e/h
+      "K_J", detail::mag<2136235512e13_g / 44173801_g>,
+      detail::si_dimension({.L = -2, .M = -1, .T = 2, .I = 1})}; // 2e/h
     inline constexpr auto     josephson_constant = defined_by<josephson_constant_def>;
     inline constexpr unit_def von_klitzing_constant_def{
-      "R_K", detail::mag_of<planck_constant_def> / detail::mag_of<elementary_charge_def, 2>,
-      planck_constant_def.Dim / elementary_charge_def.Dim.pow(2)}; // h/e²
+      "R_K", detail::mag<5521725125e12_g / 213914163877964163_g>,
+      detail::si_dimension({.L = 2, .M = 1, .T = -3, .I = -2})}; // h/e²
     inline constexpr auto     von_klitzing_constant = defined_by<von_klitzing_constant_def>;
     inline constexpr unit_def conductance_quantum_def{
-      "G₀", detail::mag<2> * detail::mag_of<elementary_charge_def, 2> / detail::mag_of<planck_constant_def>,
-      elementary_charge_def.Dim.pow(2) / planck_constant_def.Dim, {.ascii = "G_0"}}; // 2e²/h
+      "G₀", detail::mag<213914163877964163_g / 27608625625e11_g>,
+      detail::si_dimension({.L = -2, .M = -1, .T = 3, .I = 2}), {.ascii = "G_0"}}; // 2e²/h
     inline constexpr auto     conductance_quantum = defined_by<conductance_quantum_def>;
     inline constexpr unit_def magnetic_flux_quantum_def{
-      "Φ₀", detail::mag_of<planck_constant_def> / (detail::mag<2> * detail::mag_of<elementary_charge_def>),
-      planck_constant_def.Dim / elementary_charge_def.Dim, {.ascii = "Phi_0"}}; // h/(2e)
+      "Φ₀", detail::mag<44173801_g / 2136235512e13_g>, detail::si_dimension({.L = 2, .M = 1, .T = -2, .I = -1}),
+      {.ascii = "Phi_0"}}; // h/(2e)
     inline constexpr auto     magnetic_flux_quantum = defined_by<magnetic_flux_quantum_def>;
     inline constexpr unit_def stefan_boltzmann_constant_def{
-      "σ",
-      mag_t<magnitude{2, 5}>{} * detail::mag_of<boltzmann_constant_def, 4>
-        / (detail::mag<15> * detail::mag_of<planck_constant_def, 3>
-           * detail::mag_of<speed_of_light_in_vacuum_def, 2>),
-      boltzmann_constant_def.Dim.pow(4) / (planck_constant_def.Dim.pow(3) * speed_of_light_in_vacuum_def.Dim.pow(2)),
-      {.ascii = "sigma"}}; // 2π⁵k⁴/(15h³c²)
+      "σ", mag_t<magnitude{5454781984210512994952e6_g / 29438455734650141042413712126365436049_g, 5}>{},
+      detail::si_dimension({.M = 1, .T = -3, .Th = -4}), {.ascii = "sigma"}}; // 2π⁵k⁴/(15h³c²)
     inline constexpr auto     stefan_boltzmann_constant = defined_by<stefan_boltzmann_constant_def>;
     inline constexpr unit_def first_radiation_constant_def{
-      "c₁",
-      detail::mag<2> * detail::mag_pi * detail::mag_of<planck_constant_def>
-        * detail::mag_of<speed_of_light_in_vacuum_def, 2>,
-      planck_constant_def.Dim * speed_of_light_in_vacuum_def.Dim.pow(2), {.ascii = "c_1"}}; // 2πhc²
+      "c₁", mag_t<magnitude{1.1910429723971884140794892e-16_g, 1}>{},
+      detail::si_dimension({.L = 4, .M = 1, .T = -3}), {.ascii = "c_1"}}; // 2πhc²
     inline constexpr auto     first_radiation_constant = defined_by<first_radiation_constant_def>;
     inline constexpr unit_def second_radiation_constant_def{
-      "c₂",
-      detail::mag_of<planck_constant_def> * detail::mag_of<speed_of_light_in_vacuum_def>
-        / detail::mag_of<boltzmann_constant_def>,
-      planck_constant_def.Dim * speed_of_light_in_vacuum_def.Dim / boltzmann_constant_def.Dim,
+      "c₂", detail::mag<272115870842319_g / 18913e12_g>, detail::si_dimension({.L = 1, .Th = 1}),
       {.ascii = "c_2"}}; // hc/k
     inline constexpr auto     second_radiation_constant = defined_by<second_radiation_constant_def>;
   } // namespace units::si2019

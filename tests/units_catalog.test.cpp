@@ -233,8 +233,67 @@ namespace q::units::by_other_units
     static_assert(same_unit(codata2022::vacuum_electric_permittivity_def, codata2022_vacuum_electric_permittivity));
 } // namespace q::units::by_other_units
 
+// The catalog's table is written out (units/systems.hpp, catalog_tags): it must hold what the walk over its namespaces
+// finds (detail::collect_tags), entry by entry and in the same order, and each unit once.
+namespace q::units::catalog_tables
+{
+    namespace d = q::detail;
+
+    consteval bool same_atom(const unit_atom& a, const unit_atom& b)
+    {
+        return d::same(a.U, b.U) && a.Prefix == b.Prefix && a.Exp == b.Exp;
+    }
+    // A walk and a table: the same units, kinds and origins, in the same order.
+    consteval bool walk_is_table(const d::tag_vectors& walk, const d::tag_vectors& table)
+    {
+        if (walk.Units.size() != table.Units.size() || walk.Kinds.size() != table.Kinds.size()
+            || walk.Origins.size() != table.Origins.size())
+            return false;
+        for (std::size_t i = 0; i < walk.Units.size(); ++i)
+            if (!same_atom(walk.Units[i], table.Units[i]))
+                return false;
+        for (std::size_t i = 0; i < walk.Kinds.size(); ++i)
+            if (!d::same(walk.Kinds[i], table.Kinds[i]))
+                return false;
+        for (std::size_t i = 0; i < walk.Origins.size(); ++i)
+            if (!d::same(walk.Origins[i], table.Origins[i]))
+                return false;
+        return true;
+    }
+
+    consteval bool catalog_tags_are_the_walk()
+    {
+        d::tag_vectors walk;
+        d::collect_tags(^^q::units, walk, false, false);
+        d::collect_tags(^^q::units::isq, walk);
+        d::collect_tags(^^q::units::si, walk);
+        return walk_is_table(walk, d::catalog_index::catalog_tags());
+    }
+    static_assert(catalog_tags_are_the_walk());
+
+    // The table: catalog_tags(), then the prefixed units, appended as they are, so none may be among them.
+    consteval bool table_holds_each_unit_once()
+    {
+        const d::catalog_sets& t{d::catalog_index::table};
+        for (std::size_t i = 0; i < t.Units.Size; ++i)
+            for (std::size_t j = 0; j < i; ++j)
+                if (same_atom(t.Units[i], t.Units[j]))
+                    return false;
+        const d::tag_vectors tags{d::catalog_index::catalog_tags()};
+        return t.Kinds.Size == tags.Kinds.size() && t.Origins.Size == tags.Origins.size()
+               && t.Units.Size > tags.Units.size();
+    }
+    static_assert(table_holds_each_unit_once());
+} // namespace q::units::catalog_tables
+
 TEST(UnitsCatalogTest, every_entry_is_its_definition_by_other_units)
 {
     // The comparisons are the static_asserts above, made while compiling; this names them among the tests.
+    SUCCEED();
+}
+
+TEST(UnitsCatalogTest, the_written_out_table_is_what_the_walk_finds)
+{
+    // The static_asserts in q::units::catalog_tables, made while compiling.
     SUCCEED();
 }
