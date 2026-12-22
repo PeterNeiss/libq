@@ -21,7 +21,7 @@
 // Its paths, in order: Q-format (same notch, snap), native and wide integer (integer-aligned grids, snap),
 // a point quotient, a point scale (a nonzero point divisor keeps the dividend's lattice), exact wide fractions,
 // an integer quotient that fits, and the unchecked 64-bit rational.
-// modulo::mod needs notched grids: a non-integer remainder is not defined on a fractional notch.
+// modulo::mod needs lattices (a notch, or a point): a continuous grid has none.
 namespace q
 {
   // divmod's result, the rounded quotient and its remainder: auto [q, r] = divmod(a, b).
@@ -63,16 +63,23 @@ namespace q::detail
                                         ? nonzero_divisor_grid<R>
                                         : grid_quotient_fits(grid_of<L>, grid_of<R>);
 
-  // The remainder on notched grids that are not both integer:
+  // The remainder on lattices that are not both integer:
   // every value of either is a whole number of g, the gcd of their value units,
   // so % and divmod take the integer rules in units of g, and the remainder lies on g·ℤ.
+  // A point c (5_q, 0.25_q) is on the lattice of its multiples: its unit is |c|, and 0's is 0, neutral in a gcd.
   // (A continuous grid has no lattice and stays rejected.)
+  template <num_like B>
+  inline constexpr bool on_lattice = notched<B> || point_grid<B>;
+  template <num_like B>
+  inline constexpr grid_number lattice_unit = point_grid<B> ? abs(lower_of<B>) : grid_of<B>.value_unit();
+
   template <num_like L, num_like R>
-  inline constexpr bool lattice_mod_ops = notched<L> && notched<R> && !(integer_lattice<L> && integer_lattice<R>);
+  inline constexpr bool lattice_mod_ops =
+    on_lattice<L> && on_lattice<R> && !(integer_lattice<L> && integer_lattice<R>);
 
   template <num_like L, num_like R>
   inline constexpr grid_number mod_unit =
-    lattice_mod_ops<L, R> ? gcd(grid_of<L>.value_unit(), grid_of<R>.value_unit()) : grid_number{1};
+    lattice_mod_ops<L, R> ? gcd(lattice_unit<L>, lattice_unit<R>) : grid_number{1};
 
   // A zero divisor grid has no remainder grid: |r| < |b| holds no value.
   template <num_like L, num_like R, policy_flag F>
@@ -480,7 +487,7 @@ namespace q::detail
     }
   }
 
-  // modulo: notched grids only, integer-valued or a lattice in units of mod_unit.
+  // modulo: lattices only, integer-valued or in units of mod_unit.
   template <num_like L, num_like R, policy_flag F = none>
   struct modulo
   {
@@ -564,7 +571,7 @@ namespace q::detail
         }
       }
       if constexpr (lattice_mod_ops<L, R>)
-        return grid{{lo, hi}, one};
+        return lo == hi ? grid{lo} : grid{{lo, hi}, one};
       else
         return grid{lo, hi};
     }();

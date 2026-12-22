@@ -17,6 +17,7 @@
 
 using q::test::exact;
 
+#include <array>
 #include <cfloat>
 #include <cmath>
 #include <compare>
@@ -691,3 +692,81 @@ TEST(DivisionArmTest, remainder_of_wide_integers_by_a_grid_with_zero) {
     EXPECT_EQ((c % test::store<Z>(test::at_run_time(0))).error(), error::division_by_zero);
 }
 } // namespace reached_arms_tests
+
+namespace constant_divisor_tests {
+using namespace q;
+
+// A constant is on a lattice too, the multiples of itself: x % 5_q, 7.5_q % 2_q and x %= 2_q on fractional grids.
+// Every value and rounding mode against the quotient of the doubles, which hold these grids exactly.
+namespace {
+template <class T>
+constexpr auto each_value() {
+    if constexpr (detail::point_grid<T>)
+        return std::array{T{}};
+    else
+        return values<T>;
+}
+template <class A, class B, policy_flag F>
+void check_remainders() {
+    for (const auto a : each_value<A>())
+        for (const auto b : each_value<B>()) {
+            const double x{a.template to<double>()}, y{b.template to<double>()};
+            if (y == 0)
+                continue;
+            const double q{F == round_floor       ? std::floor(x / y)
+                           : F == round_ceil      ? std::ceil(x / y)
+                           : F == round_half_away ? std::round(x / y)
+                           : F == round_half_even ? std::nearbyint(x / y)
+                                                  : std::trunc(x / y)};
+            const auto plain = [](const auto& v) {
+                if constexpr (requires { v.has_value(); })
+                    return *v;
+                else
+                    return v;
+            };
+            const auto r  = plain(mod(a, b, make_policy<F>()));
+            const auto dm = plain(divmod(a, b, make_policy<F>()));
+            ASSERT_EQ(r.template to<double>(), x - q * y) << x << " % " << y;
+            ASSERT_TRUE(dm.Remainder == r) << x << " % " << y;
+            ASSERT_EQ(dm.Quotient.template to<double>(), q) << x << " / " << y;
+        }
+}
+template <class A, class B>
+void check_remainder_modes() {
+    check_remainders<A, B, checked>();
+    check_remainders<A, B, round_floor>();
+    check_remainders<A, B, round_ceil>();
+    check_remainders<A, B, round_half_away>();
+    check_remainders<A, B, round_half_even>();
+}
+template <class A, class B>
+concept has_remainder = requires(const A& a, const B& b) { a % b; };
+} // namespace
+
+TEST(DivRoundTest, remainder_by_a_constant_on_any_lattice) {
+    using halves  = id<"[-10..10] 1/2">;
+    using offset  = id<"[0.25..9.25] 1">;
+    using whole   = id<"[-20..20]">;
+    using bounded = id<"[0..1] <10>">;
+    check_remainder_modes<halves, decltype(5_q)>();
+    check_remainder_modes<halves, decltype(-5_q)>();
+    check_remainder_modes<halves, decltype(0.75_q)>();
+    check_remainder_modes<halves, decltype(0.5_q)>(); // the remainder is the point 0
+    check_remainder_modes<halves, decltype(100_q)>();
+    check_remainder_modes<offset, decltype(2_q)>();
+    check_remainder_modes<whole, decltype(2.5_q)>();
+    check_remainder_modes<decltype(7.5_q), decltype(2_q)>();
+    check_remainder_modes<decltype(7.5_q), halves>();
+    check_remainder_modes<decltype(0_q), halves>();
+
+    static_assert(std::same_as<decltype(halves{} % 5_q), id<"[-4.5..4.5] 1/2">>);
+    static_assert(7.5_q % 2_q == 1.5_q);
+    static_assert("7/3"_q % "1/2"_q == "1/3"_q);
+    halves h{7.5};
+    h %= 2_q;
+    EXPECT_TRUE(h == 1.5_q);
+
+    static_assert(!has_remainder<halves, decltype(0_q)>);                                        // no divisor
+    static_assert(!has_remainder<bounded, decltype(1_q)> && !has_remainder<halves, bounded>);    // no lattice
+}
+} // namespace constant_divisor_tests
