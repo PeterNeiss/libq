@@ -55,6 +55,16 @@ namespace q::math
 } // namespace q::math
 #endif
 
+// The integer path's general steps (decide, fast_index), where the double and dd tiers come first: compiled for
+// size, as calls rarely reach them, which takes 5-7 % off the compile of a math-heavy program. Without an FPU every
+// call takes them, and they stay as they are. (decide_fast, exact_index and store stay too: compiled for size, the
+// calls that reach the integer path run up to 26 % longer.)
+#ifndef LIBQ_MATH_NO_FP
+  #define LIBQ_ENGINE_COLD [[gnu::cold]]
+#else
+  #define LIBQ_ENGINE_COLD
+#endif
+
 namespace q::math::detail::engine
 {
   using namespace ::q::detail;
@@ -424,7 +434,7 @@ namespace q::math::detail::engine
   // Out's slot offset of y·2^-Scale (Scale > fast_notch's Shift) rounded by M, as value-index rounding
   // (the sign rules of rounded_div).
   template <num_like Out, round_mode M, std::size_t K>
-  constexpr wide_sint<K + 2> fast_index(const wide_sint<K>& y, int Scale) noexcept
+  LIBQ_ENGINE_COLD constexpr wide_sint<K + 2> fast_index(const wide_sint<K>& y, int Scale) noexcept
   {
     // On limb arrays: |y|·q, the part above 2^S divided by p,
     // and the part below read as the half-unit bit (bit S−1) plus a sticky bit for the rest.
@@ -589,7 +599,7 @@ namespace q::math::detail::engine
   }
 
   template <num_like Out, std::size_t K>
-  constexpr decision<Out, K> decide(const approx<K>& a) noexcept
+  LIBQ_ENGINE_COLD constexpr decision<Out, K> decide(const approx<K>& a) noexcept
   {
     constexpr round_mode M{out_rounding<Out>};
     using I = wide_sint<decide_limbs<Out, K>>;
@@ -1472,5 +1482,7 @@ namespace q::math::detail::engine
     return {e.Value, S - kk, e.Error + 2 * (dt + ak + 1)};
   }
 } // namespace q::math::detail::engine
+
+#undef LIBQ_ENGINE_COLD
 
 #endif // LIBQ_MATH_DETAIL_ADAPTIVE_HPP
