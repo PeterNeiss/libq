@@ -147,6 +147,18 @@ namespace q
       return Den != 0 ? (Den == 1 || Den == -1) : Num == 0 || Big->is_integer();
     }
 
+    // A reduced 64-bit rational (what the checked ops return) as it is held: inline, zero as all zero bits.
+    static constexpr grid_number of_reduced(const detail::rational& r) noexcept
+    {
+      grid_number g;
+      if (r.Num != 0)
+      {
+        g.Num = r.Num;
+        g.Den = r.Den;
+      }
+      return g;
+    }
+
     // The 64-bit rational of a value that fits (fits_rational()).
     [[nodiscard]] constexpr detail::rational small() const noexcept
     {
@@ -191,21 +203,35 @@ namespace q
       r.Den = -r.Den;
       return r;
     }
+    // Two values that fit take the 64-bit checked ops, whose results are reduced; a result past them, or a value
+    // past 64 bits, the big ones. (A big operation builds and reduces big_ints even for small values.)
     static constexpr grid_number add(const grid_number& a, const grid_number& b)
     {
+      if (a.fits_rational() && b.fits_rational())
+        if (const auto r{detail::try_add(a.small(), b.small())})
+          return of_reduced(*r);
       return detail::big_rational::add(a.big(), b.big());
     }
     static constexpr grid_number sub(const grid_number& a, const grid_number& b)
     {
+      if (a.fits_rational() && b.fits_rational())
+        if (const auto r{detail::try_sub(a.small(), b.small())})
+          return of_reduced(*r);
       return detail::big_rational::sub(a.big(), b.big());
     }
     static constexpr grid_number mul(const grid_number& a, const grid_number& b)
     {
+      if (a.fits_rational() && b.fits_rational())
+        if (const auto r{detail::try_mul(a.small(), b.small())})
+          return of_reduced(*r);
       return detail::big_rational::mul(a.big(), b.big());
     }
     // Pre: b ≠ 0.
     static constexpr grid_number div(const grid_number& a, const grid_number& b)
     {
+      if (a.fits_rational() && b.fits_rational())
+        if (const auto r{detail::try_div(a.small(), b.small())})
+          return of_reduced(*r);
       return detail::big_rational::div(a.big(), b.big());
     }
 
@@ -221,6 +247,9 @@ namespace q
     // The gcd of two fractions: the gcd of the numerators over the lcm of the denominators.
     friend constexpr grid_number gcd(const grid_number& a, const grid_number& b)
     {
+      if (a.fits_rational() && b.fits_rational())
+        if (const auto r{detail::gcd(a.small(), b.small())})
+          return of_reduced(*r);
       return detail::gcd(a.big(), b.big());
     }
 

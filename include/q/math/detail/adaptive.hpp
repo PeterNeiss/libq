@@ -1160,7 +1160,10 @@ namespace q::math::detail::engine
                      : Kind == series::log1p                                               ? 0.025
                                                                                            : 0.8};
     // The first term left out, of index k = n + 1, is R^m/m! (R^m/m for atanh and log1p).
+    // u carries R^m/m! (R^m) from one n to the next: the same products in the same order as building each afresh.
     constexpr bool factorial{Kind != series::atanh && Kind != series::log1p};
+    scaled_bound   u;
+    int            factors{0}; // in u
     for (int n = 0;; ++n)
     {
       const int k{n + 1};
@@ -1168,12 +1171,12 @@ namespace q::math::detail::engine
                 : Kind == series::log1p                         ? k + 1
                 : (Kind == series::cos || Kind == series::cosh) ? 2 * k
                                                                 : 2 * k + 1};
-      scaled_bound u;
-      for (int i = 1; i <= m; ++i)
-        u.mul(factorial ? R / i : R);
+      for (; factors < m; ++factors)
+        u.mul(factorial ? R / (factors + 1) : R);
+      scaled_bound t{u};
       if constexpr (!factorial)
-        u.mul(1.0 / m);
-      if (u.below(-(S + 3)))
+        t.mul(1.0 / m);
+      if (t.below(-(S + 3)))
         return n;
     }
   }();
