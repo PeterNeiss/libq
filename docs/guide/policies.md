@@ -1,8 +1,8 @@
 # Policies
 
-The second template argument of `id<key{G, P}>` is its **policy**: what
-happens when a value does not fit the grid, because it is out of range or
-between two notches.
+A type's **policy** is the part of its text after the grid, `clamp` in
+`id<"[0..100] clamp">`, or `P` in `id<key{G, P}>`: what happens when a value
+does not fit the grid, because it is out of range or between two notches.
 
 ```cpp
 id<"[0..100] clamp">              b{150};      // 100: saturates

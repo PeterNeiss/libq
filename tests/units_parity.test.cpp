@@ -3,8 +3,8 @@
 // declared outside the units headers (the number's; quantities share the
 // namespace), and every public member function of a num, either has a
 // quantity form (checked below with a requires-expression) or is listed with
-// the reason it has none. Reflection lists the functions, so a new num
-// function without either fails this test.
+// the reason it has none; and the same between a quantity and a point.
+// Reflection lists the functions, so a new one without either fails this test.
 
 #include <q/id.hpp>
 #include <q/id/io.hpp>
@@ -36,6 +36,9 @@ using metres  = id<"[0..100] [m]">;
 using km      = id<"[0..10] [km]">;
 using seconds = id<"[1..10] [s]">;
 using ratio   = id<"[0..100] [%]">;
+using celsius = id<"[-40..60] 1/10 [deg_C] @ice_point">;
+using kelvin  = id<"[0..500] 1/100 [K] @absolute_zero">;
+constexpr auto deg_C = si::degree_Celsius;
 
 // Functions with a quantity form, each checked by a requires-expression.
 constexpr std::array with_quantity_form{
@@ -105,10 +108,53 @@ constexpr std::array member_only{
     std::string_view{"from_step"},
 };
 
+// The functions with a point form, checked below, and why the others have none.
+constexpr std::array with_point_form{
+    std::string_view{"exact_cast"},
+    std::string_view{"conversion_loses"},
+    std::string_view{"conversion_overflows"},
+    std::string_view{"conversion_rounds"},
+    std::string_view{"end"},
+    std::string_view{"lerp"},
+    std::string_view{"max"},
+    std::string_view{"midpoint"},
+    std::string_view{"min"},
+    std::string_view{"parse"},
+    std::string_view{"parse_exact"},
+    std::string_view{"to_string"},
+    std::string_view{"uniform"},
+};
+constexpr std::array quantity_only{
+    exception{"add", "two points have no sum"},
+    exception{"add_all", "two points have no sum"},
+    exception{"sum", "two points have no sum"},
+    exception{"sub", "the difference is the operator's"},
+    exception{"mul", "a point has no multiple"},
+    exception{"mul_all", "a point has no multiple"},
+    exception{"div", "a point has no multiple"},
+    exception{"mod", "a point has no multiple"},
+    exception{"divmod", "a point has no multiple"},
+    exception{"cross", "a point has no multiple"},
+    exception{"dot", "a point has no multiple"},
+    exception{"matrix_product", "a point has no multiple"},
+    exception{"matrix_vector_product", "a point has no multiple"},
+    exception{"to", "a point is no number"},
+    exception{"transform_into", "its elements are nums and quantities"},
+};
+constexpr std::array quantity_member_only{
+    exception{"numerical_value", "deleted: a number alone has no unit"},
+    exception{"numerical_value_in", "p.quantity_from(origin) has it: a point's number needs an origin"},
+    exception{"to", "a point is no number"},
+};
+
 template <class Q>
 concept has_as = requires(const Q& q) { q.template to<int>(); };
 template <class A, class B>
 concept has_min = requires(const A& a, const B& b) { min(a, b); };
+template <class P, class X>
+concept can_exact_cast = requires(const X& x) { exact_cast<P>(x); };
+template <class P>
+concept can_try_make_in_kelvin = requires { P::try_make(300, si::kelvin); };
 
 template <std::size_t N>
 constexpr bool listed(const std::array<std::string_view, N>& names, std::string_view n) {
@@ -153,6 +199,24 @@ TEST(UnitsParityTest, every_num_member_has_a_quantity_member_or_a_reason) {
     for (const auto& n : function_names<^^num, true>())
         EXPECT_TRUE(std::ranges::find(quantity_members, n) != quantity_members.end() || listed(member_only, n))
             << "num::" << n << " has no quantity member: add one or list why not";
+}
+
+template <std::size_t N>
+constexpr bool has_reason(const std::array<exception, N>& names, std::string_view n) {
+    return std::ranges::any_of(names, [n](const exception& e) { return e.Name == n; });
+}
+
+TEST(UnitsParityTest, every_quantity_function_has_a_point_form_or_a_reason) {
+    for (const auto& n : with_quantity_form)
+        EXPECT_TRUE(listed(with_point_form, n) || has_reason(quantity_only, n))
+            << "q::" << n << " has no point form: add one (and list it here) or list why not";
+}
+
+TEST(UnitsParityTest, every_quantity_member_has_a_point_member_or_a_reason) {
+    const auto point_members = function_names<^^celsius, true>();
+    for (const auto& n : function_names<^^metres, true>())
+        EXPECT_TRUE(std::ranges::find(point_members, n) != point_members.end() || has_reason(quantity_member_only, n))
+            << "quantity::" << n << " has no point member: add one or list why not";
 }
 
 // Each listed quantity form compiles.
@@ -355,4 +419,130 @@ TEST(UnitsParityTest, clamp_overshoot_is_a_quantity) {
         exact = carry == 2;
     }) = 125_q * si::second;
     EXPECT_TRUE(exact);
+}
+
+// Points store, report and hook as quantities do; a point in another unit or from another origin converts exactly
+// first.
+TEST(UnitsParityTest, points_store_as_quantities_do) {
+    // A run-time number, checked.
+    double reading = 21.5;
+    const auto ok = celsius::try_make(reading, deg_C);
+    static_assert(std::same_as<decltype(ok), const std::expected<celsius, error>>);
+    ASSERT_TRUE(ok.has_value());
+    EXPECT_TRUE((*ok == celsius{21.5_q, deg_C}));
+    EXPECT_EQ(celsius::try_make(reading + 100, deg_C).error(), error::overflow);
+    EXPECT_EQ(celsius::try_make(21.25, deg_C).error(), error::rounding_error);
+    EXPECT_TRUE((*celsius::try_make(reading + 100, deg_C, clamp) == celsius{60, deg_C}));
+    EXPECT_TRUE((*celsius::try_make(21.25, deg_C, clamp | round_floor) == celsius{21.2_q, deg_C}));
+    EXPECT_EQ(celsius::try_make(std::numeric_limits<double>::quiet_NaN(), deg_C).error(), error::not_finite);
+
+    // One assignment under other flags; the source is a kelvin point.
+    celsius      p{0, deg_C};
+    const kelvin hot{400, si::kelvin}, cool{293.17_q, si::kelvin}; // 126.85 and 20.02 degrees
+    p.with(clamp | round_floor) = hot;
+    EXPECT_TRUE((p == celsius{60, deg_C}));
+    p.with(clamp | round_floor) = cool;
+    EXPECT_TRUE((p == celsius{20, deg_C}));
+    p.with(clamp) += 80_q * si::kelvin;
+    EXPECT_TRUE((p == celsius{60, deg_C}));
+    p.with(make_policy<wrap>()) += 0.1_q * si::kelvin; // one notch past the top
+    EXPECT_TRUE((p == celsius{-40, deg_C}));
+
+    // The channels: an error&, an error_set, a function.
+    error ec{};
+    p.on_error(ec, round_floor) = hot;
+    EXPECT_EQ(ec, error::overflow);
+    EXPECT_TRUE((p == celsius{-40, deg_C})); // a failed store changes nothing
+    ec = error{};
+    p.on_error(ec) -= 1_q * si::kelvin;
+    EXPECT_EQ(ec, error::overflow);
+    error_set errors;
+    p.on_error(errors) -= 1_q * si::kelvin;
+    EXPECT_TRUE(errors.contains(error::overflow));
+    p.on_error([](celsius& self, error e, auto) {
+        EXPECT_EQ(e, error::overflow);
+        self = celsius{1, deg_C};
+    }) -= 1_q * si::kelvin;
+    EXPECT_TRUE((p == celsius{1, deg_C}));
+
+    // The hooks get the point, then the overshoot (a difference) or the carry.
+    bool seen = false;
+    p.on_clamp([&](celsius& self, auto over) {
+        static_assert(quantity_like<decltype(over)>);
+        seen = &self == &p && over == 1_q * si::kelvin;
+    }) += 60_q * si::kelvin;
+    EXPECT_TRUE((seen && p == celsius{60, deg_C}));
+    seen = false;
+    p.on_wrap([&](celsius& self, auto carry) { seen = &self == &p && carry == 1; }) += 0.1_q * si::kelvin;
+    EXPECT_TRUE((seen && p == celsius{-40, deg_C}));
+
+    // Construction and casts from another point.
+    EXPECT_TRUE((celsius{hot, clamp | round_floor} == celsius{60, deg_C}));
+    EXPECT_TRUE((celsius{cool, clamp | round_ceil} == celsius{20.1_q, deg_C}));
+    EXPECT_EQ(exact_cast<celsius>(cool).error(), error::rounding_error);
+    EXPECT_TRUE((*exact_cast<celsius>(kelvin{293.15_q, si::kelvin}) == celsius{20, deg_C}));
+    using rounded = id<"[-40..60] 1/10 [deg_C] @ice_point round_half_away">;
+    EXPECT_TRUE((*value_cast<rounded>(cool) == celsius{20, deg_C}));
+    EXPECT_EQ(value_cast<rounded>(hot).error(), error::overflow);
+    static_assert(!std::constructible_from<celsius, kelvin> && !std::convertible_to<kelvin, celsius>);
+    // Points of two absolute origins never meet.
+    using height = id<"[0..100] [m] @0">;
+    static_assert(!can_exact_cast<celsius, height>);
+    static_assert(!has_min<height, celsius>);
+    static_assert(!can_try_make_in_kelvin<celsius>); // 300 K from the ice point?
+}
+
+TEST(UnitsParityTest, the_point_forms_work) {
+    const celsius a{20, deg_C}, b{25.5_q, deg_C};
+    const kelvin  k{295.15_q, si::kelvin}; // 22 degrees
+
+    EXPECT_TRUE(min(a, b) == a && max(a, b) == b);
+    EXPECT_TRUE(min(a, k) == a && max(a, k) == k && min(k, a) == a);
+    static_assert(decltype(min(a, k))::origin->Name == "ice_point"); // the first one's origin
+    static_assert(decltype(min(k, a))::origin->Name == "absolute_zero");
+    EXPECT_TRUE((midpoint(a, b) == point<deg_C>(22.75_q)));
+    EXPECT_TRUE((midpoint(a, k) == point<deg_C>(21_q)));
+    EXPECT_TRUE((lerp(a, b, "1/11"_q) == point<deg_C>(20.5_q)));
+
+    EXPECT_TRUE(conversion_overflows<celsius>(61, deg_C) && !conversion_overflows<celsius>(60, deg_C));
+    EXPECT_TRUE(conversion_rounds<celsius>(0.25, deg_C) && conversion_loses<celsius>(0.25, deg_C));
+
+    // Every value, and a cursor over them.
+    using day = id<"[-1..1] 1/2 [deg_C] @ice_point">;
+    static_assert(std::ranges::random_access_range<decltype(values<day>)>);
+    static_assert(std::same_as<std::ranges::range_value_t<decltype(values<day>)>, day>);
+    EXPECT_EQ(values<day>.size(), 5u);
+    EXPECT_TRUE((values<day>.front() == day{-1, deg_C} && values<day>.back() == day{1, deg_C}));
+    std::vector<day> seen;
+    for (cursor<day> c; c != end(c); ++c)
+        seen.push_back(*c);
+    EXPECT_TRUE(std::ranges::equal(seen, values<day>));
+    int coarse = 0;
+    for (cursor<day, 1> c; c != end(c); ++c)
+        ++coarse;
+    EXPECT_EQ(coarse, 3);
+    id<"[-1..1] 1/2 [deg_C] @ice_point clamp"> step{1, deg_C};
+    --step;
+    EXPECT_TRUE((step == day{0.5_q, deg_C}));
+
+    std::mt19937_64 rng{7};
+    bool            low = false, high = false;
+    for (int i = 0; i < 200; ++i) {
+        const auto u = uniform<day>(rng);
+        low |= u == day{-1, deg_C};
+        high |= u == day{1, deg_C};
+    }
+    EXPECT_TRUE(low && high);
+    EXPECT_TRUE(parse<celsius>("21.5 deg_C").has_value() && parse_exact<celsius>("21.5 deg_C").has_value());
+}
+
+TEST(UnitsParityTest, hash_and_numeric_limits_of_points) {
+    using lim = std::numeric_limits<celsius>;
+    static_assert(lim::is_specialized && lim::is_exact && lim::is_signed);
+    static_assert(std::same_as<decltype(lim::max()), celsius>);
+    EXPECT_TRUE((lim::max() == celsius{60, deg_C}));
+    EXPECT_TRUE((lim::lowest() == celsius{-40, deg_C}));
+    EXPECT_TRUE((lim::min() == celsius{std::numeric_limits<celsius::quantity_type>::min()}));
+    std::unordered_set<celsius> set{celsius{3, deg_C}, celsius{4, deg_C}, celsius{3, deg_C}};
+    EXPECT_EQ(set.size(), 2u);
 }

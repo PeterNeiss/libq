@@ -77,6 +77,52 @@ namespace q
       using T = q::detail::unwrap_t<Q>;
       return lift_to<id<point_key<T::reference, O, typename T::rep>>>(std::forward<Q>(q));
     }
+
+    // The flags of a store's trailing argument, p.with(clamp) or try_make(v, u, clamp | round_floor):
+    // a named flag, or make_policy<F>() where the flags are a value. (An error& has its own channel, on_error(ec).)
+    template <class Pol>
+    concept store_flags = one_shot_policy<Pol> && !reports_into_error<Pol>;
+
+    // p's quantity counted from the origin O of a point type.
+    template <origin_ref O, class P>
+    using quantity_from_t = decltype(std::declval<const P&>().quantity_from(origin_t<O>{}));
+
+    // A point's one-shot store, p.with(clamp) or p.on_error(ec): the action ref of the quantity it holds.
+    // = takes a point (counted from this one's origin, exactly), += and -= a quantity; then the point.
+    template <class P, class Ref>
+    struct point_action_ref
+    {
+      static constexpr origin_ref O{P::origin};
+      P&                          Self;
+      Ref                         QuantityRef;
+
+      template <point_like P2>
+        requires requires(Ref& r, const quantity_from_t<O, P2>& q) { r = q; }
+      constexpr P& operator=(const P2& p)
+      {
+        QuantityRef = p.quantity_from(origin_t<O>{});
+        return Self;
+      }
+      template <quantity_like QR>
+        requires requires(Ref& r, const QR& q) { r += q; }
+      constexpr P& operator+=(const QR& q)
+      {
+        QuantityRef += q;
+        return Self;
+      }
+      template <quantity_like QR>
+        requires requires(Ref& r, const QR& q) { r -= q; }
+      constexpr P& operator-=(const QR& q)
+      {
+        QuantityRef -= q;
+        return Self;
+      }
+    };
+    template <class P, class Ref>
+    constexpr auto make_point_ref(P& p, Ref&& r)
+    {
+      return point_action_ref<P, std::remove_cvref_t<Ref>>{p, std::forward<Ref>(r)};
+    }
   } // namespace detail
 
   template <key K>
@@ -133,6 +179,100 @@ namespace q
     constexpr explicit(!std::convertible_to<decltype(std::declval<const P2&>().quantity_from(origin_t<O>{})), Q>)
       id(const P2& p)
       : holder(Q(p.quantity_from(origin_t<O>{}))) {}
+    // The same store under a flag or make_policy<F>(ec): P{p, clamp | round_floor}.
+    template <q::point_like P2, q::detail::one_shot_policy Pol>
+      requires std::constructible_from<Q, detail::quantity_from_t<O, P2>, Pol>
+    constexpr id(const P2& p, Pol&& pol)
+      : holder(Q(p.quantity_from(origin_t<O>{}), std::forward<Pol>(pol))) {}
+    template <q::point_like P2>
+      requires(!std::constructible_from<Q, detail::quantity_from_t<O, P2>>)
+            && std::constructible_from<Q, detail::quantity_from_t<O, P2>, decltype(clamp | round_floor)>
+    id(const P2&) = delete ("units: the point, in this unit and from this origin, may fall off this type's grid - "
+                            "store it with P{p, round_half_away} or P{p, clamp}, or check it with exact_cast<P>(p)");
+
+    // A number in the point's own unit, stored as Q::try_make stores it: P::try_make(21.5, si::degree_Celsius),
+    // with flags P::try_make(v, u, clamp). A std::expected point.
+    template <class V, class Tag, class... Pol>
+      requires(sizeof...(Pol) <= 1) && (detail::store_flags<Pol> && ...)
+           && detail::is_reference_tag_v<std::remove_cvref_t<Tag>> && detail::own_unit_v<Q, Tag>
+           && requires(const V& v, Tag u) { Q::template try_make<(q::detail::none | ... | policy_of<Pol>)>(v, u); }
+    [[nodiscard]] static constexpr std::expected<id, error> try_make(const V& v, Tag u, Pol&&...)
+    {
+      return detail::lift_to<id>(Q::template try_make<(q::detail::none | ... | policy_of<Pol>)>(v, u));
+    }
+    template <class V, class Tag, class... Pol>
+      requires(sizeof...(Pol) <= 1) && detail::is_reference_tag_v<std::remove_cvref_t<Tag>>
+           && (!detail::own_unit_v<Q, Tag>)
+    static void try_make(const V&, Tag, Pol&&...) = delete (
+      "units: a point from a number takes the point's own unit - write point<u>(v) and check it with exact_cast<P>(p)");
+    template <class V>
+    static void try_make(const V&) = delete ("units: a number alone has no unit - write P::try_make(v, u)");
+
+    // A store with a hook, as on a quantity: p.on_wrap(f) += d. f gets the point,
+    // then the carry (a count of periods), the overshoot (a quantity) or the error.
+    template <class F>
+    [[nodiscard]] constexpr auto on_wrap(F&& f)
+    {
+      return detail::make_point_ref(*this, Value.on_wrap(detail::on_quantity(*this, std::forward<F>(f))));
+    }
+    template <class F>
+    [[nodiscard]] constexpr auto on_clamp(F&& f)
+    {
+      return detail::make_point_ref(*this, Value.on_clamp(detail::on_quantity(*this, std::forward<F>(f))));
+    }
+    template <class F>
+      requires(!std::same_as<std::remove_cvref_t<F>, error> && !std::same_as<std::remove_cvref_t<F>, error_set>)
+    [[nodiscard]] constexpr auto on_error(F&& f)
+    {
+      return detail::make_point_ref(*this, Value.on_error(detail::on_quantity(*this, std::forward<F>(f))));
+    }
+    // A store that reports into an error& or an error_set, with flags for it: p.on_error(ec, round_floor) = p2.
+    template <class E, class... Pol>
+      requires(std::same_as<E, error> || std::same_as<E, error_set>) && (sizeof...(Pol) <= 1)
+           && (detail::store_flags<Pol> && ...)
+    [[nodiscard]] constexpr auto on_error(E& e, Pol&&...)
+    {
+      return detail::make_point_ref(*this, Value.template on_error<(q::detail::none | ... | policy_of<Pol>)>(e));
+    }
+    // A store under the type's policy plus the flags: p.with(clamp) = p2, p.with(wrap) += d.
+    template <detail::store_flags Pol>
+    [[nodiscard]] constexpr auto with(Pol&&) &
+    {
+      return detail::make_point_ref(*this, Value.template with<policy_of<Pol>>());
+    }
+
+    // One notch up or down, and a cursor's value, as on the quantity.
+    constexpr id& operator++()
+      requires requires(Q& q) { ++q; }
+    {
+      ++Value;
+      return *this;
+    }
+    constexpr id& operator--()
+      requires requires(Q& q) { --q; }
+    {
+      --Value;
+      return *this;
+    }
+    constexpr id operator++(int)
+      requires requires(Q& q) { ++q; }
+    {
+      id old{*this};
+      ++Value;
+      return old;
+    }
+    constexpr id operator--(int)
+      requires requires(Q& q) { --q; }
+    {
+      id old{*this};
+      --Value;
+      return old;
+    }
+    [[nodiscard]] constexpr auto operator*() const
+      requires requires(const Q& q) { *q; }
+    {
+      return detail::make_point<O>(*Value);
+    }
 
     // The quantity from this point's origin, or from another one.
     [[nodiscard]] constexpr const Q& quantity_from_origin() const noexcept { return Value; }
@@ -232,6 +372,78 @@ namespace q
     return detail::make_point<O>(value_cast<U, Rep2>(p.quantity_from_origin()));
   }
 
+  // value_cast<P>(p) and exact_cast<P>(p): into the point type P, p counted from P's origin in P's unit exactly first,
+  // then stored by the number's policy, or exactly. P where that cannot fail, else a std::expected.
+  template <point_like P, point_like P2>
+    requires requires(const detail::quantity_from_t<P::origin, P2>& q) { value_cast<typename P::quantity_type>(q); }
+  [[nodiscard]] constexpr auto value_cast(const P2& p)
+  {
+    return detail::lift_to<P>(value_cast<typename P::quantity_type>(p.quantity_from(origin_t<P::origin>{})));
+  }
+  template <point_like P, point_like P2>
+    requires requires(const detail::quantity_from_t<P::origin, P2>& q) { exact_cast<typename P::quantity_type>(q); }
+  [[nodiscard]] constexpr auto exact_cast(const P2& p)
+  {
+    return detail::lift_to<P>(exact_cast<typename P::quantity_type>(p.quantity_from(origin_t<P::origin>{})));
+  }
+
+  // min, max, midpoint and lerp of two points: b counted from a's origin, as a - b counts it, then the quantities'
+  // function in their common unit. A point at a's origin.
+#define LIBQ_UNITS_POINT_FN(fn)                                                                                   \
+  template <point_like P, point_like P2>                                                                          \
+    requires requires(const typename P::quantity_type& a, const detail::quantity_from_t<P::origin, P2>& b) {      \
+      fn(a, b);                                                                                                   \
+    }                                                                                                             \
+  [[nodiscard]] constexpr auto fn(const P& a, const P2& b)                                                        \
+  {                                                                                                               \
+    return detail::make_point<P::origin>(fn(a.quantity_from_origin(), b.quantity_from(origin_t<P::origin>{})));   \
+  }
+  LIBQ_UNITS_POINT_FN(min)
+  LIBQ_UNITS_POINT_FN(max)
+  LIBQ_UNITS_POINT_FN(midpoint)
+#undef LIBQ_UNITS_POINT_FN
+  template <point_like P, point_like P2, num_like T>
+    requires requires(const typename P::quantity_type& a, const detail::quantity_from_t<P::origin, P2>& b, T t) {
+      lerp(a, b, t);
+    }
+  [[nodiscard]] constexpr auto lerp(const P& a, const P2& b, const T& t)
+  {
+    return detail::make_point<P::origin>(
+      lerp(a.quantity_from_origin(), b.quantity_from(origin_t<P::origin>{}), t));
+  }
+
+  // conversion_overflows<P>(v, u) and the others: a number in P's own unit, against P's grid.
+#define LIBQ_UNITS_POINT_CONVERSION_TEST(fn)                                                \
+  template <point_like P, q::detail::numeric A, class Tag>                                  \
+    requires detail::own_unit_v<typename P::quantity_type, Tag>                             \
+          && requires(A v, Tag u) { fn<typename P::quantity_type>(v, u); }                  \
+  [[nodiscard]] constexpr bool fn(A value, Tag u) noexcept                                  \
+  {                                                                                         \
+    return fn<typename P::quantity_type>(value, u);                                         \
+  }
+  LIBQ_UNITS_POINT_CONVERSION_TEST(conversion_overflows)
+  LIBQ_UNITS_POINT_CONVERSION_TEST(conversion_rounds)
+  LIBQ_UNITS_POINT_CONVERSION_TEST(conversion_loses)
+#undef LIBQ_UNITS_POINT_CONVERSION_TEST
+
+  // cursor<P, Step>, values<P> and end(p) step over the number of P's quantity, as points at P's origin.
+  namespace detail
+  {
+    template <class P>
+      requires is_quantity_point_v<P>
+    struct stepping<P>
+    {
+      using number = typename P::rep;
+      template <class N>
+      using rebind = id<point_key<P::reference, P::origin, N>>;
+      template <class N>
+      static constexpr rebind<N> make(const N& n)
+      {
+        return rebind<N>{stepping<typename P::quantity_type>::make(n)};
+      }
+    };
+  } // namespace detail
+
   // point<si::degree_Celsius>(v): a point at the unit's default origin (the implicit zero for a unit without one).
   template <auto U, num_like V>
   [[nodiscard]] constexpr auto point(const V& v)
@@ -317,5 +529,28 @@ namespace q
   LIBQ_UNITS_POINT_OP(<=>)
 #undef LIBQ_UNITS_POINT_OP
 } // namespace q
+
+// std::hash and std::numeric_limits of a point: its quantity's. The limits are points; the steps between values
+// (epsilon, round_error) are quantities, as the difference of two points is.
+template <q::point_like P>
+struct std::hash<P>
+{
+  constexpr std::size_t operator()(const P& p) const noexcept
+  {
+    return std::hash<typename P::quantity_type>{}(p.quantity_from_origin());
+  }
+};
+
+template <q::point_like P>
+struct std::numeric_limits<P> : std::numeric_limits<typename P::quantity_type>
+{
+private:
+  using N = std::numeric_limits<typename P::quantity_type>;
+
+public:
+  static constexpr P min() noexcept { return P{N::min()}; }
+  static constexpr P max() noexcept { return P{N::max()}; }
+  static constexpr P lowest() noexcept { return P{N::lowest()}; }
+};
 
 #endif // LIBQ_UNITS_DETAIL_POINT_HPP

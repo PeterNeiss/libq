@@ -40,6 +40,15 @@ using namespace q::formats;
 using namespace q::detail;
 
 // clamp policy on assignment
+// `checked` has no bits of its own: a set has it when it does not name unsafe.
+TEST(PolicyFlagTest, checked_is_every_policy_without_unsafe) {
+    static_assert(has_flag(checked, checked) && has_flag(clamp | round_floor, checked));
+    static_assert(!has_flag(unsafe, checked) && !has_flag(unsafe | round_floor, checked));
+    static_assert(has_flag(policy_of<id<"[0..9] wrap">>, checked));
+    static_assert(!has_flag(policy_of<id<"[0..9] unsafe">>, checked));
+    static_assert(has_flag(clamp | round_floor, round_floor) && !has_flag(clamp, round_floor));
+}
+
 TEST(PolicyActionsTest, clamp_policy_on_assignment) {
     using pct = id<"[0..100] clamp">;
     pct over{150};
