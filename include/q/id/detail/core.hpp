@@ -2,7 +2,7 @@
 // Internal: include <q/id.hpp> (the umbrella), not this directly.
 // The core type q::id<q::key{G, P}>:
 // construction and try_make, compound assignment, ++/--, the conversions (rational, double, to<T>),
-// numerator()/denominator(), raw()/from_raw, the per-store overrides (with<F>(), on_error(ec))
+// numerator()/denominator(), raw()/from_raw, the per-store overrides (with(clamp), on_error(ec))
 // and hooks (on_wrap, on_clamp, on_error), parse(first, last), the _q literal and std::cw<V> operands.
 // The umbrella adds the casts, arithmetic, range and cursor layers, which need this complete type.
 #ifndef LIBQ_ID_DETAIL_CORE_HPP
@@ -164,6 +164,22 @@ namespace q
       else
         return N::from_raw(raw_cast<N>(static_cast<std::uint64_t>(n) - static_cast<std::uint64_t>(lower_int64<N>)),
                            unsafe);
+    }
+
+    // Flags that are none or one rounding mode: what to<T>(…) takes.
+    template <policy_flag F>
+    concept rounding_only = F == none || F == round_toward_zero || F == round_half_away || F == round_floor
+                         || F == round_ceil || F == round_half_even;
+
+    // A value of T's twin under other flags (twin_with) as T, or an expected of it: the grid is one, the raw carries
+    // over.
+    template <num_like T, class V>
+    constexpr auto twin_value(const V& v)
+    {
+      if constexpr (is_expected_v<V>)
+        return v.transform([](const auto& x) { return twin_value<T>(x); });
+      else
+        return T::from_raw(v.raw(), unsafe);
     }
 
     // stored<T>(v): v stored into the num T under T's policy, past the constructors' gate:
@@ -423,7 +439,7 @@ namespace q
 
 #define LIBQ_WHY_unproven                                                                                       \
   "libq: the source's values may fall outside this grid, or off its notch, at run time - store with clamp, "    \
-  "wrap or a rounding mode (x.with<clamp>() = v, T{v, clamp}), report with T::try_make(v), x.on_error(ec) = v " \
+  "wrap or a rounding mode (x.with(clamp) = v, T{v, clamp}), report with T::try_make(v), x.on_error(ec) = v " \
   "or x.on_error(f) = v, or opt out with unsafe"
     template <num_like A>
       requires num_assignable<id, A, P> && (!detail::store_proven<id, A, P>)
@@ -439,7 +455,7 @@ namespace q
   "libq: the source's interval lies entirely outside this grid's, and the policy has no clamp " \
   "or wrap - widen the grid, or store with clamp or wrap (explain_assignable<To, From> prints both)"
 #define LIBQ_WHY_notch                                                                                        \
-  "libq: incompatible notches - the source's values miss this grid's notch; use x.with<round_toward_zero>() " \
+  "libq: incompatible notches - the source's values miss this grid's notch; use x.with(round_toward_zero) " \
   "or a rounding policy (explain_assignable<To, From> prints both notches)"
     template <detail::numeric A>
       requires(!detail::assign_intervals_ok<id, A, P>)
@@ -538,7 +554,7 @@ namespace q
     }
 
   private:
-    // to<T, Round>() cannot fail: the grid lies within T's limits,
+    // to<T>(Round) cannot fail: the grid lies within T's limits,
     // and every value is an integer or the call may round.
     template <std::integral T, policy_flag Round>
     static constexpr bool total_to =
@@ -555,11 +571,12 @@ namespace q
     // Rounding needs permission, as for a store:
     // a fractional value rounds by Round, else by this type's rounding mode.
     // Bounds the grid already satisfies are not checked.
-    template <std::integral T, policy_flag Round = detail::none>
-      requires(Round == detail::none || Round == round_toward_zero || Round == round_half_away
-               || Round == round_floor || Round == round_ceil || Round == round_half_even)
-    [[nodiscard]] constexpr std::conditional_t<total_to<T, Round>, T, std::expected<T, error>> to() const
+    template <std::integral T, class... Pol>
+      requires detail::optional_flags<Pol...> && detail::rounding_only<detail::flags_of<Pol...>>
+    [[nodiscard]] constexpr std::conditional_t<total_to<T, detail::flags_of<Pol...>>, T, std::expected<T, error>>
+    to(Pol&&...) const
     {
+      constexpr policy_flag Round{detail::flags_of<Pol...>};
       using lim = std::numeric_limits<T>;
       constexpr bool               check_lo{lower_of<id> < grid_number{lim::min()}};
       constexpr bool               check_hi{upper_of<id> > grid_number{lim::max()}};
@@ -662,6 +679,8 @@ namespace q
       else
         return static_cast<T>(detail::as_double(*this));
     }
+    template <class T, policy_flag Round>
+    void to() const = delete (LIBQ_WHY_flag_argument);
 
   public:
     // numerator(), denominator(): the exact value in lowest terms
@@ -846,36 +865,42 @@ namespace q
       return neg;
     }
 
-    // with<F>(): the flags F for one operation.
+    // with(clamp): the flags of one operation, over the type's own.
     // On an lvalue it returns a policy_ref holding *this by reference,
-    // so b.with<…>() = x writes back into b (and it is cheap for the common immediate use).
+    // so b.with(clamp) = x writes back into b (and it is cheap for the common immediate use).
     // On an rvalue receiver it returns a policy_buffer that owns the moved-in value,
-    // so a snapped temporary survives being returned or stored (return (a*b).with<round_toward_zero>();):
+    // so a snapped temporary survives being returned or stored (return (a*b).with(round_toward_zero);):
     // no dangling.
-    template <policy_flag F = detail::none, typename Self>
-    [[nodiscard]] constexpr auto with(this Self&& self)
+    template <typename Self, detail::store_flags Pol>
+    [[nodiscard]] constexpr auto with(this Self&& self, Pol&&)
     {
-      auto pol{make_policy<P | F>()};
+      auto pol{make_policy<policy_of<Pol>>()};
       if constexpr (std::is_lvalue_reference_v<Self>)
         return detail::policy_ref<id, decltype(pol)>{self, pol, {}};
       else
         return detail::policy_buffer<id, decltype(pol)>{std::move(self), pol, {}};
     }
+    template <policy_flag F>
+    void with() const = delete (LIBQ_WHY_flag_argument);
 
     // on_error(ec): a failure of this operation sets ec (the first one is kept) and leaves the value;
-    // on_error(set) adds the failure's code to an error_set; on_error<F>(…) adds the flags F.
-    template <policy_flag F = detail::none>
-    [[nodiscard]] constexpr auto on_error(error& ec)
+    // on_error(set) adds the failure's code to an error_set; a flag may follow, on_error(ec, round_floor).
+    template <class... Pol>
+      requires detail::optional_flags<Pol...>
+    [[nodiscard]] constexpr auto on_error(error& ec, Pol&&...)
     {
-      auto pol{make_policy<P | F>(ec)};
+      auto pol{make_policy<detail::flags_of<Pol...>>(ec)};
       return detail::policy_ref<id, decltype(pol)>{*this, pol, {}};
     }
-    template <policy_flag F = detail::none>
-    [[nodiscard]] constexpr auto on_error(error_set& set)
+    template <class... Pol>
+      requires detail::optional_flags<Pol...>
+    [[nodiscard]] constexpr auto on_error(error_set& set, Pol&&...)
     {
-      auto pol{make_policy<P | F>(set)};
+      auto pol{make_policy<detail::flags_of<Pol...>>(set)};
       return detail::policy_ref<id, decltype(pol)>{*this, pol, {}};
     }
+    template <policy_flag F, class E>
+    void on_error(E&) = delete (LIBQ_WHY_flag_argument);
 
   private:
     // The shared builder of the single-action hooks below:
@@ -885,7 +910,7 @@ namespace q
     [[nodiscard]] constexpr auto make_action_ref(A&& action)
     {
       using tag = Tag<std::remove_cvref_t<A>>;
-      auto pol{make_policy<P | detail::implied_flags<tag>>()};
+      auto pol{make_policy<detail::implied_flags<tag>>()};
       return detail::policy_ref<id, decltype(pol), tag>{*this, pol, tag{std::forward<A>(action)}};
     }
 
@@ -902,7 +927,7 @@ namespace q
     }
     // on_error(f): f(x, error, message) hears of a failure (the error& form above records it instead).
     template <typename A>
-      requires(!std::same_as<std::remove_cvref_t<A>, error>)
+      requires(!std::same_as<std::remove_cvref_t<A>, error> && !std::same_as<std::remove_cvref_t<A>, error_set>)
     [[nodiscard]] constexpr auto on_error(A&& a)
     {
       return make_action_ref<detail::on_error_t>(std::forward<A>(a));
@@ -1237,45 +1262,46 @@ namespace q
       return v;
     }
 
-    // try_make<F>(value): the constructors' store under this type's policy plus the flags F,
-    // with the failure as the error. An expected value passes its error on, so fallible steps chain.
-    template <policy_flag F = detail::none, detail::numeric A>
-      requires num_assignable<id, A, P | F>
-    [[nodiscard]] static constexpr std::expected<id, error> try_make(A value)
+    // try_make(value), try_make(value, clamp): the constructors' store under this type's policy, or the call's flags
+    // over it, with the failure as the error. An expected value passes its error on, so fallible steps chain.
+    template <detail::numeric A, class... Pol>
+      requires detail::optional_flags<Pol...> && num_assignable<id, A, detail::flags_of<Pol...>>
+    [[nodiscard]] static constexpr std::expected<id, error> try_make(A value, Pol&&...)
     {
-      return detail::try_store<id, P | F>([&](id& r, auto&& pol) { r.store_value(value, pol); });
+      return detail::try_store<id, detail::store_flags_of<id, detail::flags_of<Pol...>>>(
+        [&](id& r, auto&& pol) { r.store_value(value, pol); });
     }
-    template <policy_flag F = detail::none, detail::numeric A>
-      requires num_assignable<id, A, P | F>
-    [[nodiscard]] static constexpr std::expected<id, error> try_make(const std::expected<A, error>& value)
+    template <detail::numeric A, class... Pol>
+      requires detail::optional_flags<Pol...> && num_assignable<id, A, detail::flags_of<Pol...>>
+    [[nodiscard]] static constexpr std::expected<id, error> try_make(const std::expected<A, error>& value, Pol&&...)
     {
-      return value.and_then([](const A& a) { return try_make<F>(a); });
+      return value.and_then([](const A& a) { return try_make(a, make_policy<detail::flags_of<Pol...>>()); });
     }
-    template <policy_flag F = detail::none, std::same_as<grid_number> V>
-    [[nodiscard]] static constexpr std::expected<id, error> try_make(const V& value)
+    template <std::same_as<grid_number> V, class... Pol>
+      requires detail::optional_flags<Pol...>
+    [[nodiscard]] static constexpr std::expected<id, error> try_make(const V& value, Pol&&...)
     {
-      return detail::try_store<id, P | F>(
+      return detail::try_store<id, detail::store_flags_of<id, detail::flags_of<Pol...>>>(
         [&](id& r, auto&& pol) { detail::assign_grid_number(r, value, pol); });
     }
+    template <policy_flag F, class A>
+    static void try_make(const A&) = delete (LIBQ_WHY_flag_argument);
   };
 
   // to<T>(b): the free-function form, for generic code that would otherwise need the .template disambiguator.
   // Same semantics as the member.
-  template <typename T, policy_flag Round = detail::none, num_like B>
-  [[nodiscard]] constexpr auto to(const B& b)
-    requires(Round == detail::none ? requires { b.template to<T>(); } : requires { b.template to<T, Round>(); })
+  template <typename T, num_like B, class... Pol>
+    requires requires(const B& b, Pol&&... pol) { b.template to<T>(pol...); }
+  [[nodiscard]] constexpr auto to(const B& b, Pol&&... pol)
   {
-    if constexpr (Round == detail::none)
-      return b.template to<T>();
-    else
-      return b.template to<T, Round>();
+    return b.template to<T>(pol...);
   }
 
-  // parse<B, F>(first, last): text → B, exactly (no double round-trip).
+  // parse<B>(first, last), parse<B>(first, last, clamp): text → B, exactly (no double round-trip).
   // The whole range must be one number: an optional sign,
   // then the literal grammar (1'000, 1.25, 1.5e2, 0xff, 0b1010, 0x1.8p3) or a fraction N/D.
-  // Malformed text is error::invalid_format; the value then goes through B::try_make<F>,
-  // so B's policy plus the flags F round, clamp or wrap it and report overflow or rounding_error.
+  // Malformed text is error::invalid_format; the value then goes through B::try_make,
+  // so B's policy, or the call's flags over it, round, clamp or wrap it and report overflow or rounding_error.
   // parse_exact<B> accepts only a value B holds exactly:
   // off the grid is rounding_error and out of range overflow, whatever B's policy.
   // (io.hpp adds std::string_view overloads and operator>>.)
@@ -1302,7 +1328,8 @@ namespace q
             return std::unexpected{error::rounding_error};
         }
       }
-      return try_store<B, policy_of<B> | F>([&](B& b, auto&& pol) { assign_exact<rational>(b, w, pol, no_action{}); });
+      return try_store<B, store_flags_of<B, F>>(
+        [&](B& b, auto&& pol) { assign_exact<rational>(b, w, pol, no_action{}); });
     }
 
     // parse past the 64-bit rational (a long decimal, a wide grid's value, 1e-200), and parse_exact's fraction:
@@ -1315,7 +1342,7 @@ namespace q
       constexpr std::size_t K{std::max(exact_limbs<B>, parse_limbs)};
       auto w{parse_exact<K>(first, last)};
       if (!w && w.error() == error::overflow)
-        if (const auto t = stand_in<B, K, !Exact && has_flag(policy_of<B> | F, wrap)>(first, last))
+        if (const auto t = stand_in<B, K, !Exact && has_flag(store_flags_of<B, F>, wrap)>(first, last))
           w = *t;
       if (!w)
         return std::unexpected{w.error()};
@@ -1333,7 +1360,7 @@ namespace q
         return parse_wide<B, F>(first, last);
       if (!v)
         return std::unexpected{v.error()};
-      return B::template try_make<F>(*v);
+      return B::try_make(*v, make_policy<F>());
     }
 
     // A rational read from text, stored as parse stores it (by B's policy and F), or as parse_exact does (only where
@@ -1347,28 +1374,30 @@ namespace q
           return std::unexpected{error::overflow};
         if (conversion_rounds<B>(v))
           return std::unexpected{error::rounding_error};
-        return B::template try_make<snap>(v); // on the grid: nothing rounds
+        return B::try_make(v, snap); // on the grid: nothing rounds
       }
       else
-        return B::template try_make<F>(v);
+        return B::try_make(v, make_policy<F>());
     }
   } // namespace detail
 
-  template <num_like B, policy_flag F = detail::none>
-  [[nodiscard]] constexpr std::expected<B, error> parse(const char* first, const char* last)
+  template <num_like B, class... Pol>
+    requires detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr std::expected<B, error> parse(const char* first, const char* last, Pol&&...)
   {
+    constexpr policy_flag F{detail::flags_of<Pol...>};
     // Plain decimal text, [-+]digits[.digits] with at most 18 digits:
     // read in one pass; an integer stores as one, a decimal as n/10^d.
     if constexpr (!detail::wide_valued<B>
                   && requires(std::int64_t v, detail::rational r)
                      {
-                       B::template try_make<F>(v);
-                       B::template try_make<F>(r);
+                       B::try_make(v, make_policy<F>());
+                       B::try_make(r, make_policy<F>());
                      })
       if (const auto d = detail::plain_decimal(first, last); d.Ok) [[likely]]
       {
         if (d.Decimals == 0)
-          return B::template try_make<F>(d.Value);
+          return B::try_make(d.Value, make_policy<F>());
         if constexpr (detail::lattice_codec<B>.MaxDen != 0)
           if (static_cast<std::uint64_t>(detail::power_of_ten(d.Decimals)) <= detail::lattice_codec<B>.MaxDen)
           {
@@ -1377,9 +1406,9 @@ namespace q
             const std::uint64_t mag{d.Value < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(d.Value)
                                                 : static_cast<std::uint64_t>(d.Value)};
             const std::int64_t  den{detail::power_of_ten(d.Decimals)};
-            return B::template try_make<F>(detail::rational_from_parts(mag, d.Value < 0 ? -den : den));
+            return B::try_make(detail::rational_from_parts(mag, d.Value < 0 ? -den : den), make_policy<F>());
           }
-        return B::template try_make<F>(detail::decimal_rational(d.Value, d.Decimals));
+        return B::try_make(detail::decimal_rational(d.Value, d.Decimals), make_policy<F>());
       }
     return detail::parse_grammar<B, F>(first, last);
   }

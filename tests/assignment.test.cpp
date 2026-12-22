@@ -49,7 +49,7 @@ TEST(NumAssignTest, conversion_between_bounds_with_compatible_grids) {
     bigger = 39;
 }
 
-// rounding requires opt-in / with<round_toward_zero>() rounds (truncates toward zero on positive)
+// rounding requires opt-in / with(round_toward_zero) rounds (truncates toward zero on positive)
 TEST(NumAssignTest, rounding_requires_opt_in__round_toward_zero_truncates_a_positive_value) {
     using f30t40 = id<"[30..40] 2">;
     using f20t50 = id<"[20..50] 1">;
@@ -57,15 +57,15 @@ TEST(NumAssignTest, rounding_requires_opt_in__round_toward_zero_truncates_a_posi
     [[maybe_unused]] f30t40 smaller;
 
     {
-        SCOPED_TRACE("with<round_toward_zero>() rounds (truncates toward zero on positive)");
+        SCOPED_TRACE("with(round_toward_zero) rounds (truncates toward zero on positive)");
         error ec{}; // [20, 50] may miss [30, 40]: the store reports
-        smaller.on_error<round_toward_zero>(ec) = bigger;
+        smaller.on_error(ec, round_toward_zero) = bigger;
         ASSERT_EQ(ec, error{});
         ASSERT_EQ(smaller, 38);
     }
 }
 
-// rounding requires opt-in / with<round_toward_zero>() is the alias
+// rounding requires opt-in / with(round_toward_zero) is the alias
 TEST(NumAssignTest, rounding_requires_opt_in__a_value_on_the_grid_stores_exactly) {
     using f30t40 = id<"[30..40] 2">;
     using f20t50 = id<"[20..50] 1">;
@@ -73,16 +73,16 @@ TEST(NumAssignTest, rounding_requires_opt_in__a_value_on_the_grid_stores_exactly
     [[maybe_unused]] f30t40 smaller;
 
     {
-        SCOPED_TRACE("with<round_toward_zero>() is the alias");
+        SCOPED_TRACE("with(round_toward_zero) is the alias");
         bigger = 30;
         error ec{};
-        smaller.on_error<round_toward_zero>(ec) = bigger;
+        smaller.on_error(ec, round_toward_zero) = bigger;
         ASSERT_EQ(ec, error{});
         ASSERT_EQ(smaller, 30);
     }
 }
 
-// rounding requires opt-in / with<round_half_away>() rounds half up to grid
+// rounding requires opt-in / with(round_half_away) rounds half up to grid
 TEST(NumAssignTest, rounding_requires_opt_in__round_half_away_rounds_a_tie_up) {
     using f30t40 = id<"[30..40] 2">;
     using f20t50 = id<"[20..50] 1">;
@@ -90,7 +90,7 @@ TEST(NumAssignTest, rounding_requires_opt_in__round_half_away_rounds_a_tie_up) {
     [[maybe_unused]] f30t40 smaller;
 
     {
-        SCOPED_TRACE("with<round_half_away>() rounds half up to grid");
+        SCOPED_TRACE("with(round_half_away) rounds half up to grid");
         using celsius = id<"[-40..60] 0.5 round_half_away">;
         celsius room  = 21.4;
         ASSERT_EQ(room, 21.5_r);
@@ -103,10 +103,10 @@ TEST(NumAssignTest, rounding_requires_opt_in__round_half_away_rounds_a_tie_up) {
 
         using half = id<"[0..10] 0.5">;
         half h;
-        h.with<round_half_away>() = 3.3;
+        h.with(round_half_away) = 3.3;
         ASSERT_EQ(h, 3.5_r);
 
-        h.with<round_half_away>() = 3.2;
+        h.with(round_half_away) = 3.2;
         ASSERT_EQ(h, 3);
     }
 }
@@ -197,15 +197,15 @@ TEST(NumAssignTest, rounding_requires_opt_in__wide_compatible_interval_needs_no_
     }
 }
 
-// with<clamp> / with<wrap> per-operation
+// with(clamp) / with(wrap) per-operation
 TEST(NumAssignTest, with_clamp_with_wrap_per_operation) {
     using u100 = id<"[0..100]">;
     u100 x{50};
 
-    x.with<clamp>() = 150;
+    x.with(clamp) = 150;
     ASSERT_EQ(x, 100);
 
-    x.with<wrap>() = 103;
+    x.with(wrap) = 103;
     ASSERT_EQ(x, 2);
 }
 
@@ -607,60 +607,60 @@ TEST(CastsTest, unexact_cast_bypasses_runtime_checks) {
 }
 
 //---------------------------------------------------------------------------
-// rounding modes (with<round_floor> / with<round_ceil> / with<round_half_even>)
+// rounding modes (with(round_floor) / with(round_ceil) / with(round_half_even))
 //---------------------------------------------------------------------------
 // Rounding modes apply when rhs is fractional (float, double, rational).
 // Integer rhs takes the truncation fast path which is *intentionally*
 // rounding-policy-agnostic — see assignment.hpp:store(integral).
-// with<round_floor> rounds toward -inf for double rhs
+// with(round_floor) rounds toward -inf for double rhs
 TEST(CastsTest, policy_round_floor_rounds_a_double_down) {
     using coarse = id<"[0..10] 2">;
     coarse c{0};
 
-    c.with<round_floor>() = 3.0;
+    c.with(round_floor) = 3.0;
     ASSERT_EQ(c, 2);
 
-    c.with<round_floor>() = 4.0;
+    c.with(round_floor) = 4.0;
     ASSERT_EQ(c, 4);
 
-    c.with<round_floor>() = 5.0;
+    c.with(round_floor) = 5.0;
     ASSERT_EQ(c, 4);
 }
 
-// with<round_ceil> rounds toward +inf for double rhs
+// with(round_ceil) rounds toward +inf for double rhs
 TEST(CastsTest, policy_round_ceil_rounds_a_double_up) {
     using coarse = id<"[0..10] 2">;
     coarse c{0};
 
-    c.with<round_ceil>() = 3.0;
+    c.with(round_ceil) = 3.0;
     ASSERT_EQ(c, 4);
 
-    c.with<round_ceil>() = 4.0;
+    c.with(round_ceil) = 4.0;
     ASSERT_EQ(c, 4);
 
-    c.with<round_ceil>() = 5.0;
+    c.with(round_ceil) = 5.0;
     ASSERT_EQ(c, 6);
 }
 
-// with<round_half_even> applies banker's rounding
+// with(round_half_even) applies banker's rounding
 TEST(CastsTest, policy_round_half_even_rounds_a_tie_to_even) {
     using coarse = id<"[0..10] 2">;
     coarse c{0};
 
     // 1.0 is the half-way point between notch 0 and notch 2 → even wins (0).
-    c.with<round_half_even>() = 1.0;
+    c.with(round_half_even) = 1.0;
     ASSERT_EQ(c, 0);
 
     // 3.0 is half-way between 2 and 4 → even wins (4).
-    c.with<round_half_even>() = 3.0;
+    c.with(round_half_even) = 3.0;
     ASSERT_EQ(c, 4);
 
     // 5.0 is halfway between 4 and 6 → even wins (4).
-    c.with<round_half_even>() = 5.0;
+    c.with(round_half_even) = 5.0;
     ASSERT_EQ(c, 4);
 
     // 7.0 is halfway between 6 and 8 → even wins (8).
-    c.with<round_half_even>() = 7.0;
+    c.with(round_half_even) = 7.0;
     ASSERT_EQ(c, 8);
 }
 
@@ -1536,7 +1536,7 @@ TEST(AssignmentTest, dyadic_source_into_integer_grid_reads_the_value) {
     EXPECT_EQ(detail::to_value(Int10{half, clamp | round_half_away}), 3);
     Int10 i{0};
     error ec{}; // [-8, 8] may miss [0, 10]: the store reports
-    i.on_error<round_half_away>(ec) = half;
+    i.on_error(ec, round_half_away) = half;
     EXPECT_EQ(detail::to_value(i), 3);
     EXPECT_EQ(ec, error{});
     Int10 j = test::store<Int10, round_toward_zero>(half * 2_q);

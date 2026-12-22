@@ -1,7 +1,7 @@
 // EXPECT: incompatible notches
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // A source lattice that does not land on the target lattice needs explicit
-// rounding permission (`with<round_toward_zero>()` or a rounding policy); without it the
+// rounding permission (`with(round_toward_zero)` or a rounding policy); without it the
 // assignment is ill-formed.
 #include <q/id.hpp>
 

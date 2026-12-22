@@ -133,7 +133,7 @@ y.on_error(ec) = 200;             // ec == error::overflow; y keeps 50
 
 id<"[0..10] 2"> coarse{0};
 id<"[0..10] 1"> fine{3};
-coarse.on_error<round_toward_zero>(ec) = fine; // rounds; ec only sees a range error
+coarse.on_error(ec, round_toward_zero) = fine; // rounds; ec only sees a range error
 ```
 
 The first error is kept; later ones do not overwrite it. A failed store
@@ -157,7 +157,7 @@ says which channel suits which loop.
 ## Construction that can fail: `try_make`
 
 `T::try_make(v)` returns `std::expected<T, error>`, and
-`try_make<F>(v)` adds the flags `F` for that one store. Given a
+`try_make(v, F)` stores under the flags `F` over the type's own (`T::try_make(v, clamp)`). Given a
 `std::expected`, it passes the error on, so one fallible step feeds the next
 without unwrapping:
 
@@ -168,8 +168,8 @@ id<"[0..1000]">     d{400};
 auto r = result::try_make((x - y) / d);   // the division's error, or the store's: 1
 ```
 
-For a quantity, `Q::try_make<F>(v, u)` takes a number and its unit, and
-`value_cast<Q, F>(q)` takes another quantity:
+For a quantity, `Q::try_make(v, u, F)` takes a number and its unit, and
+`value_cast<Q>(q, F)` takes another quantity:
 
 ```cpp
 using metres = id<"[0..1000] [m]">;

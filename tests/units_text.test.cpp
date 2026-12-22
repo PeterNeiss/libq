@@ -156,7 +156,7 @@ TEST(UnitsTextTest, the_number_type_stores) {
     EXPECT_EQ(to_string(*parse<rounding>("1.005 m")), "1.01 m");          // rounded once, by the type
     EXPECT_EQ(parse_exact<rounding>("1.005 m").error(), error::rounding_error);
     EXPECT_EQ(to_string(*parse_exact<rounding>("100 cm")), "1.00 m");
-    EXPECT_EQ(to_string(*parse<metres, clamp>("200 km")), "100000.000 m");
+    EXPECT_EQ(to_string(*parse<metres>("200 km", clamp)), "100000.000 m");
 }
 
 // A number reaches the number type three ways: in the quantity's own unit by the num's parser, through a factor of
@@ -170,7 +170,7 @@ TEST(UnitsTextTest, the_three_stores_agree) {
         for (const auto& [a, b] : units) {
             EXPECT_EQ(parse<metres>(n + a), parse<metres>(n + b)) << n << a;
             EXPECT_EQ(parse_exact<metres>(n + a), parse_exact<metres>(n + b)) << n << a;
-            EXPECT_EQ((parse<metres, clamp>(n + a)), (parse<metres, clamp>(n + b))) << n << a;
+            EXPECT_EQ((parse<metres>(n + a, clamp)), (parse<metres>(n + b, clamp))) << n << a;
         }
     }
 }

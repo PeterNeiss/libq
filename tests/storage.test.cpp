@@ -130,9 +130,9 @@ TEST(StorageTest, per_operation_policies_work_on_dyadic_bounds) {
     using R = id<"[1..4] 1/256 round_half_away">; // Lower != 0
 
     R a{2.0};
-    a.with<clamp>() = 9.5;
+    a.with(clamp) = 9.5;
     ASSERT_TRUE(static_cast<double>(rational{a}) == 4.0);
-    a.with<clamp>() = 0.25;
+    a.with(clamp) = 0.25;
     ASSERT_TRUE(static_cast<double>(rational{a}) == 1.0);
 
     R   b{2.0};
@@ -143,26 +143,26 @@ TEST(StorageTest, per_operation_policies_work_on_dyadic_bounds) {
 
     // In-range per-operation store snaps onto the grid.
     R c{1.0};
-    c.with<round_toward_zero>() = 2.5;
+    c.with(round_toward_zero) = 2.5;
     ASSERT_TRUE(static_cast<double>(rational{c}) == 2.5);
 
     // error mode: out-of-range reports, value unchanged.
     q::error   ec{};
     R          d{2.0};
-    d.on_error<checked>(ec) = 9.5;
+    d.on_error(ec, checked) = 9.5;
     ASSERT_TRUE(ec != error{});
     ASSERT_TRUE(static_cast<double>(rational{d}) == 2.0);
 
     // num rhs through the per-operation clamp.
     using S = id<"[0..100]">;
     R e{2.0};
-    e.with<clamp>() = S{50};
+    e.with(clamp) = S{50};
     ASSERT_TRUE(static_cast<double>(rational{e}) == 4.0);
 
     // wrap override.
     using W = id<"[0..359] 1 round_half_away">;
     W w{0.0};
-    w.with<wrap>() = 370.0;
+    w.with(wrap) = 370.0;
     ASSERT_TRUE(static_cast<double>(rational{w}) == 10.0);
 }
 
@@ -540,7 +540,7 @@ TEST(StorageTest, q_format_grid_far_from_zero) {
         Q x{base};
         Q y{rational{base * 2 + 1, 2}};
         return rational(x) == rational{base} && rational(y) == rational{base * 2 + 1, 2} &&
-               y.to<std::int64_t, round_toward_zero>() == base &&
+               y.to<std::int64_t>(round_toward_zero) == base &&
                y.to<std::int64_t>().error() == error::rounding_error;
     }());
 }

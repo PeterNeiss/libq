@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Upgrading from 0.14.0
+
+A flag is always an argument now, as in `T{v, clamp}` and `div(a, b, round_floor)`. The old
+spellings do not compile, with a message that names the new one:
+
+| Before | Now |
+|---|---|
+| `T::try_make<clamp>(v)`, `Q::try_make<clamp>(v, u)` | `T::try_make(v, clamp)`, `Q::try_make(v, u, clamp)` |
+| `x.with<clamp>() = v` | `x.with(clamp) = v` |
+| `x.on_error<round_floor>(ec) = v` | `x.on_error(ec, round_floor) = v` |
+| `x.to<int, round_floor>()`, `to<int, round_floor>(x)` | `x.to<int>(round_floor)`, `to<int>(x, round_floor)` |
+| `parse<T, clamp>(text)` | `parse<T>(text, clamp)` |
+| flags in a template parameter `F` | `make_policy<F>()` as the argument |
+
 ### Added
 
+- `sum<T>(range, clamp)` and `value_cast<Q>(q, clamp)` take a flag for their store too.
 - A point (a temperature, a level from a reference) stores as a quantity does:
   `P::try_make(v, u)` for a run-time number, `p.with(clamp) = p2`, `p.on_error(ec)`,
   `p.on_clamp(f)` and `p.on_wrap(f)`, `P{p2, clamp}`, `exact_cast<P>(p2)` and
@@ -16,6 +31,11 @@
 
 ### Fixed
 
+- A flag named for one store replaces the type's own of its kind in every form, as the
+  docs say: on a `round_floor` type `x.with(round_ceil) = 3.5` stored 3 and stores 4
+  now, and `T::try_make(12, wrap)` on a clamping type clamped. `try_make`, `with`,
+  `on_error` and `parse` combined the two sets; the constructor `T{v, round_ceil}` was
+  right.
 - `std::numeric_limits` of a point was the unspecialised template, so `max()` and
   `lowest()` of −40 … 60 ℃ were both 0 ℃. They are 60 ℃ and −40 ℃.
 - `has_flag(p, checked)` was true for every policy, `unsafe` ones included. It is true

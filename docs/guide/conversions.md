@@ -40,7 +40,7 @@ conversion_loses<bounded>(150);       // true: either of the two
 | Write | Gives |
 |---|---|
 | `x.to<T>()` | a `T` where it cannot fail (every value of the grid is an integer that fits `T`); else a `std::expected<T, error>`: `overflow` when it does not fit (a negative value into an unsigned type too), `rounding_error` for a fraction |
-| `x.to<int, round_floor>()` | the same, rounding a fraction by the given mode: a plain `int` when the grid fits |
+| `x.to<int>(round_floor)` | the same, rounding a fraction by the given mode: a plain `int` when the grid fits |
 | `x.to<double>()` | a `double`, rounded once from the exact value (there is no `double(x)`) |
 | `x.numerator()`, `x.denominator()` | the exact value in lowest terms, as nums on the integers: `3` and `16` for 0.1875 (`.to<int>()` reads them) |
 | `x.step()` | the count of notches above Lower, a `step_t<T>`; `T::from_step(i)` goes back |
@@ -51,7 +51,7 @@ grid it is a plain `T`, with nothing to check; elsewhere it is a
 every value of `i` is a step of `T`, else an expected.
 
 A fraction into an integer type needs permission to round, as a store does:
-`x.to<int>()` of 2.75 is `error::rounding_error`, `x.to<int, round_floor>()`
+`x.to<int>()` of 2.75 is `error::rounding_error`, `x.to<int>(round_floor)`
 is 2. A `float` or `double` result is rounded once from the exact value.
 
 `to` is a free function too, `to<T>(x)`, which spares generic code the

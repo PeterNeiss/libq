@@ -254,8 +254,8 @@ four-level cascade:
 │ 1. a hook on this store          x.on_clamp(f), x.on_wrap(f), …  │
 │                                       │ no hook                  │
 │                                       ▼                          │
-│ 2. a policy for this store       x.with<clamp>() = …             │
-│                                  x.with<F>() = …                 │
+│ 2. a policy for this store       x.with(clamp) = …             │
+│                                  x.with(F) = …                 │
 │                                       │ none                     │
 │                                       ▼                          │
 │ 3. the type's policy             id<"[0..9] clamp">              │
@@ -437,7 +437,7 @@ the same split: `units.hpp` holds no text, `units/io.hpp` prints,
 | `id/detail/error.hpp` | `error`, `error_message`, `error_exception` (compile time only), the error handler, `raise`, `constexpr_error` |
 | `id/detail/introspection.hpp` | `grid_of`, `policy_of`, `interval_of`, `lower_of`, `upper_of`, `notch_of`, the `num_like` concept (and `detail::numeric`), `raw_t`, `as_rational` |
 | `id/detail/storage.hpp` | the storage concepts, `as_double`, `to_value`/`from_value`, `raw_int64`, the lattice codec (`lattice_codec`, a Q format its S = 1 case), `max_index_of`, `round_quotient` |
-| `id/detail/policy_ref.hpp` | `policy_ref`, `policy_buffer`: what `b.with<F>()`, `b.on_error(ec)` and `on_*()` return |
+| `id/detail/policy_ref.hpp` | `policy_ref`, `policy_buffer`: what `b.with(F)`, `b.on_error(ec)` and `on_*()` return |
 | `id/detail/lift.hpp` | `lift`, the combinator behind the lift operators; `is_expected_v`, `unwrap_t` |
 | `id/detail/op_result.hpp` | what the result of `+`, `×` or `÷` needs: `exact_fits`, `exact_path_fits` (an exact wide path where the 64-bit kernels' intermediates could overflow), `point_scale` |
 | `id/detail/rounding.hpp` | `classify_remainder`, `rounds_up`, `rounds_away`: the one rounding decision every integer path shares |

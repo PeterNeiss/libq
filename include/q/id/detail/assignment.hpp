@@ -521,7 +521,7 @@ namespace q::detail
             lhs = L::from_raw(rational_of(onto_bound<L, plain_t<P>>(exact_of(rv))), unsafe);
             return;
           }
-          else if (std::is_constant_evaluated() || is_checked(policy_of<L> | plain_t<P>::Flags))
+          else if (std::is_constant_evaluated() || is_checked(store_flags_of<L, plain_t<P>::Flags>))
             return report_failure(lhs, policy, action, error::rounding_error);
         }
         lhs = L::from_raw(rv, unsafe);
@@ -1228,7 +1228,7 @@ namespace q::detail
       static_assert(uses_flag<L, P, wrap> || uses_flag<L, P, clamp> || not excludes(interval_of<L>, interval_of<R>),
                     "rhs interval lies entirely outside lhs interval and the policy cannot bring it into range");
       static_assert(notches_compatible<L, R> || uses_flag<L, P, snap>,
-                    "incompatible notches: use x.with<round_toward_zero>() or a rounding policy to allow rounding");
+                    "incompatible notches: use x.with(round_toward_zero) or a rounding policy to allow rounding");
     }
 
     template <typename P, typename A>

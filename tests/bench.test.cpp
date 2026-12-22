@@ -729,7 +729,7 @@ static void bench_store_convert() {
         tv[j] = rational{static_cast<std::int64_t>((j * 7) % 1000), 10};
     cga.run("non-integer round_toward_zero (1/10 -> 1/4 grid)", [&] {
         ++i;
-        quarters b = tv[i & kMask].with<round_toward_zero>();
+        quarters b = tv[i & kMask].with(round_toward_zero);
         do_not_optimize(b.raw());
     });
 
@@ -919,9 +919,9 @@ static void bench_boundaries() {
         ++i;
         do_not_optimize((nq[i & kMask] + 128) >> 8);
     });
-    out.run("num to<int, round_half_away>", [&] {
+    out.run("num to<int>(round_half_away)", [&] {
         ++i;
-        do_not_optimize(qv[i & kMask].to<int, round_half_away>());
+        do_not_optimize(qv[i & kMask].to<int>(round_half_away));
     });
 
     using s100k = id<"[-100000..100000]">;

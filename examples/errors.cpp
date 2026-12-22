@@ -51,7 +51,7 @@ int main()
   std::cout << "          (r=" << r << ")" << "\n";
 
   id<"[0..100]"> w(50);
-  w.with<clamp>() = 200;
+  w.with(clamp) = 200;
   std::cout << "clamped:  value=" << w << " (this store saturates)" << "\n";
 
   // 3. The other error values:

@@ -635,11 +635,12 @@ namespace q
 
     // A dimensionless quantity's number as a built-in, as num's to<T>(): its value in unit one (5 % is 1/20),
     // under the same rule as the conversion above.
-    template <typename T, policy_flag Round = q::detail::none>
-      requires detail::number_like_v<R> && requires(const detail::number_t<R, Rep>& n) { q::to<T, Round>(n); }
-    [[nodiscard]] constexpr auto to() const
+    template <typename T, class... Pol>
+      requires detail::number_like_v<R>
+            && requires(const detail::number_t<R, Rep>& n, Pol&&... pol) { q::to<T>(n, pol...); }
+    [[nodiscard]] constexpr auto to(Pol&&... pol) const
     {
-      return q::to<T, Round>(detail::rescale<detail::conversion_factor<R.unit(), q::unit_value{}>>(Value));
+      return q::to<T>(detail::rescale<detail::conversion_factor<R.unit(), q::unit_value{}>>(Value), pol...);
     }
 
     [[nodiscard]] constexpr auto operator+() const { return detail::make_quantity<R>(+Value); }
@@ -654,7 +655,7 @@ namespace q
     // (Rep's own op is deleted, its on_error(ec) form is not) is deleted with the fix, as on a num.
 #define LIBQ_UNITS_WHY_unproven                                                                       \
   "units: the result may fall outside this quantity's number at run time - store with clamp or wrap " \
-  "(q.with<clamp>() += d), report with q.on_error(ec) += d or q.on_error(f) += d, or opt out with unsafe"
+  "(q.with(clamp) += d), report with q.on_error(ec) += d or q.on_error(f) += d, or opt out with unsafe"
     template <q::quantity_like QR2>
       requires detail::rescalable_into<QR2, R>
             && detail::needs_channel<Rep, detail::rescaled_into_t<QR2, R>, detail::plus_assign>
@@ -755,43 +756,44 @@ namespace q
       return detail::make_action_ref(*this, Value.on_error(detail::on_quantity(*this, std::forward<F>(f))));
     }
 
-    // A store under Rep's policy plus F, as num's with<F>(): its =, += and -= take quantities, *= and /= numbers.
-    // on_error(ec) sets ec on a failure instead of raising.
-    template <policy_flag F = q::detail::none>
-    [[nodiscard]] constexpr auto with() &
+    // A store under other flags, as num's with(clamp): its =, += and -= take quantities, *= and /= numbers.
+    // on_error(ec) sets ec on a failure; a flag may follow, on_error(ec, round_floor).
+    template <q::detail::store_flags Pol>
+    [[nodiscard]] constexpr auto with(Pol&& pol) &
     {
-      return detail::make_action_ref(*this, Value.template with<F>());
+      return detail::make_action_ref(*this, Value.with(pol));
     }
-    template <policy_flag F = q::detail::none>
-    [[nodiscard]] constexpr auto on_error(error& ec)
+    template <class E, class... Pol>
+      requires(std::same_as<E, error> || std::same_as<E, error_set>) && q::detail::optional_flags<Pol...>
+    [[nodiscard]] constexpr auto on_error(E& e, Pol&&... pol)
     {
-      return detail::make_action_ref(*this, Value.template on_error<F>(ec));
+      return detail::make_action_ref(*this, Value.on_error(e, pol...));
     }
-    template <policy_flag F = q::detail::none>
-    [[nodiscard]] constexpr auto on_error(error_set& set)
-    {
-      return detail::make_action_ref(*this, Value.template on_error<F>(set));
-    }
+    template <policy_flag F>
+    void with() const = delete (LIBQ_WHY_flag_argument);
+    template <policy_flag F, class E>
+    void on_error(E&) = delete (LIBQ_WHY_flag_argument);
 
-    // Rep's try_make of a number and its unit:
-    // id<quantity_key<si::metre, M>>::try_make(12.5, si::metre), an expected quantity.
-    template <policy_flag F = q::detail::none, class V, class Tag>
-      requires detail::number_in_tag<id, V, Tag>
-            && requires(const V& v) { Rep::template try_make<F>(detail::number_from_tag<id, Tag>(v)); }
-    [[nodiscard]] static constexpr auto try_make(const V& v, Tag)
+    // Rep's try_make of a number and its unit, with flags for the store:
+    // id<quantity_key<si::metre, M>>::try_make(12.5, si::metre, clamp), an expected quantity.
+    template <class V, class Tag, class... Pol>
+      requires q::detail::optional_flags<Pol...> && detail::number_in_tag<id, V, Tag>
+            && requires(const V& v, Pol&&... pol) { Rep::try_make(detail::number_from_tag<id, Tag>(v), pol...); }
+    [[nodiscard]] static constexpr auto try_make(const V& v, Tag, Pol&&... pol)
     {
-      return detail::make_quantity<R>(Rep::template try_make<F>(detail::number_from_tag<id, Tag>(v)));
+      return detail::make_quantity<R>(Rep::try_make(detail::number_from_tag<id, Tag>(v), pol...));
     }
-    template <policy_flag F = q::detail::none, class V, class Tag>
-      requires detail::raw_in_twin<id, V, Tag>
-            && requires(const V& v) { detail::twin_t<id, Tag>::template try_make<F>(v); }
-    [[nodiscard]] static constexpr auto try_make(const V& v, Tag)
+    template <class V, class Tag, class... Pol>
+      requires q::detail::optional_flags<Pol...> && detail::raw_in_twin<id, V, Tag>
+            && requires(const V& v, Pol&&... pol) { detail::twin_t<id, Tag>::try_make(v, pol...); }
+    [[nodiscard]] static constexpr auto try_make(const V& v, Tag, Pol&&... pol)
     {
-      return detail::make_quantity<R>(
-        detail::from_twin<id, Tag>(detail::twin_t<id, Tag>::template try_make<F>(v)));
+      return detail::make_quantity<R>(detail::from_twin<id, Tag>(detail::twin_t<id, Tag>::try_make(v, pol...)));
     }
-    template <policy_flag F = q::detail::none, class V>
+    template <class V>
     static void try_make(const V&) = delete ("units: a number alone has no unit - write Q::try_make(v, si::metre)");
+    template <policy_flag F, class V, class Tag>
+    static void try_make(const V&, Tag) = delete (LIBQ_WHY_flag_argument);
 
   private:
     friend struct detail::quantity_access;
@@ -1155,7 +1157,7 @@ namespace q
   {
     template <class Q>
     concept number_quantity = quantity_like<Q> && number_like_v<Q::reference>;
-    // A number quantity or its action ref: q.with<clamp>() += 1_q.
+    // A number quantity or its action ref: q.with(clamp) += 1_q.
     template <class X>
     inline constexpr bool number_target_v = number_quantity<X>;
     template <class Q, class Ref>
@@ -1416,36 +1418,40 @@ namespace q
   {
     // v stored into Rep2: Rep2 where the grids prove the store,
     // else std::expected<Rep2, error> (Rep2::try_make), lifted to the quantity Q.
-    template <class Q, num_like Rep2, class N>
-    constexpr auto cast_number(const N& v)
+    template <class Q, num_like Rep2, class N, class... Pol>
+    constexpr auto cast_number(const N& v, const Pol&... pol)
     {
-      if constexpr (q::detail::store_proven<Rep2, N>)
-        return lift_to<Q>(Rep2(v));
+      if constexpr (sizeof...(Pol) == 0 ? q::detail::store_proven<Rep2, N>
+                                        : (q::detail::store_proven_with<Rep2, N, Pol> || ...))
+        return lift_to<Q>(Rep2(v, pol...));
       else
-        return lift_to<Q>(Rep2::try_make(v));
+        return lift_to<Q>(Rep2::try_make(v, pol...));
     }
   } // namespace detail
 
   // value_cast<Rep2>(q): another representation, the same unit: q's number stored into Rep2 by Rep2's policy.
   // The quantity where the grids prove the store, else std::expected.
-  template <num_like Rep2, quantity_like QR>
-    requires requires(const typename QR::rep& v) { Rep2::try_make(v); }
-  [[nodiscard]] constexpr auto value_cast(const QR& q)
+  // A flag may follow each form, for the store: value_cast<Rep2>(q, round_floor), value_cast<Q>(q, clamp).
+  template <num_like Rep2, quantity_like QR, class... Pol>
+    requires detail::optional_flags<Pol...>
+          && requires(const typename QR::rep& v, const Pol&... pol) { Rep2::try_make(v, pol...); }
+  [[nodiscard]] constexpr auto value_cast(const QR& q, const Pol&... pol)
   {
-    return detail::cast_number<detail::with_rep_t<QR, Rep2>, Rep2>(q::detail::value_of(q));
+    return detail::cast_number<detail::with_rep_t<QR, Rep2>, Rep2>(q::detail::value_of(q), pol...);
   }
   // value_cast<U, Rep2>(q): in unit U with representation Rep2, the exact value in U, stored by Rep2's constructor.
   // (A pi factor, degree ↔ radian, rounds once: units/math.hpp.)
-  template <auto U, num_like Rep2, quantity_like QR>
-    requires detail::is_unit_tag_v<decltype(U)> && detail::exact_rescale_v<QR::reference.unit(), decltype(U)::value>
-          && requires(const QR& q) { Rep2::try_make(q::detail::value_of(q.in(U))); }
-  [[nodiscard]] constexpr auto value_cast(const QR& q)
+  template <auto U, num_like Rep2, quantity_like QR, class... Pol>
+    requires detail::optional_flags<Pol...> && detail::is_unit_tag_v<decltype(U)>
+          && detail::exact_rescale_v<QR::reference.unit(), decltype(U)::value>
+          && requires(const QR& q, const Pol&... pol) { Rep2::try_make(q::detail::value_of(q.in(U)), pol...); }
+  [[nodiscard]] constexpr auto value_cast(const QR& q, const Pol&... pol)
   {
     constexpr q::reference R{QR::reference};
     constexpr q::unit_value u{decltype(U)::value};
     static_assert(dimension_of(u) == dimension_of(R.unit()), "units: value_cast - the unit has another dimension");
     constexpr reference to{R.kind(), R.kind_of(), R.derived(), u};
-    return detail::cast_number<id<quantity_key<to, Rep2>>, Rep2>(q::detail::value_of(q.in(U)));
+    return detail::cast_number<id<quantity_key<to, Rep2>>, Rep2>(q::detail::value_of(q.in(U)), pol...);
   }
 
   // value_cast<Q>(q): into the quantity type Q = id<quantity_key<R2, Rep2>>, q in R2's unit, stored by Rep2's
@@ -1457,15 +1463,15 @@ namespace q
     concept value_castable_to = quantity_like<Q> && dimension_of(Q::reference.unit()) == dimension_of(R.unit())
                              && kind_converts(R, Q::reference) && exact_rescale_v<R.unit(), Q::reference.unit()>;
   } // namespace detail
-  template <class Q, quantity_like QR>
-    requires detail::value_castable_to<Q, QR::reference>
-          && requires(const QR& q)
+  template <class Q, quantity_like QR, class... Pol>
+    requires detail::optional_flags<Pol...> && detail::value_castable_to<Q, QR::reference>
+          && requires(const QR& q, const Pol&... pol)
              {
-               Q::rep::try_make(q::detail::value_of(q.template in<Q::reference.unit()>()));
+               Q::rep::try_make(q::detail::value_of(q.template in<Q::reference.unit()>()), pol...);
              }
-  [[nodiscard]] constexpr auto value_cast(const QR& q)
+  [[nodiscard]] constexpr auto value_cast(const QR& q, const Pol&... pol)
   {
-    return detail::cast_number<Q, typename Q::rep>(q::detail::value_of(q.template in<Q::reference.unit()>()));
+    return detail::cast_number<Q, typename Q::rep>(q::detail::value_of(q.template in<Q::reference.unit()>()), pol...);
   }
   // num's algorithms on quantities:
   // the number goes through the num function in the target's unit, so each still rounds once and checks once.
@@ -1591,18 +1597,20 @@ namespace q
     return (first * ... * rest);
   }
 
-  // sum<Q>(r): the quantities of r in Q's unit, added by num's sum with one range check.
-  template <class Q, std::ranges::input_range Rng>
-    requires quantity_like<Q> && quantity_like<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>>
+  // sum<Q>(r), sum<Q>(r, clamp): the quantities of r in Q's unit, added by num's sum with one range check.
+  template <class Q, std::ranges::input_range Rng, class... Pol>
+    requires detail::optional_flags<Pol...> && quantity_like<Q>
+          && quantity_like<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>>
           && detail::implicit_v<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>::reference, Q::reference>
           && detail::exact_rescale_v<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>::reference.unit(),
                                      Q::reference.unit()>
-  [[nodiscard]] constexpr auto sum(Rng&& r)
+  [[nodiscard]] constexpr auto sum(Rng&& r, Pol&&... pol)
   {
     return detail::lift_to<Q>(q::sum<typename Q::rep>(
       std::forward<Rng>(r)
-      | std::views::transform([](const auto& q)
-                              { return q::detail::value_of(q.template in<Q::reference.unit()>()); })));
+        | std::views::transform([](const auto& q)
+                                { return q::detail::value_of(q.template in<Q::reference.unit()>()); }),
+      pol...));
   }
 
   // conversion_overflows<Q>(v, u) / conversion_rounds / conversion_loses: v, a number in unit u, against Q's grid
@@ -1637,11 +1645,11 @@ namespace q
                                    "Q::try_make(v, si::metre)");
 
   // to<T>(q): the member form, free, as for a num.
-  template <typename T, policy_flag Round = q::detail::none, quantity_like Q>
-    requires requires(const Q& q) { q.template to<T, Round>(); }
-  [[nodiscard]] constexpr auto to(const Q& q)
+  template <typename T, quantity_like Q, class... Pol>
+    requires requires(const Q& q, Pol&&... pol) { q.template to<T>(pol...); }
+  [[nodiscard]] constexpr auto to(const Q& q, Pol&&... pol)
   {
-    return q.template to<T, Round>();
+    return q.template to<T>(pol...);
   }
 
   // lerp in a and b's common unit, as + takes it: num's lerp on the numbers,

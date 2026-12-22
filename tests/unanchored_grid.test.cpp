@@ -154,7 +154,7 @@ void check_decode() {
         EXPECT_EQ(b.raw(), static_cast<raw_t<B>>(k));
         EXPECT_EQ(b.numerator(), signed_numerator(want));
         EXPECT_EQ(b.denominator(), abs_den(want.Den));
-        EXPECT_EQ((b.template to<std::int64_t, round_toward_zero>()), trunc(want));
+        EXPECT_EQ((b.template to<std::int64_t>(round_toward_zero)), trunc(want));
         EXPECT_EQ(as_double(b), static_cast<double>(want));
         EXPECT_TRUE(b == want);
     }
@@ -442,7 +442,7 @@ TEST(UnanchoredGridTest, text) {
     EXPECT_EQ(to_string(id<key{half_off}>{2.5}), "2.5");
     EXPECT_EQ(to_string(id<key{third_off}>{rational{4, 3}}), "4/3");
     EXPECT_FALSE(parse<id<key{half_off}>>("2").has_value());
-    EXPECT_EQ(static_cast<rational>(*parse<id<key{half_off}>, round_half_away>("2.1")), 2.5_r);
+    EXPECT_EQ(static_cast<rational>(*parse<id<key{half_off}>>("2.1", round_half_away)), 2.5_r);
 }
 
 //---------------------------------------------------------------------------

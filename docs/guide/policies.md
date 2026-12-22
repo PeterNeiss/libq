@@ -56,8 +56,8 @@ bounded p{150, clamp};             // 100: a new value under clamp
 bounded q{3.7, round_half_away};   // 4
 
 bounded x{50};
-x.with<clamp>() = 150;             // 100: one assignment under clamp
-x.with<wrap>()  = 103;             // 2
+x.with(clamp) = 150;             // 100: one assignment under clamp
+x.with(wrap)  = 103;             // 2
 ```
 
 The flags of the call replace the type's own of the same kind: a rounding

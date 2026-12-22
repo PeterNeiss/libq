@@ -1,7 +1,7 @@
 // EXPECT: is not a constant expression
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // A run-time double may be NaN, which clamp cannot place: T{d, clamp} needs a
-// report channel (try_make<clamp>(d), make_policy<clamp>(ec)) or unsafe.
+// report channel (try_make(d, clamp), make_policy<clamp>(ec)) or unsafe.
 #include <q/id.hpp>
 
 using namespace q;

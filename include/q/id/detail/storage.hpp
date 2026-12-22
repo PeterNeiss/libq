@@ -576,16 +576,15 @@ namespace q::detail
   inline constexpr bool integer_limits =
     grid_denominator(lower_of<B>) == grid_int{1} && grid_denominator(upper_of<B>) == grid_int{1};
 
-  // Whether a store into B under the call policy P uses flag F: B's own flags or P's.
+  // Whether a store into B under the call policy P uses flag F: P's flags over B's own.
   // Composite flags (e.g. round_half_away = bit5 | snap) require all their bits set:
   // a subset like just snap does not match.
   template <num_like B, typename P, policy_flag F>
-  inline constexpr bool uses_flag = has_flag(policy_of<B>, F) || plain_t<P>::test(F);
+  inline constexpr bool uses_flag = has_flag(store_flags_of<B, plain_t<P>::Flags>, F);
 
-  // rounding_of (policy_flag.hpp) over L's type policy and the call's policy P
-  // (each mode carries snap, so a mode is never split across the two).
+  // The rounding of a store into L under the call's policy P: P's mode, else L's.
   template <num_like L, typename P>
-  inline constexpr round_mode rounding_for = rounding_of(policy_of<L> | plain_t<P>::Flags);
+  inline constexpr round_mode rounding_for = rounding_of(store_flags_of<L, plain_t<P>::Flags>);
 
   // The lattice index of Lower, ⌊Lower/Notch⌋, slot_base on an anchored grid.
   // Its parity plus an offset's says which lattice points are even.

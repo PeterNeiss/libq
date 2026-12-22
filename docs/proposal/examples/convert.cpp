@@ -22,7 +22,7 @@ int main() {
     quarter q = 2.75_q;
     auto num  = q.numerator();                               // 11: the value is 11/4
     auto i    = q.to<int>();                                 // unexpected(error::rounding_error)
-    auto down = q.to<int, round_floor>();                    // 2: rounding named in the call
+    auto down = q.to<int>(round_floor);                    // 2: rounding named in the call
     auto neg  = id<"[-5..5]">{-1}.to<unsigned>();            // unexpected(error::overflow)
     // [/listing]
     if (top != 10 || deg != 5 || *fit != 7 || near != 7)

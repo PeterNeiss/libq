@@ -21,7 +21,7 @@ void floats(rng_t& g, int n) {
             // A float midpoint near x, onto T's lattice, then a slot either way.
             const float  f   = static_cast<float>(x.template to<double>());
             const double mid = (static_cast<double>(f) + static_cast<double>(std::nextafter(f, 1e30f))) / 2;
-            if (const auto y = T::template try_make<round_floor>(mid)) {
+            if (const auto y = T::try_make(mid, round_floor)) {
                 std::uint64_t k =
                     static_cast<std::uint64_t>(y->raw()) - static_cast<std::uint64_t>(q::detail::raw_lo<T>);
                 const auto dk = static_cast<std::int64_t>(g() % 5) - 2;

@@ -51,9 +51,9 @@ inch → mm is ×25.4. All exact. The rescaled number keeps its policy.
 |---|---|
 | `q.in(u)`, `q.in<u>()` | the same quantity in unit `u`, exact |
 | `q.numerical_value_in(u)` | the num, in unit `u` (the stored one in q's own unit) |
-| `value_cast<Rep2>(q)`, `value_cast<Rep2, F>(q)` | another number type, through Rep2's constructor or `try_make<F>` |
-| `value_cast<u, Rep2>(q)`, `value_cast<u, Rep2, F>(q)` | in unit `u`, into Rep2 |
-| `value_cast<Q>(q)`, `value_cast<Q, F>(q)` | into the quantity type Q, whose kind must take q's |
+| `value_cast<Rep2>(q)`, `value_cast<Rep2>(q, clamp)` | another number type, stored by its policy, or the call's flags over it |
+| `value_cast<u, Rep2>(q)`, `value_cast<u, Rep2>(q, clamp)` | in unit `u`, into Rep2 |
+| `value_cast<Q>(q)`, `value_cast<Q>(q, clamp)` | into the quantity type Q, whose kind must take q's |
 | `kind_cast<isq::height>(q)` | another kind: down the tree, or across to a sibling |
 | `q.kind` | the kind as a value: `q.kind == isq::length` |
 
@@ -310,11 +310,11 @@ the numbers, so it still rounds once and checks once.
 | Spelling | Does |
 |---|---|
 | `q.on_wrap(f) += d`, `on_clamp`, `on_error` | a store with a hook: `d` is a quantity, converted as `+=` does; `f` gets the quantity, then the carry (a count of periods), the overshoot (a quantity in Q's unit) or the error |
-| `q.with<F>() = d`, `q.on_error(ec) += d` | a store under the number's policy plus `F`, or setting `ec` instead of raising; `=`, `+=` and `-=` take quantities, `*=` and `/=` numbers (`*=` a builtin integer too: `q *= 2`) |
+| `q.with(F) = d`, `q.on_error(ec) += d` | a store under the flags `F` over the number's own, or setting `ec` instead of raising; `=`, `+=` and `-=` take quantities, `*=` and `/=` numbers (`*=` a builtin integer too: `q *= 2`) |
 | `Q{q, clamp \| Round}`, `Q{q, wrap}` | a quantity, converted to Q's unit exactly first |
 | `Q{v, u, clamp}` | a number `v` in unit `u`, as `Q{v, u}` takes it |
 | `exact_cast<Q>(q)` | a quantity, stored exactly or reported |
-| `Q::try_make<F>(v, u)` | the number's `try_make` of `v` in unit `u` |
+| `Q::try_make(v, u, F)` | the number's `try_make` of `v` in unit `u` |
 | `min(a, b)`, `max(a, b)`, `midpoint(a, b)` | in the common unit, as `+`; `midpoint` is exact |
 | `q.to<T>()` | a dimensionless quantity's number as a built-in |
 | `++q`, `q--` | one notch of the number up or down, under its policy |
@@ -326,7 +326,7 @@ the numbers, so it still rounds once and checks once.
 | `q.step()`, `Q::from_step(i)`, `step_count_of<Q>`, `step_t<Q>` | the number's count of notches, as on a num |
 | `divmod(a, b, args…)` | in the common unit: the quotient a number, the remainder a quantity |
 | `lerp` | on quantities in their common unit; `lerp`'s t is a number |
-| `q::parse<Q, F>(text)`, `parse<Q, F>(number, unit)`, `parse<Q, F>(number, u)`, `q::parse_exact<Q>(…)`, `>>` into `std::expected<Q, error>` | the number with its unit, in any unit in `q::units` that converts exactly ([text](text.md#reading-a-quantity-with-its-unit)) |
+| `q::parse<Q>(text, F)`, `parse<Q>(number, unit, F)`, `parse<Q>(number, u, F)`, `q::parse_exact<Q>(…)`, `>>` into `std::expected<Q, error>` | the number with its unit, in any unit in `q::units` that converts exactly ([text](text.md#reading-a-quantity-with-its-unit)) |
 | `conversion_overflows<Q>(v, u)`, `conversion_rounds<Q>`, `conversion_loses<Q>` | a number `v` in unit `u` against Q's grid |
 | `values<Q>`, `cursor<Q, Step>` | the number's grid, as quantities; `Step` is a number in Q's unit |
 | `q::uniform<Q>(rng)` | units/random.hpp: a number drawn from Q's grid, in Q's unit |

@@ -78,11 +78,6 @@ namespace q
       return lift_to<id<point_key<T::reference, O, typename T::rep>>>(std::forward<Q>(q));
     }
 
-    // The flags of a store's trailing argument, p.with(clamp) or try_make(v, u, clamp | round_floor):
-    // a named flag, or make_policy<F>() where the flags are a value. (An error& has its own channel, on_error(ec).)
-    template <class Pol>
-    concept store_flags = one_shot_policy<Pol> && !reports_into_error<Pol>;
-
     // p's quantity counted from the origin O of a point type.
     template <origin_ref O, class P>
     using quantity_from_t = decltype(std::declval<const P&>().quantity_from(origin_t<O>{}));
@@ -193,12 +188,11 @@ namespace q
     // A number in the point's own unit, stored as Q::try_make stores it: P::try_make(21.5, si::degree_Celsius),
     // with flags P::try_make(v, u, clamp). A std::expected point.
     template <class V, class Tag, class... Pol>
-      requires(sizeof...(Pol) <= 1) && (detail::store_flags<Pol> && ...)
-           && detail::is_reference_tag_v<std::remove_cvref_t<Tag>> && detail::own_unit_v<Q, Tag>
-           && requires(const V& v, Tag u) { Q::template try_make<(q::detail::none | ... | policy_of<Pol>)>(v, u); }
-    [[nodiscard]] static constexpr std::expected<id, error> try_make(const V& v, Tag u, Pol&&...)
+      requires detail::optional_flags<Pol...> && detail::is_reference_tag_v<std::remove_cvref_t<Tag>>
+            && detail::own_unit_v<Q, Tag> && requires(const V& v, Tag u, Pol&&... pol) { Q::try_make(v, u, pol...); }
+    [[nodiscard]] static constexpr std::expected<id, error> try_make(const V& v, Tag u, Pol&&... pol)
     {
-      return detail::lift_to<id>(Q::template try_make<(q::detail::none | ... | policy_of<Pol>)>(v, u));
+      return detail::lift_to<id>(Q::try_make(v, u, pol...));
     }
     template <class V, class Tag, class... Pol>
       requires(sizeof...(Pol) <= 1) && detail::is_reference_tag_v<std::remove_cvref_t<Tag>>
@@ -228,17 +222,16 @@ namespace q
     }
     // A store that reports into an error& or an error_set, with flags for it: p.on_error(ec, round_floor) = p2.
     template <class E, class... Pol>
-      requires(std::same_as<E, error> || std::same_as<E, error_set>) && (sizeof...(Pol) <= 1)
-           && (detail::store_flags<Pol> && ...)
-    [[nodiscard]] constexpr auto on_error(E& e, Pol&&...)
+      requires(std::same_as<E, error> || std::same_as<E, error_set>) && detail::optional_flags<Pol...>
+    [[nodiscard]] constexpr auto on_error(E& e, Pol&&... pol)
     {
-      return detail::make_point_ref(*this, Value.template on_error<(q::detail::none | ... | policy_of<Pol>)>(e));
+      return detail::make_point_ref(*this, Value.on_error(e, pol...));
     }
     // A store under the type's policy plus the flags: p.with(clamp) = p2, p.with(wrap) += d.
     template <detail::store_flags Pol>
-    [[nodiscard]] constexpr auto with(Pol&&) &
+    [[nodiscard]] constexpr auto with(Pol&& pol) &
     {
-      return detail::make_point_ref(*this, Value.template with<policy_of<Pol>>());
+      return detail::make_point_ref(*this, Value.with(pol));
     }
 
     // The count of notches above Lower, and back, as on the quantity.
@@ -370,28 +363,30 @@ namespace q
 
   // value_cast on a point: its quantity from the origin cast, the origin kept.
   // (The point of a cast quantity, or an expected one: the cast's error passed on.)
-  template <num_like Rep2, point_like P>
-    requires requires(const typename P::quantity_type& q) { value_cast<Rep2>(q); }
-  [[nodiscard]] constexpr auto value_cast(const P& p)
+  template <num_like Rep2, point_like P, class... Pol>
+    requires requires(const typename P::quantity_type& q, const Pol&... pol) { value_cast<Rep2>(q, pol...); }
+  [[nodiscard]] constexpr auto value_cast(const P& p, const Pol&... pol)
   {
     constexpr origin_ref O{P::origin};
-    return detail::make_point<O>(value_cast<Rep2>(p.quantity_from_origin()));
+    return detail::make_point<O>(value_cast<Rep2>(p.quantity_from_origin(), pol...));
   }
-  template <auto U, num_like Rep2, point_like P>
-    requires requires(const typename P::quantity_type& q) { value_cast<U, Rep2>(q); }
-  [[nodiscard]] constexpr auto value_cast(const P& p)
+  template <auto U, num_like Rep2, point_like P, class... Pol>
+    requires requires(const typename P::quantity_type& q, const Pol&... pol) { value_cast<U, Rep2>(q, pol...); }
+  [[nodiscard]] constexpr auto value_cast(const P& p, const Pol&... pol)
   {
     constexpr origin_ref O{P::origin};
-    return detail::make_point<O>(value_cast<U, Rep2>(p.quantity_from_origin()));
+    return detail::make_point<O>(value_cast<U, Rep2>(p.quantity_from_origin(), pol...));
   }
 
   // value_cast<P>(p) and exact_cast<P>(p): into the point type P, p counted from P's origin in P's unit exactly first,
   // then stored by the number's policy, or exactly. P where that cannot fail, else a std::expected.
-  template <point_like P, point_like P2>
-    requires requires(const detail::quantity_from_t<P::origin, P2>& q) { value_cast<typename P::quantity_type>(q); }
-  [[nodiscard]] constexpr auto value_cast(const P2& p)
+  template <point_like P, point_like P2, class... Pol>
+    requires requires(const detail::quantity_from_t<P::origin, P2>& q, const Pol&... pol) {
+      value_cast<typename P::quantity_type>(q, pol...);
+    }
+  [[nodiscard]] constexpr auto value_cast(const P2& p, const Pol&... pol)
   {
-    return detail::lift_to<P>(value_cast<typename P::quantity_type>(p.quantity_from(origin_t<P::origin>{})));
+    return detail::lift_to<P>(value_cast<typename P::quantity_type>(p.quantity_from(origin_t<P::origin>{}), pol...));
   }
   template <point_like P, point_like P2>
     requires requires(const detail::quantity_from_t<P::origin, P2>& q) { exact_cast<typename P::quantity_type>(q); }

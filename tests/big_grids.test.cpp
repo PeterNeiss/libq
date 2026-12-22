@@ -527,9 +527,9 @@ TEST(WideGridTest, uint64_difference_widens) {
 TEST(WideGridTest, conversions) {
     fine a = 41.75;
     EXPECT_EQ(a.to<int>().error(), error::rounding_error); // 41.75: no rounding named
-    EXPECT_EQ((a.to<int, round_toward_zero>().value()), 41);
+    EXPECT_EQ((a.to<int>(round_toward_zero).value()), 41);
     EXPECT_EQ(a.to<double>(), 41.75);
-    EXPECT_EQ((a.to<std::uint8_t, round_half_away>().value()), 42);
+    EXPECT_EQ((a.to<std::uint8_t>(round_half_away).value()), 42);
     fine big = p34;
     EXPECT_EQ(big.to<std::int32_t>().error(), error::overflow);
     EXPECT_EQ(fine_signed{-1}.to<unsigned>().error(), error::overflow);
@@ -1068,7 +1068,7 @@ std::string sweep(const T a, const T b, std::mt19937_64& g) {
     std::string r;
     T           c{a};
     c                        = b;
-    c.template with<clamp>() = s;
+    c.with(clamp) = s;
     r += text_of(a + b) + text_of(a - b) + text_of(a * b) + text_of(a / b) + text_of(-a) + text_of(a + s) +
          text_of(s * a) + text_of(a / s) + text_of(s / a);
     if constexpr (requires { a % b; })
@@ -1095,15 +1095,15 @@ std::string sweep(const T a, const T b, std::mt19937_64& g) {
     r += text_of(math::sin<O>(a)) + text_of(math::atan<O>(a)) + text_of(math::cos<Ow>(a)) + text_of(math::pown<3>(a));
     r += text_of(a * math::pi) + (a < math::pi ? "<" : ">");
     T z                                                          = a;
-    z.template with<clamp>()                                     = 1e300;
-    z.template with<wrap>()                                      = -5;
+    z.with(clamp)                                     = 1e300;
+    z.with(wrap)                                      = -5;
     z.on_wrap([&](auto&, auto carry) { r += to_string(carry); }) = a * a * a;
     z.on_clamp([&](auto&, auto over) { r += to_string(over); })  = a * a * a;
-    z.template with<wrap>() += b;
-    z.template with<wrap>() -= b;
+    z.with(wrap) += b;
+    z.with(wrap) -= b;
 #if LIBQ_HAS_INT128
     if constexpr (std::integral<__int128>) {
-        z.template with<clamp>() = (static_cast<__int128>(1) << 100) + 7;
+        z.with(clamp) = (static_cast<__int128>(1) << 100) + 7;
         r += text_of(z.template to<__int128>());
     }
 #endif

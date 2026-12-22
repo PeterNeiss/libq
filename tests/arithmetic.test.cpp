@@ -1493,8 +1493,8 @@ TEST(BoundedRationalTest, wide_bounded_store_checks_the_bound) {
     ASSERT_TRUE(ok.has_value());
     EXPECT_EQ(parse<wide>("0.0000000000000000000000000000000000001").error(), error::rounding_error); // 10^-37
     // A rounding policy rounds onto the bound instead: 10^-37 floors to 0, ceils to 10^-36.
-    EXPECT_TRUE((parse<wide, round_floor>("0.0000000000000000000000000000000000001").value() == 0));
-    EXPECT_TRUE((parse<wide, round_ceil>("0.0000000000000000000000000000000000001").value() == *ok));
+    EXPECT_TRUE((parse<wide>("0.0000000000000000000000000000000000001", round_floor).value() == 0));
+    EXPECT_TRUE((parse<wide>("0.0000000000000000000000000000000000001", round_ceil).value() == *ok));
 }
 
 // Exact math outputs on continuous inputs keep the bound.

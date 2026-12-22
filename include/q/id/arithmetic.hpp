@@ -797,7 +797,8 @@ namespace q
           constexpr std::int64_t cq{static_cast<std::int64_t>(detail::grid_denominator(c))};
           std::int64_t           n;
           if (!(total < I{lo}) && !(I{hi} < total) && !detail::mul_overflow(static_cast<std::int64_t>(total), cp, &n))
-            if (const auto s = detail::lattice_round_slot<Target, policy_of<Pol> | policy_of<Target>>(n, cq);
+            if (const auto s =
+                  detail::lattice_round_slot<Target, detail::store_flags_of<Target, policy_of<Pol>>>(n, cq);
                 s.Status == detail::lattice_status::ok)
             {
               out = Target::from_raw(detail::raw_from_offset<Target>(s.Slot), unsafe);
@@ -874,6 +875,7 @@ namespace q
 
   // The total stored into Target: Target where its policy takes any total (clamp, wrap, unsafe),
   // else std::expected<Target, error>: the count is a run-time number, so no grid proves a checked total.
+  // A flag may follow, for this store: sum<Target>(r, clamp).
   template <num_like Target, std::ranges::input_range Rng>
     requires num_like<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>>
   [[nodiscard]] constexpr auto sum(Rng&& r)
@@ -889,6 +891,12 @@ namespace q
     else
       return detail::try_store<Target, policy_of<Target>>(
         [&](Target& out, auto&& policy) { detail::sum_into(r, out, policy); });
+  }
+  template <num_like Target, std::ranges::input_range Rng, detail::store_flags Pol>
+    requires num_like<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>>
+  [[nodiscard]] constexpr auto sum(Rng&& r, Pol&&)
+  {
+    return detail::twin_value<Target>(q::sum<detail::twin_with<Target, Pol>>(std::forward<Rng>(r)));
   }
 
   // lerp: interpolation in num-space:
