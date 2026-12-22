@@ -132,7 +132,11 @@ namespace q
   // it reads better than the raw `(set & flag) == flag` and is correct for composite flags
   // (e.g. `round_half_away` carries `snap`), where a bare `set & flag` truthy test would misfire.
   // `has_any_flag` tests for any overlap.
-  [[nodiscard]] constexpr bool has_flag(policy_flag set, policy_flag flag) noexcept { return (set & flag) == flag; }
+  // `checked` has no bits of its own: it is every policy without `unsafe`.
+  [[nodiscard]] constexpr bool has_flag(policy_flag set, policy_flag flag) noexcept
+  {
+    return flag == checked ? (set & detail::unsafe_marker) == 0 : (set & flag) == flag;
+  }
 
   namespace detail
   {

@@ -147,6 +147,11 @@ bool same = k == room;                                          // true: one abs
 |---|---|
 | `point<U>(v)` | a point counted from U's origin (K, ℃ and ℉ have one), else the dimension's zero |
 | `P{v, u}`, `P{v, u, clamp}` | a point of type P = `id<point_key<R, O, Rep>>` from a number in its own unit, counted from O |
+| `P::try_make(v, u)`, `P::try_make(v, u, clamp)` | the same for a run-time number, a `std::expected` point |
+| `P{p2, clamp}`, `exact_cast<P>(p2)`, `value_cast<P>(p2)` | another point, counted from P's origin in P's unit exactly first, then stored |
+| `p.with(clamp) = p2`, `p.on_error(ec) += q`, `p.on_wrap(f) += q` | one store under other flags, into a channel or with a hook, which gets the point |
+| `min(a, b)`, `max`, `midpoint`, `lerp(a, b, t)` | a point from `a`'s origin |
+| `values<P>`, `cursor<P, Step>`, `uniform<P>(rng)` | the grid's points; `Step` is a number in P's unit |
 | `delta<U>(v)` | a difference in U, to add to a point |
 | `p.point_in(u)` | the same point in `u`, counted from `u`'s origin: 350 ℉ → 530/3 ℃ |
 | `p.in(u)` | the same point in `u`, keeping the origin |

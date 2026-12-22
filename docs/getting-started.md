@@ -77,8 +77,8 @@ if (r) { /* *r is 35/29, exactly */ }
 ## The policy decides at the store
 
 A value can only fail to fit when it is **stored** into a type with a smaller
-grid: on construction, `=`, `+=` and the like. The type's **policy**, its
-second template argument, decides what happens then:
+grid: on construction, `=`, `+=` and the like. The type's **policy**, the
+words after its grid, decides what happens then:
 
 ```cpp
 id<"[0..100] clamp"> y{150};      // 100: saturates

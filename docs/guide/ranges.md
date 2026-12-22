@@ -126,7 +126,7 @@ auto gain = uniform<id<"[0..1] 1/256">>(rng);                 // one of the 257 
 A seed gives the same values on every standard library, because the draw
 does not go through `std::uniform_int_distribution`. A continuous grid has
 no points to draw from, so it does not compile. `<q/units/random.hpp>`
-adds `uniform<Q>(rng)` for quantities.
+adds `uniform<Q>(rng)` for quantities and points.
 
 ## Details
 

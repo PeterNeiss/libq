@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- A point (a temperature, a level from a reference) stores as a quantity does:
+  `P::try_make(v, u)` for a run-time number, `p.with(clamp) = p2`, `p.on_error(ec)`,
+  `p.on_clamp(f)` and `p.on_wrap(f)`, `P{p2, clamp}`, `exact_cast<P>(p2)` and
+  `value_cast<P>(p2)`. `min`, `max`, `midpoint`, `lerp`, `values`, `cursor`, `++`,
+  `uniform`, `std::hash` and the `conversion_*` tests take points too.
+
+### Fixed
+
+- `std::numeric_limits` of a point was the unspecialised template, so `max()` and
+  `lowest()` of −40 … 60 ℃ were both 0 ℃. They are 60 ℃ and −40 ℃.
+- `has_flag(p, checked)` was true for every policy, `unsafe` ones included. It is true
+  for a policy without `unsafe`.
+
 ### Changed
 
 - Including the headers costs less: `<q/units.hpp>` alone takes about 20 % fewer compiler

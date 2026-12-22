@@ -458,7 +458,9 @@ def f_loops():
                        "units min", "units max", "units midpoint", "units lerp", "units add_all", "units mul_all",
                        "units mul", "units div", "units mod", "units divmod", "units to", "units conversion_loses",
                        "units conversion_overflows", "units conversion_rounds", "units pow", "units delta", "units point",
-                       "point::member (constructor)", "point::member in", "point::member operator+=",
+                       "point::member (constructor)", "point::member in", "point::member on_clamp",
+                       "point::member on_error", "point::member on_wrap", "point::member try_make",
+                       "point::member with", "point::member operator+=",
                        "point::member operator-=", "point::member operator=", "point::member point_for",
                        "point::member point_in", "point::member quantity_from", "point::member quantity_from_origin",
                        "point::member quantity_from_zero"])

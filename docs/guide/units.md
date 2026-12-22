@@ -119,6 +119,23 @@ using celsius = id<"[-40..60] 0.5 [deg_C] @ice_point">;
 std::vector<celsius> temps = {{21.5, si::degree_Celsius}, {-5, si::degree_Celsius}};
 ```
 
+A point stores as a quantity does, with the same channels: a reading from a
+sensor goes through `try_make`, and `p.with(clamp) = p2`, `p.on_error(ec) = p2`
+and the hooks take a point in any unit and from any origin that converts
+exactly:
+
+```cpp
+double reading = 21.5;                                               // read at run time
+auto   t = celsius::try_make(reading, si::degree_Celsius);           // a std::expected point
+auto   u = celsius::try_make(reading, si::degree_Celsius, clamp | round_floor);
+celsius c{0, si::degree_Celsius};
+c.with(clamp | round_floor) = point<si::kelvin>(id<"[0..500]">{400});   // 60 ℃
+```
+
+`min`, `max`, `midpoint`, `lerp`, `exact_cast`, `values`, `cursor` and `uniform`
+take points too. Of two points with different origins, the result counts from
+the first one's.
+
 ## Levels
 
 `<q/units/levels.hpp>` adds levels, the logarithm of a ratio as a quantity
