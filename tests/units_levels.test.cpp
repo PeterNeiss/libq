@@ -158,6 +158,6 @@ TEST(UnitsLevelsTest, power_sum_of_reference_levels_and_its_range) {
     EXPECT_EQ(show(power_sum<dbm_sum>(dbm{10, dBm}, dbm{10, dBm})), "13.01 dBm");
     EXPECT_EQ(show(power_sum<dbm_sum>(dbm{0, dBm}, dbw{-30, dBW})), "3.01 dBm"); // 1 mW + 1 mW
     EXPECT_EQ(show(power_sum<dbm_low>(dbm{29, dBm}, dbm{29, dBm})), "error 3");  // 32 dBm: past the range
-    EXPECT_EQ(show(power_sum<dbm_low, clamp>(dbm{29, dBm}, dbm{29, dBm})), "30.00 dBm");
+    EXPECT_EQ(show(power_sum<dbm_low>(dbm{29, dBm}, dbm{29, dBm}, clamp)), "30.00 dBm");
 }
 } // namespace q::units::units_levels_tests

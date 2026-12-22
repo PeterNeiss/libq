@@ -334,6 +334,10 @@ TEST(MdspanTest, sum) {
     static_assert(grid_of<decltype(s)> == grid{0, 20 * 255});
     EXPECT_TRUE((s == 1900));
     EXPECT_TRUE((sum<id<"[0..2000]">>(img) == 1900));
+    // A flag for the store, and a target that is the element type.
+    static_assert(std::same_as<decltype(sum<pixel>(img, clamp)), pixel>);
+    EXPECT_TRUE((sum<pixel>(img, clamp) == upper_of<pixel>));
+    EXPECT_EQ(sum<pixel>(img).error(), error::overflow);
     // A strided view sums through the mapping.
     const std::layout_stride::mapping<std::extents<std::size_t, 4>> every_fifth{std::extents<std::size_t, 4>{},
                                                                                 std::array<std::size_t, 1>{5}};
@@ -462,6 +466,7 @@ TEST(UnitsMdspanTest, sums_and_products_carry_units) {
     EXPECT_EQ(to_string(sum(v)), "10 m");
     // A target in another unit: the exact total in metres, converted once.
     EXPECT_EQ(to_string(*sum<id<"[0..1] 1/1000 [km]">>(v)), "0.010 km");
+    EXPECT_EQ(to_string(sum<id<"[0..9] [m]">>(v, clamp)), "9 m");
     EXPECT_EQ(to_string(dot(v, v)), "30 m²");
     // A matrix of lengths times itself: areas.
     const std::mdspan                                                   m{a.data(), std::extents<std::size_t, 2, 2>{}};

@@ -117,7 +117,7 @@ static_assert(math::sqrt<down>(x_t{2.25}) == math::sqrt<up>(x_t{2.25})); // 1.5 
 static_assert(math::log2<down>(x_t{8}) == 3 && math::log2<up>(x_t{8}) == 3);
 
 using plain = id<"[1..16] 1/64">;                   // no rounding in the type
-auto e = math::exp<round_floor>(plain{1.5});        // the mode named on the call
+auto e = math::exp(plain{1.5}, round_floor);        // the mode named on the call
 constexpr auto at_compile_time = math::exp(x_t{1.5});
 auto           at_run_time     = math::exp(x_t{1.5});
 // at_compile_time == at_run_time, on every platform, with or without an FPU

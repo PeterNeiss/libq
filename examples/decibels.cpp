@@ -29,7 +29,7 @@ static constexpr linear_gain db_to_linear(decibels db)
 // A gain's level may lie past decibels' range: clamp states that it lands there.
 static constexpr decibels linear_to_db(linear_gain amp)
 {
-  return to_level<decibels, clamp>(amp);
+  return to_level<decibels>(amp, clamp);
 }
 
 int main()

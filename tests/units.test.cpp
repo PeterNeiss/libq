@@ -1194,13 +1194,29 @@ TEST(UnitsMathTest, named_outputs_take_checked_inputs) {
 // The rounding mode on the deduced call works on quantities too.
 TEST(UnitsMathTest, mode_on_the_deduced_call) {
     using area_t = id<"[0..100] 1/1024 [m^2]">; // no rounding policy
-    static_assert(math::sqrt<round_floor>(area_t{2, square(si::metre)}).numerical_value_in(si::metre) ==
+    static_assert(math::sqrt(area_t{2, square(si::metre)}, round_floor).numerical_value_in(si::metre) ==
                   1.4140625_q);
-    static_assert(math::sin<round_half_away>(id<"[0..4] 1/1024 [rad]">{1, si::radian}) > 0);
+    static_assert(math::sin(id<"[0..4] 1/1024 [rad]">{1, si::radian}, round_half_away) > 0);
     static_assert(
-        math::atan<round_half_away>(id<"[0..1] 1/64 [1]">{1, one}).numerical_value_in(si::radian) >
+        math::atan(id<"[0..1] 1/64 [1]">{1, one}, round_half_away).numerical_value_in(si::radian) >
         0);
 }
+// Flags after a named output go over its policy: its number, the whole quantity, and a cast across pi.
+TEST(UnitsMathTest, flags_over_a_named_output) {
+    using area_t = id<"[1..100] [m^2]">;
+    using number = id<"[0..20] 1/16">;
+    using length = id<"[0..20] 1/16 [m]">;
+    const area_t a{2, square(si::metre)}; // 1.41421... m
+    static_assert(std::same_as<decltype(math::sqrt<length>(a, round_floor)), length>);
+    static_assert(std::same_as<decltype(math::sqrt<number>(a, round_floor))::rep, number>);
+    EXPECT_TRUE(math::sqrt<length>(a, round_floor) == 1.375_q * si::metre);
+    EXPECT_TRUE(math::sqrt<number>(a, round_ceil) == 1.4375_q * si::metre);
+    using hundredths = id<"[0..4] 1/100">;
+    const id<"[0..180] [deg]"> d{90, si::degree}; // 1.5707...
+    EXPECT_TRUE((value_cast<si::radian, hundredths>(d, round_floor) == 1.57_q * si::radian));
+    EXPECT_TRUE((value_cast<si::radian, hundredths>(d, round_ceil) == 1.58_q * si::radian));
+}
+
 // A named output on a quantity: its number alone (the unit follows the
 // function), or the whole quantity in the result's unit; specs name the
 // number's notch and policy.
@@ -1212,7 +1228,7 @@ TEST(UnitsMathTest, named_number_whole_quantity_and_specs) {
     static_assert(decltype(n)::unit == si::metre.value && std::same_as<decltype(n)::rep, L>);
     EXPECT_EQ(n, (math::sqrt<id<"[0..10] 1/4096 [m] round_floor">>(a)));
     EXPECT_EQ(to_string(n), "1.4140625 m"); // 5791/4096, rounded down
-    const auto s = math::sqrt<per<1000>, round_ceil>(a);
+    const auto s = math::sqrt<per<1000>>(a, round_ceil);
     static_assert(decltype(s)::unit == si::metre.value && notch_of<decltype(s)::rep> == rational{1, 1000});
     EXPECT_EQ(to_string(s), "1.415 m");
     // atan2 and hypot: the number in the common unit, the unit the rule's.

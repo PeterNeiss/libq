@@ -94,7 +94,7 @@ and the speed each guard costs, are in
 - **`fn<per<K>, flags…>(x)`** deduces the output as `fn(x)` does, with the
   range computed on the notch you name and your flags: its rounding mode
   (`fn<round_floor>(x)`, whatever `x`'s type says), `clamp`, `wrap`.
-  `pow_base<B, …>(x)`; on quantities `math::sqrt<round_floor>(q)` & co.
+  `pow_base<B, …>(x)`; on quantities `math::sqrt(q, round_floor)` & co.
 - **`fn<Out>(x)` names the output.** The result rounds under `Out`'s
   mode, and a result past `Out`'s range goes through `Out`'s policy (`clamp`
   saturates, `wrap` wraps the true value, the default reports). `tan` cannot
@@ -194,7 +194,7 @@ namespace q::units { inline constexpr auto slot = unit<"slot", "1/32768"_q * pi 
 id<"[0..65535] [slot] wrap"> phase{0, slot};                   // wraps at exactly one turn
 phase += 16384_q * slot;                                       // a quarter turn
 math::sin<per<(1 << 14)>>(phase);                              // exactly 1
-math::cos<per<(1 << 14)>, round_floor>(120_q * si::degree); // exactly −1/2, even under round_floor
+math::cos<per<(1 << 14)>>(120_q * si::degree, round_floor); // exactly −1/2, even under round_floor
 ```
 
 [`oscillator.cpp`](../../examples/oscillator.cpp) runs a phase counter this

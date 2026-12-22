@@ -13,11 +13,12 @@
 // The one call shape of every math function (math.hpp, math/integer.hpp):
 //   f(x…)             the output deduced: the function's range over the
 //                     arguments' types, on their notch, with their policy
-//   f<Spec…>(x…)      the same with the notch (per<K>) and/or policy flags
-//                     (round_floor, clamp, …) named, in any order
+//   f<per<K>>(x…)     the same on the notch named
 //   f<C>(x…)          onto C: the whole result type, or only its number (a
 //                     quantity's unit, a multivector's blades deduced)
 //   f<C, D…>(x…)      the arguments converted to D… first
+//   f…(x…, flags)     each of them under the call's flags (round_floor,
+//                     clamp | round_ceil, make_policy<F>()) over the output's
 // A function is a tag F:
 //   takes<In…>        whether it takes these nums (its arity, its
 //                     constraints)
@@ -33,8 +34,8 @@ namespace q::math::detail
 {
   using namespace q::detail;
 
-  // Output specs: a notch (a grid number or a rational: per<K>, 1e-30_g) and policy flags,
-  // as template arguments of the call.
+  // Output specs: a notch (a grid number or a rational: per<K>, 1e-30_g), a template argument of the call,
+  // and the policy flags, its last argument.
   struct out_spec
   {
     bool        HasNotch = false;
@@ -47,28 +48,22 @@ namespace q::math::detail
   template <auto S>
   inline constexpr bool flag_spec = flag_like<decltype(S)> || std::same_as<decltype(S), policy_flag>;
 
-  template <auto S>
-  consteval out_spec add_spec(out_spec s)
-  {
-    if constexpr (notch_spec<S>)
-    {
-      s.HasNotch = true;
-      s.Notch    = grid_number{S};
-    }
-    else
-      s.Flags |= static_cast<policy_flag>(S);
-    return s;
-  }
-
-  template <auto... Spec>
+  // The specs of a call f<Spec…>(x…) under the flags F.
+  template <policy_flag F, auto... Spec>
   consteval out_spec spec_of()
   {
+    static_assert(!(flag_spec<Spec> || ...),
+                  "q::math: a flag is an argument - write f(x, round_floor), f<per<K>>(x, round_floor | clamp)");
     static_assert(((notch_spec<Spec> || flag_spec<Spec>) && ...),
-                  "q::math: a template argument of f<...>(x) names the output's notch (per<K>) or "
-                  "policy (round_floor, clamp, ...), or is the output type itself: f<C>(x)");
-    static_assert((0 + ... + int{notch_spec<Spec>}) <= 1, "q::math: f<...>(x) takes one notch");
-    out_spec s{};
-    ((s = add_spec<Spec>(s)), ...);
+                  "q::math: a template argument of f<...>(x) names the output's notch (per<K>), or is the "
+                  "output type itself: f<C>(x)");
+    static_assert(sizeof...(Spec) <= 1, "q::math: f<...>(x) takes one notch");
+    out_spec s{.Flags = F};
+    if constexpr (sizeof...(Spec) == 1 && (notch_spec<Spec> && ...))
+    {
+      s.HasNotch = true;
+      ((s.Notch = grid_number{Spec}), ...);
+    }
     return s;
   }
 
@@ -281,6 +276,18 @@ namespace q::math::detail
     return detail::eval_named<F, O, In...>(x...);
   }
 
+  // Whether a call's last argument is its flags, and those.
+  template <class... Args>
+  concept flags_last = sizeof...(Args) >= 2 && store_flags<Args...[sizeof...(Args) - 1]>;
+  template <class... Args>
+  inline constexpr policy_flag last_flags = policy_of<Args...[sizeof...(Args) - 1]>;
+  // Whether F takes the arguments before them.
+  template <class F, class... Args>
+  concept takes_flagged = flags_last<Args...> && []<std::size_t... I>(std::index_sequence<I...>)
+  {
+    return takes<F, Args...[I]...>;
+  }(std::make_index_sequence<sizeof...(Args) - 1>{});
+
   // The call: F's value onto the output its kind makes of S.
   template <class F, class S, class... Args>
   [[nodiscard]] [[gnu::always_inline]] constexpr auto call(const Args&... x)
@@ -291,25 +298,52 @@ namespace q::math::detail
     else
       return K::template eval<typename K::template output<S>>(x...);
   }
+
+  // The call with its flags last: over the deduced output's (S), or onto C's twin under them (store_twin).
+  template <class F, class S, class... Args>
+  [[nodiscard]] [[gnu::always_inline]] constexpr auto call_flagged(const Args&... x)
+  {
+    return [&]<std::size_t... I> [[gnu::always_inline]] (std::index_sequence<I...>)
+    {
+      return detail::call<F, S>(x...[I]...);
+    }(std::make_index_sequence<sizeof...(Args) - 1>{});
+  }
 } // namespace q::math::detail
 
-// The public templates of a math function `name` with tag `Tag`: f(x…), f<Spec…>(x…), and f<C>(x…), f<C, D…>(x…).
+// The public templates of a math function `name` with tag `Tag`: f(x…), f<per<K>>(x…), and f<C>(x…), f<C, D…>(x…),
+// each also with the call's flags last.
 // The value pack of the first takes no type, so f<T>(x) always names the output.
 // An optional leading template parameter (pow_base's base, pown's exponent) comes before them all:
-// f<P>(x), f<P, Spec…>(x), f<P, C>(x).
-#define LIBQ_MATH_FUNCTION(name, Tag, ...)                                          \
-  template <__VA_ARGS__ __VA_OPT__(, ) auto... Spec, class... In>                   \
-    requires ::q::math::detail::takes<Tag, In...>                                   \
-  [[nodiscard]] [[gnu::always_inline]] constexpr auto name(const In&... x)          \
-  {                                                                                 \
-    using specs_ = ::q::math::detail::specs<::q::math::detail::spec_of<Spec...>()>; \
-    return ::q::math::detail::call<Tag, specs_>(x...);                              \
-  }                                                                                 \
-  template <__VA_ARGS__ __VA_OPT__(, ) class C, class... D>                         \
-    requires ::q::math::detail::takes<Tag, D...>                                    \
-  [[nodiscard]] [[gnu::always_inline]] constexpr auto name(const D&... x)           \
-  {                                                                                 \
-    return ::q::math::detail::call<Tag, ::q::math::detail::named<C>>(x...);         \
+// f<P>(x), f<P, per<K>>(x), f<P, C>(x).
+#define LIBQ_MATH_FUNCTION(name, Tag, ...)                                                                 \
+  template <__VA_ARGS__ __VA_OPT__(, ) auto... Spec, class... In>                                          \
+    requires ::q::math::detail::takes<Tag, In...>                                                          \
+  [[nodiscard]] [[gnu::always_inline]] constexpr auto name(const In&... x)                                 \
+  {                                                                                                        \
+    using specs_ = ::q::math::detail::specs<::q::math::detail::spec_of<0, Spec...>()>;                     \
+    return ::q::math::detail::call<Tag, specs_>(x...);                                                     \
+  }                                                                                                        \
+  template <__VA_ARGS__ __VA_OPT__(, ) class C, class... D>                                                \
+    requires ::q::math::detail::takes<Tag, D...>                                                           \
+  [[nodiscard]] [[gnu::always_inline]] constexpr auto name(const D&... x)                                  \
+  {                                                                                                        \
+    return ::q::math::detail::call<Tag, ::q::math::detail::named<C>>(x...);                                \
+  }                                                                                                        \
+  template <__VA_ARGS__ __VA_OPT__(, ) auto... Spec, class... In>                                          \
+    requires ::q::math::detail::takes_flagged<Tag, In...>                                                  \
+  [[nodiscard]] [[gnu::always_inline]] constexpr auto name(const In&... x)                                 \
+  {                                                                                                        \
+    constexpr ::q::policy_flag flags_{::q::math::detail::last_flags<In...>};                               \
+    using specs_ = ::q::math::detail::specs<::q::math::detail::spec_of<flags_, Spec...>()>;                \
+    return ::q::math::detail::call_flagged<Tag, specs_>(x...);                                             \
+  }                                                                                                        \
+  template <__VA_ARGS__ __VA_OPT__(, ) class C, class... D>                                                \
+    requires ::q::math::detail::takes_flagged<Tag, D...>                                                   \
+  [[nodiscard]] [[gnu::always_inline]] constexpr auto name(const D&... x)                                  \
+  {                                                                                                        \
+    using twin_ = ::q::detail::store_twin<C, ::q::math::detail::last_flags<D...>>;                         \
+    using named_ = ::q::math::detail::named<typename twin_::type>;                                         \
+    return twin_::back(::q::math::detail::call_flagged<Tag, named_>(x...));                                \
   }
 
 #endif // LIBQ_MATH_DETAIL_FUNCTIONS_HPP

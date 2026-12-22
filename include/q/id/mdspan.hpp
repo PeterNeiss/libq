@@ -470,16 +470,25 @@ namespace q
       return detail::element_traits<Target>::try_total(detail::element_range(m));
   }
 
+  // With a flag for the store: sum<Target>(m, clamp).
+  template <class Target, class T, class E, class L, class A, detail::store_flags Pol>
+    requires detail::mdspan_element<T> && detail::mdspan_element<Target>
+  [[nodiscard]] constexpr auto sum(const std::mdspan<T, E, L, A>& m, Pol&&)
+  {
+    using twin = detail::store_twin<Target, policy_of<Pol>>;
+    return twin::back(q::sum<typename twin::type>(m));
+  }
+
   // All extents static: the result type is the N-fold sum of the element's grid, N the element count,
-  // so it holds every total.
-  template <class T, class E, class L, class A>
+  // so it holds every total. (Barrier: sum<Target>(m) names a target above, never T here.)
+  template <int&... Barrier, class T, class E, class L, class A>
     requires detail::mdspan_element<T> && detail::all_static<E>
           && (detail::notched<detail::element_number_t<T>> || detail::point_grid<detail::element_number_t<T>>)
   [[nodiscard]] constexpr auto sum(const std::mdspan<T, E, L, A>& m)
   {
     return sum<detail::n_fold_t<std::remove_cv_t<T>, detail::static_size<E>>>(m);
   }
-  template <class T, class E, class L, class A>
+  template <int&... Barrier, class T, class E, class L, class A>
     requires detail::mdspan_element<T> && detail::all_static<E>
           && (!detail::notched<detail::element_number_t<T>> && !detail::point_grid<detail::element_number_t<T>>)
   auto sum(const std::mdspan<T, E, L, A>&)

@@ -777,6 +777,41 @@ namespace q
     // Subsumes the deleted overloads of units/core.hpp.
     template <class Q>
     concept geoalg_included = true;
+
+    // f on each part's number, and a multivector on its parts' twins under a call's flags (id/detail/core.hpp).
+    template <class... P>
+    struct map_numbers<multivector<P...>>
+    {
+      template <class F>
+      static constexpr auto on_part(const auto& p, F f)
+      {
+        if constexpr (num_like<decltype(p)>)
+          return f(p);
+        else
+          return map_numbers<std::remove_cvref_t<decltype(p)>>::apply(p, f);
+      }
+      template <class F>
+      static constexpr auto apply(const multivector<P...>& v, F f)
+      {
+        return std::apply([&](const auto&... p) { return collapse(on_part(p, f)...); }, v.parts());
+      }
+    };
+    template <class... P, policy_flag F>
+    struct store_twin<multivector<P...>, F>
+    {
+      using type = multivector<typename store_twin<P, F>::type...>;
+      template <class V>
+      static constexpr auto back(const V& v)
+      {
+        if constexpr (is_expected_v<V>)
+          return v.transform([](const auto& x) { return back(x); });
+        else
+          return [&]<std::size_t... I>(std::index_sequence<I...>)
+          {
+            return collapse(store_twin<P, F>::back(std::get<I>(v.parts()))...);
+          }(std::make_index_sequence<sizeof...(P)>{});
+      }
+    };
   } // namespace detail
 
   // Sums: per blade, the parts of one blade added in their common unit.

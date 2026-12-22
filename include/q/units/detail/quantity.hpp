@@ -811,6 +811,33 @@ namespace q::detail
     requires is_quantity_v<Q>
   inline constexpr bool lift_operand_v<Q> = true;
 
+  // f on a quantity's number, and Q on its number's twin under a call's flags (id/detail/core.hpp).
+  template <class Q>
+    requires is_quantity_v<Q>
+  struct map_numbers<Q>
+  {
+    template <class F>
+    static constexpr auto apply(const Q& q, F f)
+    {
+      return make_quantity<Q::reference>(f(value_of(q)));
+    }
+  };
+  template <class Q, policy_flag F>
+    requires is_quantity_v<Q>
+  struct store_twin<Q, F>
+  {
+    using number = store_twin<typename Q::rep, F>;
+    using type   = with_rep_t<Q, typename number::type>;
+    template <class V>
+    static constexpr auto back(const V& v)
+    {
+      if constexpr (is_expected_v<V>)
+        return v.transform([](const auto& x) { return back(x); });
+      else
+        return quantity_access::make<Q>(number::back(value_of(v)));
+    }
+  };
+
   // cursor<Q, Step>, values<Q> and end(t) step over Q's number in Q's unit.
   template <class Q>
     requires is_quantity_v<Q>

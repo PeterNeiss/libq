@@ -151,7 +151,7 @@ using ratio = id<"(0..1024] 1/65536 round_half_away">;
 const gain g{-6, isq::field_level[decibel]};
 to_linear<ratio>(g);                    // 0.501190185546875
 to_level<gain>(ratio{"1/2"_q});         // −6 dB, an expected: a ratio's level may lie past the gain's range
-to_level<gain, clamp>(ratio{"1/2"_q});  // −6 dB
+to_level<gain>(ratio{"1/2"_q}, clamp);  // −6 dB
 ```
 
 Reference levels are points, as temperatures are: dBW and dBm (from 1 W and
