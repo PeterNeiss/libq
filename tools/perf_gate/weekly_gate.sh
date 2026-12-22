@@ -4,9 +4,11 @@
 # baseline's headers (a) and the head's (b), with the same compiler:
 #   run time      irgate.sh, the cachegrind Ir of perf_workload's 14 keys:
 #                 at most +1 % each;
-#   compile time  units_compile_time.sh's units.hpp TUs and three heavy
-#                 examples, the CPU seconds and peak memory of the best of
-#                 three compiles (the sides alternating): at most +10 % each.
+#   compile time  units_compile_time.sh's units.hpp TUs, the headers a
+#                 program with units and printing includes, and five heavy
+#                 examples (math, geometric algebra, big numbers), the CPU
+#                 seconds and peak memory of the best of three compiles (the
+#                 sides alternating): at most +10 % each.
 # It exits 1 on a regression, and when a source no longer compiles against
 # the baseline's headers (then bump tools/perf_gate/baseline). The table is
 # markdown, also appended to $GITHUB_STEP_SUMMARY when that is set.
@@ -30,9 +32,12 @@ status=0
 
 # Compile time.
 bash "$R/tools/units_compile_time.sh" --sources "$W/tu" 200
+printf '#include <q/id.hpp>\n#include <q/id/io.hpp>\n#include <q/units.hpp>\n#include <q/units/io.hpp>\nint main() {}\n' \
+  > "$W/tu/headers.cpp"
 : > "$W/compile.txt"
-for tu in "$W/tu/include.cpp" "$W/tu/plain.cpp" "$W/tu/exprs.cpp" \
-          "$R/examples/quaternions.cpp" "$R/examples/rsa.cpp" "$R/examples/moon_rocket.cpp"; do
+for tu in "$W/tu/include.cpp" "$W/tu/headers.cpp" "$W/tu/plain.cpp" "$W/tu/exprs.cpp" \
+          "$R/examples/quaternions.cpp" "$R/examples/rsa.cpp" "$R/examples/moon_rocket.cpp" \
+          "$R/examples/audio_math.cpp" "$R/examples/planck_to_cosmos.cpp"; do
   for _ in 1 2 3; do
     for side in a b; do
       inc=$A; [ $side = b ] && inc=$B
