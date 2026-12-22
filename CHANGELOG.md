@@ -17,6 +17,11 @@
   `LIBQ_MATH_NO_FP`), its series lengths and small grid numbers are computed with less
   work, and a product of multivectors adds each blade's products once instead of forming
   a sum per product. Same results and types.
+- Every num type costs the compiler less, and `<q/id.hpp>` no longer includes
+  `<functional>` and `<atomic>`: small programs take 3 to 5 % fewer compiler instructions
+  again, all 46 examples 2 %. A type checks its key and grid as values and forms the
+  messages only when one is wrong; the messages are the same. A program that used
+  `<functional>` or `<atomic>` through libq includes them itself now.
 
 ## 0.14.0 — 2026-12-20
 

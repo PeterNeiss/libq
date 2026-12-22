@@ -52,6 +52,14 @@ change, not an example workaround:
   time of a math-heavy translation unit (measured December 2026: audio_math
   −12 %, navigation −11 %, moon_rocket −8 %, most others nothing), for a second
   mode in the engine's core and slower cold calls. Parked.
+- **A compiled part of the library.** With the wide-integer division and the
+  number text instantiated once in a library (`extern template`), most programs
+  that print would compile 4–8 % cheaper and text-only ones up to 17 %
+  (measured December 2026). Declined: libq stays header-only. Sharing that code
+  between widths inside one program gains nothing, since each program still
+  emits a copy.
+- **`<ranges>` out of the core.** It costs every program about 3 % of its
+  headers, but `std::ranges::view_interface` has no other standard header.
 
 [P0784]: https://wg21.link/p0784
 [P1974]: https://wg21.link/p1974

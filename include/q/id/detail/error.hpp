@@ -4,7 +4,6 @@
 
 #include <q/id/detail/config.hpp>
 #include <algorithm>
-#include <atomic> // the handler (freestanding)
 
 // <stdexcept> backs error_exception, the compile-time diagnostic of a failed check in a constant expression,
 // and is included only when exceptions are available; nothing throws at run time.
@@ -133,22 +132,23 @@ namespace q
     }
 
     // A header-only global, one per program.
-    // Atomic, so one thread may install a handler while another raises;
+    // Read and written atomically (by the compiler's builtins: <atomic> would cost every program its include),
+    // so one thread may install a handler while another raises;
     // default visibility, so shared libraries built with -fvisibility=hidden share it.
     // Only run time changes it (constant evaluation never reads it), so constexpr paths are unaffected.
-    [[gnu::visibility("default")]] inline std::atomic<error_handler_t> g_error_handler{&default_error_handler};
+    [[gnu::visibility("default")]] inline error_handler_t g_error_handler{&default_error_handler};
   } // namespace detail
 
   // Installs a handler and returns the previous one; null restores the default.
   // Never throws; safe while other threads raise.
   inline error_handler_t set_error_handler(error_handler_t h) noexcept
   {
-    return detail::g_error_handler.exchange(h ? h : &detail::default_error_handler, std::memory_order_acq_rel);
+    return __atomic_exchange_n(&detail::g_error_handler, h ? h : &detail::default_error_handler, __ATOMIC_ACQ_REL);
   }
 
   inline error_handler_t get_error_handler() noexcept
   {
-    return detail::g_error_handler.load(std::memory_order_acquire);
+    return __atomic_load_n(&detail::g_error_handler, __ATOMIC_ACQUIRE);
   }
 
   namespace detail
@@ -173,7 +173,7 @@ namespace q
         constexpr_error_of(code);
 #endif
       }
-      g_error_handler.load(std::memory_order_acquire)(code, what ? what : error_message(code));
+      get_error_handler()(code, what ? what : error_message(code));
       __builtin_trap(); // the handler must not return; trap if it did
     }
 

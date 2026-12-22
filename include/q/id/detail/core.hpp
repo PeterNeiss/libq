@@ -207,6 +207,18 @@ namespace q
                                           public_raw<raw_for_t<key_grid<K>>>,
                                           private_raw<raw_for_t<key_grid<K>>, id<K>>>;
 
+    // Whether K's text reads and its grid is valid. A type that is fine (nearly every one) costs two checks of
+    // values; only one that is not forms the static_asserts that say why, and their messages.
+    template <key K>
+    consteval bool well_formed()
+    {
+      if constexpr (!K.ok())
+        static_assert(K.ok(), key_error<K>());
+      else if constexpr (!key_grid<K>.valid())
+        static_assert(grid::validate<key_grid<K>>());
+      return true;
+    }
+
     // The point V: its grid holds the value, so it stores nothing (a grid number past 64 bits works too).
     // The library's own computed points; code spells a literal 0.25_q, "2/3"_q, and a computed value std::cw<V>.
     template <auto V>
@@ -222,10 +234,9 @@ namespace q
     static constexpr policy_flag P{detail::key_policy<Key>};
 
   public:
-    static_assert(Key.ok(), detail::key_error<Key>());
+    static_assert(detail::well_formed<Key>());
     static_assert(detail::key_spec<Key>.Unit.empty(),
                   "libq: a type with a unit is a quantity - include <q/units.hpp> before naming it");
-    static_assert(grid::validate<G>());
     static_assert((P & ~detail::known_bits) == 0,
                   "libq: the policy holds bits no flag names - build it from the flags (clamp | round_floor)");
     static_assert(
@@ -1161,38 +1172,40 @@ namespace q
     // A cursor steps one past its last value to its end;
     // stepping past the end is a precondition, reported to the error handler.
   private:
-    using up_step_t   = id<key{grid{G.Notch}}>;
-    using down_step_t = id<key{grid{-G.Notch}}>;
+    // (Templates: a type that never steps does not form the point's type.)
+    enum class step_way { up, down };
+    template <step_way W>
+    using step_point = id<key{grid{W == step_way::up ? G.Notch : -G.Notch}}>;
     static constexpr bool is_cursor = has_flag(P, detail::cursor_marker);
-    template <class S>
-    static constexpr bool step_proven = is_cursor || compound_proven<sum_t<S>>;
+    template <step_way W>
+    static constexpr bool step_proven = is_cursor || compound_proven<sum_t<step_point<W>>>;
 
   public:
     constexpr id& operator++()
-      requires(G.Notch != 0 && step_proven<up_step_t>)
+      requires(G.Notch != 0 && step_proven<step_way::up>)
     {
       if constexpr (is_cursor)
-        return add_point<up_step_t>();
+        return add_point<step_point<step_way::up>>();
       else
         return *this += detail::point_v<G.Notch>;
     }
     constexpr id operator++(int)
-      requires(G.Notch != 0 && step_proven<up_step_t>)
+      requires(G.Notch != 0 && step_proven<step_way::up>)
     {
       id t{*this};
       ++*this;
       return t;
     }
     constexpr id& operator--()
-      requires(G.Notch != 0 && step_proven<down_step_t>)
+      requires(G.Notch != 0 && step_proven<step_way::down>)
     {
       if constexpr (is_cursor)
-        return add_point<down_step_t>();
+        return add_point<step_point<step_way::down>>();
       else
         return *this += detail::point_v<-G.Notch>;
     }
     constexpr id operator--(int)
-      requires(G.Notch != 0 && step_proven<down_step_t>)
+      requires(G.Notch != 0 && step_proven<step_way::down>)
     {
       id t{*this};
       --*this;
@@ -1204,7 +1217,7 @@ namespace q
   id  operator++(int) requires(up) = delete (why);   \
   id& operator--() requires(down) = delete (why);    \
   id  operator--(int) requires(down) = delete (why);
-    LIBQ_STEPS_DELETED(G.Notch != 0 && !step_proven<up_step_t>, G.Notch != 0 && !step_proven<down_step_t>,
+    LIBQ_STEPS_DELETED(G.Notch != 0 && !step_proven<step_way::up>, G.Notch != 0 && !step_proven<step_way::down>,
                          "libq: ++ and -- may step out of this grid - use a clamp or wrap type, x.on_error(ec) += "
                          "1_q, x.on_error(f) += 1_q, or iterate with a cursor")
     LIBQ_STEPS_DELETED(G.Notch == 0, G.Notch == 0,
