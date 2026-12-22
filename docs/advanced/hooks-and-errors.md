@@ -23,7 +23,7 @@ hook also adds the flag it implies: `on_clamp` adds `clamp`, `on_wrap` adds
 wrapping and failing are different outcomes of the same store. A `double`
 through `on_clamp` or `on_wrap` is a constant (stored once while compiling,
 then with the hook); a run-time `double` needs a report channel, since NaN
-fits no clamp. The free functions `add` … `divmod` take no hooks; they return a zero
+fits no clamp. The free functions `div`, `mod` and `divmod` take no hooks; they return a zero
 divisor as `unexpected(error::division_by_zero)`, as `/` does.
 
 ### The carry

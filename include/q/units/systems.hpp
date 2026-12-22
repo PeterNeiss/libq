@@ -414,7 +414,10 @@ namespace q::detail::catalog_index
   // it finds, entry by entry, so a tag added to the catalog is added here too.
   consteval tag_vectors catalog_tags()
   {
-    const auto u = [](const unit_def& d, int prefix = 0) { return unit_atom{&d, static_cast<std::int8_t>(prefix), 1}; };
+    const auto u = [](const unit_def& d, int prefix = 0)
+    {
+      return detail::unit_atom{&d, static_cast<std::int8_t>(prefix), 1};
+    };
     return {.Units   = {u(percent_def), u(per_mille_def), u(si::second_def), u(si::metre_def), u(si::gram_def),
                         u(si::gram_def, 3), u(si::ampere_def), u(si::kelvin_def), u(si::mole_def), u(si::candela_def),
                         u(si::radian_def), u(si::steradian_def), u(si::hertz_def), u(si::newton_def), u(si::pascal_def),
@@ -460,7 +463,7 @@ namespace q::detail::catalog_index
   consteval void add_prefixed(tag_vectors& t, const unit_def& u, std::initializer_list<int> powers)
   {
     for (const int p : powers)
-      t.Units.push_back(unit_atom{&u, static_cast<std::int8_t>(p), 1});
+      t.Units.push_back(detail::unit_atom{&u, static_cast<std::int8_t>(p), 1});
   }
 
   inline constexpr catalog_sets table = []

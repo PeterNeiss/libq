@@ -64,6 +64,24 @@ namespace q::detail
   // The same for l - r, that is l + (−r).
   template <num_like L, num_like R, policy_flag = none>
   inline constexpr bool sub_defined = add_defined<L, decltype(-std::declval<const R&>())>;
+
+  // The operations as function objects: what +, - and the policy handles' += and -= call.
+  struct add_op
+  {
+    template <class L, class R, class P>
+    constexpr auto operator()(const L& l, const R& r, P&& p) const
+    {
+      return addition<L, R>::add(l, r, std::forward<P>(p));
+    }
+  };
+  struct sub_op
+  {
+    template <class L, class R, class P>
+    constexpr auto operator()(const L& l, const R& r, P&& p) const
+    {
+      return add_op{}(l, -r, std::forward<P>(p));
+    }
+  };
 } // namespace q::detail
 
 #endif // LIBQ_ID_DETAIL_ADDITION_HPP

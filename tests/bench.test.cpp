@@ -961,7 +961,7 @@ static void bench_boundaries() {
 
 //---------------------------------------------------------------------------
 // generic helpers — min/max (same + mixed grid), midpoint, lerp, cross,
-// add_all/mul_all.
+// sums and products of several operands.
 //---------------------------------------------------------------------------
 static void bench_helpers() {
     static const scalar_inputs in{-90, 90, -90, 90};
@@ -1046,29 +1046,29 @@ static void bench_helpers() {
         do_not_optimize((ax * by - ay * bx).raw());
     });
 
-    auto aa = group("add_all (4 operands)");
+    auto aa = group("a + b + c + d");
     aa.run("native a+b+c+d", [&] {
         ++i;
         do_not_optimize(in.a[i & kMask] + in.b[i & kMask] + in.a[(i + 3) & kMask] + in.b[(i + 5) & kMask]);
     });
-    aa.run("q::add_all", [&] {
+    aa.run("q a+b+c+d", [&] {
         ++i;
         c100 a(in.a[i & kMask]), b(in.b[i & kMask]);
         c100 c(in.a[(i + 3) & kMask]), d(in.b[(i + 5) & kMask]);
-        do_not_optimize(add_all(a, b, c, d).raw());
+        do_not_optimize((a + b + c + d).raw());
     });
 
     using c15 = id<"[1..15] unsafe">;
     static const scalar_inputs min_in{1, 14, 1, 14};
-    auto                       ma = group("mul_all (3 operands)");
+    auto                       ma = group("a * b * c");
     ma.run("native a*b*c", [&] {
         ++i;
         do_not_optimize(min_in.a[i & kMask] * min_in.b[i & kMask] * min_in.a[(i + 3) & kMask]);
     });
-    ma.run("q::mul_all", [&] {
+    ma.run("q a*b*c", [&] {
         ++i;
         c15 a(min_in.a[i & kMask]), b(min_in.b[i & kMask]), c(min_in.a[(i + 3) & kMask]);
-        do_not_optimize(mul_all(a, b, c).raw());
+        do_not_optimize((a * b * c).raw());
     });
 }
 

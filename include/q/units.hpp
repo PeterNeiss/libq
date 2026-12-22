@@ -31,7 +31,7 @@
 //                                                geometric<S> (its square S),
 //                                                inner (Rⁿ), polynomial (x)
 //   q.on_wrap / on_clamp / on_error, ++q, Q::try_make(v, u)
-//   mul<C>, div<C>, add_all, mul_all, sum<Q>, divmod,
+//   mul<C>, div<C>, sum<Q>, divmod,
 //   conversion_overflows / rounds / loses<Q>(v, u), Q{v, u, clamp} / Q{q, wrap},
 //   dot, cross, lerp                             num's algorithms
 //   percent, per_mille                           dimensionless units

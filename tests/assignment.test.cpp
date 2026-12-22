@@ -446,8 +446,8 @@ TEST(NumAssignTest, mixed_sign_integers_compare_by_value) {
     EXPECT_EQ(neg{7} <=> std::uint64_t{7}, std::strong_ordering::equal);
     EXPECT_EQ(neg{7} <=> 6u, std::strong_ordering::greater);
     EXPECT_EQ(neg{7}, std::uint64_t{7});
-    EXPECT_EQ(neg{1}, true);
-    EXPECT_EQ(neg{0}, false);
+    EXPECT_EQ(neg{1}, 1);
+    EXPECT_EQ(neg{0}, 0);
     static_assert(neg{-1} != big && neg{-1} < past_int64);
 }
 } // namespace num_assign_tests

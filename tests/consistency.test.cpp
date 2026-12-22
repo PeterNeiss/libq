@@ -268,7 +268,7 @@ concept adds = requires(A a, B b) { a + b; };
 template <class A, class B>
 concept add_assigns = requires(A& a, B b) { a += b; };
 template <class A, class H>
-concept adds_with = requires(A a, H h) { add(a, a, h); };
+concept divides_with = requires(A a, H h) { div(a, a, h); };
 TEST(ConsistencyTest, constraints_are_honest) {
     using I = id<"[0..10]">;
     static_assert(!adds<I, int> && !adds<int, I> && !adds<I, double> && !add_assigns<I, int>);
@@ -279,8 +279,8 @@ TEST(ConsistencyTest, constraints_are_honest) {
     static_assert(!std::is_constructible_v<I, std::expected<id<"[20..30]">, error>>);
     static_assert(std::is_constructible_v<id<"[0..10] clamp">, id<"[20..30]">>);
     static_assert(std::is_assignable_v<id<"[0..10] round_half_away">&, id<"[0..1] 1/2">>);
-    static_assert(adds_with<I, decltype(make_policy<round_floor>())>);
-    static_assert(!adds_with<I, decltype(on_error([](auto&, auto, auto) {}))>);
+    static_assert(divides_with<I, decltype(make_policy<round_floor>())>);
+    static_assert(!divides_with<I, decltype(on_error([](auto&, auto, auto) {}))>);
 }
 
 // A flag is a template argument, combines with |, and is a call's policy:

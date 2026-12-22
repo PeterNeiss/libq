@@ -114,7 +114,6 @@ whole number; a continuous grid has no lattice, so `%` does not take one.
 
 ## Sums of many values
 
-`add_all` and `mul_all` take any number of operands, with the same widening.
 `sum<Target>(range)` adds a whole range and checks only the total, once,
 against `Target`'s policy:
 

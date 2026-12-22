@@ -41,6 +41,29 @@ using namespace q::formats;
 using namespace q::detail;
 
 // clamp policy on assignment
+// A character and a bool are no numbers: '5' is 53. int8_t and uint8_t, character types to C++, are.
+template <class T, class A>
+concept stores = std::constructible_from<T, A> || std::assignable_from<T&, A> || requires(A a) { T::try_make(a); };
+template <class T, class A>
+concept compares = requires(const T& x, A a) { x == a; } || requires(const T& x, A a) { x < a; };
+template <class T, class A>
+concept steps_by = requires(T& x, A a) { x += a; };
+TEST(PolicyTest, a_character_or_a_bool_is_no_number) {
+    using T = id<"[-128..1000] clamp">;
+    using B = id<"[0..1]">;
+    [&]<class... A>(std::type_identity<A>...) {
+        static_assert(((!stores<T, A> && !compares<T, A> && !steps_by<T, A> && !stores<B, A>) && ...));
+        static_assert((!std::constructible_from<T, A, decltype(clamp)> && ...));
+    }(std::type_identity<bool>{}, std::type_identity<char>{}, std::type_identity<wchar_t>{},
+      std::type_identity<char8_t>{}, std::type_identity<char16_t>{}, std::type_identity<char32_t>{});
+    [&]<class... A>(std::type_identity<A>...) {
+        static_assert(((stores<T, A> && compares<T, A> && steps_by<T, A>) && ...));
+    }(std::type_identity<std::int8_t>{}, std::type_identity<std::uint8_t>{}, std::type_identity<short>{},
+      std::type_identity<unsigned long long>{});
+    static_assert(std::is_same_v<decltype(B{1}.to<bool>()), bool>); // out of a num, a bool is a target
+    EXPECT_TRUE(B{1}.to<bool>());
+}
+
 // The flags of one store replace the type's own of their kind, whatever the form of the store:
 // the constructor, with, try_make, on_error, parse and to.
 TEST(PolicyFlagTest, a_stores_flags_replace_the_types) {
@@ -358,19 +381,17 @@ TEST(PolicyActionsTest, free_fn_mod_with_an_error_ref_sets_ec_on_div_0) {
     ASSERT_FALSE(m.has_value());
 }
 
-// free-fn add with q::error& compiles and clears on success
-TEST(PolicyActionsTest, free_fn_add_with_an_error_ref_compiles_and_clears_on_success) {
+// free-fn div with q::error& compiles and leaves it clear on success
+TEST(PolicyActionsTest, free_fn_div_with_an_error_ref_is_clear_on_success) {
     using c100 = id<"[0..100]">;
     q::error   ec{};
-    auto       sum = add(c100{40}, c100{50}, ec);
+    const auto quotient = div(c100{40}, c100{50}, ec);
     ASSERT_EQ(ec, error{});
-    ASSERT_EQ(sum, 90);
+    ASSERT_TRUE(*quotient == 0.8_q);
 
-    // SFINAE: the ec form must bind for add / sub / mul / div / mod.
-    static_assert(requires(c100 x, c100 y, q::error& e) { add(x, y, e); });
-    static_assert(requires(c100 x, c100 y, q::error& e) { sub(x, y, e); });
-    static_assert(requires(c100 x, c100 y, q::error& e) { mul(x, y, e); });
+    // SFINAE: the ec form must bind for div and mod.
     static_assert(requires(c100 x, c100 y, q::error& e) { div(x, y, e); });
+    static_assert(requires(c100 x, c100 y, q::error& e) { mod(x, y, e); });
 }
 
 // no-arg div on div/0 returns an error without throwing

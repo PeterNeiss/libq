@@ -18,6 +18,16 @@ spellings do not compile, with a message that names the new one:
 | `to_level<Out, clamp>(x)`, `to_linear`, `power_sum` | `to_level<Out>(x, clamp)` |
 | flags in a template parameter `F` | `make_policy<F>()` as the argument |
 
+These names are gone, each for the spelling beside it:
+
+| Before | Now |
+|---|---|
+| `add(a, b)`, `sub(a, b)`, `mul(a, b)`, `add_all(a, b, c)`, `mul_all(a, b, c)` | `a + b`, `a - b`, `a * b`, `a + b + c`, `a * b * c`. `mul<Out>`, `div`, `mod` and `divmod` stay |
+| `common_num_t<A, B>` | `std::common_type_t<A, B>` |
+| `p.in(u)` of a point, which kept its origin (20 ℃ `.in(si::kelvin)` read 20 K) | `p.point_in(u)`, from `u`'s own origin: 293.15 K |
+| `T{'5'}`, `x == true`, a character or a `bool` where a number is stored or compared | an integer: `T{c - '0'}`, `T{b ? 1 : 0}` |
+| `base_dimension_def`, `basis_product`, `basis_rule`, `kind_expr`, `kind_factor`, `symbol_text`, `unit_atom`, `reference_key`, `mag_t`, `kind_ref` | in `q::detail`: no program needs to name them |
+
 ### Added
 
 - `sum<T>(range, clamp)`, `sum<T>(m, clamp)` of an mdspan, `value_cast<Q>(q, clamp)` and a

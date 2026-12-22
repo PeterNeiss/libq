@@ -402,7 +402,7 @@ the same split: `units.hpp` holds no text, `units/io.hpp` prints,
 | `id/interval.hpp` | `interval`, its operators, `includes`/`excludes`/`overlaps` |
 | `id/policy_flag.hpp` | the flags (each a `detail::flag<V>`), `has_flag` (and `detail::is_checked`, `detail::has_any_flag`), the policy validation bits, the rounding precedence, the internal `on_*` factories and `is_*_action` traits |
 | `id/casts.hpp` | `exact_cast` (the other one-shot stores are the flag constructor, `B{v, clamp}`) |
-| `id/arithmetic.hpp` | `add`, `sub`, `mul`, `div`, `mod`, `divmod`, `mul<Out>`, `div<Out>`, `add_all`, `mul_all`, `sum`, `min`/`max`/`midpoint`, `lerp`, `common_num_t`, the operators and the expected-lift overloads |
+| `id/arithmetic.hpp` | `div`, `mod`, `divmod`, `mul<Out>`, `div<Out>`, `sum`, `min`/`max`/`midpoint`, `lerp`, the operators and the expected-lift overloads |
 | `id/range.hpp` | `num_range<T>`, `values<T>` |
 | `id/cursor.hpp` | `cursor<T, Step>`, `end(t)` |
 | `id/predicates.hpp` | `conversion_overflows`, `conversion_rounds`, `conversion_loses` |
@@ -464,7 +464,7 @@ the same split: `units.hpp` holds no text, `units/io.hpp` prints,
 | `units/detail/define.hpp` | the declarations of your own: `unit`, `kind`, `base_dimension`, `base_unit`, `origin`, `basis_vector`, `pi` |
 | `units/detail/quantity.hpp` | `id<quantity_key<R, Rep>>`: construction, arithmetic, casts, num's algorithms on quantities |
 | `units/detail/point.hpp` | `id<point_key<R, O, Rep>>`: points from an origin, their shifts and comparisons |
-| `units/detail/keys.hpp` | `unit_key`, `reference_key` and the tag types they key (`unit_t`, `reference_t`, `kind_t`, `origin_t`): what `fwd.hpp` names of the units |
+| `units/detail/keys.hpp` | `unit_key`, `detail::reference_key` and the tag types they key (`unit_t`, `reference_t`, `kind_t`, `origin_t`): what `fwd.hpp` names of the units |
 | `units/detail/unit_grammar.hpp` | the grammar of a unit's text and the units a text may name (found by reflection in `q::units`) |
 | `units/detail/unit_key.hpp` | a quantity's type as text: its unit, kind and origin read where the type is named, written back canonically |
 | `units/detail/unit_text.hpp` | a quantity read from text: the unit it names and the exact factor into the quantity's (`units/io.hpp`) |

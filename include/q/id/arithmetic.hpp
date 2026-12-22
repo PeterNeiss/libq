@@ -13,23 +13,23 @@
 #include <type_traits> // std::common_type
 
 // Free-function arithmetic over detail::addition/multiplication/division/modulo:
-//   add, sub, mul, div, mod, divmod   with a policy, hooks or an error&
+//   div, mod, divmod                  with a rounding mode or an error&
 //   mul<Out>, div<Out>(a, b [, flag]) the exact result, rounded once into Out
-//   add_all, mul_all, sum<Target>     folds; sum checks the total once
+//   sum<Target>                       a range's total, checked once
 //   min, max, midpoint                ADL-found, exact on mixed grids
 //   lerp                              interpolation that widens like + and *
-//   common_num_t, std::common_type the hull of two grids
+//   std::common_type                  the hull of two grids
 // and the operators, including the std::expected-lift overloads
 // (an error operand passes through; detail::lift_operand_v names the operand types).
 namespace q
 {
-  // add / sub / mul / div / mod / divmod: each takes one of two trailing forms:
+  // div / mod / divmod (+, - and * have nothing to choose): each takes one of two trailing forms:
   //   op(l, r [, policy])   explicit per-call policy (the division's rounding):
   //                         a named flag (round_floor) or make_policy<F>()
   //   op(l, r, ec)          error-code form (checked, a zero divisor sets ec)
   // detail::arith normalizes the form to a policy for the op's core.
 #define LIBQ_WHY_arith_action                                                                                   \
-  "add/sub/mul/div/mod take no hooks: on_clamp / on_wrap / on_error apply to a store - use b.on_clamp(f) etc. " \
+  "div/mod/divmod take no hooks: on_clamp / on_wrap / on_error apply to a store - use b.on_clamp(f) etc. "      \
   "or a cast"
 
   namespace detail
@@ -59,30 +59,6 @@ namespace q
     inline constexpr bool is_action_tag_v =
       is_clamp_action<A>::value || is_wrap_action<A>::value || is_error_action<A>::value;
 
-    struct add_op
-    {
-      template <class L, class R, class P>
-      constexpr auto operator()(const L& l, const R& r, P&& p) const
-      {
-        return addition<L, R>::add(l, r, std::forward<P>(p));
-      }
-    };
-    struct sub_op
-    {
-      template <class L, class R, class P>
-      constexpr auto operator()(const L& l, const R& r, P&& p) const
-      {
-        return add_op{}(l, -r, std::forward<P>(p));
-      }
-    };
-    struct mul_op
-    {
-      template <class L, class R, class P>
-      constexpr auto operator()(const L& l, const R& r, P&& p) const
-      {
-        return multiplication<L, R>::mul(l, r, std::forward<P>(p));
-      }
-    };
     struct div_op
     {
       template <class L, class R, class P>
@@ -172,9 +148,6 @@ namespace q
              && (detail::is_action_tag_v<std::remove_cvref_t<Args>> || ...))    \
   auto name(L const&, R const&, Args&&...) = delete (LIBQ_WHY_arith_action);
 
-  LIBQ_ARITH_FN(add, add_op)
-  LIBQ_ARITH_FN(sub, sub_op)
-  LIBQ_ARITH_FN(mul, mul_op)
   LIBQ_ARITH_FN(div, div_op)
   LIBQ_ARITH_FN(mod, mod_op)
   LIBQ_ARITH_FN(divmod, divmod_op)
@@ -529,7 +502,7 @@ namespace q
     requires detail::add_defined<L, R>
   [[nodiscard]] constexpr auto operator+(L lhs, R rhs)
   {
-    return q::add(lhs, rhs);
+    return detail::add_op{}(lhs, rhs, detail::call_policy<>{});
   }
   template <num_like L, num_like R>
     requires(!detail::add_defined<L, R>)
@@ -539,7 +512,7 @@ namespace q
     requires detail::sub_defined<L, R>
   [[nodiscard]] constexpr auto operator-(L lhs, R rhs)
   {
-    return q::sub(lhs, rhs);
+    return detail::sub_op{}(lhs, rhs, detail::call_policy<>{});
   }
   template <num_like L, num_like R>
     requires(!detail::sub_defined<L, R>)
@@ -549,7 +522,7 @@ namespace q
     requires detail::mul_defined<L, R>
   [[nodiscard]] constexpr auto operator*(L lhs, R rhs)
   {
-    return q::mul(lhs, rhs);
+    return detail::mul_op{}(lhs, rhs, detail::call_policy<>{});
   }
   template <num_like L, num_like R>
     requires(!detail::mul_defined<L, R>)
@@ -591,20 +564,6 @@ namespace q
 #undef LIBQ_WHY_div
 #undef LIBQ_WHY_mod
 #undef LIBQ_WHY_divmod
-
-  // add_all / mul_all: variadic folds
-  // (pairwise widening, same as `a + b + c` but reads cleaner; matches Chromium's `CheckAdd(a, b, c)`).
-  template <num_like First, num_like... Rest>
-  [[nodiscard]] constexpr auto add_all(const First& first, const Rest&... rest)
-  {
-    return (first + ... + rest);
-  }
-
-  template <num_like First, num_like... Rest>
-  [[nodiscard]] constexpr auto mul_all(const First& first, const Rest&... rest)
-  {
-    return (first * ... * rest);
-  }
 
   namespace detail
   {
@@ -964,9 +923,6 @@ namespace q
     };
   } // namespace detail
 
-  template <num_like Lhs, num_like Rhs>
-  using common_num_t = typename detail::common_num<Lhs, Rhs>::type;
-
   // std-vocabulary helpers: ADL-found `min` / `max` / `midpoint` for generic code.
   // min/max mirror std;
   // midpoint returns the *exact* average on a refined grid
@@ -1213,7 +1169,7 @@ namespace q
 
 } // namespace q
 
-// std::common_type is the grid hull (q::common_num_t above),
+// std::common_type is the grid hull (detail::common_num above),
 // so mixed-grid nums work in generic code (std::max over two grids, ranges).
 template <q::key K1, q::key K2>
   requires(q::detail::num_key<K1> && q::detail::num_key<K2>)

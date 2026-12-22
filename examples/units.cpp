@@ -44,8 +44,8 @@ int main()
   // 2. 20 ℃ as a point: 293.15 K counted from absolute zero, and 68 ℉, on shifted grids.
   using celsius = id<"[-50..50] 1/10 [deg_C] @ice_point round_half_away">;
   const celsius room{20, si::degree_Celsius}; // to 0.1 ℃
-  const auto k   {room.point_for(si::absolute_zero).in(si::kelvin)};
-  const auto f   {room.point_for(international::zeroth_degree_Fahrenheit).in(international::degree_Fahrenheit)};
+  const auto k   {room.point_in(si::kelvin)};
+  const auto f   {room.point_in(international::degree_Fahrenheit)};
   std::cout << "room:    " << room << " = " << k << " = " << f << '\n'; // 20.0 ℃ = 293.15 K = 68.00 ℉
   if (to_string(k) != "293.15 K" || to_string(f) != "68.00 ℉" || !(k == f))
     return 1;

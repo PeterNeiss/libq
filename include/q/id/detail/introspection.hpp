@@ -165,9 +165,9 @@ namespace q
                            std::has_single_bit(q) ? std::countr_zero(q) : -1, fits};
     }();
 
-    // A num or a plain number (integer, floating point, rational).
+    // A num or a plain number (integer, floating point, rational), what a store takes; no character and no bool.
     template <typename N>
-    concept numeric = num_like<N> or plain_number<N>;
+    concept numeric = num_like<N> || (plain_number<N> && !character_or_bool<N>);
   } // namespace detail
 
   // The internal plumbing: storage shape, raw and value conversion, dispatch.

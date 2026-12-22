@@ -268,14 +268,14 @@ TEST(ConstexprTest, constexpr_modulo_rounding_toward_zero) {
     static_assert(*m == 2);
 }
 
-// constexpr: add_all / mul_all folds
-TEST(ConstexprTest, constexpr_add_all_mul_all_folds) {
+// constexpr: sums and products of several operands
+TEST(ConstexprTest, constexpr_sums_and_products_of_several) {
     using v = id<"[0..100]">;
     constexpr v a{10}, b{20}, c{30}, d{40};
-    static_assert(add_all(a, b, c, d) == 100);
+    static_assert(a + b + c + d == 100);
 
     constexpr v p{2}, q{3}, r{5};
-    static_assert(mul_all(p, q, r) == 30);
+    static_assert(p * q * r == 30);
 }
 
 //---------------------------------------------------------------------------
@@ -320,13 +320,13 @@ TEST(ConstexprTest, constexpr_fold_clipped_to_target_grid) {
     constexpr ch a{30}, b{40}, c{45};
 
     // The widened sum is 115; the clamp constructor clips it to bus's interval.
-    static_assert(bus{add_all(a, b, c), clamp} == 100);
-    static_assert(bus{add_all(ch{10}, ch{-5}, ch{3}), clamp} == 8);
+    static_assert(bus{a + b + c, clamp} == 100);
+    static_assert(bus{ch{10} + ch{-5} + ch{3}, clamp} == 8);
 
     using small = id<"[0..50] clamp">;
     using v     = id<"[0..10]">;
-    static_assert(small{mul_all(v{4}, v{5}), clamp} == 20);
-    static_assert(small{mul_all(v{6}, v{10}), clamp} == 50); // 60 clamped
+    static_assert(small{v{4} * v{5}, clamp} == 20);
+    static_assert(small{v{6} * v{10}, clamp} == 50); // 60 clamped
 }
 
 // constexpr: the clamp constructor with a rounding mode

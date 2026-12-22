@@ -16,7 +16,7 @@ namespace q
   // A change of origin shifts the grid by the exact offset, a change of unit rescales it.
   //   auto t = point<si::degree_Celsius>(id<"[-40..60]">{20});   // 20 ℃, id<"[-40..60] [deg_C] @ice_point">
   //   t.quantity_from(si::absolute_zero)                         // 293.15 K… in ℃
-  //   t.point_for(si::absolute_zero).in(si::kelvin)              // the point 293.15 K
+  //   t.point_in(si::kelvin)                                      // the point 293.15 K
   template <key K>
     requires detail::origin_key<K>
   struct id<K>;
@@ -313,23 +313,22 @@ namespace q
     {
       return detail::make_point<O2>(quantity_from(o));
     }
-    // The same point in another unit.
-    template <q::unit_key U>
-      requires requires(const Q& q, unit_t<U> u) { q.in(u); }
-    [[nodiscard]] constexpr auto in(unit_t<U> u) const
-    {
-      return detail::make_point<O>(Value.in(u));
-    }
-    // The same point in unit U, counted from U's own origin: 350 ℉ → 530/3 ℃.
+    // The same point in unit U, counted from U's own origin: 350 ℉ → 530/3 ℃, 20 ℃ → 293.15 K.
     template <q::unit_key U>
       requires requires(const id& p, unit_t<U> u)
                {
-                 p.point_for(origin_t<detail::origin_of_unit(unit_t<U>::value)>{}).in(u);
+                 p.quantity_from(origin_t<detail::origin_of_unit(unit_t<U>::value)>{}).in(u);
                }
     [[nodiscard]] constexpr auto point_in(unit_t<U> u) const
     {
-      return point_for(origin_t<detail::origin_of_unit(unit_t<U>::value)>{}).in(u);
+      constexpr origin_ref to{detail::origin_of_unit(unit_t<U>::value)};
+      return detail::make_point<to>(quantity_from(origin_t<to>{}).in(u));
     }
+    // (in would keep this point's origin, so 20 ℃ would read 20 K.)
+    template <q::unit_key U>
+    void in(unit_t<U>) const = delete ("units: a point in another unit is p.point_in(u), counted from u's origin "
+                                       "(20 degrees Celsius are 293.15 K); to keep this origin, convert to a point "
+                                       "type that names it");
 
     template <q::quantity_like QR2>
       requires requires(Q& a, const QR2& b) { a += b; }

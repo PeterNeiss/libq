@@ -46,21 +46,22 @@ namespace q
   // information) alike. Angle is dimensionless, as in SI.
   struct unit_def;
 
-  // How a basis vector multiplies (basis_vector<"e₁", geometric<+1>>).
-  // A geometric one squares to Square (+1, -1 or 0), and two of them anticommute.
-  // An inner one squares to 1, and the product of two of them is 0.
-  // A polynomial one is a variable: its exponent adds as a unit's does, and it commutes with everything.
-  enum class basis_product : std::int8_t { none, geometric, inner, polynomial };
-  struct basis_rule
-  {
-    basis_product Product{basis_product::none};
-    std::int8_t   Square{0};
-
-    friend constexpr bool operator==(const basis_rule&, const basis_rule&) = default;
-  };
-
   namespace detail
   {
+    // How a basis vector multiplies (basis_vector<"e₁", geometric<+1>>).
+    // A geometric one squares to Square (+1, -1 or 0), and two of them anticommute.
+    // An inner one squares to 1, and the product of two of them is 0.
+    // A polynomial one is a variable: its exponent adds as a unit's does, and it commutes with everything.
+    enum class basis_product : std::int8_t { none, geometric, inner, polynomial };
+
+    struct basis_rule
+    {
+      basis_product Product{basis_product::none};
+      std::int8_t   Square{0};
+
+      friend constexpr bool operator==(const basis_rule&, const basis_rule&) = default;
+    };
+
     // A name of a kind or an origin: letters, digits and _ (a quantity's type spells it: [m]{height}, @ice_point).
     constexpr bool identifier_name(std::string_view s)
     {
@@ -100,30 +101,33 @@ namespace q
 
   // geometric<S>: the rule of a basis vector of a geometric algebra, by its square S (+1, -1 or 0).
   template <int Square>
-  inline constexpr basis_rule geometric = detail::geometric_rule(Square);
+  inline constexpr detail::basis_rule geometric = detail::geometric_rule(Square);
 
   // inner: the rule of a basis vector of Rⁿ with the dot product: b·b = 1 and b₁·b₂ = 0,
   // so the product of two vectors is their dot product, a number.
   // It is not associative: (b₁b₁)b₂ = b₂, but b₁(b₁b₂) = 0.
-  inline constexpr basis_rule inner{basis_product::inner, 1};
+  inline constexpr detail::basis_rule inner{detail::basis_product::inner, 1};
 
   // polynomial: the rule of a polynomial's variable x: x·x = x², and x commutes with everything,
   // so 3 + 2 x + x² is a sum of parts (units/geoalg.hpp); units/polynomial.hpp has its calculus.
-  inline constexpr basis_rule polynomial{basis_product::polynomial, 0};
+  inline constexpr detail::basis_rule polynomial{detail::basis_product::polynomial, 0};
 
-  // A base dimension: base_dimension<"currency"> (units/detail/define.hpp).
-  // A basis vector is one too (see basis_vector): its Rule says how it multiplies, and Vector is its unit.
-  // Vector is read only for a basis vector. A vector's exponent (a geometric or an inner one's) is 0 or 1;
-  // a polynomial variable's is any, as a unit's.
-  struct base_dimension_def
+  namespace detail
   {
-    std::string_view Name;
-    basis_rule       Rule{};
-    const unit_def*  Vector{};
+    // A base dimension: base_dimension<"currency"> (units/detail/define.hpp).
+    // A basis vector is one too (see basis_vector): its Rule says how it multiplies, and Vector is its unit.
+    // Vector is read only for a basis vector. A vector's exponent (a geometric or an inner one's) is 0 or 1;
+    // a polynomial variable's is any, as a unit's.
+    struct base_dimension_def
+    {
+      std::string_view Name;
+      basis_rule       Rule{};
+      const unit_def*  Vector{};
 
-    [[nodiscard]] constexpr bool basis() const { return Rule.Product != basis_product::none; }
-    [[nodiscard]] constexpr bool vector() const { return basis() && Rule.Product != basis_product::polynomial; }
-  };
+      [[nodiscard]] constexpr bool basis() const { return Rule.Product != basis_product::none; }
+      [[nodiscard]] constexpr bool vector() const { return basis() && Rule.Product != basis_product::polynomial; }
+    };
+  } // namespace detail
 
   struct dimension;
 
@@ -151,7 +155,7 @@ namespace q
     // so a dimension holds any number of them.
     // Two arrays of scalars, not one of pairs: GCC 16 cannot intern an array of a class type that equals one
     // already interned.
-    const base_dimension_def* const* Base{};
+    const detail::base_dimension_def* const* Base{};
     const std::int8_t*               Exp{};
     std::size_t                      Size{0}; // tested instead of the pointers (see big_int::Size)
 
@@ -304,7 +308,7 @@ namespace q
   } // namespace detail
 
   // The dimension of one base dimension (its exponent 1).
-  constexpr dimension dimension_of(const base_dimension_def& b)
+  constexpr dimension dimension_of(const detail::base_dimension_def& b)
   {
     detail::exponents u;
     u.add(&b, 1);
@@ -513,14 +517,15 @@ namespace q
     constexpr bool is_one() const { return Ratio == grid_number{1} && Pi == 0; }
   };
 
-  // mag<r>: a magnitude tag, mag<1000> * si::metre, mag<1_g / 3_g> * …
-  template <magnitude M>
-  struct mag_t
-  {
-    static constexpr magnitude value = M;
-  };
   namespace detail
   {
+    // mag<r>: a magnitude tag, mag<1000> * si::metre, mag<1_g / 3_g> * …
+    template <magnitude M>
+    struct mag_t
+    {
+      static constexpr magnitude value = M;
+    };
+
     template <auto R>
     inline constexpr mag_t<magnitude{grid_number{R}}>    mag{};
     inline constexpr mag_t<magnitude{grid_number{1}, 1}> mag_pi{};
@@ -531,14 +536,14 @@ namespace q
   } // namespace detail
 
   template <magnitude A, magnitude B>
-  consteval auto operator*(mag_t<A>, mag_t<B>)
+  consteval auto operator*(detail::mag_t<A>, detail::mag_t<B>)
   {
-    return mag_t<A * B>{};
+    return detail::mag_t<A * B>{};
   }
   template <magnitude A, magnitude B>
-  consteval auto operator/(mag_t<A>, mag_t<B>)
+  consteval auto operator/(detail::mag_t<A>, detail::mag_t<B>)
   {
-    return mag_t<A / B>{};
+    return detail::mag_t<A / B>{};
   }
 
   // kind_def: a quantity kind (length, height, speed, energy, torque…).
@@ -550,34 +555,32 @@ namespace q
   struct kind_def;
   struct origin_def;
 
-  // A reference to a kind's definition, a static object (a parent kind, a unit's kind, a quantity's kind).
-  // None is the named object kind_def::none, never null: a reference is tested by content (detail::has:
-  // kind_def::none has no name), never against nullptr, and compared by content, never by address
-  // (under GCC's -fsanitize=undefined `&obj == nullptr`, and under -fsanitize=pointer-compare `&a == &b`,
-  // is no constant expression). A plain pointer, so that a type which holds one prints and mangles the
-  // definition's name: (& q::units::isq::length_def).
-  using kind_ref = const kind_def*;
   namespace detail
   {
+    // A reference to a kind's definition, a static object (a parent kind, a unit's kind, a quantity's kind).
+    // None is the named object kind_def::none, never null: a reference is tested by content (detail::has:
+    // kind_def::none has no name), never against nullptr, and compared by content, never by address
+    // (under GCC's -fsanitize=undefined `&obj == nullptr`, and under -fsanitize=pointer-compare `&a == &b`,
+    // is no constant expression). A plain pointer, so that a type which holds one prints and mangles the
+    // definition's name: (& q::units::isq::length_def).
+    using kind_ref = const kind_def*;
+
     constexpr bool has(kind_ref k);
-  } // namespace detail
 
-  struct kind_factor
-  {
-    const kind_def* Kind{};
-    std::int8_t     Exp{};
-    friend constexpr bool operator==(const kind_factor& a, const kind_factor& b);
-  };
+    struct kind_factor
+    {
+      const kind_def* Kind{};
+      std::int8_t     Exp{};
+      friend constexpr bool operator==(const kind_factor& a, const kind_factor& b);
+    };
 
-  namespace detail
-  {
     inline constexpr std::size_t max_kind_factors = 6;
   } // namespace detail
 
   // A product of named kinds to integer powers, sorted by name.
   struct recipe
   {
-    kind_factor F[detail::max_kind_factors]{};
+    detail::kind_factor F[detail::max_kind_factors]{};
     std::int8_t Size{0};
     // (Assigned as an lvalue only: an assignment to reference::derived() would change nothing.)
     constexpr recipe& operator=(const recipe&) & = default;
@@ -587,12 +590,15 @@ namespace q
     }
   };
 
-  // An anonymous kind expression: what length / time is, before it is named.
-  struct kind_expr
+  namespace detail
   {
-    recipe    Recipe{};
-    dimension Dim{};
-  };
+    // An anonymous kind expression: what length / time is, before it is named.
+    struct kind_expr
+    {
+      recipe    Recipe{};
+      dimension Dim{};
+    };
+  } // namespace detail
 
   // A kind's options, all optional:
   //   .distinct  true for a kind that never mixes with its siblings, although
@@ -602,14 +608,14 @@ namespace q
   struct kind_options
   {
     bool      distinct{false};
-    kind_expr recipe{};
+    detail::kind_expr recipe{};
   };
 
   struct kind_def
   {
     std::string_view Name;
     dimension        Dim{};
-    kind_ref         Parent{&none};
+    detail::kind_ref         Parent{&none};
     recipe           Recipe{};
     bool             Distinct{false};
 
@@ -623,7 +629,7 @@ namespace q
     template <const kind_def* P>
     constexpr kind_def(std::string_view name, kind_t<P>) : Name{named(name)}, Dim{P->Dim}, Parent{P} {}
     // A derived root: named by its recipe.
-    constexpr kind_def(std::string_view name, const kind_expr& e)
+    constexpr kind_def(std::string_view name, const detail::kind_expr& e)
       : Name{named(name)}, Dim{e.Dim}, Recipe{e.Recipe} {}
     // Any of these with options, as kind<"name", parent, options> takes them:
     // kind_def{"velocity", isq::speed, {.recipe = isq::displacement / isq::duration}}.
@@ -671,15 +677,10 @@ namespace q
       return same(a->Parent, b->Parent);
     }
 
-  } // namespace detail
-
-  constexpr bool operator==(const kind_factor& a, const kind_factor& b)
-  {
-    return detail::same(a.Kind, b.Kind) && a.Exp == b.Exp;
-  }
-
-  namespace detail
-  {
+    constexpr bool operator==(const kind_factor& a, const kind_factor& b)
+    {
+      return same(a.Kind, b.Kind) && a.Exp == b.Exp;
+    }
 
     // The kind's kind root: the first Distinct kind on the way up, else the root.
     consteval const kind_def* kind_root(const kind_def* s)
@@ -766,7 +767,7 @@ namespace q
   struct kind_t
   {
     static constexpr const kind_def* value = S;
-    constexpr operator kind_ref() const { return S; } // unit_options{.kind = isq::frequency}
+    constexpr operator detail::kind_ref() const { return S; } // unit_options{.kind = isq::frequency}
     // isq::height[si::metre], defined after unit_t and reference_t.
     template <class U>
     consteval auto operator[](U) const;
@@ -799,12 +800,12 @@ namespace q
   } // namespace detail
 
   template <detail::kind_operand A, detail::kind_operand B>
-  consteval kind_expr operator*(A a, B b)
+  consteval detail::kind_expr operator*(A a, B b)
   {
     return detail::kind_combine(detail::expr_of(a), detail::expr_of(b), 1);
   }
   template <detail::kind_operand A, detail::kind_operand B>
-  consteval kind_expr operator/(A a, B b)
+  consteval detail::kind_expr operator/(A a, B b)
   {
     return detail::kind_combine(detail::expr_of(a), detail::expr_of(b), -1);
   }
@@ -813,23 +814,32 @@ namespace q
   template <detail::kind_operand A, detail::kind_operand B>
   consteval bool operator==(A a, B b)
   {
-    const kind_expr x{detail::expr_of(a)}, y{detail::expr_of(b)};
+    const detail::kind_expr x{detail::expr_of(a)}, y{detail::expr_of(b)};
     return x.Recipe == y.Recipe && x.Dim == y.Dim;
   }
 
   template <int N, detail::kind_operand A>
-  consteval kind_expr pow(A a)
+  consteval detail::kind_expr pow(A a)
   {
-    kind_expr r{};
+    detail::kind_expr r{};
     for (int i = 0; i < (N < 0 ? -N : N); ++i)
       r = detail::kind_combine(r, detail::expr_of(a), N < 0 ? -1 : 1);
     return r;
   }
   template <detail::kind_operand A>
-  consteval kind_expr inverse(A a)
+  consteval detail::kind_expr inverse(A a)
   {
-    return detail::kind_combine(kind_expr{}, detail::expr_of(a), -1);
+    return detail::kind_combine(detail::kind_expr{}, detail::expr_of(a), -1);
   }
+  // An operand may be a type of q::detail (a kind_expr, a mag_t), whose functions are looked up there.
+  namespace detail
+  {
+    using q::operator*;
+    using q::operator/;
+    using q::operator==;
+    using q::inverse;
+    using q::pow;
+  } // namespace detail
 
   // origin_def: where a point's number counts from.
   // An absolute origin (absolute zero) or one at an exact offset from one, in the coherent unit of the dimension
@@ -901,29 +911,29 @@ namespace q
     {
       return has(o) && has(o->Absolute) ? o->Offset : grid_number{0};
     }
-  } // namespace detail
 
-  // A short text held by value (a symbol, a name), so that a type which holds one is structural:
-  // a template argument, as in unit<"ftm", …> and {.ascii = "R"}.
-  struct symbol_text
-  {
-    static constexpr std::size_t capacity = 64;
-    char                         Text[capacity]{};
-    std::uint8_t                 Size{0};
-
-    constexpr symbol_text() = default;
-    template <std::size_t N>
-    consteval symbol_text(const char (&s)[N]) : Size{static_cast<std::uint8_t>(N - 1)}
+    // A short text held by value (a symbol, a name), so that a type which holds one is structural:
+    // a template argument, as in unit<"ftm", …> and {.ascii = "R"}.
+    struct symbol_text
     {
-      if (N > capacity)
-        q::detail::constexpr_error<"units: a symbol or name is at most 63 bytes">();
-      for (std::size_t i = 0; i + 1 < N; ++i)
-        Text[i] = s[i];
-    }
-    [[nodiscard]] constexpr std::string_view view() const { return {Text, Size}; }
-    [[nodiscard]] constexpr bool empty() const { return Size == 0; }
-    friend constexpr bool operator==(const symbol_text&, const symbol_text&) = default;
-  };
+      static constexpr std::size_t capacity = 64;
+      char                         Text[capacity]{};
+      std::uint8_t                 Size{0};
+
+      constexpr symbol_text() = default;
+      template <std::size_t N>
+      consteval symbol_text(const char (&s)[N]) : Size{static_cast<std::uint8_t>(N - 1)}
+      {
+        if (N > capacity)
+          q::detail::constexpr_error<"units: a symbol or name is at most 63 bytes">();
+        for (std::size_t i = 0; i + 1 < N; ++i)
+          Text[i] = s[i];
+      }
+      [[nodiscard]] constexpr std::string_view view() const { return {Text, Size}; }
+      [[nodiscard]] constexpr bool empty() const { return Size == 0; }
+      friend constexpr bool operator==(const symbol_text&, const symbol_text&) = default;
+    };
+  } // namespace detail
 
   // A named unit's options, all optional (designated, in this order):
   //   .ascii         the ASCII symbol ("ohm" for Ω), else the symbol itself
@@ -932,22 +942,22 @@ namespace q
   //   .space_before  false for a symbol written against the number (90°)
   struct unit_options
   {
-    symbol_text ascii{};
-    kind_ref    kind{&kind_def::none};
+    detail::symbol_text ascii{};
+    detail::kind_ref    kind{&kind_def::none};
     origin_ref  origin{&origin_def::none};
     bool        space_before{true};
   };
 
-  struct unit_atom
-  {
-    const unit_def* U{};
-    std::int8_t     Prefix{0}; // power of ten
-    std::int8_t     Exp{0};
-    friend constexpr bool operator==(const unit_atom& a, const unit_atom& b);
-  };
-
   namespace detail
   {
+    struct unit_atom
+    {
+      const unit_def* U{};
+      std::int8_t     Prefix{0}; // power of ten
+      std::int8_t     Exp{0};
+      friend constexpr bool operator==(const unit_atom& a, const unit_atom& b);
+    };
+
     inline constexpr std::size_t max_unit_atoms = 6;
   } // namespace detail
 
@@ -957,12 +967,12 @@ namespace q
   // and a type name spells none.
   struct unit_value
   {
-    unit_atom Atoms[detail::max_unit_atoms]{};
+    detail::unit_atom Atoms[detail::max_unit_atoms]{};
     magnitude Scale{};
 
     constexpr unit_value() = default;
     constexpr unit_value(const unit_def& u) : Atoms{{&u, 0, 1}} {}
-    constexpr explicit unit_value(unit_atom a) : Atoms{a} {} // (by value: see reference)
+    constexpr explicit unit_value(detail::unit_atom a) : Atoms{a} {} // (by value: see reference)
     // (Assigned as an lvalue only: an assignment to reference::unit() would change nothing.)
     constexpr unit_value& operator=(const unit_value&) & = default;
 
@@ -1043,26 +1053,26 @@ namespace q
   struct unit_def
   {
     std::string_view Utf8;
-    symbol_text      Ascii; // empty: the symbol itself
+    detail::symbol_text      Ascii; // empty: the symbol itself
     dimension        Dim{};
     magnitude        Mag{};
-    kind_ref         Kind{&kind_def::none};
+    detail::kind_ref         Kind{&kind_def::none};
     bool             SpaceBefore{true};
     origin_ref       Origin{&origin_def::none}; // the default origin of its points (K: absolute zero)
 
     // A base unit of a kind: the coherent unit of its dimension, or a scale of it (g: 1/1000 of the coherent kg).
     template <const kind_def* K>
     constexpr unit_def(std::string_view sym, kind_t<K>, unit_options o = {})
-      : unit_def{sym, mag_t<magnitude{}>{}, kind_t<K>{}, o} {}
+      : unit_def{sym, detail::mag_t<magnitude{}>{}, kind_t<K>{}, o} {}
     template <magnitude M, const kind_def* K>
-    constexpr unit_def(std::string_view sym, mag_t<M>, kind_t<K>, unit_options o = {})
+    constexpr unit_def(std::string_view sym, detail::mag_t<M>, kind_t<K>, unit_options o = {})
       : Utf8{detail::unit_symbol_of(sym)}, Ascii{detail::checked_ascii(o.ascii)}, Dim{K->Dim}, Mag{M}, Kind{K},
         SpaceBefore{o.space_before}, Origin{o.origin} {}
     // A unit given by its magnitude and dimension, its kind and origin the options' (the catalog's form:
     // unit_def{"W", detail::mag<1>, q::detail::si_dimension({.L = 2, .M = 1, .T = -3})}, which forms no unit to
     // define one).
     template <magnitude M>
-    constexpr unit_def(std::string_view sym, mag_t<M>, dimension d, unit_options o = {})
+    constexpr unit_def(std::string_view sym, detail::mag_t<M>, dimension d, unit_options o = {})
       : Utf8{detail::unit_symbol_of(sym)}, Ascii{detail::checked_ascii(o.ascii)}, Dim{d}, Mag{M}, Kind{o.kind},
         SpaceBefore{o.space_before}, Origin{o.origin}
     {
@@ -1099,12 +1109,12 @@ namespace q
   struct basis_vector_def
   {
     unit_def           Unit;
-    base_dimension_def Self;
+    detail::base_dimension_def Self;
 
-    consteval basis_vector_def(std::string_view sym, basis_rule rule, unit_options o = {})
+    consteval basis_vector_def(std::string_view sym, detail::basis_rule rule, unit_options o = {})
       : Unit{sym, o}, Self{sym, rule, &Unit}
     {
-      if (rule.Product == basis_product::none)
+      if (rule.Product == detail::basis_product::none)
         q::detail::constexpr_error<"units: a basis vector has a rule - geometric<S>">();
       if (detail::has(o.kind) || detail::has(o.origin))
         q::detail::constexpr_error<"units: a basis vector has no kind or origin">();
@@ -1121,15 +1131,10 @@ namespace q
              && same(a->Kind, b->Kind) && same(a->Origin, b->Origin);
     }
 
-  } // namespace detail
-
-  constexpr bool operator==(const unit_atom& a, const unit_atom& b)
-  {
-    return detail::same(a.U, b.U) && a.Prefix == b.Prefix && a.Exp == b.Exp;
-  }
-
-  namespace detail
-  {
+    constexpr bool operator==(const unit_atom& a, const unit_atom& b)
+    {
+      return same(a.U, b.U) && a.Prefix == b.Prefix && a.Exp == b.Exp;
+    }
 
     constexpr bool atom_before(const unit_atom& a, const unit_atom& b)
     {
@@ -1343,7 +1348,7 @@ namespace q
   } // namespace detail
 
   // The kind a unit measures: a named unit's (with a prefix too), else none.
-  consteval kind_ref kind_of(const unit_value& u)
+  consteval detail::kind_ref kind_of(const unit_value& u)
   {
     return detail::is_single_named(u) ? u.Atoms[0].U->Kind : &kind_def::none;
   }
@@ -1360,10 +1365,7 @@ namespace q
     {
       return same(absolute_of(a), absolute_of(b)) && offset_of(a) == offset_of(b);
     }
-  } // namespace detail
 
-  namespace detail
-  {
     // The kind a unit defined by U inherits: its one factor's (min: 60 s).
     consteval kind_ref inherited_kind(const unit_value& u)
     {
@@ -1437,22 +1439,22 @@ namespace q
     return unit_type<detail::unit_mul(unit_t<A>::value, unit_t<B>::value, -1)>{};
   }
   template <magnitude M, unit_key B>
-  consteval auto operator*(mag_t<M>, unit_t<B>)
+  consteval auto operator*(detail::mag_t<M>, unit_t<B>)
   {
     return unit_type<detail::unit_scaled(unit_t<B>::value, M)>{};
   }
   template <magnitude M, unit_key B>
-  consteval auto operator/(mag_t<M>, unit_t<B>)
+  consteval auto operator/(detail::mag_t<M>, unit_t<B>)
   {
     return unit_type<detail::unit_scaled(detail::unit_pow(unit_t<B>::value, -1), M)>{};
   }
   template <unit_key B, magnitude M>
-  consteval auto operator*(unit_t<B>, mag_t<M>)
+  consteval auto operator*(unit_t<B>, detail::mag_t<M>)
   {
     return unit_type<detail::unit_scaled(unit_t<B>::value, M)>{};
   }
   template <unit_key B, magnitude M>
-  consteval auto operator/(unit_t<B>, mag_t<M>)
+  consteval auto operator/(unit_t<B>, detail::mag_t<M>)
   {
     return unit_type<detail::unit_scaled(unit_t<B>::value, magnitude{} / M)>{};
   }
@@ -1508,7 +1510,7 @@ namespace q
   // Equal references are equal members (a kind compares by content), so they are one template argument.
   struct reference
   {
-    kind_ref   Kind{&kind_def::none};
+    detail::kind_ref   Kind{&kind_def::none};
     unit_value U{};
     bool       KindOf{false};
     recipe     Derived{}; // (KindOf and Derived last: false and empty drop out of a mangled name)
@@ -1516,7 +1518,7 @@ namespace q
     constexpr reference() = default;
     // (By value: a member copied from a const object through a reference keeps its const in GCC's template
     // argument, which then differs from an equal one.)
-    constexpr reference(kind_ref k, bool any_of_kind, recipe derived, unit_value u)
+    constexpr reference(detail::kind_ref k, bool any_of_kind, recipe derived, unit_value u)
       : Kind{k}, U{u}, KindOf{any_of_kind}, Derived{derived} {}
     // A unit tag as a reference: id<quantity_key<si::metre, …>>.
     template <unit_key K>
@@ -1525,7 +1527,7 @@ namespace q
                   unit_t<K>::value} {}
 
     [[nodiscard]] constexpr unit_value unit() const { return U; }
-    [[nodiscard]] constexpr kind_ref   kind() const { return Kind; }
+    [[nodiscard]] constexpr detail::kind_ref   kind() const { return Kind; }
     [[nodiscard]] constexpr bool       kind_of() const { return KindOf; }
     [[nodiscard]] constexpr recipe     derived() const { return Derived; }
     // The same kind facts on another unit.
@@ -1546,7 +1548,7 @@ namespace q
 
   consteval reference reference_of(const unit_value& u)
   {
-    const kind_ref k{kind_of(u)};
+    const detail::kind_ref k{kind_of(u)};
     return reference{k, detail::has(k), recipe{}, u};
   }
 
@@ -1574,7 +1576,7 @@ namespace q
 
   // A reference tag (isq::height[si::metre]): a unit with a kind. Its type is its text, and value is the reference
   // the text names, read where it is first asked.
-  template <reference_key Key>
+  template <detail::reference_key Key>
   struct reference_t
   {
     static constexpr reference value = detail::reference_value_of<Key>();
@@ -1586,10 +1588,7 @@ namespace q
     // The tag of the reference R.
     template <reference R>
     using reference_type = reference_t<checked_reference_key<R>()>;
-  } // namespace detail
 
-  namespace detail
-  {
     template <class T>
     inline constexpr bool is_unit_tag_v = false;
     template <unit_key U>
@@ -1611,7 +1610,7 @@ namespace q
   {
     return reference_of(unit_t<U>::value);
   }
-  template <reference_key R>
+  template <detail::reference_key R>
   consteval reference reference_of(reference_t<R>)
   {
     return reference_t<R>::value;
@@ -1624,7 +1623,7 @@ namespace q
     static_assert(detail::is_unit_tag_v<U>, "units: kind[unit] takes a unit");
     constexpr unit_value u{U::value};
     static_assert(dimension_of(u) == S->Dim, "units: kind[unit] - the unit has another dimension than the kind");
-    constexpr kind_ref k{kind_of(u)};
+    constexpr detail::kind_ref k{kind_of(u)};
     static_assert(!detail::has(k) || detail::same(detail::kind_root(k), detail::kind_root(S)),
                   "units: kind[unit] - the unit measures another kind of quantity (Hz for activity?)");
     return detail::reference_type<reference{S, false, recipe{}, u}>{};

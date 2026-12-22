@@ -23,6 +23,16 @@
 #include <vector>
 
 // units.hpp: dimensions, units, conversions, quantity kinds, arithmetic, text.
+// Kinds and magnitudes combine without a using-directive: their operators are found through the operands.
+namespace kind_operators_without_using {
+constexpr auto speed        = q::isq::length / q::isq::duration;
+constexpr auto speed_square = (q::isq::length * q::isq::length) / (q::isq::duration * q::isq::duration);
+static_assert(speed * speed == speed_square && pow<2>(speed) == speed_square);
+static_assert(speed == q::isq::length / q::isq::time && !(speed / q::isq::duration == speed));
+static_assert(inverse(speed) == q::isq::duration / q::isq::length);
+constexpr auto half_turn = q::pi * q::si::radian; // (a magnitude times a unit)
+} // namespace kind_operators_without_using
+
 namespace units_tests {
 using namespace q;
 
@@ -300,14 +310,13 @@ TEST(UnitsTest, points_shift_their_grid_between_origins) {
     static_assert(lower_of<Q> == rational(23315, 100) && upper_of<Q> == rational(33315, 100));
     EXPECT_EQ(rational{q.numerical_value_in(si::degree_Celsius)}, rational(29315, 100));
     // As a kelvin point.
-    const auto k = t.point_for(si::absolute_zero).in(si::kelvin);
+    const auto k = t.point_in(si::kelvin);
     EXPECT_EQ(to_string(k), "293.15 K");
     EXPECT_TRUE(k == t);
     // 68 ℉ is 20 ℃.
     const auto f = point<international::degree_Fahrenheit>(id<"[0..100]">{68});
     EXPECT_TRUE(f == t);
-    EXPECT_EQ(rational{f.point_for(si::ice_point)
-                           .in(si::degree_Celsius)
+    EXPECT_EQ(rational{f.point_in(si::degree_Celsius) // counted from the ice point
                            .quantity_from_origin()
                            .numerical_value_in(si::degree_Celsius)},
               rational(20));
@@ -875,7 +884,7 @@ TEST(UnitsApiTest, adc_counts) {
 } // namespace q::units::units_api_tests
 
 // num's algorithms on quantities: policy hooks, ++/--, try_make,
-// mul<C>/div<C>, add_all/mul_all/sum, parse, the conversion predicates,
+// mul<C>/div<C>, sum, parse, the conversion predicates,
 // the clamp constructor/the wrap constructor, dot/cross/lerp, and sin/cos of an angle in
 // a unit with a factor of π.
 namespace q::units::units_algorithms_tests {
@@ -963,8 +972,8 @@ TEST(UnitsAlgorithmsTest, folds_sum_and_parse) {
     const std::array<id<"[0..1000] [ms]">, 2> waits{id<"[0..1000] [ms]">{250, ms},
                                                                id<"[0..1000] [ms]">{1000, ms}};
     EXPECT_EQ(to_string(*sum<id<"[0..10] 1/1000 [s]">>(waits)), "1.250 s");
-    EXPECT_EQ(to_string(add_all(1_q * HP, 2_q * HP, 3_q * HP)), "6 HP");
-    EXPECT_EQ(to_string(mul_all(2_q * si::metre, 3_q * si::metre, 0.5_q)), "3 m²");
+    EXPECT_EQ(to_string(1_q * HP + 2_q * HP + 3_q * HP), "6 HP");
+    EXPECT_EQ(to_string(2_q * si::metre * 3_q * si::metre * 0.5_q), "3 m²");
 
     EXPECT_EQ(to_string(*parse<usd_t>("12.34 HP")), "12.34 HP");
     EXPECT_EQ(parse<usd_t>("12.3x HP").error(), error::invalid_format);

@@ -26,7 +26,7 @@ int main()
 
   // A temperature is a point; its origin moves by an exact offset.
   auto room = point<si::degree_Celsius>(id<"[-50..50] 1/10">{20});
-  std::cout << "20 C in K          = " << room.point_for(si::absolute_zero).in(si::kelvin) << "\n";
+  std::cout << "20 C in K          = " << room.point_in(si::kelvin) << "\n";
 
   // One dimension, two kinds: hertz and becquerel are both 1/s.
   id<"[0..1000] [Hz]"> f{50, si::hertz};

@@ -43,7 +43,7 @@ namespace q
 {
   // A definition object of type T, named by a template argument:
   // T{name, args…} as a static member, which gives it static storage and one identity.
-  template <class T, symbol_text Name, auto... Args>
+  template <class T, detail::symbol_text Name, auto... Args>
   struct definition
   {
     static constexpr T value{Name.view(), Args...};
@@ -98,29 +98,29 @@ namespace q
   // unit<"sym", definition, options>: a unit of your own.
   // The definition is the quantity it equals (1.8288_q * si::metre), another unit (si::joule / si::second),
   // or a kind, whose base unit it then is.
-  template <symbol_text Sym, auto Def, unit_options O = {}>
+  template <detail::symbol_text Sym, auto Def, unit_options O = {}>
   inline constexpr auto unit =
     detail::unit_tag<definition<unit_def, Sym, detail::unit_definition<Def>::value, O>::value>;
 
   // kind<"name", parent, options>: a kind of quantity.
   // The parent is a kind (depth under length), a product of kinds (speed: length / duration)
   // or a dimension (a base quantity).
-  template <symbol_text Name, auto Parent, kind_options O = {}>
+  template <detail::symbol_text Name, auto Parent, kind_options O = {}>
   inline constexpr auto kind = detail::kind_tag<definition<kind_def, Name, Parent, O>::value>;
 
   // base_dimension<"name">: a dimension of your own, which mixes with no other.
-  template <symbol_text Name>
-  inline constexpr dimension base_dimension = dimension_of(definition<base_dimension_def, Name>::value);
+  template <detail::symbol_text Name>
+  inline constexpr dimension base_dimension = dimension_of(definition<detail::base_dimension_def, Name>::value);
 
   // base_unit<"sym", "dimension">: a unit of something that mixes with nothing else (money, pixels, counts):
   // a new dimension, its kind, and this unit.
-  template <symbol_text Sym, symbol_text Dimension, unit_options O = {}>
+  template <detail::symbol_text Sym, detail::symbol_text Dimension, unit_options O = {}>
   inline constexpr auto base_unit = unit<Sym, kind<Dimension, base_dimension<Dimension>>, O>;
 
   // origin<"name", where>: where points count from.
   // An absolute origin is named by a kind or a dimension; any other lies at a point of one:
   // origin<"ice_point", si::absolute_zero + 273.15_q * si::kelvin>.
-  template <symbol_text Name, auto Def>
+  template <detail::symbol_text Name, auto Def>
   inline constexpr auto origin = detail::origin_tag<definition<origin_def, Name, Def>::value>;
 
   namespace detail
@@ -175,7 +175,7 @@ namespace q
 
   // basis_vector<"e₁", geometric<+1>>: a basis vector, by how it multiplies: geometric<S> for a geometric algebra,
   // by its square S (+1, -1 or 0).
-  template <symbol_text Sym, basis_rule Rule, unit_options O = {}>
+  template <detail::symbol_text Sym, detail::basis_rule Rule, unit_options O = {}>
   inline constexpr auto basis_vector = detail::unit_tag<definition<basis_vector_def, Sym, Rule, O>::value>;
 } // namespace q
 
