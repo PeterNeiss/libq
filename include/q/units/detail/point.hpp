@@ -241,6 +241,19 @@ namespace q
       return detail::make_point_ref(*this, Value.template with<policy_of<Pol>>());
     }
 
+    // The count of notches above Lower, and back, as on the quantity.
+    [[nodiscard]] constexpr auto step() const noexcept
+      requires requires(const Q& q) { q.step(); }
+    {
+      return Value.step();
+    }
+    template <class I, class... Pol>
+      requires(sizeof...(Pol) <= 1) && requires(const I& i, Pol&&... pol) { Q::from_step(i, pol...); }
+    [[nodiscard]] static constexpr auto from_step(const I& i, Pol&&... pol)
+    {
+      return detail::lift_to<id>(Q::from_step(i, std::forward<Pol>(pol)...));
+    }
+
     // One notch up or down, and a cursor's value, as on the quantity.
     constexpr id& operator++()
       requires requires(Q& q) { ++q; }
@@ -443,6 +456,20 @@ namespace q
       }
     };
   } // namespace detail
+
+  // The limits of a point type are points at its origin, its notch is a difference:
+  // upper_of<id<"[-40..60] [deg_C] @ice_point">> is the point 60 ℃.
+  template <detail::has_limits P>
+    requires point_like<P>
+  inline constexpr auto lower_of<P> =
+    detail::make_point<std::remove_cvref_t<P>::origin>(lower_of<typename std::remove_cvref_t<P>::quantity_type>);
+  template <detail::has_limits P>
+    requires point_like<P>
+  inline constexpr auto upper_of<P> =
+    detail::make_point<std::remove_cvref_t<P>::origin>(upper_of<typename std::remove_cvref_t<P>::quantity_type>);
+  template <detail::has_limits P>
+    requires point_like<P>
+  inline constexpr auto notch_of<P> = notch_of<typename std::remove_cvref_t<P>::quantity_type>;
 
   // point<si::degree_Celsius>(v): a point at the unit's default origin (the implicit zero for a unit without one).
   template <auto U, num_like V>

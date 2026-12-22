@@ -96,16 +96,13 @@ constexpr std::array num_only{
 };
 
 // Member functions of a num without a quantity counterpart: properties of
-// the number in one unit (5 km and 5000 m have other raws, numerators and
-// notch indices). A quantity's number is numerical_value_in(u), and these are
+// the number in one unit (5 km and 5000 m have other raws and numerators). A quantity's number is numerical_value_in(u), and these are
 // its members.
 constexpr std::array member_only{
     std::string_view{"raw"},
     std::string_view{"from_raw"},
     std::string_view{"numerator"},
     std::string_view{"denominator"},
-    std::string_view{"step"},
-    std::string_view{"from_step"},
 };
 
 // The functions with a point form, checked below, and why the others have none.
@@ -545,4 +542,68 @@ TEST(UnitsParityTest, hash_and_numeric_limits_of_points) {
     EXPECT_TRUE((lim::min() == celsius{std::numeric_limits<celsius::quantity_type>::min()}));
     std::unordered_set<celsius> set{celsius{3, deg_C}, celsius{4, deg_C}, celsius{3, deg_C}};
     EXPECT_EQ(set.size(), 2u);
+}
+
+// The limits and the notch of a type with a unit carry it: quantities, and a point's limits points.
+template <class T>
+concept has_grid = requires { grid_of<T>; };
+template <class T>
+concept has_limits = requires {
+    lower_of<T>;
+    upper_of<T>;
+    notch_of<T>;
+};
+TEST(UnitsParityTest, limits_have_the_unit) {
+    static_assert(has_limits<num> && has_limits<metres> && has_limits<celsius> && !has_limits<int>);
+    static_assert(has_grid<num> && !has_grid<metres> && !has_grid<celsius>); // a grid has no unit: grid_of<Q::rep>
+    static_assert(std::same_as<decltype(lower_of<num>), const grid_number>);
+    static_assert(lower_of<metres> == 0_q * si::metre && upper_of<metres> == 100_q * si::metre);
+    static_assert(upper_of<const metres&> == upper_of<metres>);
+    static_assert(upper_of<km> == 10'000_q * si::metre && notch_of<km> == 1_q * si::kilo(si::metre));
+    static_assert(point_like<decltype(upper_of<celsius>)> && quantity_like<decltype(notch_of<celsius>)>);
+    static_assert(upper_of<celsius> == point<deg_C>(60_q) && lower_of<celsius> == point<deg_C>(-40_q));
+    static_assert(notch_of<celsius> == 0.1_q * si::kelvin);
+    EXPECT_TRUE(upper_of<metres> == std::numeric_limits<metres>::max());
+    EXPECT_TRUE(upper_of<celsius> == std::numeric_limits<celsius>::max());
+
+    // policy_of too: it answered "no flags" for a type with a unit.
+    static_assert(has_flag(policy_of<id<"[0..9] [m] clamp">>, clamp) && policy_of<metres> == checked);
+    static_assert(has_flag(policy_of<id<"[0..9] [K] @absolute_zero wrap">>, wrap));
+    static_assert(!has_flag(policy_of<id<"[0..9] [m] unsafe">>, checked));
+}
+
+TEST(UnitsParityTest, steps_of_quantities_and_points) {
+    static_assert(step_count_of<metres> == 100 && step_count_of<celsius> == 1000);
+    static_assert(std::same_as<step_t<metres>, step_t<num>>);
+    const metres m{7, si::metre};
+    EXPECT_TRUE(m.step() == 7);
+    static_assert(std::same_as<decltype(metres::from_step(m.step())), metres>); // every step is a value
+    EXPECT_TRUE(metres::from_step(m.step()) == m);
+    EXPECT_EQ(metres::from_step(101).error(), error::overflow);
+    EXPECT_TRUE(metres::from_step(101, clamp) == upper_of<metres>);
+    const celsius c{-39.5, deg_C};
+    EXPECT_TRUE(c.step() == 5);
+    EXPECT_TRUE(celsius::from_step(c.step()) == c);
+    EXPECT_TRUE(*celsius::from_step(1000) == upper_of<celsius>);
+}
+
+template <class A, class B>
+concept can_mod_assign = requires(A& a, const B& b) { a %= b; };
+TEST(UnitsParityTest, modulo_assignment) {
+    metres m{17, si::metre};
+    m %= 5_q * si::metre;
+    EXPECT_TRUE(m == 2_q * si::metre);
+    m = metres{17, si::metre};
+    m %= si::metre; // a unit is one of itself
+    EXPECT_TRUE(m == 0_q * si::metre);
+    // A divisor whose grid holds 0 names a channel, as on a num.
+    static_assert(!can_mod_assign<metres, metres> && !can_mod_assign<num, num>);
+    static_assert(!can_mod_assign<metres, seconds> && !can_mod_assign<metres, num>);
+    error ec{};
+    m = metres{17, si::metre};
+    m.on_error(ec) %= metres{0, si::metre};
+    EXPECT_EQ(ec, error::division_by_zero);
+    ec = error{};
+    m.on_error(ec) %= metres{5, si::metre};
+    EXPECT_TRUE(ec == error{} && m == 2_q * si::metre);
 }

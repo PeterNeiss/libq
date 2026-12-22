@@ -1405,13 +1405,15 @@ namespace q
   //   with the same raw type as T's index.
   // - step_count_of<T>: (Upper − Lower)/Notch as a point of 0 bytes, the largest index,
   //   one less than the number of values.
-  template <num_like T>
-    requires(!detail::continuous_grid(grid_of<T>))
-  using step_t = id<key{detail::index_grid(grid_of<T>)}>;
+  // T may be a quantity or a point: its number's steps.
+  template <detail::steppable T>
+    requires(!detail::continuous_grid(grid_of<detail::step_number_t<T>>))
+  using step_t = id<key{detail::index_grid(grid_of<detail::step_number_t<T>>)}>;
 
-  template <num_like T>
-    requires(!detail::continuous_grid(grid_of<T>))
-  inline constexpr auto step_count_of = detail::point_v<grid_number{grid_of<T>.step_count()}>;
+  template <detail::steppable T>
+    requires(!detail::continuous_grid(grid_of<detail::step_number_t<T>>))
+  inline constexpr auto step_count_of =
+    detail::point_v<grid_number{grid_of<detail::step_number_t<T>>.step_count()}>;
 
   // The _q literal: a compile-time point id<key{grid{V}}> from a numeric literal.
   //   5_q           id<"[5]">          integer

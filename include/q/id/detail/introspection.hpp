@@ -48,6 +48,7 @@ namespace q
     inline constexpr key key_v = key_of_id<std::remove_cvref_t<T>>::value;
   } // namespace detail
 
+  // (A grid is numbers without a unit: of a quantity Q, grid_of<Q::rep>, or lower_of<Q> and upper_of<Q> with it.)
   template <num_like B>
   inline constexpr grid grid_of = detail::key_grid<detail::key_v<B>>;
 
@@ -56,13 +57,12 @@ namespace q
     template <typename T>
     inline constexpr policy_flag policy_of_impl = none;
     template <key K>
-      requires(num_key<K>)
     inline constexpr policy_flag policy_of_impl<id<K>> = key_policy<K>;
     template <policy_flag V>
     inline constexpr policy_flag policy_of_impl<flag<V>> = V;
   } // namespace detail
 
-  // The policy flags of a num, of a one-shot call_policy<F, E> (id/detail/call_policy.hpp)
+  // The policy flags of a num, a quantity or a point, of a one-shot call_policy<F, E> (id/detail/call_policy.hpp)
   // or of a named flag; none for anything else, such as an action.
   template <typename X>
   inline constexpr policy_flag policy_of = detail::policy_of_impl<std::remove_cvref_t<X>>;
@@ -103,11 +103,24 @@ namespace q
   template <std::integral I>
   inline constexpr interval interval_of<I> = {std::numeric_limits<I>::lowest(), std::numeric_limits<I>::max()};
 
-  template <num_like B>
+  // The limits and the notch: grid numbers of a num, quantities of a quantity, and of a point its limits as points
+  // and its notch as a difference (units/detail/quantity.hpp and point.hpp specialise them).
+  namespace detail
+  {
+    // A type with a unit: a quantity or a point.
+    template <class>
+    inline constexpr bool has_unit_v = false;
+    template <key K>
+      requires(!num_key<K>)
+    inline constexpr bool has_unit_v<id<K>> = true;
+    template <class B>
+    concept has_limits = num_like<B> || has_unit_v<std::remove_cvref_t<B>>;
+  } // namespace detail
+  template <detail::has_limits B>
   inline constexpr grid_number lower_of = grid_of<B>.Lower;
-  template <num_like B>
+  template <detail::has_limits B>
   inline constexpr grid_number upper_of = grid_of<B>.Upper;
-  template <num_like B>
+  template <detail::has_limits B>
   inline constexpr grid_number notch_of = grid_of<B>.Notch;
 
   namespace detail
