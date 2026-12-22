@@ -187,6 +187,15 @@ namespace q
     }
 
   public:
+    // Whether a num may have this grid: validate's conditions as one value.
+    [[nodiscard]] consteval bool valid() const
+    {
+      return Lower <= Upper && Notch >= 0 && interval().divides_evenly(Notch)
+          && (MaxDenominator == 0 || (Notch == 0 && Lower != Upper))
+          && (Notch != 0 || Lower == Upper || MaxDenominator != 0);
+    }
+
+    // The same, each condition with its message.
     template <auto G>
     static constexpr bool validate()
     {

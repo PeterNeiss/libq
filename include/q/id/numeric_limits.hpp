@@ -7,7 +7,7 @@
 #include <q/id/detail/core.hpp>
 
 #include <limits>
-#include <functional>
+#include <string_view> // std::hash (<functional> would cost every program its include)
 
 // numeric_limits and hash: std:: specializations for id<key{G, P}>.
 // Part of the umbrella: a TU without them would silently get the primary numeric_limits

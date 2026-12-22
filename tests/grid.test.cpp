@@ -178,6 +178,23 @@ TEST(GridTest, grid_validate) {
     static_assert(grid::validate<grid{0_r}>()); // point grid, notch=0
 }
 
+// valid(), which every num type checks first, is false for each grid validate() rejects
+// (their messages: tests/fail).
+TEST(GridTest, valid_is_false_for_each_grid_validate_rejects) {
+    static_assert(grid{{0, 10}, 1}.valid() && grid{{0.5, 10.5}, 1}.valid() && grid{3}.valid());
+    static_assert(grid{{0, 1}, max_denominator{1000}}.valid());
+    static_assert(!grid{interval{10, 0}, 1}.valid());  // Lower past Upper
+    static_assert(!grid{{0, 10}, -2}.valid());         // a negative notch
+    static_assert(!grid{{0, 10}, 3}.valid());          // a notch that does not divide the interval
+    static_assert(!grid{{0, 1}, 0}.valid());           // continuous without a bound
+    constexpr auto bounded = [](grid g) {
+        g.MaxDenominator = 10;
+        return g;
+    };
+    static_assert(!bounded(grid{{0, 10}, 1}).valid()); // a bound on a lattice
+    static_assert(!bounded(grid{3}).valid());          // a bound on a point
+}
+
 // grid{lo, hi} derives the notch as gcd(1, Lower, Upper): the coarsest step 1/k
 // keeping every integer and both limits on the lattice.
 TEST(GridTest, two_limit_ctor_derives_the_notch) {
