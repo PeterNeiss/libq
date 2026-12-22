@@ -301,6 +301,11 @@ TEST(GeoalgTest, products_by_plan_equal_the_sum_one_after_another) {
     EXPECT_TRUE(plan_is_fold<geometric>(2_q * p0 + p1 - 3_q * p2, p0 + p0 * p1 + 2_q));
     EXPECT_TRUE(plan_is_fold<geometric>(b1 + 2_q * b2 + 3_q * b3, 4_q * b1 - b2 + 2_q * b3));
     EXPECT_TRUE(plan_is_fold<geometric>(1_q + 2_q * t + 3_q * q, 2_q - t + t * q));
+    // Products of one blade that cancel in their type too (constant parts): midway and at the end.
+    EXPECT_TRUE(plan_is_fold<geometric>(x + y, x + y));
+    EXPECT_TRUE(plan_is_fold<geometric>(x + y + z, x - y + z));
+    EXPECT_TRUE(plan_is_fold<geometric>(1_q + x, 1_q - x));
+    EXPECT_TRUE(plan_is_fold<geometric>(1_q + x + y + xy, 1_q - x + y - xy));
     // One part, or none.
     EXPECT_TRUE(plan_is_fold<geometric>(2_q * x, 3_q * x));
     EXPECT_TRUE(plan_is_fold<geometric>(a, multivector<>{}));

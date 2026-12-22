@@ -10,6 +10,13 @@
   that follow from the SI's defining ones are written as their exact values (each formula
   is checked in `tests/units_catalog.test.cpp`), and the quotient of two dimensions is
   formed in one step. Same units, values and types.
+- Programs that use the math functions or geometric algebra compile faster too: together
+  with the headers, audio_math and moon_rocket take 13 and 15 % fewer compiler
+  instructions, quaternions and geometric_algebra 12 and 14 %, and all 46 examples 9 %.
+  The math engine's rarely reached general steps are compiled for size (not under
+  `LIBQ_MATH_NO_FP`), its series lengths and small grid numbers are computed with less
+  work, and a product of multivectors adds each blade's products once instead of forming
+  a sum per product. Same results and types.
 
 ## 0.14.0 — 2026-12-20
 

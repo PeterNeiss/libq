@@ -385,11 +385,11 @@ translation units (best of three). On the maintainer's machine:
 
 | Compiler | id.hpp | units.hpp | 200 num expressions | as quantities |
 |---|---:|---:|---:|---:|
-| GCC 16, C++26 | 0.56 s | 1.15 s | 5.06 s | 9.22 s |
+| GCC 16, C++26 | 0.60 s | 1.11 s | 5.32 s | 9.60 s |
 
-The header adds about 0.6 s; printing (`units/io.hpp`, through
-`id/io.hpp`) adds another 0.4 s. Units of your own need only
-`units/core.hpp`, without the catalog, which saves about 0.4 s of it: the
+The header adds about 0.5 s; printing (`units/io.hpp`, through
+`id/io.hpp`) adds another 0.5 s. Units of your own need only
+`units/core.hpp`, without the catalog, which saves about 0.3 s of it: the
 catalog defines and indexes each of its kinds and units, so a text can read
 them. Each of the 200 expressions uses its own grid, so half of the time is
 num's arithmetic on those grids; units add about 20 ms per expression.
