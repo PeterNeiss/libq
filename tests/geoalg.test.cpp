@@ -241,6 +241,72 @@ TEST(GeoalgTest, the_algebra_holds) {
     static_assert(!can_equal<decltype(xy), int> && !can_equal<decltype(1_q * xy), decltype(1_q)>);
 }
 
+// The bilinear products sum their parts' products by a plan, each blade once (detail::mv_product). Before, they
+// added the products one after another into a sum; that sum is kept here, and both give the same type and value.
+template <q::detail::product_rule Rule, class A, class B>
+constexpr auto fold_product(const A& a, const B& b) {
+    namespace d = q::detail;
+    using PA = d::parts_t<A>;
+    using PB = d::parts_t<B>;
+    constexpr std::size_t NA{std::tuple_size_v<PA>}, NB{std::tuple_size_v<PB>};
+    static constexpr auto da = d::dims_of<PA>();
+    static constexpr auto db = d::dims_of<PB>();
+    const PA pa = d::parts_of(a);
+    const PB pb = d::parts_of(b);
+    return [&]<std::size_t... K>(std::index_sequence<K...>) {
+        const auto product = [&]<std::size_t I, std::size_t J>(std::index_sequence<I, J>) {
+            if constexpr (d::keeps(Rule, da[I], db[J]))
+                return d::as_part(std::get<I>(pa) * std::get<J>(pb));
+            else
+                return multivector<>{};
+        };
+        // One after another: each product added into the sum so far (the parts of one blade added in its unit).
+        auto sum = [](this auto& self, const auto& acc, const auto&... r) {
+            if constexpr (sizeof...(r) == 0)
+                return acc;
+            else
+                return [&](const auto& x, const auto&... rest) { return self(d::mv_add(acc, x), rest...); }(r...);
+        };
+        return sum(multivector<>{}, product(std::index_sequence<K / NB, K % NB>{})...);
+    }(std::make_index_sequence<NA * NB>{});
+}
+// The same type (checked while compiling) and the same value.
+template <q::detail::product_rule Rule, class A, class B>
+bool plan_is_fold(const A& a, const B& b) {
+    const auto p = q::detail::mv_product<Rule>(a, b);
+    const auto f = fold_product<Rule>(a, b);
+    static_assert(std::same_as<decltype(p), decltype(f)>);
+    return p == f;
+}
+TEST(GeoalgTest, products_by_plan_equal_the_sum_one_after_another) {
+    using enum q::detail::product_rule;
+    const auto a = 1_q + 2_q * x - y + 3_q * xy + 0.5_q * z;
+    const auto b = 2_q - x + 4_q * zx + x * y * z;
+    const auto c = -1_q * y + 2_q * z + xy;
+    EXPECT_TRUE(plan_is_fold<geometric>(a, b));
+    EXPECT_TRUE(plan_is_fold<wedge>(a, b));
+    EXPECT_TRUE(plan_is_fold<left_contraction>(a, c));
+    EXPECT_TRUE(plan_is_fold<right_contraction>(b, c));
+    EXPECT_TRUE(plan_is_fold<scalar>(a, b));
+    // A quaternion product: i = xy, j = zx, k = yz.
+    const auto qa = 1_q + 2_q * xy + 3_q * zx + 4_q * yz;
+    const auto qb = 0.5_q - xy + 0.25_q * zx + 2_q * yz;
+    EXPECT_TRUE(plan_is_fold<geometric>(qa, qb));
+    // Units outside the blades, in a sum of one blade's products: metre and kilometre.
+    const auto m = 2_q * si::metre * x + km * y + 3_q * si::metre;
+    const auto n = 1_q * x + 2_q * y + 0.5_q * xy;
+    EXPECT_TRUE(plan_is_fold<geometric>(m, n));
+    // Spacetime, the projective plane (p₀ squares to 0), inner basis vectors, polynomials.
+    EXPECT_TRUE(plan_is_fold<geometric>(3_q * g0 + 2_q * g1 - g2, g0 - g3 + 4_q * g1 * g2));
+    EXPECT_TRUE(plan_is_fold<geometric>(2_q * p0 + p1 - 3_q * p2, p0 + p0 * p1 + 2_q));
+    EXPECT_TRUE(plan_is_fold<geometric>(b1 + 2_q * b2 + 3_q * b3, 4_q * b1 - b2 + 2_q * b3));
+    EXPECT_TRUE(plan_is_fold<geometric>(1_q + 2_q * t + 3_q * q, 2_q - t + t * q));
+    // One part, or none.
+    EXPECT_TRUE(plan_is_fold<geometric>(2_q * x, 3_q * x));
+    EXPECT_TRUE(plan_is_fold<geometric>(a, multivector<>{}));
+    EXPECT_TRUE(plan_is_fold<geometric>(multivector<>{}, a));
+}
+
 TEST(GeoalgTest, results_collapse) {
     const auto u = x + 2_q * y;
     static_assert(std::same_as<decltype(grade<0>(u * u)), decltype(part(u * u, one))>);
