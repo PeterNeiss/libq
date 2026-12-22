@@ -9,6 +9,10 @@
   `p.on_clamp(f)` and `p.on_wrap(f)`, `P{p2, clamp}`, `exact_cast<P>(p2)` and
   `value_cast<P>(p2)`. `min`, `max`, `midpoint`, `lerp`, `values`, `cursor`, `++`,
   `uniform`, `std::hash` and the `conversion_*` tests take points too.
+- `lower_of`, `upper_of` and `notch_of` of a quantity type are quantities (100 m), of a
+  point type its limits as points (60 ℃) and its notch as a difference. `q.step()`,
+  `Q::from_step(i)`, `step_count_of<Q>` and `step_t<Q>` work as on a num, and a
+  quantity has `%=`.
 
 ### Fixed
 
@@ -18,6 +22,8 @@
   for a policy without `unsafe`.
 - `%`, `mod`, `divmod` and `%=` take a constant on fractional grids: `x % 5_q` of an
   `id<"[0..100] 1/2">`, `7.5_q % 2_q`. It compiled only where both sides were whole numbers.
+- `policy_of` of a quantity or a point was always empty, whatever its flags. It is the
+  policy of its number.
 
 ### Changed
 

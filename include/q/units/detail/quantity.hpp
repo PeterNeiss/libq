@@ -368,6 +368,7 @@ namespace q
     LIBQ_UNITS_ASSIGN_OP(minus_assign, -=)
     LIBQ_UNITS_ASSIGN_OP(times_assign, *=)
     LIBQ_UNITS_ASSIGN_OP(divide_assign, /=)
+    LIBQ_UNITS_ASSIGN_OP(modulo_assign, %=)
 #undef LIBQ_UNITS_ASSIGN_OP
     template <class Rep, class V, class Op>
     concept needs_channel = !std::invocable<Op, Rep&, const V&>
@@ -379,7 +380,7 @@ namespace q
     concept step_needs_channel = num_like<Rep> && notch_of<Rep> != 0 && !requires(Rep& n) { ++n; };
 
     // The compound ops of a quantity and of its action ref (the quantity undefines the macro): the number
-    // target (of type Num) op= the other quantity's number in this unit (+=, -=), or a num or a builtin integer
+    // target (of type Num) op= the other quantity's number in this unit (+=, -=, %=), or a num or a builtin integer
     // (*=, /=), as on a num (q.on_error(ec) *= 2); then self.
 #define LIBQ_UNITS_COMPOUND(Self, Num, target, self)                                \
   template <::q::quantity_like QR2>                                                 \
@@ -396,6 +397,14 @@ namespace q
   constexpr Self& operator-=(const QR2& q)                                          \
   {                                                                                 \
     target -= detail::number_in_unit<R.unit()>(q);                                  \
+    return self;                                                                    \
+  }                                                                                 \
+  template <::q::quantity_like QR2>                                                 \
+    requires detail::rescalable_into<QR2, R>                                        \
+          && requires(Num& n, const detail::rescaled_into_t<QR2, R>& v) { n %= v; } \
+  constexpr Self& operator%=(const QR2& q)                                          \
+  {                                                                                 \
+    target %= detail::number_in_unit<R.unit()>(q);                                  \
     return self;                                                                    \
   }                                                                                 \
   template <num_like V>                                                             \
@@ -661,6 +670,12 @@ namespace q
       requires detail::needs_channel<Rep, V, detail::divide_assign>
     id& operator/=(const V&) = delete (LIBQ_UNITS_WHY_unproven);
 #undef LIBQ_UNITS_WHY_unproven
+    template <q::quantity_like QR2>
+      requires detail::rescalable_into<QR2, R>
+            && detail::needs_channel<Rep, detail::rescaled_into_t<QR2, R>, detail::modulo_assign>
+    id& operator%=(const QR2&) = delete (
+      "units: the divisor's grid holds 0, or the remainder may miss this quantity's number - report it with "
+      "q.on_error(ec) %= d, or give the divisor a grid without 0");
 
     // One notch of the number up or down, as on a num, under Rep's policy.
     constexpr id& operator++()
@@ -697,6 +712,20 @@ namespace q
     id  operator++(int) requires detail::step_needs_channel<Rep> = delete (LIBQ_UNITS_WHY_step);
     id  operator--(int) requires detail::step_needs_channel<Rep> = delete (LIBQ_UNITS_WHY_step);
 #undef LIBQ_UNITS_WHY_step
+
+    // step(), from_step(i): the number's count of notches above Lower, and back, as on a num:
+    // Q where every i is a step of Q, else a std::expected<Q, error>; a flag may follow (from_step(i, clamp)).
+    [[nodiscard]] constexpr auto step() const noexcept
+      requires requires(const Rep& n) { n.step(); }
+    {
+      return Value.step();
+    }
+    template <class I, class... Pol>
+      requires(sizeof...(Pol) <= 1) && requires(const I& i, Pol&&... pol) { Rep::from_step(i, pol...); }
+    [[nodiscard]] static constexpr auto from_step(const I& i, Pol&&... pol)
+    {
+      return detail::lift_to<id>(Rep::from_step(i, std::forward<Pol>(pol)...));
+    }
 
     // *t of a quantity cursor (cursor<Q, Step>):
     // its value as a quantity of Q's grid without the end, as on a num cursor.
@@ -1082,6 +1111,12 @@ namespace q
   constexpr decltype(auto) operator-=(X&& x, Tag t)
   {
     return std::forward<X>(x) -= 1_q * t;
+  }
+  template <class X, detail::reference_tag Tag>
+    requires requires(X&& x, Tag t) { std::forward<X>(x) %= 1_q * t; }
+  constexpr decltype(auto) operator%=(X&& x, Tag t)
+  {
+    return std::forward<X>(x) %= 1_q * t;
   }
   template <detail::reference_tag Tag, class X>
     requires detail::unit_operand<X, Tag> && (!num_like<X>) && requires(Tag t, const X& x) { 1_q * t * x; }
@@ -1742,6 +1777,30 @@ namespace q
   LIBQ_UNITS_HOOK_DELETED(mod)
   LIBQ_UNITS_HOOK_DELETED(divmod)
 #undef LIBQ_UNITS_HOOK_DELETED
+} // namespace q
+
+// The limits and the notch of a quantity type, in its unit: upper_of<id<"[0..100] [m]">> is 100 m, a point quantity
+// (the value in its type, no storage).
+namespace q
+{
+  namespace detail
+  {
+    // The number V in Q's unit, as a quantity.
+    template <class Q, grid_number V>
+    inline constexpr auto quantity_limit = make_quantity<std::remove_cvref_t<Q>::reference>(point_v<V>);
+    template <class Q>
+    using rep_of_t = typename std::remove_cvref_t<Q>::rep;
+  } // namespace detail
+
+  template <detail::has_limits Q>
+    requires quantity_like<Q>
+  inline constexpr auto lower_of<Q> = detail::quantity_limit<Q, lower_of<detail::rep_of_t<Q>>>;
+  template <detail::has_limits Q>
+    requires quantity_like<Q>
+  inline constexpr auto upper_of<Q> = detail::quantity_limit<Q, upper_of<detail::rep_of_t<Q>>>;
+  template <detail::has_limits Q>
+    requires quantity_like<Q>
+  inline constexpr auto notch_of<Q> = detail::quantity_limit<Q, notch_of<detail::rep_of_t<Q>>>;
 } // namespace q
 
 // std::hash and std::numeric_limits of a quantity: its number's, the limits as quantities in its unit.
