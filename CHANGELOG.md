@@ -16,6 +16,8 @@
   `lowest()` of −40 … 60 ℃ were both 0 ℃. They are 60 ℃ and −40 ℃.
 - `has_flag(p, checked)` was true for every policy, `unsafe` ones included. It is true
   for a policy without `unsafe`.
+- `%`, `mod`, `divmod` and `%=` take a constant on fractional grids: `x % 5_q` of an
+  `id<"[0..100] 1/2">`, `7.5_q % 2_q`. It compiled only where both sides were whole numbers.
 
 ### Changed
 
