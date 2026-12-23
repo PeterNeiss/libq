@@ -486,7 +486,7 @@ TEST(ConversionTest, casts_and_math_are_constraint_friendly) {
     using digit  = id<"[0..9]">;
     using small  = id<"[-7..5]">;
     static_assert(can_clamp_cast<digit, int> && can_clamp_cast<digit, small>);
-    static_assert(!can_clamp_cast<halves, three> && can_exact_cast<halves, three>); // 3 is off the .5 lattice
+    static_assert(!can_clamp_cast<halves, three> && !can_exact_cast<halves, three>); // 3 is off the .5 lattice
     // An output that may miss a result (|0| = 0) makes it an expected.
     static_assert(can_abs<digit, small> && can_abs<id<"[1..10]">, small>);
     EXPECT_EQ((math::abs<id<"[1..10]">>(small{0}).error()), error::overflow);
@@ -1107,3 +1107,89 @@ TEST(IntegerFastPathTest, a_wrap_within_one_period_is_the_modulo) {
     EXPECT_EQ(far, 15);
 }
 } // namespace integer_fast_path_tests
+
+// a store that reports: may_store against every value of small grids
+namespace may_store_tests {
+using namespace q;
+using namespace q::formats;
+
+// The values of a small lattice, by counting its steps.
+template <class B>
+constexpr auto all_values() {
+    std::array<B, static_cast<std::size_t>(step_count_of<B>.template to<int>()) + 1> v{};
+    for (int i = 0; auto& x : v)
+        x = B::from_step(step_t<B>{i++, unsafe});
+    return v;
+}
+
+// A value in twelfths, a whole number on every grid here: a reference in plain integers.
+long twelfths(double v) { return std::lround(v * 12); }
+
+// What the store of v reports.
+template <class L>
+error expected_error(double v, bool clamps) {
+    const long lo{twelfths(static_cast<double>(lower_of<L>))}, hi{twelfths(static_cast<double>(upper_of<L>))};
+    const long x{twelfths(v)};
+    if (x < lo || hi < x)
+        return clamps ? error{} : error::overflow;
+    return (x - lo) % twelfths(static_cast<double>(notch_of<L>)) == 0 ? error{} : error::rounding_error;
+}
+
+// exact_cast<L>(r) as an expected, also where it cannot fail.
+template <class L, class R>
+std::expected<L, error> cast_exactly(const R& r) {
+    return exact_cast<L>(r);
+}
+
+// (Function templates, not generic lambdas: a discarded branch there is still checked for the outer L and R.)
+template <class L, class R, policy_flag F>
+void check_flags() {
+    constexpr bool clamps{has_flag(F, clamp)};
+    bool           any{false};
+    for (const R& r : all_values<R>())
+        any |= expected_error<L>(r.template to<double>(), clamps) == error{};
+    EXPECT_EQ((detail::may_store<L, R, F>), any) << to_string(all_values<R>()[0]) << " into " << to_string(L{});
+    EXPECT_EQ((requires(const R& r) { L::try_make(r, make_policy<F>()); }), any);
+    if constexpr (detail::may_store<L, R, F>)
+        for (const R& r : all_values<R>()) {
+            const error e{expected_error<L>(r.template to<double>(), clamps)};
+            const auto  made{L::try_make(r, make_policy<F>())};
+            EXPECT_EQ(made ? error{} : made.error(), e) << to_string(r);
+            L     x{all_values<L>()[0]};
+            error ec{};
+            x.on_error(ec, make_policy<F>()) = r;
+            EXPECT_EQ(ec, e) << to_string(r);
+            if constexpr (F == detail::none) {
+                error hook{};
+                L     y{all_values<L>()[0]};
+                y.on_error([&](auto&, error c, auto) { hook = c; }) = r;
+                EXPECT_EQ(hook, e) << to_string(r);
+                if (made) {
+                    EXPECT_TRUE(*made == r && x == r && y == r);
+                }
+                const auto cast{cast_exactly<L>(r)};
+                EXPECT_EQ(cast ? error{} : cast.error(), e);
+            }
+        }
+    if constexpr (F == detail::none) {
+        EXPECT_EQ((requires(const R& r) { exact_cast<L>(r); }), any);
+    }
+}
+
+template <class L, class R>
+void check_pair() {
+    check_flags<L, R, detail::none>();
+    check_flags<L, R, clamp>();
+}
+
+template <class... G>
+void check_all() {
+    const auto row = []<class L>(std::type_identity<L>) { (check_pair<L, G>(), ...); };
+    (row(std::type_identity<G>{}), ...);
+}
+
+TEST(MayStoreTest, a_finer_source_reports_and_a_certain_failure_does_not_compile) {
+    check_all<id<"[0..10]">, id<"[0..10] 1/2">, id<"[0.5..9.5] 1">, id<"[0..9] 3">, id<"[1..10] 3">, id<"[-4..24] 28">,
+              id<"[2..12] 5">, id<"[20..30]">, id<"[0..2] 2/3">, id<"[-1.25..1] 3/4">, id<"[1/3..7/3] 1/3">>();
+}
+} // namespace may_store_tests

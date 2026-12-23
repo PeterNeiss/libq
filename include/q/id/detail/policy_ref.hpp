@@ -45,10 +45,15 @@ namespace q
 
     // What with(F) returns on a temporary: it owns the num, so the rounded value can be returned
     // or stored without dangling. It is only read out, since assigning into a temporary means nothing.
-    // proxy_store_ok: a store of a C into B is proven under the proxy's flags, or has a channel.
-    template <num_like B, typename C, typename P, typename A>
-    inline constexpr bool proxy_store_ok =
-      store_proven<B, C, policy_of<P>> || reports_into_error<P> || error_action<A>;
+    // proxy_store_ok: a store of a C into B is proven under the proxy's flags, or has a channel and may succeed.
+    template <typename P, typename A>
+    inline constexpr bool proxy_reports = reports_into_error<P> || error_action<A>;
+    template <typename B, typename C, typename P, typename A>
+    concept proxy_store_ok =
+      store_proven<B, C, policy_of<P>> || (proxy_reports<P, A> && may_store<B, C, policy_of<P>>);
+    // … and assigns: only a channel takes a source on a finer notch.
+    template <typename B, typename C, typename P, typename A, policy_flag F = policy_of<P>>
+    concept proxy_assignable = proxy_store_ok<B, C, P, A> && (proxy_reports<P, A> || num_assignable<B, C, F>);
 
     // A builtin integer that stands for a number: no bool, no character.
     // An index converts to one, and a compound assignment takes one.
@@ -116,8 +121,7 @@ namespace q
       [[no_unique_address]] A Action;
 
       template <num_like Target>
-        requires num_assignable<Target, B, read_out_flags<Target, B, P>>
-              && proxy_store_ok<Target, B, read_out_policy<Target, B, P>, A>
+        requires proxy_assignable<Target, B, read_out_policy<Target, B, P>, A>
       constexpr operator Target()
       {
         auto policy{with_flags<read_out_flags<Target, B, P>>(Policy)};
@@ -147,15 +151,17 @@ namespace q
         return c.visit([&](const auto& v) -> B& { return dispatch_assign(Ref, v, Policy, Action); });
       }
       template <num_like C>
-        requires(!proxy_store_ok<B, C, P, A>)
+        requires(!proxy_store_ok<B, C, P, A> && !proxy_reports<P, A>)
       B& operator=(const C&) = delete (LIBQ_WHY_proxy_unproven);
+      template <num_like C>
+        requires(!proxy_store_ok<B, C, P, A> && proxy_reports<P, A>)
+      B& operator=(const C&) = delete (LIBQ_WHY_never);
 
       // The value read-out, into any num the assignment could satisfy, under read_out_flags:
       // `Target t = (a * b).with(round_toward_zero);`.
       // Constrained, so that the proxy does not claim to convert to everything.
       template <num_like Target>
-        requires num_assignable<Target, B, read_out_flags<Target, B, P>>
-              && proxy_store_ok<Target, B, read_out_policy<Target, B, P>, A>
+        requires proxy_assignable<Target, B, read_out_policy<Target, B, P>, A>
       constexpr operator Target()
       {
         auto policy{with_flags<read_out_flags<Target, B, P>>(Policy)};
@@ -173,11 +179,10 @@ namespace q
       using own_policy = decltype(store_policy<B>(std::declval<const P&>()));
       // An op's result (an expected's value type) assigns back.
       template <typename R>
-      static constexpr bool stores_back = num_assignable<B, detail::unwrap_t<R>, policy_of<P>>
-                                       && proxy_store_ok<B, detail::unwrap_t<R>, P, A>;
+      static constexpr bool stores_back = proxy_assignable<B, detail::unwrap_t<R>, P, A>;
       // A divisor whose grid holds 0 needs a channel for the zero, or unsafe.
       template <num_like C>
-      static constexpr bool divisor_ok = reports_into_error<P> || error_action<A>
+      static constexpr bool divisor_ok = proxy_reports<P, A>
                                       || !is_checked(store_flags_of<B, plain_t<P>::Flags> | policy_of<C>)
                                       || !grid_of<C>.representable(grid_number{0});
 
@@ -273,6 +278,12 @@ namespace q
       }
     };
 #undef LIBQ_WHY_proxy_unproven
+
+    // Whether a proxy has a channel, for the units' wrappers.
+    template <class Ref>
+    inline constexpr bool proxy_reports_v = false;
+    template <num_like B, typename P, typename A>
+    inline constexpr bool proxy_reports_v<policy_ref<B, P, A>> = proxy_reports<P, A>;
   } // namespace detail
 } // namespace q
 

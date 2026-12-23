@@ -47,6 +47,10 @@ So the type of `to<T>()` says whether it can fail, and so does the type of
 `T::from_step(i)`. `x.to<int>()` of 2.75 is `error::rounding_error`, and
 `x.to<int>(round_floor)` is 2.
 
+A conversion that the grids show can never succeed does not compile, in either
+direction: `exact_cast<T>(2.5_q)` onto integers, `x.to<int>()` of a num on 0.5,
+1.5, 2.5, …
+
 In generic code, the free function `to<T>(x)` spares the spelling
 `x.template to<T>()`.
 

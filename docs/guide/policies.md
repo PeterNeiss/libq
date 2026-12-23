@@ -88,8 +88,10 @@ bounded u{n, unsafe};                           // the fit is your precondition
 Each takes flags too: `T::try_make(v, clamp)`, `x.on_error(ec, round_floor) = v`.
 
 - **A num on a finer notch**, such as an `id<"[0..100] 1/2">` into `bounded`,
-  needs a rounding mode: `bounded{h, round_floor}`. A report channel alone does not
-  compile there; `exact_cast<bounded>(h)` reports a value between notches.
+  needs a rounding mode, `bounded{h, round_floor}`, or a channel:
+  `bounded::try_make(h)` stores 4 and reports 4.5 as `rounding_error`.
+- **A store that can never succeed** does not compile, with a channel either:
+  `bounded::try_make(2.5_q)`, a num on [200, 300], one on 0.5, 1.5, 2.5, …
 - **A loop that accumulates** names its channel once: `acc.on_error(ec) += x`
   with one `error` read after the loop, or an accumulator type with `clamp`.
   To add up a range, [`sum<T>(range)`](arithmetic.md#sums-of-many-values) checks

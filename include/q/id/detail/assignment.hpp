@@ -1052,7 +1052,7 @@ namespace q::detail
       // A wide raw on either side: the exact path.
       if constexpr (wide_valued<L> || wide_valued<R>)
       {
-        static_checks<P>();
+        static_checks<P, A>();
         if constexpr (same_notch_raws<L, R>)
         {
           // Equal notches: the raw maps by a constant shift. Out of range takes the exact path's cascade below.
@@ -1140,20 +1140,27 @@ namespace q::detail
         return false;
     }();
 
+    // The policy or the hook hears of a value off the notch.
+    template <typename P, typename A>
+    static constexpr bool has_channel = reports_into_error<P> || error_action<plain_t<A>>;
+
     // wrap and clamp bring any value into range, so a disjoint interval is fine for them.
-    template <typename P>
+    template <typename P, typename A>
     static constexpr void static_checks()
     {
       static_assert(uses_flag<L, P, wrap> || uses_flag<L, P, clamp> || not excludes(interval_of<L>, interval_of<R>),
                     "rhs interval lies entirely outside lhs interval and the policy cannot bring it into range");
-      static_assert(notches_compatible<L, R> || uses_flag<L, P, snap>,
+      static_assert(notches_compatible<L, R> || uses_flag<L, P, snap> || has_channel<P, A>,
                     "incompatible notches: use x.with(round_toward_zero) or a rounding policy to allow rounding");
     }
 
     template <typename P, typename A>
     static constexpr L& assign_builtin(L& lhs, const R& rhs, P&& policy, A&& action)
     {
-      static_checks<P>();
+      static_checks<P, A>();
+      // A source on a finer notch, whose values between L's are reported: a rational, as the store of one does.
+      if constexpr (!notches_compatible<L, R> && !uses_flag<L, P, snap>)
+        return assignment<L, rational>::assign(lhs, as_rational(rhs), policy, std::forward<A>(action));
 
       if constexpr (not includes(interval_of<L>, interval_of<R>))
       {

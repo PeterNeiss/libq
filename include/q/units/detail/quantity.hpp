@@ -437,6 +437,10 @@ namespace q
         NumRef = number_in_unit<R.unit()>(q);
         return Self;
       }
+      template <quantity_like QR2>
+        requires rescalable_into<QR2, R> && q::detail::proxy_reports_v<Ref>
+              && (!requires(Ref& r, const rescaled_into_t<QR2, R>& v) { r = v; })
+      Q& operator=(const QR2&) = delete (LIBQ_WHY_never);
       LIBQ_UNITS_COMPOUND(Q, Ref, NumRef, Self)
     };
     template <class Q, class Ref>
@@ -779,6 +783,10 @@ namespace q
     {
       return detail::make_quantity<R>(detail::from_twin<id, Tag>(detail::twin_t<id, Tag>::try_make(v, pol...)));
     }
+    template <num_like V, class Tag, class... Pol>
+      requires q::detail::optional_flags<Pol...> && detail::number_in_tag<id, V, Tag>
+            && (!requires(const V& v, Pol&&... pol) { Rep::try_make(detail::number_from_tag<id, Tag>(v), pol...); })
+    static void try_make(const V&, Tag, Pol&&...) = delete (LIBQ_WHY_never);
     template <class V>
     static void try_make(const V&) = delete ("units: a number alone has no unit - write Q::try_make(v, si::metre)");
     template <policy_flag F, class V, class Tag>
@@ -1502,6 +1510,13 @@ namespace q
   {
     return detail::cast_number<Q, typename Q::rep>(q::detail::value_of(q.template in<Q::reference.unit()>()), pol...);
   }
+  template <class Q, quantity_like QR, class... Pol>
+    requires detail::optional_flags<Pol...> && detail::value_castable_to<Q, QR::reference>
+          && (!requires(const QR& q, const Pol&... pol)
+              {
+                Q::rep::try_make(q::detail::value_of(q.template in<Q::reference.unit()>()), pol...);
+              })
+  void value_cast(const QR&, const Pol&...) = delete (LIBQ_WHY_never);
   // num's algorithms on quantities: the number goes through the num function in the target's unit,
   // so each still rounds once and checks once.
   namespace detail
@@ -1652,6 +1667,10 @@ namespace q
   {
     return detail::lift_to<Q>(q::exact_cast<typename Q::rep>(detail::number_in<Q>(x)));
   }
+  template <class Q, class X>
+    requires detail::castable_from<Q, X>
+          && (!requires(const X& x) { q::exact_cast<typename Q::rep>(detail::number_in<Q>(x)); })
+  void exact_cast(const X&) = delete (LIBQ_WHY_never);
   template <class Q, class X>
     requires detail::bare_number_for<Q, X>
   Q exact_cast(const X&) = delete ("units: a number alone has no unit - write exact_cast<Q>(v * si::metre) or "

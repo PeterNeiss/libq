@@ -1611,7 +1611,7 @@ TEST(ArithmeticTest, operations_are_constraint_friendly) {
     static_assert(can_add<digit, fourths> && can_mul<fourths, fourths>);
     static_assert(can_add<uint64, uint64> && can_mul<full, full>);
     static_assert(can_make<digit, int> && can_make<digit, id<"[5..20]">> && !can_make<digit, id<"[20..30]">>);
-    static_assert(!can_make<digit, fourths> && can_make<id<"[0..9] round_toward_zero">, fourths>);
+    static_assert(can_make<digit, fourths> && !can_make<digit, id<"[0.5..8.5] 1">> && can_make<id<"[0..9] round_toward_zero">, fourths>);
     // (A compound store the grids cannot prove names its channel: clamp here.)
     static_assert(!can_add_assign<digit, digit> && !can_add_assign<digit, id<"[10]">> &&
                   !can_add_assign<digit, fourths> && can_add_assign<id<"[0..9] clamp">, digit> &&

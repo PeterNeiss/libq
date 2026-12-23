@@ -1132,7 +1132,8 @@ TEST(PolicyTest, continuous_grid_clamps_a_fine_double) {
 TEST(PolicyTest, policy_handle_compound_is_constrained) {
     using sixteenth = id<"[0..8] 1/16">;
     using whole     = id<"[-100..100]">;
-    static_assert(!proxy_add_ok<whole, sixteenth> && !plain_add_ok<whole, sixteenth>);
+    static_assert(proxy_add_ok<whole, sixteenth> && !plain_add_ok<whole, sixteenth>); // some sums are whole
+    static_assert(!proxy_add_ok<whole, decltype(0.5_q)>);                             // no sum is
     static_assert(proxy_add_ok<id<"[0..100]">> && proxy_add_ok<sixteenth, whole>);
 }
 
