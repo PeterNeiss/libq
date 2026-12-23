@@ -543,16 +543,16 @@ namespace q
     return detail::make_point<O>(p.quantity_from_origin() - detail::in_point_unit<R.unit()>(q));
   }
   // Two points: the second counted from the first's origin; point − point is a quantity.
-#define LIBQ_UNITS_POINT_OP(op)                                                                                        \
+#define LIBQ_UNITS_POINT_OP(ret, op)                                                                                   \
   template <point_like P, point_like P2>                                                                               \
     requires requires(const P& a, const P2& b) { a.quantity_from_origin() op b.quantity_from(origin_t<P::origin>{}); } \
-  [[nodiscard]] constexpr auto operator op(const P& a, const P2& b)                                                    \
+  [[nodiscard]] constexpr ret operator op(const P& a, const P2& b)                                                     \
   {                                                                                                                    \
     return a.quantity_from_origin() op b.quantity_from(origin_t<P::origin>{});                                         \
   }
-  LIBQ_UNITS_POINT_OP(-)
-  LIBQ_UNITS_POINT_OP(==)
-  LIBQ_UNITS_POINT_OP(<=>)
+  LIBQ_UNITS_POINT_OP(auto, -)
+  LIBQ_UNITS_POINT_OP(bool, ==)
+  LIBQ_UNITS_POINT_OP(auto, <=>)
 #undef LIBQ_UNITS_POINT_OP
 } // namespace q
 

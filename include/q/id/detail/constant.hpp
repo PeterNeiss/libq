@@ -8,7 +8,8 @@
 #include <q/id/key.hpp>  // key, id
 
 #include <concepts>
-#include <type_traits> // std::constant_wrapper
+#include <type_traits>
+#include <utility> // std::constant_wrapper
 
 // std::cw<V> (std::constant_wrapper), a value the code computes while compiling, is the point V in the operators,
 // comparisons, compound assignments and constructors: std::cw<N> in a template, std::cw<upper_of<T>>.

@@ -1005,18 +1005,19 @@ namespace q
     }
   } // namespace detail
 
-#define LIBQ_UNITS_SUM_OP(op, Op, as)                                             \
+  // (== returns a bool, named: the rewritten != asks for it before the body is deduced.)
+#define LIBQ_UNITS_SUM_OP(ret, op, Op, as)                                        \
   template <quantity_like QA, quantity_like QB>                                   \
     requires detail::summable<QA, QB, Op>                                         \
-  [[nodiscard]] constexpr auto operator op(const QA& a, const QB& b)              \
+  [[nodiscard]] constexpr ret operator op(const QA& a, const QB& b)               \
   {                                                                               \
     return detail::as(a, b, [](const auto& x, const auto& y) { return x op y; }); \
   }
-  LIBQ_UNITS_SUM_OP(+, '+', common_quantity)
-  LIBQ_UNITS_SUM_OP(-, '-', common_quantity)
-  LIBQ_UNITS_SUM_OP(%, '%', common_quantity)
-  LIBQ_UNITS_SUM_OP(==, '=', in_common)
-  LIBQ_UNITS_SUM_OP(<=>, '<', in_common)
+  LIBQ_UNITS_SUM_OP(auto, +, '+', common_quantity)
+  LIBQ_UNITS_SUM_OP(auto, -, '-', common_quantity)
+  LIBQ_UNITS_SUM_OP(auto, %, '%', common_quantity)
+  LIBQ_UNITS_SUM_OP(bool, ==, '=', in_common)
+  LIBQ_UNITS_SUM_OP(auto, <=>, '<', in_common)
 #undef LIBQ_UNITS_SUM_OP
 
   // A unit compares as one of itself, under the rule of two quantities: len == si::metre is len == 1 m,

@@ -1039,6 +1039,12 @@ namespace q
       }
       return p == -2 ? 0 : p;
     }
+    // Whether X has a part of grade k.
+    template <class X>
+    consteval bool has_grade(int k)
+    {
+      return std::ranges::any_of(dims_of<parts_t<X>>(), [k](const dimension& d) { return grade_of(d) == k; });
+    }
     // y's parts of the grades X has.
     template <class X, class Y>
     constexpr auto keep_grades_of(const Y& y)
@@ -1047,8 +1053,7 @@ namespace q
         y,
         []<class P>(const P& p)
         {
-          constexpr int g{grade_of(part_dim<P>())};
-          if constexpr (std::ranges::any_of(dims_of<parts_t<X>>(), [](const dimension& d) { return grade_of(d) == g; }))
+          if constexpr (has_grade<X>(grade_of(part_dim<P>())))
             return p;
           else
             return multivector<>{};
