@@ -14,7 +14,6 @@ TEST(CommonTypeTest, common_type_is_the_grid_hull_without_opt_in_headers) {
     using A = id<"[0..100]">;
     using B = id<"[-10..10] 1/2">;
     using C = std::common_type_t<A, B>;
-    static_assert(std::is_same_v<C, common_num_t<A, B>>);
     static_assert(grid_of<C> == grid{{-10, 100}, per<2>});
     static_assert(std::is_same_v<std::common_type_t<A, A>, A>);
 

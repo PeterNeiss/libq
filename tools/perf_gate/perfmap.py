@@ -269,7 +269,7 @@ def f_div():
 OUTS = {"u8": "q88", "q88": "q88", "dec2": "dec2", "s32": "dec3", "n60": "dec2", "q114": "q114"}
 
 
-@family("mul<Out> and div<Out>", ["num mul", "num div", "num mul_all"])
+@family("mul<Out> and div<Out>", ["num mul", "num div"])
 def f_onto():
     for a, b in [("q88", "q88"), ("dec2", "q88"), ("dec2", "dec2"), ("u8", "u8"), ("s32", "q114"), ("q114", "q114"),
                  ("n60", "dec3")]:
@@ -360,27 +360,26 @@ def f_out():
 
 
 # --- helpers ---------------------------------------------------------------------
-@family("min, max, midpoint, lerp, add_all, mul_all", ["num min", "num max", "num midpoint", "num lerp",
-                                                       "num add_all", "num mul_all"])
+@family("min, max, midpoint, lerp, long sums", ["num min", "num max", "num midpoint", "num lerp"])
 def f_helpers():
     for a, b in [(s, s) for s in NOTCHED] + CROSS[:8]:
-        yield Pair("min, max, midpoint, lerp, add_all, mul_all", f"min/{a},{b}", [X(a), X(b)], "return min(a, b);",
+        yield Pair("min, max, midpoint, lerp, long sums", f"min/{a},{b}", [X(a), X(b)], "return min(a, b);",
                    f"return twin::less<{T(a)}, {T(b)}>(a, b) ? (long long)a : (long long)b;",
                    note="twin returns the raw of the smaller, not re-encoded")
-        yield Pair("min, max, midpoint, lerp, add_all, mul_all", f"max/{a},{b}", [X(a), X(b)], "return max(a, b);",
+        yield Pair("min, max, midpoint, lerp, long sums", f"max/{a},{b}", [X(a), X(b)], "return max(a, b);",
                    f"return twin::less<{T(a)}, {T(b)}>(a, b) ? (long long)b : (long long)a;")
     for s in NOTCHED:
         for p in ["half_away", "floor"]:
-            yield Pair("min, max, midpoint, lerp, add_all, mul_all", f"midpoint/{s}/{p}",
+            yield Pair("min, max, midpoint, lerp, long sums", f"midpoint/{s}/{p}",
                        [("x", T(s, p)), ("x", T(s, p))], "return midpoint(a, b);",
                        f"return twin::rdiv<twin::mode::{POLICIES[p][2]}>((long long)a + (long long)b, 2LL);")
-        yield Pair("min, max, midpoint, lerp, add_all, mul_all", f"add_all/{s}", [X(s), X(s), X(s), X(s)],
-                   "return add_all(a, b, c, d);", "return (long long)a + b + c + d;")
-        yield Pair("min, max, midpoint, lerp, add_all, mul_all", f"mul_all/{s}", [X(s), X(s), X(s)],
-                   "return mul_all(a, b, c);", "return (__int128)a * b * c;", note="twin: raws only")
+        yield Pair("min, max, midpoint, lerp, long sums", f"sum4/{s}", [X(s), X(s), X(s), X(s)],
+                   "return a + b + c + d;", "return (long long)a + b + c + d;")
+        yield Pair("min, max, midpoint, lerp, long sums", f"product3/{s}", [X(s), X(s), X(s)],
+                   "return a * b * c;", "return (__int128)a * b * c;", note="twin: raws only")
     for s in ["q88", "dec2", "q114", "u8"]:
         t = "num<{{0, 1}, per<256>}>"
-        yield Pair("min, max, midpoint, lerp, add_all, mul_all", f"lerp/{s}", [X(s), X(s), ("x", t)],
+        yield Pair("min, max, midpoint, lerp, long sums", f"lerp/{s}", [X(s), X(s), ("x", t)],
                    "return lerp(a, b, c);", "return (long long)a * 256 + ((long long)b - a) * c;",
                    note="twin: exact a + (b − a)·t in raw units")
 
@@ -455,7 +454,7 @@ def f_loops():
                        "quantity::member to", "quantity::member try_make", "quantity::member numerical_value",
                        "units operator+", "units operator-", "units operator*", "units operator/", "units operator%",
                        "units operator<=>", "units operator==", "units value_cast", "units kind_cast", "units exact_cast",
-                       "units min", "units max", "units midpoint", "units lerp", "units add_all", "units mul_all",
+                       "units min", "units max", "units midpoint", "units lerp", 
                        "units mul", "units div", "units mod", "units divmod", "units to", "units conversion_loses",
                        "units conversion_overflows", "units conversion_rounds", "units pow", "units delta", "units point",
                        "point::member (constructor)", "point::member in", "point::member on_clamp",
@@ -1403,7 +1402,7 @@ CAUSES = [
     (r"^(compound|store_int|store_num|store_double)/.*wrap", None, "fixable",
      "a wrap that rounds onto an unanchored lattice, or folds a 128-bit product, still folds exact fractions",
      "the integer fold for these cases"),
-    (r"^compound/s64\*=|^mul_all/s64", None, "fixable", "a 128-bit product stored back goes through the exact wide path",
+    (r"^compound/s64\*=|^product3/s64", None, "fixable", "a 128-bit product stored back goes through the exact wide path",
      "__int128 product, one range compare"),
     (r"^store_double/s64", None, "fixable", "limits past 2^53: the double is converted to an exact fraction first",
      "compare in double against the nearest doubles of the limits"),

@@ -7,6 +7,6 @@
 
 int main() {
     using b = q::id<"[0..10]">;
-    auto s  = q::add(b{1}, b{2}, q::detail::on_error([](auto&, auto, auto) {}));
+    auto s  = q::div(b{1}, b{2}, q::detail::on_error([](auto&, auto, auto) {}));
     (void)s;
 }

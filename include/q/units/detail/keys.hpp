@@ -17,9 +17,9 @@ namespace q
   struct origin_def;
 
   struct unit_key;
-  struct reference_key;
   namespace detail
   {
+    struct reference_key;
     // A unit's text as its key, as written: no reading (units/detail/unit_key.hpp writes and reads the text).
     consteval unit_key written_unit_key(std::string_view text);
     // Any spelling of a unit, read and written back as its canonical text.
@@ -49,30 +49,33 @@ namespace q
     friend consteval unit_key detail::written_unit_key(std::string_view text);
   };
 
-  // reference_key: the template argument of a reference tag's type (isq::height[si::metre]), the reference's
-  // canonical text as an id's key spells that part: the unit in brackets, then the kind in braces when it is not
-  // the unit's own ([m]{height}, [m*s]{any duration*length}, [J]{none}). So the type reads as it is written,
-  // q::reference_t<q::reference_key{"[m]{height}"}>, and reference_t<"[m]{height}"> names it.
-  struct reference_key
+  namespace detail
   {
-    char Text[512]{};
+    // reference_key: the template argument of a reference tag's type (isq::height[si::metre]), the reference's
+    // canonical text as an id's key spells that part: the unit in brackets, then the kind in braces when it is not
+    // the unit's own ([m]{height}, [m*s]{any duration*length}, [J]{none}). So the type reads as it is written,
+    // q::reference_t<q::detail::reference_key{"[m]{height}"}>, and reference_t<"[m]{height}"> names it.
+    struct reference_key
+    {
+      char Text[512]{};
 
-    template <std::size_t N>
-    consteval reference_key(const char (&text)[N]) : reference_key{detail::canonical_reference_key({text, N - 1})} {}
+      template <std::size_t N>
+      consteval reference_key(const char (&text)[N]) : reference_key{detail::canonical_reference_key({text, N - 1})} {}
 
-    [[nodiscard]] constexpr std::string_view view() const { return Text; }
-    friend constexpr bool operator==(const reference_key&, const reference_key&) = default;
+      [[nodiscard]] constexpr std::string_view view() const { return Text; }
+      friend constexpr bool operator==(const reference_key&, const reference_key&) = default;
 
-  private:
-    consteval reference_key() = default;
-    friend consteval reference_key detail::written_reference_key(std::string_view text);
-  };
+    private:
+      consteval reference_key() = default;
+      friend consteval reference_key detail::written_reference_key(std::string_view text);
+    };
+  } // namespace detail
 
   // The tags (units/detail/algebra.hpp): a unit (si::metre), a reference (isq::height[si::metre]), a quantity
   // kind (isq::length) and a point origin (si::ice_point).
   template <unit_key Key>
   struct unit_t;
-  template <reference_key Key>
+  template <detail::reference_key Key>
   struct reference_t;
   template <const kind_def* S>
   struct kind_t;

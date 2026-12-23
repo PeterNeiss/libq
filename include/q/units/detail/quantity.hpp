@@ -504,7 +504,7 @@ namespace q
       if constexpr (detail::has(R.kind()))
         return kind_t<R.kind()>{};
       else
-        return kind_expr{R.derived(), dimension_of<R.unit()>()};
+        return detail::kind_expr{R.derived(), dimension_of<R.unit()>()};
     }();
 
     constexpr id() = default;
@@ -892,27 +892,27 @@ namespace q
     }
   } // namespace detail
   template <magnitude M, quantity_like QR>
-  [[nodiscard]] constexpr auto operator*(mag_t<M>, const QR& q)
+  [[nodiscard]] constexpr auto operator*(detail::mag_t<M>, const QR& q)
   {
     return detail::scaled_quantity<M>(q);
   }
   template <quantity_like QR, magnitude M>
-  [[nodiscard]] constexpr auto operator*(const QR& q, mag_t<M>)
+  [[nodiscard]] constexpr auto operator*(const QR& q, detail::mag_t<M>)
   {
     return detail::scaled_quantity<M>(q);
   }
   template <quantity_like QR, magnitude M>
-  [[nodiscard]] constexpr auto operator/(const QR& q, mag_t<M>)
+  [[nodiscard]] constexpr auto operator/(const QR& q, detail::mag_t<M>)
   {
     return detail::scaled_quantity<magnitude{} / M>(q);
   }
   template <magnitude M, num_like V>
-  [[nodiscard]] constexpr auto operator*(mag_t<M>, const V& v)
+  [[nodiscard]] constexpr auto operator*(detail::mag_t<M>, const V& v)
   {
     return detail::scaled_number<M>(v);
   }
   template <num_like V, magnitude M>
-  [[nodiscard]] constexpr auto operator*(const V& v, mag_t<M>)
+  [[nodiscard]] constexpr auto operator*(const V& v, detail::mag_t<M>)
   {
     return detail::scaled_number<M>(v);
   }
@@ -1324,30 +1324,47 @@ namespace q
   void operator-(const QA&, const V&) = delete (LIBQ_UNITS_WHY_GEOALG);
 #undef LIBQ_UNITS_WHY_ORDER
 
-  // Products and quotients of quantities, and a quantity scaled by a dimensionless number (a num):
-  // the free mul and div below (the units multiply, the number scales).
-#define LIBQ_UNITS_PRODUCT_OP(op, fn, Op)                              \
-  template <quantity_like QA, quantity_like QB>                        \
-    requires detail::number_op<typename QA::rep, typename QB::rep, Op> \
-  [[nodiscard]] constexpr auto operator op(const QA& a, const QB& b)   \
-  {                                                                    \
-    return fn(a, b);                                                   \
-  }                                                                    \
-  template <quantity_like QA, num_like V>                              \
-    requires detail::number_op<typename QA::rep, V, Op>                \
-  [[nodiscard]] constexpr auto operator op(const QA& a, const V& v)    \
-  {                                                                    \
-    return fn(a, v);                                                   \
-  }                                                                    \
-  template <num_like V, quantity_like QA>                              \
-    requires detail::number_op<V, typename QA::rep, Op>                \
-  [[nodiscard]] constexpr auto operator op(const V& v, const QA& a)    \
-  {                                                                    \
-    return fn(v, a);                                                   \
+  // Products of quantities (the units multiply), and a quantity scaled by a dimensionless number, a num.
+  template <quantity_like QA, quantity_like QB>
+    requires detail::number_op<typename QA::rep, typename QB::rep, '*'>
+  [[nodiscard]] constexpr auto operator*(const QA& a, const QB& b)
+  {
+    constexpr q::reference A{QA::reference}, B{QB::reference};
+    return detail::make_quantity<detail::product_reference<A, B, 1>()>(q::detail::value_of(a) * q::detail::value_of(b));
   }
-  LIBQ_UNITS_PRODUCT_OP(*, mul, '*')
-  LIBQ_UNITS_PRODUCT_OP(/, div, '/')
-#undef LIBQ_UNITS_PRODUCT_OP
+  template <quantity_like QA, num_like V>
+    requires detail::number_op<typename QA::rep, V, '*'>
+  [[nodiscard]] constexpr auto operator*(const QA& a, const V& v)
+  {
+    constexpr q::reference A{QA::reference};
+    return detail::make_quantity<A>(q::detail::value_of(a) * v);
+  }
+  template <num_like V, quantity_like QA>
+    requires detail::number_op<V, typename QA::rep, '*'>
+  [[nodiscard]] constexpr auto operator*(const V& v, const QA& a)
+  {
+    constexpr q::reference A{QA::reference};
+    return detail::make_quantity<A>(v * q::detail::value_of(a));
+  }
+  // Quotients likewise: the free div below.
+  template <quantity_like QA, quantity_like QB>
+    requires detail::number_op<typename QA::rep, typename QB::rep, '/'>
+  [[nodiscard]] constexpr auto operator/(const QA& a, const QB& b)
+  {
+    return div(a, b);
+  }
+  template <quantity_like QA, num_like V>
+    requires detail::number_op<typename QA::rep, V, '/'>
+  [[nodiscard]] constexpr auto operator/(const QA& a, const V& v)
+  {
+    return div(a, v);
+  }
+  template <num_like V, quantity_like QA>
+    requires detail::number_op<V, typename QA::rep, '/'>
+  [[nodiscard]] constexpr auto operator/(const V& v, const QA& a)
+  {
+    return div(v, a);
+  }
   // A quantity times a unit: (5 * m) / s.
   template <quantity_like QA, detail::reference_tag Tag>
   [[nodiscard]] constexpr auto operator*(const QA& a, Tag)
@@ -1610,20 +1627,6 @@ namespace q
   LIBQ_UNITS_NAMED_PRODUCT(div, -1)
 #undef LIBQ_UNITS_NAMED_PRODUCT
 
-  // add_all / mul_all with at least one quantity: the same folds as on nums.
-  template <class First, class... Rest>
-    requires(quantity_like<First> || ... || quantity_like<Rest>)
-  [[nodiscard]] constexpr auto add_all(const First& first, const Rest&... rest)
-  {
-    return (first + ... + rest);
-  }
-  template <class First, class... Rest>
-    requires(quantity_like<First> || ... || quantity_like<Rest>)
-  [[nodiscard]] constexpr auto mul_all(const First& first, const Rest&... rest)
-  {
-    return (first * ... * rest);
-  }
-
   // sum<Q>(r), sum<Q>(r, clamp): the quantities of r in Q's unit, added by num's sum with one range check.
   template <class Q, std::ranges::input_range Rng, class... Pol>
     requires detail::optional_flags<Pol...> && quantity_like<Q>
@@ -1727,8 +1730,8 @@ namespace q
     return divmod(x, 1_q * t, std::forward<Args>(args)...);
   }
 
-  // add / sub / mod(a, b, args...) of two quantities of one kind, in their common unit as + takes it,
-  // and mul / div of two quantities (units multiply) or of a quantity and a number (the number scales):
+  // mod(a, b, args...) of two quantities of one kind, in their common unit as + takes it,
+  // and div of two quantities (the units divide) or of a quantity and a number (the number scales):
   // num's free arithmetic on the numbers, with its per-call policy, flag or error&.
 #define LIBQ_UNITS_SUM_FN(name)                                                                           \
   template <quantity_like QA, quantity_like QB, class... Args>                                            \
@@ -1740,8 +1743,6 @@ namespace q
     return detail::common_quantity(                                                                       \
       a, b, [&](const auto& x, const auto& y) { return q::name(x, y, std::forward<Args>(args)...); });    \
   }
-  LIBQ_UNITS_SUM_FN(add)
-  LIBQ_UNITS_SUM_FN(sub)
   LIBQ_UNITS_SUM_FN(mod)
 #undef LIBQ_UNITS_SUM_FN
 
@@ -1766,21 +1767,11 @@ namespace q
     constexpr q::reference A{QA::reference};                                                                  \
     return detail::make_quantity<A>(q::name(q::detail::value_of(a), v, std::forward<Args>(args)...));         \
   }
-  LIBQ_UNITS_PRODUCT_FN(mul, 1)
   LIBQ_UNITS_PRODUCT_FN(div, -1)
 #undef LIBQ_UNITS_PRODUCT_FN
 
-  // A number times or over a quantity, as the operators.
-  // (The leading int&... takes no argument: mul<C>(a, b) is the named form above.)
-  template <int&... Barrier, num_like V, quantity_like QA, class... Args>
-    requires requires(const V& x, const typename QA::rep& y, Args&&... args) {
-      q::mul(x, y, std::forward<Args>(args)...);
-    }
-  [[nodiscard]] constexpr auto mul(const V& v, const QA& a, Args&&... args)
-  {
-    constexpr q::reference A{QA::reference};
-    return detail::make_quantity<A>(q::mul(v, q::detail::value_of(a), std::forward<Args>(args)...));
-  }
+  // A number over a quantity, as the operator.
+  // (The leading int&... takes no argument: div<C>(a, b) is the named form above.)
   template <int&... Barrier, num_like V, quantity_like QA, class... Args>
     requires requires(const V& x, const typename QA::rep& y, Args&&... args) {
       q::div(x, y, std::forward<Args>(args)...);
@@ -1792,7 +1783,7 @@ namespace q
     return detail::make_quantity<R>(q::div(v, q::detail::value_of(a), std::forward<Args>(args)...));
   }
 
-  // A hook to add ... divmod would be ignored, as on a num: a deleted overload with the reason.
+  // A hook to div, mod or divmod would be ignored, as on a num: a deleted overload with the reason.
   namespace detail
   {
     template <class L, class R, class... Args>
@@ -1803,11 +1794,8 @@ namespace q
   template <int&... Barrier, class L, class R, class... Args>                                                \
     requires detail::arith_with_hook<L, R, Args...>                                                          \
   auto name(const L&, const R&, Args&&...) = delete (                                                        \
-    "units: add/sub/mul/div/mod/divmod take no hooks: on_clamp / on_wrap / on_error apply to a store - use " \
+    "units: div/mod/divmod take no hooks: on_clamp / on_wrap / on_error apply to a store - use "             \
     "q.on_clamp(f) etc.");
-  LIBQ_UNITS_HOOK_DELETED(add)
-  LIBQ_UNITS_HOOK_DELETED(sub)
-  LIBQ_UNITS_HOOK_DELETED(mul)
   LIBQ_UNITS_HOOK_DELETED(div)
   LIBQ_UNITS_HOOK_DELETED(mod)
   LIBQ_UNITS_HOOK_DELETED(divmod)

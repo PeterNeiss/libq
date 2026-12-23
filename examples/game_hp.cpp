@@ -23,7 +23,7 @@ int main()
   hit_points hp{75, HP};
   std::cout << "starting health: " << hp << "\n";
 
-  // One hit with three multipliers in [0, 4] at 1/16: mul_all folds them, the grid widening at each step,
+  // One hit with three multipliers in [0, 4] at 1/16: * multiplies them exactly, the grid widening at each step,
   // and mul<dealt_damage> scales the base damage and rounds once to whole HP.
   using base_damage  = id<"[0..50] [HP]">;
   using multiplier   = id<"[0..4] 1/16 round_half_away">;
@@ -34,7 +34,7 @@ int main()
   multiplier  vuln{1.25}; // 1.25x on a vulnerable target
   multiplier  pen {1.5};  // 1.5x armor penetration
 
-  auto       chain{mul_all(crit, vuln, pen)}; // [0, 64] at 1/4096
+  auto       chain{crit * vuln * pen}; // [0, 64] at 1/4096
   const auto dealt{mul<dealt_damage>(base, chain)};
   std::cout << "damage chain (2.0 * 1.25 * 1.5) on base 10 HP = " << dealt << "\n";
 

@@ -74,7 +74,7 @@ namespace q
     inline constexpr unit_def standard_atmosphere_def{"atm", detail::mag<101'325>, isq::pressure};
     inline constexpr auto     standard_atmosphere = defined_by<standard_atmosphere_def>;
     inline constexpr unit_def reduced_planck_constant_def{
-      "ħ", mag_t<magnitude{3.313035075e-34_g, -1}>{}, planck_constant_def.Dim, {.ascii = "hbar"}}; // h/(2π)
+      "ħ", detail::mag_t<magnitude{3.313035075e-34_g, -1}>{}, planck_constant_def.Dim, {.ascii = "hbar"}}; // h/(2π)
     inline constexpr auto     reduced_planck_constant = defined_by<reduced_planck_constant_def>;
     inline constexpr unit_def molar_gas_constant_def{
       "R", detail::mag<8.31446261815324_g>,
@@ -101,11 +101,11 @@ namespace q
       {.ascii = "Phi_0"}}; // h/(2e)
     inline constexpr auto     magnetic_flux_quantum = defined_by<magnetic_flux_quantum_def>;
     inline constexpr unit_def stefan_boltzmann_constant_def{
-      "σ", mag_t<magnitude{5454781984210512994952e6_g / 29438455734650141042413712126365436049_g, 5}>{},
+      "σ", detail::mag_t<magnitude{5454781984210512994952e6_g / 29438455734650141042413712126365436049_g, 5}>{},
       detail::si_dimension({.M = 1, .T = -3, .Th = -4}), {.ascii = "sigma"}}; // 2π⁵k⁴/(15h³c²)
     inline constexpr auto     stefan_boltzmann_constant = defined_by<stefan_boltzmann_constant_def>;
     inline constexpr unit_def first_radiation_constant_def{
-      "c₁", mag_t<magnitude{1.1910429723971884140794892e-16_g, 1}>{},
+      "c₁", detail::mag_t<magnitude{1.1910429723971884140794892e-16_g, 1}>{},
       detail::si_dimension({.L = 4, .M = 1, .T = -3}), {.ascii = "c_1"}}; // 2πhc²
     inline constexpr auto     first_radiation_constant = defined_by<first_radiation_constant_def>;
     inline constexpr unit_def second_radiation_constant_def{

@@ -67,13 +67,22 @@ namespace q
     std::int64_t                Den{0};
     const detail::big_rational* Big{nullptr};
 
+    // v < 0, without the comparison for an unsigned T (GCC warns about it for a bool).
+    template <std::integral T>
+    static constexpr bool negative(T v) noexcept
+    {
+      if constexpr (std::is_signed_v<T>)
+        return v < 0;
+      else
+        return false;
+    }
+
     constexpr grid_number() = default;
     template <std::integral T>
       requires(std::numeric_limits<T>::digits <= 64)
     constexpr grid_number(T v) noexcept
-      : Num{std::is_signed_v<T> && v < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(v)
-                                         : static_cast<std::uint64_t>(v)},
-        Den{v == 0 ? 0 : std::is_signed_v<T> && v < 0 ? -1 : 1} {}
+      : Num{negative(v) ? std::uint64_t{0} - static_cast<std::uint64_t>(v) : static_cast<std::uint64_t>(v)},
+        Den{v == 0 ? 0 : negative(v) ? -1 : 1} {}
     template <std::integral T>
       requires(std::numeric_limits<T>::digits > 64)
     constexpr grid_number(T v) : grid_number(detail::big_rational{v}) {}

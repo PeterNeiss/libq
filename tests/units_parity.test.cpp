@@ -42,8 +42,6 @@ constexpr auto deg_C = si::degree_Celsius;
 
 // Functions with a quantity form, each checked by a requires-expression.
 constexpr std::array with_quantity_form{
-    std::string_view{"add"},
-    std::string_view{"add_all"},
     std::string_view{"exact_cast"},
     std::string_view{"conversion_loses"},
     std::string_view{"conversion_overflows"},
@@ -61,10 +59,8 @@ constexpr std::array with_quantity_form{
     std::string_view{"min"},
     std::string_view{"mod"},
     std::string_view{"mul"},
-    std::string_view{"mul_all"},
     std::string_view{"parse"},
     std::string_view{"parse_exact"},
-    std::string_view{"sub"},
     std::string_view{"sum"},
     std::string_view{"to"},
     std::string_view{"to_string"},
@@ -122,12 +118,8 @@ constexpr std::array with_point_form{
     std::string_view{"uniform"},
 };
 constexpr std::array quantity_only{
-    exception{"add", "two points have no sum"},
-    exception{"add_all", "two points have no sum"},
     exception{"sum", "two points have no sum"},
-    exception{"sub", "the difference is the operator's"},
     exception{"mul", "a point has no multiple"},
-    exception{"mul_all", "a point has no multiple"},
     exception{"div", "a point has no multiple"},
     exception{"mod", "a point has no multiple"},
     exception{"divmod", "a point has no multiple"},
@@ -248,18 +240,11 @@ TEST(UnitsParityTest, the_quantity_forms_compile) {
     static_assert(requires { conversion_overflows<metres>(5, si::metre); });
     static_assert(requires { conversion_rounds<metres>(5, si::metre); });
     static_assert(requires { conversion_loses<metres>(5, si::metre); });
-    static_assert(requires { add_all(m, k, m); });
-    static_assert(requires { mul_all(m, m); });
     static_assert(requires(std::vector<metres> v) { sum<id<"[0..1000] [m]">>(v); });
     static_assert(requires { mul<metres>(m, 2_q); });
     static_assert(requires { div<metres>(m, 2_q); });
     static_assert(requires { divmod(m, k); });
-    static_assert(requires { add(m, k); });
-    static_assert(requires { sub(k, m, round_floor); });
     static_assert(requires { mod(k, m); });
-    static_assert(requires(seconds s) { mul(m, s); });
-    static_assert(requires { mul(m, 2_q); });
-    static_assert(requires { mul(2_q, m); });
     static_assert(requires(seconds s) { div(m, s, round_floor); });
     static_assert(requires(seconds s) { div(m, s, ec); });
     static_assert(requires { div(m, 2_q, round_floor); });
@@ -325,10 +310,10 @@ TEST(UnitsParityTest, the_new_forms_work) {
     }
 }
 
-// add ... mod with a per-call policy: sums in the common unit, products and
-// quotients with the units multiplied, a number scaling; a hook is rejected.
+// mod and div with a per-call policy: remainders in the common unit, quotients
+// with the units divided, a number scaling; a hook is rejected.
 template <class A, class B, class H>
-concept add_with = requires(const A& a, const B& b, H h) { add(a, b, h); };
+concept mod_with = requires(const A& a, const B& b, H h) { mod(a, b, h); };
 
 TEST(UnitsParityTest, per_call_arithmetic) {
     const metres m{40, si::metre};
@@ -336,11 +321,7 @@ TEST(UnitsParityTest, per_call_arithmetic) {
     using per_s = id<"[1..10] [s]">;
     const per_s s{3, si::second};
 
-    EXPECT_TRUE(add(m, k) == 1040_q * si::metre);
-    EXPECT_TRUE(sub(k, m) == 960_q * si::metre);
     EXPECT_TRUE(mod(k, m) == 0_q * si::metre);
-    EXPECT_TRUE(mul(m, s) == 120_q * si::metre * si::second);
-    EXPECT_TRUE(mul(2_q, m) == 80_q * si::metre);
     EXPECT_TRUE(div(m, s, round_floor) == 13_q * si::metre / si::second);
     EXPECT_TRUE(div(m, s, round_ceil) == 14_q * si::metre / si::second);
     EXPECT_TRUE(div(m, id<"[1..10]">{3}, round_floor) == 13_q * si::metre);
@@ -351,7 +332,7 @@ TEST(UnitsParityTest, per_call_arithmetic) {
     EXPECT_EQ(ec, error::division_by_zero);
     (void)z;
 
-    static_assert(!add_with<metres, km, decltype(q::detail::on_clamp([](auto&, auto) {}))>);
+    static_assert(!mod_with<metres, km, decltype(q::detail::on_clamp([](auto&, auto) {}))>);
 }
 
 // cursor<Q, Step>, values<Q> and end(t) on a quantity: the number's grid,

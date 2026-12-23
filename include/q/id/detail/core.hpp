@@ -414,6 +414,14 @@ namespace q
     id& operator%=(const std::expected<A, error>&) = delete (LIBQ_WHY_expected);
 #undef LIBQ_WHY_expected
 
+    // A character or a bool is no number: T{'5'} would store 53.
+    template <detail::character_or_bool A, class... Pol>
+    id(A, Pol&&...) = delete (LIBQ_WHY_character);
+    template <detail::character_or_bool A>
+    id& operator=(A) = delete (LIBQ_WHY_character);
+    template <detail::character_or_bool A, class... Pol>
+    static void try_make(A, Pol&&...) = delete (LIBQ_WHY_character);
+
     // A grid number, read at run time (residue r = N - 1;, where N - 1 is formed during compilation):
     // checked like any store, since its interval is not part of its type.
     // (Exactly a grid number: templates, so nothing converts to one.)

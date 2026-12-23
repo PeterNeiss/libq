@@ -166,6 +166,8 @@ namespace q
     template <class... Pol>
     inline constexpr policy_flag flags_of = (policy_flag{0} | ... | policy_of<Pol>);
 
+#define LIBQ_WHY_character                                                                                    \
+  "libq: a character or a bool is no number - convert it to an integer first (c - '0', b ? 1 : 0)"
 #define LIBQ_WHY_flag_argument                                                                                \
   "libq: a flag is an argument - write x.with(clamp), T::try_make(v, clamp), x.to<int>(round_floor), "        \
   "x.on_error(ec, clamp), parse<T>(text, clamp); flags held as a value: make_policy<F>()"

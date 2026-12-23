@@ -35,7 +35,7 @@ A result keeps the policy its operands share. A point with the default policy
 (`2_q`) is neutral, and operands with different policies give
 the default. So a rounding mode survives an intermediate step: with
 `id<"[0..10] round_floor"> a{7}`, both `a / 2_q` and `(a + 0_q) / 2_q`
-are 3. `std::common_type_t<L, R>` (also `common_num_t<L, R>`) is the hull
+are 3. `std::common_type_t<L, R>` is the hull
 of both grids, with the gcd notch, under the same rule.
 
 ## Division

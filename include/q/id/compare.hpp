@@ -139,7 +139,7 @@ namespace q
     // Integer storage compares as integers when the scalar's type fits int64;
     // a wide num or an integer past 64 bits (__int128) compares exactly; everything else goes through rational.
     template <class A>
-    concept exact_scalar = std::integral<A> || std::same_as<A, rational>;
+    concept exact_scalar = (std::integral<A> && !character_or_bool<A>) || std::same_as<A, rational>;
     template <num_like B, exact_scalar A, class Cmp>
     constexpr auto compare_scalar(const B& lhs, A rhs, Cmp cmp)
     {
@@ -193,6 +193,11 @@ namespace q
   template <num_like B, detail::floating_scalar A>
   bool operator==(const B&, A) = delete (LIBQ_WHY_float_compare);
 #undef LIBQ_WHY_float_compare
+  // Nor with a character or a bool ('5' is 53).
+  template <num_like B, detail::character_or_bool A>
+  auto operator<=>(const B&, A) = delete (LIBQ_WHY_character);
+  template <num_like B, detail::character_or_bool A>
+  bool operator==(const B&, A) = delete (LIBQ_WHY_character);
 } // namespace q
 
 #endif // LIBQ_ID_COMPARE_HPP

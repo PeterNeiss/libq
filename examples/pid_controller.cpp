@@ -41,12 +41,12 @@ struct pid
     // on_clamp gets the overshoot, here just counted.
     integral.on_clamp([&](auto&, auto) { ++windup_events; }) += err;
 
-    // Three weighted terms, each a % on a wider grid than err; add_all folds them, widening further.
+    // Three weighted terms, each a % on a wider grid than err; + adds them exactly, widening further.
     auto p_term{kp * err};
     auto i_term{ki * integral};
     auto d_term{kd * (err - previous)};
     previous = err;
-    auto raw{add_all(p_term, i_term, d_term)};
+    auto raw{p_term + i_term + d_term};
 
     return command_percent{raw}; // the type's policy saturates and snaps to whole percent
   }

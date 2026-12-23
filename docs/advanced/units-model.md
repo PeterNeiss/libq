@@ -138,7 +138,7 @@ exact:
 
 ```cpp
 auto room = point<si::degree_Celsius>(id<"[-50..50] 1/10">{20});
-auto k    = room.point_for(si::absolute_zero).in(si::kelvin);   // 293.15 K
+auto k    = room.point_in(si::kelvin);   // 293.15 K
 room.point_in(international::degree_Fahrenheit);                // 68.00 ℉
 bool same = k == room;                                          // true: one absolute origin
 ```
@@ -154,7 +154,7 @@ bool same = k == room;                                          // true: one abs
 | `values<P>`, `cursor<P, Step>`, `uniform<P>(rng)` | the grid's points; `Step` is a number in P's unit |
 | `delta<U>(v)` | a difference in U, to add to a point |
 | `p.point_in(u)` | the same point in `u`, counted from `u`'s origin: 350 ℉ → 530/3 ℃ |
-| `p.in(u)` | the same point in `u`, keeping the origin |
+| `P{p}` | the same point as the type P names it: its unit, its origin |
 | `p.point_for(o)` | the same point, counted from origin `o` |
 | `p.quantity_from(o)`, `p.quantity_from_zero()` | the quantity from origin `o`, or from the absolute zero: 20 ℃ → 293.15 ℃ |
 | `value_cast<Rep2>(p)`, `value_cast<u, Rep2>(p)` | the point with its quantity cast, keeping the origin: an oven onto whole degrees |
@@ -319,8 +319,8 @@ the numbers, so it still rounds once and checks once.
 | `q.to<T>()` | a dimensionless quantity's number as a built-in |
 | `++q`, `q--` | one notch of the number up or down, under its policy |
 | `mul<C>(a, b)`, `div<C>(a, b)` (a flag may follow: `mul<C>(a, b, round_floor)`) | a·b or a/b rounded once into `C`: a quantity type, or its number (the unit is the product's; a plain num for a dimensionless result); the factor between units folds into the exact product |
-| `add_all(…)`, `mul_all(…)`, `sum<Q>(range)` | the folds; `sum<Q>` takes quantities in any unit that converts to Q's |
-| `add(a, b, args…)`, `sub`, `mod`, `mul`, `div` | num's free arithmetic with a per-call flag or `error&`: sums in the common unit, products and quotients with the units multiplied |
+| `sum<Q>(range)` | the total, checked once: takes quantities in any unit that converts to Q's |
+| `div(a, b, args…)`, `mod` | num's free division with a rounding mode or an `error&`: quotients with the units divided, remainders in the common unit |
 | `a %= b` | the remainder in Q's unit; `t %= si::hour` too. A divisor whose grid holds 0 names a channel |
 | `lower_of<Q>`, `upper_of<Q>`, `notch_of<Q>` | the limits and the notch as quantities (of a point type: the limits as points, the notch as a difference); `grid_of<Q::rep>` is the grid without the unit |
 | `q.step()`, `Q::from_step(i)`, `step_count_of<Q>`, `step_t<Q>` | the number's count of notches, as on a num |

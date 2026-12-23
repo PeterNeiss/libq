@@ -113,12 +113,12 @@ int main()
   const mix_bus hot{2.5, FS};
   std::cout << "\nsample{mix_bus 2.5 FS, clamp} = " << sample{hot, clamp} << "\n";
 
-  // add_all folds the inputs exactly (the grid widens);
+  // + adds the inputs exactly (the grid widens);
   // the clamp flag clips the sum onto the bus.
   using clipped_bus = id<"[-3..3] [FS] clamp">;
   using channel     = id<"[-1..1] [FS]">;
-  std::cout << "clipped_bus{add_all(1, -1, 1, 1 FS), clamp} = "
-            << clipped_bus{add_all(channel{1, FS}, channel{-1, FS}, channel{1, FS}, channel{1, FS}), clamp} << "\n";
+  std::cout << "clipped_bus{1 + -1 + 1 + 1 FS, clamp} = "
+            << clipped_bus{channel{1, FS} + channel{-1, FS} + channel{1, FS} + channel{1, FS}, clamp} << "\n";
 
   if (clip_events != 10_q * clip || db_to_linear(level[2]) != "32846/65536"_q
       || to_level<dbfs>(amplitudes[0]) != dbfs{"-0.9"_q, dBFS})

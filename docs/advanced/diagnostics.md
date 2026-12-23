@@ -58,7 +58,7 @@ q::id<q::key{"[-40..125] [deg_C] @ice_point"}>
 | `@ice_point`, `@0` | a point: the quantity counted from that origin; `@0` from the implicit zero of the dimension |
 
 A reference tag's type prints as its text, as a quantity's key spells that
-part: `isq::height[si::metre]` is `reference_t<reference_key{"[m]{height}"}>`,
+part: `isq::height[si::metre]` is `reference_t<detail::reference_key{"[m]{height}"}>`,
 and a unit's type `unit_t<unit_key{"km/h"}>`. Where a reference itself is a
 template argument (a quantity whose unit has no text, which does not compile,
 or a trait's parts), it prints as the structure behind it: its kind, its unit, whether the kind is the unit's own, and the
@@ -66,15 +66,15 @@ kinds a product is made of. km, a unit and its own kind:
 
 ```text
 q::reference{(& q::units::isq::length_def),
-             q::unit_value{q::unit_atom [6]{q::unit_atom{(& q::units::si::metre_def), 3, 1}},
+             q::unit_value{q::detail::unit_atom [6]{q::detail::unit_atom{(& q::units::si::metre_def), 3, 1}},
                            q::magnitude{q::grid_number{1, 1, 0}, 0}},
-             true, q::recipe{q::kind_factor [6](), 0}}
+             true, q::recipe{q::detail::kind_factor [6](), 0}}
 ```
 
 | Part | Means |
 |---|---|
 | `(& q::units::isq::length_def)` | the quantity kind, `isq::length`, by its definition object; `(& q::kind_def::none)` for none (any quantity of the dimension, as `si::metre / si::second` gives) |
-| `q::unit_value{q::unit_atom [6]{…}, …}` | the unit's factors, each a named unit (`si::metre`, by its definition object), its decimal prefix as a power of 10 (3: kilo) and its exponent (1) |
+| `q::unit_value{q::detail::unit_atom [6]{…}, …}` | the unit's factors, each a named unit (`si::metre`, by its definition object), its decimal prefix as a power of 10 (3: kilo) and its exponent (1) |
 | `q::magnitude{q::grid_number{1, 1, 0}, 0}` | the unit's extra factor as a grid number and a power of π: here 1·π⁰ |
 | `true` | whether the kind is a unit's own (any kind of it) rather than exactly that kind |
 | `q::recipe{…}` | the kinds a product is made of (`isq::width * isq::height`), empty otherwise |
@@ -83,15 +83,15 @@ A velocity in m/s, exactly the kind `isq::velocity`:
 
 ```text
 q::reference{(& q::units::isq::velocity_def),
-             q::unit_value{q::unit_atom [6]{q::unit_atom{(& q::units::si::metre_def), 0, 1},
-                                            q::unit_atom{(& q::units::si::second_def), 0, -1}},
+             q::unit_value{q::detail::unit_atom [6]{q::detail::unit_atom{(& q::units::si::metre_def), 0, 1},
+                                            q::detail::unit_atom{(& q::units::si::second_def), 0, -1}},
                            q::magnitude{q::grid_number{1, 1, 0}, 0}},
-             false, q::recipe{q::kind_factor [6](), 0}}
+             false, q::recipe{q::detail::kind_factor [6](), 0}}
 ```
 
 A unit or kind of your own declared in one line is spelled by its content
-instead: `(& q::definition<q::unit_def, q::symbol_text{"ftm", 3}, …>::value)`, with
-what it is defined by, and `(& q::definition<q::kind_def, q::symbol_text{"depth", 5}, …>::value)`.
+instead: `(& q::definition<q::unit_def, q::detail::symbol_text{"ftm", 3}, …>::value)`, with
+what it is defined by, and `(& q::definition<q::kind_def, q::detail::symbol_text{"depth", 5}, …>::value)`.
 Declare it as a named definition, as the catalog does, and it prints by name
 ([units of your own](../guide/units.md#units-of-your-own)):
 
@@ -99,7 +99,7 @@ Declare it as a named definition, as the catalog does, and it prints by name
 namespace q::units
 {
   inline constexpr unit_def fathom_def{"ftm", 1.8288_q * si::metre};
-  inline constexpr auto     fathom = defined_by<fathom_def>;   // q::unit_atom{(& q::units::fathom_def), 0, 1}
+  inline constexpr auto     fathom = defined_by<fathom_def>;   // q::detail::unit_atom{(& q::units::fathom_def), 0, 1}
 }
 ```
 
@@ -213,7 +213,7 @@ cases pin each message.
 
 ## Probing operations: honest `requires`
 
-Every operator, `add`, `sub`, `mul`, `div`, `mod`, `divmod`, the compound
+Every operator, `div`, `mod`, `divmod`, the compound
 assignments, the stores and `try_make` are constrained on whether the
 operation has a result, and so are the quantity operations. A num with a
 raw scalar (`x + 1`) and a free function given a hook are deleted too. A requires-expression or

@@ -4,9 +4,11 @@
 
 #include <q/id/detail/config.hpp>
 
+#include <q/id/detail/addition.hpp>
 #include <q/id/detail/assignment.hpp>
 #include <q/id/detail/call_policy.hpp>
 #include <q/id/detail/lift.hpp>
+#include <q/id/detail/multiplication.hpp>
 
 #include <expected>
 #include <utility>
@@ -60,9 +62,7 @@ namespace q
     // A builtin integer that stands for a number: no bool, no character type.
     // An index converts to one (core.hpp), and a compound assignment takes one.
     template <class T>
-    concept index_integer =
-      std::integral<T> && !std::same_as<T, bool> && !std::same_as<T, char> && !std::same_as<T, wchar_t>
-      && !std::same_as<T, char8_t> && !std::same_as<T, char16_t> && !std::same_as<T, char32_t>;
+    concept index_integer = std::integral<T> && !character_or_bool<T>;
 
     // A builtin integer on the right of x += n, x -= n, x *= n:
     // a num on the whole range of its type (an int is an id<key{grid{INT_MIN, INT_MAX}}>),
@@ -208,28 +208,37 @@ namespace q
       // Zero: a divisor whose zero is reported (on_error, unless unsafe appears) and leaves Ref unchanged,
       // as id::operator/= does: div and mod under unsafe skip their own check, so dividing here would divide by
       // zero.
-#define LIBQ_REF_COMPOUND(op, fn, Zero)                                                                       \
-  template <num_like C>                                                                                       \
-    requires stores_back<decltype(fn(                                                                         \
-               std::declval<const B&>(), std::declval<const C&>(), std::declval<own_policy&>()))>              \
-          && (!Zero || divisor_ok<C>)                                                                          \
-  constexpr B& operator op##=(const C& rhs)                                                                    \
-  {                                                                                                            \
-    if constexpr (Zero)                                                                                        \
-      if (rhs == 0)                                                                                            \
-      {                                                                                                        \
-        if constexpr (is_checked(policy_of<C>)) /* either operand silences it */                              \
-          report_error(error::division_by_zero, "policy_ref::operator" #op "= division by zero");             \
-        return Ref;                                                                                            \
-      }                                                                                                        \
-    return finalize_arith(fn(Ref, rhs, store_policy<B>(Policy)));                                              \
+#define LIBQ_REF_COMPOUND(op, name)                                                                        \
+  template <num_like C>                                                                                    \
+    requires name##_defined<B, C>                                                                          \
+          && stores_back<decltype(name##_op{}(                                                             \
+               std::declval<const B&>(), std::declval<const C&>(), std::declval<own_policy&>()))>          \
+  constexpr B& operator op##=(const C& rhs)                                                                \
+  {                                                                                                        \
+    return finalize_arith(name##_op{}(Ref, rhs, store_policy<B>(Policy)));                                 \
   }
-      LIBQ_REF_COMPOUND(+, add, false)
-      LIBQ_REF_COMPOUND(-, sub, false)
-      LIBQ_REF_COMPOUND(*, mul, false)
-      LIBQ_REF_COMPOUND(/, div, true)
-      LIBQ_REF_COMPOUND(%, mod, true)
+      LIBQ_REF_COMPOUND(+, add)
+      LIBQ_REF_COMPOUND(-, sub)
+      LIBQ_REF_COMPOUND(*, mul)
 #undef LIBQ_REF_COMPOUND
+#define LIBQ_REF_DIVIDE(op, fn)                                                                            \
+  template <num_like C>                                                                                    \
+    requires stores_back<decltype(fn(                                                                      \
+               std::declval<const B&>(), std::declval<const C&>(), std::declval<own_policy&>()))>          \
+          && divisor_ok<C>                                                                                 \
+  constexpr B& operator op##=(const C& rhs)                                                                \
+  {                                                                                                        \
+    if (rhs == 0)                                                                                          \
+    {                                                                                                      \
+      if constexpr (is_checked(policy_of<C>)) /* either operand silences it */                             \
+        report_error(error::division_by_zero, "policy_ref::operator" #op "= division by zero");            \
+      return Ref;                                                                                          \
+    }                                                                                                      \
+    return finalize_arith(fn(Ref, rhs, store_policy<B>(Policy)));                                          \
+  }
+      LIBQ_REF_DIVIDE(/, div)
+      LIBQ_REF_DIVIDE(%, mod)
+#undef LIBQ_REF_DIVIDE
 
       // A builtin integer steps as the num on its type's range (above).
       template <step_integer N>

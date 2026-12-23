@@ -52,7 +52,7 @@ consteval std::string_view catalog_unit_without_its_text() {
     const detail::catalog_list c{detail::catalog_table<round_trip_context>()};
     for (std::size_t t = 0; t < c.Size; ++t)
         for (std::size_t i = 0; i < c.Sets[t].Units.Size; ++i) {
-            const unit_atom          a{c.Sets[t].Units[i]};
+            const detail::unit_atom          a{c.Sets[t].Units[i]};
             const unit_value         u{a};
             const auto               n{detail::quantity_name_for(reference_of(u), &origin_def::none, false)};
             if (!n.Ok)

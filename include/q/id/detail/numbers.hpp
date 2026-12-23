@@ -45,6 +45,13 @@ namespace q
     template <typename T>
     concept plain_number = std::integral<T> || std::floating_point<T> || std::same_as<rational, T>;
 
+    // The builtin integers that are no numbers: a character ('5' is 53) and a truth value.
+    // (int8_t and uint8_t are signed and unsigned char: numbers.)
+    template <typename T>
+    concept character_or_bool =
+      std::same_as<T, bool> || std::same_as<T, char> || std::same_as<T, wchar_t> || std::same_as<T, char8_t>
+      || std::same_as<T, char16_t> || std::same_as<T, char32_t>;
+
     // The arithmetic types other than integers: the sources that need the rational assignment path.
     template <typename T>
     concept fractional = std::floating_point<T> || std::same_as<rational, T>;

@@ -113,7 +113,7 @@ namespace q::units::by_other_units
         "Φ₀", si2019::planck_constant / (detail::mag<2> * si2019::elementary_charge), {.ascii = "Phi_0"}};
     inline constexpr unit_def si2019_stefan_boltzmann_constant{
         "σ",
-        mag_t<magnitude{2, 5}>{} * square(square(si2019::boltzmann_constant))
+        detail::mag_t<magnitude{2, 5}>{} * square(square(si2019::boltzmann_constant))
             / (detail::mag<15> * cubic(si2019::planck_constant)
                * square(si2019::speed_of_light_in_vacuum)),
         {.ascii = "sigma"}};
@@ -239,7 +239,7 @@ namespace q::units::catalog_tables
 {
     namespace d = q::detail;
 
-    consteval bool same_atom(const unit_atom& a, const unit_atom& b)
+    consteval bool same_atom(const detail::unit_atom& a, const detail::unit_atom& b)
     {
         return d::same(a.U, b.U) && a.Prefix == b.Prefix && a.Exp == b.Exp;
     }

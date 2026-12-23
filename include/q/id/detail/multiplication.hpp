@@ -58,6 +58,16 @@ namespace q::detail
   // Whether l * r has a result, as a constraint of mul, * and *=: a result grid with a bound.
   template <num_like L, num_like R, policy_flag = none>
   inline constexpr bool mul_defined = bounded_grid(grid_of<typename multiplication<L, R>::result>);
+
+  // The operation as a function object: what * and the policy handles' *= call.
+  struct mul_op
+  {
+    template <class L, class R, class P>
+    constexpr auto operator()(const L& l, const R& r, P&& p) const
+    {
+      return multiplication<L, R>::mul(l, r, std::forward<P>(p));
+    }
+  };
 } // namespace q::detail
 
 #endif // LIBQ_ID_DETAIL_MULTIPLICATION_HPP
