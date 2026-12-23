@@ -182,6 +182,31 @@ namespace q
         return T::from_raw(v.raw(), unsafe);
     }
 
+    // f on the numbers of a V that is no num, the units kept: apply(v, f). (Quantities: units/detail/quantity.hpp;
+    // multivectors: units/geoalg.hpp.)
+    template <class V>
+    struct map_numbers;
+
+    // T under a call's flags F over its own, for a result computed onto T: type, the same grid under those flags,
+    // and back, that type's value (or an expected of it) as T. T may be the number of a result with a unit.
+    template <class T, policy_flag F>
+    struct store_twin;
+    template <num_like T, policy_flag F>
+    struct store_twin<T, F>
+    {
+      using type = with_flags_t<T, store_flags_of<T, F>>;
+      template <class V>
+      static constexpr auto back(const V& v)
+      {
+        if constexpr (is_expected_v<V>)
+          return v.transform([](const auto& x) { return back(x); });
+        else if constexpr (num_like<V>)
+          return twin_value<T>(v);
+        else
+          return map_numbers<V>::apply(v, [](const auto& n) { return twin_value<T>(n); });
+      }
+    };
+
     // stored<T>(v): v stored into the num T under T's policy, past the constructors' gate:
     // the library's own store of a value whose fit it knows by other means
     // (a math result on its output grid, an index within range, raw memory read by an accessor).

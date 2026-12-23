@@ -770,6 +770,17 @@ namespace q
     return detail::quantity_access::make<id<quantity_key<to, Out>>>(detail::pi_cast_exact<f, Out>(q));
   }
 
+  // With flags for the rounding or the range: value_cast<si::radian, Out>(q, round_floor).
+  template <auto U, num_like Out, quantity_like QR, detail::store_flags Pol>
+    requires detail::is_unit_tag_v<decltype(U)>
+          && (!detail::exact_factor_v<detail::conversion_factor<QR::reference.unit(), decltype(U)::value>>)
+  [[nodiscard]] constexpr auto value_cast(const QR& q, const Pol&)
+  {
+    using twin = detail::store_twin<Out, policy_of<Pol>>;
+    const auto r{value_cast<U, typename twin::type>(q)};
+    return detail::store_twin<detail::with_rep_t<std::remove_cvref_t<decltype(r)>, Out>, policy_of<Pol>>::back(r);
+  }
+
   namespace detail
   {
     template <class X>

@@ -85,7 +85,7 @@ using trig = id<"[-1..1] 1/1'000'000 round_half_away">;
 // decibels.cpp, audio_mixer.cpp (levels.hpp's to_linear and to_level: a level over k dB, in lg)
 using gain     = id<"(0..0x1p16] 1/100000 round_half_away">;            // decibels linear_gain
 using gain_lg  = id<"[-3..3] 1/40 round_half_away">;                     // decibels / 20 dB
-using gain_lgc = id<"[-3..3] 1/40 round_half_away|clamp">;               // to_level<decibels, clamp>'s
+using gain_lgc = id<"[-3..3] 1/40 round_half_away|clamp">;               // to_level<decibels>(x, clamp)'s
 using mw_ratio = id<"(0..1] 1/1'000'000 round_half_away">;               // milliwatts over 1 W
 using dbw_lg   = id<"[-6..0] 1/100 round_half_away">;                    // dbm from 1 W, over 10 dB
 using gain0    = id<"[0..4] 1/65536 round_half_away">;                   // audio_mixer linear_gain

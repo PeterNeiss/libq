@@ -218,15 +218,15 @@ TEST(MathExactTest, niven_angles_in_degrees) {
 // none. The output rounds by exactly Mode.
 TEST(MathExactTest, mode_on_the_deduced_call) {
     using x_t = id<"[1..16] 1/64">; // no rounding policy
-    static_assert(math::sqrt<round_floor>(x_t{2}) == 1.40625_q && math::sqrt<round_ceil>(x_t{2}) == 1.421875_q);
-    static_assert(math::exp<round_floor>(x_t{1.5}) < math::exp<round_ceil>(x_t{1.5}));
-    static_assert(detail::rounding_of(policy_of<decltype(math::sqrt<round_toward_zero>(x_t{2}))>) ==
+    static_assert(math::sqrt(x_t{2}, round_floor) == 1.40625_q && math::sqrt(x_t{2}, round_ceil) == 1.421875_q);
+    static_assert(math::exp(x_t{1.5}, round_floor) < math::exp(x_t{1.5}, round_ceil));
+    static_assert(detail::rounding_of(policy_of<decltype(math::sqrt(x_t{2}, round_toward_zero))>) ==
                   detail::round_mode::trunc);
-    static_assert(math::pow_base<2, round_half_away>(x_t{3}) == 8);
+    static_assert(math::pow_base<2>(x_t{3}, round_half_away) == 8);
     static_assert(
-        math::atan2<round_half_away>(x_t{1}, x_t{1}) ==
+        math::atan2(x_t{1}, x_t{1}, round_half_away) ==
         math::atan2(id<"[1..16] 1/64 round_half_away">{1}, id<"[1..16] 1/64 round_half_away">{1}));
-    EXPECT_EQ(math::log2<round_floor>(x_t{8}), 3);
+    EXPECT_EQ(math::log2(x_t{8}, round_floor), 3);
 }
 } // namespace math_exact_tests
 
@@ -1171,9 +1171,9 @@ inline constexpr bool range_on_notch = [] {
         using S = decltype(math::fn<per<1 << 20>>(x));                                                          \
         static_assert(range_on_notch<rounds, S, decltype(math::fn(x)), decltype(math::fn(fine_t<X>{v}))>, #fn); \
         EXPECT_EQ(math::fn<per<1 << 20>>(x), math::fn<S>(x)) << #fn;                                            \
-        static_assert(std::same_as<decltype(math::fn<per<1 << 20>, round_floor, clamp>(x)),                     \
-                                   decltype(math::fn<clamp, round_floor, per<1 << 20>>(x))>);                   \
-        static_assert(detail::rounding_of(policy_of<decltype(math::fn<per<1 << 20>, round_floor>(x))>) ==       \
+        static_assert(std::same_as<decltype(math::fn<per<1 << 20>>(x, round_floor | clamp)),                    \
+                                   decltype(math::fn<per<1 << 20>>(x, make_policy<clamp | round_floor>()))>);   \
+        static_assert(detail::rounding_of(policy_of<decltype(math::fn<per<1 << 20>>(x, round_floor))>) ==       \
                       detail::round_mode::floor);                                                               \
         static_assert(std::same_as<decltype(math::fn(x)), decltype(math::fn<>(x))>);                            \
     }
@@ -1194,14 +1194,37 @@ TEST(MathCallFormTest, named_spec_and_deduced_forms_agree){
                                                     LIBQ_CALL_FORMS(round, x_t, 0.5, false)}
 #undef LIBQ_CALL_FORMS
 
+// A flag after a named output goes over its policy for the call, as in mul<Out>(a, b, round_floor),
+// and Out needs none of its own.
+TEST(MathCallFormTest, flags_over_a_named_output) {
+    using up   = id<"[0..9] 1/16 round_ceil">;
+    using bare = id<"[0..9] 1/16">;
+    using in_t = id<"[0..2] 1/64">;
+    const in_t x{1.5}; // e^1.5 = 4.4816..., 71.7 sixteenths
+    static_assert(std::same_as<decltype(math::exp<up>(x, round_floor)), decltype(math::exp<up>(x))>);
+    static_assert(std::same_as<decltype(math::exp<up>(x, clamp)), up>); // cannot miss
+    const auto value = [](const auto& v) {
+        if constexpr (requires { v.has_value(); })
+            return *v;
+        else
+            return v;
+    };
+    EXPECT_TRUE(value(math::exp<up>(x)) == 4.5_q);
+    EXPECT_TRUE(value(math::exp<up>(x, round_floor)) == 4.4375_q);
+    EXPECT_TRUE(value(math::exp<bare>(x, round_half_away)) == 4.5_q);
+    EXPECT_TRUE(value(math::exp<bare, in_t>(x, round_floor)) == 4.4375_q);
+    EXPECT_TRUE((math::pow_base<10, id<"[0..9]">>(x, clamp | round_floor) == 9));
+    EXPECT_TRUE((math::hypot<id<"[0..9]">>(in_t{1}, in_t{1}, clamp | round_ceil) == 2));
+}
+
 TEST(MathCallFormTest, two_argument_and_leading_argument_forms) {
     const x_t a{0.5}, b{0.25};
     EXPECT_EQ((math::atan2<o_t>(a, b)), (math::atan2<o_t, x_t, x_t>(a, b)));
     EXPECT_EQ((math::hypot<o_t>(a, b)), (math::hypot<o_t, x_t>(a, b))); // D named for the first only
     EXPECT_EQ((math::pow<o_t>(a, b)), (math::pow<o_t, x_t, x_t>(a, b)));
     EXPECT_EQ((math::pow_base<10, o_t>(a)), (math::pow_base<10, o_t, x_t>(a)));
-    EXPECT_EQ((math::pow_base<10, per<1 << 20>, round_floor>(a)), (math::pow_base<10, o_t>(a)));
-    EXPECT_EQ((math::atan2<per<1 << 20>, round_floor>(a, b)), (math::atan2<o_t>(a, b)));
+    EXPECT_EQ((math::pow_base<10, per<1 << 20>>(a, round_floor)), (math::pow_base<10, o_t>(a)));
+    EXPECT_EQ((math::atan2<per<1 << 20>>(a, b, round_floor)), (math::atan2<o_t>(a, b)));
     static_assert(grid_of<decltype(math::pown<3>(id<"[-2..2]">{1}))> ==
                   grid_of<decltype(math::pown<3, per<1>>(id<"[-2..2]">{1}))>);
     EXPECT_EQ((math::pown<3, id<"[-100..100]">>(id<"[-2..2]">{-2})), -8);
@@ -1211,7 +1234,7 @@ TEST(MathCallFormTest, two_argument_and_leading_argument_forms) {
     using q_t = id<"[-4..4] 1/4">; // no rounding policy
     static_assert(std::same_as<decltype(math::abs<per<2>>(q_t{1})), id<"[0..4] 1/2 round_half_away">>);
     EXPECT_EQ(math::abs<per<2>>(q_t{-1.25}), 1.5_q);
-    EXPECT_EQ((math::abs<per<2>, round_floor>(q_t{-1.25})), 1);
+    EXPECT_EQ((math::abs<per<2>>(q_t{-1.25}, round_floor)), 1);
     // A notch named, a continuous input deduces too.
     using c_t = id<"[0..1] <1000> round_half_away">;
     EXPECT_EQ(math::sqrt<per<1024>>(c_t{rational{1, 4}}), 0.5_q);

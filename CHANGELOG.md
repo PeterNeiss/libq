@@ -14,11 +14,15 @@ spellings do not compile, with a message that names the new one:
 | `x.on_error<round_floor>(ec) = v` | `x.on_error(ec, round_floor) = v` |
 | `x.to<int, round_floor>()`, `to<int, round_floor>(x)` | `x.to<int>(round_floor)`, `to<int>(x, round_floor)` |
 | `parse<T, clamp>(text)` | `parse<T>(text, clamp)` |
+| `math::exp<round_floor>(x)`, `math::sin<per<1000>, round_floor, clamp>(x)` | `math::exp(x, round_floor)`, `math::sin<per<1000>>(x, round_floor \| clamp)` |
+| `to_level<Out, clamp>(x)`, `to_linear`, `power_sum` | `to_level<Out>(x, clamp)` |
 | flags in a template parameter `F` | `make_policy<F>()` as the argument |
 
 ### Added
 
-- `sum<T>(range, clamp)` and `value_cast<Q>(q, clamp)` take a flag for their store too.
+- `sum<T>(range, clamp)`, `sum<T>(m, clamp)` of an mdspan, `value_cast<Q>(q, clamp)` and a
+  math function onto a named output, `math::exp<Out>(x, round_floor)`, take flags for
+  their store too.
 - A point (a temperature, a level from a reference) stores as a quantity does:
   `P::try_make(v, u)` for a run-time number, `p.with(clamp) = p2`, `p.on_error(ec)`,
   `p.on_clamp(f)` and `p.on_wrap(f)`, `P{p2, clamp}`, `exact_cast<P>(p2)` and

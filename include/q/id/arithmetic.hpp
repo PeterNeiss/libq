@@ -896,7 +896,8 @@ namespace q
     requires num_like<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>>
   [[nodiscard]] constexpr auto sum(Rng&& r, Pol&&)
   {
-    return detail::twin_value<Target>(q::sum<detail::twin_with<Target, Pol>>(std::forward<Rng>(r)));
+    using twin = detail::store_twin<Target, policy_of<Pol>>;
+    return twin::back(q::sum<typename twin::type>(std::forward<Rng>(r)));
   }
 
   // lerp: interpolation in num-space:

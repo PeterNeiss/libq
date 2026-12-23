@@ -125,10 +125,10 @@ namespace q::detail
     static_assert(grid_denominator(s) == 1, "levels: the level's unit is no whole number of lg steps");
     return static_cast<int>(static_cast<std::int64_t>(grid_numerator(s)));
   }
-  // A level type's values as lg r: Rep's grid scaled by C and shifted by Shift, under Rep's policy and the call's F.
+  // A level type's values as lg r: Rep's grid scaled by C and shifted by Shift, under the call's flags F over Rep's.
   template <num_like Rep, policy_flag F, grid_number C, grid_number Shift = grid_number{0}>
   using level_lg_t =
-    id<key{grid{{lower_of<Rep> * C + Shift, upper_of<Rep> * C + Shift}, notch_of<Rep> * C}, policy_of<Rep> | F}>;
+    id<key{grid{{lower_of<Rep> * C + Shift, upper_of<Rep> * C + Shift}, notch_of<Rep> * C}, store_flags_of<Rep, F>}>;
   // A level type's quantity: the type itself, or a point's quantity type.
   template <class T>
   struct level_quantity
@@ -196,10 +196,12 @@ namespace q::units
   // field level, rounded once onto Out (a num). A reference level (dBm, dBV, dBSPL) gives its quantity, the reference
   // times that ratio, rounded once onto Out (a quantity of the reference's dimension).
   // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::pow_base;
-  // to_linear<Out, F> adds the flags F (clamp: always Out).
-  template <class Out, policy_flag F = q::detail::none, q::detail::convertible_level L>
-  [[nodiscard]] constexpr auto to_linear(const L& level)
+  // to_linear<Out>(L, clamp) puts flags over Out's own (clamp: always Out).
+  template <class Out, q::detail::convertible_level L, class... Pol>
+    requires q::detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr auto to_linear(const L& level, const Pol&...)
   {
+    constexpr policy_flag F{q::detail::flags_of<Pol...>};
     if constexpr (q::detail::is_quantity_point_v<L>)
     {
       using Q   = typename L::quantity_type;
@@ -225,11 +227,13 @@ namespace q::units
   // power_sum<Out>(a, b): the level of two incoherent sources, whose powers add,
   // 10·lg(10^(a / 10 dB) + 10^(b / 10 dB)), rounded once onto Out. a and b are power or field levels, or reference
   // levels of Out's reference (taken from Out's origin). The sum lies at most 10·lg 2 ≈ 3.01 dB above the larger one:
-  // Out where its grid holds that range, else a std::expected<Out, error>; power_sum<Out, F> adds the flags F (clamp:
-  // always Out).
-  template <q::detail::convertible_level Out, policy_flag F = q::detail::none, class A, class B>
-  [[nodiscard]] constexpr auto power_sum(const A& a, const B& b)
+  // Out where its grid holds that range, else a std::expected<Out, error>; power_sum<Out>(a, b, clamp) puts flags
+  // over Out's own (clamp: always Out).
+  template <q::detail::convertible_level Out, class A, class B, class... Pol>
+    requires q::detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr auto power_sum(const A& a, const B& b, const Pol&...)
   {
+    constexpr policy_flag F{q::detail::flags_of<Pol...>};
     constexpr bool point{q::detail::is_quantity_point_v<Out>};
     using Q = typename q::detail::level_quantity<Out>::type;
     // The levels over 10 dB, in lg (from Out's origin for reference levels): exact.
@@ -269,10 +273,12 @@ namespace q::units
   // to_level<Out>(x): the level k·lg x of a ratio x (a num), rounded once onto Out (a power or field level).
   // Into a reference level, x is a quantity of the reference's dimension: k·lg(x / reference).
   // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::log10;
-  // to_level<Out, F> adds the flags F (clamp: always Out).
-  template <q::detail::convertible_level Out, policy_flag F = q::detail::none, class X>
-  [[nodiscard]] constexpr auto to_level(const X& x)
+  // to_level<Out>(x, clamp) puts flags over Out's own (clamp: always Out).
+  template <q::detail::convertible_level Out, class X, class... Pol>
+    requires q::detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr auto to_level(const X& x, const Pol&...)
   {
+    constexpr policy_flag F{q::detail::flags_of<Pol...>};
     if constexpr (q::detail::is_quantity_point_v<Out>)
     {
       using Q   = typename Out::quantity_type;

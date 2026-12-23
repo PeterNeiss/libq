@@ -730,4 +730,17 @@ TEST(GeoalgExpTest, parts_off_the_notch) {
     }
 }
 
+// Flags after a named output go over each part's policy.
+TEST(GeoalgExpTest, flags_over_a_named_output) {
+    using O   = id<"[-2..2] 1/1000">;
+    using cod = multivector<O, id<quantity_key<i, O>>>;
+    const auto x    = id<"[-2..2] 1/64">{1} * i; // exp(i) = cos 1 + i sin 1
+    const auto down = math::exp<O>(x, round_floor);
+    const auto up   = math::exp<cod>(x, round_ceil);
+    static_assert(std::same_as<std::remove_const_t<decltype(down)>, cod>);
+    static_assert(std::same_as<std::remove_const_t<decltype(up)>, cod>);
+    EXPECT_TRUE(std::get<0>(down.parts()) == 0.540_q && std::get<0>(up.parts()) == 0.541_q);
+    EXPECT_TRUE(std::get<1>(down.parts()) == 0.841_q * i && std::get<1>(up.parts()) == 0.842_q * i);
+}
+
 } // namespace q::units::geoalg_exp_tests

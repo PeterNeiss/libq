@@ -871,7 +871,7 @@ def f_grid_choice():
 
     # Rounding modes, and the table of an input of up to 256 points.
     yield pair("mode/store_coarser", (P,), f"{P2}{{a}}", (P,), f"{num(-16, 16, 'per<64>', 'round_floor')}{{a}}")
-    yield pair("mode/sin", (P,), "math::sin<per<(1 << 20)>, round_floor>(a)", (P,), "math::sin<per<(1 << 20)>>(a)")
+    yield pair("mode/sin", (P,), "math::sin<per<(1 << 20)>>(a, round_floor)", (P,), "math::sin<per<(1 << 20)>>(a)")
     yield pair("table/sin", (num(0, 4, "per<64>"),), "math::sin<per<(1 << 20)>>(a)", (num(0, '"255/64"_q', "per<64>"),),
                "math::sin<per<(1 << 20)>>(a)")
 
@@ -899,8 +899,8 @@ def f_grid_choice():
     for fn, t in [("sin", num(-4, 4, "per<16384>")), ("exp", num(-1, 1, "per<16384>")), ("atan", num(-4, 4, "per<16384>"))]:
         for k in [20, 30, 40, 44, 46, 48, 50, 52, 56, 60, 64, 80, 96]:
             notch = f"per<(1 << {k})>" if k < 31 else f"per<(std::int64_t{{1}} << {k})>" if k < 63 else f"per<0x1p{k}_g>"
-            yield pair(f"notch/{fn}/2^-{k}", (t,), f"math::{fn}<{notch}, round_half_away>(a)", (t,),
-                       f"math::{fn}<per<(1 << 10)>, round_half_away>(a)")
+            yield pair(f"notch/{fn}/2^-{k}", (t,), f"math::{fn}<{notch}>(a, round_half_away)", (t,),
+                       f"math::{fn}<per<(1 << 10)>>(a, round_half_away)")
 
 
 GENERATORS = list(FAMILIES)

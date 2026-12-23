@@ -20,9 +20,10 @@ auto h = math::hypot(s, s);                     // √(s² + s²)
 A result such as sin 1 lies between two points of any grid, so it is
 rounded once, by one rounding mode:
 
-- the call's: `math::exp<round_floor>(x)`;
+- the call's: `math::exp(x, round_floor)`;
 - a named output's: `math::sin<Out>(x)`, where `Out` must have a rounding
-  mode (it is your type, and its policy forbids rounding without one);
+  mode, or the call name one (it is your type, and its policy forbids rounding
+  without one);
 - otherwise the input type's mode, or `round_half_away` when it names none.
   The deduced output carries that mode.
 
@@ -41,8 +42,9 @@ Name only what you choose; the rest is still deduced:
 |---|---|
 | `fn(x)` | deduced: the function's range over x, on x's notch, with x's policy |
 | `fn<per<(1 << 10)>>(x)` | the same range, computed on the notch you name |
-| `fn<round_floor>(x)`, `fn<per<1000>, round_floor, clamp>(x)` | the deduced output with your notch and policy flags, in any order |
+| `fn(x, round_floor)`, `fn<per<1000>>(x, round_floor \| clamp)` | the deduced output with your flags, on your notch |
 | `fn<Out>(x)` | `Out`, a type you name: a coarser result, which is cheaper, or a range you know |
+| `fn<Out>(x, round_floor)` | `Out`, stored under the call's flags over its own |
 | `fn<Out, In>(x)` | `Out`, with x converted to `In` first |
 
 A value past a named `Out`'s range goes through `Out`'s policy, like any
@@ -135,7 +137,7 @@ at most π/4, is approximated, so exact values come out exact:
 using namespace q;
 
 id<"[0..360] [deg]"> deg{120, si::degree};
-math::cos<per<(1 << 14)>, round_floor>(deg);   // exactly −1/2, even rounding down
+math::cos<per<(1 << 14)>>(deg, round_floor);   // exactly −1/2, even rounding down
 ```
 
 An angle's notch in degrees says nothing about its sine's, so a call on one
