@@ -8,13 +8,10 @@
 
 namespace q
 {
-  // cursor<T, Step>: a num on {{Lower, Upper + Step}, Step} of T.
-  // It steps (++ moves one notch) from Lower through Upper and one step past it, the end.
-  // It keeps T's checks and rounding, default construction starts at Lower,
-  // and it carries cursor_marker, which gives it `end(t)`.
-  // Step is a number (an integer, `rational`, `per<N>`), T's notch by default:
-  // a positive whole number of notches of T dividing its range, so every value but the end is a value of T.
-  // T may be a quantity: the cursor is then a quantity on a cursor number, Step a number in T's unit.
+  // cursor<T, Step>: a num on {{Lower, Upper + Step}, Step} of T, which steps from Lower through Upper to one step past
+  // it, the end. It keeps T's policy, starts at Lower, and carries cursor_marker, which gives it `end(t)`.
+  // Step is a number, T's notch by default: a positive whole number of notches that divides T's range,
+  // so that every value but the end is a value of T. T may be a quantity or a point; Step is then a number in T's unit.
   //   for (cursor<time_t, per<4>> t; t != end(t); ++t) …
   namespace detail
   {
@@ -38,8 +35,7 @@ namespace q
   using cursor = detail::step_rebind_t<T, id<key{detail::cursor_grid<detail::step_number_t<T>>(Step),
                                                  policy_of<detail::step_number_t<T>> | detail::cursor_marker}>>;
 
-  // end(t): a cursor's past-the-end value, one step past T's Upper.
-  // Only a cursor has one: on any other num its Upper is a value, not an end.
+  // end(t): one step past T's Upper. Only a cursor has one: on any other num Upper is a value.
   template <detail::steppable B>
     requires(has_flag(policy_of<detail::step_number_t<B>>, detail::cursor_marker))
   [[nodiscard]] constexpr auto end(const B&) noexcept

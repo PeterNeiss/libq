@@ -12,22 +12,19 @@
 #include <ranges>
 #include <type_traits> // std::common_type
 
-// Free-function arithmetic over detail::addition/multiplication/division/modulo:
-//   div, mod, divmod                  with a rounding mode or an error&
-//   mul<Out>, div<Out>(a, b [, flag]) the exact result, rounded once into Out
-//   sum<Target>                       a range's total, checked once
-//   min, max, midpoint                ADL-found, exact on mixed grids
-//   lerp                              interpolation that widens like + and *
-//   std::common_type                  the hull of two grids
-// and the operators, including the std::expected-lift overloads
-// (an error operand passes through; detail::lift_operand_v names the operand types).
+// Free arithmetic over detail::addition, multiplication, division and modulo:
+//   div, mod, divmod               with a rounding mode or an error&
+//   mul<Out>, div<Out>(a, b)       the exact result, rounded once into Out
+//   sum<Target>                    a range's total, checked once
+//   min, max, midpoint, lerp       exact on mixed grids
+//   std::common_type               the hull of two grids
+// and the operators, with the overloads that pass a std::expected on (detail::lift_operand_v names their operands).
 namespace q
 {
-  // div / mod / divmod (+, - and * have nothing to choose): each takes one of two trailing forms:
-  //   op(l, r [, policy])   explicit per-call policy (the division's rounding):
-  //                         a named flag (round_floor) or make_policy<F>()
-  //   op(l, r, ec)          error-code form (checked, a zero divisor sets ec)
-  // detail::arith normalizes the form to a policy for the op's core.
+  // div, mod and divmod take one trailing argument:
+  //   op(l, r, policy)  a flag (round_floor) or make_policy<F>(): how the quotient rounds
+  //   op(l, r, ec)      an error& that receives a zero divisor
+  // detail::arith makes it the policy of the op's core.
 #define LIBQ_WHY_arith_action                                                                                   \
   "div/mod/divmod take no hooks: on_clamp / on_wrap / on_error apply to a store - use b.on_clamp(f) etc. "      \
   "or a cast"
@@ -40,7 +37,7 @@ namespace q
       return op(l, r, std::forward<P>(pol));
     }
 
-    // A named flag as the policy: div(a, b, round_floor).
+    // A flag as the policy: div(a, b, round_floor).
     template <class Op, class L, class R, policy_flag V>
     constexpr auto arith(Op op, const L& l, const R& r, flag<V>)
     {
@@ -53,8 +50,7 @@ namespace q
       return op(l, r, make_policy<checked>(ec));
     }
 
-    // A hook would be silently ignored (arithmetic cannot fail but for a zero divisor, which stays in the result):
-    // rejected with a message (the deleted overload in LIBQ_ARITH_FN).
+    // A hook would be ignored, since only a zero divisor can fail and stays in the result: rejected with a message.
     template <class A>
     inline constexpr bool is_action_tag_v =
       is_clamp_action<A>::value || is_wrap_action<A>::value || is_error_action<A>::value;
@@ -85,9 +81,8 @@ namespace q
     };
   } // namespace detail
 
-  // A deleted overload takes each op's failing case:
-  // `requires { a + b; }` is then false, and a num cannot fall back on its rational conversion and rational's
-  // operator.
+  // A deleted overload takes each op's failing case, so that `requires { a + b; }` is false,
+  // and a num does not fall back on its conversion to rational.
 
 #define LIBQ_WHY_add                                                                                           \
   "addition: no result type - the exact sum's fractions pass 1024 bits (store an operand into a coarser type " \
@@ -106,8 +101,7 @@ namespace q
 
   namespace detail
   {
-    // The policy flags a call's trailing arguments select, as arith normalizes them:
-    // a policy's own, checked for an error&, an action's implied flags.
+    // The flags a call's trailing argument selects: a policy's own, `checked` for an error&, an action's implied flags.
     template <class... Args>
     inline constexpr policy_flag call_flags = []() -> policy_flag
     {
@@ -121,14 +115,12 @@ namespace q
         return none; // a hook: rejected below
     }();
 
-    // Each op's well-formedness under flags F is detail::add_defined & co.
-    // (id/detail/addition.hpp, multiplication.hpp, division.hpp):
-    // the first constraint of its function and operator,
-    // so a requires-expression or `if constexpr` probe is false where the op cannot compile.
+    // Each op is constrained first on detail::add_defined and the like (id/detail/addition.hpp, multiplication.hpp,
+    // division.hpp), so a `requires` probe is false where the op cannot compile.
   } // namespace detail
 
-  // (The leading int&... takes no argument:
-  // an explicit template argument, as in mul<Out>(a, b), selects mul<Out> below instead of naming L.)
+  // (int&... takes no argument, so that an explicit one, as in mul<Out>(a, b),
+  // selects mul<Out> below and never names L.)
 #define LIBQ_ARITH_FN(name, op)                                                 \
   template <int&... Barrier, num_like L, num_like R, class... Args>             \
     requires detail::name##_defined<L, R, detail::call_flags<Args...>>          \
@@ -153,14 +145,9 @@ namespace q
   LIBQ_ARITH_FN(divmod, divmod_op)
 #undef LIBQ_ARITH_FN
 
-  // mul<Out>(a, b [, flag]) / div<Out>(a, b [, flag]): the exact product or quotient,
-  // rounded once onto Out by Out's policy (the call's flag, such as round_floor, replacing its rounding).
-  // Neither forms the product or quotient grid,
-  // so they work where that grid's fractions would pass the fraction limit, or a quotient past the 64-bit fraction.
-  // A store that fails is reported through the policy (under `checked` with no channel, a compile error in a
-  // constant expression, else the error handler: call_policy::report).
-  // div<Out> returns std::expected<Out, error> when the divisor's grid holds 0
-  // (then every failure, a zero divisor or a failed store, is the error), else Out.
+  // mul<Out>(a, b) / div<Out>(a, b): the exact product or quotient rounded once onto Out, by Out's policy under
+  // the call's flag. Neither forms the exact result's grid, so they also work where its fractions would pass the limit.
+  // div<Out> is an expected when the divisor's grid holds 0; then every failure is its error.
   namespace detail
   {
     template <num_like Out, std::size_t K, typename P>
@@ -170,7 +157,7 @@ namespace q
       assign_exact<rational>(out, v, policy, no_action{});
       return out;
     }
-    // The same store from a value with 64-bit numbers: a num or a rational.
+    // The same from a value with 64-bit numbers: a num or a rational.
     template <num_like Out, numeric V, typename P>
     constexpr Out store_into(const V& v, P&& policy)
     {
@@ -178,12 +165,10 @@ namespace q
       assignment<Out, V>::assign(out, v, policy, no_action{});
       return out;
     }
-    // Native paths: the exact product as a num when its grid has 64-bit raws,
-    // else the product or quotient as a 64-bit rational when it fits.
-    // Each rounds once, as the wide path does; past them the wide path is the fallback.
-    // A num-to-num store accepts the product only where its compile-time checks pass:
-    // notches that fit (or snap) and an interval that meets Out's (or clamp/wrap).
-    // The wide path reports those cases at run time instead.
+    // Native paths: the exact product as a num when its grid has 64-bit raws, else the product or quotient
+    // as a 64-bit rational when it fits. Each rounds once, as the wide path does, which is the fallback.
+    // A store of a num needs notches that fit (or round) and intervals that meet;
+    // the wide path reports those cases at run time.
     template <num_like Out, policy_flag F, num_like A, num_like B>
     inline constexpr bool native_product = []
     {
@@ -200,9 +185,8 @@ namespace q
     template <num_like A, num_like B>
     inline constexpr bool rational_operands = rational_readable<A> && rational_readable<B>;
 
-    // A lattice's store rounds a fraction as its reduced form would (one division of the offset),
-    // so a quotient for it needs no gcd: x/y as the unreduced (xn·yd)/(xd·yn).
-    // Den 0 when y is 0 or a part passes 64 bits; try_div decides then.
+    // A store onto a lattice rounds a fraction as its reduced form would, so the quotient needs no gcd:
+    // x/y as the unreduced (xn·yd)/(xd·yn). Den is 0 when y is 0 or a part passes 64 bits; try_div decides then.
     template <num_like Out>
     inline constexpr bool unreduced_store = lattice_codec<Out>.MaxDen != 0;
     constexpr rational unreduced_quotient(rational x, rational y) noexcept
@@ -236,9 +220,8 @@ namespace q
           return store_into<Out>(*q, policy);
       return div_wide<Out>(a, b, policy);
     }
-    // The same out of line, behind the unreduced quotient:
-    // by value and under the flags F only, so neither the operands nor a caller's error& leave registers;
-    // it returns its failure, which the caller reports.
+    // The same out of line: by value and under the flags F only,
+    // so neither the operands nor a caller's error& leave registers. It returns its failure, which the caller reports.
     template <num_like Out>
     struct stored_or_error
     {
@@ -252,7 +235,7 @@ namespace q
       const Out v{div_reduced<Out>(a, b, make_policy<F>(code))};
       return {v, code};
     }
-    // The product's general store, likewise (behind the lattice path).
+    // The product's general store, likewise.
     template <num_like Out, policy_flag F, num_like A, num_like B>
     [[gnu::cold]] [[gnu::noinline]] constexpr stored_or_error<Out> mul_general_cold(A a, B b)
     {
@@ -273,8 +256,8 @@ namespace q
       return r.Value;
     }
 
-    // mul<Out> / div<Out> between anchored integer-raw lattices within int64:
-    // Out's value index J = round(Ja·Jb·Cp / Cq) for a product, round(Ja·Cp / (Jb·Cq)) for a quotient,
+    // mul<Out> / div<Out> between anchored integer lattices within int64:
+    // Out's value index is J = round(Ja·Jb·Cp / Cq) for a product, round(Ja·Cp / (Jb·Cq)) for a quotient,
     // with C = Notch_A·Notch_B / Notch_Out or Notch_A / (Notch_B·Notch_Out) reduced at compile time:
     // one rounded division, where every product is shown to fit int64.
     template <num_like X>
@@ -285,8 +268,7 @@ namespace q
       else
         return anchored<X> && value_indices_fit_int64<X> && lower_index_fits_int64<X>;
     }();
-    // A notch 1/2^k, 1 ≤ k ≤ 63 (an integer notch is no binary fraction: the lattice path divides it once;
-    // a denominator past 64 bits is not read).
+    // A notch 1/2^k, 1 ≤ k ≤ 63.
     template <num_like X>
     inline constexpr bool binary_notch =
       notched<X> && grid_int{1} < grid_denominator(notch_of<X>) && grid_denominator(notch_of<X>).bit_width() <= 64
@@ -367,8 +349,8 @@ namespace q
       const std::int64_t jb{value_index<std::int64_t>(b)};
       return lattice_round_slot<Out, P>(Div ? ja * L::Cp : ja * jb * L::Cp, Div ? jb * L::Cq : L::Cq);
     }
-    // a·b (Div: a/b) on two lattices through its slot: stored, an overflow reported (Out{}),
-    // or off the grid without a mode, where the general store decides.
+    // a·b (Div: a/b) on two lattices through its slot: stored, or an overflow reported, or off the grid without a mode,
+    // where the general store decides.
     template <num_like Out, bool Div, num_like A, num_like B, typename Pol>
     [[gnu::always_inline]] constexpr Out lattice_op_store(const A& a, const B& b, Pol& policy)
     {
@@ -424,10 +406,9 @@ namespace q
     concept call_flag_args = sizeof...(Fl) <= 1 && (flag_like<Fl> && ...);
   } // namespace detail
 
-  // mul<Out>(a, b) / div<Out>(a, b): the exact product or quotient stored once into Out,
-  // by Out's policy and the call's flag.
-  // Out where the grids prove the store (the result's values fit Out, or the flag clamps or wraps),
-  // else std::expected<Out, error>; div's is also an expected when the divisor's grid holds 0.
+  // mul<Out>(a, b) / div<Out>(a, b): the exact product or quotient stored once into Out, by Out's policy
+  // and the call's flag. Out where the grids or the flags prove the store, else std::expected<Out, error>;
+  // div's also when the divisor's grid holds 0.
   template <num_like Out, num_like A, num_like B, class... Fl>
     requires detail::call_flag_args<Fl...>
   [[nodiscard]] constexpr auto mul(const A& a, const B& b, const Fl&...)
@@ -468,7 +449,7 @@ namespace q
     constexpr policy_flag F{detail::call_flags<Fl...>};
     const auto quotient = [&](auto&& policy)
     {
-      // (Binary notches decode without a gcd: the unreduced quotient below is as cheap there.)
+      // (Binary notches decode without a gcd, so the unreduced quotient below is as cheap there.)
       if constexpr (detail::lattice_op<Out, A, B, true>::ok
                     && !(detail::rational_operands<A, B> && detail::unreduced_store<Out> && detail::binary_notch<A>
                          && detail::binary_notch<B>))
@@ -495,9 +476,7 @@ namespace q
     }
   }
 
-  // Binary operators: each result keeps the policy its operands share (detail::result_flags);
-  // / and % also divide under the operands' flags (snap/rounding select the native integer paths).
-  // Each is constrained on its op's well-formedness, like the named forms.
+  // The operators: each result keeps the policy its operands share (detail::result_flags).
   template <num_like L, num_like R>
     requires detail::add_defined<L, R>
   [[nodiscard]] constexpr auto operator+(L lhs, R rhs)
@@ -528,11 +507,9 @@ namespace q
     requires(!detail::mul_defined<L, R>)
   auto operator*(L, R) = delete (LIBQ_WHY_mul);
 
-  // `/` and `%` are one operation whatever the operands' types round:
-  // the exact quotient, and the remainder of the quotient truncated toward zero.
-  // A rounded division names its mode at the call (div(a, b, round_floor), mod(a, b, round_floor)),
-  // or is a store into a type that rounds (x /= b).
-  // Only `unsafe` is taken from the operands (it skips the zero-divisor check).
+  // `/` and `%` do not depend on what the operands' types round: the exact quotient, and the remainder of the quotient
+  // truncated toward zero. A rounded division names its mode at the call (div, mod), or is a store into a type
+  // that rounds (x /= b). Only `unsafe` is taken from the operands: it skips the zero-divisor check.
   namespace detail
   {
     template <num_like L, num_like R>
@@ -567,9 +544,8 @@ namespace q
 
   namespace detail
   {
-    // How many raws of B a 32-bit accumulator sums without overflow (unsigned for raws ≥ 0, else signed),
-    // at most 2^30: 32-bit lanes are twice as many per vector register as int64 ones.
-    // 0 when a raw passes the lane.
+    // How many raws of B a 32-bit accumulator sums without overflow, at most 2^30; 0 when a raw passes the lane.
+    // A vector register holds twice as many 32-bit lanes as int64 ones.
     template <num_like B>
     inline constexpr std::int64_t lane32_block = []
     {
@@ -583,10 +559,9 @@ namespace q
                     : static_cast<std::int64_t>(std::min<std::uint64_t>(limit / m, std::uint64_t{1} << 30));
     }();
 
-    // A sum of fractions p/q with q ≤ D is a whole number of 1/lcm(1, …, D):
-    // continuous elements add exactly as numerators over that denominator.
-    // Its bits are capped (D up to about 2800);
-    // lcm(1..D) ≥ 2^D for D ≥ 7, so a bound past twice the cap is past it without forming the lcm.
+    // A sum of fractions p/q with q ≤ D is a whole number of 1/lcm(1, …, D),
+    // so continuous elements add as numerators over that denominator. Its bits are capped (D up to about 2800).
+    // lcm(1..D) ≥ 2^D for D ≥ 7, so a bound past twice the cap needs no lcm to be rejected.
     inline constexpr int max_continuous_sum_bits = 4096;
 
     // lcm(1, …, d): the largest power of each prime up to d.
@@ -622,16 +597,11 @@ namespace q
     inline constexpr int continuous_sum_bits = continuous_sum_bits_of<B>();
   } // namespace detail
 
-  // sum<Target>: bulk reduction with ONE deferred range check.
-  // Per-element `target += b` re-validates every step (blocks vectorization);
-  // this computes the exact total and stores it into Target once, by Target's policy
-  // (semantic difference: the *total* is validated, not every prefix).
-  // Notched integer raws (wide ones too) sum value indices exactly, Σvalue = Notch·ΣJ,
-  // in a wide integer with 64 bits of headroom for the count;
-  // ≤32-bit raws add in blocks, the loop that vectorizes:
-  // in 32-bit lanes where a block of at least 64 fits them, else in int64 blocks of 2^30 elements.
-  // Continuous elements add exactly over lcm(1..D), D their denominator bound (lcm(1..D) at most 4096 bits);
-  // n copies of a point are n·value.
+  // sum<Target>: the exact total, stored once into Target by its policy.
+  // A `target += b` per element would check every prefix, which does not vectorize.
+  // Integer raws sum value indices in a wide integer with 64 bits of headroom for the count.
+  // Raws up to 32 bits add in blocks, the loop that vectorizes: in 32-bit lanes where a block of 64 fits them,
+  // else in int64. Continuous elements add over lcm(1..D), D their denominator bound; n copies of a point are n·value.
   namespace detail
   {
     // Every partial sum of B values lies on Target's lattice (or Target rounds):
@@ -672,8 +642,7 @@ namespace q
         I total{0};
         if constexpr (!detail::wide_index_storage<B> && sizeof(detail::raw_t<B>) <= 4)
         {
-          // Each value is base + raw·scale units (scale 1 when anchored), in the total's type:
-          // a grid far from 0 has a base past 64 bits.
+          // Each value is base + raw·scale units, in the total's type: a grid far from 0 has a base past 64 bits.
           constexpr I base {detail::index_storage<B> ? static_cast<I>(detail::units_lo<B, U>) : I{0}};
           constexpr I scale{static_cast<I>(detail::exact_quotient(notch_of<B>, U))};
           auto        it   {std::ranges::begin(r)};
@@ -681,8 +650,7 @@ namespace q
           while (it != end)
           {
             std::int64_t acc{0}, cnt{0};
-            // (A random-access range whose end is a sentinel, not a reachable iterator,
-            // has no distance to it: the loop below.)
+            // (A range whose end is a sentinel, not an iterator, has no distance to it: the loop below.)
             if constexpr (std::ranges::random_access_range<Rng>
                           && std::sized_sentinel_for<std::ranges::sentinel_t<Rng>, std::ranges::iterator_t<Rng>>)
             {
@@ -691,8 +659,7 @@ namespace q
                 using L = std::conditional_t<detail::raw_lo_exact<B>.negative(), std::int32_t, std::uint32_t>;
                 const std::int64_t block{std::min<std::int64_t>(end - it, lanes)};
                 L                  a{0};
-                // Runs of 64 first: a loop of known length, which -O2's vectorizer takes (it declines one that
-                // needs a remainder loop); then the rest.
+                // Runs of 64 first: -O2 vectorizes a loop of known length, but not one that needs a remainder loop.
                 std::int64_t j{0};
                 for (; j + 64 <= block; j += 64)
                   for (std::int64_t k = 0; k < 64; ++k)
@@ -726,8 +693,7 @@ namespace q
         else if constexpr (!detail::wide_index_storage<B> && detail::values_fit_int64<B>
                            && detail::signed_value_bits({detail::units_lo<B, U>, detail::units_hi<B, U>}) < 60)
         {
-          // Each value's units fit int64 with room:
-          // sum blocks of them in int64 (as many as cannot overflow), the blocks in the total.
+          // Each value's units fit int64 with room: sum blocks of them in int64, and the blocks in the total.
           constexpr int          bits {detail::signed_value_bits({detail::units_lo<B, U>, detail::units_hi<B, U>})};
           constexpr std::int64_t block{std::int64_t{1} << (62 - bits)};
           std::int64_t           acc{0}, cnt{0};
@@ -798,15 +764,14 @@ namespace q
       }
       else
       {
-        // Continuous elements: each value p/q has q ≤ D, B's bound,
-        // so the total is a whole number of 1/L, L = lcm(1..D);
-        // the numerators p·(L/q) add exactly, with 64 bits of headroom for the count.
+        // Continuous elements: the numerators p·(L/q) add exactly, L = lcm(1..D),
+        // with 64 bits of headroom for the count.
         static_assert(detail::continuous_sum_bits<B> <= detail::max_continuous_sum_bits,
                       "sum: the elements' denominator bound is too large for an exact total (lcm(1..D) passes "
                       "4096 bits) - store them onto a notched grid first");
         constexpr int bits{detail::continuous_sum_bits<B>};
         using N = detail::wide_uint<detail::limbs_for_bits(bits)>;
-        // (A rejected bound forms no lcm: that takes the compiler seconds, to fail a second time.)
+        // (A rejected bound forms no lcm, which would take the compiler seconds.)
         constexpr std::uint64_t D{
           bits > detail::max_continuous_sum_bits
             ? std::uint64_t{1}
@@ -832,9 +797,8 @@ namespace q
     }
   } // namespace detail
 
-  // The total stored into Target: Target where its policy takes any total (clamp, wrap, unsafe),
-  // else std::expected<Target, error>: the count is a run-time number, so no grid proves a checked total.
-  // A flag may follow, for this store: sum<Target>(r, clamp).
+  // The total stored into Target: Target where its policy takes any total (clamp, wrap, unsafe), else an expected,
+  // since the count is known at run time only. A flag may follow: sum<Target>(r, clamp).
   template <num_like Target, std::ranges::input_range Rng>
     requires num_like<std::remove_cvref_t<std::ranges::range_reference_t<Rng>>>
   [[nodiscard]] constexpr auto sum(Rng&& r)
@@ -859,14 +823,11 @@ namespace q
     return twin::back(q::sum<typename twin::type>(std::forward<Rng>(r)));
   }
 
-  // lerp: interpolation in num-space:
-  // it widens its result grid like the underlying `+`/`*`, so no overflow and the result is a plain num.
 
   namespace detail
   {
-    // lerp's type: a + (b - a)·t's lattice;
-    // when t's grid lies in [0, 1] the result lies between a and b,
-    // so the interval narrows to the hull of a's and b's ranges, snapped inward onto that lattice.
+    // lerp's type: the lattice of a + (b − a)·t. When t's grid lies in [0, 1], the result lies between a and b,
+    // so the interval narrows to the hull of their ranges.
     template <num_like W, num_like A, num_like B, num_like T>
     consteval grid lerp_grid()
     {
@@ -889,9 +850,7 @@ namespace q
     }
   } // namespace detail
 
-  // lerp(a, b, t) = a + (b - a) * t.
-  // `t` is itself a num (typically a [0, 1] fixed-point grid), so the interpolation never leaves num-space;
-  // with t in [0, 1] the result's range is that of a and b together.
+  // lerp(a, b, t) = a + (b − a)·t, with t a num. With t in [0, 1] the result's range is that of a and b together.
   template <num_like A, num_like B, num_like T>
   [[nodiscard]] constexpr auto lerp(A a, B b, T t)
   {
@@ -904,9 +863,8 @@ namespace q
       return R{w, unsafe}; // within R by the bound above
   }
 
-  // common_num: the "hull" type able to hold every value of L and R exactly:
-  // interval hull + notch gcd (grid `hull`), under the policy both share, as for arithmetic results (result_flags).
-  // Backs the std::common_type specialization.
+  // common_num: the smallest type that holds every value of L and R (grid `hull`), under the policy both share.
+  // It is their std::common_type.
   namespace detail
   {
     template <num_like Lhs, num_like Rhs>
@@ -915,7 +873,7 @@ namespace q
       using type = id<key{hull(grid_of<Lhs>, grid_of<Rhs>), result_flags<Lhs, Rhs>}>;
     };
 
-    // Same type stays itself (policy included), mirroring std::common_type<T, T>.
+    // One type stays itself, policy included.
     template <num_like Same>
     struct common_num<Same, Same>
     {
@@ -923,16 +881,12 @@ namespace q
     };
   } // namespace detail
 
-  // std-vocabulary helpers: ADL-found `min` / `max` / `midpoint` for generic code.
-  // min/max mirror std;
-  // midpoint returns the *exact* average on a refined grid
-  // (so, unlike std::midpoint, it neither rounds nor overflows).
-  // There is no free `q::clamp` (the name is the policy flag: use Target{v, clamp}).
+  // min, max and midpoint, found by argument-dependent lookup. midpoint is the *exact* mean, on a finer grid.
+  // There is no `clamp` function, since the name is a flag: Target{v, clamp}.
   namespace detail
   {
-    // The type of min(a, b) or max(a, b): the hull's lattice over the values the result can take,
-    // [min(lowers), min(uppers)] or [max(lowers), max(uppers)].
-    // One type stays itself, as for the common type.
+    // The type of min(a, b) or max(a, b):
+    // the hull's lattice over the values the result can take. One type stays itself.
     template <num_like Lhs, num_like Rhs, bool Max>
     consteval grid extreme_grid()
     {
@@ -958,10 +912,9 @@ namespace q
       using type = Same;
     };
 
-    // The smaller (Max false) or the larger operand, typed by the values they can take:
-    // the winner always fits, so it is stored without a run-time check (a tie keeps a).
-    // An operand whose range never reaches the other's is decided at compile time
-    // (its store into R would be ill-formed: the ranges are disjoint).
+    // The smaller (Max false) or the larger operand, typed by the values they can take.
+    // The winner always fits, so it is stored without a check (a tie keeps a).
+    // An operand whose range never reaches the other's is decided at compile time.
     template <bool Max, num_like Lhs, num_like Rhs>
     constexpr auto extreme(Lhs a, Rhs b) -> typename extreme_type<Lhs, Rhs, Max>::type
     {
@@ -996,14 +949,10 @@ namespace q
     return (a + b) * 0.5_q;
   }
 
-  // expected-lift operators: fallible results (division, modulo, checked rational arithmetic, q::math)
-  // chain without per-step unwrapping:
-  // `a / b * gain + offset` and `math::tan(x) * gain` stay a std::expected<num, error> end to end.
-  // The first error short-circuits and keeps its cause;
-  // an operation that fails inside the chain reports its own (overflow, division_by_zero, ...).
-  // One overload per operator covers all three shapes
-  // (expected op num, num op expected, expected op expected);
-  // the lambda's `l + r` re-enters resolution on the unwrapped values, inheriting whichever bare overload applies.
+  // The operators on std::expected: a result that can fail chains without unwrapping, `a / b * gain + offset`.
+  // The first error passes through; an operation that fails inside the chain reports its own.
+  // One overload per operator covers the three shapes (either operand, or both, an expected),
+  // and calls the plain operator on the values.
   namespace detail
   {
     // Other types whose results chain the same way (units.hpp: quantity).
@@ -1011,8 +960,7 @@ namespace q
     inline constexpr bool lift_operand_v = num_like<T>;
 
     // An expected operand, or a std::cw<V> on exactly one side, which is its point (id/detail/constant.hpp):
-    // x * std::cw<N>, std::cw<v> * si::metre, e * std::cw<2> with e an expected.
-    // (Without these an integer num and a wrapper would both convert to builtins.)
+    // x * std::cw<N>. (Without these an integer num and a wrapper would both convert to builtins.)
     template <class L, class R>
     concept lift_operands = constant_operands<L, R>
                          || ((expected_like<L> || expected_like<R>)
@@ -1050,18 +998,11 @@ namespace q
   LIBQ_LIFT_OP(%)
 #undef LIBQ_LIFT_OP
 
-  // Grid-less scalar operands are rejected.
-  // A raw int/double carries no grid, so `num op rawscalar` has no type-safe result;
-  // rather than silently escape into rational/double, these guidance overloads make it ill-formed with a fix
-  // (give the literal a grid: `1_q`, `std::cw<n>`, or a num over its range).
-  // Compound assignment with a raw scalar is rejected the same way; comparisons with raw scalars are unaffected.
-  //
-  // Deleted, with the fix as the reason: `requires { b + 1; }` is false,
-  // as for every other operation that cannot compile.
+  // A builtin number has no grid, so `num op n` is rejected, with the fix in the message: 1_q, std::cw<n>,
+  // or a num over n's range. Deleted, so that `requires { b + 1; }` is false. Comparisons with integers are fine.
   namespace detail
   {
-    // (And a std::cw of a double: its binary value, not the decimal written. One atomic constraint, so a
-    // diagnostic explains it in one line.)
+    // (And a std::cw of a double. One atomic constraint, so that a diagnostic explains it in one line.)
     template <typename A>
     concept builtin_arithmetic = bool(std::is_arithmetic_v<A> || floating_constant<A>);
   } // namespace detail
@@ -1086,12 +1027,9 @@ namespace q
 #undef LIBQ_NO_SCALAR
 #undef LIBQ_SCALAR_MSG
 
-  // The exception: `x += n`, `x -= n`, `x *= n` with a builtin integer.
-  // The result has a type, x's, so n needs none of its own:
-  // it steps as the num on its type's range (policy_ref.hpp lifted_t),
-  // and the result is stored back by the rules of every compound assignment:
-  // a clamp or wrap type takes it, a checked one names a channel (x.on_error(ec) += n).
-  // A division stays with nums: a builtin integer's range holds 0.
+  // The exception: `x += n`, `x -= n`, `x *= n` with a builtin integer. The result's type is x's, so n needs none:
+  // it counts as the num on its type's range (policy_ref.hpp lifted_t), and the store follows the usual rules:
+  // a checked type names a channel. A division takes only nums, since an integer's range holds 0.
 #define LIBQ_STEP_MSG                                                                                  \
   "libq: x op= n stores the result back into x, which the grids cannot prove for a builtin integer - " \
   "use a clamp or wrap type, report with x.on_error(ec) op= n (or a hook, x.on_error(f)), or opt out with unsafe"
@@ -1112,10 +1050,9 @@ namespace q
 #undef LIBQ_INTEGER_STEP
 #undef LIBQ_STEP_MSG
 
-  // An index converts to the builtin integers (core.hpp), which a builtin operator would take:
-  // the bit and shift operators, and a compound assignment into a builtin number,
-  // would leave the grid without a word.
-  // Deleted, with the spelling that says so. (Subscripts and pointer arithmetic stay: they are what an index is for.)
+  // An index converts to the builtin integers (core.hpp), so a builtin operator would take it:
+  // a bit or shift operator, or a compound assignment into a builtin number. Deleted, with the spelling that says so.
+  // Subscripts stay: they are what an index is for.
 #define LIBQ_BUILTIN_MSG                                                                          \
   "a num takes no builtin integer operator: read the value into the builtin type first (int n = " \
   "x; or x.to<T>()), or keep the arithmetic on nums"
@@ -1150,10 +1087,8 @@ namespace q
 #undef LIBQ_NO_BUILTIN_ASSIGN
 #undef LIBQ_BUILTIN_MSG
 
-  // A num with a rational: through the implicit operator rational() it would become rational arithmetic,
-  // an expected<rational, error> without a grid.
-  // Deleted, with the spelling that keeps the grid;
-  // so are the compound assignments (id/detail/core.hpp, policy_ref.hpp).
+  // A num with a rational would become rational arithmetic, without a grid, through the implicit operator rational().
+  // Deleted, with the spelling that keeps the grid.
 #define LIBQ_NO_RATIONAL(op)                                         \
   template <num_like B, std::same_as<detail::rational> Q>            \
   void operator op(B const&, Q const&) = delete (LIBQ_WHY_rational); \
@@ -1169,8 +1104,7 @@ namespace q
 
 } // namespace q
 
-// std::common_type is the grid hull (detail::common_num above),
-// so mixed-grid nums work in generic code (std::max over two grids, ranges).
+// std::common_type is the hull of the grids, so nums on different grids work in generic code.
 template <q::key K1, q::key K2>
   requires(q::detail::num_key<K1> && q::detail::num_key<K2>)
 struct std::common_type<q::id<K1>, q::id<K2>> : q::detail::common_num<q::id<K1>, q::id<K2>> {};

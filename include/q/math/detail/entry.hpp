@@ -14,30 +14,25 @@
 #include <optional>
 #include <utility>
 
-// q::math::detail::entry: the math engine behind math.hpp (which states the guarantee).
-// The decision step and the driver are in math/detail/adaptive.hpp.
-// Domains are the mathematical ones; a result past Out's range goes through Out's policy, as any assignment.
+// The engine behind math.hpp, which states the guarantee. Domains are the mathematical ones;
+// a result past Out's range goes through Out's policy.
 //
-// Each call takes the first tier that applies: a compile-time table for small inputs;
-// the double kernels (math/detail/fp.hpp), then the dd kernels (math/detail/dd.hpp),
-// each returning a result only when its error bound decides the slot (their glue: math/detail/tiers.hpp);
-// and the integer path (math/detail/cores.hpp: exact square and cube roots, series in wide fixed point),
-// which decides every result and is the only tier at compile time and without an FPU.
+// Each call takes the first tier that applies: a table for small inputs; the double kernels (math/detail/fp.hpp),
+// then the double-double kernels (dd.hpp), which return a result only when their error bound decides the slot
+// (tiers.hpp); and the integer path (cores.hpp), which decides every result.
 namespace q::math::detail::entry
 {
   namespace engine = ::q::math::detail::engine;
   using ::q::grid_number;
   using ::q::detail::wide_valued;
 
-  // Unanchored grids.
-  // The engine counts results in Out's notch from 0 and inputs by their value index,
-  // so a lattice that does not pass through 0 ({{0.5, 10.5}, 1}) is computed through anchored grids:
+  // Unanchored grids. The engine counts from 0, so a lattice that does not pass through 0 ({{0.5, 10.5}, 1})
+  // is computed through anchored grids:
   //   * an input is viewed exactly on its value unit gcd(Notch, Lower);
-  //   * an output is computed rounded down and up on the grid of every Out
-  //     point and every half point between two (unit gcd(Notch/2, Lower)),
-  //     one notch wider on each side. Equal, the value is that point; else it
-  //     lies strictly between two neighbours there, where no rounding
-  //     boundary of Out falls, so their midpoint rounds as the value does.
+  //   * an output is computed rounded down and up on the grid of Out's points and half points
+  //     (unit gcd(Notch/2, Lower)), one notch wider on each side. Where both agree, the value is that point;
+  //     else it lies strictly between two neighbours there, where no rounding boundary of Out falls,
+  //     so their midpoint rounds as the value does.
   // wrap would fold the wider grid differently, so it needs an anchored Out.
   namespace anchoring
   {
@@ -60,11 +55,9 @@ namespace q::math::detail::entry
     using bracket_t =
       id<key{grid{{lower_of<Out> - notch_of<Out>, upper_of<Out> + notch_of<Out>}, Unit}, R | (policy_of<Out> & clamp)}>;
 
-    // The integer form: a bracket 1024 times finer than half_unit, counted in int64.
-    // Rounded down there, the value lies in [y, y + F);
-    // only when y is itself a rounding boundary of Out (a point or a half point, at most one bracket point in 1024)
-    // does rounding up decide whether the value is exactly y.
-    // Then Out's slot follows from the bracket index by one integer division.
+    // The same in int64, on a bracket 1024 times finer. Rounded down there, the value lies in [y, y + F).
+    // Only when y itself is a rounding boundary of Out, at most one bracket point in 1024,
+    // does rounding up decide whether the value is exactly y. Then Out's slot follows by one integer division.
     template <num_like Out>
     inline constexpr grid_number fine_unit = half_unit<Out> / grid_number{1024};
 
@@ -81,8 +74,7 @@ namespace q::math::detail::entry
       }
     }();
 
-    // Out's slot for a value known as `num/den` bracket units past Lower
-    // (in value space: `negative` is the value's sign), or nothing past Out's range.
+    // Out's slot for a value `num/den` bracket units past Lower, `negative` its sign, or nothing past Out's range.
     template <num_like Out, std::int64_t den>
     constexpr std::optional<std::int64_t> bracket_slot(std::int64_t num, bool negative) noexcept
     {
@@ -156,8 +148,7 @@ namespace q::math::detail::entry
         }
         if (k) [[likely]]
           return Res{Out::from_raw(raw_of_slot<Out>(*k), unsafe)};
-        // Past Out's range: the bracket value through Out's policy
-        // (it rounds as the value does, and lies on the same side of the range).
+        // Past Out's range: the bracket's midpoint through Out's policy. It rounds as the value does, on the same side.
         const auto v{exact_of(unwrap(lo))
                      + wide_rational<exact_min_limbs>{wide_sint<exact_min_limbs>{1}, wide_sint<exact_min_limbs>{2}}
                          * exact_of<exact_min_limbs>(F)};
@@ -204,10 +195,9 @@ namespace q::math::detail::entry
     inline constexpr bool unanchored_call = !anchored<Out> || (!anchored<Ins> || ...);
   } // namespace anchoring
 
-  // The tiers in order at runtime: the double kernel (when FP), the dd kernel (when DD), the integer path.
-  // Each fast tier stores a decided result and returns true; whatever runs after the first one is cold.
-  // Constant evaluation takes the integer path,
-  // and so does every call under math::driver.IntegerOnly (LIBQ_MATH_INSTRUMENT).
+  // The tiers at run time: the double kernel (when FP), the double-double kernel (when DD), the integer path.
+  // A fast tier stores a decided result and returns true; what runs after the first is cold.
+  // Constant evaluation and math::driver.IntegerOnly take the integer path.
   template <num_like Out, bool FP, bool DD, typename F, typename D, typename I>
   [[gnu::always_inline]] constexpr auto
   tiers([[maybe_unused]] const F& fp, [[maybe_unused]] const D& dd, const I& integer_path) -> decltype(integer_path())
@@ -250,9 +240,8 @@ namespace q::math::detail::entry
     return integer();
   }
 
-  // A rounding function's body after the table: the tiers,
-  // with the double and dd attempts as expressions in r (nothing of them without an FPU).
-  // FP and DD in parentheses.
+  // A rounding function's body after the table: the tiers, with the fast attempts as expressions in r
+  // (nothing of them without an FPU). FP and DD in parentheses.
 #ifndef LIBQ_MATH_NO_FP
   #define LIBQ_ENGINE_TIERS(Out, FP, DD, fp_call, dd_call, ...)                                     \
     return ::q::math::detail::entry::tiers<Out, FP, DD>([=](auto& r) -> bool { return fp_call; },   \
@@ -283,8 +272,7 @@ namespace q::math::detail::entry
       return Out::from_raw(table::Table.Raw[engine::offset_of(x)], unsafe);                \
   }
 
-  // Every transcendental rounds onto the output grid: Out's policy needs a rounding mode,
-  // like any assignment that may round.
+  // A transcendental rounds, so Out's policy needs a rounding mode.
   template <num_like Out>
   consteval void require_rounding() noexcept
   {
@@ -296,15 +284,13 @@ namespace q::math::detail::entry
   // π as atan2(0, −1), for atan2's deduced range.
   inline constexpr engine::atan2_core<1> pi_core{engine::exact_of<1>(0), engine::exact_of<1>(-1)};
 
-  // tan's domain: an input interval strictly inside one branch (kπ − π/2, kπ + π/2),
-  // decided at compile time with π bounded to 2^-200.
-  // A lattice value is rational and a pole is not, but tan near a pole passes any bound,
-  // so an interval that holds one is rejected, as log's reaching 0 is.
+  // tan's domain: an input interval strictly inside one branch (kπ − π/2, kπ + π/2), decided at compile time
+  // with π bounded to 2^-200. tan near a pole passes any bound, so an interval that holds one is rejected.
   // Gap bounds the distance from the nearer pole below: |tan| < 1/Gap on In.
   namespace tan_branch
   {
-    // π below and above on 2^-200, written out: the engine's own bounds of atan2(0, −1) on that notch, which
-    // math_engine.test.cpp checks them against (computed here, they cost every translation unit 1.7 s).
+    // π below and above on 2^-200, written out: computed here they cost every translation unit 1.7 s.
+    // math_engine.test.cpp checks them against the engine's bounds.
     inline constexpr grid_number pi_lo = 0x3.243f6a8885a308d313198a2e03707344a4093822299f31d008p0_g;
     inline constexpr grid_number pi_hi = 0x3.243f6a8885a308d313198a2e03707344a4093822299f31d009p0_g;
 
@@ -344,9 +330,7 @@ namespace q::math::detail::entry
   template <num_like In>
   inline constexpr int tan_kmax = tan_branch::kmax_of<In>();
 
-  // Base^x for a compile-time integer Base ≥ 2: an int64, or a grid integer of any size
-  // (one within int64 takes the int64 path;
-  // one past it skips the double and dd tiers, whose ln Base is a 64-bit table).
+  // Base^x for a compile-time integer Base ≥ 2. One past int64 skips the fast tiers, whose ln Base is a 64-bit table.
   template <auto Base>
   inline constexpr bool grid_base = std::same_as<decltype(Base), grid_number>;
   template <auto Base>
@@ -360,14 +344,12 @@ namespace q::math::detail::entry
       return false;
   }();
 
-  // pow over a non-negative base grid (pown<E> takes a negative base): 0^y is 0 for y > 0 and 1 for y = 0.
-  // Its one run-time error is the pole 0^y with y < 0 (division_by_zero),
-  // possible only when the base grid holds 0 and the exponent grid negatives:
-  // then the result is an expected, else a plain Out.
+  // pow over a non-negative base grid: 0^y is 0 for y > 0 and 1 for y = 0. Its one run-time error is the pole 0^y with
+  // y < 0, possible only when the base grid holds 0 and the exponent grid negatives: then the result is an expected.
   template <num_like InB, num_like InE>
   inline constexpr bool pow_pole = lower_of<InB> == 0 && lower_of<InE> < 0;
 
-  // Each one-input function's integer core over In, named once for its deduced output (results::) and its eval.
+  // Each one-input function's integer core over In, for its deduced output (results::) and its eval.
   // KMax bounds the integer part of the reduced argument: from In for a deduced output, from Out for a named one.
   namespace cores
   {
@@ -408,10 +390,8 @@ namespace q::math::detail::entry
                                    engine::input_den_bits<In>>;
   } // namespace cores
 
-  // Deduced outputs on notch N: the range the function takes over In, rounded outward to N,
-  // with In's policy (rounding to nearest unless it names a mode).
-  // sin and cos give [-1, 1], tan its range over In's branch, atan2 [-π, π].
-  // Every one is a plain num: a domain the input grid leaves is a compile error.
+  // Deduced outputs on notch N: the function's range over In, rounded outward to N, with In's policy
+  // (to nearest unless it names a mode). sin and cos give [-1, 1], tan its range over In's branch, atan2 [-π, π].
   namespace results
   {
     template <grid_number N, num_like In>
@@ -494,8 +474,7 @@ namespace q::math::detail::entry
     // hypot: [0, hypot of the largest magnitudes] on N.
     template <num_like InX, num_like InY>
     inline constexpr std::size_t hypot_limbs = ::q::detail::limbs_for_bits(engine::hypot_bits<InX, InY>);
-    // (A consteval function, not an immediately invoked lambda:
-    // the lambda would become immediate, and GCC 16 then takes the address of its invoker.)
+    // (A consteval function, not an immediately invoked lambda: GCC 16 takes the address of such a lambda's invoker.)
     template <grid_number N, num_like InX, num_like InY>
     consteval grid_number hypot_upper()
     {
@@ -540,8 +519,8 @@ namespace q::math::detail::entry
       id<key{grid{{pow_extreme<N, InB, InE, false>, pow_extreme<N, InB, InE, true>}, N}, engine::result_policy<InB>}>;
   } // namespace results
 
-  // The tags (math/detail/functions.hpp): what every rounding function has in common, by arity;
-  // then each one's domain, deduced output and evaluation.
+  // What every rounding function has in common, by arity; then each tag (math/detail/functions.hpp):
+  // its domain, deduced output and evaluation.
   template <std::size_t Arity>
   struct rounding_fn
   {
@@ -561,8 +540,8 @@ namespace q::math::detail::entry
     }();
   };
 
-  // One-input functions: the domain (checked on In's grid, `true` for none),
-  // the double kernel's argument range (fp_ok), and the integer core.
+  // One-input functions: the domain (`true` for none), the double kernel's argument range
+  // (fp_ok), and the integer core.
 #define LIBQ_ENGINE_UNARY(fn, domain_v, msg, fp_ok, ...)                                                         \
   struct fn##_fn : rounding_fn<1>                                                                                \
   {                                                                                                              \
@@ -614,9 +593,7 @@ namespace q::math::detail::entry
                       (engine::near_pole_ok<Out, In>), cores::ahyp<In, engine::ahyp::atanh>)
 #undef LIBQ_ENGINE_UNARY
 
-  // sqrt of a non-negative input.
-  // A grid that reaches below 0 is rejected, as log's reaching 0 is: the domain is the input grid's,
-  // decided at compile time.
+  // sqrt: a grid that reaches below 0 is rejected.
   struct sqrt_fn : rounding_fn<1>
   {
     template <class... In>
@@ -642,7 +619,7 @@ namespace q::math::detail::entry
     }
   };
 
-  // tan on one branch: a plain Out. A result past Out is Out's store, which its policy reports or clamps.
+  // tan on one branch. A result past Out is a store, which Out's policy reports or clamps.
   struct tan_fn : rounding_fn<1>
   {
     template <class... In>
@@ -733,7 +710,7 @@ namespace q::math::detail::entry
     }
   };
 
-  // A result past Out is Out's store, which its policy reports or clamps. The deduced output takes the base's notch.
+  // A result past Out is a store, which its policy reports or clamps. The deduced output takes the base's notch.
   struct pow_fn : rounding_fn<2>
   {
     template <class... In>

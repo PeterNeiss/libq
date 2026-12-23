@@ -12,19 +12,16 @@
 #include <cstdint>
 #include <utility>
 
-// Floating-point values read and built from their IEEE-754 bits, with no <cmath>:
-// constexpr frexp and ldexp, scale_pow2 for the kernels, finiteness,
-// abs_fraction (the double → rational engine behind rational(double)), double_parts and narrow_midpoint.
+// Floating-point values read and built from their IEEE-754 bits, constexpr and without <cmath>.
 namespace q::detail
 {
-  // The binary64 fields: the sign bit, the 52 stored significand bits,
-  // and the 11-bit biased exponent (0: zero or subnormal, 0x7FF: infinity or NaN).
+  // The binary64 fields: the sign, 52 stored significand bits, and the 11-bit biased exponent
+  // (0: zero or subnormal, 0x7FF: infinity or NaN).
   inline constexpr std::uint64_t sign_mask     = 0x8000'0000'0000'0000;
   inline constexpr std::uint64_t mantissa_mask = 0x000F'FFFF'FFFF'FFFF;
   constexpr int biased_exponent(std::uint64_t bits) noexcept { return static_cast<int>((bits >> 52) & 0x7FF); }
 
-  // A finite |value| as Significand·2^Exp2, exactly:
-  // the stored bits with the implicit 1 of a normal double (a subnormal has none).
+  // A finite |value| as Significand·2^Exp2, exactly.
   struct float_fields
   {
     std::uint64_t Significand;
@@ -69,9 +66,8 @@ namespace q::detail
     return std::bit_cast<double>(bits);
   }
 
-  // value·2^exp for any exp, rounded to nearest even.
-  // Past ±2200 every finite double overflows or underflows alike,
-  // so exp is clamped there (an exp near INT_MAX would overflow the exponent sum below).
+  // value·2^exp for any exp, rounded to nearest even. Past ±2200 every finite double overflows
+  // or underflows alike, so exp is clamped there.
   constexpr double ldexp(double value, int exp) noexcept
   {
     exp = exp > 2200 ? 2200 : exp < -2200 ? -2200 : exp;
@@ -124,9 +120,7 @@ namespace q::detail
     return std::bit_cast<double>(bits);
   }
 
-  // value·2^k where 2^k is a normal double (−1022 ≤ k ≤ 1023):
-  // one multiply, which rounds once like ldexp's round to nearest even; else ldexp.
-  // For the run-time kernels (the exp family).
+  // value·2^k by one multiplication where 2^k is a normal double, else by ldexp. For the run-time kernels.
   constexpr double scale_pow2(double value, int k) noexcept
   {
     if (k >= -1022 && k <= 1023) [[likely]]
@@ -134,25 +128,22 @@ namespace q::detail
     return ldexp(value, k);
   }
 
-  // A freestanding finite check by comparisons only
-  // (NaN compares false with everything; ±∞ against the type's infinity),
-  // so it is a constant expression for every value, with no <cmath> std::isfinite in the bare-metal core.
+  // By comparisons only: NaN compares false with everything.
   template <std::floating_point T>
   constexpr bool is_finite(T v) noexcept
   {
     return v == v && v < std::numeric_limits<T>::infinity() && -std::numeric_limits<T>::infinity() < v;
   }
 
-  // |v| ≥ 2^64 or NaN: past every 64-bit integer and rational (a grid within them is decided by the sign alone).
+  // |v| ≥ 2^64 or NaN: past every 64-bit integer and rational.
   template <std::floating_point T>
   constexpr bool past_64_bits(T v) noexcept
   {
     return !(v < static_cast<T>(0x1p64) && v > static_cast<T>(-0x1p64));
   }
 
-  // Whether abs_fraction keeps a finite double exactly below 2^64:
-  // its reduced denominator is at most 2^62 (the bits past that are dropped).
-  // Every |value| ≥ 2^-10 qualifies; a smaller one needs enough trailing zero bits.
+  // Whether abs_fraction keeps a finite double below 2^64 exactly: its reduced denominator is at most 2^62.
+  // Every |value| ≥ 2^-10 qualifies.
   constexpr bool abs_fraction_exact(double value) noexcept
   {
     const auto bits{std::bit_cast<std::uint64_t>(value) & ~sign_mask};
@@ -162,9 +153,7 @@ namespace q::detail
     return exp2 + std::countr_zero(significand) >= -62;
   }
 
-  // The exact conversion of a finite double to num/den (den a power of two), the engine behind rational(double).
-  // A finite double is exactly significand · 2^exp2 (a 53-bit significand), both read from the IEEE-754 bits:
-  // no <cmath>, no FPU rounding, bit-identical across platforms.
+  // A finite double as num/den, den a power of two, the engine behind rational(double).
   constexpr std::pair<std::uint64_t, std::uint64_t> abs_fraction(double value, bool& exact)
   {
     if (not is_finite(value))
@@ -174,10 +163,10 @@ namespace q::detail
       return {0, 1};
     auto [significand, exp2] = abs_fields(value); // |value|; the sign is the caller's job
 
-    // value == significand · 2^exp2, re-expressed as num/den with den = 2^k.
+    // value == significand · 2^exp2, as num/den.
     if (exp2 >= 0) // integer-valued: scale up, den = 1
     {
-      // |value| ≥ 2^64 has no 64-bit numerator: fail rather than wrap the shift.
+      // |value| ≥ 2^64 has no 64-bit numerator.
       if (exp2 > 64 - std::bit_width(significand))
       {
         if consteval
@@ -189,9 +178,8 @@ namespace q::detail
       return {significand << exp2, 1};
     }
 
-    // exp2 < 0: den = 2^(-exp2), capped at 2^62 (den is stored signed).
-    // Past the cap the value is too small to keep, so the significand's low bits drop (a shift ≥ 64 folds to zero):
-    // every subnormal, and normals below about 2^-62, where the significand collapses to 0 (0/d canonicalizes to 0/1).
+    // exp2 < 0: den = 2^(−exp2), capped at 2^62, since den is stored signed.
+    // Past the cap the significand's low bits drop: every subnormal, and normals below about 2^-62, down to 0.
     int           den_pow{-exp2};
     constexpr int max_pow{62};
     if (den_pow > max_pow)
@@ -199,16 +187,14 @@ namespace q::detail
       const int drop{den_pow - max_pow};
       exact       = drop <= std::countr_zero(significand); // only zero bits dropped
       significand = (drop >= 64) ? 0 : (significand >> drop);
-      // The canonical {0, 1}: callers take this verbatim,
-      // and a non-canonical {0, 2^62} would break the structural rational::operator==.
+      // The canonical {0, 1}, which callers take as it is.
       if (significand == 0)
         return {0, 1};
       den_pow = max_pow;
     }
     std::uint64_t den{std::uint64_t{1} << den_pow};
 
-    // den is a power of two, so the reduction is one shift by the shared factor count (bounded by den's exponent).
-    // A plain ternary: no <algorithm> in this core header.
+    // One shift by the shared factors of two.
     if (significand != 0)
     {
       const int trailing{std::countr_zero(significand)};
@@ -224,30 +210,26 @@ namespace q::detail
     return abs_fraction(value, exact);
   }
 
-  // A floating point wider than double (long double) whose value is a double.
+  // A long double whose value is a double.
   template <std::floating_point T>
   [[nodiscard]] constexpr bool is_double_value(T v) noexcept
   {
     return static_cast<T>(static_cast<double>(v)) == v; // NaN: false
   }
 
-  // A floating point wider than double (long double on x87, IEEE quad),
-  // whose bits past a double's every exact path keeps.
+  // A long double wider than double, whose extra bits every exact path keeps.
   template <typename T>
   concept wide_float = std::floating_point<T> && (sizeof(T) > sizeof(double));
 
-  // Whether a finite double d lies halfway between two adjacent values of a narrower T (float).
-  // There static_cast<T>(d) breaks a tie that d's source value may not have,
-  // so a value rounded to d first must round again from its exact value.
+  // Whether a finite double d lies halfway between two adjacent floats.
+  // There a cast breaks a tie that d's source value may not have, so the value must round again from its exact form.
   // f and the other neighbour f + 2(d − f) are exact in double.
   template <std::floating_point T>
   [[nodiscard]] constexpr bool narrow_midpoint(double d) noexcept
   {
     if constexpr (std::same_as<T, float> && std::numeric_limits<float>::is_iec559)
     {
-      // On the bits: where float is normal (biased exponents 897 … 1150),
-      // a tie has exactly 2^28 in the 29 significand bits float drops;
-      // anything smaller but 0, or past float's range, decides exactly.
+      // On the bits: where float is normal, a tie has exactly 2^28 in the 29 bits that float drops.
       const auto bits{std::bit_cast<std::uint64_t>(d)};
       const int  e   {biased_exponent(bits)};
       if (e >= 1023 - 126 && e <= 1023 + 127) [[likely]]
@@ -272,8 +254,7 @@ namespace q::detail
   }
 
   // The doubles a floating point splits into, each the rounding error of the last:
-  // f(part) for each, until a part is 0, f returns false, or 8 parts.
-  // Returns what is left (0 when every part was taken).
+  // f(part) for each, until a part is 0, f returns false, or 8 parts. Returns what is left.
   template <std::floating_point T, typename F>
   constexpr T for_each_double_part(T v, F f)
   {

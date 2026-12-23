@@ -13,13 +13,13 @@
 #include <type_traits>
 #include <utility>
 
-// std::mdspan with quantities (opt-in).
-// Includes id/mdspan.hpp and makes its accessors and algorithms take quantities:
+// Opt-in: std::mdspan with quantities. The accessors and algorithms of id/mdspan.hpp,
+// which this includes, take quantities too:
 //   value_accessor<Q, T>, raw_accessor<Q>   a buffer of numbers or raws seen as quantities of Q
 //   sum, dot, matrix_vector_product, matrix_product
 //                                           exact totals in the elements' (or products') unit,
 //                                           converted to the target's unit and checked once
-//   q::view_in(m, u)                        the same quantities read in unit u: q.in<U>(), the raw unchanged
+//   q::view_in(m, u)                        the same quantities read in unit u: q.in(u), the raw unchanged
 namespace q::detail
 {
   // A quantity's number is its rep. Its total into Q: the exact sum of the numbers in the elements' unit,
@@ -119,8 +119,8 @@ namespace q
     };
   } // namespace detail
 
-  // m's quantities read in unit u, over the same storage:
-  // an element is q.in(u) (exact, the raw unchanged), and a store converts back exactly.
+  // m's quantities read in unit u, over the same storage: an element is q.in(u) (exact, the raw unchanged),
+  // and a store converts back exactly.
   template <unit_key U, class T, class E, class L>
     requires quantity_like<std::remove_cv_t<T>>
           && requires(const std::remove_cv_t<T>& q) { q.template in<unit_t<U>::value>(); }

@@ -12,16 +12,12 @@
 #include <limits>
 #include <ranges>
 
-// num_range<N>: the values of the num type N as a range, from any start,
-// and values<T>, every value of T from Lower (of a quantity type, its values as quantities).
-// Walks by notch index (any non-zero notch), each `*it` computing the exact `Lower + index·Notch`;
-// the iterator wraps modulo the slot count so a mid-range start visits every slot once.
-// Up to PTRDIFF_MAX values a random-access sized view (view_interface adds [], front, back, empty):
-// end() − begin(), a std::ptrdiff_t, is the count.
-// Past that (uint64, int64, a grid past 64 bits; a 32-bit target's past 2^31)
-// a bidirectional view without a size, its position a wide integer, as a cursor walks.
-// A borrowed range: its iterators never refer to it, so an algorithm on a temporary still returns an iterator.
-// iterator_category is input_iterator_tag because operator* returns by value; iterator_concept carries the capability.
+// num_range<N>: the values of N as a range that starts anywhere and wraps once, and values<T>,
+// every value of T from Lower. It walks by notch index and computes each value exactly.
+// Up to PTRDIFF_MAX values it is a random-access sized view; past that (uint64, a grid past 64 bits)
+// a bidirectional view without a size.
+// It is a borrowed range: its iterators never refer to it. operator* returns by value,
+// so iterator_category is input_iterator_tag, and iterator_concept carries the capability.
 namespace q
 {
   template <num_like N, class V = N>
@@ -49,9 +45,7 @@ namespace q
         return detail::stepping<V>::make(n);
     }
 
-    // The slot and position in 32 bits where the slot count fits:
-    // a loop over the range then vectorizes in 32-bit lanes, as a native counting loop does
-    // (64-bit ones hold half as many).
+    // The slot and position in 32 bits where the count fits: a loop then vectorizes in 32-bit lanes, twice as many.
     static constexpr bool narrow = slot_count <= 0x7fff'ffff;
     using slot_t = std::conditional_t<narrow, std::uint32_t, std::size_t>;
     using pos_t  = std::conditional_t<narrow, std::int32_t, std::ptrdiff_t>;
@@ -140,8 +134,7 @@ namespace q
       [[nodiscard]] constexpr auto operator<=>(counted_iterator o) const { return Pos <=> o.Pos; }
     };
 
-    // Past PTRDIFF_MAX values: the slot and position in a signed wide integer
-    // that holds the slot count (2^64 for uint64), stepping by one.
+    // Past PTRDIFF_MAX values: the slot and position in a signed wide integer that holds the count.
     using wide_pos_t = detail::wide_sint<detail::limbs_for_bits(grid_of<N>.slot_bits() + 2)>;
     static constexpr wide_pos_t pos_count = static_cast<wide_pos_t>(grid_of<N>.step_count() + detail::grid_int{1});
 
@@ -225,10 +218,8 @@ namespace q
     }
   };
 
-  // values<T>: every value of T, Lower to Upper
-  // (random access and sized up to PTRDIFF_MAX values, bidirectional past that);
-  // of a quantity type, its number's values as quantities.
-  // A cursor has none: its grid ends past T's Upper.
+  // values<T>: every value of T, Lower to Upper; of a quantity type, as quantities. A cursor has none:
+  // its grid ends past T's Upper.
   template <detail::steppable T>
     requires(notch_of<detail::step_number_t<T>> != 0
              && !has_flag(policy_of<detail::step_number_t<T>>, detail::cursor_marker))

@@ -11,31 +11,25 @@
 
 #include <optional>
 
-// The exact store (assign_exact) and what every assignment path shares:
-// the out-of-range cascade, failure reporting, the on_wrap carry grid and the same-notch wide raw mapping.
-// The source-type specializations are in assignment.hpp.
+// The exact store (assign_exact), and what every store shares: the out-of-range cascade, failure reports,
+// the grids of the overshoot and the carry, and the same-notch wide mapping.
 namespace q::detail
 {
-  // Whether any out-of-range handler would fire:
-  // an action, a clamp or wrap bit, or the default report under checked.
-  // When not (typically unsafe and no action), assign skips its run-time range branch,
-  // which lets the autovectorizer in.
+  // Whether any out-of-range handler would run. When not (unsafe without an action),
+  // the store skips its range branch, and the loop vectorizes.
   template <num_like L, typename P, typename A>
   inline constexpr bool needs_runtime_range_check =
     clamp_action<plain_t<A>> || wrap_action<plain_t<A>> || error_action<plain_t<A>>
     || range_handled(store_flags_of<L, plain_t<P>::Flags>);
 
-  // The shared out-of-range cascade:
-  // clamp or wrap actions, then clamp or wrap policy bits, then an on_error action, then range_fail.
-  // The callers say how clamp and wrap store; Wrappable is false on the fractional path (no wrap action branch).
-  // True when a handler resolved the write.
+  // The cascade: a clamp or wrap action, then the clamp or wrap flag, then an on_error action, then range_fail.
+  // True when a handler resolved the store. The callers say how clamp and wrap store;
+  // Wrappable is false where there is no wrap action.
   template <bool Wrappable, num_like L, typename P, typename A, typename DoClamp, typename DoWrap>
   constexpr bool dispatch_out_of_range(L& lhs, P&& policy, A&& action, DoClamp do_clamp, DoWrap do_wrap)
   {
     using PA = plain_t<A>;
-    // A store that may leave a point grid cannot wrap: the period, Upper − Lower + Notch, is 0.
-    // (A point type with wrap still comes out of arithmetic, x * 0_q; storing the point itself needs no range
-    // check.)
+    // A point grid cannot wrap: its period is 0. (A point type with wrap still comes out of arithmetic, x * 0_q.)
     static_assert(!point_grid<L> || clamp_action<PA>
                     || !(wrap_action<PA> || (uses_flag<L, P, wrap> && !uses_flag<L, P, clamp>)),
                   "libq: wrap onto a point grid - a point has no period to fold by; store the point itself, or "
@@ -79,15 +73,10 @@ namespace q::detail
       policy.report(code);
   }
 
-  // The on_clamp overshoot: the source minus the limit it was clamped to, exactly,
-  // as a num for every source kind (as the wrap carry is).
-  // Its grid is the source's grid minus L's limits as a two-point grid {Lower, Upper},
-  // so a floating source minus a continuous L stays a lattice.
-  // The source's grid: a num's own, an integer type's limits,
-  // a float or double's whole range on its least subnormal (about 2100 bits for a double),
-  // a long double's stand-in range (exact_of_long_double: ±2^1100 on 2^-1130),
-  // a rational's 64-bit range with denominators up to 2^63.
-  // ±∞ reports the grid's end.
+  // The overshoot: the source minus the limit it was clamped to, exactly, as a num.
+  // Its grid is the source's grid minus L's limits as a two-point grid. The source's grid is a num's own,
+  // an integer type's limits, a double's whole range on its least subnormal (about 2100 bits),
+  // a long double's stand-in range (±2^1100 on 2^-1130), or a rational's 64-bit range. ±∞ reports the grid's end.
   template <typename R>
   constexpr grid overshoot_source_grid()
   {
@@ -112,7 +101,7 @@ namespace q::detail
     }
   }
 
-  // L's limits as a two-point grid {Lower, Upper} (a point L: the point).
+  // L's limits as a two-point grid (a point L: the point).
   template <num_like L>
   inline constexpr grid limits_grid{lower_of<L> == upper_of<L>
                                       ? grid{lower_of<L>}
@@ -153,12 +142,9 @@ namespace q::detail
     return exact_value_result<T>(exact_of<exact_limbs<T>>(negative ? lower_of<T> : upper_of<T>));
   }
 
-  // The on_wrap carry is a num whose grid holds every carry the source kind can produce,
-  // ⌊(v − Lower)/period⌋ over the source's range (overshoot_source_grid).
-  // So minutes += carry compiles for every source, and carry.to<long long>() reads it;
-  // a double source's carries pass 2^1000 (a wide num).
+  // The carry is a num whose grid holds every carry the source can produce,
+  // ⌊(v − Lower)/period⌋ over the source's range, so minutes += carry compiles for every source.
   // The period is the span plus one notch, the span alone on a continuous grid.
-  // A point never wraps (dispatch_out_of_range rejects it): its carry grid is 0.
   template <num_like L, typename R>
   constexpr grid wrap_carry_grid()
   {
@@ -177,8 +163,7 @@ namespace q::detail
     }
   }
 
-  // The carry from the exact fold count q:
-  // an int64, a wide integer, or the carry num of another source kind (re-typed, the same value).
+  // The carry from the exact fold count q, or from the carry num of another source kind.
   template <num_like L, typename R, typename Q>
   constexpr auto make_wrap_carry(const Q& q)
   {
@@ -208,9 +193,8 @@ namespace q::detail
       return exact_of(rational{rhs});
   }
 
-  // unit_fold: clamp or wrap of an integer v in [SrcLo, SrcHi] onto a unit-notch integer grid L, exactly.
-  // v − Lower and the range Upper − Lower + 1 may need 65 bits (a grid can span 2^64 values),
-  // so the arithmetic runs in a work type sized from all of them: int64 when that suffices, else a wide_int.
+  // Clamp or wrap of an integer v in [SrcLo, SrcHi] onto a unit-notch integer grid, exactly.
+  // v − Lower and the period may need 65 bits, so the work type is sized from all of them.
   template <num_like L, grid_int SrcLo, grid_int SrcHi>
   struct unit_fold
   {
@@ -228,8 +212,7 @@ namespace q::detail
       W Carry;
       W Offset;
     };
-    // A source at most one period past either limit (as a sum or difference of two values of L is):
-    // one add or subtract folds it.
+    // A source at most one period past either limit, as a sum of two values of L is: one add folds it.
     static constexpr bool one_period =
       !(SrcLo < lo - (hi - lo + grid_int{1})) && !(hi + (hi - lo + grid_int{1}) < SrcHi);
 
@@ -252,8 +235,7 @@ namespace q::detail
     }
   };
 
-  // The integer range of a source: its type's limits,
-  // or ±2^64 (every integer a 64-bit rational or a grid value can be).
+  // The integer range of a source: its type's limits, or ±2^64.
   template <typename R>
   inline constexpr grid_int source_lo = []
   {
@@ -271,23 +253,18 @@ namespace q::detail
       return grid_int{1} << 64;
   }();
 
-  // A value of [Lower, Upper] off a bounded continuous grid (its reduced denominator past MaxDenominator),
-  // rounded onto it by P's rounding.
-  // The limits are on the bound (grid validation), so are the Farey neighbours of a value between them:
-  // the result stays in range.
+  // A value within L's limits but off its denominator bound, rounded onto it.
+  // The limits are on the bound, so the result stays in range.
   template <num_like L, typename P, std::size_t K>
   constexpr wide_rational<std::max(K, exact_limbs<L>)> onto_bound(const wide_rational<K>& v) noexcept
   {
     return round_to_bound<L, P>(wide_rational<std::max(K, exact_limbs<L>)>{v});
   }
 
-  // assign_exact: store an exact value into L.
-  // The path wherever neither int64 nor the 64-bit rational holds every value:
-  // a wide raw on either side, fine doubles, mul<Out>/div<Out>, parse, sum, wrap_exact.
-  // It rounds first, then checks the range, as the builtin paths do; out of range runs the usual policy cascade.
-  // R is the source type, so an on_clamp action gets the overshoot and an on_wrap action the carry
-  // in the builtin paths' shape.
-  // x past [lo, hi] folded into [lo, hi): x − q·span with q = ⌊(x − lo)/span⌋, and q (the wrap carry).
+  // assign_exact: an exact value into L, wherever neither int64 nor the 64-bit rational holds every value:
+  // a wide raw on either side, fine doubles, mul<Out>, parse, sum. It rounds, checks the range,
+  // and runs the usual cascade. R is the source type, for the grids of the overshoot and the carry.
+  // wide_folded: x folded into [lo, hi), x − q·span with q = ⌊(x − lo)/span⌋, and q.
   template <std::size_t K>
   struct wide_folded
   {
@@ -308,14 +285,12 @@ namespace q::detail
     auto fail = [&](error code) { report_failure(lhs, policy, action, code); };
     if constexpr (fraction_storage<L>)
     {
-      // A continuous grid past 64 bits: the value itself, reduced, when it lies within the limits.
-      // (The raw is sized from the limits and the bound, so an in-range value on the bound always fits.)
+      // A continuous grid past 64 bits: the reduced value itself. (Its raw is sized from the limits and the bound.)
       constexpr std::size_t   KK{std::max(K, exact_limbs<L>)};
       const wide_rational<KK> lo{exact_of<KK>(lower_of<L>)}, hi{exact_of<KK>(upper_of<L>)};
       auto store = [&](const wide_rational<KK>& x)
       {
-        // A denominator past the bound is off the grid:
-        // rounded onto it under a rounding policy, else rounding_error.
+        // A denominator past the bound is off the grid: rounded, or rounding_error.
         constexpr wide_rational<KK> bound{exact_of<KK>(grid_of<L>.MaxDenominator)};
         if (bound.Num < reduced(x).Den) [[unlikely]]
         {
@@ -330,7 +305,7 @@ namespace q::detail
         lhs = L::from_raw(fraction_raw_of<raw_t<L>>(x), unsafe);
       };
       wide_rational<KK> x{v};
-      // Round first, as the builtin stores do: a value just past a limit may round onto it.
+      // Round first: a value just past a limit may round onto it.
       if constexpr (uses_flag<L, P, snap>)
         x = round_to_bound<L, plain_t<P>>(x);
       if (x < lo || hi < x) [[unlikely]]
@@ -358,11 +333,9 @@ namespace q::detail
     }
     else if constexpr (rational_storage<L>)
     {
-      // L holds 64-bit values: narrow through the rational.
-      // A value that does not fit (a double finer than 2^-62, an exact sum) may still lie within the limits:
-      // a rounding policy rounds it onto the bound first.
-      // Past a limit it runs the policy cascade on the wide value (clamp stores the limit, wrap folds by the span);
-      // else it is off the grid (rounding_error) or does not fit (overflow).
+      // L holds 64-bit values: narrow through the rational. A value that does not fit may still lie within the limits:
+      // a policy that rounds puts it onto the bound first. Past a limit the cascade runs on the wide value;
+      // else it is off the grid or does not fit.
       auto r{try_rational(v)};
       if (!r) [[unlikely]]
       {
@@ -412,8 +385,7 @@ namespace q::detail
       {
         if constexpr (point_storage<L>)
         {
-          // One value and no lattice to divide by: the slot below it, its own, or the one above
-          // (the step count is 0).
+          // One value and no lattice to divide by: the slot below it, its own, or the one above.
           constexpr std::size_t KP{std::max(K, exact_limbs<L>)};
           using W = wide_sint<KP>;
           const auto c{wide_rational<KP>{v} <=> exact_of<KP>(lower_of<L>)};
@@ -427,8 +399,8 @@ namespace q::detail
       const I               index{slot.Index};
       const bool            inexact{!slot.Exact && !uses_flag<L, P, snap> && policy.checks_rounding()};
       constexpr I           count{static_cast<I>(steps_of<L>())};
-      // Without a rounding flag the range test reads the value itself, before the notch, as the builtin stores do:
-      // an off-notch value past a limit is out of range (it clamps, or reports overflow).
+      // Without rounding, the range test reads the value itself, before the notch:
+      // a value off the notch past a limit is out of range.
       bool low{index.negative()}, out{low || index > count};
       if constexpr (!uses_flag<L, P, snap>)
         if (!slot.Exact)
@@ -446,7 +418,6 @@ namespace q::detail
                 lhs = L::from_raw(raw_of_slot<L>(low ? I{0} : count), unsafe);
                 if constexpr (clamp_action<plain_t<A>>)
                 {
-                  // The overshoot rhs − bound, shaped like the builtin paths'.
                   const auto over{v + wide_rational<KK>{I{-1}, I{1}}
                                         * exact_of<KK>(low ? lower_of<L> : upper_of<L>)};
                   action.Fn(lhs, make_clamp_overshoot<L, R>(over));
@@ -476,14 +447,12 @@ namespace q::detail
     }
   }
 
-  // The same-notch raw mapping for wide assignments: R's raw plus a constant is L's raw
-  // (the value index J = raw + slot base for an index raw, J = raw for a value raw).
+  // Wide stores on equal notches: R's raw plus a constant is L's raw.
   template <num_like L, num_like R>
   inline constexpr bool same_notch_raws =
     notched<L> && notch_of<L> == notch_of<R> && !point_storage<L> && !point_storage<R> // so integer raws
     && grid_divides_evenly(lower_of<R> - lower_of<L>, notch_of<L>);                     // on one lattice
-  // The shift is the exact offset between the Lowers in notches,
-  // plus the raws of the Lowers (0 for an index raw, Lower for a value raw): exact on unanchored lattices too.
+  // The shift: the offset between the Lowers in notches, plus the raws of the Lowers. Exact on unanchored lattices too.
   template <num_like L, num_like R>
   inline constexpr grid_int same_notch_shift =
     exact_quotient(lower_of<R> - lower_of<L>, notch_of<L>) + raw_lo_exact<L> - raw_lo_exact<R>;

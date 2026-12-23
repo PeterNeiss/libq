@@ -10,17 +10,14 @@
 #include <limits>
 #include <utility>
 
-// Comparisons of nums: across grids (by value index when both fit int64, else exactly)
-// and against integers and rationals.
-// A floating point is a deleted overload (0.1 is not 1/10 in binary).
-// The num type itself comes with it, so this is the smallest public header that declares a num.
+// Comparisons of nums across grids, and with integers and rationals, all exact. A floating point is a deleted overload
+// (0.1 is not 1/10 in binary). This is the smallest public header that defines a num.
 namespace q
 {
   namespace detail
   {
-    // Integer value-index comparison eligibility:
-    // an integer-backed anchored num whose value indices (value/Notch, integers) fit int64,
-    // so it compares with a scalar as `bias + raw` without a rational decode.
+    // An integer-backed anchored num whose value indices fit int64 compares with a scalar
+    // as `bias + raw`, without a decode.
     template <num_like B>
     inline constexpr bool index_cmp_fits = []
     {
@@ -30,10 +27,8 @@ namespace q
         return std::in_range<std::int64_t>(lower_index64<B>.Num) && std::in_range<std::int64_t>(upper_index64<B>.Num);
     }();
 
-    // Num values are finite and exact, so they are always ordered:
-    // <=> of two nums, or of a num and an integer or rational, is a strong_ordering whatever the storage.
-    // Integers of mixed signedness compare by value (std::cmp_*), not by the usual arithmetic conversions;
-    // same-signed pairs keep the plain operator.
+    // Every value is finite and exact, so <=> is a strong_ordering whatever the storage.
+    // Integers of mixed signedness compare by value (std::cmp_*); same-signed pairs keep the plain operator.
     template <typename A, typename B>
     concept mixed_sign_integers =
       std::integral<std::remove_cvref_t<A>> && std::integral<std::remove_cvref_t<B>>
@@ -55,8 +50,8 @@ namespace q
         return a == b;
     };
 
-    // A point P that is one of X's slots, with X storing a builtin index:
-    // X's raw orders like its value, so X ⋈ P is its raw ⋈ that constant slot (`t != end(t)`, `x <= 4_q`).
+    // A point P that is one of X's slots, X storing a builtin index: X's raw orders like its value,
+    // so it compares with that constant slot (`t != end(t)`, `x <= 4_q`).
     template <num_like X, num_like P>
     inline constexpr bool point_is_slot =
       integer_index_storage<X> && !point_grid<X> && point_grid<P> && grid_of<X>.representable(lower_of<P>);
@@ -64,22 +59,21 @@ namespace q
     inline constexpr raw_t<X> point_slot_of =
       static_cast<raw_t<X>>(exact_quotient(lower_of<P> - lower_of<X>, notch_of<X>));
 
-    // num ⋈ num (⋈ = `cmp`: <=> or ==) in the cheapest exact form the two storage shapes allow.
+    // num ⋈ num (⋈ = `cmp`: <=> or ==) in the cheapest exact form the two storages allow.
     template <num_like L, num_like R, class Cmp>
     constexpr auto compare(const L& lhs, const R& rhs, Cmp cmp)
     {
-      // same grid, so the same encoding: Raw is monotonically ordered and comparable
+      // same grid, so the same encoding: the raws are ordered as the values
       if constexpr (grid_of<L> == grid_of<R>)
         return cmp(lhs.raw(), rhs.raw());
       else if constexpr (point_is_slot<L, R>)
         return cmp(lhs.raw(), point_slot_of<L, R>);
       else if constexpr (point_is_slot<R, L>)
         return cmp(point_slot_of<R, L>, rhs.raw());
-      // a wide-valued operand (wide index, big grid numbers, fraction raws): exact wide fractions
+      // a wide operand: exact wide fractions
       else if constexpr (wide_valued<L> || wide_valued<R>)
         return cmp(exact_of(lhs), exact_of(rhs));
-      // integer raws: both values as exact counts of a unit dividing them both (the gcd of their value units),
-      // one integer compare, for any notches and offsets, without the rational decode.
+      // integer raws: both values as counts of a unit that divides them both, one integer compare
       else if constexpr (units_cmp_fits<L, R>)
       {
         constexpr grid_number U{gcd(unit_of<L>, unit_of<R>)};
@@ -111,10 +105,8 @@ namespace q
 
   namespace detail
   {
-    // num ⋈ integral scalar without the rational decode:
-    // with the positive notch n/d, value ⋈ c ⟺ (bias + raw)·n ⋈ c·d, both sides exact integers
-    // (bias + raw is the signed value index, exact ordering AND equality since c·d is exact too).
-    // Eligible when both cross terms provably fit int64 for every representable c of type A.
+    // num ⋈ integer without a decode: with the notch n/d, value ⋈ c ⟺ (bias + raw)·n ⋈ c·d, both sides exact integers.
+    // Eligible when both terms fit int64 for every c of type A.
     template <num_like B, typename A>
     inline constexpr bool scalar_index_cmp_fits = []
     {
@@ -135,9 +127,8 @@ namespace q
       }
     }();
 
-    // num ⋈ integer or rational.
-    // Integer storage compares as integers when the scalar's type fits int64;
-    // a wide num or an integer past 64 bits (__int128) compares exactly; everything else goes through rational.
+    // num ⋈ integer or rational. Integer storage compares as integers when the scalar's type fits int64;
+    // a wide num or __int128 compares exactly; everything else goes through rational.
     template <class A>
     concept exact_scalar = (std::integral<A> && !character_or_bool<A>) || std::same_as<A, rational>;
     template <num_like B, exact_scalar A, class Cmp>
@@ -177,9 +168,7 @@ namespace q
     return detail::compare_scalar(lhs, rhs, detail::equal_to);
   }
 
-  // No comparison with a floating-point value:
-  // 0.1 is not 1/10 in binary, so a num holding 1/10 would compare unequal to 0.1.
-  // Compare with a point (0.1_q) or a num. (So with std::cw<0.1>.)
+  // No comparison with a floating point: a num holding 1/10 would compare unequal to 0.1. Compare with 0.1_q.
 #define LIBQ_WHY_float_compare                                                                           \
   "libq: no comparison with a floating-point value - 0.1 is not 1/10 in binary; compare with 0.1_q or an " \
   "num"

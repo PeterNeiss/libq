@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Opt-in: the math functions on quantities, over the correctly rounded engine (math.hpp).
-// Kept apart from units.hpp, which stays free of the engine's compile time.
 // Each math::fn takes quantities too, in every call form (math/detail/functions.hpp):
 //
 //   math::sqrt(q), math::cbrt(q)       the unit's root (m² → m), the number's
 //   abs, floor, ceil, round, trunc     on the number, in q's unit
-//   sin, cos, tan(q)                   of an angle in radians: a number; sin and cos also of an angle in a unit
-//                                      with a factor of π (°, a turn), reduced exactly by quarter turns,
-//                                      exact at Niven's values (name the notch then: sin<per<K>>(q))
+//   sin, cos, tan(q)                   of an angle in radians, or in a unit with a factor of π (°, a turn),
+//                                      reduced exactly by quarter turns, exact at Niven's values
+//                                      (name the notch then: sin<per<K>>(q))
 //   asin, acos, atan(x), atan2(y, x)   an angle in radians (x a dimensionless quantity; atan2 of two that add)
 //   hypot(x, y), gcd(x, y), lcm(x, y)  in the common unit (gcd and lcm exact)
 //   exp … atanh, pow_base<B>, pow      of numbers: dimensionless quantities (and nums): a number
@@ -32,8 +31,8 @@
 
 namespace q::math::detail::engine
 {
-  // The π cores' input x·(n/d)·π, with t = ±x·n/d half turns (a unit with a factor of π: °, a turn).
-  // The factor is 64-bit (KF = 1), or KF limbs for a factor past 64 bits (ħ = h/2π in J·s).
+  // The π cores' input x·(n/d)·π, with t = ±x·n/d half turns. The factor is 64-bit (KF = 1),
+  // or KF limbs for one past 64 bits (ħ = h/2π in J·s).
   template <std::size_t E, std::size_t KF = 1>
   struct pi_angle
   {
@@ -63,8 +62,8 @@ namespace q::math::detail::engine
         r += J{Mod};
       return static_cast<int>(r.Word[0]);
     }
-    // t reduced exactly by k = round(2t) quarter turns: k, and r = π·(2t − k)/2 (|r| ≤ π/4) at scale S within 1 unit,
-    // from π at P bits.
+    // t reduced exactly by k = round(2t) quarter turns: k, and r = π·(2t − k)/2 (|r| ≤ π/4)
+    // at scale S within 1 unit, from π at P bits.
     template <class J, class I, int S, int P>
     constexpr std::pair<J, I> reduced() const
     {
@@ -75,8 +74,7 @@ namespace q::math::detail::engine
   };
 
   // x·(n/d)·π^P for P = ±1: π from pi_q at T = S + B bits, B covering |x·n/d|, so its error adds at most one unit;
-  // the division truncates one more.
-  // Near: the bits of x·n/d.
+  // the division truncates one more. Near: the bits of x·n/d.
   template <std::size_t E, int Bits, int P, std::size_t KF, int Near>
   struct pi_scale_core : pi_angle<E, KF>
   {
@@ -104,10 +102,9 @@ namespace q::math::detail::engine
     }
   };
 
-  // sin or cos of an angle x·(n/d)·π (a unit with a factor of π: °, a turn):
-  // t = x·n/d half turns is reduced exactly by k = round(2t) quarter turns, so only r = π·(t − k/2), |r| ≤ π/4,
-  // is approximated. Exact where Niven's theorem allows a rational value: 0, ±1/2, ±1.
-  // Near: the bits of t.
+  // sin or cos of an angle x·(n/d)·π: t = x·n/d half turns is reduced exactly by k = round(2t) quarter turns,
+  // so only r = π·(t − k/2), |r| ≤ π/4, is approximated. Exact where Niven's theorem allows a rational value:
+  // 0, ±1/2, ±1. Near: the bits of t.
   template <std::size_t E, bool Cos, std::size_t KF, int Near>
   struct pi_trig_core : pi_angle<E, KF>
   {
@@ -150,13 +147,13 @@ namespace q::math::detail::engine
     }
   };
 
-  // asin, acos, atan or atan2 straight into a unit with a factor of π (°, a turn): with the unit x·(n/d)·π = θ,
-  // the value θ·d/(n·π) from the radian core's approximation, times d at T bits and over n·π: the arc's error grows by
-  // at most d/(n·π) < 2^Amp, π's and the quotient's add a unit. Exact where Niven's theorem allows a rational multiple
-  // of π: asin and acos of 0, ±½, ±1, atan of 0, ±1, atan2 where y or x is 0 or |y| = |x|.
+  // asin, acos, atan or atan2 straight into a unit x·(n/d)·π = θ: the value θ·d/(n·π) from the radian
+  // core's approximation, times d at T bits and over n·π. The arc's error grows by at most d/(n·π) < 2^Amp;
+  // π's and the quotient's add a unit. Exact where Niven's theorem allows a rational multiple of π:
+  // asin and acos of 0, ±½, ±1, atan of 0, ±1, atan2 where y or x is 0 or |y| = |x|.
   // A unit of many turns (n > d) makes the value of a small θ as much smaller, d/(n·π) > 2^-(Down + 3):
-  // Down more bits keep it as far from 0 as θ is. The double tier decides such a value by its relative bound,
-  // so the integer path has to decide it before its cap.
+  // Down more bits keep it as far from 0 as θ is.
+  // (The double tier decides such a value by its relative bound, so the integer path has to decide it before its cap.)
   enum class arc_fn : unsigned char { asin, acos, atan, atan2 };
   template <arc_fn Fn, std::size_t E, int Bits, int Amp, int Down, int Near>
   struct pi_arc_core
@@ -240,9 +237,9 @@ namespace q::math::detail::engine
   };
 
   // tan of an angle x·(n/d)·π: t = x·n/d half turns reduced exactly by k = round(2t) quarter turns,
-  // r = π·(2t − k)/2 with |r| ≤ π/4, then tan = sin r/cos r for an even k and −cos r/sin r for an odd one
-  // (sin r is not 0: the input grid holds no pole). The quotient as trig_core's tan. Exact by Niven at tan 0
-  // and ±1 (t ≡ 0, ±¼ mod 1). Near: the bits of t.
+  // r = π·(2t − k)/2 with |r| ≤ π/4, then tan = sin r/cos r for an even k and −cos r/sin r
+  // for an odd one (sin r is not 0: the input grid holds no pole). The quotient as trig_core's tan.
+  // Exact by Niven at tan 0 and ±1 (t ≡ 0, ±¼ mod 1). Near: the bits of t.
   template <std::size_t E, int KMax, int Near>
   struct pi_tan_core : pi_angle<E>
   {
@@ -275,7 +272,7 @@ namespace q
 {
   namespace detail
   {
-    // The n-th root of a unit: every factor's exponent must divide.
+    // The n-th root of a unit: n must divide every factor's exponent.
     consteval unit_value unit_root(const unit_value& u, int n)
     {
       unit_value r{};
@@ -290,7 +287,7 @@ namespace q
       return r;
     }
 
-    // The root of a reference's spec: its recipe's, when the exponents divide.
+    // The root of a reference's spec: its recipe's, when n divides the exponents.
     consteval reference root_reference(const reference& a, int n, const unit_value& u)
     {
       if (is_generic(a))
@@ -321,19 +318,18 @@ namespace q
 
     inline constexpr reference radian_reference = reference{si::radian};
 
-    // An angle in a unit with a factor of π (°, a turn): sin and cos reduce it exactly.
+    // An angle in a unit with a factor of π (°, a turn).
     template <reference R>
     inline constexpr bool pi_angle_v = dimension_of(R.unit()) == dim_one && magnitude_of(R.unit()).Pi == 1;
 
-    // The double tier for a π-scaled angle x·(n/d)·π (math/detail/tiers.hpp's decision):
-    // x = j·u with u = unit_of<V>, so x·n/d = j·A/B half turns with A = num(u)·n, B = den(u)·d, all integers.
-    // Where 2·|j·A| < 2^62 and B < 2^52, the reduction is exact in int64: k = round(2·j·A/B) quarter turns and
-    // rem = 2·j·A − k·B, |rem| ≤ B/2.
-    // Then r = rem·fl(π/(2B)), |r| ≤ π/4, is within 3·2^-53·|r| of the true reduced angle (π's rounding, the
-    // quotient's and the product's; rem and B are doubles exactly), which moves sin and cos by at most as much
-    // (their slope is at most 1); the polynomials add the double kernel's proved Rel of the value.
-    // The bound takes 2^-50·|r| for the first. fp_decide keeps the result only when the whole interval rounds to
-    // one slot; anything else takes the exact engine.
+    // The double tier for a π-scaled angle x·(n/d)·π: x = j·u with u = unit_of<V>,
+    // so x·n/d = j·A/B half turns with A = num(u)·n, B = den(u)·d, all integers. Where 2·|j·A| < 2^62 and B < 2^52,
+    // the reduction is exact in int64: k = round(2·j·A/B) quarter turns and rem = 2·j·A − k·B, |rem| ≤ B/2.
+    // Then r = rem·fl(π/(2B)), |r| ≤ π/4, is within 3·2^-53·|r| of the true reduced angle
+    // (π's rounding, the quotient's and the product's; rem and B are doubles exactly),
+    // which moves sin and cos by at most as much (their slope is at most 1); the bound takes 2^-50·|r| for it,
+    // and adds the double kernel's proved Rel of the value. fp_decide (math/detail/tiers.hpp)
+    // keeps the result only when the whole interval rounds to one slot; anything else takes the exact engine.
     template <q::grid_number F, class V>
     struct pi_scaled
     {
@@ -416,10 +412,10 @@ namespace q
       return engine::fp_decide<Out>(v, K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny, out);
     }
 
-    // The double tier for tan of a π-scaled angle: the same exact reduction (k quarter turns, |r| ≤ π/4), then
-    // tan = s/c for an even k and −c/s for an odd one from the radian tan's polynomials, whose TanRel bounds both
-    // relative errors and the division's. r is within 3·2^-53·|r| of the reduced angle (as above), which moves tan
-    // and cot by 2·Δr/|sin 2r| ≤ 4.71·2^-53 of themselves on |r| ≤ π/4: the bound takes 2^-50·|t|.
+    // The double tier for tan of a π-scaled angle: the same exact reduction (k quarter turns, |r| ≤ π/4),
+    // then tan = s/c for an even k and −c/s for an odd one from the radian tan's polynomials, whose TanRel
+    // bounds both relative errors and the division's. r is within 3·2^-53·|r| of the reduced angle (as above),
+    // which moves tan and cot by 2·Δr/|sin 2r| ≤ 4.71·2^-53 of themselves on |r| ≤ π/4: the bound takes 2^-50·|t|.
     template <num_like Out, reference R, class V>
     inline constexpr bool pi_tan_fp = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
                                    && q::math::detail::engine::fp_tier<Out, q::math::detail::engine::fp_tan, V>;
@@ -448,8 +444,8 @@ namespace q
     }
 #endif
 
-    // A π unit's rational factor Ratio = ±n/d as the π cores take it: n and d in one limb when Ratio is a 64-bit
-    // rational, else in as many as they need (ħ = h/2π in J·s), and its sign.
+    // A π unit's rational factor Ratio = ±n/d as the π cores take it: its sign,
+    // and n and d in one limb when Ratio is a 64-bit rational, else in as many as they need (ħ = h/2π in J·s).
     template <grid_number Ratio>
     struct pi_factor
     {
@@ -501,7 +497,7 @@ namespace q
       return pi_trig_exact<Out, Cos>(q);
     }
 
-    // An angle unit with a factor of π as a named output of asin, acos, atan and atan2.
+    // A named output of asin, acos, atan and atan2 in an angle unit with a factor of π.
     template <class C>
     inline constexpr bool pi_angle_output_v = false;
     template <quantity_like C>
@@ -571,7 +567,7 @@ namespace q
         core.X = W{engine::exact_input(x...[0])};
       return core;
     }
-    // On the exact engine alone: C's number.
+    // pi_arc on the exact engine alone: C's number.
     template <class F, class C, class... In>
     constexpr typename C::rep pi_arc_exact(const In&... x)
     {
@@ -623,9 +619,9 @@ namespace q
           .transform([](const NO& v) { return quantity_access::make<C>(v); });
     }
 
-    // tan of an angle x·r·π (r = n/d) over V's lattice: the poles sit at x·r ≡ ½ (mod 1). None may be on the lattice,
-    // and the lattice point nearest one (δ in x) bounds |tan| by 1/(2·δ·r), as |sin πu| ≥ 2|u| for |u| ≤ ½
-    // (an end of the grid counts with its distance to the poles beyond it).
+    // tan of an angle x·r·π (r = n/d) over V's lattice: the poles lie at x·r ≡ ½ (mod 1).
+    // None may be on the lattice, and the lattice point nearest one (δ in x) bounds |tan| by 1/(2·δ·r),
+    // as |sin πu| ≥ 2|u| for |u| ≤ ½ (an end of the grid counts with its distance to the poles beyond it).
     template <grid_number Ratio, class V>
     struct pi_tan_facts
     {
@@ -679,8 +675,8 @@ namespace q
                  + 2};
     };
 
-    // tan of an angle with a factor of π (°, a turn), rounded once onto Out: Out where its range holds every value tan
-    // takes over the angle's grid, else std::expected<Out, error>. pi_tan_exact is the exact engine alone.
+    // tan of an angle with a factor of π, rounded once onto Out: Out where its range holds every value tan takes over
+    // the angle's grid, else std::expected<Out, error>. pi_tan_exact is the exact engine alone.
     template <num_like Out, quantity_like QR>
     constexpr auto pi_tan_exact(const QR& q)
     {
@@ -733,8 +729,8 @@ namespace q
     }
   } // namespace detail
 
-  // value_cast<U, Out>(q) across a pi factor (degree ↔ radian): the exact x·r·π^±1, rounded once onto Out's grid
-  // under its rounding mode.
+  // value_cast<U, Out>(q) across a pi factor (degree ↔ radian):
+  // the exact x·r·π^±1, rounded once onto Out's grid under its rounding mode.
   template <auto U, num_like Out, quantity_like QR>
     requires detail::is_unit_tag_v<decltype(U)>
           && (!detail::exact_factor_v<detail::conversion_factor<QR::reference.unit(), decltype(U)::value>>)
@@ -748,9 +744,8 @@ namespace q
     q::math::detail::entry::require_rounding<Out>();
     constexpr reference to{R.kind(), R.kind_of(), R.derived(), u};
 #ifndef LIBQ_MATH_NO_FP
-    // The double tier: x·(n/d)·π^±1 = (j·A)·c with c = fl(π/B) or fl(1/(π·B)) (pi_scaled):
-    // j·A is a double exactly, c within 3·2^-53 of its value and the product within 2^-53 more,
-    // so y is within 2^-50·|y|.
+    // The double tier: x·(n/d)·π^±1 = (j·A)·c with c = fl(π/B) or fl(1/(π·B)) (pi_scaled): j·A is a double exactly,
+    // c within 3·2^-53 of its value and the product within 2^-53 more, so y is within 2^-50·|y|.
     namespace engine = q::math::detail::engine;
     using V          = typename QR::rep;
     using S          = detail::pi_scaled<f.Ratio, V>;
@@ -786,8 +781,8 @@ namespace q
     template <class X>
     using number_of_t = decltype(number_of(std::declval<const X&>()));
 
-    // The math functions on quantities (math/detail/functions.hpp): each takes its arguments' numbers to the num
-    // function, by one of these rules, and puts the result in its unit.
+    // The math functions on quantities: each takes its arguments' numbers to the num function, by one of these rules,
+    // and puts the result in its unit.
     namespace m = q::math::detail;
     enum class math_rule
     {
@@ -840,8 +835,8 @@ namespace q
     template <auto B>
     inline constexpr math_rule rule_of<m::entry::pow_base_fn<B>> = math_rule::number;
 
-    // The output for specs S of a result in reference To (a quantity), or a plain number (Number),
-    // whose number is the output of the numbers' kind NK.
+    // The output for specs S of a result in reference To (a quantity) or of a plain number (Number);
+    // its number is the output of the numbers' kind NK.
     template <class O>
     struct rep_of
     {
@@ -891,9 +886,8 @@ namespace q
       }
     };
 
-    // Each rule: whether it takes the arguments (takes), the kind of their numbers (NK),
-    // whether the result is a plain number or else its reference (number, to),
-    // and the specs the numbers' kind sees (number_spec).
+    // Each rule: whether it takes the arguments (takes), the kind of their numbers (NK), whether the result is a plain
+    // number or else its reference (number, to), and the specs the numbers' kind sees (number_spec).
     template <math_rule Rule, class F, class... Args>
     struct quantity_rule
     {
@@ -918,8 +912,8 @@ namespace q
                                         : root_reference<R, 3>();
     };
 
-    // An angle in radians: the number's function;
-    // with a factor of π (sin and cos): reduced exactly by quarter turns, the result on the named notch.
+    // An angle in radians: the number's function. With a factor of π (sin and cos):
+    // reduced exactly by quarter turns, the result on the named notch.
     template <math_rule Rule, class F, quantity_like Q>
       requires(Rule == math_rule::trig || Rule == math_rule::tan)
     struct quantity_rule<Rule, F, Q>
@@ -1027,8 +1021,8 @@ namespace q::math::detail
       return dispatch<O, false>([](const auto&... n) { return F::template eval<NO>(n...); }, x...);
     }
 
-    // A named output f<C>(q): the numbers' kind decides it (C itself, or an expected where the result can miss C),
-    // lifted to the quantity.
+    // A named output f<C>(q): the numbers' kind decides it
+    // (C itself, or an expected where the result can miss C), lifted to the quantity.
     template <class O>
     [[gnu::always_inline]] static constexpr auto eval_named(const Args&... x)
     {
@@ -1039,7 +1033,7 @@ namespace q::math::detail
 
   private:
     // The rule's dispatch: call on the quantities' numbers, lifted to O, or a π form of an angle input
-    // (degrees: sin and cos always, and for a named output tan and the arcs into a π angle).
+    // (sin and cos always, and for a named output tan and the arcs into a π angle).
     template <class O, bool Named, class Call>
     [[gnu::always_inline]] static constexpr auto dispatch(Call call, const Args&... x)
     {
@@ -1090,9 +1084,8 @@ namespace q::math
 #undef LIBQ_UNITS_COMMON_DELETED
 } // namespace q::math
 
-// exp of multivectors (units/detail/geoalg_exp.hpp).
+// exp, log and sqrt of multivectors.
 #include <q/units/detail/geoalg_exp.hpp>
-// log of multivectors (units/detail/geoalg_log.hpp).
 #include <q/units/detail/geoalg_log.hpp>
 
 #endif // LIBQ_UNITS_MATH_HPP

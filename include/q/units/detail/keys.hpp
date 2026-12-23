@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The keys of the units' tag types, and the tag types declared: what <q/fwd.hpp> names of the units.
-// A key here is only a type; a unit's or a reference's text is read by the units headers
-// (units/detail/unit_key.hpp), so unit_t<"km/h"> needs <q/units/core.hpp>.
+// The keys of the units' tag types, and the tag types declared: what <q/fwd.hpp> names of the units. A key here is only
+// a type; the units headers read its text (units/detail/unit_key.hpp), so unit_t<"km/h"> needs <q/units/core.hpp>.
 #ifndef LIBQ_UNITS_DETAIL_KEYS_HPP
 #define LIBQ_UNITS_DETAIL_KEYS_HPP
 
@@ -20,19 +19,19 @@ namespace q
   namespace detail
   {
     struct reference_key;
-    // A unit's text as its key, as written: no reading (units/detail/unit_key.hpp writes and reads the text).
+    // A unit's text as its key, as written: not read.
     consteval unit_key written_unit_key(std::string_view text);
     // Any spelling of a unit, read and written back as its canonical text.
     consteval unit_key canonical_unit_key(std::string_view text);
-    // A reference's text as its key, as written: no reading (units/detail/unit_key.hpp writes and reads it).
+    // A reference's text as its key, as written: not read.
     consteval reference_key written_reference_key(std::string_view text);
     // Any spelling of a reference, read and written back as its canonical text.
     consteval reference_key canonical_reference_key(std::string_view text);
   } // namespace detail
 
-  // unit_key: the template argument of a unit's type, the unit's canonical text (units/detail/unit_key.hpp): its
-  // symbols with powers, ASCII where a unit has an ASCII symbol, a scale in brackets, 1 for the unit one (km/h,
-  // kg*m^2/s^2, [1/381*ft], [-1*e1*e2], 1). So a unit's type reads as it is written,
+  // unit_key: the template argument of a unit's type, the unit's canonical text (units/detail/unit_key.hpp):
+  // its symbols with powers, ASCII where a unit has an ASCII symbol, a scale in brackets,
+  // 1 for the unit one (km/h, kg*m^2/s^2, [1/381*ft], [-1*e1*e2], 1). So a unit's type reads as it is written,
   // q::unit_t<q::unit_key{"km/h"}>, and every spelling of a unit is one type: unit_t<"km / h"> is unit_t<"km/h">.
   struct unit_key
   {
@@ -51,10 +50,10 @@ namespace q
 
   namespace detail
   {
-    // reference_key: the template argument of a reference tag's type (isq::height[si::metre]), the reference's
-    // canonical text as an id's key spells that part: the unit in brackets, then the kind in braces when it is not
-    // the unit's own ([m]{height}, [m*s]{any duration*length}, [J]{none}). So the type reads as it is written,
-    // q::reference_t<q::detail::reference_key{"[m]{height}"}>, and reference_t<"[m]{height}"> names it.
+    // reference_key: the template argument of a reference tag's type (isq::height[si::metre]),
+    // the reference's canonical text as an id's key spells that part: the unit in brackets, then the kind in braces
+    // when it is not the unit's own ([m]{height}, [m*s]{any duration*length}, [J]{none}). So the type reads as it is
+    // written, q::reference_t<q::detail::reference_key{"[m]{height}"}>, and reference_t<"[m]{height}"> names it.
     struct reference_key
     {
       char Text[512]{};
@@ -71,8 +70,8 @@ namespace q
     };
   } // namespace detail
 
-  // The tags (units/detail/algebra.hpp): a unit (si::metre), a reference (isq::height[si::metre]), a quantity
-  // kind (isq::length) and a point origin (si::ice_point).
+  // The tags (units/detail/algebra.hpp): a unit (si::metre), a reference (isq::height[si::metre]),
+  // a quantity kind (isq::length) and a point origin (si::ice_point).
   template <unit_key Key>
   struct unit_t;
   template <detail::reference_key Key>

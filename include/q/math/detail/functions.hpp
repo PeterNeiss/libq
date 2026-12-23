@@ -10,32 +10,26 @@
 #include <initializer_list>
 #include <type_traits>
 
-// The one call shape of every math function (math.hpp, math/integer.hpp):
-//   f(x…)             the output deduced: the function's range over the
-//                     arguments' types, on their notch, with their policy
-//   f<per<K>>(x…)     the same on the notch named
-//   f<C>(x…)          onto C: the whole result type, or only its number (a
-//                     quantity's unit, a multivector's blades deduced)
-//   f<C, D…>(x…)      the arguments converted to D… first
-//   f…(x…, flags)     each of them under the call's flags (round_floor,
-//                     clamp | round_ceil, make_policy<F>()) over the output's
+// The call forms of every math function (math.hpp, math/integer.hpp):
+//   f(x…)              the output deduced: the function's range over the arguments' types, on their notch, with
+//                      their policy
+//   f<per<K>>(x…)      the same on the notch named
+//   f<C>(x…)           onto C, the whole result type or only its number
+//   f<C, D…>(x…)       the arguments converted to D… first
+//   f…(x…, flags)      each of them under the call's flags over the output's (round_floor, clamp | round_ceil)
 // A function is a tag F:
-//   takes<In…>        whether it takes these nums (its arity, its
-//                     constraints)
-//   rounds            whether its value rounds onto the output (the engine)
-//                     or is exact (the grid operations, the counts)
-//   result<In…>       an exact function's output, deduced
-//   result_on<N, In…> a rounding function's output on notch N, and
-//   notch<In…>        the notch it takes by default, and domain<In…>
-//   eval<O>(x…)       the value onto the output type O
-// The kinds of arguments map a call to the tag:
-// nums here, quantities (units/math.hpp), multivectors (units/detail/geoalg_exp.hpp).
+//   takes<In…>         whether it takes these nums
+//   rounds             whether its value rounds onto the output (the engine) or is exact (grid operations, counts)
+//   result<In…>        an exact function's deduced output
+//   result_on<N, In…>  a rounding function's output on notch N, with notch<In…>, its default, and domain<In…>
+//   eval<O>(x…)        the value onto the output type O
+// Three kinds of arguments map a call to the tag: nums here, quantities (units/math.hpp),
+// multivectors (units/detail/geoalg_exp.hpp).
 namespace q::math::detail
 {
   using namespace q::detail;
 
-  // Output specs: a notch (a grid number or a rational: per<K>, 1e-30_g), a template argument of the call,
-  // and the policy flags, its last argument.
+  // What a call asks of its output: a notch (per<K>, 1e-30_g) from the brackets, and the flags, its last argument.
   struct out_spec
   {
     bool        HasNotch = false;
@@ -73,9 +67,8 @@ namespace q::math::detail
   template <class C>
   struct named {};
 
-  // R's policy under the specs: their rounding and range handling replace R's (override_flags),
-  // and once anything is named the output rounds
-  // (by R's mode, else to nearest, unless the specs name one: round_toward_zero too).
+  // R's policy under the specs: their flags replace R's of the same kind (override_flags).
+  // Once anything is named, the output rounds, by R's mode, else to nearest, unless the specs name one.
   consteval policy_flag spec_flags(policy_flag r, const out_spec& s)
   {
     if (!s.HasNotch && s.Flags == 0)
@@ -92,8 +85,7 @@ namespace q::math::detail
     grid{{grid_round<round_mode::floor>(lower_of<R> / N) * N, grid_round<round_mode::ceil>(upper_of<R> / N) * N}, N},
     policy_of<R>}>;
 
-  // A rounding function's deduced output over nums In… for specs S:
-  // on the named notch, else on its own (the arguments' notch, which they need then).
+  // A rounding function's deduced output for specs S, on the named notch, else on the arguments'.
   // Outside the domain, a stand-in: eval states the domain.
   template <class F, out_spec S, class... In>
   consteval auto rounding_output()
@@ -124,9 +116,8 @@ namespace q::math::detail
   template <class F, out_spec S, class... In>
   using number_output_t = typename decltype(number_output<F, S, In...>())::type;
 
-  // Kinds of arguments.
-  // An argument's rank: 1 a num, 2 a quantity, 3 a multivector (the units headers add theirs);
-  // a call's is its highest, 0 when an argument is none of them.
+  // An argument's rank: 1 a num, 2 a quantity, 3 a multivector (the units headers add theirs).
+  // A call's rank is its highest, 0 when an argument is none of them.
   template <class T>
   inline constexpr int kind_rank = num_like<T> ? 1 : 0;
 
@@ -139,8 +130,7 @@ namespace q::math::detail
     return ((kind_rank<Args> == 0) || ...) ? 0 : r;
   }();
 
-  // How F applies to arguments of one rank: takes (whether it does),
-  // output<S> (the output for specs S) and eval<O>(x…). The primary takes nothing.
+  // How F applies to arguments of one rank: takes, output<S> and eval<O>(x…). The primary takes nothing.
   template <class F, int Rank, class... Args>
   struct kind
   {
@@ -184,10 +174,9 @@ namespace q::math::detail
   template <class F, class... Args>
   concept takes = kind_of<F, Args...>::takes;
 
-  // A named output f<C>(x): C itself where C's range holds every value f takes over the input grids
-  // (or C clamps or wraps), else std::expected<C, error>.
-  // The value is computed once onto a twin of C (C's notch and lattice, an interval that holds every value),
-  // then stored into C exactly, so the failure is only the range, and the rounding stays one.
+  // A named output f<C>(x): C itself where C holds every value f takes over the input grids, clamps or wraps;
+  // else std::expected<C, error>. The value is computed once onto a twin of C with an interval that holds every value,
+  // then stored into C exactly: only the range can fail, and it rounds once.
   template <class>
   inline constexpr bool is_named_v = false;
   template <class C>
@@ -198,10 +187,8 @@ namespace q::math::detail
   using named_range_t = typename F::template result_on<
     notch_of<O> != 0 ? notch_of<O> : grid_number{1} / grid_of<O>.MaxDenominator, In...>;
 
-  // Whether the library bounds f over In…
-  // (entry.hpp specializes it false for grids where a deduced output would not exist:
-  // exp of |x| past 4096, pow of a base grid that reaches 0, …).
-  // A named output of an unbounded f needs clamp or wrap.
+  // Whether the library bounds f over In… (entry.hpp says where not:
+  // exp of |x| past 4096, pow of a base grid that reaches 0). A named output of an unbounded f needs clamp or wrap.
   template <class F, class... In>
   inline constexpr bool range_bounded = true;
 
@@ -310,10 +297,8 @@ namespace q::math::detail
   }
 } // namespace q::math::detail
 
-// The public templates of a math function `name` with tag `Tag`: f(x…), f<per<K>>(x…), and f<C>(x…), f<C, D…>(x…),
-// each also with the call's flags last.
-// The value pack of the first takes no type, so f<T>(x) always names the output.
-// An optional leading template parameter (pow_base's base, pown's exponent) comes before them all:
+// The public templates of a math function `name` with tag `Tag`. The value pack of the first takes no type, so f<T>(x)
+// always names the output. An optional leading parameter (pow_base's base, pown's exponent) comes before them all:
 // f<P>(x), f<P, per<K>>(x), f<P, C>(x).
 #define LIBQ_MATH_FUNCTION(name, Tag, ...)                                                                 \
   template <__VA_ARGS__ __VA_OPT__(, ) auto... Spec, class... In>                                          \

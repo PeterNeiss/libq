@@ -10,10 +10,9 @@
 #include <concepts>
 #include <type_traits> // std::constant_wrapper
 
-// A value the code computes while compiling, std::cw<V> (std::constant_wrapper), is the point V:
-// std::cw<N> in a template, std::cw<upper_of<T>>, std::cw<grid_number{1} / 3>. (A literal is _q's: 3_q, "2/3"_q.)
-// The operators, comparisons, compound assignments and constructors read it as id<key{grid{V}}>.
-// Two wrappers combine by their own rules, as std defines them: std::cw<1> / std::cw<3> is std::cw<0>.
+// std::cw<V> (std::constant_wrapper), a value the code computes while compiling, is the point V in the operators,
+// comparisons, compound assignments and constructors: std::cw<N> in a template, std::cw<upper_of<T>>.
+// Two wrappers combine by std's own rules: std::cw<1> / std::cw<3> is std::cw<0>.
 namespace q::detail
 {
   template <class T>
@@ -30,8 +29,7 @@ namespace q::detail
                         && !std::same_as<constant_type_t<C>, bool> && !std::floating_point<constant_type_t<C>>
                         && requires { grid{std::remove_cvref_t<C>::value}; };
 
-  // A wrapper of a double is its binary value, not the decimal written (std::cw<0.1>):
-  // the raw-scalar overloads reject it, as they reject 0.1.
+  // A wrapper of a double is its binary value, not the decimal written: rejected, as 0.1 is.
   template <class C>
   concept floating_constant =
     is_constant_wrapper_v<std::remove_cvref_t<C>> && std::floating_point<constant_type_t<C>>;

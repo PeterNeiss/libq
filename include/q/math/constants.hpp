@@ -12,16 +12,13 @@
 #include <bit>
 #include <compare>
 
-// Mathematical constants, computed while compiling to the precision each use needs, no fixed width:
-//   Out o = math::pi;          correctly rounded onto Out, by Out's rounding
-//   x * math::pi               π as the simplest fraction (a continued-fraction
-//   x + math::e, x / math::ln2 convergent) within 2^-32 of x's resolution:
-//                              x's notch, or 1/MaxDenominator; a point x, its
-//                              value's 2^-32 — so a coarse x keeps 64-bit
-//                              grid numbers, a fine one a precise point
-//   x < math::pi, x == math::e exact: π against the grid point next to it
-//   math::pi.within<1e-40_g>   the point (a convergent) within 10^-40
-// Each value comes from the engine's series (math/detail/adaptive.hpp) at as many bits as asked, within one unit;
+// Mathematical constants, computed while compiling to the precision each use needs:
+//   Out o = math::pi;           correctly rounded onto Out, by Out's rounding
+//   x * math::pi, x + math::e   the constant as its simplest fraction within 2^-32 of x's resolution (x's notch, or
+//                               1/MaxDenominator): 64-bit grid numbers for a coarse x, a precise point for a fine one
+//   x < math::pi                exact
+//   math::pi.within<1e-40_g>    the simplest fraction within 10^-40
+// Each value comes from the engine's series (math/detail/adaptive.hpp) at as many bits as asked, within one unit:
 // γ by Brent–McMillan, Catalan's G and ζ(3) by binomial series.
 namespace q::math
 {
@@ -87,9 +84,8 @@ namespace q::math
         return s;
       }
 
-      // γ by Brent–McMillan: with n = 2^m, B_k = (n^k/k!)², A_k = (A_{k−1}·n²/k + B_k)/k from A_0 = −ln n,
-      // γ = ΣA/ΣB within π·e^-4n < 2^-(G+8).
-      // The terms reach e^2n: the words carry 3n bits more.
+      // γ by Brent–McMillan: with n = 2^m, B_k = (n^k/k!)² and A_k = (A_{k−1}·n²/k + B_k)/k from A_0 = −ln n,
+      // γ = ΣA/ΣB within π·e^-4n < 2^-(G+8). The terms reach e^2n, so the words carry 3n bits more.
       template <int G>
       constexpr fixed_t<G + 8> egamma_series() noexcept
       {
@@ -149,9 +145,7 @@ namespace q::math
         return mul_small(s, 5) >> 1;
       }
 
-      // c·2^W within one unit.
-      // Every value is computed at G = W + 32 within 2^20 units (a few truncations per series term),
-      // then rounded to W.
+      // c·2^W within one unit: computed at G = W + 32 within 2^20 units, then rounded to W.
       template <constant_id Id, int W>
       inline constexpr fixed_t<W + 8> constant_q = []
       {
@@ -198,8 +192,7 @@ namespace q::math
         return static_cast<fixed_t<W + 8>>(round_shift(v, G - W));
       }();
 
-      // The constant as an engine core: at W bits within one unit,
-      // so the driver escalates until Out's rounding is decided.
+      // The constant as an engine core, so that the driver escalates until Out's rounding is decided.
       template <constant_id Id>
       struct constant_core
       {
@@ -244,9 +237,8 @@ namespace q::math
         }
       };
 
-      // The first convergent p/q of the constant (of its reciprocal when Inverse) within Eps of it.
-      // c lies within E/2^B of V/2^B
-      // (B twice Eps's bits and 64 more, so a convergent that close exists among V/2^B's).
+      // The first convergent p/q of the constant (of its reciprocal when Inverse) within Eps of it. The constant lies
+      // within E/2^B of V/2^B, with B twice Eps's bits and 64 more, so V/2^B has a convergent that close.
       template <constant_id Id, grid_number Eps, bool Inverse = false>
       consteval grid_number convergent_within()
       {
@@ -275,8 +267,7 @@ namespace q::math
         }
       }
 
-      // The resolution of X's values: its notch, 1/MaxDenominator on a continuous grid,
-      // 2^-32 of its value for a point. The largest magnitude, at least that.
+      // The resolution of X's values: its notch, 1/MaxDenominator on a continuous grid, 2^-32 of its value for a point.
       template <num_like X>
       consteval grid_number resolution_of()
       {
@@ -294,7 +285,7 @@ namespace q::math
       {
         return abs_bound<X> == 0 ? grid_number{1} : abs_bound<X>;
       }
-      // The points for x op c: within 2^-32 of x's resolution, for a product scaled by |x|'s largest value.
+      // The points for x op c: within 2^-32 of x's resolution, and for a product scaled by |x|'s largest value.
       template <constant_id Id, num_like X>
       inline constexpr grid_number sum_point = convergent_within<Id, resolution_of<X>() * pow2(-32)>();
       template <constant_id Id, num_like X>
@@ -307,10 +298,9 @@ namespace q::math
       template <constant_id Id>
       inline constexpr grid_number dividend_point = convergent_within<Id, pow2(-64)>();
 
-      // The least distance from c to a fraction of denominator up to D, from c within 2^-B of r = V/2^B:
-      // a convergent h/q of r (q ≤ D) lies at least |r − h/q| − 2^-B away;
-      // any other fraction, 1/(2D²) (Legendre).
-      // 0 when a convergent is too close to tell at B bits. In fixed-width integers.
+      // The least distance from c to a fraction of denominator up to D, from c within 2^-B of r = V/2^B.
+      // A convergent h/q of r (q ≤ D) lies at least |r − h/q| − 2^-B away; any other fraction 1/(2D²) (Legendre).
+      // 0 when a convergent is too close to tell at B bits.
       template <constant_id Id, grid_int D, int B>
       consteval grid_number continuous_gap()
       {
@@ -338,11 +328,8 @@ namespace q::math
         return grid_number{big_int{bn}, big_int{bd}};
       }
 
-      // A lower bound on |v − c| over X's values v, from c within 2^(1−B):
-      // the distance to the lattice points around c; to a point;
-      // on a continuous grid of denominators up to D, 1/(2D²) (a closer fraction is a convergent of c, Legendre)
-      // or the distance to a convergent of denominator up to D.
-      // A bracket that does not separate doubles B.
+      // A lower bound on |v − c| over X's values v, from c within 2^(1−B): the distance to the lattice points around c,
+      // or to a point, or continuous_gap on a continuous grid. A bracket that does not separate them doubles B.
       template <constant_id Id, num_like X, int B = 128>
       consteval grid_number separation()
       {
@@ -395,24 +382,24 @@ namespace q::math
     } // namespace constants
   } // namespace detail
 
-  // A mathematical constant: an exact value at any precision, as its use needs.
+  // A constant: an exact value at any precision.
   template <detail::constant_id Id>
   struct constant
   {
-    // The constant correctly rounded onto a num type (a grid with a rounding mode), computed while compiling.
+    // Correctly rounded onto a num type with a rounding mode, while compiling.
     template <key K>
       requires(q::detail::num_key<K>)
     [[nodiscard]] constexpr operator id<K>() const
     {
       return detail::constants::rounded<id<K>, Id>;
     }
-    // The point within Eps of the constant: its simplest such fraction.
+    // The simplest fraction within Eps of the constant.
     template <auto Eps>
     static constexpr auto within =
       q::detail::point_v<detail::constants::convergent_within<Id, ::q::grid_number{Eps}>()>;
   };
 
-  // x op c: c as the point x's resolution needs (see the top of the file).
+  // x op c: c as the point that x's resolution needs.
 #define LIBQ_CONSTANT_OP(op, point)                                  \
   template <num_like X, detail::constant_id Id>                      \
   [[nodiscard]] constexpr auto operator op(const X& x, constant<Id>) \

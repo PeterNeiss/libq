@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Internal: include <q/id.hpp> (the umbrella), not this directly.
-// The core type q::id<q::key{G, P}>:
-// construction and try_make, compound assignment, ++/--, the conversions (rational, double, to<T>),
-// numerator()/denominator(), raw()/from_raw, the per-store overrides (with(clamp), on_error(ec))
-// and hooks (on_wrap, on_clamp, on_error), parse(first, last), the _q literal and std::cw<V> operands.
-// The umbrella adds the casts, arithmetic, range and cursor layers, which need this complete type.
+// Internal: include <q/id.hpp>, not this.
+// The num type q::id<q::key{G, P}>: construction, compound assignment, conversions, the raw,
+// the stores under other flags, the hooks, parse, and the _q literal.
 #ifndef LIBQ_ID_DETAIL_CORE_HPP
 #define LIBQ_ID_DETAIL_CORE_HPP
 
@@ -29,18 +26,14 @@
 #include <iterator> // std::incrementable_traits, std::indirectly_readable_traits
 #include <utility>  // std::pair
 
-// The free-function arithmetic (arithmetic.hpp), casts (casts.hpp) and num_range (range.hpp)
-// follow in the umbrella.
-// The heavy lifting is delegated:
-// addition/multiplication/division.hpp (per-operator code), assignment.hpp (narrowing, clamp, wrap),
-// generic.hpp (num_assignable, over introspection.hpp and storage.hpp),
-// call_policy.hpp and policy_ref.hpp (the proxies of b.with() and on_*).
+// The work is elsewhere: addition, multiplication and division.hpp (the operators), assignment.hpp (stores),
+// generic.hpp (num_assignable), policy_ref.hpp (what with() and on_* return).
 namespace q
 {
   namespace detail
   {
-    // The T nearest x's exact value: cold, and by value,
-    // so the exact value's wide local keeps no frame in the caller's hot path (to<float>).
+    // The T nearest x's exact value: cold, and by value, so its wide local keeps no frame
+    // in the caller's hot path (to<float>).
     template <std::floating_point T, typename B>
     [[gnu::cold]] [[gnu::noinline]] constexpr T exact_float(B x)
     {
@@ -49,17 +42,14 @@ namespace q
     // Selects num's raw constructor (from_raw).
     struct raw_tag {};
 
-    // What *t yields for a cursor on G: G without its end point and no cursor, a value of T,
-    // which assigns into T.
+    // What *t yields for a cursor: a value of T, on the grid without its end point.
     template <class T>
     using cursor_value_t =
       id<key{grid{interval{grid_of<T>.Lower, grid_of<T>.Upper - grid_of<T>.Notch}, grid_of<T>.Notch}, value_policy<T>}>;
 
-    // (index_integer, the builtin integers an index converts to: policy_ref.hpp.)
 
-    // B converts implicitly to the builtin integer T:
-    // B is an index (every value a non-negative integer, storage.hpp index_shaped,
-    // and no cursor, whose end is one past the last index) and T holds its whole grid.
+    // B converts implicitly to the builtin integer T: B is an index (storage.hpp index_shaped), no cursor,
+    // whose end lies one past the last index, and T holds its whole grid.
     template <class B, class T>
     inline constexpr bool index_converts = false;
     template <num_like B, index_integer T>
@@ -68,9 +58,8 @@ namespace q
       && !(lower_of<B> < grid_number{std::numeric_limits<T>::min()})
       && !(upper_of<B> > grid_number{std::numeric_limits<T>::max()});
 
-    // The number a type steps over in cursor<T>, values<T> and end(t):
-    // a num itself, or a quantity's number (units specializes it);
-    // rebind<N> wraps a number N back into the type's kind, and make(n) is that value.
+    // The number a type steps over in cursor<T>, values<T> and end(t): a num itself, or a quantity's number
+    // (the units specialize it). rebind<N> wraps a number N back into the type's kind, and make(n) is that value.
     template <class T>
     struct stepping {};
     template <num_like T>
@@ -92,8 +81,7 @@ namespace q
     template <class T, class N>
     using step_rebind_t = typename stepping<T>::template rebind<N>;
 
-    // A store into a fresh B through store(b, policy) under B's flags F with an error& policy:
-    // b, or the error it reported.
+    // A store into a fresh B through store(b, policy): b, or the error it reported.
     template <class B, policy_flag F, class Store>
     constexpr std::expected<B, error> try_store(Store store)
     {
@@ -105,10 +93,9 @@ namespace q
       return b;
     }
 
-    // The grids of the counts and exact parts a num reports at run time, as nums:
-    // a grid number past 64 bits exists only at compile time,
-    // a num holds any value of its grid in a raw sized from it.
-    // index_grid: the notch indices 0 … step_count (a point's is the point 0).
+    // The grids of the counts and parts that a num reports at run time, as nums,
+    // since a grid number past 64 bits exists only at compile time.
+    // index_grid: the notch indices 0 … step_count.
     consteval grid index_grid(const grid& g)
     {
       const grid_int s{g.step_count()};
@@ -117,11 +104,9 @@ namespace q
       return grid{interval{grid_number{0}, grid_number{s}}, grid_number{1}};
     }
 
-    // numerator_grid, denominator_grid: the parts of g's values in lowest terms.
-    // Every denominator d is at most D = den_bound(g),
-    // so a numerator v·d lies in [⌈Lower⌉, …] for Lower ≥ 0, else [⌈Lower·D⌉, …],
-    // and up to ⌊Upper⌋ for Upper ≤ 0, else ⌊Upper·D⌋.
-    // On an integer lattice (D = 1) that is g's interval. A point's parts are points.
+    // The parts of g's values in lowest terms. A denominator d is at most D = den_bound(g), so a numerator v·d lies
+    // in [⌈Lower⌉, …] for Lower ≥ 0, else in [⌈Lower·D⌉, …], and up to ⌊Upper⌋ for Upper ≤ 0, else ⌊Upper·D⌋.
+    // On an integer lattice (D = 1) that is g's interval.
     consteval grid denominator_grid(const grid& g)
     {
       if (g.Lower == g.Upper)
@@ -143,13 +128,13 @@ namespace q
       return grid{interval{a, b}, grid_number{1}};
     }
 
-    // Whether I's raw is its value, an integer: a value raw, or an index raw counting from 0 in steps of 1.
+    // Whether I's raw is its value: a value raw, or an index raw that counts from 0 in steps of 1.
     template <num_like I>
     inline constexpr bool raw_holds_value =
       integer_value_storage<I> || (index_storage<I> && !point_storage<I> && lower_of<I> == 0 && notch_of<I> == 1);
 
-    // The num of N (a notch-1 integer grid) that holds the integer n, which the caller proves lies in N:
-    // n itself on a value raw, n − Lower on an index raw. (Every caller returns a point result itself.)
+    // The num of N, an integer grid of notch 1, that holds n, which the caller proves lies in N.
+    // (A caller returns a point itself.)
     template <num_like N, typename I>
     constexpr N integer_num(const I& n) noexcept
     {
@@ -166,13 +151,12 @@ namespace q
                            unsafe);
     }
 
-    // Flags that are none or one rounding mode: what to<T>(…) takes.
+    // What to<T>(…) takes: no flag, or one rounding mode.
     template <policy_flag F>
     concept rounding_only = F == none || F == round_toward_zero || F == round_half_away || F == round_floor
                          || F == round_ceil || F == round_half_even;
 
-    // A value of T's twin under other flags (twin_with) as T, or an expected of it: the grid is one, the raw carries
-    // over.
+    // A value of T's twin (twin_with) as T, or an expected of it: the grid is the same, so the raw carries over.
     template <num_like T, class V>
     constexpr auto twin_value(const V& v)
     {
@@ -187,8 +171,8 @@ namespace q
     template <class V>
     struct map_numbers;
 
-    // T under a call's flags F over its own, for a result computed onto T: type, the same grid under those flags,
-    // and back, that type's value (or an expected of it) as T. T may be the number of a result with a unit.
+    // T under a call's flags F over its own, for a result computed onto T: `type`, the same grid under those flags,
+    // and `back`, its value (or an expected of it) as T. T may be the number of a result with a unit.
     template <class T, policy_flag F>
     struct store_twin;
     template <num_like T, policy_flag F>
@@ -207,10 +191,8 @@ namespace q
       }
     };
 
-    // stored<T>(v): v stored into the num T under T's policy, past the constructors' gate:
-    // the library's own store of a value whose fit it knows by other means
-    // (a math result on its output grid, an index within range, raw memory read by an accessor).
-    // A failure goes to T's policy, the error handler, as a precondition.
+    // v stored into T under T's policy, past the constructors' gate: for values whose fit the library knows
+    // by other means (a math result on its output grid, an index within range). A failure is a broken precondition.
     template <num_like T, policy_flag F = policy_of<T>, typename V>
     [[nodiscard]] constexpr T stored(const V& v)
     {
@@ -220,14 +202,10 @@ namespace q
     }
   } // namespace detail
 
-  // num
   namespace detail
   {
-    // Where a num keeps its raw.
-    // A point (5_q, 0.1_q) holds its value in its type and stores nothing,
-    // so its empty raw can sit in a public base:
-    // that makes a point inside a structural type, a template argument (unit<"ftm", 1.8288_q * si::metre>).
-    // Every other num keeps its raw private.
+    // Where a num keeps its raw. A point (5_q) stores nothing, so its empty raw can sit in a public base, which makes
+    // it structural: a template argument (unit<"ftm", 1.8288_q * si::metre>). Every other num keeps its raw private.
     template <class R>
     struct public_raw
     {
@@ -248,8 +226,8 @@ namespace q
                                           public_raw<raw_for_t<key_grid<K>>>,
                                           private_raw<raw_for_t<key_grid<K>>, id<K>>>;
 
-    // Whether K's text reads and its grid is valid. A type that is fine (nearly every one) costs two checks of
-    // values; only one that is not forms the static_asserts that say why, and their messages.
+    // Whether K's text reads and its grid is valid. A type that is fine costs two checks of values;
+    // only one that is not forms the static_asserts that say why.
     template <key K>
     consteval bool well_formed()
     {
@@ -260,8 +238,8 @@ namespace q
       return true;
     }
 
-    // The point V: its grid holds the value, so it stores nothing (a grid number past 64 bits works too).
-    // The library's own computed points; code spells a literal 0.25_q, "2/3"_q, and a computed value std::cw<V>.
+    // The point V, also past 64 bits. For the library's own computed points:
+    // code spells a literal 0.25_q and a computed value std::cw<V>.
     template <auto V>
     inline constexpr auto point_v = id<key{grid{V}}>::from_raw({}, unsafe);
   } // namespace detail
@@ -270,7 +248,7 @@ namespace q
   struct id : detail::raw_holder<Key>
   {
   private:
-    // The grid and policy the key spells, as values (grid_of<T> and policy_of<T> outside).
+    // The key's grid and policy, as values.
     static constexpr grid        G{detail::key_grid<Key>};
     static constexpr policy_flag P{detail::key_policy<Key>};
 
@@ -294,11 +272,8 @@ namespace q
     using holder::Raw; // empty for a point grid
 
   public:
-    // raw(): the access escape hatch, symmetric with from_raw.
-    // The read overload works under every policy (read-only C interop: &std::as_const(b).raw()).
-    // The mutable overload is gated to unsafe:
-    // only a num that has opted out of every check can honestly hand out a writable storage handle;
-    // writing an out-of-range raw elsewhere would make conversions lie, so it is a compile error.
+    // The raw, read-only under every policy (C interop: &std::as_const(b).raw()). Writable only under unsafe:
+    // an out-of-range raw elsewhere would make the conversions lie.
     [[nodiscard]] constexpr const raw_type& raw() const noexcept { return Raw; }
     [[nodiscard]] constexpr raw_type& raw() noexcept
       requires(has_flag(P, unsafe))
@@ -306,8 +281,7 @@ namespace q
       return Raw;
     }
 
-    // A default-constructed num is 0, or Lower on a grid without 0:
-    // a value of the grid, as every other num holds.
+    // A default-constructed num is 0, or Lower on a grid without 0.
     constexpr id()
       requires(!has_flag(P, detail::cursor_marker))
       : holder{detail::default_raw<id>} {}
@@ -318,10 +292,10 @@ namespace q
       : holder{detail::raw_from_offset<id>(std::uint64_t{0})} {}
 
   private:
-    // from_raw's: the raw as given, without a default value first.
+    // from_raw's: the raw as given.
     constexpr id(detail::raw_tag, raw_type r) noexcept : holder{r} {}
 
-    // The one store every constructor and assignment goes through, the same for every raw kind.
+    // The one store that every constructor and assignment goes through.
     template <detail::numeric A, typename Pol>
     constexpr void store_value(const A& value, Pol&& pol)
     {
@@ -335,14 +309,10 @@ namespace q
     }
 
   public:
-    // (Raw starts at the default value: a store that fails leaves its target unchanged,
-    // and a store that rounds a fine double starts from the destination's value,
-    // which a constant expression may not read uninitialized. The optimizer drops the dead store.)
-    // A store the grids prove (detail::store_proven) runs at run time.
-    // A plain number they cannot prove (an int past the interval, a double, a rational) must be a constant:
-    // the store is checked while compiling, and a run-time value does not compile;
-    // store it with try_make, a policy with an error&, clamp, wrap or unsafe.
-    // A num they cannot prove is deleted below (LIBQ_WHY_unproven).
+    // (Raw starts at the default value, since a failed store leaves its target unchanged;
+    // the optimizer drops the dead store.)
+    // A store the grids prove runs at run time. A plain number they cannot prove must be a constant, checked
+    // while compiling: the constructor is consteval. A num they cannot prove is deleted below (LIBQ_WHY_unproven).
     template <detail::numeric A>
       requires num_assignable<id, A, P> && detail::store_proven<id, A, P>
     constexpr id(A value) : holder{detail::default_raw<id>}
@@ -355,17 +325,14 @@ namespace q
     {
       store_value(value);
     }
-    // A value computed while compiling, std::cw<V>: stored as its point is, T{std::cw<N>} as T{point}, while
-    // compiling (the value is a constant). A one-shot flag may follow: T{std::cw<N>, clamp}.
+    // A std::cw<V> is stored as its point, while compiling. A flag may follow: T{std::cw<N>, clamp}.
     template <detail::constant_number C, class... Pol>
       requires(sizeof...(Pol) <= 1) && std::constructible_from<id, detail::point_of_t<C>, Pol...>
     consteval id(C, Pol&&... pol) : id(detail::point_of_t<C>{}, std::forward<Pol>(pol)...) {}
 
-    // One-shot policy: a flag or make_policy<F>(ec) for this store.
-    // Its rounding mode replaces the type's and its clamp or wrap the type's range handling
-    // (detail::override_flags): T{v, clamp | round_ceil} saturates and rounds up whatever T declares.
-    // The store runs on detail::twin_with<id, Pol>. If it reports an error (ec mode), the num keeps its default
-    // value.
+    // A store under a flag or make_policy<F>(ec): T{v, clamp | round_ceil}. The call's flags replace the type's
+    // of their kind (detail::override_flags), and the store runs on detail::twin_with<id, Pol>.
+    // When it reports an error, the num keeps its default value.
     template <detail::numeric A, detail::one_shot_policy Pol>
       requires detail::assignable_with<id, A, Pol> && detail::store_proven_with<id, A, Pol>
     constexpr id(A value, Pol&& pol) : holder{detail::default_raw<id>}
@@ -384,17 +351,13 @@ namespace q
                                "time - store with clamp, wrap or a rounding mode, report with T::try_make(v) or "
                                "make_policy<F>(ec), or unsafe");
 
-    // No error-code constructor:
-    // a construction that can fail is try_make(value), which returns expected<num, error>.
-    // This overload only turns id x(value, ec) into a readable error
-    // (an error& would otherwise bind the Pol&& constructor above).
+    // No constructor takes an error&: this overload only names the fix
+    // (it would otherwise bind to the Pol&& constructor above).
     template <detail::numeric A>
     id(A, error&) = delete ("id(value, error&) was removed: use `auto r = B::try_make(value);` "
                                 "(expected<B, error>), or `b.on_error(ec) = value` to assign with an error code");
 
-    // A std::expected is never stored implicitly:
-    // check it and store *e, or use try_make(e), which passes its error on.
-    // Construction, assignment and the compound assignments from an expected are deleted with that reason.
+    // A std::expected is never stored implicitly: check it and store *e, or call try_make(e).
 #define LIBQ_WHY_expected                                                                           \
   "libq: a std::expected is not stored implicitly - check it and store *e, or use T::try_make(e), " \
   "which passes its error on"
@@ -422,9 +385,8 @@ namespace q
     template <detail::character_or_bool A, class... Pol>
     static void try_make(A, Pol&&...) = delete (LIBQ_WHY_character);
 
-    // A grid number, read at run time (residue r = N - 1;, where N - 1 is formed during compilation):
-    // checked like any store, since its interval is not part of its type.
-    // (Exactly a grid number: templates, so nothing converts to one.)
+    // A grid number, read at run time (residue r = N - 1;): checked like any store,
+    // since its interval is not part of its type. (A template, so that nothing converts to one.)
     template <std::same_as<grid_number> V>
     consteval id(const V& value) : holder{detail::default_raw<id>}
     {
@@ -442,11 +404,9 @@ namespace q
     {
       store_with(value, pol);
     }
-    // (x = N - 1 runs the constructor above, then the copy assignment.)
 
   private:
-    // The one-shot store of the policy constructors: on detail::twin_with<id, Pol>, the same grid, so the raw
-    // carries over.
+    // The store of the policy constructors, on detail::twin_with<id, Pol>: the same grid, so the raw carries over.
     template <typename A, typename Pol>
     constexpr void store_with(const A& value, Pol& pol)
     {
@@ -460,8 +420,7 @@ namespace q
     }
 
   public:
-    // (A plain number the grids cannot prove assigns through the consteval constructor
-    // and the copy assignment: a constant only.)
+    // (A plain number the grids cannot prove goes through the consteval constructor and the copy assignment.)
     template <detail::numeric B>
       requires num_assignable<id, B, P> && detail::store_proven<id, B, P>
     constexpr id& operator=(const B& other)
@@ -481,9 +440,8 @@ namespace q
       requires num_assignable<id, B, P> && (!detail::store_proven<id, B, P>)
     id& operator=(const B&) = delete (LIBQ_WHY_unproven);
 
-    // A store that can never succeed is deleted, with the clause that fails:
-    // a trait or requires probe sees it as ill-formed, and the error names the fix.
-    // explain_assignable<To, From> prints the two grids.
+    // A store that can never succeed is deleted with the clause that fails,
+    // so a probe sees it and the error names the fix.
 #define LIBQ_WHY_disjoint                                                                       \
   "libq: the source's interval lies entirely outside this grid's, and the policy has no clamp " \
   "or wrap - widen the grid, or store with clamp or wrap (explain_assignable<To, From> prints both)"
@@ -505,14 +463,12 @@ namespace q
 #undef LIBQ_WHY_disjoint
 #undef LIBQ_WHY_notch
 
-    // Trusted construction from a storage-layout raw, no validation: the caller asserts r is a valid slot.
-    // The entry point for tests, fast paths and same-grid raw transfer.
+    // From a raw, without a check: the caller asserts that r is a valid slot.
     [[nodiscard]] static constexpr id from_raw(raw_type r, decltype(unsafe)) noexcept
     {
       return id{detail::raw_tag{}, r};
     }
-    // (Unchecked, so it says so.
-    // A num is no raw either: an index would convert to its value and be read as one.)
+    // (A num is no raw: an index would convert to its value and be read as one.)
     template <class X>
     static id from_raw(const X&) = delete ("from_raw is unchecked and says so: T::from_raw(r, unsafe) for a raw r "
                                                "(x.raw() of a num x); to store a value, T{v} or T::try_make(v)");
@@ -521,19 +477,13 @@ namespace q
                                                                  "(T::from_raw(x.raw(), unsafe)), or store it (T{x})");
 
     // Conversions:
-    // - operator rational: implicit, lossless and exact.
-    // - no operator double: a double is to<double>(), rounded once (static_cast<double>(x) names it).
-    // - to<T>(): T where the grid proves the conversion total (no check is left),
-    //   else expected<T, error> (overflow, rounding_error).
-    // - to<T>(b): the free-function form, for generic code.
-    // No implicit integer conversion:
-    // it would narrow silently into a smaller builtin (int i = b;, unsigned char c = b;), the range escaping the type.
-    // The exception is an index, a num whose every value is a non-negative integer
-    // (id<"[0..479]">, id<"[3..11]">): it converts to each builtin integer that holds its whole grid,
-    // which is what std::mdspan, std::array, std::span, std::vector and builtin arrays ask of an index
-    // (m[i, j], a[i]).
-    // Never narrowing, and never to bool, a character or a floating type:
-    // those are deleted, as they would otherwise follow from the integer by a standard conversion.
+    //   - to rational: implicit and exact.
+    //   - to a floating point: to<double>(), rounded once.
+    //   - to<T>(): a T where the grid proves the conversion total, else an expected (overflow, rounding_error).
+    //   - to an integer: only for an index, a num whose every value is a non-negative integer. It converts to each
+    //     builtin integer that holds its whole grid, as std::mdspan, std::vector and builtin arrays ask of an index.
+    //     Any other implicit conversion would narrow silently. To bool, a character or a floating type it is
+    //     deleted, as it would otherwise follow from the integer by a standard conversion.
     // (std::size_t is no template: a builtin subscript takes no other.)
     constexpr operator std::size_t() const noexcept
       requires(detail::index_converts<id, std::size_t>)
@@ -552,14 +502,12 @@ namespace q
     operator T() const = delete ("libq: an index converts to the builtin integers that hold its whole grid - "
                                  "not to a smaller one, bool, a character or a floating type (x.to<T>(), x != 0)");
 
-    // A floating point is read with to<double>(), which names its rounding.
     template <std::floating_point T>
       requires(!detail::index_converts<id, std::size_t>)
     explicit operator T() const = delete (
       "libq: read a floating point with x.to<double>() - the value rounded once");
 
-    // Unavailable on a wide-index grid: its values outgrow the 64-bit rational
-    // (compare it, or read it with to<T>()).
+    // Not on a wide grid, whose values outgrow the 64-bit rational.
     constexpr operator detail::rational() const
       requires(detail::rational_readable<id>)
     {
@@ -567,9 +515,7 @@ namespace q
         return G.Lower;
       else if constexpr (detail::value_storage<id>)
         return Raw;
-      // A lattice the codec covers (a Q format among them) skips the generic path's three rational ops:
-      // n/K reduced. It falls through to the rational path when a value times K could pass int64
-      // (e.g. a Q16.16 × Q16.16 result).
+      // A lattice that the codec covers: n/K reduced, without the generic path's three rational operations.
       else if constexpr (detail::lattice_codec<id>.Ok)
         return detail::lattice_value(*this);
       else
@@ -581,14 +527,13 @@ namespace q
           return *value;
         if (const auto exact = detail::try_rational(detail::exact_of(*this)))
           return *exact;
-        // (Not reached for a rational_readable grid; reported, as any overflow, rather than a bad_expected_access.)
+        // (Not reached for a rational_readable grid.)
         detail::raise(error::overflow, "value past the 64-bit rationals");
       }
     }
 
   private:
-    // to<T>(Round) cannot fail: the grid lies within T's limits,
-    // and every value is an integer or the call may round.
+    // to<T>(Round) cannot fail: the grid lies within T's limits, and every value is an integer or the call may round.
     template <std::integral T, policy_flag Round>
     static constexpr bool total_to =
       !(lower_of<id> < grid_number{std::numeric_limits<T>::min()})
@@ -596,14 +541,9 @@ namespace q
       && (detail::integer_lattice<id> || Round != detail::none || has_flag(P, detail::snap));
 
   public:
-    // to<T>(): scalar extraction (rational::to<T>, extended to signed and floating point).
-    // Like /, the type says whether it can fail:
-    // a plain T where the grid proves the conversion total (total_to, and every floating T),
-    // else std::expected<T, error> with error::overflow (out of T's range, a negative value into an unsigned T too)
-    // or error::rounding_error.
-    // Rounding needs permission, as for a store:
-    // a fractional value rounds by Round, else by this type's rounding mode.
-    // Bounds the grid already satisfies are not checked.
+    // to<T>(): a plain T where that is total (total_to, and every floating T),
+    // else an expected with overflow (also a negative value into an unsigned T) or rounding_error.
+    // A fraction rounds by the call's mode, else by this type's. Bounds that the grid satisfies are not checked.
     template <std::integral T, class... Pol>
       requires detail::optional_flags<Pol...> && detail::rounding_only<detail::flags_of<Pol...>>
     [[nodiscard]] constexpr std::conditional_t<total_to<T, detail::flags_of<Pol...>>, T, std::expected<T, error>>
@@ -619,8 +559,7 @@ namespace q
         return static_cast<T>(detail::to_value(*this));
       else if constexpr (detail::integer_lattice<id> && detail::values_fit_int64<id>)
       {
-        // An integer in int64: two compares at most.
-        // (A limit that is checked lies inside the grid's interval, so it fits int64.)
+        // An integer in int64: two compares at most. (A limit that is checked lies inside the interval, so it fits.)
         const std::int64_t v{detail::to_value(*this)};
         if constexpr (check_lo)
           if (v < static_cast<std::int64_t>(lim::min()))
@@ -648,8 +587,7 @@ namespace q
       }
       else if constexpr (detail::lattice_codec<id>.Ok)
       {
-        // A lattice (a Q format among them): the value is (slot·S + M)/K, one division by the constant K
-        // (no fraction to reduce).
+        // A lattice: the value is (slot·S + M)/K, one division by the constant K.
         constexpr std::int64_t K{detail::lattice_codec<id>.K};
         const std::int64_t     n{detail::lattice_numerator(*this)};
         std::int64_t           t{n / K};
@@ -692,9 +630,8 @@ namespace q
       }
     }
 
-    // Rounded once to T's digits: a floating point wider than double (long double) from the exact value;
-    // a narrower one (float) through the double, unless that double is a tie between two Ts.
-    // Total: a plain T.
+    // Rounded once to T's digits: a long double from the exact value, a float through the double,
+    // unless that double is a tie between two floats.
     template <std::floating_point T>
     [[nodiscard]] constexpr T to() const
     {
@@ -716,12 +653,8 @@ namespace q
     void to() const = delete (LIBQ_WHY_flag_argument);
 
   public:
-    // numerator(), denominator(): the exact value in lowest terms
-    // (the sign on the numerator, the denominator positive),
-    // each a num on the integers that holds every such part of this grid's values
-    // (numerator_grid, denominator_grid): 3 and 16 for 0.1875 on {{0, 1}, per<16>}.
-    // On an integer lattice the numerator is the value and the denominator the point 1.
-    // Read a builtin with .to<T>().
+    // The exact value in lowest terms, the denominator positive, as nums that hold every such part
+    // of this grid's values: 3 and 16 for 0.1875 on {{0, 1}, per<16>}.
     [[nodiscard]] constexpr auto numerator() const
     {
       using N = id<key{detail::numerator_grid(G)}>;
@@ -745,10 +678,8 @@ namespace q
         return detail::integer_num<D>(detail::reduced_exact(*this).Den);
     }
 
-    // step(): the notch index (value − Lower)/Notch, 0 … step_count_of<T>, as a step_t<T>:
-    // run-time counting on any grid, past 2^64 points too.
-    // Its raw has this raw's type, so on an index raw it is a copy; on a value raw, one subtraction.
-    // T::from_step(i) goes back.
+    // The notch index (value − Lower)/Notch, 0 … step_count_of<T>, as a step_t<T>:
+    // a copy of an index raw, one subtraction on a value raw. T::from_step(i) goes back.
     [[nodiscard]] constexpr auto step() const noexcept
       requires(!detail::continuous_grid(G))
     {
@@ -771,7 +702,7 @@ namespace q
 #undef LIBQ_WHY_step_of
 
   private:
-    // Lower + i·Notch, exactly, as a num (a point counts in steps of 1, so only index 0 lands on it).
+    // Lower + i·Notch, exactly, as a num. (A point counts in steps of 1, so only index 0 lands on it.)
     template <num_like I>
     static constexpr auto step_value(const I& i)
     {
@@ -786,14 +717,11 @@ namespace q
     }
 
   public:
-    // from_step(i): the value with notch index i, Lower + i·Notch, step()'s inverse.
-    // i is a num on the integers (or a builtin integer).
-    // Plain when every value of i is an index of T (0 … step_count_of<T>), a raw copy;
-    // else a store checked by T's policy, or by a one-shot policy
-    // (clamp saturates at the ends, wrap folds onto the indices).
+    // The value with notch index i, step()'s inverse; i is a num on the integers or a builtin integer.
+    // Plain, and a copy of the raw, when every i is an index of T; else a store checked by T's policy
+    // or the call's flags (clamp saturates at the ends, wrap folds onto the indices).
     template <num_like I>
       requires detail::integer_lattice<I> && (!detail::continuous_grid(G))
-    // (A step that may fall outside 0 … step_count: a std::expected.)
     [[nodiscard]] static constexpr auto from_step(const I& i)
     {
       constexpr bool within{lower_of<I> >= 0 && upper_of<I> <= G.step_count()};
@@ -832,7 +760,7 @@ namespace q
       requires(!detail::continuous_grid(G))
     [[nodiscard]] static constexpr auto from_step(T i)
     {
-      // A builtin step: compare it with the step count, then it is the slot.
+      // A builtin step: once compared with the step count, it is the slot.
       if constexpr (!detail::point_storage<id> && !detail::wide_index_storage<id>
                     && detail::values_fit_int64<id>
                     && std::same_as<decltype(from_step(as_step_num(i))), std::expected<id, error>>)
@@ -853,8 +781,7 @@ namespace q
     }
 
   private:
-    // The reduced exact value as {numerator, positive denominator}.
-    // Integer grids need no division; the others reduce as operator rational does.
+    // The reduced value as {numerator, positive denominator}, without a division on an integer grid.
     constexpr std::pair<std::int64_t, std::int64_t> fraction() const
       requires detail::fraction_fits_int64<id>
     {
@@ -868,11 +795,8 @@ namespace q
     }
 
   public:
-    // The integer reductions (floor, ceil, round, trunc) and abs are free functions in q::math:
-    // q::math::floor(b) (the output deduced) or q::math::floor<Out>(b).
-    // There is deliberately no member alias: one spelling, in <q/math.hpp>.
+    // (floor, ceil, round, trunc and abs are free functions in q::math.)
 
-    // +x is x, as for a builtin number (and a quantity's +q).
     [[nodiscard]] constexpr id operator+() const noexcept { return *this; }
 
     [[nodiscard]] constexpr negated_type operator-() const
@@ -884,8 +808,8 @@ namespace q
         neg = negated_type::from_raw(-(Raw), unsafe);
       else
       {
-        // Integer raws: the negated value index is −J (wide_value.hpp), in int64 when the bounds allow,
-        // else by wrapping. Index storage on both sides counts the slot from the opposite end instead.
+        // Integer raws: the negated value index is −J, in int64 when the bounds allow, else by wrapping.
+        // Between two index storages, the slot counts from the opposite end.
         using W = detail::index_work_t<negated_type, id, G.Notch, id, G.Notch>;
         if constexpr (detail::index_storage<id> && detail::index_storage<negated_type>)
         {
@@ -898,12 +822,9 @@ namespace q
       return neg;
     }
 
-    // with(clamp): the flags of one operation, over the type's own.
-    // On an lvalue it returns a policy_ref holding *this by reference,
-    // so b.with(clamp) = x writes back into b (and it is cheap for the common immediate use).
-    // On an rvalue receiver it returns a policy_buffer that owns the moved-in value,
-    // so a snapped temporary survives being returned or stored (return (a*b).with(round_toward_zero);):
-    // no dangling.
+    // Flags for one operation. On an lvalue it returns a policy_ref to *this, so b.with(clamp) = x writes into b.
+    // On an rvalue it returns a policy_buffer that owns the value,
+    // so (a*b).with(round_toward_zero) can be returned or stored.
     template <typename Self, detail::store_flags Pol>
     [[nodiscard]] constexpr auto with(this Self&& self, Pol&&)
     {
@@ -916,8 +837,8 @@ namespace q
     template <policy_flag F>
     void with() const = delete (LIBQ_WHY_flag_argument);
 
-    // on_error(ec): a failure of this operation sets ec (the first one is kept) and leaves the value;
-    // on_error(set) adds the failure's code to an error_set; a flag may follow, on_error(ec, round_floor).
+    // A failure of this operation sets ec (the first one is kept) and leaves the value;
+    // an error_set collects the codes. A flag may follow: on_error(ec, round_floor).
     template <class... Pol>
       requires detail::optional_flags<Pol...>
     [[nodiscard]] constexpr auto on_error(error& ec, Pol&&...)
@@ -936,9 +857,7 @@ namespace q
     void on_error(E&) = delete (LIBQ_WHY_flag_argument);
 
   private:
-    // The shared builder of the single-action hooks below:
-    // it merges the tag's implied policy flag, then returns a policy_ref bound to *this carrying the tagged action.
-    // Each on_* hook is a thin wrapper that fixes the tag.
+    // Builds the hooks below: a policy_ref to *this with the tagged action and the flag it implies.
     template <template <class> class Tag, typename A>
     [[nodiscard]] constexpr auto make_action_ref(A&& action)
     {
@@ -958,7 +877,7 @@ namespace q
     {
       return make_action_ref<detail::on_clamp_t>(std::forward<A>(a));
     }
-    // on_error(f): f(x, error, message) hears of a failure (the error& form above records it instead).
+    // f(x, error, message) hears of a failure (the error& form above records it).
     template <typename A>
       requires(!std::same_as<std::remove_cvref_t<A>, error> && !std::same_as<std::remove_cvref_t<A>, error_set>)
     [[nodiscard]] constexpr auto on_error(A&& a)
@@ -967,19 +886,15 @@ namespace q
     }
 
   private:
-    // Raw-space fast paths of += and -=.
-    // Each adds a delta to the raw: a compile-time constant (point rhs), or ±rhs raw plus a constant bias.
-    // With equal notches, raw(v_l ± v_r) = raw_l ± (raw_r + bias):
-    // the bias is Lower/Notch of an index-raw rhs (its raw is Lower-relative), else 0.
-    // - point_delta<R>: rhs is one whole number of notches, the delta.
-    // - raw_add_ok<R>: rhs raw adds or subtracts with that bias.
-    // The add runs in raw_work_t, sized from the raw and delta ranges:
-    // int64 for every grid within int64, a wide_int beyond, never overflowing.
+    // Fast paths of += and -= on the raws, whose delta is a constant (a point rhs), or ±rhs's raw plus a constant bias.
+    // With equal notches raw(v_l ± v_r) = raw_l ± (raw_r + bias), the bias being Lower/Notch of an index raw, else 0.
+    //   - point_delta_ok<R>: rhs is one whole number of notches.
+    //   - raw_add_ok<R>: rhs's raw adds with that bias.
     template <num_like R>
     static constexpr bool point_delta_ok =
       detail::notched<id> && detail::point_grid<R> && detail::grid_divides_evenly(lower_of<R>, notch_of<id>);
 
-    // (R anchored: its Lower is a whole number of notches, the bias; then both raws are integers.)
+    // (R anchored, so that its bias is an integer.)
     template <num_like R>
     static constexpr bool raw_add_ok =
       detail::notched<id> && notch_of<id> == notch_of<R> && !detail::point_storage<R> && detail::anchored<R>;
@@ -995,10 +910,8 @@ namespace q
         return detail::grid_int{0};
     }();
 
-    // Work type of a raw-space add whose delta lies in [Dlo, Dhi]:
-    // it holds every raw of this grid, the delta, the new raw (in [raw_lo + Dlo, raw_hi + Dhi]),
-    // the wrap range raw_hi − raw_lo + 1 and the new raw's offset from raw_lo (wrap divides it),
-    // so the add cannot overflow. int64 for every grid within int64.
+    // The work type of a raw add whose delta lies in [Dlo, Dhi]: it holds every raw, the delta, the new raw, the wrap
+    // period and the new raw's offset from raw_lo, so the add cannot overflow. int64 for every grid within int64.
     template <detail::grid_int Dlo, detail::grid_int Dhi>
     static constexpr int raw_work_bits = []
     {
@@ -1009,8 +922,7 @@ namespace q
     template <detail::grid_int Dlo, detail::grid_int Dhi>
     using raw_work_t = detail::work_int_t<raw_work_bits<Dlo, Dhi>>;
 
-    // Work type of the raw delta ±(rhs.raw() + bias) itself: it holds R's raws, their negations and the bias,
-    // so neither step overflows before the delta (in raw_work_t's range) is formed.
+    // The work type of the delta ±(rhs.raw() + bias) itself: it holds R's raws, their negations and the bias.
     template <num_like R>
     using delta_work_t = detail::work_int_t<detail::signed_value_bits({detail::raw_lo_exact<R>,
                                                                        detail::raw_hi_exact<R>,
@@ -1023,16 +935,14 @@ namespace q
                                                                        -detail::raw_lo_exact<R> - add_bias<R>,
                                                                        -detail::raw_hi_exact<R> - add_bias<R>})>;
 
-    // A compound op's constraint: its binary op's result (an expected's value) assigns to this type,
-    // so requires { x op= y; } is honest.
+    // A compound op's constraint: its result assigns to this type, so that requires { x op= y; } is honest.
     template <typename Result>
     static constexpr bool compound_assignable = num_assignable<id, detail::unwrap_t<Result>, P>;
-    // ... and the grids prove the store back (detail::store_proven):
-    // the result's values fit this grid, or the policy clamps, wraps or is unsafe.
+    // … and the grids prove the store back.
     template <typename Result>
     static constexpr bool compound_proven = detail::store_proven<id, detail::unwrap_t<Result>, P>;
-    // A divisor whose grid holds 0 under a checked policy:
-    // /= and %= need a channel for it (on_error(ec) or an on_error hook), or unsafe on either operand.
+    // A divisor whose grid holds 0 under a checked policy: /= and %= need a channel for it,
+    // or unsafe on either operand.
     template <num_like R>
     static constexpr bool zero_divisor_possible =
       detail::is_checked(P | policy_of<R>) && grid_of<R>.representable(grid_number{0});
@@ -1053,9 +963,7 @@ namespace q
       requires(point_delta_ok<R> || raw_add_ok<R> || compound_assignable<sum_t<R>>) && compound_proven<sum_t<R>>
     constexpr id& operator+=(const R& rhs)
     {
-      // A point rhs (1_q, std::cw<v>, ++) whose value is a whole number of this grid's notches:
-      // the raw delta is a compile-time constant and the raw encoding cancels every Lower term
-      // (raw(v+d) = raw(v) + d/Notch for index and value raws alike), so this compiles to one integer add.
+      // A point rhs (1_q, ++) that is a whole number of notches: raw(v + d) = raw(v) + d/Notch, one integer add.
       if constexpr (point_delta_ok<R>)
         return add_point<R>();
       else if constexpr (raw_add_ok<R>)
@@ -1065,17 +973,14 @@ namespace q
     }
 
   private:
-    // Whether a raw delta in [lo, hi] moves a raw at most one period past either limit:
-    // a wrap is then one add or subtract, not a modulo.
+    // Whether a delta in [lo, hi] moves a raw at most one period past a limit: a wrap is then one add, not a modulo.
     static consteval bool one_period(const detail::grid_int& lo, const detail::grid_int& hi)
     {
       const detail::grid_int period{detail::raw_hi_exact<id> - detail::raw_lo_exact<id> + detail::grid_int{1}};
       return !(lo < -period) && !(period < hi);
     }
 
-    // Store a raw computed by the raw-space fast paths of += and -=, in their work type W.
-    // Under clamp, wrap or checked an out-of-range raw is clamped, wrapped or reported.
-    // Near: the delta is within one period (one_period).
+    // Stores a raw that the fast paths computed, clamped, wrapped or reported. Near: the delta is within one period.
     template <detail::raw_integer W, bool Near = false>
     constexpr id& store_raw(W new_raw)
     {
@@ -1100,8 +1005,8 @@ namespace q
       return *this;
     }
 
-    // The raw-space fast paths of += and -= (and of a cursor's ++ and --):
-    // a point S adds its constant delta; an equal-notch rhs adds or (Minus) subtracts its raw plus the bias.
+    // The fast paths: a point S adds its constant delta; an equal-notch rhs adds or (Minus)
+    // subtracts its raw plus the bias.
     template <num_like S>
     constexpr id& add_point()
     {
@@ -1123,8 +1028,7 @@ namespace q
       return store_raw<W, one_period(lo, hi)>(static_cast<W>(Raw) + static_cast<W>(Minus ? -delta : delta));
     }
 
-    // Compound assignment helpers: each operator body keeps to its own arithmetic shape.
-    // An expected result (/ and % by a grid that holds 0) holds a value here:
+    // The store of a compound assignment. An expected result holds a value here:
     // its only error is the zero divisor, which /= and %= report first.
     template <typename Result>
     constexpr id& assign_op_result(const Result& r)
@@ -1137,9 +1041,7 @@ namespace q
     }
 
   public:
-    // A rational has no grid, like an int or a double:
-    // a compound assign takes a num (x += 0.5_q, x += "1/3"_q), as the binary operators do
-    // (arithmetic.hpp deletes num ⋈ rational the same way).
+    // A rational has no grid, so a compound assignment does not take one, as the binary operators do not.
 #define LIBQ_NO_RATIONAL_ASSIGN(op)                         \
   template <std::same_as<detail::rational> A>               \
   id& operator op(const A&) = delete (LIBQ_WHY_rational);
@@ -1167,18 +1069,16 @@ namespace q
       return assign_op_result(*this * rhs);
     }
 
-    // The outer zero check is semantic, not redundant:
-    // the binary a / b yields an error value on a zero divisor (expected vocabulary),
-    // so the compound form's report comes from here. (Measured perf-neutral to remove.)
-    // (Under unsafe on either operand a zero divisor is a precondition: /= 0 leaves the value.)
+    // The zero check is not redundant: a / b would only return the error, and the report comes from here.
+    // (Under unsafe a zero divisor is a precondition, and /= 0 leaves the value.)
     template <num_like R>
       requires compound_assignable<quotient_t<R>> && compound_proven<quotient_t<R>> && (!zero_divisor_possible<R>)
     constexpr id& operator/=(const R& rhs)
     {
       if (rhs == 0)
         return *this;
-      // (A store into this type: its rounding mode divides on the native grids;
-      // any other quotient is exact, and the store rounds it once onto this type's own lattice.)
+      // (This is a store, so the type's mode divides on the native grids;
+      // any other quotient is exact and rounds once onto this lattice.)
       if constexpr (has_flag(P, detail::snap) && detail::division<id, R, P>::native_div)
         return assign_op_result(div(*this, rhs, make_policy<P>()));
       else
@@ -1194,7 +1094,7 @@ namespace q
       return assign_op_result(mod(*this, rhs, make_policy<P>()));
     }
 
-    // A compound assignment the grids cannot prove is deleted with the fix.
+    // A compound assignment that the grids cannot prove is deleted with the fix.
     template <num_like R>
       requires(point_delta_ok<R> || raw_add_ok<R> || compound_assignable<sum_t<R>>) && (!compound_proven<sum_t<R>>)
     id& operator+=(const R&) = delete (LIBQ_WHY_unproven);
@@ -1221,14 +1121,9 @@ namespace q
     id& operator%=(const R&) = delete (LIBQ_WHY_zero);
 #undef LIBQ_WHY_zero
 
-    // ++ and -- move one notch: they add the point num of ±Notch through the num_like +=
-    // (which has the raw-level integer fast path) instead of the rational round-trip
-    // (~30× the instructions on an integer grid).
-    // On a notch-1 grid that is ±1; on a cursor, one step.
-    // ++ and -- store like +=: on a checked grid without clamp or wrap the step may leave the interval,
-    // so they are deleted there (step with x.on_error(ec) += 1_q, or iterate with a cursor).
-    // A cursor steps one past its last value to its end;
-    // stepping past the end is a precondition, reported to the error handler.
+    // ++ and -- move one notch: a += of the point ±Notch, by the fast path.
+    // They store like +=, so on a checked grid, where the step may leave the interval, they are deleted.
+    // A cursor steps one past its last value, to its end; past that is a broken precondition.
   private:
     // (Templates: a type that never steps does not form the point's type.)
     enum class step_way { up, down };
@@ -1269,7 +1164,7 @@ namespace q
       --*this;
       return t;
     }
-    // The steps deleted with the reason: up and down are the conditions of ++ and --.
+    // The deleted steps with their reason: up and down are the conditions of ++ and --.
 #define LIBQ_STEPS_DELETED(up, down, why)            \
   id& operator++() requires(up) = delete (why);      \
   id  operator++(int) requires(up) = delete (why);   \
@@ -1283,20 +1178,19 @@ namespace q
 #undef LIBQ_STEPS_DELETED
 #undef LIBQ_WHY_unproven
 
-    // *t: a cursor's value without the end, so a cursor is its own iterator and end(t) its sentinel.
-    // At the end it reports out of range.
+    // *t: a cursor's value, so that a cursor is its own iterator, with end(t) as its sentinel.
     [[nodiscard]] constexpr auto operator*() const
       requires(has_flag(P, detail::cursor_marker))
     {
-      // Past the end is a precondition: the policy reports it to the handler.
+      // Past the end is a broken precondition.
       using value_t = detail::cursor_value_t<id>;
       value_t v;
       detail::assignment<value_t, id>::assign(v, *this, make_policy<policy_of<value_t>>());
       return v;
     }
 
-    // try_make(value), try_make(value, clamp): the constructors' store under this type's policy, or the call's flags
-    // over it, with the failure as the error. An expected value passes its error on, so fallible steps chain.
+    // The constructors' store under this type's policy, or the call's flags over it, with the failure as the error.
+    // An expected value passes its error on, so fallible steps chain.
     template <detail::numeric A, class... Pol>
       requires detail::optional_flags<Pol...> && num_assignable<id, A, detail::flags_of<Pol...>>
     [[nodiscard]] static constexpr std::expected<id, error> try_make(A value, Pol&&...)
@@ -1321,8 +1215,7 @@ namespace q
     static void try_make(const A&) = delete (LIBQ_WHY_flag_argument);
   };
 
-  // to<T>(b): the free-function form, for generic code that would otherwise need the .template disambiguator.
-  // Same semantics as the member.
+  // to<T>(b): the free form, which spares generic code the .template disambiguator.
   template <typename T, num_like B, class... Pol>
     requires requires(const B& b, Pol&&... pol) { b.template to<T>(pol...); }
   [[nodiscard]] constexpr auto to(const B& b, Pol&&... pol)
@@ -1330,18 +1223,14 @@ namespace q
     return b.template to<T>(pol...);
   }
 
-  // parse<B>(first, last), parse<B>(first, last, clamp): text → B, exactly (no double round-trip).
-  // The whole range must be one number: an optional sign,
-  // then the literal grammar (1'000, 1.25, 1.5e2, 0xff, 0b1010, 0x1.8p3) or a fraction N/D.
-  // Malformed text is error::invalid_format; the value then goes through B::try_make,
-  // so B's policy, or the call's flags over it, round, clamp or wrap it and report overflow or rounding_error.
-  // parse_exact<B> accepts only a value B holds exactly:
-  // off the grid is rounding_error and out of range overflow, whatever B's policy.
-  // (io.hpp adds std::string_view overloads and operator>>.)
+  // parse<B>(first, last): text → B, exactly. The whole range must be one number:
+  // an optional sign, then a literal (1'000, 1.25, 1.5e2, 0xff, 0b1010, 0x1.8p3) or a fraction N/D;
+  // else error::invalid_format. The value goes through B::try_make, under B's policy or the call's flags.
+  // parse_exact<B> accepts only a value that B holds exactly, whatever B's policy.
+  // (io.hpp adds the std::string_view overloads and operator>>.)
   namespace detail
   {
-    // An exact value read from text, stored into B: by B's policy and the call's flags F (parse),
-    // or only where B holds it exactly (parse_exact: out of range is overflow, off the grid rounding_error).
+    // An exact value read from text, stored as parse or (Exact) parse_exact stores it.
     template <num_like B, policy_flag F, bool Exact, std::size_t K>
     constexpr std::expected<B, error> store_text_value(const wide_rational<K>& w)
     {
@@ -1365,10 +1254,9 @@ namespace q
         [&](B& b, auto&& pol) { assign_exact<rational>(b, w, pol, no_action{}); });
     }
 
-    // parse past the 64-bit rational (a long decimal, a wide grid's value, 1e-200), and parse_exact's fraction:
-    // the text parsed exactly, or past that width as a tiny or huge value's stand-in
-    // (never on the grid: rounding_error, or overflow outside it, for parse_exact).
-    // Out of line: the common parse stays small.
+    // What passes the 64-bit rational (a long decimal, a wide grid's value, 1e-200), and parse_exact's fractions:
+    // the text read exactly, or past that width as a stand-in for a tiny or huge value, which is never on the grid.
+    // Out of line, so that the common parse stays small.
     template <num_like B, policy_flag F, bool Exact = false>
     [[gnu::cold]] [[gnu::noinline]] constexpr std::expected<B, error> parse_wide(const char* first, const char* last)
     {
@@ -1381,8 +1269,7 @@ namespace q
         return std::unexpected{w.error()};
       return store_text_value<B, F, Exact>(*w);
     }
-    // The full grammar (separators, exponents, bases, N/D):
-    // out of line, so the plain decimals' path keeps no frame for it.
+    // The full grammar, out of line: the path of plain decimals keeps no frame for it.
     template <num_like B, policy_flag F>
     [[gnu::noinline]] constexpr std::expected<B, error> parse_grammar(const char* first, const char* last)
     {
@@ -1396,8 +1283,7 @@ namespace q
       return B::try_make(*v, make_policy<F>());
     }
 
-    // A rational read from text, stored as parse stores it (by B's policy and F), or as parse_exact does (only where
-    // B holds it exactly: out of range is overflow, off the grid rounding_error).
+    // A rational read from text, stored as parse or parse_exact stores it.
     template <num_like B, policy_flag F, bool Exact>
     constexpr std::expected<B, error> store_text_rational(const rational& v)
     {
@@ -1419,8 +1305,7 @@ namespace q
   [[nodiscard]] constexpr std::expected<B, error> parse(const char* first, const char* last, Pol&&...)
   {
     constexpr policy_flag F{detail::flags_of<Pol...>};
-    // Plain decimal text, [-+]digits[.digits] with at most 18 digits:
-    // read in one pass; an integer stores as one, a decimal as n/10^d.
+    // Plain decimals, [-+]digits[.digits] with at most 18 digits, in one pass.
     if constexpr (!detail::wide_valued<B>
                   && requires(std::int64_t v, detail::rational r)
                      {
@@ -1434,8 +1319,7 @@ namespace q
         if constexpr (detail::lattice_codec<B>.MaxDen != 0)
           if (static_cast<std::uint64_t>(detail::power_of_ten(d.Decimals)) <= detail::lattice_codec<B>.MaxDen)
           {
-            // n/10^d unreduced:
-            // a lattice's store rounds it as the reduced fraction would (one division of the offset).
+            // n/10^d unreduced: a lattice's store rounds it as the reduced fraction would.
             const std::uint64_t mag{d.Value < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(d.Value)
                                                 : static_cast<std::uint64_t>(d.Value)};
             const std::int64_t  den{detail::power_of_ten(d.Decimals)};
@@ -1461,12 +1345,9 @@ namespace q
     return detail::parse_wide<B, detail::none, true>(first, last);
   }
 
-  // step_t<T>, step_count_of<T>: a grid's counts as nums, for run time
-  // (a grid number past 64 bits exists only at compile time).
-  // - step_t<T>: id<key{grid{0, step_count}}>, what t.step() returns and T::from_step(i) takes back,
-  //   with the same raw type as T's index.
-  // - step_count_of<T>: (Upper − Lower)/Notch as a point of 0 bytes, the largest index,
-  //   one less than the number of values.
+  // A grid's counts as nums, for run time.
+  //   - step_t<T>: what t.step() returns and T::from_step(i) takes back.
+  //   - step_count_of<T>: (Upper − Lower)/Notch as a point, the largest index, one less than the number of values.
   // T may be a quantity or a point: its number's steps.
   template <detail::steppable T>
     requires(!detail::continuous_grid(grid_of<detail::step_number_t<T>>))
@@ -1477,19 +1358,14 @@ namespace q
   inline constexpr auto step_count_of =
     detail::point_v<grid_number{grid_of<detail::step_number_t<T>>.step_count()}>;
 
-  // The _q literal: a compile-time point id<key{grid{V}}> from a numeric literal.
-  //   5_q           id<"[5]">          integer
-  //   1.25_q        id<"[5/4]">        decimal
-  //   1.5e2_q       id<"[150]">        decimal scientific
-  //   0xff_q        id<"[255]">        hex integer
-  //   0b1010_q      id<"[10]">         binary integer
-  //   0x1p15_q      id<"[32768]">      hex with a 2^N exponent (Q-format)
-  //   0x1p-15_q     id<"[1/32768]">    1/2^15, a grid notch
-  //   0x1.8p3_q     id<"[12]">         hex float
-  //   1'000_q       id<"[1000]">       digit separator
-  //   "2/3"_q       id<"[2/3]">        a fraction (the string form below)
-  // The parse is exact (no double round-trip) and of any size, as _g reads it (id/detail/grid_rational.hpp):
-  // 18446744073709551616_q is the point 2^64. -1.5_q parses as -(1.5_q).
+  // The _q literal: a point, read exactly and of any size, as _g reads it (id/detail/grid_rational.hpp).
+  //   5_q         id<"[5]">
+  //   1.25_q      id<"[5/4]">      a decimal
+  //   1.5e2_q     id<"[150]">      an exponent
+  //   0xff_q      id<"[255]">      hexadecimal; 0b1010_q is binary
+  //   0x1p-15_q   id<"[1/32768]">  a power of two
+  //   1'000_q     id<"[1000]">     digit separators
+  //   "2/3"_q     id<"[2/3]">      a fraction, in the string form below
   // A value the code computes is std::cw<V> (id/detail/constant.hpp).
   inline namespace literals
   {
@@ -1499,11 +1375,9 @@ namespace q
       return detail::point_v<detail::parse_grid_literal<Chars...>()>;
     }
 
-    // A value with its type: "42 [1..100)"_q is 42 of type id<"[1..99]">, the number (as an id's text reads one:
-    // "-1/3", "0.25", "1e9", "0x1p-4") stored while compiling under the type's policy, as T{point} stores it:
-    // "200 [0..99] clamp"_q is 99, "0.3 [0..1] 1/4 round_half_away"_q is 1/4, and a value the type cannot hold
-    // does not compile. Without a type, "2/3"_q is the point 2/3, and "42"_q the point 42_q.
-    // (A type with a unit is a quantity's: units/detail/quantity.hpp has that literal.)
+    // A value with its type: "42 [1..100)"_q is 42 of type id<"[1..99]">, stored while compiling under the type's
+    // policy. A value the type cannot hold does not compile. Without a type it is a point: "2/3"_q, "42"_q.
+    // (units/detail/quantity.hpp has the literal of a type with a unit.)
     template <detail::value_text T>
       requires(detail::num_key<T.Key>)
     consteval auto operator""_q()
@@ -1520,9 +1394,8 @@ namespace q
 
 } // namespace q
 
-// A cursor is a bidirectional iterator: it steps by ++/--, *t reads its value, and end(t) is its sentinel.
-// Not random access: t - u is arithmetic, a num, not a distance.
-// Plain nums get no traits, so they stay numbers.
+// A cursor is a bidirectional iterator: ++ and -- step, *t reads its value, and end(t) is its sentinel.
+// Not random access: t - u is a num, not a distance. Other nums get no traits, so they stay numbers.
 namespace q::detail
 {
   // A cursor's key: a num key whose policy carries the cursor's mark.

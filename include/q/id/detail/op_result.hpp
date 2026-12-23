@@ -12,12 +12,10 @@ namespace q::detail
 {
   enum class exact_op : unsigned char { add, mul, div };
 
-  // An exact L op R into the continuous Result, which the grids prove cannot overflow.
-  // Result carries a denominator bound (grid.hpp: den_bound), so its raw holds every value:
-  // a fraction raw is sized from the bound,
-  // and a 64-bit rational needs the unchecked kernels' intermediates in range too:
+  // Whether the 64-bit kernels compute L op R into the continuous Result exactly.
+  // Its raw holds every value, being sized from the bound; the kernels' intermediates have to fit too:
   //   +  each operand over the common denominator D_L·D_R fits uint64;
-  //   ×  nothing more (the numerator ≤ num_bound(Result), the denominator ≤ D_L·D_R);
+  //   ×  nothing more;
   //   ÷  the divisor's numerator fits int64 (1/r moves it to the denominator).
   template <exact_op Op, num_like Result, num_like L, num_like R>
   inline constexpr bool exact_fits = []
@@ -40,18 +38,13 @@ namespace q::detail
     }
   }();
 
-  // A continuous Result holds every exact result of + and ×, its raw sized from its bound.
-  // Only the 64-bit kernels' intermediates (each operand over the common denominator) may pass 64 bits,
-  // and only the wide kernels read an operand past 64 bits,
-  // so there the op computes exactly in wide integers and stores that: no check, no expected.
+  // Where they do not fit, the op computes exactly in wide integers and stores that: no check, no expected.
   template <exact_op Op, num_like Result, num_like L, num_like R>
   inline constexpr bool exact_path_fits =
     rational_storage<Result> && (!exact_fits<Op, Result, L, R> || wide_valued<L> || wide_valued<R>);
 
-  // x * detail::point_v<c> and x / detail::point_v<c> (c != 0): the result lattice is x's scaled by c or 1/c
-  // (grid operator* and operator/), so the result's offset is x's offset, counted from the far end when the scale
-  // is negative.
-  // No multiply or divide at all.
+  // x * c and x / c for a point c != 0: the result's lattice is x's, scaled, so its offset is x's offset,
+  // counted from the far end for a negative scale. No multiplication at all.
   template <num_like Point, num_like X, num_like Result>
   inline constexpr bool point_scale =
     point_grid<Point> && lower_of<Point> != 0 && notched<X> && !wide_valued<X> && !wide_valued<Result>;

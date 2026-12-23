@@ -9,18 +9,16 @@
 
 namespace q
 {
-  // interval: structural NTTP type (public members only) with inclusive Lower and Upper bounds,
-  // and includes / excludes / overlaps.
-  // Like `grid`, its + - * / compute result intervals at compile time;
-  // division returns error::division_by_zero when the divisor straddles zero
-  // (grid::operator/ re-runs on the two zero-free halves and joins them).
+  // interval: inclusive Lower and Upper, a structural type, with includes, excludes and overlaps.
+  // Its + - * / compute result intervals at compile time.
+  // Division by an interval that holds 0 is error::division_by_zero; grid::operator/ then divides by its two halves.
   struct interval
   {
     grid_number Lower;
     grid_number Upper;
 
     interval() = default;
-    // (Assigned as an lvalue only: an assignment to grid::interval() would change nothing.)
+    // (On an lvalue only: an assignment to grid::interval() would change nothing.)
     constexpr interval& operator=(const interval&) & = default;
 
     constexpr interval(grid_number lower, grid_number upper) : Lower{lower}, Upper{upper} {}
@@ -37,15 +35,13 @@ namespace q
     [[nodiscard]] constexpr bool     operator==(const interval& rhs) const = default;
     [[nodiscard]] consteval interval operator-() const { return interval{-Upper, -Lower}; }
 
-    // (Without forming Upper − Lower: no grid number past 64 bits is made.)
+    // (Without forming Upper − Lower, so no number past 64 bits is made.)
     [[nodiscard]] constexpr bool divides_evenly(const grid_number& notch) const
     {
       return detail::grid_same_lattice(Upper, Lower, notch);
     }
   };
 
-  // Containment / disjointness: free functions over the public endpoints
-  // (siblings of the binary interval operators below).
   [[nodiscard]] constexpr bool includes(const interval& iv, const interval& rhs) noexcept
   {
     return iv.Lower <= rhs.Lower && rhs.Upper <= iv.Upper;
@@ -61,9 +57,7 @@ namespace q
     return iv.Lower <= r && r <= iv.Upper;
   }
 
-  // A floating-point value is compared exactly:
-  // against 64-bit limits through the rational comparison,
-  // against big limits as a transient fraction (a big grid number past 64 bits is never formed at runtime).
+  // A floating point is compared exactly, against big limits as a transient fraction.
   template <detail::plain_number A>
   [[nodiscard]] constexpr bool includes(const interval& iv, A a) noexcept
   {
@@ -85,23 +79,20 @@ namespace q
       return includes(iv, grid_number{a});
   }
 
-  // `excludes` means *strictly disjoint*: the intervals share no value.
-  // `!includes()` is weaker: it only rules out total containment,
-  // so two overlapping intervals are `!includes` AND `!excludes`.
+  // *Strictly disjoint*: no value in common. `!includes()` is weaker:
+  // two overlapping intervals neither include nor exclude.
   [[nodiscard]] constexpr bool excludes(const interval& iv, const interval& rhs) noexcept
   {
     return rhs.Upper < iv.Lower || iv.Upper < rhs.Lower;
   }
 
-  // The `includes(rhs, iv)` clause catches rhs wholly containing iv
-  // (where neither rhs endpoint lands in iv, so the other checks would miss it).
+  // `includes(rhs, iv)`: rhs may contain iv, with neither endpoint in it.
   [[nodiscard]] constexpr bool overlaps(const interval& iv, const interval& rhs) noexcept
   {
     return includes(rhs, iv) || includes(iv, rhs.Lower) || includes(iv, rhs.Upper);
   }
 
-  // The min/max hull of four endpoint combinations:
-  // the result interval of an interval product or quotient (interval arithmetic's four-corner rule).
+  // The hull of four corner results: an interval product or quotient.
   namespace detail
   {
     [[nodiscard]] constexpr interval corner_hull(grid_number a, grid_number b, grid_number c, grid_number d) noexcept

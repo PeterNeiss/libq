@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The units a text may name (every unit visible where it is read, found by reflection) and the grammar of a
-// unit's text: shared by a quantity read from text (units/detail/unit_text.hpp) and a quantity's type spelled as
-// text (units/detail/unit_key.hpp).
+// The units a text may name (every unit visible where it is read, found by reflection)
+// and the grammar of a unit's text: shared by a quantity read from text (units/detail/unit_text.hpp)
+// and a quantity's type spelled as text (units/detail/unit_key.hpp).
 // Internal: include <q/units.hpp>.
 #ifndef LIBQ_UNITS_DETAIL_UNIT_GRAMMAR_HPP
 #define LIBQ_UNITS_DETAIL_UNIT_GRAMMAR_HPP
@@ -21,8 +21,8 @@ namespace q::detail
 {
   // ---- The units a text may name: every unit visible at the call ----
 
-  // The units a quantity's text may name, interned: named units with their prefixes (a tag of km names km), in
-  // groups searched one after another (units/detail/unit_key.hpp: the catalog's tables, then every other unit tag
+  // The units a quantity's text may name, interned: named units with their prefixes (a tag of km names km),
+  // in groups searched one after another (units/detail/unit_key.hpp: the catalog's tables, then every other unit tag
   // visible where the text is read). A template argument, so each set is a specialization of its own.
   struct unit_set
   {
@@ -33,7 +33,7 @@ namespace q::detail
     std::size_t            Size{0};
   };
 
-  // The namespaces searched within q::units: all but detail and reserved names. Unnamed namespaces are searched.
+  // The namespaces searched within q::units: all but detail and reserved names, unnamed ones too.
   consteval bool searched_namespace(std::meta::info ns)
   {
     if (std::meta::is_namespace_alias(ns))
@@ -53,8 +53,8 @@ namespace q::detail
     return name == "isq" || name == "si" || name == "si2019" || name == "codata2022";
   }
 
-  // The tags' definitions a key's text may name: the units (each with its prefix: a tag of km names km), kinds and
-  // origins of every tag variable read.
+  // The definitions a key's text may name, from every tag variable read:
+  // the units (each with its prefix), kinds and origins.
   struct tag_vectors
   {
     std::vector<unit_atom>         Units; // (exponent 1)
@@ -97,14 +97,13 @@ namespace q::detail
   template <const auto& Tag>
   inline constexpr tag_fields tag_fields_of{Tag.Def, Tag.Prefix, Tag.Named};
 
-  // The units, kinds and origins of the tags only (si::metre, isq::height, si::ice_point, defined_by<cent_def>, a
-  // one-line unit<"ftm", …>), not of the definition objects: a type named while a definition object is initialized
-  // (unit_def cent_def{"ct", 0.01_q * euro}) would read that object before its value exists. A named unit's tag
-  // holds its definition (a kind's and an origin's type does), and a tag exists only once its definition does; a
-  // product's tag (km/h) names no unit of its own. Every catalog definition has its tag.
-  // Basis vectors and polynomial variables are units too here.
-  // (but_catalog: leave the catalog's namespaces out, its tables read them; nested: whether to read the
-  // namespaces within ns too.)
+  // The units, kinds and origins of the tags in ns (si::metre, isq::height, si::ice_point, defined_by<cent_def>,
+  // a one-line unit<"ftm", …>), basis vectors and polynomial variables too.
+  // Of the tags, not of the definition objects: a type named while a definition object is initialized
+  // (unit_def cent_def{"ct", 0.01_q * euro}) would read that object before its value exists, and a tag exists only once
+  // its definition does. Every catalog definition has its tag. A product's tag (km/h) names no unit of its own.
+  // (but_catalog: leave the catalog's namespaces out, as its tables hold them; nested:
+  // read the namespaces within ns too.)
   consteval void collect_tags(std::meta::info ns, tag_vectors& out, bool but_catalog = false, bool nested = true)
   {
     for (const std::meta::info m : std::meta::members_of(ns, std::meta::access_context::unchecked()))
@@ -170,9 +169,9 @@ namespace q::detail
   // The superscript digits and the superscript minus (⁻).
   inline constexpr std::string_view text_superscripts[] = {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹", "⁻"};
 
-  // Whether w is the symbol of the unit u with the prefix p: the prefix's symbol (µ, μ or u for micro) and the
-  // unit's ASCII symbol, or its symbol where that is not ASCII (µs, Ω, ℃). A plain symbol with an ASCII one of its
-  // own is only printed: Boltzmann's k reads as k_B, so that k stays free (a quaternion's).
+  // Whether w is the symbol of the unit u with the prefix p: the prefix's symbol (µ, μ or u for micro)
+  // and the unit's ASCII symbol, or its symbol where that is not ASCII (µs, Ω, ℃). A plain symbol with an ASCII one
+  // of its own is only printed: Boltzmann's k reads as k_B, so that k stays free (a quaternion's).
   // (The symbol ends w: most units are told apart there, before a prefix is tried.)
   constexpr bool names_unit(const unit_def* u, std::int8_t p, std::string_view w)
   {
@@ -201,8 +200,7 @@ namespace q::detail
   }
 
   // A separator between a unit's factors at i: a space, '*' or the middle dot; its length in bytes, 0 for none.
-  // (The middle dot and the superscripts are two or three bytes from a lead byte past ASCII: a text is read a
-  // character at a time, and most of its characters are ASCII, which these tell at once.)
+  // (Most characters of a text are ASCII: the middle dot and the superscripts are told from them by their lead byte.)
   constexpr std::size_t text_separator(std::string_view t, std::size_t i)
   {
     if (t[i] == ' ' || t[i] == '*')
@@ -266,8 +264,8 @@ namespace q::detail
     return digits == 0 || digits == 3 ? 0 : sign * e;
   }
 
-  // Where a number's text ends, in the grammar parse reads: a sign, then a decimal (digits, '.', ' separators, an
-  // e exponent), a 0x hexadecimal (with a p exponent) or a 0b binary number, then /denominator.
+  // Where a number's text ends, in the grammar parse reads: a sign, then a decimal (digits, '.', ' separators,
+  // an e exponent), a 0x hexadecimal (with a p exponent) or a 0b binary number, then /denominator.
   constexpr std::size_t number_text_end(std::string_view t)
   {
     const auto digit = [&](std::size_t i, int base)
@@ -316,13 +314,13 @@ namespace q::detail
     return i;
   }
 
-  // ---- The syntax of a unit's text, which unit_key.hpp's reader (while compiling) and unit_text.hpp's (at run
-  // time) share ----
+  // ---- The syntax of a unit's text ----
   //   unit    := plain | '[' scale [separator plain] ']'
   //   plain   := factors ['/' (term | '(' factors ')')] | '1/' (term | '(' factors ')')
   //   factors := term {separator term},   term := symbol [exponent]
   //   scale   := number [π [exponent]] | π [exponent]   (π, pi, or *pi after a number)
-  // The syntax only: each reader looks its symbols up (the catalog, a unit set) and reads the scale's number.
+  // The syntax only, shared by the readers of unit_key.hpp (while compiling) and unit_text.hpp (at run time):
+  // each looks its symbols up and reads the scale's number.
   // Expected is what the text lacks where it stops, empty when it reads.
 
   // A plain unit's terms: each symbol, its exponent as written, and Sign −1 in the denominator.

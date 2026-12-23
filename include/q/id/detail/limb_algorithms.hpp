@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Internal: include "q/id.hpp" (the umbrella), not this directly.
+// Internal: include <q/id.hpp>, not this.
 #ifndef LIBQ_ID_DETAIL_LIMB_ALGORITHMS_HPP
 #define LIBQ_ID_DETAIL_LIMB_ALGORITHMS_HPP
 
@@ -13,9 +13,8 @@
 #include <cstdint>
 #include <limits>
 
-// The library's own integer algorithms: the limb primitives and array kernels shared by wide_int,
-// big_rational's magnitudes, the adaptive math tier's fixed-point arrays and the text output;
-// and three value algorithms for any of its integer types (Euclid's gcd, stripping a factor, a power by squaring).
+// The limb primitives and array kernels behind wide_int, big_rational, the math engine's fixed-point arrays and the
+// text output, and three algorithms for any integer type: Euclid's gcd, stripping a factor, and a power by squaring.
 namespace q::detail
 {
   namespace limb
@@ -50,8 +49,8 @@ namespace q::detail
       return d2;
     }
 
-    // The full product a·b as {hi, lo} from 32-bit halves: mul's path where the target has no
-    // unsigned __int128, compiled everywhere so that the tests compare it with the native one.
+    // a·b as {hi, lo} from 32-bit halves, for a target without unsigned __int128.
+    // Compiled everywhere, so that the tests compare it with the native product.
     constexpr pair<std::uint64_t> mul_split(std::uint64_t a, std::uint64_t b) noexcept
     {
       const std::uint64_t al {a & 0xffffffffu}, ah{a >> 32};
@@ -61,8 +60,8 @@ namespace q::detail
       return {hh + (lh >> 32) + (hl >> 32) + (mid >> 32), (ll & 0xffffffffu) | (mid << 32)};
     }
 
-    // One 32-bit quotient digit of {n, next} / d for a normalized d (top bit set) and n < d: estimated
-    // from d's top half, corrected at most twice. n becomes the remainder.
+    // One 32-bit quotient digit of {n, next} / d for a normalized d and n < d:
+    // estimated from d's top half, corrected at most twice. n becomes the remainder.
     constexpr std::uint64_t div_digit(std::uint64_t& n, std::uint64_t next, std::uint64_t d) noexcept
     {
       const std::uint64_t dh{d >> 32}, dl{d & 0xffffffffu};
@@ -78,8 +77,8 @@ namespace q::detail
       return q;
     }
 
-    // {hi, lo} / d and the remainder by 32-bit digits (Knuth's algorithm D, as Hacker's Delight's divlu),
-    // for hi < d: div's path where the target has no unsigned __int128, compiled everywhere like mul_split.
+    // {hi, lo} / d by 32-bit digits (Knuth's algorithm D), for hi < d, on a target without unsigned __int128.
+    // Compiled everywhere, like mul_split.
     constexpr pair<std::uint64_t> div_split(std::uint64_t hi, std::uint64_t lo, std::uint64_t d) noexcept
     {
       const int s{std::countl_zero(d)};
@@ -91,7 +90,7 @@ namespace q::detail
       return {(q1 << 32) | q0, n >> s};
     }
 
-    // The full product a·b as {hi, lo}: native where the target has unsigned __int128, else mul_split.
+    // a·b as {hi, lo}.
     template <std::unsigned_integral L>
     constexpr pair<L> mul(L a, L b) noexcept
     {
@@ -113,7 +112,7 @@ namespace q::detail
       }
     }
 
-    // a·b <=> c·d, exactly (the native 128-bit compare where available).
+    // a·b <=> c·d, exactly.
     constexpr std::strong_ordering
     mul_compare(std::uint64_t a, std::uint64_t b, std::uint64_t c, std::uint64_t d) noexcept
     {
@@ -125,8 +124,7 @@ namespace q::detail
 #endif
     }
 
-    // {hi, lo} / d and the remainder, as {quotient, remainder}. Requires hi < d, so the quotient fits L.
-    // Native where the target has unsigned __int128, else div_split.
+    // {hi, lo} / d as {quotient, remainder}. Pre: hi < d, so that the quotient fits L.
     template <std::unsigned_integral L>
     constexpr pair<L> div(L hi, L lo, L d) noexcept
     {
@@ -149,9 +147,8 @@ namespace q::detail
       }
     }
 
-    // Division by a normalized 64-bit d (top bit set) through its reciprocal v = ⌊(2^128 − 1)/d⌋ − 2^64
-    // (Möller and Granlund, "Improved division by invariant integers", 2011):
-    // {hi, lo} / d in two multiplications and no divide, for hi < d.
+    // Division by a normalized 64-bit d through its reciprocal v = ⌊(2^128 − 1)/d⌋ − 2^64 (Möller and Granlund,
+    // "Improved division by invariant integers", 2011): two multiplications and no divide, for hi < d.
     // One reciprocal serves every limb of a long division.
     template <std::unsigned_integral L>
       requires(bits<L> == 64)
@@ -180,8 +177,8 @@ namespace q::detail
       return {q1, r};
     }
 
-    // Array kernels over (pointer, length), least significant limb first, in the style of GMP's mpn layer.
-    // An output may alias an input of the same position where noted.
+    // Array kernels over (pointer, length), least significant limb first, after GMP's mpn layer.
+    // An output may alias an input where noted.
 
     // r[0, n) = a + b (r may alias a or b); the carry out.
     template <std::unsigned_integral L>
@@ -291,8 +288,7 @@ namespace q::detail
         }
       }
     }
-    // r[0, rn) = a[0, an) << s, the bits past rn dropped.
-    // r starts at 0 (its limbs below the shift are not written) and aliases nothing.
+    // r[0, rn) = a[0, an) << s, the bits past rn dropped. Pre: r is 0 and aliases nothing.
     template <std::unsigned_integral L>
     constexpr void shift_left(L* r, std::size_t rn, const L* a, std::size_t an, int s) noexcept
     {
@@ -321,9 +317,8 @@ namespace q::detail
       return n;
     }
 
-    // Knuth's algorithm D (TAOCP 4.3.1): u has m limbs, v has n limbs with v[n−1] != 0 and m >= n.
-    // Writes the m−n+1 quotient limbs to q and the n remainder limbs to r;
-    // the caller provides the scratch un (m+1) and vn (n).
+    // Knuth's algorithm D (TAOCP 4.3.1): u has m limbs, v has n ≤ m with v[n−1] != 0.
+    // Writes m−n+1 quotient limbs to q and n remainder limbs to r; un (m+1 limbs) and vn (n) are scratch.
     template <std::unsigned_integral L>
     constexpr void divmod(const L* u, std::size_t m, const L* v, std::size_t n, L* q, L* r, L* un, L* vn) noexcept
     {
@@ -332,8 +327,7 @@ namespace q::detail
         if constexpr (bits<L> == 64)
           if (m >= 3)
           {
-            // u·2^s / (d·2^s), d normalized on the fly:
-            // one reciprocal, then two multiplications per limb; the remainder shifts back.
+            // One divisor limb: normalized, one reciprocal, two multiplications per limb.
             const int s  {std::countl_zero(v[0])};
             const L   d  {static_cast<L>(v[0] << s)};
             const L   inv{reciprocal(d)};
@@ -444,7 +438,6 @@ namespace q::detail
   }
 
   // x divided by p as often as p divides it (x ≠ 0), and how often.
-  // A wide x (with Word limbs) divides limb-wise; any other integer type by its own % and /.
   template <class I>
   constexpr std::int64_t strip_factor(I& x, std::uint64_t p)
   {
@@ -480,8 +473,7 @@ namespace q::detail
     }
   }
 
-  // x^n for n ≥ 0 by squaring.
-  // For exact multiplication only: a rounded product would round differently from the repeated product.
+  // x^n for n ≥ 0 by squaring. For exact multiplication only: a rounded product would differ from the repeated one.
   template <class T>
   constexpr T pow_by_squaring(T x, unsigned n)
   {

@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Internal: the logarithm and the square root of a multivector (math::log, math::sqrt), included by units/math.hpp
-// after exp (units/detail/geoalg_exp.hpp, whose domain facts and output rules they share).
+// Internal: the logarithm and the square root of a multivector (math::log, math::sqrt),
+// included by units/math.hpp after exp (units/detail/geoalg_exp.hpp, whose domain facts and output rules they share).
 //
 // The closed form on exp's domain: x = s + y, every two parts of y anticommute, so y·y = −z is a scalar, and
 //   log x = ½·log(s² + z) + y·f,
 //   f = atan2(√z, s)/√z     for z > 0 (complex numbers, quaternions, rotors),
 //       atanh(√−z/s)/√−z    for z < 0 (boosts, split-complex; √−z < s),
 //       1/s                 for z = 0 (dual numbers, light-like y).
-// Every part is correctly rounded onto its own grid by its own mode: in double, else in double-double, each part from
-// its error bound (closed_fast), and on the exact engine (closed_exact) where that leaves a part or the domain open.
 // The domain is s² + z > 0, and s > 0 where z ≤ 0, but for the principal value of a negative complex number,
 // log(−r) = log r + π i (one blade, squaring to −1). Where the argument's type proves the domain the result is plain,
 // else a std::expected with error::domain_error.
 //
-// The square root: with m = √(s² + z) and w = √(2(s + m)), √x = w/2 + y/w (for z ≥ 0 and z < 0 alike: (w/2)² + y·y/w²
-// = s and 2·(w/2)·y/w = y). The domain is s² + z ≥ 0 and s + m > 0, or x = 0; the principal value of a negative complex
-// number is √(−r) = √r i.
+// The square root: with m = √(s² + z) and w = √(2(s + m)), √x = w/2 + y/w (for z ≥ 0 and z < 0 alike:
+// (w/2)² + y·y/w² = s and 2·(w/2)·y/w = y). The domain is s² + z ≥ 0 and s + m > 0, or x = 0;
+// the principal value of a negative complex number is √(−r) = √r i.
+//
+// Every part is correctly rounded onto its own grid by its own mode: in double, else in double-double,
+// each part from its error bound (closed_fast), else on the exact engine (closed_exact).
 #ifndef LIBQ_UNITS_DETAIL_GEOALG_LOG_HPP
 #define LIBQ_UNITS_DETAIL_GEOALG_LOG_HPP
 
@@ -51,8 +52,8 @@ namespace q::detail::gaexp
   // The errors below are doubles, in units 2^-S: a quotient by a small number (a part of 2^-64 and less) multiplies its
   // error by more than 64 bits hold, at every precision. approx_within takes the last one, on a coarser scale.
 
-  // The error of t = div_q(x, y, S), x within ex units and y within ey units: the derivatives 1/y and t/y in real
-  // terms, plus the truncation; infinite where y may be 0.
+  // The error of t = div_q(x, y, S), x within ex units and y within ey units:
+  // the derivatives 1/y and t/y in real terms, plus the truncation; infinite where y may be 0.
   template <int S, std::size_t K>
   constexpr double quotient_error(const wide_sint<K>& y, double ex, double ey, const wide_sint<K>& t) noexcept
   {
@@ -95,10 +96,10 @@ namespace q::detail::gaexp
     return wide_rational<EB>{static_cast<wide_sint<EB>>(r), q.Den};
   }
 
-  // One part of log x on the integer path: the scalar part (Scalar), or y's part Part, with Sign the sign of
-  // CoDomain's part against its blade. A is s, Y[j] y's part j with its own blade's sign, exactly.
-  // G guard bits cover the quotients: by |s| and √|z| where they are not 0 (at least 2^-Rs and 2^-Rz/2 on the
-  // grids) and by s − √−z (at least (s² + z)/2s), and the factor |bⱼ| < 2^Mb.
+  // One part of log x on the integer path: the scalar part (Scalar), or y's part Part, with Sign the sign
+  // of CoDomain's part against its blade. A is s, Y[j] y's part j with its own blade's sign, exactly.
+  // G guard bits cover the quotients, by |s| and √|z| where they are not 0 (at least 2^-Rs and 2^-Rz/2 on the grids)
+  // and by s − √−z (at least (s² + z)/2s), and the factor |bⱼ| < 2^Mb.
   template <std::size_t E, std::size_t N, std::array<signed char, N> Sq, int G, int Mb, bool Principal>
   struct ga_log_core
   {
@@ -121,8 +122,8 @@ namespace q::detail::gaexp
       return {an * an * QI{z.Den} + QI{z.Num} * ad * ad, ad * ad * QI{z.Den}};
     }
 
-    // The rational results: the scalar part at s² + z = 1 (0), a blade part whose coefficient is 0, and y/s
-    // where y·y = 0. Elsewhere log is transcendental (Lindemann–Weierstrass), π included.
+    // The rational results: the scalar part at s² + z = 1 (0), a blade part whose coefficient is 0,
+    // and y/s where y·y = 0. Elsewhere log is transcendental (Lindemann–Weierstrass), π included.
     constexpr eng::maybe_exact<EX> exact() const
     {
       using R  = wide_rational<EX>;
@@ -283,8 +284,8 @@ namespace q::detail::gaexp
         return approx<K>::unresolved(T);
       const I      w {eng::sqrt_q(t2, T)};
       const double wr{scaled_double(w, T)};
-      // w = √t2: a t2 within 4 units of at least 17 moves w by 4/(w + w′) ≤ 4/(1.8w) units (w in real terms),
-      // and the floor by 1.
+      // w = √t2: a t2 within 4 units of at least 17 moves w by 4/(w + w′) ≤ 4/(1.8w)
+      // units (w in real terms), and the floor by 1.
       const double ew{4.0 / (1.8 * wr) * (1 + 0x1p-30) + 2};
       if (Scalar) // w/2: w at scale T + 1
         return approx_of(w, T + 1, ew);
@@ -386,11 +387,11 @@ namespace q::detail::gaexp
         return never_zero<num_t<std::tuple_element_t<scalar_index, DP>>>();
       return false;
     }();
-    // Bounds on the result's parts, above: |½ log q| for q in [2^-Rq, s² + Σ yⱼ²]; a blade part at most π
-    // (z > 0: |yⱼ|·θ/√z ≤ θ ≤ π), ½·log((s + λ)²/q) (z < 0), and |yⱼ|/|s| (z = 0).
+    // Upper bounds on the result's parts: |½ log q| for q in [2^-Rq, s² + Σ yⱼ²];
+    // a blade part at most π (z > 0: |yⱼ|·θ/√z ≤ θ ≤ π), ½·log((s + λ)²/q) (z < 0), and |yⱼ|/|s| (z = 0).
     static constexpr double scalar_bound = []
     {
-      // q at least 2^-Rq; at least s² where no square is positive (z ≥ 0) and s is never 0.
+      // q is at least 2^-Rq; at least s² where no square is positive (z ≥ 0) and s is never 0.
       double lo{Rq * 0.6931471805599453};
       if constexpr (has_scalar && !has_pos)
       {
@@ -471,9 +472,9 @@ namespace q::detail::gaexp
   }
 
 #ifndef LIBQ_MATH_NO_FP
-  // The fast tiers: every part in double (parts of up to ga_fp_limit bits), else in double-double, each decided onto
-  // its own grid from its error bound; where one part stays undecided, or the domain is not clear, the exact engine
-  // does the whole call.
+  // The fast tiers: every part in double (parts of up to ga_fp_limit bits), else in double-double,
+  // each decided onto its own grid from its error bound; where one part stays undecided, or the domain is not clear,
+  // the exact engine does the whole call.
   //
   // A tier's arithmetic: its real numbers; Op, at least every operation's relative error (a sum's is of |a| + |b|);
   // log, atan2 and atanh with their absolute bounds; and Widen, the margin on a part's bound.
@@ -572,14 +573,14 @@ namespace q::detail::gaexp
   //
   // With e = A::Op, and r a value's relative error bound:
   // - z = Σ -sqⱼ·yⱼ² is N products and N − 1 sums, each within e·Σ yⱼ², and yⱼ's own 2rⱼ·yⱼ² (bz);
-  //   q = s² + z adds (e + 2rₛ)·s² and the sum (bq). Their signs count only past 2^20 bounds, so every relative
-  //   error below stays under 2^-19 and Widen covers the second-order terms (and the bounds' own roundings).
+  // q = s² + z adds (e + 2rₛ)·s² and the sum (bq). Their signs count only past 2^20 bounds, so every relative error
+  // below stays under 2^-19 and Widen covers the second-order terms (and the bounds' own roundings).
   // - log q moves by bq/q; λ = √|z| is within rλ = ½·bz/|z| + e.
   // - θ = atan2(λ, s) moves by |sin 2θ|/2 ≤ ½ of its arguments' relative errors (|∂θ/∂ln λ| = λ|s|/q).
   // - atanh t, t = λ/s, moves by t/(1 − t²) = t·s²/q of t's.
-  // - m = √q within rm = ½·bq/q + e, so m + |s| (no cancellation) within rm + rₛ + e, and v = √((m + |s|)/2) within
-  //   half that and e more. For s ≥ 0, √x = v + y/2v; for s < 0 (z > 0), where s + m cancels, (s + m)/2 is
-  //   z/(2(m + |s|)) = (λ/2v)², so √x = λ/2v + y·v/λ.
+  // - m = √q within rm = ½·bq/q + e, so m + |s| (no cancellation) within rm + rₛ + e,
+  // and v = √((m + |s|)/2) within half that and e more. For s ≥ 0, √x = v + y/2v;
+  // for s < 0 (z > 0), where s + m cancels, (s + m)/2 is z/(2(m + |s|)) = (λ/2v)², so √x = λ/2v + y·v/λ.
   // With one blade (N = 1) λ = |y|, and its part needs no λ: atan2(y, s), atanh(y/s), y/s; y/2v, ±v.
   template <class A, class Domain, class CoDomain, closed_fn Fn, class Parts>
   [[gnu::always_inline]] inline bool closed_fast(const typename facts<Domain, CoDomain>::DP& px, Parts& out)
@@ -754,8 +755,8 @@ namespace q::detail::gaexp
   }
 #endif
 
-  // log or √ onto CoDomain, on the exact engine: CoDomain itself where the domain is proven and (Named) every part
-  // holds every value, else std::expected<CoDomain, error>.
+  // log or √ onto CoDomain, on the exact engine: CoDomain itself where the domain is proven and (Named)
+  // every part holds every value, else std::expected<CoDomain, error>.
   template <class Domain, class CoDomain, bool Named, closed_fn Fn>
   constexpr auto closed_exact(const Domain& x)
   {
@@ -840,8 +841,8 @@ namespace q::detail::gaexp
     }(std::make_index_sequence<F::NC>{});
   }
 
-  // log or √ onto CoDomain: the first fast tier inline, what it leaves out of line (the dd tier after the double
-  // one, its full kernels after its lean ones, then the exact engine); constant evaluation takes the exact engine.
+  // log or √ onto CoDomain: the first fast tier inline, what it leaves out of line (the dd tier after the double one,
+  // its full kernels after its lean ones, then the exact engine); constant evaluation takes the exact engine.
 #ifndef LIBQ_MATH_NO_FP
   template <class A, class Result, class Domain, class CoDomain, closed_fn Fn>
   [[gnu::always_inline]] inline bool closed_try(const Domain& x, std::optional<Result>& r)
@@ -894,8 +895,7 @@ namespace q::detail::gaexp
 
 namespace q::math::detail
 {
-  // log and √ of a multivector, or of a quantity of a blade: the closed form, every part of the output correctly
-  // rounded.
+  // log and √ of a multivector, or of a quantity of a blade.
   template <class Domain, q::detail::gaexp::closed_fn Fn>
   struct closed_kind
   {

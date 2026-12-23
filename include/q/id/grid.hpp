@@ -19,25 +19,21 @@
 
 namespace q
 {
-  // grid: structural NTTP type (public members only):
-  // an interval split into notch-sized steps (the notch must divide the interval; Notch == 0 allows every rational
-  // in it), optionally with a MaxDenominator bound.
-  // Its + - * / are the engine of compile-time result-grid inference:
-  // every num operator computes its result grid here, so the result holds every reachable value.
-  // Also here: bounds (closed, half_open, open), max_denominator, and raw_for (the storage a grid deduces).
-  // (grid_number, the type of a grid's limits, notch and bound: grid_rational.hpp.)
+  // grid: an interval split into steps of a notch, a structural type. The notch divides the interval;
+  // notch 0 means continuous, with a bound on the denominators.
+  // Its + - * / infer the result grids: every num operator computes its result's grid here,
+  // so that it holds every value.
+  // Also here: bounds (open limits), max_denominator, and raw_for, the storage a grid gets.
 
-  // A grid corner: a number (int / float / rational / grid number),
-  // or anything that converts to the 64-bit rational, such as a num (the grid number takes that one conversion).
+  // A grid corner: a number, or anything that converts to the 64-bit rational, such as a num.
   namespace detail
   {
     template <typename T>
     concept grid_number_like = std::convertible_to<T, grid_number>;
   } // namespace detail
 
-  // Which limits of a grid are values.
-  // A grid is always stored closed; an open limit is a spelling, moved in by one notch at construction,
-  // so {0, 360, bounds::half_open} is the grid {0, 359}, the same type.
+  // Which limits of a grid are values. A grid is always stored closed: an open limit moves in
+  // by one notch at construction, so {0, 360, bounds::half_open} is the grid {0, 359}, the same type.
   enum class bounds : unsigned char
   {
     closed,    // [Lower, Upper], the default
@@ -47,10 +43,9 @@ namespace q
 
   namespace detail
   {
-    // The largest fraction (numerator and denominator bits) a continuous grid's bound may size:
-    // past it a bound would size fractions without limit along an expression chain, so it is dropped.
-    // The grid is then unbounded, and no num has it (grid::validate): the operation that forms it is deleted.
-    // Fixed, so that every translation unit forms the same types.
+    // The largest fraction (numerator and denominator bits) that a continuous grid's bound may size.
+    // Past it the bound is dropped, and no num has the grid (grid::validate),
+    // so the operation that forms it is deleted. Fixed, so that every translation unit forms the same types.
     inline constexpr int max_fraction_bits = 1024;
 
     // gcd(1, lo, hi), the notch grid{lo, hi} derives: 1 / the lcm of the limits' denominators.
@@ -73,8 +68,8 @@ namespace q
     }
   } // namespace detail
 
-  // A continuous grid whose values have denominators of at most Value: id<"[0..1] <1000>">.
-  // The bound makes exact arithmetic predictable: the result type knows how large every fraction can get.
+  // A continuous grid's bound, id<"[0..1] <1000>">:
+  // the result type of an exact operation knows how large its fractions get.
   struct max_denominator
   {
     grid_number Value;
@@ -82,39 +77,33 @@ namespace q
     constexpr explicit max_denominator(const grid_number& v) : Value{v} {}
   };
 
-  // The limits are members of their own, not an interval, so a grid's type reads one level shorter.
+  // The limits are members of their own, not an interval, so that a grid's type reads shorter.
   struct grid
   {
     grid_number Lower;
     grid_number Upper;
     grid_number Notch;
-    // A continuous grid's bound on its values' denominators;
-    // 0 is unbounded (any rational in range), which a num does not take.
-    // Always 0 on a notched or point grid, whose lattice already bounds them, so a value set has one grid.
+    // A continuous grid's bound on its values' denominators; 0 is unbounded, which a num does not take.
+    // Always 0 on a notched or point grid, so that a set of values has one grid.
     grid_number MaxDenominator{0};
 
     grid() = default;
-    // Corner ctors accept any type convertible to `rational`:
-    // int/float/rational and any num / `_q` point (via its implicit `operator rational()`),
-    // so a num can be a grid corner.
-    // They stay *templates* (deducing the corner type) on purpose:
-    // a braced `{lo, hi}` can't deduce to a template parameter,
-    // so the `grid{{lo,hi}, notch}` spelling unambiguously picks `grid(interval, rational)` below.
-    // The conversion is resolved at the call site, so grid.hpp needs no dependency on `id`.
+    // The corners take any type that converts to rational, so a num can be one. They stay *templates*
+    // because a braced `{lo, hi}` cannot deduce one, so `grid{{lo, hi}, notch}` picks `grid(interval, …)` below.
+    // The conversion is resolved at the call, so this header does not depend on `id`.
     constexpr grid(detail::grid_number_like auto lower,
                    detail::grid_number_like auto upper,
                    detail::grid_number_like auto notch)
       : grid{q::interval{to_number(lower), to_number(upper)}, to_number(notch)} {}
-    // Two limits: the notch is derived, gcd(1, Lower, Upper),
-    // the coarsest step 1/k that keeps every integer and both limits on the lattice.
+    // Two limits: the notch is gcd(1, Lower, Upper), the coarsest step 1/k that keeps every integer and both limits.
     // Integer limits give 1; {0.5, 10} gives 1/2; {-1.2_q, 0.6_q} gives 1/5.
     constexpr grid(detail::grid_number_like auto lower, detail::grid_number_like auto upper)
       : grid{q::interval{to_number(lower), to_number(upper)}, derive_notch(lower, upper)} {}
     constexpr grid(detail::grid_number_like auto lower)
       : grid{q::interval{to_number(lower), to_number(lower)}, grid_number{0}} {}
     constexpr grid(q::interval val, grid_number notch) : Lower{val.Lower}, Upper{val.Upper}, Notch{notch} {}
-    // The same with open limits: {{0, 64}, per<16>, bounds::half_open} is {{0, 63.9375}, per<16>},
-    // and {0, 360, bounds::half_open} (notch derived from the limits as written) is {0, 359}.
+    // The same with open limits: {{0, 64}, per<16>, bounds::half_open} is {{0, 63.9375}, per<16>}.
+    // A derived notch comes from the limits as written.
     constexpr grid(detail::grid_number_like auto lower,
                    detail::grid_number_like auto upper,
                    detail::grid_number_like auto notch,
@@ -127,7 +116,7 @@ namespace q
     constexpr grid(q::interval val, max_denominator d)
       : Lower{val.Lower}, Upper{val.Upper}, Notch{0}, MaxDenominator{check_bound(val, d.Value)} {}
 
-    // The limits as an interval, for the interval arithmetic (a value: set Lower and Upper to change them).
+    // The limits as an interval (a value: set Lower and Upper to change them).
     [[nodiscard]] constexpr q::interval interval() const { return {Lower, Upper}; }
 
   private:
@@ -143,8 +132,7 @@ namespace q
       return d;
     }
 
-    // Moves iv's open limits in by one notch.
-    // (By name: the ctors are constexpr, and the grid-number operators consteval.)
+    // Moves iv's open limits in by one notch. (By name: the grid-number operators are consteval.)
     static constexpr q::interval close_bounds(q::interval iv, const grid_number& notch, bounds b)
     {
       if (b == bounds::closed)
@@ -173,9 +161,8 @@ namespace q
       return detail::derived_notch(to_number(lower), to_number(upper));
     }
 
-    // A floating-point limit is taken as its exact binary value, so 0.1 would derive a 2^-55 notch.
-    // Past 1/1024 the literal almost surely meant a decimal:
-    // reject it at compile time and point to the exact spellings.
+    // A floating-point limit is its exact binary value, so 0.1 would derive a notch of 2^-55.
+    // Past 1/1024 the author almost surely meant a decimal: reject it and point to the exact spellings.
     template <detail::grid_number_like T>
     static constexpr void check_short_binary([[maybe_unused]] T v)
     {
@@ -187,7 +174,7 @@ namespace q
     }
 
   public:
-    // Whether a num may have this grid: validate's conditions as one value.
+    // Whether a num may have this grid: validate's conditions as one value, which is cheap to check.
     [[nodiscard]] consteval bool valid() const
     {
       return Lower <= Upper && Notch >= 0 && interval().divides_evenly(Notch)
@@ -203,8 +190,7 @@ namespace q
       // Decoding is Lower + raw·Notch: a negative notch would count downward.
       static_assert(G.Notch >= 0,
                     detail::diag_text{} << "grid: the notch must be non-negative (notch " << G.Notch << ")");
-      // The values are Lower, Lower + Notch, …, Upper: the notch steps from Lower to Upper.
-      // Lower need not be a multiple of the notch ({{0.5, 10.5}, 1} holds 0.5, 1.5, …).
+      // Lower need not be a multiple of the notch: {{0.5, 10.5}, 1} holds 0.5, 1.5, …
       static_assert(G.interval().divides_evenly(G.Notch),
                     detail::diag_text{} << "grid: the notch must divide Upper − Lower evenly (notch " << G.Notch
                                         << ", Upper − Lower " << G.Upper - G.Lower << ")");
@@ -219,10 +205,8 @@ namespace q
       return true;
     }
 
-    // The steps of one notch from Lower to Upper, (Upper − Lower)/Notch:
-    // the largest index, one less than the number of values.
-    // Exact however large: with Upper = a/b, Lower = c/d and Notch = e/f it is (a·d − c·b)·f / (b·d·e),
-    // exact on a valid grid. 0 for a continuous grid.
+    // (Upper − Lower)/Notch: the largest index, one less than the number of values, exact however large;
+    // 0 for a continuous grid. With Upper = a/b, Lower = c/d and Notch = e/f it is (a·d − c·b)·f / (b·d·e).
     [[nodiscard]] consteval detail::grid_int step_count() const
     {
       using detail::grid_numerator, detail::grid_denominator;
@@ -238,21 +222,17 @@ namespace q
     // Bits needed to hold every slot index 0..step_count().
     [[nodiscard]] consteval int slot_bits() const { return bit_width_of(step_count()); }
 
-    // True when `v` is an *exact* slot: in the interval AND on a notch
-    // (notch-0 grids store verbatim, so any in-range value qualifies).
-    // Used to admit a single representable value (e.g. `0_q`) regardless of whole-range mapping.
+    // Whether `v` is a value of the grid.
     [[nodiscard]] constexpr bool representable(grid_number v) const noexcept
     {
       if (!includes(interval(), v))
         return false;
       if (Notch == 0)
         return MaxDenominator == 0 || !(detail::grid_numerator(MaxDenominator) < detail::grid_denominator(v));
-      // (Without forming (v − Lower)/Notch: on a fine notch it may leave the 64-bit rational
-      // although v lies on the lattice.)
+      // (Without forming (v − Lower)/Notch, which may leave the 64-bit rational.)
       return detail::grid_same_lattice(v, Lower, Notch);
     }
-    // A double exactly: one finer than 2^-62 fits no 64-bit rational store;
-    // a big grid number past 64 bits exists only at compile time.
+    // A double exactly: one finer than 2^-62 fits no 64-bit rational.
     template <std::floating_point T>
     [[nodiscard]] constexpr bool representable(T d) const noexcept
     {
@@ -272,20 +252,18 @@ namespace q
           return false;
         return representable(grid_number{d});
       }
-      // Big grid numbers: d as a transient fraction, which (unlike a big grid number) also exists at runtime.
+      // Big grid numbers: d as a transient fraction, which also exists at run time.
       const auto f{detail::big::fraction_of_float(d)};
       if (Notch == 0)
         return MaxDenominator == 0 || detail::big::compare(f.Den, MaxDenominator.numerator().magnitude()) <= 0;
       return detail::big::same_lattice(f, detail::fraction_of(Lower), detail::fraction_of(Notch));
     }
 
-    // Whether the lattice passes through 0: Lower is a multiple of the notch (every continuous grid is).
-    // An unanchored grid such as {{0.5, 10.5}, 1} has its values offset from the multiples of the notch.
+    // Whether the lattice passes through 0: Lower is a multiple of the notch (every continuous grid is anchored).
     [[nodiscard]] constexpr bool anchored() const { return detail::grid_divides_evenly(Lower, Notch); }
 
-    // The largest number every value is an integer multiple of: gcd(Notch, Lower),
-    // the notch on an anchored grid, finer on an unanchored one ({{0.5, 10.5}, 1}: 1/2).
-    // 0 for a continuous grid.
+    // The largest number that divides every value: gcd(Notch, Lower), the notch on an anchored grid,
+    // 1/2 for {{0.5, 10.5}, 1}. 0 for a continuous grid.
     [[nodiscard]] consteval grid_number value_unit() const
     {
       if (Notch == 0 || anchored())
@@ -293,7 +271,6 @@ namespace q
       return gcd(Notch, Lower);
     }
 
-    // operator== be default for structural type
     [[nodiscard]] constexpr bool operator==(const grid& rhs) const = default;
     [[nodiscard]] consteval grid operator-() const
     {
@@ -302,22 +279,18 @@ namespace q
       return g;
     }
 
-    // (Raw → double decoding lives in `detail::as_double` (id/detail/storage.hpp):
-    // the decode depends on the storage KIND, not the raw type's signedness:
-    // a whole-number grid above 0 has an unsigned raw that IS the value.)
+    // (Raw → double: `detail::as_double`, id/detail/storage.hpp. It depends on the storage,
+    // not on the raw's signedness: a whole-number grid above 0 has an unsigned raw that IS the value.)
   };
 
   namespace detail
   {
-    // Denominator bounds: every value of a grid is n/d with d ≤ den_bound and |n| ≤ num_bound.
-    // A lattice bounds d by its value unit's denominator (the lcm of Lower's and the notch's),
-    // a point by its own, a continuous grid by MaxDenominator; 0 is unbounded.
-    // The bounds hold for unreduced fractions too, so an exact result can be sized from its operands' bounds.
+    // Every value of a grid is n/d with d ≤ den_bound and |n| ≤ num_bound.
+    // d is the denominator of a lattice's value unit, of a point itself, or a continuous grid's MaxDenominator;
+    // 0 is unbounded. The bounds hold for unreduced fractions too, so they size an exact result.
     constexpr bool continuous_grid(const grid& g) { return g.Notch == 0 && g.Lower != g.Upper; }
 
-    // Whether g's step count fits uint64: a builtin index (else g stores a wide one),
-    // and that count as the builtin (0 when it does not fit).
-    // Internal: the public counts are step_count_of<T> and step_t<T>, nums of any size.
+    // Whether g's step count fits uint64, a builtin index, and that count (0 when it does not fit).
     consteval bool max_index_representable(const grid& g)
     {
       return !(grid_int{std::numeric_limits<std::uint64_t>::max()} < g.step_count());
@@ -327,8 +300,7 @@ namespace q
       return max_index_representable(g) ? static_cast<std::uint64_t>(g.step_count()) : std::uint64_t{0};
     }
 
-    // Whether a num on g exists (grid::validate): a lattice, a point, or a continuous grid with a bound.
-    // An exact result whose fractions would pass 1024 bits (detail::max_fraction_bits) has none.
+    // Whether a num on g exists: a lattice, a point, or a continuous grid with a bound.
     constexpr bool bounded_grid(const grid& g) { return !continuous_grid(g) || g.MaxDenominator != 0; }
 
     consteval grid_int den_bound(const grid& g)
@@ -352,15 +324,13 @@ namespace q
     consteval grid_int num_bound(const grid& g) { return num_bound(g.interval(), den_bound(g)); }
 
     // The result grid of an exact op whose values are continuous on `iv` with denominators ≤ d (0: unbounded).
-    // The bound is kept while it can size a fraction within detail::max_fraction_bits;
-    // else the grid is unbounded.
+    // The bound is kept while its fractions stay within detail::max_fraction_bits.
     consteval grid bounded_continuous(const interval& iv, grid_int d)
     {
       grid g{iv, grid_number{0}};
       if (d == grid_int{0} || iv.Lower == iv.Upper) // a point has its own denominator
         return g;
-      // Each limit is a value of the result, but an operator's interval may be wider than the values it reaches:
-      // cover the limits' denominators.
+      // The limits are values of the result too: cover their denominators.
       d = std::max({d, grid_denominator(iv.Lower), grid_denominator(iv.Upper)});
       const grid_int n{num_bound(iv, d)};
       if (bit_width_of(n) + bit_width_of(d) > detail::max_fraction_bits)
@@ -369,11 +339,9 @@ namespace q
       return g;
     }
 
-    // The value index v/Notch of a double v rounded onto G by mode M,
-    // the integer storage's rule (rounding_of; ties of `nearest` half away from zero).
-    // G is anchored with a power-of-two notch whose values double holds (double_exact),
-    // so v/Notch is exact and below 2^53 for every v in range.
-    // G and M are template parameters so each store compiles to its own branch-free rounding.
+    // The value index v/Notch of a double v, rounded onto G by mode M.
+    // G is anchored with a power-of-two notch whose values double holds, so v/Notch is exact and below 2^53.
+    // G and M are template parameters, so each store compiles to its own branch-free rounding.
     template <grid G, round_mode M>
     [[nodiscard]] constexpr std::int64_t snap_double_index(double v) noexcept
     {
@@ -393,11 +361,9 @@ namespace q
         return t;
     }
 
-    // Raw of a point grid (Lower == Upper): its value lives in the type, so the raw is empty.
-    // It acts as index slot 0 (constructible from any index, converting to integer 0),
-    // so the index-storage decode (Lower + raw·Notch) yields the point's value without special cases.
-    // Declared [[no_unique_address]] in id,
-    // a point member of another struct (also marked [[no_unique_address]]) takes no space.
+    // The raw of a point (Lower == Upper): empty, since the value is in the type.
+    // It reads as index 0, so Lower + raw·Notch gives the value without a special case.
+    // id marks it [[no_unique_address]]; mark a point member of your own the same, and it takes no space.
     struct point_slot
     {
       constexpr point_slot() = default;
@@ -410,26 +376,22 @@ namespace q
       constexpr auto operator<=>(const point_slot&) const = default;
     };
 
-    // Notch 1 from an integer Lower: the values are integers, so a raw can hold the value itself (value storage).
-    // {{0.5, 10.5}, 1} has notch 1 but not integer values.
+    // Notch 1 from an integer Lower: the values are integers, so a raw can hold the value itself.
     constexpr bool unit_lattice(const grid& g) noexcept
     {
       return g.Notch == 1 && grid_denominator(g.Lower) == grid_int{1};
     }
 
-    // Both endpoints lie in int64:
-    // the signed value raw candidates (and every `trunc(endpoint)` constant) are only meaningful then.
+    // Both limits lie in int64: only then is a signed value raw possible.
     constexpr bool fits_int64(const interval& iv) noexcept
     {
       return iv.Lower >= rational{std::numeric_limits<std::int64_t>::min()}
           && iv.Upper <= rational{std::numeric_limits<std::int64_t>::max()};
     }
 
-    // Storage is a function of the grid alone.
-    // Order: point → empty point_slot; notch zero → an exact fraction (no integer index space);
-    // more than 2^64 slots → a wide_int index;
-    // a whole-number grid → its value where that costs no width (deduces_value);
-    // otherwise the unsigned 0-based index.
+    // Storage is a function of the grid alone, in this order: a point is empty;
+    // a continuous grid is an exact fraction; more than 2^64 slots are a wide_int index;
+    // a whole-number grid is its value where that costs no width (deduces_value); anything else is the 0-based index.
 
     // Unsigned index raw for G's slots: a builtin up to 64 bits, else wide.
     template <grid G>
@@ -439,10 +401,9 @@ namespace q
     template <grid G>
     using value_uint_for_t = int_for_bits_t<bit_width_of(grid_numerator(G.Upper)), false>;
 
-    // A whole-number grid stores the value itself where that is free:
-    // below zero a signed value (within int64); from 0 the index is the value;
-    // above 0 the value when its unsigned type is no wider than the index's
-    // ({5, 100} stores 5..100 in a uint8_t, {200, 300} the index 0..100, as 300 needs 16 bits).
+    // A whole-number grid stores the value itself where that is free: below 0 a signed value;
+    // from 0 the index is the value; above 0 when its type is no wider than the index's
+    // ({5, 100} stores 5..100 in a uint8_t, {200, 300} the index 0..100).
     template <grid G>
     inline constexpr bool deduces_value = []
     {
@@ -458,8 +419,8 @@ namespace q
         return sizeof(value_uint_for_t<G>) <= sizeof(index_raw_for_t<G>);
     }();
 
-    // A continuous grid stores its value as an exact fraction: the 64-bit rational,
-    // or past it a reduced fraction of K-limb integers, K sized from the bounds, so every value fits.
+    // A continuous grid stores an exact fraction: the 64-bit rational, or past it a reduced fraction
+    // of K-limb integers, K sized from the bounds.
     template <grid G>
     inline constexpr bool bound_fits_rational =
       !(grid_int{std::numeric_limits<std::int64_t>::max()} < den_bound(G))
@@ -503,14 +464,12 @@ namespace q
       return grid_int{0} < v && v == (grid_int{1} << (bit_width_of(v) - 1));
     }
 
-    // Dyadic grid: power-of-2 notch denominator and Lower denominator,
-    // so every on-grid value is a binary fraction (a double when it fits double_exact).
+    // Dyadic: the notch and Lower have power-of-two denominators, so every value is a binary fraction.
     template <grid G>
     inline constexpr bool dyadic_grid =
       G.Notch != 0 && is_pow2(grid_denominator(G.Notch)) && is_pow2(grid_denominator(G.Lower));
 
-    // Bits of |r · 2^f|: an integer on a dyadic grid, where r's denominator is a power of two dividing 2^f
-    // (0 for r == 0).
+    // Bits of |r · 2^f|, an integer on a dyadic grid (0 for r == 0).
     constexpr int scaled_numerator_bits(const grid_number& r, int f) noexcept
     {
       const grid_int n{grid_numerator(r)};
@@ -519,11 +478,8 @@ namespace q
       return bit_width_of(abs(n)) + f - (bit_width_of(grid_denominator(r)) - 1);
     }
 
-    // `fp`-exactness of a dyadic grid: the IEEE-754 path equals the exact grid arithmetic
-    // iff, at the coarsest-magnitude end, the value's ULP is no coarser than the notch.
-    // Writing v = N·2^(−f) with f = log2(den(Notch)), that is |N| < 2^Digits (the significand)
-    // AND f ≤ MaxF (notch ≥ the smallest normal, so no on-grid value is subnormal).
-    // The overflow ceiling is unreachable once |N| < 2^Digits.
+    // Whether a floating-point type holds every value of a dyadic grid. With v = N·2^(−f), f = log2(den(Notch)):
+    // |N| < 2^Digits (the significand) and f ≤ MaxF (no value is subnormal).
     template <grid G, int Digits, int MaxF>
     constexpr bool compute_fp_exact() noexcept
     {
@@ -531,8 +487,7 @@ namespace q
         return false;
       else
       {
-        // f: the finest power of two among the values,
-        // the notch's, or Lower's on an unanchored grid ({{0.25, 4.25}, 1}: 2^-2).
+        // f: the finest power of two among the values, Lower's on an unanchored grid ({{0.25, 4.25}, 1}: 2^-2).
         constexpr int f{bit_width_of(grid_denominator(G.value_unit())) - 1};
         return f <= MaxF && scaled_numerator_bits(G.Lower, f) <= Digits
             && scaled_numerator_bits(G.Upper, f) <= Digits;
@@ -543,10 +498,8 @@ namespace q
     template <grid G>
     inline constexpr bool double_exact = compute_fp_exact<G, 53, 1022>();
 
-    // The notch of a × b.
-    // A product (La + i·Na)(Lb + j·Nb) differs from La·Lb by multiples of Na·Nb, Na·Lb and Nb·La;
-    // on an anchored operand its term is already a multiple of Na·Nb, so only an unanchored operand adds one.
-    // A point c (notch 0) scales the other lattice: the notch becomes N·|c|.
+    // The notch of a × b. A product (La + i·Na)(Lb + j·Nb) differs from La·Lb by multiples of Na·Nb, Na·Lb and Nb·La;
+    // an anchored operand's term is already a multiple of Na·Nb. A point c scales the other lattice: N·|c|.
     consteval grid_number product_notch(const grid& a, const grid& b)
     {
       const bool  ap{a.Lower == a.Upper}, bp{b.Lower == b.Upper};
@@ -562,14 +515,13 @@ namespace q
     }
   } // namespace detail
 
-  // operator+ - * /: templates on G = grid, so no conversion reaches them,
-  // and a num (which converts to its point grid) never lands here when its own operator is constrained away.
+  // Templates on G = grid, so that no conversion reaches them and a num never lands here
+  // when its own operator is constrained away.
   template <std::same_as<grid> G>
   [[nodiscard]] consteval grid operator+(const G& lhs, const G& rhs)
   {
-    // A continuous operand makes the sum continuous,
-    // with denominators at most the product of the operands' bounds.
-    // (A point, also notch 0, shifts the other lattice: gcd(0, n) = n is its notch.)
+    // A continuous operand makes the sum continuous, with denominators at most the product of the bounds.
+    // (A point, also notch 0, only shifts the other lattice.)
     if (detail::continuous_grid(lhs) || detail::continuous_grid(rhs))
       return detail::bounded_continuous(lhs.interval() + rhs.interval(),
                                         detail::den_bound(lhs) * detail::den_bound(rhs));
@@ -585,9 +537,7 @@ namespace q
   template <std::same_as<grid> G>
   [[nodiscard]] consteval grid operator*(const G& lhs, const G& rhs)
   {
-    // A point operand c (notch 0) scales the other lattice exactly: its notch becomes N·|c|,
-    // so `x * detail::point_v<c>` keeps integer storage instead of turning continuous.
-    // A continuous product bounds its denominators by the product of the operands' bounds.
+    // A point operand c scales the other lattice exactly, to the notch N·|c|, which keeps integer storage.
     const interval    i{lhs.interval() * rhs.interval()};
     const grid_number n{detail::product_notch(lhs, rhs)};
     if (n == 0 && i.Lower != i.Upper)
@@ -599,12 +549,11 @@ namespace q
   [[nodiscard]] consteval std::expected<grid, error> operator/(const G& lhs, const G& rhs)
   {
     const interval& r{rhs.interval()};
-    // A nonzero point divisor c scales the other lattice exactly, as in operator*:
-    // its notch becomes N/|c|, so `x / detail::point_v<c>` keeps integer storage instead of turning continuous.
+    // A nonzero point divisor c does the same: N/|c|.
     if (r.Lower == r.Upper && r.Lower != 0 && lhs.Notch != 0)
       return grid{*(lhs.interval() / r), lhs.Notch / abs(r.Lower)};
-    // Any other quotient is continuous: x = p/a over y = r/b is p·b/(a·r),
-    // so its denominators stay within den_bound(lhs)·num_bound(rhs).
+    // Any other quotient is continuous: p/a over r/b is p·b/(a·r),
+    // so denominators stay within den_bound(lhs)·num_bound(rhs).
     const detail::grid_int qd{detail::den_bound(lhs) * detail::num_bound(rhs)};
     auto continuous = [&](const interval& i) { return detail::bounded_continuous(i, qd); };
     if (!includes(r, 0))
@@ -612,12 +561,9 @@ namespace q
     if (r.Lower == 0 && r.Upper == 0)
       return std::unexpected{error::division_by_zero};
 
-    // The divisor interval holds 0: `step` bounds the nonzero divisor magnitudes from below,
-    // splitting it into positive [step, Upper] and negative [Lower, −step];
-    // with both present the result is their union.
-    // Every lattice value is a multiple of the value unit (the notch when anchored, finer when not:
-    // {{-1.5, 1.5}, 1} holds ±0.5), and a bounded continuous value p/q has q ≤ MaxDenominator.
-    // An unbounded continuous divisor comes arbitrarily close to zero: no bounded quotient.
+    // The divisor's interval holds 0. `step` bounds the nonzero divisors from below, which splits it into [step, Upper]
+    // and [Lower, −step]; the result is the union of both quotients. The step is the value unit, or 1/MaxDenominator.
+    // An unbounded continuous divisor comes arbitrarily close to 0: no quotient.
     if (rhs.Notch == 0 && rhs.MaxDenominator == 0)
       return std::unexpected{error::overflow};
     const grid_number step{rhs.Notch != 0 ? rhs.value_unit() : 1 / rhs.MaxDenominator};
@@ -639,15 +585,13 @@ namespace q
     }
   } // namespace detail
 
-  // hull: the smallest grid that represents every value of both operands exactly:
-  // interval hull + notch gcd, refined by the offset between the two lattices when they do not line up
-  // ({{0, 2}, 1} and {{0.5, 1.5}, 1} hull to notch 1/2).
-  // A continuous operand (Notch 0) makes the hull continuous.
+  // hull: the smallest grid that holds every value of both operands: the interval hull on the gcd of the notches,
+  // refined by the offset between two lattices that do not line up ({{0, 2}, 1} and {{0.5, 1.5}, 1} give notch 1/2).
   [[nodiscard]] consteval grid hull(const grid& lhs, const grid& rhs)
   {
     const interval iv{detail::interval_hull(lhs.interval(), rhs.interval())};
-    // A continuous operand makes the hull continuous, bounded by the larger bound (unbounded if either is);
-    // a point (also notch 0) joins the other lattice through the offset between them.
+    // A continuous operand makes the hull continuous, with the larger bound;
+    // a point joins the other lattice through its offset.
     if (detail::continuous_grid(lhs) || detail::continuous_grid(rhs))
     {
       const detail::grid_int a{detail::den_bound(lhs)}, b{detail::den_bound(rhs)};

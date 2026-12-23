@@ -16,15 +16,12 @@
 #include <optional>
 #include <utility>
 
-// Exact values of nums the 64-bit paths cannot hold: a wide index raw (more than 2^64 slots),
-// or grid numbers past 64 bits.
-// On an anchored grid Lower/Notch is an integer m (slot_base), so a value is its value index J = m + raw times
-// Notch, exactly; an unanchored grid counts in its value unit gcd(Notch, Lower) instead.
-// wide_rational<K> carries a value as an unreduced fraction of K-limb integers:
-// comparisons cross-multiply, and a store divides by the target notch and rounds by the policy's mode.
-// K is sized from the grids involved (exact_limbs):
-// every exact computation is at most a product of two values over a third notch,
-// so three times the widest value suffices. Binary operations widen to the wider operand.
+// Exact values of nums that the 64-bit paths cannot hold: a wide index raw, or grid numbers past 64 bits.
+// On an anchored grid a value is its value index J = m + raw times Notch, with the integer m = Lower/Notch (slot_base);
+// an unanchored grid counts in its value unit gcd(Notch, Lower).
+// wide_rational<K> carries a value as an unreduced fraction of K-limb integers. A comparison cross-multiplies;
+// a store divides by the target notch and rounds. An exact computation is at most a product
+// of two values over a third notch, so K is three times the widest value of the grids involved (exact_limbs).
 namespace q::detail
 {
 
@@ -69,7 +66,7 @@ namespace q::detail
     return {-a.Num, a.Den};
   }
 
-  // A rational, or a grid number (a limit or a notch, of any size), as an exact value.
+  // A rational or a grid number, of any size, as an exact value.
   template <std::size_t K = exact_min_limbs, class R>
     requires std::same_as<R, rational> || std::same_as<R, grid_number>
   constexpr wide_rational<K> exact_of(const R& r) noexcept
@@ -89,8 +86,8 @@ namespace q::detail
     return grid_numerator(a) * grid_denominator(b) / (grid_denominator(a) * grid_numerator(b));
   }
 
-  // m = Lower/Notch, the value index of slot 0 (0 for a continuous grid).
-  // An integer only on an anchored grid: the paths that use it require one.
+  // m = Lower/Notch, the value index of slot 0 (0 for a continuous grid):
+  // an integer on an anchored grid, which the paths that use it require.
   template <num_like B>
   inline constexpr grid_int slot_base = notched<B> ? exact_quotient(lower_of<B>, notch_of<B>) : grid_int{0};
 
@@ -110,8 +107,8 @@ namespace q::detail
   // The bits of |v| for a grid integer.
   constexpr int grid_bits(const grid_int& v) { return bit_width_of(abs(v)); }
 
-  // The bits of B's values as fractions J·n/d: the numerator and the denominator together.
-  // (A grid of small values alone, [1e-200..1e-195], has a negative magnitude, but its denominator is no shorter.)
+  // The bits of B's values as fractions J·n/d, the numerator and the denominator together.
+  // (A grid of small values alone, [1e-200..1e-195], still has a long denominator.)
   template <num_like B>
   inline constexpr int exact_value_bits = []
   {
@@ -183,12 +180,9 @@ namespace q::detail
     return {f.Num / g, f.Den / g};
   }
 
-  // x rounded by M onto the fractions with denominator at most D (D ≥ 1):
-  // the two Farey neighbours l ≤ x ≤ u of order D, found by walking the Stern–Brocot tree in batched
-  // (semiconvergent) steps, then picked by M.
-  // floor, ceil and trunc take a side; nearest the closer one, a tie away from zero;
-  // half_even the closer one, a tie to the even numerator (else the smaller denominator).
-  // The products are exact in twice x's width.
+  // x rounded by M onto the fractions with denominator at most D: the two Farey neighbours of order D, found
+  // by walking the Stern–Brocot tree in batched steps, then picked by M. A tie of half_even goes to the even numerator,
+  // else the smaller denominator. The products are exact in twice x's width.
   template <round_mode M, std::size_t K>
   constexpr wide_rational<K> round_to_denominator(const wide_rational<K>& x, const wide_sint<K>& D) noexcept
   {
@@ -246,7 +240,7 @@ namespace q::detail
     return {static_cast<wide_sint<K>>(neg ? -p : p), static_cast<wide_sint<K>>(q)};
   }
 
-  // v in lowest terms as the fraction raw F, when F's grid proves it fits.
+  // v in lowest terms as the fraction raw F, which F's grid proves fits.
   template <typename F, std::size_t K>
   constexpr F fraction_raw_of(const wide_rational<K>& v) noexcept
   {
@@ -264,8 +258,8 @@ namespace q::detail
     return wide_rational<K>{static_cast<wide_sint<K>>(r.Num), static_cast<wide_sint<K>>(r.Den)};
   }
 
-  // A double of magnitude at least 2^64 (so an integer) as an exact value for a store into L.
-  // Past L's magnitude only its side matters, so a value just beyond the grid stands in.
+  // A double of magnitude at least 2^64, an integer, for a store into L. Past L's magnitude only its side matters,
+  // so a value just beyond the grid stands in.
   template <num_like L>
   constexpr wide_rational<exact_limbs<L>> exact_of_large(double d) noexcept
   {
@@ -289,11 +283,9 @@ namespace q::detail
     return {d < 0 ? -n : n, e >= 0 ? I{1} : I{1} << -e};
   }
 
-  // A wider floating point's exact value (long double):
-  // the sum of the doubles it splits into, each the rounding error of the last,
-  // over 2^1130 (below the least subnormal's 2^-1074 · 2^-53 mantissa scale).
-  // Past the double range a stand-in: ±2^1100 beyond every limit,
-  // or ±2^-1130 for a part below the subnormals (below every notch, so it only rounds).
+  // A long double's exact value: the sum of the doubles it splits into, over 2^1130.
+  // Past the double range a stand-in: ±2^1100, beyond every limit,
+  // or ±2^-1130 for a part below the subnormals, which only rounds.
   template <std::floating_point T>
   constexpr wide_rational<36> exact_of_long_double(T v) noexcept
   {
@@ -318,10 +310,8 @@ namespace q::detail
     return reduced(wide_rational<36>{num, I{1} << shift});
   }
 
-  // The nearest T to an exact value (ties to even), rounded once from the exact quotient:
-  // its top digits + 2 bits and a sticky bit, then scaled by exact powers of two.
-  // For a T wider than double (long double), whose digits a double would drop.
-  // Past T's range ±infinity, below half its least subnormal ±0.
+  // The T nearest an exact value, ties to even: its top digits + 2 bits and a sticky bit, rounded once and scaled
+  // by exact powers of two. For a T wider than double. Past T's range ±infinity, below half its least subnormal ±0.
   template <std::floating_point T, std::size_t K>
   constexpr T nearest_float(const wide_rational<K>& f) noexcept
   {
@@ -353,8 +343,7 @@ namespace q::detail
       m += U{1};
     if (bit_width_of(m) - 1 - s + drop > lim::max_exponent - 1) // rounded up past the largest finite
       return neg ? -lim::infinity() : lim::infinity();
-    // m ≤ 2^p is exact in T, limb by limb;
-    // the scaling by 2^(drop − s) in steps of 2^±64 stays exact (every step lies between m and the result).
+    // m ≤ 2^p is exact in T, limb by limb, and so is every step of the scaling by 2^±64.
     T x{std::accumulate(std::rbegin(m.Word), std::rend(m.Word), T{0},
                         [](T acc, std::uint64_t w) { return acc * static_cast<T>(0x1p64) + static_cast<T>(w); })};
     for (int k = drop - s; k != 0;)
@@ -384,14 +373,14 @@ namespace q::detail
     return rational_from_parts(static_cast<std::uint64_t>(neg ? -r.Num : r.Num), neg ? -den : den);
   }
 
-  // The reduced value as a 64-bit rational, when a grid proves it fits.
+  // A value whose grid proves that it fits, as a 64-bit rational.
   template <std::size_t K>
   constexpr rational rational_of(const wide_rational<K>& f) noexcept
   {
     return narrow_reduced(reduced(f));
   }
 
-  // The same, or overflow when it does not fit.
+  // … or overflow when it does not fit.
   template <std::size_t K>
   constexpr std::expected<rational, error> try_rational(const wide_rational<K>& f) noexcept
   {
@@ -403,10 +392,8 @@ namespace q::detail
     return narrow_reduced(r);
   }
 
-  // Text → an exact value, for values that outgrow the 64-bit rational parse
-  // (parse falls back here on error::overflow):
-  // the grammar of parse_text (scan_number: radix prefixes, ' separators, '.', e and p exponents, N/D),
-  // built in K limbs. Anything K limbs cannot hold reports overflow.
+  // Text → an exact value, in the grammar of parse_text, built in K limbs:
+  // parse falls back here when the 64-bit rational overflows. Anything that K limbs cannot hold is overflow.
   template <std::size_t K>
   constexpr std::expected<wide_rational<K>, error> parse_exact(const char* first, const char* last) noexcept
   {
@@ -467,15 +454,14 @@ namespace q::detail
     return parse_fraction(first, last, one, [](const wide_rational<K>& d) { return d.Num.is_zero(); });
   }
 
-  // The text parse's width: about 1200 decimal digits or a 10^±1200 exponent, past every grid's own values.
+  // The width of that parse: about 1200 decimal digits or a 10^±1200 exponent, past every grid's own values.
   inline constexpr std::size_t parse_limbs = 64;
 
-  // The bits of B's finest denominator: every grid value and every midpoint between two lies 0 or at least
-  // 2^−(bits + 1) from 0.
+  // The bits of B's finest denominator: a grid value or a midpoint is 0 or at least 2^−(bits + 1) from it.
   template <num_like B>
   inline constexpr int finest_den_bits = bit_width_of(den_bound(grid_of<B>));
 
-  // Bounds on log2|v| of one number in the literal grammar (lo ≤ log2|v| < hi), from its digits and exponent alone;
+  // Bounds on log2|v| of one number in the literal grammar, from its digits and exponent alone;
   // empty for malformed text or zero.
   struct log2_bounds
   {
@@ -514,12 +500,10 @@ namespace q::detail
     return log2_bounds{lo, hi};
   }
 
-  // A number past the wide parse (1e-5000, 1e5000, either as N/D) still has a store.
-  // One nearer 0 than every value and midpoint of B rounds and range-checks like any other such value of its sign:
-  // ±2^−(finest_den_bits + 2) stands in.
-  // One past every limit of B overflows, or clamps onto the bound, like any other:
-  // ±2^(exact_value_bits + 2) stands in, unless Wrap, whose fold needs the exact value.
-  // Empty unless the text's magnitude, bounded from its digits and exponents, is that small or that large.
+  // A stand-in for a number past the wide parse (1e-5000, 1e5000, either as N/D).
+  // One nearer 0 than every value and midpoint of B rounds like any such value of its sign:
+  // ±2^−(finest_den_bits + 2). One past every limit overflows or clamps like any other:
+  // ±2^(exact_value_bits + 2), unless Wrap, whose fold needs the exact value. Empty for any other text.
   template <num_like B, std::size_t K, bool Wrap = false>
   constexpr std::optional<wide_rational<K>> stand_in(const char* first, const char* last) noexcept
   {
@@ -547,8 +531,7 @@ namespace q::detail
     return std::nullopt;
   }
 
-  // n / d (d != 0) rounded to an integer by M, with div_rounded's sign rules.
-  // Exact: d divides n (from the same division).
+  // n / d (d != 0) rounded to an integer by M. Exact: d divides n.
   template <std::size_t K>
   struct rounded_quotient
   {
@@ -572,7 +555,7 @@ namespace q::detail
     return rounded_div_exact<M>(n, d).Quot;
   }
 
-  // The value index of f on L's lattice (f / Notch) rounded by M, minus the slot base: L's slot offset.
+  // L's slot of f, rounded by M: the value index f / Notch minus the slot base.
   // Exact is false when f lies between notches.
   template <std::size_t K>
   struct exact_index_result
@@ -607,8 +590,7 @@ namespace q::detail
     }
   }
 
-  // x rounded by P's rounding to a fraction of L's bound (a bounded continuous grid: denominators ≤ MaxDenominator),
-  // limits aside.
+  // x rounded onto a fraction of L's bound, limits aside.
   template <num_like L, typename P, std::size_t K>
   constexpr wide_rational<K> round_to_bound(const wide_rational<K>& x)
   {
@@ -616,9 +598,8 @@ namespace q::detail
       x, static_cast<wide_sint<K>>(grid_numerator(grid_of<L>.MaxDenominator)));
   }
 
-  // v (within one step of L's limits) rounded by P onto L, exactly:
-  // a notched L's slot straight from the exact index (no value in between, which for a span past 2^64 has no
-  // 64-bit rational), a continuous L's fraction on its bound.
+  // v, within one step of L's limits, rounded by P onto L: a notched L's slot straight from the exact index,
+  // since the value between may have no 64-bit rational; a continuous L's fraction on its bound.
   template <num_like L, typename P>
   constexpr rounded_raw<L> exact_round_into_range(const rational& v)
   {
@@ -640,9 +621,7 @@ namespace q::detail
     }
   }
 
-  // The raw of a slot offset (0 … step count) in L's storage.
-  // W is any signed integer holding the offset and the value index J = offset + Lower/Notch:
-  // int64, a wide_int, a wide_sint.
+  // The raw of a slot offset (0 … step count). W is any signed integer that holds the offset and the value index.
   template <num_like L, typename W>
   constexpr raw_t<L> raw_of_slot(const W& offset) noexcept
   {
@@ -657,8 +636,7 @@ namespace q::detail
     }
   }
 
-  // The raw a default-constructed B holds: 0 when its grid holds 0, else Lower.
-  // (A lattice holds 0 only when anchored: 0's slot offset −Lower/Notch is then an integer.)
+  // The raw of a default-constructed B: 0 when its grid holds 0, else Lower.
   template <num_like B>
   inline constexpr raw_t<B> default_raw = []() -> raw_t<B>
   {
@@ -680,33 +658,26 @@ namespace q::detail
       return raw_of_slot<B>(grid_int{0});
   }();
 
-  // Wrapping value-index arithmetic, the integer path of + and ×.
-  // wrap_work_t<Result> is unsigned and as wide as Result's raw (at least 64 bits).
-  // + − × wrap modulo 2^bits, so any expression whose true value is a Result raw comes out exact,
-  // however far its intermediates wrapped.
-  // Each operand enters as its value index J = value/Notch
-  // (an index raw plus Lower/Notch; a value raw as is, value storage having notch 1).
+  // Wrapping value-index arithmetic, the integer path of + and ×. wrap_work_t<Result> is unsigned and as wide
+  // as Result's raw. + − × wrap modulo 2^bits, so an expression whose true value is a Result raw comes out exact,
+  // however far its intermediates wrapped. Each operand enters as its value index J.
   template <num_like Result>
   using wrap_work_t = std::conditional_t<wide_index_storage<Result>, raw_t<Result>, std::uint64_t>;
 
-  // An operand's value-index range in Units: Lower/Unit … Upper/Unit.
+  // The range of an operand's counts of Unit.
   template <num_like X, grid_number Unit>
   inline constexpr grid_int units_lo = exact_quotient(lower_of<X>, Unit);
   template <num_like X, grid_number Unit>
   inline constexpr grid_int units_hi = exact_quotient(upper_of<X>, Unit);
 
-  // Whether from_value_in_units<Result, Unit> divides:
-  // the result is counted in a unit finer than its notch (or off its lattice's multiples).
+  // Whether from_value_in_units<Result, Unit> divides: Unit is finer than the result's notch.
   template <num_like Result, grid_number Unit>
   inline constexpr bool divides_units = !(point_storage<Result> || (anchored<Result> && Unit == notch_of<Result>));
 
-  // The work type of an integer + or ×: signed int64 when every value index involved
-  // (each operand in its unit, the result in its notch, and the result's slot offsets) provably fits,
-  // so nothing wraps and the compiler keeps the value ranges, as the builtin paths always did;
-  // else the wrapping type, or, when a division follows (which a wrapped value cannot take), an exact signed one.
-  // URes is the unit the result is counted in
-  // (its notch, or a finer unit that also divides its Lower when the grids do not pass through 0);
-  // its slot offsets in that unit are what from_value_in_units divides.
+  // The work type of an integer + or ×: int64 when every value index involved provably fits,
+  // so that nothing wraps and the compiler keeps the value ranges;
+  // else the wrapping type, or an exact signed one when a division follows, which a wrapped value cannot take.
+  // URes is the unit the result is counted in: its notch, or a finer unit when the grids do not pass through 0.
   template <num_like Result, num_like L, grid_number UL, num_like R, grid_number UR,
             grid_number URes = notch_of<Result>>
   inline constexpr int index_work_bits =
@@ -725,8 +696,7 @@ namespace q::detail
   {
     if constexpr (index_storage<X> && std::is_integral_v<W>)
     {
-      // In W's unsigned twin: a raw past W's max (a step count past 2^63 from a negative base)
-      // wraps back onto the index, which fits W.
+      // In W's unsigned twin: a raw past W's max, from a negative base, wraps back onto the index.
       using U = std::make_unsigned_t<W>;
       return static_cast<W>(static_cast<U>(slot_base<X>.template truncate_to<W>()) + static_cast<U>(x.raw()));
     }
@@ -736,8 +706,7 @@ namespace q::detail
       return static_cast<W>(x.raw());
   }
 
-  // The unit an integer path counts X's values in: its value unit (the notch on an anchored grid),
-  // or |c| for a point c.
+  // The unit an integer path counts X's values in: its value unit, or |c| for a point c.
   template <num_like X>
   inline constexpr grid_number unit_of = point_grid<X> ? abs(lower_of<X>) : grid_of<X>.value_unit();
 
@@ -754,14 +723,12 @@ namespace q::detail
     }
   }();
 
-  // x's value in Units, an integer: the unit divides x's notch and Lower, or x's value for a point.
-  // W holds every value involved, or is the wrapping work type (wrap_work_t), where they count modulo 2^bits:
-  // a constant of the grids enters as truncate_to<W>, the exact value when it fits and its residue when it does
-  // not (a point 2^99 plus a num on [0, 9]: the sum's index is exact however the terms wrapped).
+  // x's value as a count of Units, an integer. W holds every value involved, or is the wrapping work type,
+  // where they count modulo 2^bits: a constant of the grids then enters as truncate_to<W>,
+  // its residue where it does not fit (a point 2^99 plus a num on [0, 9]).
   template <typename W, grid_number Unit, num_like X>
   constexpr W value_in_units(const X& x) noexcept
   {
-    // A point (Lower == Upper) holds its value in the type.
     if constexpr (point_grid<X>)
     {
       constexpr grid_int q{exact_quotient(lower_of<X>, Unit)};
@@ -769,9 +736,8 @@ namespace q::detail
     }
     else if constexpr (!anchored<X>)
     {
-      // An index raw (integer value storage has integer values): Lower in units, plus raw notches of scale units
-      // each. raw·scale, the offset from Lower, can pass W while the value fits:
-      // an integral W computes in its unsigned twin, as value_index does.
+      // Lower in units, plus raw notches of `scale` units each. The offset raw·scale can pass W while the value fits,
+      // so an integral W computes in its unsigned twin.
       constexpr grid_int base{exact_quotient(lower_of<X>, Unit)}, scale{exact_quotient(notch_of<X>, Unit)};
       if constexpr (std::is_integral_v<W>)
       {
@@ -804,8 +770,7 @@ namespace q::detail
       return Result::from_raw(static_cast<raw_t<Result>>(j), unsafe);
   }
 
-  // The Result whose value is j Units (on its lattice by construction;
-  // an exact division when Unit is finer than its notch).
+  // The Result whose value is j Units; an exact division when Unit is finer than its notch.
   template <num_like Result, grid_number Unit, typename W>
   constexpr Result from_value_in_units(const W& j) noexcept
   {
@@ -822,8 +787,7 @@ namespace q::detail
                               unsafe);
   }
 
-  // The exact result of grid arithmetic:
-  // the value is on the result lattice and inside its interval by construction, so it maps straight to a raw.
+  // An exact result of grid arithmetic lies on the result's lattice, inside its interval, so it maps straight to a raw.
   template <num_like Result, std::size_t K>
   constexpr Result exact_result(const wide_rational<K>& v) noexcept
   {

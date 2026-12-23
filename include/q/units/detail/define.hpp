@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Internal: include <q/units.hpp> (or units/core.hpp), not this directly.
+// Internal: include <q/units.hpp> or <q/units/core.hpp>.
 #ifndef LIBQ_UNITS_DETAIL_DEFINE_HPP
 #define LIBQ_UNITS_DETAIL_DEFINE_HPP
 
@@ -41,8 +41,8 @@
 // but is another type. In a header it is inline constexpr, so that every translation unit has the same one.
 namespace q
 {
-  // A definition object of type T, named by a template argument:
-  // T{name, args…} as a static member, which gives it static storage and one identity.
+  // A definition object of type T, named by a template argument: T{name, args…} as a static member,
+  // which gives it static storage and one identity.
   template <class T, detail::symbol_text Name, auto... Args>
   struct definition
   {
@@ -60,9 +60,8 @@ namespace q
       return mag<lower_of<typename Q::rep>> * unit_type<Q::unit>{};
     }
 
-    // What a unit is defined by, as its key: a unit (si::joule / si::second),
-    // a kind (the base unit of that kind), or the quantity it equals (1.8288_q * si::metre):
-    // its number times its unit.
+    // What a unit is defined by, as its key: a unit (si::joule / si::second), a kind (the base unit of that kind),
+    // or the quantity it equals (1.8288_q * si::metre), its number times its unit.
     template <auto Def>
     struct unit_definition
     {
@@ -95,16 +94,14 @@ namespace q
     Offset   = detail::offset_of(P::origin) + lower_of<typename Q::rep> * magnitude_of(Q::unit).Ratio;
   }
 
-  // unit<"sym", definition, options>: a unit of your own.
-  // The definition is the quantity it equals (1.8288_q * si::metre), another unit (si::joule / si::second),
-  // or a kind, whose base unit it then is.
+  // unit<"sym", definition, options>: a unit of your own. The definition is the quantity it equals
+  // (1.8288_q * si::metre), another unit (si::joule / si::second), or a kind, whose base unit it then is.
   template <detail::symbol_text Sym, auto Def, unit_options O = {}>
   inline constexpr auto unit =
     detail::unit_tag<definition<unit_def, Sym, detail::unit_definition<Def>::value, O>::value>;
 
-  // kind<"name", parent, options>: a kind of quantity.
-  // The parent is a kind (depth under length), a product of kinds (speed: length / duration)
-  // or a dimension (a base quantity).
+  // kind<"name", parent, options>: a kind of quantity. The parent is a kind (depth under length),
+  // a product of kinds (speed: length / duration) or a dimension (a base quantity).
   template <detail::symbol_text Name, auto Parent, kind_options O = {}>
   inline constexpr auto kind = detail::kind_tag<definition<kind_def, Name, Parent, O>::value>;
 
@@ -117,9 +114,8 @@ namespace q
   template <detail::symbol_text Sym, detail::symbol_text Dimension, unit_options O = {}>
   inline constexpr auto base_unit = unit<Sym, kind<Dimension, base_dimension<Dimension>>, O>;
 
-  // origin<"name", where>: where points count from.
-  // An absolute origin is named by a kind or a dimension; any other lies at a point of one:
-  // origin<"ice_point", si::absolute_zero + 273.15_q * si::kelvin>.
+  // origin<"name", where>: where points count from. An absolute origin is named by a kind or a dimension;
+  // any other lies at a point of one: origin<"ice_point", si::absolute_zero + 273.15_q * si::kelvin>.
   template <detail::symbol_text Name, auto Def>
   inline constexpr auto origin = detail::origin_tag<definition<origin_def, Name, Def>::value>;
 
@@ -141,16 +137,15 @@ namespace q
   } // namespace detail
 
   // defined_by<d>: the unit, kind or origin that the named definition object d defines
-  // (a unit_def, kind_def, origin_def or basis_vector_def). Diagnostics and symbols spell it by d's name.
+  // (a unit_def, kind_def, origin_def or basis_vector_def), spelled in diagnostics and symbols by d's name.
   template <const auto& D>
   inline constexpr auto defined_by = detail::defined_by<D>();
 
-  // pi: the number π as a unit, exactly.
-  // A unit that is a multiple of π says so, and conversions between such units stay exact:
-  //   unit<"°", "1/180"_q * pi * si::radian>, unit<"tr", 2_q * pi * si::radian>.
+  // pi: the number π as a unit. A unit that is a multiple of π says so, and conversions between such units stay exact:
+  // unit<"°", "1/180"_q * pi * si::radian>, unit<"tr", 2_q * pi * si::radian>.
   inline constexpr auto pi = detail::mag_pi * one;
-  // A quantity times or over pi: the same number, in a unit scaled by π (pi * (2 * si::second) is 2 [π s]);
-  // value_cast rounds it once.
+  // A quantity times or over pi: the same number, in a unit scaled by π
+  // (pi * (2 * si::second) is 2 [π s]); value_cast rounds it once.
   template <quantity_like QR>
   [[nodiscard]] constexpr auto operator*(decltype(pi), const QR& q)
   {
@@ -173,8 +168,8 @@ namespace q
     return detail::mag_pi * v;
   }
 
-  // basis_vector<"e₁", geometric<+1>>: a basis vector, by how it multiplies: geometric<S> for a geometric algebra,
-  // by its square S (+1, -1 or 0).
+  // basis_vector<"e₁", geometric<+1>>: a basis vector and how it multiplies:
+  // geometric<S> for a geometric algebra, by its square S (+1, -1 or 0); inner; or polynomial.
   template <detail::symbol_text Sym, detail::basis_rule Rule, unit_options O = {}>
   inline constexpr auto basis_vector = detail::unit_tag<definition<basis_vector_def, Sym, Rule, O>::value>;
 } // namespace q

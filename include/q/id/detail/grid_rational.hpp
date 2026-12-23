@@ -10,25 +10,17 @@
 
 #include <utility> // std::unreachable
 
-// The grid-number vocabulary.
-// A grid's limits and notch (what interval and grid are made of) are grid_numbers of any size:
-// inline while they fit the 64-bit rational, else an interned big_rational
-// (C++26 static reflection, std::define_static_object), so equal values stay the same template argument.
-//   grid_number                            the type of a grid's limits and notch
-//   grid_int                               exact integers for grid computations (step counts, value indices),
-//                                          wide enough for every grid
-//   grid_numerator(r), grid_denominator(r) a grid number's signed numerator and positive denominator as grid_int
-//                                          (also for a rational)
-//   grid_divides_evenly                    a / n is an integer (true for n == 0)
-//   grid_same_lattice                      (a − b) / n is an integer (true for n == 0)
-//   fits_rational(r), to_rational(r)       whether, and as which 64-bit rational, a grid number serves the 64-bit
-//                                          fast paths
-// + − × /, abs and gcd are grid_number's own (hidden friends).
+// The numbers of a grid, of any size: inline while they fit the 64-bit rational, else an interned big_rational.
+//   grid_number                             a limit or a notch
+//   grid_int                                an exact integer: step counts, value indices
+//   grid_numerator(r), grid_denominator(r)  the signed numerator and the positive denominator as grid_int
+//   grid_divides_evenly(a, n)               a / n is an integer (true for n == 0)
+//   grid_same_lattice(a, b, n)              (a − b) / n is an integer (true for n == 0)
+//   fits_rational(r), to_rational(r)        for the 64-bit fast paths
 namespace q::detail
 {
-  // (a − b) / n is an integer (true for n == 0), for 64-bit rationals.
-  // A difference past the rational range is tested in four limbs:
-  // (a − b)/n = (a_n·b_d − b_n·a_d)·n_d / (a_d·b_d·n_n), whose products of three 64-bit magnitudes fit.
+  // grid_same_lattice for 64-bit rationals. A difference past their range is tested in four limbs:
+  // (a − b)/n = (a_n·b_d − b_n·a_d)·n_d / (a_d·b_d·n_n).
   constexpr bool same_lattice64(const rational& a, const rational& b, const rational& n)
   {
     if (n == 0)
@@ -48,19 +40,13 @@ namespace q::detail
 
 namespace q
 {
-  // grid_number: an exact rational of any size, and a structural type,
-  // the type of a grid's limits, notch and bound, of _g and of lower_of, upper_of and notch_of.
-  // A value that fits the 64-bit rational is held inline, as detail::rational holds it
-  // (the numerator's magnitude, and the denominator with the sign),
-  // so a grid's type reads short: grid_number{1, 100, 0} is 1/100.
-  // Zero is all zero bits, grid_number{0, 0, 0}, which a mangled name leaves out
-  // (and with it the MaxDenominator of every grid but a continuous one).
-  // A larger value is an interned big_rational, which exists only at compile time, marked by Den == 0 and Num == 1
-  // (tested instead of the pointer: under -fsanitize=null GCC cannot compare an interned pointer with nullptr
-  // in a constant expression).
-  // Zero takes the 64-bit paths without a big value: it is decided inside the Den == 0 branch,
-  // so the paths of the other inline values are as before.
-  // One form per value, reduced and inline whenever it fits, so equal values are the same template argument.
+  // grid_number: an exact rational of any size, a structural type. It is the type of a grid's limits, notch and bound,
+  // of _g and of lower_of, upper_of and notch_of.
+  // A value that fits the 64-bit rational is held inline, as detail::rational holds it, so a grid's type reads short:
+  // grid_number{1, 100, 0} is 1/100. Zero is all zero bits, which a mangled name leaves out.
+  // A larger value is an interned big_rational, marked by Den == 0 and Num == 1. (The mark is tested, not the pointer:
+  // under -fsanitize=null GCC cannot compare an interned pointer with nullptr in a constant expression.)
+  // One form per value, so equal values are the same template argument.
   struct grid_number
   {
     std::uint64_t               Num{0};
@@ -103,7 +89,7 @@ namespace q
           return; // zero: all zero bits
         Num = b.Num.Small;
         const std::int64_t d{static_cast<std::int64_t>(b.Den.Small)};
-        // A denominator is positive: the optimizer then knows Den != 0 here, so big() never reads Big (null).
+        // A denominator is positive: the optimizer then knows that Den != 0, so big() never reads Big here.
         [[assume(d > 0)]];
         Den = b.Num.negative() ? -d : d;
         return;
@@ -120,15 +106,15 @@ namespace q
       }
     }
 
-    // The value as a big_rational: a copy of the interned one, or built from the inline parts, in lowest terms.
+    // The value as a big_rational, in lowest terms.
     [[nodiscard]] constexpr detail::big_rational big() const
     {
       if (Den == 0)
       {
         if (Num == 0)
           return detail::big_rational{};
-        // Interned: run time makes no value past 64 bits, it only copies a constant's, so Big is set
-        // (the optimizer sees a run-time value's Big as null and would warn of its dereference).
+        // At run time only a constant's big value is copied, so Big is set.
+        // (The optimizer would warn of its dereference.)
         if !consteval
         {
           if (Big == nullptr)
@@ -156,7 +142,7 @@ namespace q
       return Den != 0 ? (Den == 1 || Den == -1) : Num == 0 || Big->is_integer();
     }
 
-    // A reduced 64-bit rational (what the checked ops return) as it is held: inline, zero as all zero bits.
+    // A reduced 64-bit rational as it is held: inline, zero as all zero bits.
     static constexpr grid_number of_reduced(const detail::rational& r) noexcept
     {
       grid_number g;
@@ -174,7 +160,7 @@ namespace q
       return Den != 0 ? detail::rational_from_parts(Num, Den) : detail::rational{};
     }
 
-    // Implicit, so every 64-bit path keeps working on a small grid.
+    // Implicit, so that the 64-bit paths work on a small grid.
     // A value past 64 bits fails the build when such a path meets it.
     constexpr operator detail::rational() const
     {
@@ -189,7 +175,7 @@ namespace q
     constexpr explicit operator double() const { return static_cast<double>(big()); }
     constexpr explicit operator float() const { return static_cast<float>(big()); }
 
-    // By content, never by address (see Den): both inline (zero too), or both interned.
+    // By content, never by address.
     friend constexpr bool operator==(const grid_number& a, const grid_number& b)
     {
       if (a.Den != b.Den || a.Num != b.Num)
@@ -203,7 +189,7 @@ namespace q
       return a.big() <=> b.big();
     }
 
-    // The arithmetic by name, for run-time paths on 64-bit values.
+    // By name, for run-time paths on 64-bit values.
     static constexpr grid_number neg(const grid_number& a)
     {
       if (a.Den == 0)
@@ -212,8 +198,8 @@ namespace q
       r.Den = -r.Den;
       return r;
     }
-    // Two values that fit take the 64-bit checked ops, whose results are reduced; a result past them, or a value
-    // past 64 bits, the big ones. (A big operation builds and reduces big_ints even for small values.)
+    // Two values that fit take the 64-bit checked ops, which reduce; anything else the big ones,
+    // which are slow even for small values.
     static constexpr grid_number add(const grid_number& a, const grid_number& b)
     {
       if (a.fits_rational() && b.fits_rational())
@@ -244,7 +230,7 @@ namespace q
       return detail::big_rational::div(a.big(), b.big());
     }
 
-    // Found by argument-dependent lookup, from every namespace.
+    // Found by argument-dependent lookup.
     friend constexpr grid_number abs(grid_number a)
     {
       if (a.Den == 0)
@@ -268,10 +254,8 @@ namespace q
     friend consteval grid_number operator*(const grid_number& a, const grid_number& b) { return mul(a, b); }
     friend consteval grid_number operator/(const grid_number& a, const grid_number& b) { return div(a, b); }
 
-    // Mixed with an integer or the 64-bit rational:
-    // each converts to both grid_number and rational, so these exact overloads keep the operators unambiguous.
-    // (A comparison with the 64-bit rational compares in place:
-    // it needs no reduced form, so a run-time range check forms no big value.)
+    // Exact overloads for an integer or the 64-bit rational, which convert to both grid_number and rational.
+    // (A comparison with a rational needs no reduced form, so a run-time range check forms no big value.)
     template <detail::big_operand T>
     friend constexpr std::strong_ordering operator<=>(const grid_number& a, const T& b)
     {
@@ -299,14 +283,13 @@ namespace q
 
 namespace q::detail
 {
-  // A grid number as a transient fraction, for tests that run at run time too.
+  // As a transient fraction, for tests that run at run time too.
   constexpr big::fraction fraction_of(const grid_number& r) { return fraction_of(r.big()); }
 
   constexpr grid_int grid_numerator(const grid_number& r) { return r.numerator(); }
   constexpr grid_int grid_denominator(const grid_number& r) { return r.denominator(); }
 
-  // (a − b) / n is an integer (true for n == 0): b and a share n's lattice.
-  // No big value is formed, so the test runs at run time too.
+  // (a − b) / n is an integer: b and a share n's lattice. No big value is formed, so it runs at run time too.
   constexpr bool grid_same_lattice(const grid_number& a, const grid_number& b, const grid_number& n)
   {
     if (n == 0)
@@ -316,13 +299,12 @@ namespace q::detail
     return big::same_lattice(fraction_of(a), fraction_of(b), fraction_of(n));
   }
 
-  // (The convention, as in divides_evenly: everything divides 0 evenly.)
+  // (Everything divides 0 evenly.)
   constexpr bool grid_divides_evenly(const grid_number& a, const grid_number& n)
   {
     return grid_same_lattice(a, grid_number{0}, n);
   }
 
-  // The 64-bit rational of a grid number, for the 64-bit fast paths.
   constexpr bool fits_rational(const grid_number& r) { return r.fits_rational(); }
   constexpr rational to_rational(const grid_number& r) { return r; }
 
@@ -358,16 +340,12 @@ namespace q::detail
     return grid_number{q};
   }
 
-  // An unsigned number in [first, last) in the whole literal grammar
-  // (scan_number: 0x and 0b prefixes, ' separators, a point, an e±n or p±n exponent), taken exactly, of any size:
-  // the scan's failure (e_exponent_numerator_overflow: an exponent past max_exp), else none and the value in out.
-  // The _g and _q literals (parse_grid_literal) and an id's text (detail/id_text.hpp) read numbers here.
+  // An unsigned number in [first, last) in the whole literal grammar, exactly and of any size: the scan's failure,
+  // else none and the value in out. The _g and _q literals and an id's text (id/detail/id_text.hpp) read numbers here.
   consteval parse_fail scan_exact(const char* first, const char* last, grid_number& out, int max_exp = 10000)
   {
-    // The value is m·B^e (B the radix), times 2^±n or 10^±n.
-    // Zero digits are held back (zeros) and multiplied in only before a later nonzero digit,
-    // so trailing zeros (1.000…) never grow m. m is a transient magnitude, interned once at the end
-    // (as a grid_int each digit past 64 bits interned a value).
+    // The value is m·B^e (B the radix), times 2^±n or 10^±n. Zero digits are held back and multiplied in only before
+    // a later nonzero digit, so trailing zeros never grow m, a transient magnitude interned once at the end.
     big::mag m;
     int      e{0}, zeros{0};
     const scanned_number sc{scan_number(
@@ -407,8 +385,7 @@ namespace q::detail
     return parse_fail::none;
   }
 
-  // parse_grid_literal: the exact literal (scan_exact), of any size.
-  // The _g literal, and _q (its point); parse_number reads the same grammar into the 64-bit rational.
+  // The _g literal, and _q, its point.
   template <char... Chars>
   consteval grid_number parse_grid_literal()
   {
@@ -426,9 +403,8 @@ namespace q::detail
     return out;
   }
 
-  // The checked builder of per<D> below, so a static_assert here fires at the user's spelling.
-  // D is an integer of at least 1, a builtin or a grid number of any size:
-  // 1/D as the 64-bit rational where it fits one, else a grid number.
+  // The checked builder of per<D>, so that a static_assert fires at the user's spelling.
+  // D is an integer of at least 1, of any size.
   template <auto D>
   consteval auto make_per()
   {
@@ -455,17 +431,12 @@ namespace q::detail
 
 namespace q
 {
-  // The grid-building helpers.
-  // per<D> is the step 1/D, the common notch (per<256> is Q·8; per<2^70>, with D a grid number, is a notch past
-  // 64 bits).
-  // Any other exact ratio is the point "N/D"_q (id/detail/core.hpp):
-  // a limit like -1.2_q for -1.2, or another step like ("360/4096"_q).
-  // Integer steps are plain integers ({{0, 100}, 5}); grid::validate rejects a negative notch however it is spelled.
+  // per<D> is the step 1/D: per<256>, per<0x1p70_g>. Any other ratio is a point, "360/4096"_q,
+  // and an integer step a plain integer.
   template <auto D>
   inline constexpr auto per = detail::make_per<D>();
 
-  // A grid number of any size: id<"[0..1267650600228229401496703205376]">,
-  // an exact decimal notch {{0, 1}, 1e-30_g}, or a binary one 0x1p-100_g.
+  // A grid number of any size: 1267650600228229401496703205376_g, 1e-30_g, 0x1p-100_g.
   inline namespace literals
   {
     template <char... Chars>

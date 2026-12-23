@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The compile-time algebra of units.hpp: dimensions, magnitudes, quantity kinds, point origins, units, named units,
+// The compile-time algebra of units: dimensions, magnitudes, kinds, point origins, units, named units,
 // references and the exact unit conversion of a number.
-// Internal: include <q/units.hpp> or <q/units/core.hpp>.
-// Defines LIBQ_UNITS_WHY_PI, which units/core.hpp undefines.
+// Internal: include <q/units.hpp> or <q/units/core.hpp>. Defines LIBQ_UNITS_WHY_PI, which units/core.hpp undefines.
 #ifndef LIBQ_UNITS_DETAIL_ALGEBRA_HPP
 #define LIBQ_UNITS_DETAIL_ALGEBRA_HPP
 
@@ -34,16 +33,15 @@ namespace q
 {
   using q::grid_number;
 
-  // The units, kinds, origins and basis vectors a text names live in q::units and the namespaces in it: the
-  // catalog's (q::units::si, …) and your own. A text reads nothing elsewhere. q sees them all: si::metre.
+  // The units, kinds, origins and basis vectors a text names live in q::units and the namespaces in it,
+  // the catalog's (q::units::si, …) and your own; a text reads nothing elsewhere. q sees them all: si::metre.
   namespace units
   {
   }
   using namespace units;
 
-  // dimension: a product of base dimensions to integer powers.
-  // Every base dimension is a base_dimension<"name">: the SI ones (length, mass, time…) and yours (currency,
-  // information) alike. Angle is dimensionless, as in SI.
+  // dimension: a product of base dimensions to integer powers. Every base dimension is a base_dimension<"name">,
+  // the SI ones (length, mass, time…) as well as yours (currency, information). Angle is dimensionless, as in SI.
   struct unit_def;
 
   namespace detail
@@ -62,7 +60,7 @@ namespace q
       friend constexpr bool operator==(const basis_rule&, const basis_rule&) = default;
     };
 
-    // A name of a kind or an origin: letters, digits and _ (a quantity's type spells it: [m]{height}, @ice_point).
+    // A name of a kind or an origin: letters, digits and _, as a quantity's type spells it ([m]{height}, @ice_point).
     constexpr bool identifier_name(std::string_view s)
     {
       for (char c : s)
@@ -70,7 +68,7 @@ namespace q
           return false;
       return !s.empty();
     }
-    // A kind's or an origin's name, checked: one there, and an identifier_name.
+    // A kind's or an origin's name, checked: not empty, and an identifier_name.
     template <q::detail::fixed_string Empty, q::detail::fixed_string Bad>
     constexpr std::string_view checked_name(std::string_view name)
     {
@@ -80,8 +78,8 @@ namespace q
         q::detail::constexpr_error<Bad>();
       return name;
     }
-    // A unit's symbol (and its ASCII one), as a quantity's type spells it: no space, '*', '/', '^', bracket or
-    // parenthesis ([km/h]).
+    // A unit's symbol (and its ASCII one), checked: no space, '*', '/', '^', bracket or parenthesis,
+    // as a quantity's type spells it ([km/h]).
     constexpr std::string_view unit_symbol_of(std::string_view s)
     {
       for (char c : s)
@@ -104,8 +102,7 @@ namespace q
   inline constexpr detail::basis_rule geometric = detail::geometric_rule(Square);
 
   // inner: the rule of a basis vector of Rⁿ with the dot product: b·b = 1 and b₁·b₂ = 0,
-  // so the product of two vectors is their dot product, a number.
-  // It is not associative: (b₁b₁)b₂ = b₂, but b₁(b₁b₂) = 0.
+  // so the product of two vectors is their dot product, a number. Not associative: (b₁b₁)b₂ = b₂, but b₁(b₁b₂) = 0.
   inline constexpr detail::basis_rule inner{detail::basis_product::inner, 1};
 
   // polynomial: the rule of a polynomial's variable x: x·x = x², and x commutes with everything,
@@ -115,9 +112,8 @@ namespace q
   namespace detail
   {
     // A base dimension: base_dimension<"currency"> (units/detail/define.hpp).
-    // A basis vector is one too (see basis_vector): its Rule says how it multiplies, and Vector is its unit.
-    // Vector is read only for a basis vector. A vector's exponent (a geometric or an inner one's) is 0 or 1;
-    // a polynomial variable's is any, as a unit's.
+    // A basis vector is one too: its Rule says how it multiplies, and Vector (read only for one) is its unit.
+    // The exponent of a geometric or an inner vector is 0 or 1; a polynomial variable's is any, as a unit's.
     struct base_dimension_def
     {
       std::string_view Name;
@@ -150,11 +146,10 @@ namespace q
 
   struct dimension
   {
-    // The base dimensions, sorted by name, and their exponents (none zero).
-    // Interned in static storage with std::define_static_array, as big grid numbers' limbs are,
-    // so a dimension holds any number of them.
-    // Two arrays of scalars, not one of pairs: GCC 16 cannot intern an array of a class type that equals one
-    // already interned.
+    // The base dimensions, sorted by name, and their exponents (none zero), interned in static storage
+    // with std::define_static_array, so a dimension holds any number of them.
+    // (Two arrays of scalars, not one of pairs: GCC 16 cannot intern an array of a class type
+    // that equals one already interned.)
     const detail::base_dimension_def* const* Base{};
     const std::int8_t*               Exp{};
     std::size_t                      Size{0}; // tested instead of the pointers (see big_int::Size)
@@ -307,7 +302,7 @@ namespace q
     }
   } // namespace detail
 
-  // The dimension of one base dimension (its exponent 1).
+  // The dimension of one base dimension (exponent 1).
   constexpr dimension dimension_of(const detail::base_dimension_def& b)
   {
     detail::exponents u;
@@ -318,9 +313,8 @@ namespace q
   // The dimension of a number.
   inline constexpr dimension dim_one{};
 
-  // Blades: the basis vectors of a dimension (its polynomial variables are not in its blade).
-  // A blade's canonical value is the product of its basis vectors in name order;
-  // two different basis vectors anticommute and each squares to its Square.
+  // Blades: the basis vectors of a dimension (polynomial variables are not in its blade).
+  // A blade's canonical value is the product of its basis vectors in name order.
   namespace detail
   {
     // A blade being computed: its basis vectors, sorted by name.
@@ -375,8 +369,7 @@ namespace q
           m.push_back({d.Base[i], d.Exp[i]});
       return m;
     }
-    // The order of monomials: by total degree, then by variable (the higher power of the first variable first):
-    // 1, x, y, x², x y, y².
+    // The order of monomials: by total degree, then the higher power of the first variable first: 1, x, y, x², x y, y².
     constexpr bool monomial_less(const dimension& a, const dimension& b)
     {
       const monomial x{monomial_of(a)}, y{monomial_of(b)};
@@ -419,9 +412,8 @@ namespace q
       }
     }
 
-    // The sign s of A·B = s·(A ⊕ B), A and B canonical: -1 for each pair out of name order,
-    // times the square of each basis vector in both. 0 when a null vector meets itself
-    // or two different inner vectors meet.
+    // The sign s of A·B = s·(A ⊕ B), A and B canonical: -1 for each pair out of name order, times the square
+    // of each basis vector in both. 0 when a null vector meets itself or two different inner vectors meet.
     constexpr int blade_sign(const blade& a, const blade& b)
     {
       int s{1};
@@ -440,7 +432,7 @@ namespace q
         }
       return s;
     }
-    // a·b into a (the symmetric difference); the sign of the product.
+    // a·b into a (the symmetric difference); returns the sign of the product.
     constexpr int blade_mul(blade& a, const blade& b)
     {
       const int   s{blade_sign(a, b)};
@@ -546,23 +538,22 @@ namespace q
     return detail::mag_t<A / B>{};
   }
 
-  // kind_def: a quantity kind (length, height, speed, energy, torque…).
-  // A named kind's definition is a static object (units/detail/define.hpp); the tags users write (isq::height) carry
-  // a pointer to it. A kind has a parent (height → altitude → length) or a recipe (speed = length / time), or both
-  // (velocity: a speed whose recipe is displacement / duration).
-  // Distinct starts a separate kind under its parent: it never converts implicitly across that boundary
-  // (angular_measure vs a dimensionless ratio).
+  // kind_def: a quantity kind (length, height, speed, energy, torque…), a static object (units/detail/define.hpp);
+  // the tags users write (isq::height) carry a pointer to it.
+  // A kind has a parent (height → altitude → length) or a recipe (speed = length / time), or both (velocity:
+  // a speed whose recipe is displacement / duration). Distinct starts a separate kind under its parent:
+  // it never converts implicitly across that boundary (angular_measure vs a dimensionless ratio).
   struct kind_def;
   struct origin_def;
 
   namespace detail
   {
-    // A reference to a kind's definition, a static object (a parent kind, a unit's kind, a quantity's kind).
-    // None is the named object kind_def::none, never null: a reference is tested by content (detail::has:
-    // kind_def::none has no name), never against nullptr, and compared by content, never by address
-    // (under GCC's -fsanitize=undefined `&obj == nullptr`, and under -fsanitize=pointer-compare `&a == &b`,
-    // is no constant expression). A plain pointer, so that a type which holds one prints and mangles the
-    // definition's name: (& q::units::isq::length_def).
+    // A reference to a kind's definition (a parent kind, a unit's kind, a quantity's kind).
+    // None is the named object kind_def::none, never null: a reference is tested (detail::has)
+    // and compared by content, never by address. (Under GCC's -fsanitize=undefined `&obj == nullptr`,
+    // and under -fsanitize=pointer-compare `&a == &b`, is no constant expression.)
+    // A plain pointer, so that a type which holds one prints and mangles the definition's name:
+    // (& q::units::isq::length_def).
     using kind_ref = const kind_def*;
 
     constexpr bool has(kind_ref k);
@@ -592,7 +583,7 @@ namespace q
 
   namespace detail
   {
-    // An anonymous kind expression: what length / time is, before it is named.
+    // An anonymous kind expression: what length / time is before it is named.
     struct kind_expr
     {
       recipe    Recipe{};
@@ -601,10 +592,10 @@ namespace q
   } // namespace detail
 
   // A kind's options, all optional:
-  //   .distinct  true for a kind that never mixes with its siblings, although
-  //              they share a dimension (activity and frequency are both 1/s)
-  //   .recipe    the quantities it is made of, for a child that has a recipe of
-  //              its own (velocity: displacement / duration, under speed)
+  //   .distinct  true for a kind that never mixes with its siblings, although they share a dimension
+  //              (activity and frequency are both 1/s)
+  //   .recipe    the quantities it is made of, for a child that has a recipe of its own
+  //              (velocity: displacement / duration, under speed)
   struct kind_options
   {
     bool      distinct{false};
@@ -619,8 +610,8 @@ namespace q
     recipe           Recipe{};
     bool             Distinct{false};
 
-    // The kind_def that means none: no name. (A static member: an extern variable redeclared inline constexpr
-    // crashes GCC 16 under -fmodules-ts, which CMake's module scan turns on with Ninja.)
+    // The kind_def that means none: no name. (A static member: an extern variable redeclared inline constexpr crashes
+    // GCC 16 under -fmodules-ts, which CMake's module scan turns on with Ninja.)
     static const kind_def none;
     constexpr kind_def() = default;
     // A base quantity: a dimension of its own (length, currency).
@@ -649,7 +640,6 @@ namespace q
 
   private:
     // A kind has a name (kind_def::none is the one without).
-    // (Letters, digits and _: a quantity's type spells it, [m]{height}.)
     static constexpr std::string_view named(std::string_view name)
     {
       return detail::checked_name<"units: a kind needs a name",
@@ -662,12 +652,11 @@ namespace q
 
   namespace detail
   {
-    // Whether a kind reference names a kind: everything but kind_def::none, the one without a name.
+    // Whether a kind reference names a kind: everything but kind_def::none.
     constexpr bool has(kind_ref k) { return !k->Name.empty(); }
 
-    // Identity by content (see kind_ref).
-    // A kind is its name, dimension, recipe, kind boundary and parent chain:
-    // a user kind that reuses a name ("length") under another parent is another kind.
+    // Identity by content: a kind is its name, dimension, recipe, kind boundary and parent chain,
+    // so a user kind that reuses a name ("length") under another parent is another kind.
     constexpr bool same(kind_ref a, kind_ref b)
     {
       if (!has(a) || !has(b))
@@ -689,7 +678,7 @@ namespace q
         s = s->Parent;
       return s;
     }
-    // a is s or an ancestor of s within s's kind (not above an Distinct boundary).
+    // Whether a is s or an ancestor of s within s's kind (not above a Distinct boundary).
     consteval bool is_within_kind_ancestor(const kind_def* s, const kind_def* a)
     {
       for (;;)
@@ -702,8 +691,7 @@ namespace q
       }
     }
 
-    // r · f^e, merged and kept sorted by name; an exponent that reaches 0 drops out.
-    // Returns false when the recipe is full.
+    // r · f^e, merged and kept sorted by name; an exponent that reaches 0 drops out. False when the recipe is full.
     consteval bool recipe_add(recipe& r, const kind_def* f, int e)
     {
       return sorted_add(
@@ -739,8 +727,8 @@ namespace q
       return out;
     }
 
-    // Each factor of `want` matched by a factor of `have` with the same exponent that is it or descends from it,
-    // one to one.
+    // Each factor of `want` matched, one to one, by a factor of `have` with the same exponent
+    // that is it or descends from it.
     consteval bool recipe_matches(const recipe& have, const recipe& want)
     {
       if (have.Size != want.Size)
@@ -841,11 +829,10 @@ namespace q
     using q::pow;
   } // namespace detail
 
-  // origin_def: where a point's number counts from.
-  // An absolute origin (absolute zero) or one at an exact offset from one, in the coherent unit of the dimension
-  // (the ice point: absolute zero + 273.15 K).
-  // A reference to an origin's definition, as kind_ref is to a kind's: none is origin_def::none, the implicit zero of a
-  // dimension, tested by content (detail::has).
+  // origin_def: where a point's number counts from: an absolute origin (absolute zero),
+  // or one at an exact offset from it, in the coherent unit of the dimension (the ice point: absolute zero + 273.15 K).
+  // A reference to an origin's definition is as kind_ref is to a kind's:
+  // none is origin_def::none, the implicit zero of a dimension.
   using origin_ref = const origin_def*;
 
   struct origin_def
@@ -855,15 +842,15 @@ namespace q
     origin_ref       Absolute{&none}; // none for an absolute origin
     grid_number      Offset{0};       // from Absolute, in the coherent unit
 
-    // The origin_def that means none, the implicit zero of a dimension: no name (a static member, as kind_def's).
+    // The implicit zero of a dimension: no name (a static member, as kind_def's).
     static const origin_def none;
     constexpr origin_def() = default;
     // An absolute origin: the zero of a dimension, or of a kind's (absolute zero).
     constexpr origin_def(std::string_view name, dimension d) : Name{named(name)}, Dim{d} {}
     template <const kind_def* K>
     constexpr origin_def(std::string_view name, kind_t<K>) : Name{named(name)}, Dim{K->Dim} {}
-    // One at an offset (in the coherent unit) from an absolute origin (the catalog's form, which forms no point):
-    // origin_def{"ice_point", &si::absolute_zero_def, 273.15_g}.
+    // One at an offset (in the coherent unit) from an absolute origin:
+    // origin_def{"ice_point", &si::absolute_zero_def, 273.15_g}. The catalog's form, which forms no point.
     constexpr origin_def(std::string_view name, const origin_def* absolute, grid_number offset)
       : Name{named(name)}, Dim{absolute->Dim}, Absolute{absolute}, Offset{offset}
     {
@@ -877,7 +864,6 @@ namespace q
     constexpr origin_def(std::string_view name, const P&);
 
     // An origin has a name (origin_def::none is the one without).
-    // (Letters, digits and _: a point's type spells it, @ice_point.)
     static constexpr std::string_view named(std::string_view name)
     {
       return detail::checked_name<"units: an origin needs a name",
@@ -897,10 +883,10 @@ namespace q
 
   namespace detail
   {
-    // Whether an origin reference names an origin: everything but origin_def::none, the one without a name.
+    // Whether an origin reference names an origin: everything but origin_def::none.
     constexpr bool has(origin_ref o) { return !o->Name.empty(); }
     consteval origin_ref absolute_of(origin_ref o) { return has(o) && has(o->Absolute) ? o->Absolute : o; }
-    // By content, as same() for kinds and units (see there).
+    // By content, as same() for kinds and units.
     constexpr bool same(origin_ref a, origin_ref b)
     {
       if (!has(a) || !has(b))
@@ -912,8 +898,8 @@ namespace q
       return has(o) && has(o->Absolute) ? o->Offset : grid_number{0};
     }
 
-    // A short text held by value (a symbol, a name), so that a type which holds one is structural:
-    // a template argument, as in unit<"ftm", …> and {.ascii = "R"}.
+    // A short text held by value (a symbol, a name), so that a type which holds one is structural, a template argument:
+    // unit<"ftm", …>, {.ascii = "R"}.
     struct symbol_text
     {
       static constexpr std::size_t capacity = 64;
@@ -996,7 +982,7 @@ namespace q
 
   namespace detail
   {
-    // The unit a key's text names, read where it is first asked.
+    // The unit a key's text names.
     template <unit_key Key>
     consteval unit_value unit_value_of();
     // The key of the unit U, checked to read back to U where it is formed.
@@ -1014,10 +1000,10 @@ namespace q
     }
   } // namespace detail
 
-  // A unit's tag. Its type is its canonical text: si::kilo(si::metre) / si::hour is unit_t<unit_key{"km/h"}>, as is
-  // unit_t<"km/h">, and value is the unit the text names, read where it is first asked.
-  // A named unit's tag (si::metre, unit<"ftm", …>, defined_by<d>, si::kilo(fathom)) holds its definition and its
-  // prefix too: a text finds a unit of your own by its tag (units/detail/unit_grammar.hpp: collect_tags).
+  // A unit's tag. Its type is its canonical text: si::kilo(si::metre) / si::hour is unit_t<unit_key{"km/h"}>,
+  // as is unit_t<"km/h">. value is the unit the text names, read where it is first asked.
+  // A named unit's tag (si::metre, unit<"ftm", …>, defined_by<d>, si::kilo(fathom)) holds its definition
+  // and its prefix too: a text finds a unit of your own by its tag (units/detail/unit_grammar.hpp: collect_tags).
   // (Named is a flag, not a test of Def: GCC 16 with ASan rejects a null test on a definition's address.)
   template <unit_key Key>
   struct unit_t
@@ -1068,9 +1054,8 @@ namespace q
     constexpr unit_def(std::string_view sym, detail::mag_t<M>, kind_t<K>, unit_options o = {})
       : Utf8{detail::unit_symbol_of(sym)}, Ascii{detail::checked_ascii(o.ascii)}, Dim{K->Dim}, Mag{M}, Kind{K},
         SpaceBefore{o.space_before}, Origin{o.origin} {}
-    // A unit given by its magnitude and dimension, its kind and origin the options' (the catalog's form:
-    // unit_def{"W", detail::mag<1>, q::detail::si_dimension({.L = 2, .M = 1, .T = -3})}, which forms no unit to
-    // define one).
+    // A unit given by its magnitude and dimension, its kind and origin the options': unit_def{"W", detail::mag<1>,
+    // q::detail::si_dimension({.L = 2, .M = 1, .T = -3})}. The catalog's form, which forms no unit to define one.
     template <magnitude M>
     constexpr unit_def(std::string_view sym, detail::mag_t<M>, dimension d, unit_options o = {})
       : Utf8{detail::unit_symbol_of(sym)}, Ascii{detail::checked_ascii(o.ascii)}, Dim{d}, Mag{M}, Kind{o.kind},
@@ -1081,14 +1066,14 @@ namespace q
       if (detail::has(Origin) && !(Origin->Dim == Dim))
         q::detail::constexpr_error<"units: a unit's origin must have the unit's dimension">();
     }
-    // A unit defined by others: unit_def{"N", kg * m / s², isq::force}.
-    // Its kind is the given one, else .kind, else its one factor's (min: 60 s).
+    // A unit defined by others: unit_def{"N", kg * m / s², isq::force}. Its kind is the given one, else .kind,
+    // else its one factor's (min: 60 s).
     template <unit_key U>
     constexpr unit_def(std::string_view sym, unit_t<U>, unit_options o = {});
     template <unit_key U, const kind_def* K>
     constexpr unit_def(std::string_view sym, unit_t<U>, kind_t<K>, unit_options o = {});
-    // A unit defined by the constant quantity it equals: unit_def{"ftm", 1.8288_q * si::metre}
-    // (defined in units/detail/define.hpp).
+    // A unit defined by the constant quantity it equals:
+    // unit_def{"ftm", 1.8288_q * si::metre} (defined in units/detail/define.hpp).
     template <class Q>
       requires detail::is_quantity_v<Q>
     constexpr unit_def(std::string_view sym, const Q&, unit_options o = {});
@@ -1103,9 +1088,8 @@ namespace q
   };
 
   // basis_vector_def: the definition of a basis vector (basis_vector<"e₁", geometric<+1>>):
-  // a base dimension of your own and its unit in one static object, with its rule. A geometric one squares to
-  // +1, -1 or 0 (a null vector), and two different ones anticommute, so a product of units is again a unit, up to
-  // a sign: e₂e₁ = -e₁e₂.
+  // a base dimension of your own, its rule and its unit in one static object.
+  // Two different geometric ones anticommute, so a product of units is again a unit, up to a sign: e₂e₁ = -e₁e₂.
   struct basis_vector_def
   {
     unit_def           Unit;
@@ -1226,10 +1210,10 @@ namespace q
     }
     return d.intern();
   }
-  // The same of a constant unit, computed once for each unit: GCC keeps the result of a consteval call, but not of one
-  // that interns or reflects, which runs again at every use. A static constexpr variable keeps it.
-  // (Only for a result that depends on the template arguments alone: what units are visible depends on where the
-  // call is, see readable_units.)
+  // The same of a constant unit, computed once for each unit in a static constexpr variable:
+  // GCC keeps the result of a consteval call, but not of one that interns or reflects, which runs again at every use.
+  // (Only for a result that depends on the template arguments alone:
+  // what units are visible depends on where the call is, see readable_units.)
   template <unit_value U>
   consteval dimension dimension_of()
   {
@@ -1238,7 +1222,7 @@ namespace q
   }
   namespace detail
   {
-    // The sign of the product of u's blade atoms in stored order against the canonical blade of their product:
+    // The sign of the product of u's blade atoms in stored order against the canonical blade:
     // ±1, or 0 for a product that vanishes.
     consteval int atoms_blade_sign(const unit_value& u)
     {
@@ -1279,8 +1263,8 @@ namespace q
     // a·b (sign 1) or a/b (sign -1) of units with blades. The non-blade atoms merge as usual.
     // The blade atoms are kept when they share no basis vector (1·i stays i, i·j stays "i j"),
     // else the blade of the product is spelled by its basis vectors (i·i is 1, e₁·e₁₂₃ is e₂e₃).
-    // The scale makes the magnitude the true one, sign included:
-    // a negative scale is the number's sign, a zero scale a product that vanishes (ε·ε).
+    // The scale makes the magnitude the true one, sign included: a negative scale is the number's sign,
+    // a zero scale a product that vanishes (ε·ε).
     consteval unit_value blade_unit_mul(const unit_value& a, const unit_value& b, int sign)
     {
       const dimension da{dimension_of(a)}, db{dimension_of(b)};
@@ -1330,13 +1314,13 @@ namespace q
       return r;
     }
 
-    // One named unit (with a prefix too) to the power 1, unscaled: its kind, origin and spacing are the unit's.
+    // One named unit (with a prefix too) to the power 1, unscaled: the unit's kind, origin and spacing are that one's.
     consteval bool is_single_named(const unit_value& u)
     {
       return u.size() == 1 && u.Atoms[0].Exp == 1 && u.Scale.is_one();
     }
-    // Whether a quantity's text puts a space before the unit (not before °), and in ASCII (before deg, a word of
-    // its own: 90 deg, 30 arcmin).
+    // Whether a quantity's text puts a space before the unit: not before °, but in ASCII before deg,
+    // a word of its own (90 deg, 30 arcmin).
     consteval bool space_before(const unit_value& u)
     {
       return !(is_single_named(u) && !u.Atoms[0].U->SpaceBefore);
@@ -1410,8 +1394,8 @@ namespace q
         return n;
     }
 
-    // A named unit's key: its ASCII symbol, unread (its tag is being declared, so no text can find it yet). A
-    // symbol the catalog reads as another unit is an error (units/detail/unit_key.hpp).
+    // A named unit's key: its ASCII symbol, unread (its tag is being declared, so no text can find it yet).
+    // A symbol the catalog reads as another unit is an error (units/detail/unit_key.hpp).
     template <const unit_def* D>
     consteval unit_key named_unit_key();
     template <const auto& N>
@@ -1486,8 +1470,8 @@ namespace q
     consteval unit_key prefixed_unit_key();
   } // namespace detail
 
-  // A decimal prefix: si::kilo(si::metre). Only on a named unit's tag, once; the result is a named tag too, so
-  // a tag of it names the prefixed unit (inline constexpr auto kftm = si::kilo(ftm)).
+  // A decimal prefix: si::kilo(si::metre). Only on a named unit's tag, once.
+  // The result is a named tag too, so a tag of it names the prefixed unit (inline constexpr auto kftm = si::kilo(ftm)).
   template <int P>
   struct prefix_t
   {
@@ -1502,12 +1486,11 @@ namespace q
   };
 
   // reference: what a quantity's number means, a unit plus a kind.
-  // Its parts (unit(), kind(), kind_of(), derived()):
-  //   kind named, kind_of false   isq::height[m]: exactly that kind
-  //   kind named, kind_of true    a unit's kind (si::hertz): any kind of its kind
-  //   kind none, derived set      a product of kinds (width * height)
-  //   kind none, derived empty    any quantity of the unit's dimension (m/s)
-  // Equal references are equal members (a kind compares by content), so they are one template argument.
+  //   kind() named, kind_of() false    isq::height[m]: exactly that kind
+  //   kind() named, kind_of() true     a unit's kind (si::hertz): any kind of its kind
+  //   kind() none, derived() set       a product of kinds (width * height)
+  //   kind() none, derived() empty     any quantity of the unit's dimension (m/s)
+  // Equal references have equal members (a kind compares by content), so they are one template argument.
   struct reference
   {
     detail::kind_ref   Kind{&kind_def::none};
@@ -1516,8 +1499,8 @@ namespace q
     recipe     Derived{}; // (KindOf and Derived last: false and empty drop out of a mangled name)
 
     constexpr reference() = default;
-    // (By value: a member copied from a const object through a reference keeps its const in GCC's template
-    // argument, which then differs from an equal one.)
+    // (By value: a member copied from a const object through a reference keeps its const in GCC's template argument,
+    // which then differs from an equal one.)
     constexpr reference(detail::kind_ref k, bool any_of_kind, recipe derived, unit_value u)
       : Kind{k}, U{u}, KindOf{any_of_kind}, Derived{derived} {}
     // A unit tag as a reference: id<quantity_key<si::metre, …>>.
@@ -1535,7 +1518,7 @@ namespace q
     {
       return reference{kind(), kind_of(), derived(), u};
     }
-    // Any quantity of u's dimension; the empty product of kinds (kind none, KindOf, no recipe: 1 / x starts there).
+    // Any quantity of u's dimension; and the empty product of kinds (kind none, KindOf, no recipe), where 1 / x starts.
     [[nodiscard]] static constexpr reference generic(const unit_value& u) { return {&kind_def::none, false, {}, u}; }
     [[nodiscard]] static constexpr reference empty_product() { return {&kind_def::none, true, {}, unit_value{}}; }
 
@@ -1556,7 +1539,7 @@ namespace q
 
   namespace detail
   {
-    // The reference a key's text names, read where it is first asked.
+    // The reference a key's text names.
     template <reference_key Key>
     consteval reference reference_value_of();
     // The key of the reference R, checked to read back to R where it is formed.
@@ -1574,8 +1557,8 @@ namespace q
     }
   } // namespace detail
 
-  // A reference tag (isq::height[si::metre]): a unit with a kind. Its type is its text, and value is the reference
-  // the text names, read where it is first asked.
+  // A reference tag (isq::height[si::metre]): a unit with a kind.
+  // Its type is its text, and value the reference the text names, read where it is first asked.
   template <detail::reference_key Key>
   struct reference_t
   {
@@ -1651,7 +1634,7 @@ namespace q
     // Implicit conversion between the kinds of two references of one dimension.
     consteval bool kind_converts(const reference& from, const reference& to)
     {
-      if (is_generic(to)) // a dimension's quantity takes any of its kinds but an Distinct one
+      if (is_generic(to)) // a dimension's quantity takes any of its kinds but a Distinct one
         return !has(from.kind()) || !kind_root(from.kind())->Distinct;
       if (is_generic(from))
         return !has(to.kind()) || !kind_root(to.kind())->Distinct;
@@ -1717,7 +1700,6 @@ namespace q
     }
 
     // The kind part of a product: named factors multiply into a recipe.
-    // (Kind none, KindOf, no recipe) is the empty product: 1 / x starts there.
     consteval reference kind_product(const reference& a, const reference& b, int sign, const unit_value& u)
     {
       const auto empty = [](const reference& r) consteval
@@ -1786,9 +1768,9 @@ namespace q
         });
     }
 
-    // The common unit of a sum: the smaller unit when it divides the other (km + m → m),
-    // else the smaller unit scaled to the gcd of the magnitudes (ft + m and m + ft → [1/381 ft]);
-    // of two spellings of one size, the shorter (J + N m → J). The sum's type is the same either way.
+    // The common unit of a sum, the same whichever operand comes first: the smaller unit when it divides the other
+    // (km + m → m), else the smaller unit scaled to the gcd of the magnitudes (ft + m → [1/381 ft]);
+    // of two spellings of one size, the shorter (J + N m → J).
     // A magnitude may carry a sign (e₃₁ := e₃e₁ is -1 of the canonical e₁e₃): sizes compare without it.
     consteval unit_value common_unit(const unit_value& a, const unit_value& b)
     {
@@ -1830,8 +1812,8 @@ namespace q
                      || (Op == '=' && requires(const X& x, const Y& y) { x == y; })
                      || (Op == '<' && requires(const X& x, const Y& y) { x <=> y; });
 
-    // Why q.in(To) cannot convert from From, if it cannot: another dimension, or a factor of pi (which value_cast
-    // rounds). A deleted overload per reason.
+    // Why q.in(To) cannot convert from From, if it cannot:
+    // another dimension, or a factor of pi (which value_cast rounds). One deleted overload per reason.
     enum class in_error : unsigned char { none, dimension, pi };
     template <unit_value From, unit_value To>
     consteval in_error in_error_of()

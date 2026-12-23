@@ -12,11 +12,8 @@
 
 #include <utility>
 
-// addition: add(L, R, policy) -> id<key{G}>, G = grid_of<L> + grid_of<R>.
-// The result interval holds every run-time sum,
-// and a continuous result's raw is sized from its denominator bound, so a sum never fails.
-// The shapes: a continuous result (an exact fraction or a rational raw), a point,
-// or integer raws added as counts of a common unit.
+// l + r on grid_of<L> + grid_of<R>. The result interval holds every sum, and a continuous result's raw is sized
+// from its bound, so a sum never fails.
 namespace q::detail
 {
   template <num_like L, num_like R = L>
@@ -26,7 +23,7 @@ namespace q::detail
     static constexpr key result_key{result_grid, result_flags<L, R>}; // the operands' shared policy
     using result = id<result_key>;
 
-    // Total: the policy has nothing to decide.
+    // The policy has nothing to decide.
     template <policy_flag F = none, typename E = empty_ref>
     static constexpr result add(L lhs, R rhs, call_policy<F, E> = {})
     {
@@ -40,11 +37,9 @@ namespace q::detail
         return result::from_raw(raw_t<result>{}, unsafe); // point + point: a point
       else
       {
-        // Integer raws (a notched result has no continuous operand):
-        // the values are added in a unit dividing both operands' (the result notch gcd(N_L, N_R) on anchored
-        // grids), in int64 or by wrapping arithmetic (wide_value.hpp). Exact for every grid, at any width.
-        // A sum within 31 bits adds in int32: narrow raws need no widening, and a checked store after it compares
-        // in the same register (a product keeps int64, which its multiply prefers).
+        // Integer raws: the values add as counts of a unit that divides both (the result notch on anchored grids),
+        // in int64 or by wrapping arithmetic (wide_value.hpp), exactly at any width.
+        // A sum within 31 bits adds in int32, so a checked store after it compares in the same register.
         static_assert(integer_storage<L> && integer_storage<R>);
         constexpr grid_number U{gcd(unit_of<L>, unit_of<R>)};
         using W = std::conditional_t<(index_work_bits<result, L, U, R, U, U> <= 31), std::int32_t,
@@ -54,10 +49,8 @@ namespace q::detail
     }
   };
 
-  // Whether l + r has a result, as a constraint of add, + and +=
-  // (so a requires-expression or an `if constexpr` probe gets the answer, not a hard error):
-  // a result grid with a bound, its fractions within detail::max_fraction_bits.
-  // F, the call's flags, is there for symmetry with div_defined; a sum ignores it.
+  // Whether l + r has a result, as a constraint, so that a probe gets an answer and not a hard error:
+  // a grid whose fractions stay within detail::max_fraction_bits. (F is there for symmetry with div_defined.)
   template <num_like L, num_like R, policy_flag = none>
   inline constexpr bool add_defined = bounded_grid(grid_of<typename addition<L, R>::result>);
 
@@ -65,7 +58,7 @@ namespace q::detail
   template <num_like L, num_like R, policy_flag = none>
   inline constexpr bool sub_defined = add_defined<L, decltype(-std::declval<const R&>())>;
 
-  // The operations as function objects: what +, - and the policy handles' += and -= call.
+  // What +, - and the += and -= of the policy handles call.
   struct add_op
   {
     template <class L, class R, class P>

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Public umbrella header: include this to get the full `q::id` API.
-// The core type (id/detail/core.hpp) and its comparisons (id/compare.hpp),
-// plus the free-function layers that depend on the complete type:
-// casts, arithmetic operators, num_range and cursor, and the std::numeric_limits and std::hash specializations.
-// Those follow id/detail/core.hpp because they need `id<key{G, P}>` fully defined.
+// The number: include this for the full `q::id` API.
+// The core type comes first, then what needs it complete: comparisons, casts, arithmetic, num_range, cursor,
+// std::numeric_limits and std::hash.
 #ifndef LIBQ_ID_HPP
 #define LIBQ_ID_HPP
 

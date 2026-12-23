@@ -13,25 +13,20 @@
 #include <expected>
 #include <utility>
 
-// policy_ref and policy_buffer, the proxies that b.with(F), b.on_error(ec) and on_*() return
-// (id/detail/core.hpp): a num (by reference, or owned for a temporary) with a call_policy<…>
-// and at most one on_* action A (no_action for with(F) and on_error(ec)).
-// Stores and compound ops go through them, which routes the action to its callback at the right stage.
+// What b.with(F), b.on_error(ec) and on_*() return (id/detail/core.hpp): a num, by reference or owned for a temporary,
+// with a call_policy and at most one action A. Stores and compound assignments go through it.
 namespace q
 {
   namespace detail
   {
-    // The shared assignment dispatch: src stored into dst under the policy and the action.
-    // It backs policy_ref (dst is the wrapped num) and policy_buffer (dst is a fresh target),
-    // so the store logic lives in one place.
+    // The one store: src into dst under the policy and the action.
     template <num_like Dst, numeric C, typename P, typename A>
     constexpr Dst& dispatch_assign(Dst& dst, const C& src, P& policy, A& action)
     {
       return assignment<Dst, C>::assign(dst, src, store_policy<Dst>(policy), action);
     }
 
-    // The same into a fresh Target, the value read-out of policy_ref and policy_buffer.
-    // A failed store (error&, on_error) leaves it at its default value (0, or Lower), not garbage.
+    // The same into a fresh Target. A failed store leaves it at its default value.
     template <num_like Target, numeric C, typename P, typename A>
     constexpr Target dispatch_new(const C& src, P& policy, A& action)
     {
@@ -40,34 +35,28 @@ namespace q
       return r;
     }
 
-    // The flags of a read-out, a value of B stored into Target under a proxy's policy P: P's over Target's own, over
-    // those B's operands shared (a product of clamping nums clamps into a target that names no range handling).
+    // The flags of a value of B read out into Target under a proxy's policy P:
+    // P's over Target's own, over those that B's operands shared.
     template <class Target, class B, class P>
     inline constexpr policy_flag read_out_flags =
       override_flags(override_flags(policy_of<B>, policy_of<Target>), plain_t<P>::Flags);
     template <class Target, class B, class P>
     using read_out_policy = decltype(with_flags<read_out_flags<Target, B, P>>(std::declval<const P&>()));
 
-    // policy_buffer, the sibling of policy_ref that with(F) returns on a temporary:
-    // it owns the num by value (the temporary moves in), so the rounded value can be returned or stored
-    // without dangling, and `auto square(small n) { return (n*n).with(round_toward_zero); }` is safe.
-    // Value read-out only (no operator=: assigning into a throwaway means nothing),
-    // with policy_ref's constrained conversion, so it stays SFINAE-friendly.
-    // A proxy store of a C into B is proven by the grids under the proxy's flags, or has a channel:
-    // an error& policy or an on_error hook.
+    // What with(F) returns on a temporary: it owns the num, so the rounded value can be returned
+    // or stored without dangling. It is only read out, since assigning into a temporary means nothing.
+    // proxy_store_ok: a store of a C into B is proven under the proxy's flags, or has a channel.
     template <num_like B, typename C, typename P, typename A>
     inline constexpr bool proxy_store_ok =
       store_proven<B, C, policy_of<P>> || reports_into_error<P> || error_action<A>;
 
-    // A builtin integer that stands for a number: no bool, no character type.
-    // An index converts to one (core.hpp), and a compound assignment takes one.
+    // A builtin integer that stands for a number: no bool, no character.
+    // An index converts to one, and a compound assignment takes one.
     template <class T>
     concept index_integer = std::integral<T> && !character_or_bool<T>;
 
-    // A builtin integer on the right of x += n, x -= n, x *= n:
-    // a num on the whole range of its type (an int is an id<key{grid{INT_MIN, INT_MAX}}>),
-    // so the result is stored back into x by the rules for any num.
-    // (The binary x + n has no such reading: its type would be that range.)
+    // A builtin integer on the right of x += n, x -= n, x *= n: a num on the whole range of its type,
+    // so the result is stored back by the usual rules.
     template <index_integer A>
     using lifted_t = id<key{grid{interval_of<A>, grid_number{1}}}>;
     template <class A>
@@ -82,11 +71,8 @@ namespace q
   "libq: the value may fall outside the target grid, or off its notch, at run time - add clamp, wrap or a " \
   "rounding mode to the policy, report with on_error(ec) or on_error(f), or opt out with unsafe"
 
-    // A plain number a proxy's grids cannot prove (a double, a rational, an int off the lattice):
-    // a constant, stored once while compiling under the proxy's flags F into B's grid,
-    // so a store that would fail is a compile error;
-    // at run time it is stored again with the proxy's hooks, which fire (an on_clamp hears its overshoot).
-    // A run-time value does not compile: it needs a report channel (on_error(ec) or an on_error hook).
+    // A plain number that a proxy's grids cannot prove: a constant, stored once while compiling, so a store that would
+    // fail is a compile error, and again at run time, where the hooks fire. A run-time value needs a report channel.
     template <num_like B, policy_flag F>
     struct constant_value
     {
@@ -144,19 +130,18 @@ namespace q
     {
       B& Ref;
       P  Policy;
-      // [[no_unique_address]]: a captureless action lambda, and no_action, take no room.
+      // A captureless lambda and no_action take no room.
       [[no_unique_address]] A Action;
 
-      // Stores go through dispatch_assign under this ref's Policy and actions:
-      // into Ref for operator=, into a fresh target for the conversion below,
-      // so a one-shot rounding can be read out as a value ((a * b).with(round_toward_zero)).
+      // Stores under this ref's policy and action: into Ref for operator=,
+      // into a fresh target for the conversion below.
       template <numeric C>
         requires proxy_store_ok<B, C, P, A>
       constexpr B& operator=(const C& other)
       {
         return dispatch_assign(Ref, other, Policy, Action);
       }
-      // A constant the grids cannot prove: checked while compiling (above).
+      // A constant that the grids cannot prove: checked while compiling.
       constexpr B& operator=(const constant_value<B, store_flags_of<B, plain_t<P>::Flags>>& c)
       {
         return c.visit([&](const auto& v) -> B& { return dispatch_assign(Ref, v, Policy, Action); });
@@ -165,10 +150,9 @@ namespace q
         requires(!proxy_store_ok<B, C, P, A>)
       B& operator=(const C&) = delete (LIBQ_WHY_proxy_unproven);
 
-      // The value read-out: a one-shot policy ref converts to any num the assignment could satisfy,
-      // under this ref's flags over the target's own (read_out_flags).
-      // So `Target t = (a * b).with(round_toward_zero);` and `return (a * b).with(round_toward_zero);` compile.
-      // Constrained, so the proxy stays SFINAE-friendly (no over-broad convertibility).
+      // The value read-out, into any num the assignment could satisfy, under read_out_flags:
+      // `Target t = (a * b).with(round_toward_zero);`.
+      // Constrained, so that the proxy does not claim to convert to everything.
       template <num_like Target>
         requires num_assignable<Target, B, read_out_flags<Target, B, P>>
               && proxy_store_ok<Target, B, read_out_policy<Target, B, P>, A>
@@ -178,8 +162,7 @@ namespace q
         return dispatch_new<Target>(Ref, policy, Action);
       }
 
-      // A std::expected is never stored implicitly, through a proxy either:
-      // check it and store *e, or use B::try_make(e).
+      // A std::expected is never stored implicitly.
       template <numeric C>
       B& operator=(const std::expected<C, error>&) = delete ("libq: a std::expected is not stored implicitly - "
                                                              "check it and store *e, or use T::try_make(e), "
@@ -188,7 +171,7 @@ namespace q
     private:
       // The policy of the ops on Ref: this ref's flags over B's own.
       using own_policy = decltype(store_policy<B>(std::declval<const P&>()));
-      // The value an op's result holds (an expected's value type) assigns back.
+      // An op's result (an expected's value type) assigns back.
       template <typename R>
       static constexpr bool stores_back = num_assignable<B, detail::unwrap_t<R>, policy_of<P>>
                                        && proxy_store_ok<B, detail::unwrap_t<R>, P, A>;
@@ -199,15 +182,9 @@ namespace q
                                       || !grid_of<C>.representable(grid_number{0});
 
     public:
-      // The compound ops with a num: the num's arithmetic, then dispatch_assign,
-      // so the hooks fire on the narrowing back to B.
-      // An expected result carrying an error (a zero divisor) reports through on_error if there is one,
-      // else the policy.
-      // Each is constrained on the free op it calls and on storing the result back under this policy,
-      // so a requires probe sees what compiles: a 1/16 sum does not store into an integer grid without snap.
-      // Zero: a divisor whose zero is reported (on_error, unless unsafe appears) and leaves Ref unchanged,
-      // as id::operator/= does: div and mod under unsafe skip their own check, so dividing here would divide by
-      // zero.
+      // The compound assignments with a num: the num's arithmetic, then dispatch_assign, so that the hooks see
+      // the store back into B. Each is constrained on its op and on that store, so a probe sees what compiles.
+      // Zero: a divisor whose zero is reported and leaves Ref unchanged; div and mod under unsafe skip their own check.
 #define LIBQ_REF_COMPOUND(op, name)                                                                        \
   template <num_like C>                                                                                    \
     requires name##_defined<B, C>                                                                          \
@@ -240,7 +217,7 @@ namespace q
       LIBQ_REF_DIVIDE(%, mod)
 #undef LIBQ_REF_DIVIDE
 
-      // A builtin integer steps as the num on its type's range (above).
+      // A builtin integer counts as the num on its type's range.
       template <step_integer N>
         requires requires(policy_ref& r, const lifted_t<N>& v) { r += v; }
       constexpr B& operator+=(N n)
@@ -260,9 +237,7 @@ namespace q
         return *this *= lift_integer(n);
       }
 
-      // A rational has no grid: as on the num itself, a compound assignment takes a num
-      // (0.5_q, "1/3"_q). (The message serves id/detail/core.hpp and arithmetic.hpp too; id.hpp undefines
-      // it.)
+      // A rational has no grid. (The message serves id/detail/core.hpp and arithmetic.hpp too; id.hpp undefines it.)
 #define LIBQ_WHY_rational                                                                         \
   "a num cannot be combined with a rational: write the constant as 0.5_q or \"1/3\"_q (a grid), " \
   "or store the rational into a num first"
@@ -277,8 +252,7 @@ namespace q
 #undef LIBQ_NO_RATIONAL_ASSIGN
 
     private:
-      // A failed op leaves Ref unchanged: on_error takes the failure, else the policy reports it
-      // (but unsafe skips a zero divisor).
+      // A failed op leaves Ref unchanged: on_error takes the failure, else the policy reports it.
       constexpr void report_error(error code, const char* what)
       {
         if constexpr (error_action<A>)
@@ -287,8 +261,7 @@ namespace q
           Policy.report(code);
       }
 
-      // An expected result (/ and % by a grid that holds 0) holds a value here:
-      // its only error is the zero divisor, which /= and %= report first.
+      // An expected result holds a value here: its only error is the zero divisor, reported first.
       template <typename R>
       constexpr B& finalize_arith(R&& result)
       {

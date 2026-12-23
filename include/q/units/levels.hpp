@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Levels, the logarithm of a ratio as a quantity (ISO 80000-3): a power level and a field level in dB and B, a
-// logarithmic frequency range in octaves, semitones and cents, the reference levels whose references relate exactly
-// (dBW and dBm; dBV, dBmV and dBµV; dB SPL), and the conversions to and from linear values, each rounded once.
-// Not part of <q/units.hpp>.
+// Levels, the logarithm of a ratio as a quantity (ISO 80000-3):
+// power and field levels in dB and B, a logarithmic frequency range in octaves, semitones and cents,
+// the reference levels whose references relate exactly (dBW and dBm; dBV, dBmV and dBµV; dB SPL),
+// and the conversions to and from linear values, each rounded once. Not part of <q/units.hpp>.
 #ifndef LIBQ_UNITS_LEVELS_HPP
 #define LIBQ_UNITS_LEVELS_HPP
 
@@ -11,8 +11,8 @@
 #include <q/units.hpp>
 #include <q/units/math.hpp>
 
-// Left out, as they do not convert exactly (libq converts by exact ratios only): the neper (1 Np = 20/ln 10 dB),
-// the decade (1 dec = log₂ 10 oct) and dBu (its reference is √0.6 V).
+// Left out, as they do not convert by an exact ratio: the neper (1 Np = 20/ln 10 dB), the decade (1 dec = log₂ 10 oct)
+// and dBu (its reference is √0.6 V).
 namespace q::units
 {
   namespace isq
@@ -45,7 +45,7 @@ namespace q::units
   inline constexpr auto     cent = defined_by<cent_def>;
 
   // Reference levels: points on a level, as ℃ is on temperature. Each absolute origin is the level of one reference
-  // quantity (level_reference below); the others sit a whole number of dB from it, so they convert exactly.
+  // quantity (level_reference below); the others lie a whole number of dB from it, so they convert exactly.
   inline constexpr origin_def one_watt_def{"one_watt", isq::power_level};
   inline constexpr auto       one_watt = defined_by<one_watt_def>;
   inline constexpr origin_def one_milliwatt_def{"one_milliwatt", &one_watt_def, -30_g};
@@ -72,8 +72,8 @@ namespace q::units
   inline constexpr unit_def dBSPL_def{"dBSPL", isq::field_level, {.origin = twenty_micropascal}};
   inline constexpr auto     dBSPL = defined_by<dBSPL_def>;
 
-  // The quantity 0 dB of an absolute reference level stands for, and its value in the coherent unit
-  // (a specialization per absolute origin: one of your own adds one).
+  // The quantity that 0 dB of an absolute reference level stands for, and its value in the coherent unit:
+  // a specialization per absolute origin (one of your own adds one).
   template <origin_ref O>
   struct level_reference;
   template <>
@@ -109,14 +109,14 @@ namespace q::detail
         return 20;
     return 0;
   }
-  // A level to_linear and to_level take: a power or a field level ([dB]{power_level}, [dB]{field_level}; a plain
-  // level has no k), or a reference level whose absolute origin has a level_reference.
+  // A level that to_linear and to_level take: a power or a field level ([dB]{power_level}, [dB]{field_level};
+  // a plain level has no k), or a reference level whose absolute origin has a level_reference.
   template <class L>
   concept convertible_level =
     (is_quantity_v<L> && level_factor<L::reference>() != 0)
     || (is_quantity_point_v<L> && level_factor<L::quantity_type::reference>() != 0
         && requires { units::level_reference<absolute_of(L::origin)>::quantity; });
-  // How many steps of lg one unit of the level is: k / m, the unit being m dB (1 for dB, 10 for B), a whole number.
+  // How many steps of lg one unit of the level is: k / m, the unit being m dB (10 for B, 1 for dB), a whole number.
   template <reference R>
   consteval int level_steps()
   {
@@ -154,10 +154,11 @@ namespace q::detail
 
 namespace q::math::detail::engine
 {
-  // lg(10^x + 10^y) = max(x, y) + lg(1 + 10^−d), d = |x − y|: the level of two incoherent sources over 10 dB
-  // (units::power_sum). Never rational for rational x and y: 10^D + 1 = 10^W would make 10^(1/q) a root of
-  // t^n − t^m − 1, which its minimal polynomial t^q − 10 does not divide; so no exact results.
-  // Near max(x, y) for a large d, lg(1 + 10^−d) ≈ 10^−d / ln 10 takes 3.32·d bits to tell from it.
+  // lg(10^x + 10^y) = max(x, y) + lg(1 + 10^−d), d = |x − y|:
+  // the level of two incoherent sources over 10 dB (units::power_sum).
+  // Never rational for rational x and y, so there are no exact results: 10^D + 1 = 10^W would make 10^(1/q)
+  // a root of t^n − t^m − 1, which its minimal polynomial t^q − 10 does not divide.
+  // For a large d, lg(1 + 10^−d) ≈ 10^−d / ln 10 takes 3.32·d bits to tell the result from max(x, y).
   template <std::size_t E, int Mag>
   struct lg_sum_core
   {
@@ -192,9 +193,9 @@ namespace q::math::detail::engine
 
 namespace q::units
 {
-  // to_linear<Out>(L): the ratio a level stands for, 10^(L / k) with k = 10 dB for a power level and 20 dB for a
-  // field level, rounded once onto Out (a num). A reference level (dBm, dBV, dBSPL) gives its quantity, the reference
-  // times that ratio, rounded once onto Out (a quantity of the reference's dimension).
+  // to_linear<Out>(L): the ratio a level stands for, 10^(L / k) with k = 10 dB for a power level and 20 dB
+  // for a field level, rounded once onto Out (a num). A reference level (dBm, dBV, dBSPL) gives its quantity,
+  // the reference times that ratio (Out is then a quantity of the reference's dimension).
   // Out where the grids prove that it fits, else a std::expected<Out, error>, as math::pow_base;
   // to_linear<Out>(L, clamp) puts flags over Out's own (clamp: always Out).
   template <class Out, q::detail::convertible_level L, class... Pol>
@@ -226,9 +227,9 @@ namespace q::units
 
   // power_sum<Out>(a, b): the level of two incoherent sources, whose powers add,
   // 10·lg(10^(a / 10 dB) + 10^(b / 10 dB)), rounded once onto Out. a and b are power or field levels, or reference
-  // levels of Out's reference (taken from Out's origin). The sum lies at most 10·lg 2 ≈ 3.01 dB above the larger one:
-  // Out where its grid holds that range, else a std::expected<Out, error>; power_sum<Out>(a, b, clamp) puts flags
-  // over Out's own (clamp: always Out).
+  // levels of Out's reference (taken from Out's origin). The sum lies at most 10·lg 2 ≈ 3.01 dB above the larger one.
+  // Out where its grid holds that range, else a std::expected<Out, error>;
+  // power_sum<Out>(a, b, clamp) puts flags over Out's own (clamp: always Out).
   template <q::detail::convertible_level Out, class A, class B, class... Pol>
     requires q::detail::optional_flags<Pol...>
   [[nodiscard]] constexpr auto power_sum(const A& a, const B& b, const Pol&...)

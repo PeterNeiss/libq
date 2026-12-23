@@ -7,9 +7,9 @@
 #include <q/id.hpp>
 #include <q/units.hpp>
 
-// units/constants.hpp: physical constants in q::constants, quantities of their ISQ kind, each the number 1 of the
-// constant's own unit, so products stay exact and .in(u) gives the SI number.
-// The mathematical constants (pi, e, …) are in <q/math/constants.hpp>, without units.
+// Physical constants in q::constants: quantities of their ISQ kind,
+// each the number 1 of the constant's own unit, so products stay exact and .in(u) gives the SI number.
+// (The mathematical constants, pi, e, …, are in <q/math/constants.hpp>, without units.)
 //
 // Exact: the SI 2019 defining constants and what follows from them (ħ, R, F, K_J, R_K, G₀, Φ₀, σ, c₁, c₂),
 // standard gravity and the standard atmosphere.
@@ -18,10 +18,9 @@
 namespace q
 {
   // The defining constants of the SI (2019) and standard gravity, as units:
-  // 1_q * si2019::speed_of_light_in_vacuum is c, exactly, and .in(m/s) gives its number.
-  // h, e, k and N_A need grid numbers past 64 bits.
-  // Each is given by its magnitude and dimension, which forms no unit to define it (tests/units_catalog.test.cpp
-  // checks each against its definition by other units).
+  // 1_q * si2019::speed_of_light_in_vacuum is c, exactly. h, e, k and N_A need grid numbers past 64 bits.
+  // Each is given by its magnitude and dimension, which forms no unit to define it
+  // (tests/units_catalog.test.cpp checks each against its definition by other units).
   namespace units::si2019
   {
     inline constexpr unit_def hyperfine_structure_transition_frequency_of_cs_def{
@@ -52,8 +51,8 @@ namespace q
     inline constexpr auto     avogadro_constant = defined_by<avogadro_constant_def>;
   } // namespace units::si2019
 
-  // Read once here, so that the constants below read these symbols in their texts: after the catalog's table
-  // (units/systems.hpp), whose prefixes c, e and k they would otherwise be read as.
+  // Read once here, so that the constants below read these symbols in their texts.
+  // After the catalog's table (units/systems.hpp), whose prefixes c, e and k they would otherwise be read as.
   namespace detail::catalog_index
   {
     inline constexpr catalog_sets si2019_table = []
@@ -64,10 +63,9 @@ namespace q
     }();
   } // namespace detail::catalog_index
 
-  // The constants' units. Each is a named unit whose magnitude is the constant, in the namespace of its source,
-  // after si2019's defining constants (in q::units, where a text reads them). One that follows from the defining
-  // constants is written out, its exact magnitude (a rational times a power of π) and its dimension, with its formula
-  // beside it: as a formula, σ alone took 0.15 s of every translation unit with this header.
+  // The constants' units, each in the namespace of its source, after si2019's defining constants. One that follows
+  // from the defining constants is written out as its exact magnitude (a rational times a power of π) and dimension,
+  // with its formula beside it: as a formula, σ alone took 0.15 s of every translation unit with this header.
   // tests/units_catalog.test.cpp defines each by its formula and checks every field.
   namespace units::si2019
   {
@@ -149,8 +147,8 @@ namespace q
     inline constexpr auto     vacuum_electric_permittivity = defined_by<vacuum_electric_permittivity_def>;
   } // namespace units::codata2022
 
-  // The constants declared here, read once after them (before any quantity of them is formed), after the catalog's
-  // tables (units/detail/unit_key.hpp).
+  // The constants declared here, read once after them (before any quantity of them is formed)
+  // and after the catalog's tables (units/detail/unit_key.hpp).
   namespace detail::catalog_index
   {
     inline constexpr catalog_sets constants_table = []
@@ -162,8 +160,7 @@ namespace q
     }();
   } // namespace detail::catalog_index
 
-  // The constants as quantities: the number 1 of the constant's unit, under its ISQ kind where the kind is
-  // unambiguous.
+  // The constants as quantities, under their ISQ kind where the kind is unambiguous.
   namespace constants
   {
     // SI 2019 defining constants, standard gravity and the standard atmosphere.

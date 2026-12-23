@@ -17,43 +17,27 @@
 #include <type_traits>
 #include <utility>
 
-// std::mdspan with nums (opt-in: include this header).
+// std::mdspan with nums (opt-in).
 //
-//   m[i, j]                    a std::mdspan takes a num on non-negative
-//                               integers as it is (id<"[0..479]">): an index
-//                               converts to its value. A value that may lie
-//                               past an edge is stored into the index type
-//                               first, by its policy (clamp pads at the
-//                               edges, wrap is periodic)
-//   extents_of<I, J>            std::extents from index types: the extent of
-//                               id<"[0..479]"> is 480 (Upper + 1)
-//   extent_index_t<E, r>        id<key{grid{0, N − 1}}> for E's static extent N at
-//                               rank r
-//   index_for<I, E, r>          I is an index whose every value lies within
-//                               E's static extent at rank r
-//   indices(m)                  every index tuple, the last index fastest; a
-//                               static rank yields extent_index_t nums
-//   value_accessor<E, T>        E's numbers stored as values of T (a double
-//                               or int16_t buffer), read by E's policy
-//   raw_accessor<E, R>          E's numbers stored as their raws (fixed-point
-//                               words, ADC counts), a raw outside the grid
-//                               held by the policy
-//   sum(m), dot(x, y)           exact; with static extents the result type is
-//                               deduced (N·[Lower, Upper]), else sum<T>(m), dot<T>(x, y)
+//   m[i, j]                a std::mdspan takes a num on non-negative integers as an index. A value that may lie past
+//                          an edge is first stored into the index type, by its policy (clamp pads, wrap is periodic)
+//   extents_of<I, J>       std::extents from index types: the extent of id<"[0..479]"> is 480
+//   extent_index_t<E, r>   the index type of E's static extent at rank r
+//   index_for<I, E, r>     every value of the index type I lies within E's static extent at rank r
+//   indices(m)             every index tuple, the last index fastest
+//   value_accessor<E, T>   E's numbers stored as values of T, read by E's policy
+//   raw_accessor<E, R>     E's numbers stored as their raws; one outside the grid is held by the policy
+//   sum(m), dot(x, y)      exact; with static extents the result type is deduced, else sum<T>(m), dot<T>(x, y)
 //   matrix_vector_product(A, x, y), matrix_product(A, B, C)
-//                               each output element the exact Σ of products,
-//                               stored once by the output's policy
+//                          each output element the exact Σ of products, stored once
 //   transform_into(in, out, f), transform_into(in1, in2, out, f)
-//                               out[idx] = f(in[idx]…), stored by out's policy
-//                               (not `transform`: ADL on std::mdspan would
-//                               find std::transform(first, last, out, f))
+//                          out[idx] = f(in[idx]…) (`transform` would find std::transform by ADL)
 // Quantities: <q/units/mdspan.hpp>.
 namespace q
 {
   namespace detail
   {
-    // An index type: a num that converts to std::size_t,
-    // every value a non-negative integer (core.hpp index_converts).
+    // An index type: a num that converts to std::size_t (core.hpp index_converts).
     template <class I>
     concept index_num = num_like<I> && index_converts<I, std::size_t>;
 
@@ -86,8 +70,7 @@ namespace q
     inline constexpr bool is_mdspan_v<std::mdspan<T, E, L, A>> = true;
   } // namespace detail
 
-  // The extents whose indices are the index types Is:
-  // each extent is the index's Upper + 1, the smallest that every value of it indexes.
+  // The extents whose indices are the types Is: each extent is the index's Upper + 1.
   template <class... Is>
   using extents_of = typename detail::extents_of_impl<Is...>::type;
 
@@ -97,9 +80,8 @@ namespace q
           && (E::static_extent(R) > 0)
   using extent_index_t = id<key{grid{grid_number{0}, grid_number{E::static_extent(R) - 1}}}>;
 
-  // I indexes rank R of E within bounds, proven by the types:
-  // I is an index and its Upper lies below E's static extent (a dynamic extent proves nothing).
-  // `static_assert(index_for<row, image::extents_type, 0>)`, or a constraint on a function that takes indices.
+  // I indexes rank R of E within bounds, proven by the types; a dynamic extent proves nothing.
+  // For a static_assert, or as a constraint on a function that takes indices.
   template <class I, class E, std::size_t R>
   concept index_for = detail::index_num<I> && detail::is_extents_v<E> && (R < E::rank())
                    && (E::static_extent(R) != std::dynamic_extent) && (upper_of<I> < grid_number{E::static_extent(R)});
@@ -109,7 +91,6 @@ namespace q
   concept mdspan_like =
     requires(const M& m) { []<class T, class E, class L, class A>(const std::mdspan<T, E, L, A>&) {}(m); };
 
-  // indices
   namespace detail
   {
     template <class E, std::size_t R>
@@ -117,8 +98,7 @@ namespace q
     {
       if constexpr (E::static_extent(R) != std::dynamic_extent && E::static_extent(R) > 0)
       {
-        // 0 … N − 1 as index nums
-        // (an iota, not values<I>: values may start mid-ring, and that wrap costs every step).
+        // (An iota, not values<I>: values may start mid-ring, and that wrap costs every step.)
         using I = extent_index_t<E, R>;
         return std::views::iota(std::size_t{0}, E::static_extent(R))
              | std::views::transform([](std::size_t k) { return I::from_raw(raw_from_offset<I>(k), unsafe); });
@@ -128,8 +108,7 @@ namespace q
     }
   } // namespace detail
 
-  // Every index tuple of e, the last index fastest (layout_right's order): `for (auto [i, j] : indices(m))`.
-  // A static rank yields its extent_index_t, which indexes m within bounds by its type.
+  // Every index tuple of e, the last index fastest. A static rank yields its extent_index_t, within bounds by its type.
   template <class I, std::size_t... Ns>
   [[nodiscard]] constexpr auto indices(const std::extents<I, Ns...>& e)
   {
@@ -148,10 +127,9 @@ namespace q
   // Accessors: E (a num, or a quantity with units/mdspan.hpp) viewed over storage that is not E.
   namespace detail
   {
-    // What an element is made of: its number (a num), read and rebuilt;
-    // rebind<N> is the same kind of element on the number N;
-    // total<Target>(r) is the exact total of a range of such elements into Target, checked once.
-    // Specialized for quantities in units/mdspan.hpp.
+    // What an element is made of: its number (a num); rebind<N>, the same kind of element on the number N;
+    // and total<Target>(r), the exact total of a range into Target, checked once.
+    // units/mdspan.hpp specializes it for quantities.
     template <class E>
     struct element_traits;
     template <num_like E>
@@ -162,8 +140,7 @@ namespace q
       using rebind = N;
       static constexpr const E& number_of(const E& e) noexcept { return e; }
       static constexpr E        make(const number& n) noexcept { return n; }
-      // The exact total into E: total where the caller proved it fits (a miss would be a precondition),
-      // try_total reporting it.
+      // The exact total into E: total where the caller proved that it fits, try_total reporting it.
       template <class Rng>
       static constexpr E total(Rng&& r)
       {
@@ -191,7 +168,7 @@ namespace q
     // How the storage is read and written: as plain values, or as raws.
     enum class storage_kind : unsigned char { value, raw };
 
-    // The range of a raw type, a builtin or a wide_int (std::numeric_limits has both).
+    // The range of a raw type, a builtin or a wide_int.
     template <class R>
     inline constexpr grid_int raw_type_max = (grid_int{1} << std::numeric_limits<R>::digits) - grid_int{1};
     template <class R>
@@ -207,9 +184,8 @@ namespace q
         return tr::make(stored<N>(t)); // a store by N's policy
       else
       {
-        // A raw outside the grid is held by N's policy; skipped when every raw of the type is a point of the grid.
-        // The test runs in a work integer holding the raw type's range and the grid's
-        // (a uint64 raw passes int64; a wide raw is a wide_int).
+        // A raw outside the grid is held by N's policy; no test when every raw of the type is a point of the grid.
+        // It runs in an integer that holds both ranges (a uint64 raw passes int64).
         using R = raw_t<N>;
         constexpr grid_int rmin{raw_type_min<R>}, rmax{raw_type_max<R>};
         constexpr grid_int lo{raw_lo_exact<N>}, hi{raw_hi_exact<N>};
@@ -244,7 +220,7 @@ namespace q
         return n.template to<T>(); // rounded once
       else
       {
-        // A value past T: a precondition of the write, reported to the handler.
+        // A value past T is a broken precondition of the write.
         const auto r{n.template to<T>()};
         if constexpr (expected_like<decltype(r)>)
         {
@@ -324,7 +300,6 @@ namespace q
           && std::same_as<std::remove_const_t<R>, detail::raw_t<detail::element_number_t<E>>>
   using raw_accessor = detail::storage_accessor<E, R, detail::storage_kind::raw>;
 
-  // Element access shared by the algorithms below
   namespace detail
   {
     template <class M>
@@ -337,8 +312,7 @@ namespace q
       return static_cast<mdspan_value_t<M>>(m[static_cast<typename M::index_type>(i)...]);
     }
 
-    // Extents R1 of E1 and R2 of E2 compatible: equal static extents, or one dynamic (checked at run time);
-    // the static one of the two (dynamic_extent when neither is).
+    // The compatible extents of two ranks: equal, or one dynamic (checked at run time); the static one of the two.
     template <class E1, std::size_t R1, class E2, std::size_t R2>
     inline constexpr bool extent_compatible =
       E1::static_extent(R1) == E2::static_extent(R2) || E1::static_extent(R1) == std::dynamic_extent
@@ -402,9 +376,7 @@ namespace q
     template <class E, std::size_t Count>
     using n_fold_t = typename element_traits<E>::template rebind<n_fold_sum_t<element_number_t<E>, Count>>;
 
-    // A total of Elem values over extents E always fits Target:
-    // Target's policy takes any total, or E is static and Target holds the n-fold sum
-    // (same reference for quantities).
+    // A total of Elem values over extents E always fits Target: its policy takes any total, or it holds the n-fold sum.
     template <class Target, class Elem, class E>
     consteval bool total_proven()
     {
@@ -426,8 +398,7 @@ namespace q
         return false;
     }
 
-    // The values of m, as a range:
-    // its storage when it is one exhaustive block of elements, else each element through m.
+    // The values of m as a range: its storage when that is one exhaustive block, else each element through m.
     template <class M>
     constexpr auto element_range(const M& m)
     {
@@ -456,10 +427,7 @@ namespace q
     }
   } // namespace detail
 
-  // sum
-  // The exact total of m's elements into Target
-  // (a num; a quantity with units/mdspan.hpp, whose total is converted to Target's unit),
-  // checked once by Target's policy.
+  // The exact total of m's elements into Target, checked once by Target's policy.
   template <class Target, class T, class E, class L, class A>
     requires detail::mdspan_element<T> && detail::mdspan_element<Target>
   [[nodiscard]] constexpr auto sum(const std::mdspan<T, E, L, A>& m)
@@ -479,8 +447,8 @@ namespace q
     return twin::back(q::sum<typename twin::type>(m));
   }
 
-  // All extents static: the result type is the N-fold sum of the element's grid, N the element count,
-  // so it holds every total. (Barrier: sum<Target>(m) names a target above, never T here.)
+  // All extents static: the result is the N-fold sum of the element's grid.
+  // (Barrier: sum<Target>(m) names a target, never T here.)
   template <int&... Barrier, class T, class E, class L, class A>
     requires detail::mdspan_element<T> && detail::all_static<E>
           && (detail::notched<detail::element_number_t<T>> || detail::point_grid<detail::element_number_t<T>>)
@@ -494,7 +462,6 @@ namespace q
   auto sum(const std::mdspan<T, E, L, A>&)
     = delete ("sum(m): a continuous element has no deduced total type - name one: sum<Target>(m)");
 
-  // dot, matrix_vector_product, matrix_product
   namespace detail
   {
     template <class M>
@@ -505,9 +472,8 @@ namespace q
     template <class X, class Y>
     using product_t = decltype(std::declval<mdspan_value_t<X>>() * std::declval<mdspan_value_t<Y>>());
 
-    // Products of integer-raw lattices summed in int64, in units U of the product's value unit,
-    // onto an integer-raw lattice Target: one rounded division at the end (units_onto).
-    // Max: the largest |units| of one product, so n terms fit int64 while n·Max does.
+    // Products of integer lattices summed in int64, in units U of the product's value unit, onto an integer lattice:
+    // one rounded division at the end. Max: the largest |units| of one product, so n terms fit while n·Max does.
     template <class Target, class P>
     inline constexpr bool int64_products = []
     {
@@ -586,7 +552,6 @@ namespace q
     return detail::sum_of_products<Target, detail::products_proven<Target, X, Y, K>>(
       x.extent(0), [&](I k) { return detail::element_at(x, k); }, [&](I k) { return detail::element_at(y, k); });
   }
-  // Static extents: the result type is the N-fold sum of one product's grid.
   template <detail::vector_span X, detail::vector_span Y>
     requires detail::all_static<typename X::extents_type> && detail::all_static<typename Y::extents_type>
           && (X::static_extent(0) == Y::static_extent(0))
@@ -602,7 +567,7 @@ namespace q
   template <detail::matrix_span MA, detail::vector_span X, detail::vector_span Y>
     requires detail::extent_compatible<typename MA::extents_type, 1, typename X::extents_type, 0>
           && detail::extent_compatible<typename MA::extents_type, 0, typename Y::extents_type, 0>
-  // (void where every element's total is proven, else std::expected<void, error>:
+  // (void where every total is proven, else std::expected<void, error>:
   // the first failure, the elements before it written.)
   constexpr auto matrix_vector_product(const MA& a, const X& x, const Y& y)
   {
@@ -657,11 +622,10 @@ namespace q
       return std::expected<void, error>{};
   }
 
-  // transform_into
   namespace detail
   {
-    // out[idx] = v for every index, v = value(idx...): void where every store is proven (it compiles),
-    // else std::expected<void, error> with the first failure (the elements before it written).
+    // out[idx] = value(idx...) for every index: void where every store is proven, else std::expected<void,
+    // error> with the first failure (the elements before it written).
     template <class Out, class R, class Ext, class Value>
     constexpr auto store_each(const Out& out, const Ext& extents, Value value)
     {
@@ -692,8 +656,7 @@ namespace q
     }
   } // namespace detail
 
-  // out[idx] = f(in[idx]) for every index, stored by out's element policy:
-  // void where the grids prove every store, else std::expected<void, error>.
+  // out[idx] = f(in[idx]) for every index, stored by out's element policy.
   template <mdspan_like In, mdspan_like Out, class F>
     requires detail::extents_compatible<typename In::extents_type, typename Out::extents_type>
           && std::invocable<F&, detail::mdspan_value_t<In>>

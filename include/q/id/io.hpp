@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// io: ALL of the library's string / stream / std::format support, gathered into one opt-in header.
-// The core (id.hpp and everything it pulls) never includes this,
-// so a freestanding / bare-metal build that never includes "q/id/io.hpp"
-// pays zero <string>/<ostream>/<format> cost.
+// The text of nums: strings, streams and std::format, opt-in,
+// so that the core brings no <string>, <ostream> or <format>.
 //
-// Provides:
-//   * to_string(rational | interval | grid | num_like | arithmetic | error)
-//   * to_string_debug(num_like)        value + raw + raw type + grid
+//   * to_string (nums, grids, intervals, errors, arithmetic types), to_string_debug (value, raw, raw type, grid)
 //   * operator<< and operator>> (one token, failbit on error)
-//   * parse<B, F>(std::string_view), parse_exact<B>(std::string_view)
-//   * std::formatter<id<key{G, P}>>, std::formatter<rational> (with <format>)
-//   * type_name_of<B>                   a readable name of a num type
-// units/io.hpp builds on it (to_string and std::formatter of quantities).
+//   * parse<B>(text), parse<B>(text, clamp), parse_exact<B>(text)
+//   * std::formatter
+//   * type_name_of<B>, a readable name of a num type
+//
+// units/io.hpp builds on it.
 #ifndef LIBQ_ID_IO_HPP
 #define LIBQ_ID_IO_HPP
 
@@ -35,9 +32,8 @@ namespace q
 {
   namespace detail
   {
-    // Decimal digits of a wide integer: 19 digits per division by 10^19,
-    // a normalized limb whose reciprocal is a constant (limb::div_preinv: two multiplications per limb, no divide),
-    // written from the end of a buffer.
+    // Decimal digits of a wide integer, from the end of a buffer: 19 digits per division by 10^19,
+    // whose reciprocal is a constant (limb::div_preinv: two multiplications per limb, no divide).
     template <std::size_t N, bool S>
     constexpr std::string wide_to_decimal(wide_int<N, S> v)
     {
@@ -92,8 +88,8 @@ namespace q
       return out;
     }
 
-    // Decimal digits of num/den (den > 0) on demand: the integer part, then the fraction one chunk at a time.
-    // Tail() says whether anything nonzero is left, which rounding needs to tell a tie from a value above it.
+    // Decimal digits of num/den on demand, the fraction in chunks. Tail() says whether anything nonzero is left,
+    // which tells a tie from more than one.
     template <std::size_t K>
     struct decimal_stream
     {
@@ -126,13 +122,12 @@ namespace q
       constexpr bool tail() const { return !Rem.is_zero(); }
     };
 
-    // The characters a uint64 takes at most (18446744073709551615). A to_chars that gets these, not the rest of its
-    // buffer, leaves the writes after it provably inside the buffer (else GCC warns of an overflow, at -O2).
+    // The most characters a uint64 takes. A to_chars that gets these, not the rest of its buffer,
+    // leaves the writes after it provably inside (else GCC warns of an overflow at -O2).
     inline constexpr std::ptrdiff_t u64_digits{20};
 
-    // The same for 64-bit parts, in builtin integers:
-    // the decimal digits by std::to_chars, and the fraction's by one multiplication (den divides 10^digits);
-    // past 19 decimals, the wide form.
+    // The same for 64-bit parts, in builtin integers: the fraction's digits come by one multiplication
+    // (den divides 10^digits); past 19 decimals, the wide form.
     template <std::size_t K>
     constexpr std::string fraction_to_string(bool neg, wide_uint<K> num, wide_uint<K> den, int min_digits);
     inline std::string fraction_to_string_u64(bool neg, std::uint64_t num, std::uint64_t den, int min_digits)
@@ -185,9 +180,8 @@ namespace q
       return std::string(buf, p);
     }
 
-    // num/den (den > 0) in the forms parse reads:
-    // its exact decimal when the reduced denominator is 2^a·5^b (however many digits, and at least min_digits
-    // decimals), else "num/den".
+    // num/den as parse reads it: its exact decimal when the reduced denominator is 2^a·5^b
+    // (with at least min_digits decimals), else "num/den".
     template <std::size_t K>
     constexpr std::string fraction_to_string(bool neg, wide_uint<K> num, wide_uint<K> den, int min_digits)
     {
@@ -213,8 +207,6 @@ namespace q
     }
   } // namespace detail
 
-  // to_string: pretty-prints `rational`, `interval`, `grid`,
-  // plus a fallback for plain arithmetic types and the exact form for nums.
   // A value prints as its exact decimal when it has one, else as num/den.
   [[nodiscard]] inline std::string to_string(q::detail::rational r)
   {
@@ -223,10 +215,8 @@ namespace q
 
   namespace detail
   {
-    // The decimals every value of B prints with:
-    // n for a decimal lattice, one whose value unit (the notch, or gcd(Notch, Lower) off 0)
-    // has a denominator 2^a·5^b with b ≥ 1 (per<100>, 0.05, 1e-18), with n = max(a, b);
-    // else 0 (the value decides).
+    // The decimals every value of B prints with: n for a decimal lattice, whose value unit has a denominator 2^a·5^b
+    // with b ≥ 1 (per<100>, 1e-18), n = max(a, b); else 0, and the value decides.
     template <num_like B>
     inline constexpr int fixed_decimals = []
     {
@@ -240,8 +230,7 @@ namespace q
         return q == grid_int{1} && five > 0 ? (two > five ? two : five) : 0;
       }
     }();
-    // A Q-format grid whose notch 1/K is a decimal notch (K divides 10^n for its n fixed decimals, n ≤ 18):
-    // printed from the raw by integer steps.
+    // A Q-format grid with a decimal notch 1/K (K divides 10^n, n ≤ 18): printed from the raw by integer steps.
     template <num_like B>
     inline constexpr std::uint64_t fixed_point_scale = []
     {
@@ -256,8 +245,8 @@ namespace q
     }();
     template <num_like B>
     inline constexpr bool fixed_point_text = fixed_point_scale<B> != 0;
-    // A Q-format grid with a binary notch 1/2^k, k ≤ 19: printed from the raw by a shift and one multiplication
-    // (its fraction f/2^k has k − ctz(f) decimals, (f >> ctz(f))·5^(k − ctz(f)), below 10^19).
+    // A Q-format grid with a binary notch 1/2^k, k ≤ 19: printed from the raw by a shift and one multiplication.
+    // A fraction f/2^k has k − ctz(f) decimals, (f >> ctz(f))·5^(k − ctz(f)).
     template <num_like B>
     inline constexpr int binary_point_bits = []
     {
@@ -311,7 +300,6 @@ namespace q
     return str;
   }
 
-  // delegate to std::to_string
   template <typename V>
     requires(std::integral<V> || std::floating_point<V>)
   [[nodiscard]] auto to_string(V value)
@@ -319,8 +307,7 @@ namespace q
     return std::to_string(value);
   }
 
-  // type_name_of<T>: short raw-type label for to_string_debug.
-  // Lives here (not in id/detail/numbers.hpp) so the core never pulls <string_view>.
+  // A short label of a raw type, for to_string_debug.
   namespace detail
   {
     template <typename T>
@@ -353,9 +340,7 @@ namespace q
     inline constexpr std::string_view type_name_of<wide_uint<3>> = "wide_uint<3>";
   } // namespace detail
 
-  // to_string / to_string_debug / operator<< for nums and rational.
-  // The debug form also prints the raw value, raw type, and grid,
-  // useful when inspecting failing tests or storage choices.
+  // The text of nums and rationals. The debug form adds the raw, its type and the grid.
   namespace detail
   {
     // An exact value, with at least min_digits decimals.
@@ -373,7 +358,7 @@ namespace q
     return detail::wide_to_decimal(v);
   }
 
-  // A grid number of any size, in decimal (reads the interned limbs; no new big values are formed at runtime).
+  // A grid number of any size, in decimal (reads the interned limbs).
   [[nodiscard]] constexpr std::string to_string(const detail::big_int& v)
   {
     detail::big::mag m = v.magnitude();
@@ -417,8 +402,7 @@ namespace q
 
   namespace detail
   {
-    // The nums whose exact text fits a 48-character buffer and prints from the raw:
-    // integer grids, decimal notches (fixed_point_text) and binary notches (binary_point_bits).
+    // The nums whose text fits a small buffer and prints from the raw: integer grids, decimal and binary notches.
     template <num_like B>
     inline constexpr bool buffered_text = []
     {
@@ -476,14 +460,14 @@ namespace q
     }
   } // namespace detail
 
-  // A num's exact value: with a decimal notch, every value prints that notch's decimals (19.90, 2.00);
-  // otherwise its shortest exact form, a decimal when it has one, else N/D.
+  // With a decimal notch every value prints that notch's decimals (19.90, 2.00);
+  // otherwise the shortest exact form, a decimal when there is one, else N/D.
   template <num_like B>
   [[nodiscard]] inline std::string to_string(B b)
   {
     constexpr int n{detail::fixed_decimals<B>};
     if constexpr (detail::wide_valued<B> && detail::integer_lattice<B> && !detail::point_storage<B>)
-      // integers past 64 bits: the value's digits, no fraction to reduce
+      // integers past 64 bits: no fraction to reduce
       return detail::wide_to_decimal(
         detail::value_in_units<detail::wide_sint<detail::exact_limbs<B>>, grid_number{1}>(b));
     else if constexpr (detail::wide_valued<B>)
@@ -542,8 +526,7 @@ namespace q
     return stream;
   }
 
-  // parse<B>(text), parse<B>(text, clamp) and parse_exact<B>(text): the std::string_view forms of the pointer-pair
-  // overloads.
+  // The std::string_view forms of the pointer-pair overloads (id/detail/core.hpp).
   template <num_like B, class... Pol>
     requires detail::optional_flags<Pol...>
   [[nodiscard]] constexpr std::expected<B, error> parse(std::string_view text, Pol&&... pol)
@@ -558,8 +541,7 @@ namespace q
     return parse_exact<B>(text.data(), text.data() + text.size());
   }
 
-  // Reads one whitespace-delimited token and parses it with parse<B>.
-  // On an error the stream's failbit is set and `b` is left unchanged.
+  // Reads one token with parse<B>. On an error the stream's failbit is set and `b` keeps its value.
   template <num_like B>
   inline std::istream& operator>>(std::istream& stream, B& b)
   {
@@ -575,11 +557,9 @@ namespace q
 
 } // namespace q
 
-// std::format integration
 namespace q::detail
 {
-  // Shared spec handling: an empty `{}` is left to the derived format() (exact to_string);
-  // a non-empty spec is parsed and applied by `Numeric`.
+  // An empty `{}` is left to the derived format() (exact to_string); `Numeric` parses and applies any other spec.
   template <class Inner>
   struct numeric_spec_formatter
   {
@@ -598,9 +578,8 @@ namespace q::detail
     }
   };
 
-  // Keep the first `keep` digits of the magnitude `d` (digits[keep..] and a nonzero tail are what is cut),
-  // rounded by `mode` for a value of the given sign.
-  // A carry out of the first digit prepends a '1'; returns whether it did.
+  // Keeps the first `keep` digits of `d`, rounded by `mode` for a value of the given sign;
+  // `tail` says that nonzero digits follow. A carry out of the first digit prepends a '1'; returns whether it did.
   inline bool round_digits(std::string& d, std::size_t keep, bool tail, round_mode mode, bool negative)
   {
     const bool more{tail || d.find_first_not_of('0', keep + 1) != std::string::npos};
@@ -626,12 +605,9 @@ namespace q::detail
     return true;
   }
 
-  // A std::format spec for exact values: [[fill]align][sign][#][0][width][.precision][type],
-  // type one of f F e E g G (or none).
-  // The digits come from the exact value, rounded once by the type's rounding mode (display_rounding),
-  // so wide and big values print correctly.
-  // On integers (Integer) the integer types d b B o x X too, of any size, without a precision;
-  // `#` prefixes the base (0b, 0B, 0, 0x, 0X), and `0` pads after the sign and the prefix.
+  // A std::format spec for exact values: [[fill]align][sign][#][0][width][.precision][type], type one of f F e E g G
+  // or none. The digits come from the exact value, rounded once by the type's mode, so wide values print correctly.
+  // On integers the types d b B o x X too, of any size.
   template <bool Integer = false>
   struct exact_format_spec
   {
@@ -692,8 +668,7 @@ namespace q::detail
       return it;
     }
 
-    // v's shortest form (to_string) without its sign, which body() reads only without a type or precision
-    // (else empty).
+    // v's to_string without its sign, which body() reads only without a type or precision (else empty).
     template <class V>
     std::string plain_text(const V& v) const
     {
@@ -705,7 +680,6 @@ namespace q::detail
       return s;
     }
 
-    // An exact value's text by the spec, then written with its sign.
     template <std::size_t K, typename Ctx>
     auto write_exact(const wide_rational<K>& f, std::string_view plain, round_mode mode, Ctx& ctx) const
     {
@@ -837,19 +811,14 @@ namespace q::detail
     }
   };
 
-  // The rounding a format spec applies to B:
-  // B's own mode when its policy names one (as storing at that precision would round; every mode carries snap),
-  // else ties to even.
+  // The mode a format spec rounds by: B's own, as a store at that precision would, else ties to even.
   template <num_like B>
   inline constexpr round_mode display_rounding =
     has_flag(policy_of<B>, snap) ? rounding_of(policy_of<B>) : round_mode::half_even;
 } // namespace q::detail
 
-// Empty `{}` prints to_string.
-// A notched integer grid within int64 takes the integer specs (std::formatter<std::int64_t>: {:>4}, {:#x});
-// every other num takes the exact specs ({:.2f}, {:e}, {:g}, fill / align / sign / width),
-// rounded from the exact value by the type's rounding mode (ties to even without one),
-// and an integer grid past int64 the integer types too ({:#x}, {:b}, {:o}, {:d}).
+// Empty `{}` prints to_string. A notched integer grid within int64 takes the integer specs;
+// every other num takes the exact specs ({:.2f}, {:e}, …), and an integer grid past int64 the integer types too.
 template <q::key K>
   requires(q::detail::num_key<K>)
 struct std::formatter<q::id<K>>
@@ -859,8 +828,7 @@ struct std::formatter<q::id<K>>
       q::detail::exact_format_spec<q::detail::integer_lattice<q::id<K>>>>>
 {
   using B = q::id<K>;
-  // Integer formatting only for a notched integer grid:
-  // a continuous grid (notch 0) holds fractions even between integer bounds.
+  // Only for a notched grid: a continuous one holds fractions even between integer limits.
   static constexpr bool integer_path = q::detail::integer_lattice<B> && q::detail::values_fit_int64<B>;
 
   template <typename Ctx>
@@ -871,8 +839,7 @@ struct std::formatter<q::id<K>>
       return this->Numeric.format(d::to_value(b), ctx);
     else if (!this->HasSpec)
     {
-      // (The text through std::formatter<std::string_view>, which writes it at once; ranges::copy into
-      // ctx.out() wrote a character at a time.)
+      // (Through std::formatter<std::string_view>, which writes the text at once, not a character at a time.)
       if constexpr (d::buffered_text<B>)
       {
         char buf[d::text_buffer];

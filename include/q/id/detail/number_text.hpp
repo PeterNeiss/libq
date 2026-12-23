@@ -14,16 +14,13 @@
 
 namespace q::detail
 {
-  // The number parser of the literals (id/detail/core.hpp's _q). It accepts:
-  //   integer             5, 1'000
-  //   decimal             1.25, .5
-  //   decimal scientific  1.5e2, 2.5e-1
-  //   hex integer         0xff
-  //   binary integer      0b1010
-  //   hex float (Q-fmt)   0x1p15, 0x1p-15, 0x1.8p3
-  // Exact, with no double round trip.
+  // The number grammar of the literals and of text, read exactly:
+  //   5, 1'000              integers
+  //   1.25, .5, 1.5e2       decimals
+  //   0xff, 0b1010          hexadecimal and binary integers
+  //   0x1p-15, 0x1.8p3      hexadecimal with a power of two
   // A malformed or overflowing literal fails constant evaluation through constexpr_error<Msg>();
-  // parse_text (below) is the run-time form behind parse.
+  // parse_text is the run-time form behind parse.
   constexpr int parse_digit(char c, int base)
   {
     if (c >= '0' && c <= '9')
@@ -41,8 +38,7 @@ namespace q::detail
     return -1;
   }
 
-  // The parser's failure kinds:
-  // the literals turn each into a named compile-time diagnostic, and run-time parsing maps them onto error.
+  // Why a parse failed: a compile-time diagnostic for the literals, an error at run time.
   enum class parse_fail : unsigned char
   {
     none,
@@ -66,11 +62,9 @@ namespace q::detail
     parse_fail Fail;
   };
 
-  // An unsigned number in the grammar of the _q and _g literals, scanned in one pass:
-  // the radix and the exponent come back,
-  // and each mantissa digit goes to on_digit(d, in_frac, base) (false stops the scan: the builder's overflow).
-  // parse_number (64-bit), parse_exact (wide, wide_value.hpp), parse_grid_literal (the _g literal) and stand_in
-  // build from it, so all read one grammar.
+  // An unsigned number, scanned in one pass: the radix and the exponent come back, and each mantissa digit goes
+  // to on_digit(d, in_frac, base), which returns false to stop the scan. parse_number (64-bit), parse_exact (wide),
+  // parse_grid_literal (_g) and stand_in build on it, so all read one grammar.
   struct scanned_number
   {
     int        Base    = 10;
@@ -156,15 +150,14 @@ namespace q::detail
     return r;
   }
 
-  // An unsigned number in [first, last), in the literal grammar, as a 64-bit rational (parse_text's).
+  // An unsigned number as a 64-bit rational.
   constexpr parsed_number parse_number(const char* first, const char* last)
   {
     auto fail = [](parse_fail f) { return parsed_number{rational{}, f}; };
     std::uint64_t num       {0};
     int           frac_len  {0};
     int           frac_zeros{0}; // deferred fractional zeros
-    // A fractional zero only matters if a nonzero digit follows:
-    // deferred, trailing zeros ("1.000…0") cannot overflow num or den.
+    // A fractional zero matters only before a nonzero digit, so trailing zeros cannot overflow.
     const scanned_number sc{scan_number(
       first, last,
       [&](int d, bool in_frac, int base)
@@ -205,15 +198,14 @@ namespace q::detail
       den <<= shift;
     }
 
-    // Zero stays zero whatever the exponent: skip the scaling, which could only overflow.
+    // Zero stays zero whatever the exponent.
     if (num == 0)
       return parsed_number{rational{std::uint64_t{0}}, parse_fail::none};
 
     // The exponent scales the numerator, or the denominator when negative.
     std::uint64_t& side{sc.ExpNeg ? den : num};
-    // A binary exponent (hex floats, p).
-    // The factors of two cancel first (0x0.1p4 is 1, 0x10p-66 is 2^-62),
-    // so only a value past the 64-bit rationals fails; 2^63 itself fits.
+    // A binary exponent (p). The factors of two cancel first,
+    // so only a value past the 64-bit rational fails: 0x10p-66 is 2^-62.
     if (sc.HasP)
     {
       std::uint64_t& other {sc.ExpNeg ? num : den}; // the side the shift cancels against
@@ -226,31 +218,29 @@ namespace q::detail
         return fail(sc.ExpNeg ? parse_fail::p_exponent_denominator_overflow : parse_fail::numerator_overflow);
       side <<= e;
     }
-    // A decimal exponent (decimal scientific, e).
+    // A decimal exponent (e).
     if (sc.HasE)
       for (int k = 0; k < sc.Exp; ++k)
         if (mul_overflow(side, std::uint64_t{10}, &side))
           return fail(sc.ExpNeg ? parse_fail::e_exponent_denominator_overflow
                                 : parse_fail::e_exponent_numerator_overflow);
 
-    // In lowest terms before the signed-denominator check
-    // (0.5e-18 is 1/(2·10^18), though 10^19 itself is past int64).
+    // In lowest terms before the denominator check: 0.5e-18 is 1/(2·10^18).
     cancel_gcd(num, den);
     if (!std::in_range<std::int64_t>(den))
       return fail(parse_fail::denominator_overflow);
     return parsed_number{rational{num, den}, parse_fail::none};
   }
 
-  // Whether a numeric literal's characters are an octal integer to C++:
-  // a leading 0, then only digits (and ' separators).
-  // The literal grammar reads decimal, so 010 would silently be ten, not eight: such literals are refused.
+  // Whether a literal is octal to C++: a leading 0, then only digits.
+  // The grammar here is decimal, so 010 would silently be ten: refused.
   template <char... Chars>
   consteval bool octal_literal()
   {
     return sizeof...(Chars) >= 2 && Chars...[0] == '0' && ((Chars == '\'' || (Chars >= '0' && Chars <= '9')) && ...);
   }
 
-  // Text as an optional sign and the number's [First, Slash), with the denominator after Slash when Slash != last.
+  // Text as an optional sign and [First, Slash), with the denominator after Slash when Slash != last.
   struct signed_fraction_text
   {
     bool        Neg;
@@ -285,17 +275,14 @@ namespace q::detail
     return v;
   }
 
-  // Whether text is a fraction N/D, the form to_string prints for a non-terminating value:
-  // parse reads it with the exact parser (wide_value.hpp), as the quotient has no 64-bit step.
+  // Whether text is a fraction N/D, which the exact parser reads (wide_value.hpp).
   constexpr bool fraction_text(const char* first, const char* last) noexcept
   {
     return std::find(first, last, '/') != last;
   }
 
-  // [-+]digits[.digits] with at most 18 digits in all, and nothing else
-  // (no separators, exponent or base prefix: the full grammar reads those).
-  // (Always inline: parse's fast path, which GCC's unit-growth limit otherwise leaves out of line in some
-  // translation units, 30 instructions more a call.)
+  // [-+]digits[.digits] with at most 18 digits, and nothing else. (Always inline: parse's fast path, which GCC's
+  // unit-growth limit otherwise leaves out of line in some translation units, at 30 instructions more a call.)
   struct plain_decimal_t
   {
     std::int64_t Value;
@@ -340,8 +327,7 @@ namespace q::detail
       p *= 10;
     return p;
   }
-  // v/10^d (|v| < 10^18, d ≤ 18) in lowest terms without a gcd:
-  // 10^d's only primes are 2 and 5, so v's trailing zero bits and factors 5 are what cancel.
+  // v/10^d (|v| < 10^18, d ≤ 18) in lowest terms without a gcd: only v's trailing zero bits and factors 5 cancel.
   constexpr rational decimal_rational(std::int64_t v, int d) noexcept
   {
     std::uint64_t m{v < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(v) : static_cast<std::uint64_t>(v)};
@@ -361,10 +347,8 @@ namespace q::detail
     return rational_from_parts(m, v < 0 ? -den : den);
   }
 
-  // Run-time text → an exact value, the 64-bit fast path for a number (not a fraction):
-  // an optional sign, then the literal grammar.
-  // Malformed text is error::invalid_format;
-  // a value past the 64-bit fields is error::overflow, which sends parse to the exact parser too.
+  // Run-time text → an exact value, for a number that is no fraction. Malformed text is error::invalid_format;
+  // a value past 64 bits is error::overflow, which sends parse to the exact parser.
   constexpr std::expected<rational, error> parse_text(const char* first, const char* last)
   {
     const auto [neg, f, slash] = split_fraction(first, last);

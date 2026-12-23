@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Opt-in: uniform sampling of quantities and points, as id/random.hpp is for nums.
-// `uniform<Q>(rng)` draws Q's number uniformly from its grid's slots, in Q's unit.
-// Brings <random> through id/random.hpp; units.hpp alone does not.
+// Opt-in: uniform sampling of quantities and points, as id/random.hpp is for nums: `uniform<Q>(rng)` draws Q's number
+// uniformly from its grid's slots, in Q's unit. Brings <random> through id/random.hpp.
 #ifndef LIBQ_UNITS_RANDOM_HPP
 #define LIBQ_UNITS_RANDOM_HPP
 
@@ -20,7 +19,7 @@ namespace q
   {
     return detail::quantity_access::make<Q>(q::uniform<typename Q::rep>(g));
   }
-  // A point: its quantity from its origin drawn.
+  // A point: its quantity from its origin is drawn.
   template <class P, std::uniform_random_bit_generator G>
     requires point_like<P>
   [[nodiscard]] P uniform(G& g)

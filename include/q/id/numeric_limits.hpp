@@ -9,12 +9,9 @@
 #include <limits>
 #include <string_view> // std::hash (<functional> would cost every program its include)
 
-// numeric_limits and hash: std:: specializations for id<key{G, P}>.
-// Part of the umbrella: a TU without them would silently get the primary numeric_limits
-// (is_specialized false, max() a zero raw), and an ODR violation beside one that has them.
-// numeric_limits reports the *grid* bounds (Lower/Upper), not the raw type's limits.
-// std::hash hashes the Raw member (rational raw: Num+Den, boost-style combine).
-// (std::common_type lives in arithmetic.hpp, always on.)
+// std::numeric_limits and std::hash of nums. Part of the umbrella:
+// a translation unit without them would silently get the primary numeric_limits,
+// and break the ODR beside one that has them. The limits are the *grid's*, not the raw's. The hash is that of the raw.
 
 template <q::key K>
   requires(q::detail::num_key<K>)
@@ -58,10 +55,8 @@ public:
     }
   }();
 
-  // digits / digits10 from the grid, not its (unspecified) storage:
-  // the bits of the narrowest integer that numbers every value, less a sign bit when the grid holds negatives,
-  // 8 for {0, 255}, 7 for {-128, 127}, 6 for {0, 100}.
-  // A point or a continuous grid has no such count: 0.
+  // The bits of the narrowest integer that numbers every value, less a sign bit when the grid holds negatives:
+  // 8 for {0, 255}, 7 for {-128, 127}, 6 for {0, 100}. A point or a continuous grid has no such count: 0.
   static constexpr int digits = []
   {
     namespace d = ::q::detail;
@@ -72,12 +67,11 @@ public:
   }();
   static constexpr int digits10 = digits * 30103 / 100000; // ⌊digits·log10 2⌋
 
-  // (Each a value of B's grid, stored while compiling by B's grid-number constructor, of any size.)
   static constexpr B min() noexcept { return B{G.Lower}; }
   static constexpr B max() noexcept { return B{G.Upper}; }
   static constexpr B lowest() noexcept { return B{G.Lower}; }
-  // An exact type has no rounding error: epsilon and round_error are 0, as for the integer types.
-  // They exist where 0 is a value of the grid; on any other grid generic code gets a compile error, not a stand-in.
+  // An exact type has no rounding error: epsilon and round_error are 0. They exist where 0 is a value of the grid;
+  // elsewhere generic code gets a compile error, not a stand-in.
   static constexpr B epsilon() noexcept
     requires(G.representable(::q::grid_number{0}))
   {

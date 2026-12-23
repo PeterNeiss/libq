@@ -10,10 +10,8 @@
 #include <q/id/grid.hpp>
 #include <q/id/detail/call_policy.hpp>
 
-// multiplication: mul(L, R, policy) -> id<key{grid_of<L> * grid_of<R>}>.
-// Integer raws multiply their value indices (wide_value.hpp), in int64 where the grids' bounds allow,
-// else by wrapping arithmetic as wide as the result raw.
-// A point scale and rational results have their own branches.
+// l * r on grid_of<L> * grid_of<R>. Integer raws multiply their value indices (wide_value.hpp),
+// in int64 where the grids allow, else by wrapping arithmetic as wide as the result. A point only scales.
 namespace q::detail
 {
   template <num_like L, num_like R = L>
@@ -23,7 +21,7 @@ namespace q::detail
     static constexpr key result_key{result_grid, result_flags<L, R>}; // the operands' shared policy
     using result = id<result_key>;
 
-    // Total, as a sum is: the policy has nothing to decide.
+    // The policy has nothing to decide.
     template <policy_flag F = none, typename E = empty_ref>
     static constexpr result mul(L lhs, R rhs, call_policy<F, E> = {})
     {
@@ -41,11 +39,8 @@ namespace q::detail
         return result::from_raw(raw_t<result>{}, unsafe);
       else
       {
-        // Integer raws (a notched result has no continuous operand):
-        // the operands' values multiply in their own units (a notch or value unit, or |c| for a point c),
-        // in int64 or by wrapping arithmetic (wide_value.hpp).
-        // The product of the unit counts counts the product in the product of the units
-        // (on anchored grids the result notch): exact for every grid and sign, at any width.
+        // Integer raws: the values multiply in their own units (a notch, a value unit, or |c| for a point c),
+        // and the product counts the product of the units. Exact for every grid and sign, at any width.
         static_assert(integer_storage<L> && integer_storage<R>);
         constexpr grid_number U{unit_of<L> * unit_of<R>};
         using W = index_work_t<result, L, unit_of<L>, R, unit_of<R>, U>;
@@ -55,11 +50,11 @@ namespace q::detail
     }
   };
 
-  // Whether l * r has a result, as a constraint of mul, * and *=: a result grid with a bound.
+  // Whether l * r has a result, as a constraint: a grid with a bound.
   template <num_like L, num_like R, policy_flag = none>
   inline constexpr bool mul_defined = bounded_grid(grid_of<typename multiplication<L, R>::result>);
 
-  // The operation as a function object: what * and the policy handles' *= call.
+  // What * and the *= of the policy handles call.
   struct mul_op
   {
     template <class L, class R, class P>

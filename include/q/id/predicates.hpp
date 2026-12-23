@@ -9,10 +9,9 @@
 #include <q/id/detail/call_policy.hpp>
 #include <q/id/detail/wide_value.hpp>
 
-// predicates: pure inspection (no conversion, no state change)
-// to branch before a construction that might fail:
+// Tests before a construction that might fail; nothing is stored:
 //   conversion_overflows<B>(v)   v falls outside B's interval.
-//   conversion_rounds<B>(v)      v is in-range but off-notch (would round).
+//   conversion_rounds<B>(v)      v is in range but off the notch.
 //   conversion_loses<B>(v)       either of the two.
 namespace q
 {
@@ -21,10 +20,8 @@ namespace q
     // A double the 64-bit paths cannot take exactly: |d| ≥ 2^64, or finer than 2^-62 (as_rational would truncate it).
     constexpr bool past_rational(double d) noexcept { return past_64_bits(d) || !abs_fraction_exact(d); }
 
-    // What converting the exact value x into B does:
-    // overflow (out of range, and B's rounding does not bring it in)
-    // and rounding (in range off the grid, or brought in by B's rounding).
-    // For values past the 64-bit paths.
+    // What converting the exact value x into B does: overflow (out of range, and B's rounding does not bring it in)
+    // and rounding (in range off the grid, or brought in by B's rounding). For values past the 64-bit paths.
     struct lossy_result
     {
       bool Overflows;
@@ -71,9 +68,7 @@ namespace q
       }
     }
 
-    // B past the 64-bit paths: grid numbers past 64 bits, or a fraction raw (a bound past them).
-    // A value of A always takes the exact path for such a B,
-    // for a num A whose values pass the 64-bit rational, or for an integer past 64 bits (__int128).
+    // B past the 64-bit paths, or a value of A that is: these take the exact path.
     template <num_like B>
     inline constexpr bool exact_grid_only = wide_grid_numbers<B> || fraction_storage<B>;
     template <typename A>
@@ -106,8 +101,8 @@ namespace q
       return std::nullopt;
     }
 
-    // An integer source on a grid within int64 whose policy cannot round an integer past a limit back in:
-    // in range exactly when it lies between the limits' integer ceiling and floor, two compares.
+    // An integer source on a grid within int64 whose policy cannot round a value past a limit back in:
+    // in range exactly between the limits' integer ceiling and floor, two compares.
     template <num_like B, typename A>
     inline constexpr bool integer_range_test = []
     {
@@ -122,10 +117,8 @@ namespace q
     template <num_like B>
     inline constexpr std::int64_t integer_ceil_of_lower = ceil(lower64<B>);
 
-    // One walk for both predicates: whether value overflows B (Rounds false) or rounds into it.
-    // The two exclude each other: a non-finite double overflows,
-    // and a value out of range rounds only when B's rounding brings it onto the grid (it rounds before its
-    // range check).
+    // Whether value overflows B (Rounds false) or rounds into it. The two exclude each other: a non-finite double
+    // overflows, and a value out of range rounds only when B's rounding brings it in, since rounding comes first.
     template <bool Rounds, num_like B, numeric A>
     constexpr bool conversion_loss(A value) noexcept
     {
@@ -165,8 +158,7 @@ namespace q
           return false;
         else if constexpr (!notched<B>)
         {
-          // A point: nothing to miss.
-          // Continuous: an in-range value with a denominator past the bound is off the grid.
+          // A point: nothing to miss. Continuous: a denominator past the bound is off the grid.
           if constexpr (grid_of<B>.MaxDenominator == 0)
             return false;
           else
@@ -174,8 +166,7 @@ namespace q
         }
         else
         {
-          // In range: rounding occurs iff (value − Lower) / Notch is not an integer,
-          // exactly when the 64-bit steps overflow.
+          // In range: it rounds iff (value − Lower)/Notch is no integer.
           if (const auto d = try_sub(r, lower64<B>))
             if (const auto q = try_div(*d, notch64<B>))
               return abs_den(q->Den) != 1;

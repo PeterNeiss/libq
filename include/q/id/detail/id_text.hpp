@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Internal: include <q/id.hpp> (the umbrella), not this directly.
+// Internal: include <q/id.hpp>, not this.
 #ifndef LIBQ_ID_DETAIL_ID_TEXT_HPP
 #define LIBQ_ID_DETAIL_ID_TEXT_HPP
 
@@ -17,40 +17,36 @@
 #include <string_view>
 
 // The text of an id: q::id<"[0..10) 1/4 clamp"> is a grid and a policy.
-//   id       := interval [step] [quantity] [flags]       fields apart by spaces (optional where nothing is ambiguous)
-//   quantity := "[" unit "]" ["{" kind "}"] ["@" origin]   a quantity, its kind, a point and its origin
+//   id       := interval [step] [quantity] [flags]       separated by spaces, optional where nothing is ambiguous
+//   quantity := "[" unit "]" ["{" kind "}"] ["@" origin]
 //   interval := ("[" | "(") num ".." num ("]" | ")")    closed or open limits
 //             | "[" num "]"                            a point
 //   step     := num                                    the notch
-//             | "<" num ">"                            a continuous grid's max denominator
-//   num      := ["-"] number ["/" number]              number: as the _q literal reads it (0.25, 1e9, 0x1p-4, 1'000)
-//   unit     := a unit's text (km/h, kg*m^2/s^2, [1/381*ft]) (units/detail/unit_key.hpp reads these three)
-//   kind     := none | any | [any] kinds (height, length*duration): the kind when not the unit's own
-//   origin   := a name (ice_point), or 0 for the zero of the dimension
+//             | "<" num ">"                            a continuous grid's largest denominator
+//   num      := ["-"] number ["/" number]              number: as the _q literal reads it
+//   unit     := km/h, kg*m^2/s^2, [1/381*ft], …         (units/detail/unit_key.hpp reads these three)
+//   kind     := none | any | [any] kinds               when not the unit's own
+//   origin   := a name, or 0 for the zero of the dimension
 //   flags    := flag {"|" flag}                        clamp, wrap, a rounding mode, unsafe
-// Without a step the notch is the one the written limits derive, gcd(1, lo, hi), as grid{lo, hi} derives it,
-// and an open limit moves in by one notch, as bounds::open and bounds::half_open do:
+// Without a step the notch is gcd(1, lo, hi) of the limits as written, and an open limit moves in by one notch:
 // "[0..10)" is the grid {0, 9}, "(0..1) 1/4" is {{1/4, 3/4}, per<4>}.
 //
 // The canonical text, one per grid and policy (write_id_text), which parse_id_text reads back:
-//   a notched grid    the limits with the smallest common denominator: [L..U], [L..U+n), (L−n..U] or (L−n..U+n),
-//                     the first of them on a tie (so an integer grid is closed);
-//                     then the notch, unless the written limits derive it
-//                     ([1..9], [0..10) 1/4, [2/5..3/5] 1/10, [1/2..21/2] 1)
-//   a continuous      [L..U] <D>
+//   a notched grid    the limits with the smallest common denominator, of [L..U], [L..U+n), (L−n..U] and (L−n..U+n)
+//                     the first on a tie; then the notch, unless the written limits derive it
+//   a continuous one  [L..U] <D>
 //   a point           [v]
-//   numbers           integers in decimal while they fit 64 bits, else 0x and 16 hexadecimal digits a limb;
-//                     a fraction is N/D
-//   flags             clamp or wrap, the rounding mode, unsafe, joined by "|"; the default policy has none
+//   numbers           decimal while they fit 64 bits, else hexadecimal; a fraction is N/D
+//   flags             clamp or wrap, the rounding mode, unsafe; the default policy has none
 namespace q::detail
 {
-  // The capacity of an id's text: a type whose text passes it fails to build.
+  // The capacity of an id's text: a longer one fails the build.
   inline constexpr std::size_t key_capacity = 2048;
 
   // ---- Writing ----
 
   // Appends to a fixed buffer, and fails the build past its end.
-  // (One check and one loop per piece: every call costs a lot in a constant evaluation.)
+  // (One check and one loop per piece: every call is expensive in constant evaluation.)
   struct text_out
   {
     char*       Out;
@@ -85,8 +81,8 @@ namespace q::detail
       for (std::size_t i = Size; i-- > Size - n; v /= 10)
         Out[i] = static_cast<char>('0' + v % 10);
     }
-    // An integer past one limb in hexadecimal, 16 digits a limb (linear in the limbs, where decimal digits would
-    // cost a division each), or as m·2^e, 0x…p…, where that is shorter: 2^20000 is 0x1p20000.
+    // An integer past one limb in hexadecimal, which is linear in the limbs,
+    // or as m·2^e where that is shorter: 2^20000 is 0x1p20000.
     constexpr void put(const grid_int& v)
     {
       if (v.negative())
@@ -181,8 +177,8 @@ namespace q::detail
   inline constexpr std::string_view id_flag_list{
     "a flag: clamp, wrap, round_half_away, round_half_even, round_floor, round_ceil, round_toward_zero or unsafe"};
 
-  // The flags of p: each word whose own bits p holds (a mode and unsafe carry snap, round_toward_zero's bit,
-  // so round_toward_zero is written only for snap alone); bits no word names as a number.
+  // The flags of p. A mode and unsafe carry snap, so round_toward_zero is written only for snap alone;
+  // bits that no word names are written as a number.
   consteval void write_flags(text_out& t, policy_flag p)
   {
     if (p == 0)
@@ -213,8 +209,8 @@ namespace q::detail
     }
   }
 
-  // The canonical text of a grid and a policy.
-  // (unit, kind, origin: a quantity's, their canonical texts, written before the flags: [km/h]{speed} @origin.)
+  // The canonical text of a grid and a policy, with a quantity's unit,
+  // kind and origin before the flags: [km/h]{speed} @origin.
   consteval void write_id_text(text_out& t, const grid& g, policy_flag p, std::string_view unit = {},
                                std::string_view kind = {}, std::string_view origin = {})
   {
@@ -256,8 +252,8 @@ namespace q::detail
       unit_and_flags();
       return;
     }
-    // The limits as written: the four spellings, the smallest common denominator first, closed on a tie.
-    // Integer limits are closed outright (nothing beats a denominator of 1).
+    // The limits as written: the spelling with the smallest common denominator, closed on a tie.
+    // Integer limits are closed outright.
     grid_number lo{g.Lower}, hi{g.Upper};
     char        open{'['}, close{']'};
     if (!(g.Lower.is_integer() && g.Upper.is_integer()))
@@ -299,8 +295,7 @@ namespace q::detail
 
   // ---- Reading ----
 
-  // What a text spells: a grid and a policy,
-  // or where the reading stopped (Stop, an index into the text) and what was expected there (Expected, else empty).
+  // What a text spells: a grid and a policy, or where the reading stopped (Stop) and what was expected there.
   struct id_spec
   {
     grid             Grid{};
@@ -339,7 +334,7 @@ namespace q::detail
       return true;
     }
 
-    // An unsigned number token from At: digits and letters, ' separators, a point (not "..") and an exponent's sign.
+    // An unsigned number from At: digits and letters, ' separators, a point (not "..") and an exponent's sign.
     consteval bool unsigned_number(grid_number& out)
     {
       const std::size_t first{At};
@@ -372,7 +367,7 @@ namespace q::detail
         out = grid_number{small};
         return true;
       }
-      // (An exponent to 100000, as scan_number reads it: 0x1p20000 is a canonical number.)
+      // (An exponent to 100000: 0x1p20000 is a canonical number.)
       if (scan_exact(Text.data() + first, Text.data() + At, out, 100000) != parse_fail::none)
       {
         At = first;
@@ -380,7 +375,7 @@ namespace q::detail
       }
       return true;
     }
-    // ["-"] number ["/" number]: true with the value, or false where it stops, with what it expected.
+    // ["-"] number ["/" number]: true with the value, or false with what was expected.
     consteval bool number(grid_number& out, std::string_view& expected)
     {
       skip_spaces();
@@ -411,10 +406,9 @@ namespace q::detail
     }
   };
 
-  // Reads any spelling of an id's text (see above) into its grid and policy.
-  // check: whether the grid must be one a num holds. A key's own canonical text is read without it,
-  // so that it reads back every grid a type names, also one no num has (a result past a bound, which an
-  // operator's constraint tests by its grid, and which grid::validate rejects when the type is used).
+  // Reads any spelling of an id's text into its grid and policy.
+  // check: whether the grid must be one a num holds. A key's own canonical text is read without it, so that it reads
+  // back every grid a type names, also a result past a bound, which an operator's constraint tests by its grid.
   consteval id_spec parse_id_text(std::string_view text, bool check = true)
   {
     id_reader r{text};
@@ -492,7 +486,7 @@ namespace q::detail
       has_notch = true;
     }
 
-    // A unit: what lies between "[" and its "]" (a scaled unit has brackets of its own: [[1/381*ft]]).
+    // A unit: what lies between "[" and its "]" (a scaled unit has brackets of its own).
     r.skip_spaces();
     bool has_unit{false};
     if (r.peek() == '[')
@@ -506,7 +500,7 @@ namespace q::detail
           break;
       if (end == text.size())
         return stop(r.At, "']' to close the unit");
-      // [b, e) without the spaces around it (by index: a sanitized build rejects pointer arithmetic across views).
+      // [b, e) without the spaces around it. (By index: a sanitized build rejects pointer arithmetic across views.)
       const auto trim = [&](std::size_t& b, std::size_t& e)
       {
         while (b < e && text[b] == ' ')
@@ -582,7 +576,7 @@ namespace q::detail
         std::size_t i{0};
         while (i < std::size(id_flags) && id_flags[i].Word != w)
           ++i;
-        // (cursor is the library's mark: it spells a cursor's number, which cursor<T, Step> makes.)
+        // (cursor is the library's mark, which only cursor<T, Step> makes.)
         if (i == std::size(id_flags) || (check && id_flags[i].Bits == policy_flag{cursor_marker}))
           return stop(at, id_flag_list);
         const id_flag& found{id_flags[i]};

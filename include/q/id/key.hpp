@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Internal: include <q/id.hpp> (the umbrella), not this directly.
+// Internal: include <q/id.hpp>, not this.
 #ifndef LIBQ_ID_KEY_HPP
 #define LIBQ_ID_KEY_HPP
 
@@ -14,26 +14,25 @@
 #include <string_view>
 
 // key: the template argument of a num type, its grid and policy as text, q::id<"[0..10) 1/4 clamp">.
-// The type holds the canonical text (id/detail/id_text.hpp), so that it reads in diagnostics as it is written,
-// q::id<q::key{"[0..10) 1/4 clamp"}>, and every spelling of one grid and policy is the same type:
-// id<"[0..10)"> is id<"[0..9]">. (GCC prints a class-typed template argument member by member, a char array as a
-// string; only the characters written are stored, so a mangled name holds only those.)
-// id<key{G, P}>, the grid and policy as values, names the same type: id<key{grid{0, 9}}> is id<"[0..9]">.
+// It holds the canonical text (id/detail/id_text.hpp),
+// so every spelling of one grid and policy is one type, and a diagnostic prints it as it is written.
+// (GCC prints a char array as a string; only the characters written are stored, so a mangled name holds only those.)
+// id<key{G, P}>, the grid and policy as values, names the same type.
 namespace q
 {
   struct key;
   namespace detail
   {
-    // A quantity's unit (or its kind, or a point's origin) as a key holds it, its canonical text
-    // (units/detail/unit_key.hpp): by value, so that a function of it is one call per unit.
+    // The canonical text of a quantity's unit, its kind or a point's origin (units/detail/unit_key.hpp):
+    // by value, so that a function of it is one call per unit.
     struct unit_name
     {
       char Text[256]{};
       [[nodiscard]] constexpr std::string_view view() const { return Text; }
       friend constexpr bool operator==(const unit_name&, const unit_name&) = default;
     };
-    // The canonical texts of a quantity's unit, its kind (empty: the unit's own) and a point's origin (empty: a
-    // quantity): [km/h]{speed} @origin.
+    // A quantity's unit, its kind (empty: the unit's own) and a point's origin (empty:
+    // a quantity): [km/h]{speed} @origin.
     struct quantity_name
     {
       unit_name Unit;
@@ -51,12 +50,11 @@ namespace q
 
     struct id_spec;
 
-    // How a key reads a quantity's text (its unit, kind and origin): canonical_quantity_text(Reader{}, …), found by
-    // argument-dependent lookup, for the Reader that units_marker(text_hook<N>{}, 0) names where the key is formed
-    // (a default template argument of the key's constructor, asked at each one): the units' (units/detail/
-    // unit_key.hpp, an overload on int) where <q/units.hpp> is included, else this one (on long), which reads
-    // no unit. (A reader bound once per text length would leave every quantity text of a length unread once a text
-    // of that length was read before the units header.) (at: where the text went wrong.)
+    // How a key reads the unit, kind and origin of its text: canonical_quantity_text(Reader{}, …), for the Reader
+    // that units_marker(text_hook<N>{}, 0) names where the key is formed: the units' reader (an overload on int)
+    // where <q/units.hpp> is included, else this one (on long), which reads no unit. It is a default template argument,
+    // asked at each key: a reader bound once per text length would leave every later quantity text
+    // of that length unread. (at: where the text went wrong.)
     template <std::size_t N>
     struct text_hook
     {
@@ -81,11 +79,11 @@ namespace q
   {
     char Text[detail::key_capacity]{};
 
-    // Any spelling of a grid and a policy, written as its canonical text; a text that spells none is kept with a
-    // mark, and the type it names fails with where the reading stopped (id's first static_assert).
-    // (Through detail::key_of_text, a function of the text alone, whose results GCC keeps: a grid's text is read
-    // once however often a type names it. GCC keeps no call that interns or reflects, so a number past 64 bits is
-    // read at each mention, and a unit's text is kept by a variable: units/detail/unit_key.hpp, quantity_of_name.)
+    // Any spelling of a grid and a policy, as its canonical text. A text that spells none is kept with a mark,
+    // and the type it names fails with where the reading stopped.
+    // (Through detail::key_of_text, a function of the text alone, whose results GCC keeps: a text is read once however
+    // often a type names it. GCC keeps no call that interns or reflects, so a number past 64 bits is read at each
+    // mention, and a unit's text is kept by a variable: units/detail/unit_key.hpp, quantity_of_name.)
     template <std::size_t N, class Reader = decltype(units_marker(detail::text_hook<N>{}, 0))>
     consteval key(const char (&text)[N]) : key{detail::key_of_text<Reader>(detail::raw_key({text, N - 1}))} {}
     // A grid and a policy as values (id<key{G, P}>, and the result types of the operators).
@@ -163,9 +161,8 @@ namespace q
       return k;
     }
 
-    // A key's grid and policy, read once (unchecked: the type's static_asserts check the grid).
-    // A text that spells none reads as the point 0, so that the type still forms and its static_assert says where
-    // the text went wrong.
+    // A key's grid and policy, read once; the type's static_asserts check the grid.
+    // A text that spells none reads as the point 0, so that the type still forms and can say where the text went wrong.
     consteval id_spec read_key(const key& k)
     {
       if (!k.ok())
@@ -191,8 +188,7 @@ namespace q
     template <key K>
     concept num_key = key_spec<K>.Unit.empty();
 
-    // Where a key's text stopped making sense, and what it expected there (read by the reader where the type is
-    // formed).
+    // Where a key's text stopped making sense, and what was expected there.
     template <key K, class Reader = decltype(units_marker(text_hook<K.text().size()>{}, 0))>
     consteval diag_text key_error()
     {
@@ -205,8 +201,7 @@ namespace q
                          << grid_number{s.Stop} << " (\"" << text.substr(0, s.Stop) << "\" read)";
     }
 
-    // The text of a value literal, "42 [1..100)"_q (id/detail/core.hpp): a number, as id's text reads one,
-    // then the text of its type, or nothing for the point. A plain class, so the literal deduces nothing.
+    // The text of a value literal, "42 [1..100)"_q: a number, then the text of its type, or nothing for the point.
     // A number that does not read keeps the whole text in Key, with the mark, and NumberOk false.
     struct value_text
     {
