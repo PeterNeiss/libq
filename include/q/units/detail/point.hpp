@@ -192,6 +192,10 @@ namespace q
     {
       return detail::lift_to<id>(Q::try_make(v, u, pol...));
     }
+    template <num_like V, class Tag, class... Pol>
+      requires detail::optional_flags<Pol...> && detail::is_reference_tag_v<std::remove_cvref_t<Tag>>
+            && detail::own_unit_v<Q, Tag> && (!requires(const V& v, Tag u, Pol&&... pol) { Q::try_make(v, u, pol...); })
+    static void try_make(const V&, Tag, Pol&&...) = delete (LIBQ_WHY_never);
     template <class V, class Tag, class... Pol>
       requires(sizeof...(Pol) <= 1) && detail::is_reference_tag_v<std::remove_cvref_t<Tag>>
            && (!detail::own_unit_v<Q, Tag>)
@@ -391,6 +395,10 @@ namespace q
   {
     return detail::lift_to<P>(exact_cast<typename P::quantity_type>(p.quantity_from(origin_t<P::origin>{})));
   }
+  template <point_like P, point_like P2>
+    requires detail::castable_from<typename P::quantity_type, detail::quantity_from_t<P::origin, P2>>
+          && (!requires(const detail::quantity_from_t<P::origin, P2>& q) { exact_cast<typename P::quantity_type>(q); })
+  void exact_cast(const P2&) = delete (LIBQ_WHY_never);
 
   // min, max, midpoint and lerp of two points: b counted from a's origin, as a - b counts it,
   // then the quantities' function in their common unit. A point at a's origin.

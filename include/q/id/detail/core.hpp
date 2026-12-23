@@ -447,7 +447,7 @@ namespace q
   "or wrap - widen the grid, or store with clamp or wrap (explain_assignable<To, From> prints both)"
 #define LIBQ_WHY_notch                                                                                        \
   "libq: incompatible notches - the source's values miss this grid's notch; use x.with(round_toward_zero) " \
-  "or a rounding policy (explain_assignable<To, From> prints both notches)"
+  "or a rounding policy, or report with T::try_make(v) (explain_assignable<To, From> prints both notches)"
     template <detail::numeric A>
       requires(!detail::assign_intervals_ok<id, A, P>)
     id(A) = delete (LIBQ_WHY_disjoint);
@@ -539,6 +539,21 @@ namespace q
       !(lower_of<id> < grid_number{std::numeric_limits<T>::min()})
       && !(upper_of<id> > grid_number{std::numeric_limits<T>::max()})
       && (detail::integer_lattice<id> || Round != detail::none || has_flag(P, detail::snap));
+    // to<T>(Round) may succeed: some value of the grid is an integer of T, or rounds onto one.
+    template <std::integral T, policy_flag Round>
+    static consteval bool may_convert()
+    {
+      constexpr grid_number one{1}, min{std::numeric_limits<T>::min()}, max{std::numeric_limits<T>::max()};
+      constexpr grid_number lo{lower_of<id> < min ? min : lower_of<id>}, hi{upper_of<id> < max ? upper_of<id> : max};
+      if constexpr (total_to<T, Round>)
+        return true;
+      else if constexpr (Round != detail::none || has_flag(P, detail::snap))
+        return min < upper_of<id> + one && lower_of<id> < max + one;
+      else if constexpr (!detail::notched<id>)
+        return !(hi < lo) && (lo != hi || detail::grid_divides_evenly(lo, one));
+      else
+        return detail::lattices_meet(lower_of<id>, notch_of<id>, grid_number{0}, one, lo, hi);
+    }
 
   public:
     // to<T>(): a plain T where that is total (total_to, and every floating T),
@@ -546,6 +561,7 @@ namespace q
     // A fraction rounds by the call's mode, else by this type's. Bounds that the grid satisfies are not checked.
     template <std::integral T, class... Pol>
       requires detail::optional_flags<Pol...> && detail::rounding_only<detail::flags_of<Pol...>>
+            && (may_convert<T, detail::flags_of<Pol...>>())
     [[nodiscard]] constexpr std::conditional_t<total_to<T, detail::flags_of<Pol...>>, T, std::expected<T, error>>
     to(Pol&&...) const
     {
@@ -649,6 +665,11 @@ namespace q
       else
         return static_cast<T>(detail::as_double(*this));
     }
+    template <std::integral T, class... Pol>
+      requires detail::optional_flags<Pol...> && detail::rounding_only<detail::flags_of<Pol...>>
+            && (!may_convert<T, detail::flags_of<Pol...>>())
+    void to(Pol&&...) const = delete ("libq: this can never succeed: no value of the grid is an integer of this type - "
+                                      "name a wider type, or a rounding mode: x.to<int>(round_floor)");
     template <class T, policy_flag Round>
     void to() const = delete (LIBQ_WHY_flag_argument);
 
@@ -1192,14 +1213,14 @@ namespace q
     // The constructors' store under this type's policy, or the call's flags over it, with the failure as the error.
     // An expected value passes its error on, so fallible steps chain.
     template <detail::numeric A, class... Pol>
-      requires detail::optional_flags<Pol...> && num_assignable<id, A, detail::flags_of<Pol...>>
+      requires detail::optional_flags<Pol...> && detail::may_store<id, A, detail::flags_of<Pol...>>
     [[nodiscard]] static constexpr std::expected<id, error> try_make(A value, Pol&&...)
     {
       return detail::try_store<id, detail::store_flags_of<id, detail::flags_of<Pol...>>>(
         [&](id& r, auto&& pol) { r.store_value(value, pol); });
     }
     template <detail::numeric A, class... Pol>
-      requires detail::optional_flags<Pol...> && num_assignable<id, A, detail::flags_of<Pol...>>
+      requires detail::optional_flags<Pol...> && detail::may_store<id, A, detail::flags_of<Pol...>>
     [[nodiscard]] static constexpr std::expected<id, error> try_make(const std::expected<A, error>& value, Pol&&...)
     {
       return value.and_then([](const A& a) { return try_make(a, make_policy<detail::flags_of<Pol...>>()); });
@@ -1211,6 +1232,12 @@ namespace q
       return detail::try_store<id, detail::store_flags_of<id, detail::flags_of<Pol...>>>(
         [&](id& r, auto&& pol) { detail::assign_grid_number(r, value, pol); });
     }
+    template <num_like A, class... Pol>
+      requires detail::optional_flags<Pol...> && (!detail::may_store<id, A, detail::flags_of<Pol...>>)
+    static void try_make(const A&, Pol&&...) = delete (LIBQ_WHY_never);
+    template <num_like A, class... Pol>
+      requires detail::optional_flags<Pol...> && (!detail::may_store<id, A, detail::flags_of<Pol...>>)
+    static void try_make(const std::expected<A, error>&, Pol&&...) = delete (LIBQ_WHY_never);
     template <policy_flag F, class A>
     static void try_make(const A&) = delete (LIBQ_WHY_flag_argument);
   };
@@ -1222,6 +1249,10 @@ namespace q
   {
     return b.template to<T>(pol...);
   }
+  template <std::integral T, num_like B, class... Pol>
+    requires detail::optional_flags<Pol...> && detail::rounding_only<detail::flags_of<Pol...>>
+          && (!requires(const B& b, Pol&&... pol) { b.template to<T>(pol...); })
+  void to(const B&, Pol&&...) = delete (LIBQ_WHY_never);
 
   // parse<B>(first, last): text → B, exactly. The whole range must be one number:
   // an optional sign, then a literal (1'000, 1.25, 1.5e2, 0xff, 0b1010, 0x1.8p3) or a fraction N/D;

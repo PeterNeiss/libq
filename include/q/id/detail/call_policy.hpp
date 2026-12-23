@@ -156,6 +156,9 @@ namespace q
 #define LIBQ_WHY_flag_argument                                                                                \
   "libq: a flag is an argument - write x.with(clamp), T::try_make(v, clamp), x.to<int>(round_floor), "        \
   "x.on_error(ec, clamp), parse<T>(text, clamp); flags held as a value: make_policy<F>()"
+#define LIBQ_WHY_never                                                                                         \
+  "libq: this can never succeed: no value of the source lies on the target's grid - widen the grid, refine its " \
+  "notch, or store with clamp, wrap or a rounding mode"
   } // namespace detail
 
   template <policy_flag F = detail::none>

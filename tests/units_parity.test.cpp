@@ -399,6 +399,48 @@ TEST(UnitsParityTest, clamp_overshoot_is_a_quantity) {
     EXPECT_TRUE(exact);
 }
 
+// A number on a finer notch reports; one that can never fit does not compile (nums: conversions.test.cpp, MayStoreTest).
+template <class T, class X, class U>
+constexpr bool can_try_make = requires(X x, U u) { T::try_make(x, u); };
+template <class T, class X>
+constexpr bool can_report = requires(T t, X x, error& e) { t.on_error(e) = x; };
+template <class T, class X>
+constexpr bool can_cast_exactly = requires(X x) { exact_cast<T>(x); };
+template <class T, class X>
+constexpr bool can_value_cast = requires(X x) { value_cast<T>(x); };
+
+TEST(UnitsParityTest, a_finer_quantity_or_point_reports) {
+    using halves = id<"[0..100] 1/2">;
+    using odd    = id<"[0.5..99.5] 1">; // never whole
+    const halves on{4}, off{4.5_q};
+    EXPECT_TRUE((metres::try_make(on, si::metre) == metres{4, si::metre}));
+    EXPECT_EQ(metres::try_make(off, si::metre).error(), error::rounding_error);
+    metres m{7, si::metre};
+    error  ec{};
+    m.on_error(ec) = off * si::metre;
+    EXPECT_TRUE(ec == error::rounding_error && m == 7_q * si::metre);
+    ec = {};
+    m.on_error(ec) = on * si::metre;
+    EXPECT_TRUE(ec == error{} && m == 4_q * si::metre);
+    EXPECT_EQ(value_cast<metres>(off * si::metre).error(), error::rounding_error);
+
+    static_assert(!can_try_make<metres, odd, decltype(si::metre)>);
+    static_assert(!can_try_make<metres, decltype(550_q), decltype(si::centi(si::metre))>);
+    static_assert(can_try_make<metres, decltype(500_q), decltype(si::centi(si::metre))>);
+    using odd_metres = decltype(odd{} * si::metre);
+    static_assert(!can_report<metres, odd_metres> && !can_cast_exactly<metres, odd_metres>);
+    static_assert(!can_value_cast<metres, odd_metres>);
+
+    using fine = id<"[-40..60] 1/100 [deg_C] @ice_point">; // celsius: tenths
+    using miss = id<"[-39.95..59.95] 1/10 [deg_C] @ice_point">;
+    celsius    c{0, deg_C};
+    const fine x{21.25_q, deg_C}, y{21.5_q, deg_C};
+    c.on_error(ec) = x;
+    EXPECT_TRUE(ec == error::rounding_error && (c == celsius{0, deg_C}));
+    EXPECT_TRUE((exact_cast<celsius>(y) == celsius{21.5_q, deg_C}));
+    static_assert(!can_report<celsius, miss> && !can_cast_exactly<celsius, miss>);
+}
+
 // Points store, report and hook as quantities do; a point in another unit or from another origin converts exactly
 // first.
 TEST(UnitsParityTest, points_store_as_quantities_do) {

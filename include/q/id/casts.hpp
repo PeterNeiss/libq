@@ -12,7 +12,7 @@ namespace q
   // B itself where the grids prove that every v fits, else a std::expected<B,
   // error> with overflow (out of the interval) or rounding_error (off the notch).
   template <num_like B, detail::numeric A>
-    requires num_assignable<B, A, policy_of<B> | detail::snap>
+    requires detail::may_store<id<key{grid_of<B>}>, A>
   [[nodiscard]] constexpr auto exact_cast(A value)
   {
     if constexpr (detail::values_in_range<B, A, detail::none>() && detail::values_on_lattice<B, A>())
@@ -41,7 +41,9 @@ namespace q
       return result{detail::stored<B, policy_of<B> | detail::snap>(value)}; // both checks passed: exact
     }
   }
-
+  template <num_like B, num_like A>
+    requires(!detail::may_store<id<key{grid_of<B>}>, A>)
+  void exact_cast(const A&) = delete (LIBQ_WHY_never);
 } // namespace q
 
 #endif // LIBQ_ID_CASTS_HPP

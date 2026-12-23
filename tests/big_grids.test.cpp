@@ -110,10 +110,14 @@ TEST(BigGridTest, arithmetic_past_64_bits) {
     EXPECT_TRUE(q == huge::from_raw(raw_2_65_2, unsafe));
 }
 
+template <class B, class T>
+concept converts_to = requires(B b) { b.template to<T>(); };
+
 TEST(BigGridTest, conversions_and_io) {
     const far f = test::store<far>(huge::from_raw(raw_2_100_3, unsafe));
     EXPECT_EQ(to_string(f), "1267650600228229401496703205379");
-    EXPECT_EQ(f.to<int>().error(), error::overflow);
+    static_assert(!converts_to<far, int>); // no value of it is an int
+    EXPECT_EQ(huge::from_raw(raw_2_100, unsafe).to<int>().error(), error::overflow);
     EXPECT_DOUBLE_EQ(f.to<double>(), 0x1p100);
     EXPECT_TRUE(parse<huge>("1267650600228229401496703205376").value() == huge::from_raw(raw_2_100, unsafe));
     fine x = 0.25;
@@ -1074,7 +1078,10 @@ std::string sweep(const T a, const T b, std::mt19937_64& g) {
     if constexpr (requires { a % b; })
         r += text_of(a % b) + text_of(a % s);
     r += (a == b || a < b || a == s || a < s || a == 5 || a < 7 || a == rational{1, 2}) ? "y" : "n";
-    r += text_of(a.template to<int>()) + text_of(a.template to<std::uint64_t>());
+    if constexpr (requires { a.template to<int>(); }) // not where every value is past an int
+        r += text_of(a.template to<int>());
+    if constexpr (requires { a.template to<std::uint64_t>(); })
+        r += text_of(a.template to<std::uint64_t>());
     r += std::to_string(a.template to<double>()) + std::to_string(static_cast<double>(a.template to<long double>()));
     r += to_string(a.numerator()) + to_string(a.denominator());
     if constexpr (requires { a.step(); })

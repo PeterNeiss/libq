@@ -9,6 +9,7 @@
 #include <q/id/detail/storage.hpp>       // storage concepts, raw/value plumbing
 
 #include <type_traits>
+#include <utility>
 
 // The type-level layer the other headers build on: the public queries (id/detail/introspection.hpp),
 // the storage shapes (id/detail/storage.hpp), and here the num_assignable concept with its diagnostics.
@@ -107,9 +108,67 @@ namespace q
 
   namespace detail
   {
+    // The inverse of a modulo m (a, m > 0, coprime), in [0, m).
+    consteval grid_int modular_inverse(const grid_int& a, const grid_int& m)
+    {
+      grid_int r0{m}, r1{a % m}, t0{0}, t1{1};
+      while (!r1.is_zero())
+      {
+        const grid_int q{r0 / r1};
+        r0 = std::exchange(r1, r0 - q * r1);
+        t0 = std::exchange(t1, t0 - q * t1);
+      }
+      return t0.negative() ? t0 + m : t0;
+    }
+
+    // The lattices a + i·n and b + j·m meet in [lo, hi], lo on or above a.
+    // With g = gcd(n, m), i solves i·(n/g) ≡ (b − a)/g modulo m/g, and the common values lie lcm(n, m) apart.
+    consteval bool lattices_meet(const grid_number& a, const grid_number& n, const grid_number& b, const grid_number& m,
+                                 const grid_number& lo, const grid_number& hi)
+    {
+      const grid_number g{gcd(n, m)};
+      if (hi < lo || !grid_same_lattice(b, a, g))
+        return false;
+      const grid_int    period{grid_numerator(m / g)};
+      const grid_int    offset{(grid_numerator((b - a) / g) % period + period) % period};
+      const grid_int    i{offset * modular_inverse(grid_numerator(n / g), period) % period};
+      const grid_number first{a + grid_number{i} * n}, step{grid_number{period} * n};
+      const grid_number below{grid_number{floor_quotient(hi - first, step)} * step + first}; // the last one up to hi
+      return !(below < lo);
+    }
+
+    // may_store<L, R, P>: some value of R can be stored into L under P, so a store that reports is worth compiling.
+    // (Of a double or a rational the type says nothing. Unsafe skips the notch check, so it needs notches that fit.)
+    template <typename L, typename R, policy_flag P>
+    consteval bool some_value_fits()
+    {
+      constexpr policy_flag F{store_flags_of<L, P>};
+      if constexpr (!assign_intervals_ok<L, R, P>)
+        return false;
+      else if constexpr (!num_like<R> || has_flag(F, snap) || !is_checked(F))
+        return assign_notch_ok<L, R, P>;
+      else
+      {
+        constexpr bool past{!includes(interval_of<L>, interval_of<R>)};
+        if constexpr (past && has_flag(F, clamp))
+          return true;
+        else if constexpr (point_grid<R>)
+          return values_on_lattice<L, R>() && (!past || has_flag(F, wrap));
+        else if constexpr (!notched<L> || !notched<R> || point_grid<L>)
+          return notches_compatible<L, R> || grid_same_lattice(lower_of<L>, lower_of<R>, notch_of<R>);
+        else
+          return lattices_meet(lower_of<R>, notch_of<R>, lower_of<L>, notch_of<L>,
+                               has_flag(F, wrap) || lower_of<L> < lower_of<R> ? lower_of<R> : lower_of<L>,
+                               has_flag(F, wrap) || upper_of<R> < upper_of<L> ? upper_of<R> : upper_of<L>);
+      }
+    }
+    template <typename L, typename R, policy_flag P = checked>
+    concept may_store = numeric<R> && some_value_fits<L, R, P>();
+
     // R assigns to L under a call's one-shot policy Pol (store_proven_with's twin).
     template <typename L, typename R, typename Pol>
-    concept assignable_with = num_assignable<twin_with<L, Pol>, R, flags_with<L, Pol>>;
+    concept assignable_with = num_assignable<twin_with<L, Pol>, R, flags_with<L, Pol>>
+                           || (reports_into_error<Pol> && may_store<twin_with<L, Pol>, R, flags_with<L, Pol>>);
   } // namespace detail
 
   // Instantiating `num_assignable_why<L, R, P>` fires a static_assert per failed clause, with both grids' numbers. It

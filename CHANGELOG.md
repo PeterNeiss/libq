@@ -25,6 +25,7 @@ These names are gone, each for the spelling beside it:
 | `add(a, b)`, `sub(a, b)`, `mul(a, b)`, `add_all(a, b, c)`, `mul_all(a, b, c)` | `a + b`, `a - b`, `a * b`, `a + b + c`, `a * b * c`. `mul<Out>`, `div`, `mod` and `divmod` stay |
 | `common_num_t<A, B>` | `std::common_type_t<A, B>` |
 | `p.in(u)` of a point, which kept its origin (20 ℃ `.in(si::kelvin)` read 20 K) | `p.point_in(u)`, from `u`'s own origin: 293.15 K |
+| `exact_cast<T>(v)`, `v.to<int>()` where no value of `v`'s type can fit (`exact_cast<T>(2.5_q)` onto integers): always an error at run time | does not compile |
 | `T{'5'}`, `x == true`, a character or a `bool` where a number is stored or compared | an integer: `T{c - '0'}`, `T{b ? 1 : 0}` |
 | `base_dimension_def`, `basis_product`, `basis_rule`, `kind_expr`, `kind_factor`, `symbol_text`, `unit_atom`, `reference_key`, `mag_t`, `kind_ref` | in `q::detail`: no program needs to name them |
 
@@ -42,6 +43,10 @@ These names are gone, each for the spelling beside it:
   point type its limits as points (60 ℃) and its notch as a difference. `q.step()`,
   `Q::from_step(i)`, `step_count_of<Q>` and `step_t<Q>` work as on a num, and a
   quantity has `%=`.
+- `T::try_make(h)` and `x.on_error(ec) = h` take a num on a finer notch and report a value
+  between the notches as `rounding_error`; they needed a rounding mode or `exact_cast`.
+  Quantities, points and `value_cast` do the same. A store that can never succeed still does
+  not compile, and the message says so.
 - A cursor over a quantity or a point is an iterator with `end(t)` as its sentinel, as one
   over a num is: `std::ranges::subrange{t, end(t)}`.
 
@@ -65,9 +70,7 @@ These names are gone, each for the spelling beside it:
 
 - The documentation is a quarter shorter, and each fact has one home. Levels (dB, dBm,
   octaves) have [a page of their own](docs/advanced/levels.md). Corrected: a type's
-  rounding mode never rounds a `/` or a `%`, only the store of the result; a num on a
-  finer notch needs a rounding mode or `exact_cast`, an error channel alone does not
-  compile.
+  rounding mode never rounds a `/` or a `%`, only the store of the result.
 - Including the headers costs less: `<q/units.hpp>` alone takes about 20 % fewer compiler
   instructions, and `<q/units/constants.hpp>` on top of it about 35 % fewer. The catalog's
   lookup table is written out instead of found by a walk over its namespaces, the constants
