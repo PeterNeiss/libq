@@ -1135,47 +1135,51 @@ error expected_error(double v, bool clamps) {
     return (x - lo) % twelfths(static_cast<double>(notch_of<L>)) == 0 ? error{} : error::rounding_error;
 }
 
+// exact_cast<L>(r) as an expected, also where it cannot fail.
+template <class L, class R>
+std::expected<L, error> cast_exactly(const R& r) {
+    return exact_cast<L>(r);
+}
+
+// (Function templates, not generic lambdas: a discarded branch there is still checked for the outer L and R.)
+template <class L, class R, policy_flag F>
+void check_flags() {
+    constexpr bool clamps{has_flag(F, clamp)};
+    bool           any{false};
+    for (const R& r : all_values<R>())
+        any |= expected_error<L>(r.template to<double>(), clamps) == error{};
+    EXPECT_EQ((detail::may_store<L, R, F>), any) << to_string(all_values<R>()[0]) << " into " << to_string(L{});
+    EXPECT_EQ((requires(const R& r) { L::try_make(r, make_policy<F>()); }), any);
+    if constexpr (detail::may_store<L, R, F>)
+        for (const R& r : all_values<R>()) {
+            const error e{expected_error<L>(r.template to<double>(), clamps)};
+            const auto  made{L::try_make(r, make_policy<F>())};
+            EXPECT_EQ(made ? error{} : made.error(), e) << to_string(r);
+            L     x{all_values<L>()[0]};
+            error ec{};
+            x.on_error(ec, make_policy<F>()) = r;
+            EXPECT_EQ(ec, e) << to_string(r);
+            if constexpr (F == detail::none) {
+                error hook{};
+                L     y{all_values<L>()[0]};
+                y.on_error([&](auto&, error c, auto) { hook = c; }) = r;
+                EXPECT_EQ(hook, e) << to_string(r);
+                if (made) {
+                    EXPECT_TRUE(*made == r && x == r && y == r);
+                }
+                const auto cast{cast_exactly<L>(r)};
+                EXPECT_EQ(cast ? error{} : cast.error(), e);
+            }
+        }
+    if constexpr (F == detail::none) {
+        EXPECT_EQ((requires(const R& r) { exact_cast<L>(r); }), any);
+    }
+}
+
 template <class L, class R>
 void check_pair() {
-    const auto check = [](auto flags, bool clamps) {
-        constexpr policy_flag F{decltype(flags)::value};
-        bool                  any{false};
-        for (const R& r : all_values<R>())
-            any |= expected_error<L>(r.template to<double>(), clamps) == error{};
-        EXPECT_EQ((detail::may_store<L, R, F>), any) << to_string(all_values<R>()[0]) << " into " << to_string(L{});
-        EXPECT_EQ((requires(const R& r) { L::try_make(r, make_policy<F>()); }), any);
-        if constexpr (detail::may_store<L, R, F>)
-            for (const R& r : all_values<R>()) {
-                const error e{expected_error<L>(r.template to<double>(), clamps)};
-                const auto  made{L::try_make(r, make_policy<F>())};
-                EXPECT_EQ(made ? error{} : made.error(), e) << to_string(r);
-                L     x{all_values<L>()[0]};
-                error ec{};
-                x.on_error(ec, make_policy<F>()) = r;
-                EXPECT_EQ(ec, e) << to_string(r);
-                if constexpr (F == detail::none) {
-                    error hook{};
-                    L     y{all_values<L>()[0]};
-                    y.on_error([&](auto&, error c, auto) { hook = c; }) = r;
-                    EXPECT_EQ(hook, e) << to_string(r);
-                    if (made) {
-                        EXPECT_TRUE(*made == r && x == r && y == r);
-                    }
-                    const auto cast = [&] {
-                        if constexpr (detail::expected_like<decltype(exact_cast<L>(r))>)
-                            return exact_cast<L>(r);
-                        else
-                            return std::expected<L, error>{exact_cast<L>(r)};
-                    }();
-                    EXPECT_EQ(cast ? error{} : cast.error(), e);
-                }
-            }
-        if constexpr (F == detail::none) {
-            EXPECT_EQ((requires(const R& r) { exact_cast<L>(r); }), any);
-        }
-    };
-    check(std::integral_constant<policy_flag, detail::none>{}, false);
-    check(std::integral_constant<policy_flag, clamp>{}, true);
+    check_flags<L, R, detail::none>();
+    check_flags<L, R, clamp>();
 }
 
 template <class... G>
