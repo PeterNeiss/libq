@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Division: exact by default, integer division on request,
-// and a std::expected only when the divisor's grid holds zero.
-// A quotient's type bounds its denominators, so arithmetic on it stays exact and plain.
+// Division: exact by default, integer division on request, and a std::expected only where the divisor's grid holds 0.
 
 #include <iostream>
 
@@ -15,13 +13,13 @@ int main()
   using number = id<"[0..100]">;
   const number a{7}, b{3};
 
-  // a / b is the exact rational quotient; b's grid holds 0, so it is an expected.
+  // The exact quotient. b's grid holds 0, so it is an expected.
   const auto exact{a / b};
   std::cout << "7 / 3 (exact)          = " << *exact << "\n";
   if (*exact != "7/3"_q)
     return 1;
 
-  // Integer division, per call: div truncates like C++ `/`, or rounds the way its flag says.
+  // Integer division: the flag says how the quotient rounds.
   const auto trunc  {div(a, b, round_toward_zero)};
   const auto nearest{div(number{22}, number{7}, round_half_away)};
   const auto ceil   {div(number{22}, number{7}, round_ceil)};
@@ -30,8 +28,8 @@ int main()
   if (*trunc != 2 || *nearest != 3 || *ceil != 4)
     return 1;
 
-  // divmod: the remainder follows the rounded quotient, so q * b + r == a under every mode.
-  // A type that rounds divides the same way when stored into: /= is a store.
+  // The remainder belongs to the rounded quotient, so q * b + r == a under every mode.
+  // /= is a store, so it rounds by the type.
   using signed_number = id<"[-100..100]">;
   using floored       = id<"[-100..100] round_floor">;
   using positive      = id<"[1..10]">;
@@ -42,21 +40,20 @@ int main()
   if (fq != -3 || fr != 1 || x != fq)
     return 1;
 
-  // Division by zero is a value, not a crash.
+  // Division by zero is a value.
   const auto by_zero{number{10} / number{0}};
   std::cout << "10 / 0                 = " << error_message(by_zero.error()) << "\n";
   if (by_zero || by_zero.error() != error::division_by_zero)
     return 1;
 
-  // A divisor grid without 0 cannot fail: a plain num, nothing to unwrap.
+  // A divisor grid without 0 cannot fail, so the quotient is a plain num.
   const auto plain{number{42} / positive{4}};
   static_assert(num_like<decltype(plain)>);
   std::cout << "42 / 4 (zero-free)     = " << plain << "\n";
   if (plain != 10.5_q)
     return 1;
 
-  // The quotient's denominators are at most 1·max|positive| = 10,
-  // so what is computed from it knows its own bound: exact, and still nothing to unwrap.
+  // The quotient's type bounds its denominators, here by 10, so what is computed from it stays exact and plain.
   using quotient = decltype(number{} / positive{});
   const quotient q    {number{20} / positive{3}}; // 20/3
   const auto     total{q * positive{7} + q / positive{2}};

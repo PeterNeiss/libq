@@ -13,17 +13,14 @@ using namespace q;
 
 namespace q::units
 {
-  // dimensions
   inline constexpr auto cts = base_unit<"cts", "count">;
 } // namespace q::units
 
 namespace
 {
-  // concepts
   template <class A, class B>
   concept addable = requires(const A& a, const B& b) { a + b; };
 
-  // quantities
   using adc_counts    = id<"[0..4095] [cts]">;
   using offset_counts = id<"[-64..64] [cts]">;
   using cts_per_volt  = id<"[1000..1500] 1/1000 [cts/V] round_half_away">;
@@ -34,6 +31,7 @@ int main()
 {
   using namespace q::si;
 
+  // 1. A known calibration: 1240.909 cts/V, offset 12 cts.
   const adc_counts    raw        {2048, cts};
   const offset_counts offset     {12  , cts};
   const cts_per_volt  calibration{1240.909_q * (cts / volt)};

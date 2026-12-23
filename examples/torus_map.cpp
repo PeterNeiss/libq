@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A playfield on a torus: a sprite's sub-pixel position wraps at the edges,
-// and on_wrap fires the "crossed edge" event.
-// Screen distance is in px, a base dimension of its own, and edge crossings count in their own unit;
-// the viewport cells are indices and stay plain.
+// A playfield on a torus: a sprite's sub-pixel position wraps at the edges, and on_wrap counts the crossings.
 
 #include <iostream>
 #include <ranges>
@@ -22,9 +19,8 @@ namespace q::units
   inline constexpr auto crossing = base_unit<"crossing", "edge_crossings">;
 } // namespace q::units
 
-// [0, 64) px in 1/16-pixel steps, so wrap's period is 64 px.
+// The period of wrap is 64 px.
 using pixels = id<"[0..64) 1/16 [px] wrap|round_half_away">;
-// A run-time step has a range too: name it, so x += d stays quantity += quantity.
 using pixel_delta = id<"[-64..64] 1/16 [px] round_half_away">;
 
 struct sprite
@@ -35,7 +31,6 @@ struct sprite
   crossings edge_x_crossings{0, crossing};
   crossings edge_y_crossings{0, crossing};
 
-  // The move rounds to the nearest 1/16 px on the store, and on_wrap fires on each edge crossing.
   void step(pixel_delta dx, pixel_delta dy)
   {
     x.on_wrap([&](auto&, auto) { ++edge_x_crossings; }) += dx;
@@ -69,8 +64,8 @@ int main()
               << ")\n";
   }
 
-  // Every cell of the viewport, as for a tilemap pass; the first 8 here.
-  using cell = id<"[0..63]">; // whole pixels
+  // The columns of the viewport, as for a pass over its tiles.
+  using cell = id<"[0..63]">;
   std::cout << "\nviewport columns (values<cell>) — first 8:\n  ";
   for (cell c : values<cell> | std::views::take(8))
     std::cout << c << " ";

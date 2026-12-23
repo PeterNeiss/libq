@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// STL and ranges algorithms on nums and quantities: every value with a meaning carries its unit,
-// so a predicate compares with a quantity of its kind, never with a bare number.
+// Standard algorithms on nums and quantities. A predicate on a quantity compares with a quantity of its kind,
+// never with a bare number.
 
 #include <algorithm>
 #include <functional>
@@ -122,8 +122,7 @@ int main()
   using weight = id<"[0..10]">; // a factor: a plain number
   std::cout << "\n--- reduce ---\n";
   {
-    // sum<Target>: an exact total with one range check,
-    // an expected (the count is a run-time number).
+    // sum<Target> checks only the exact total: an expected, since the count is known at run time.
     using score_total = id<"[0..100'000] [pts]">;
     std::vector<score> scores = {{100, pts}, {250, pts}, {500, pts}, {750, pts}, {1000, pts}};
     auto total{sum<score_total>(scores)};
@@ -131,9 +130,7 @@ int main()
       return 1;
     std::cout << "total: " << *total << "\n";
 
-    // A weighted sum: the products, then sum<Target> with its one check.
-    // (std::transform_reduce would store every prefix back into a quantity,
-    // which the grids cannot prove.)
+    // A weighted sum: the products, then sum<Target>.
     using weighted_total = id<"[0..1'000'000] [pts]">;
     std::vector<weight> weights = {2, 3, 5};
     auto products{std::views::zip_transform([](score s, weight w) { return s * w; }, scores, weights)};
@@ -187,23 +184,22 @@ int main()
     std::partial_sort(scores.begin(), scores.begin() + 3, scores.end(), std::greater<>{}); // the top 3
     std::cout << "top 3: " << scores[0] << " " << scores[1] << " " << scores[2] << "\n";
 
-    // std::accumulate stores each prefix back into its accumulator, which the grids cannot prove:
-    // the accumulator names what happens past its range
-    // (clamp; sum<Target> checks the total once instead).
+    // std::accumulate stores after each step, so its accumulator's type says what happens past the range: clamp.
+    // sum<Target> above checks once.
     using brightness_total = id<"[0..100'000] [DN] clamp">;
     std::vector<channel> rgb = {{200, DN}, {150, DN}, {100, DN}};
     auto brightness{std::accumulate(rgb.begin(), rgb.end(), brightness_total{0, DN}, std::plus<>{})};
     std::cout << "accumulate brightness: " << brightness << "\n";
 
-    using dot_total = id<"[0..1'000'000] [pts] clamp">; // as accumulate's
+    using dot_total = id<"[0..1'000'000] [pts] clamp">;
     std::vector<score>  a = {{10, pts}, {20, pts}, {30, pts}};
     std::vector<weight> b = {3, 2, 1};
     auto dot{std::inner_product(a.begin(), a.end(), b.begin(), dot_total{0, pts}, std::plus<>{},
                                 [](score s, weight w) { return s * w; })};
     std::cout << "inner_product: " << dot << "\n";
 
-    // Neighbouring readings subtract to differences, ℃ quantities spanning twice the range.
-    // (std::adjacent_difference would copy the first reading into them as if it were a difference.)
+    // Neighbouring readings subtract to differences, which are quantities, not points.
+    // (std::adjacent_difference does not fit: its first element is a reading.)
     std::vector<celsius> readings = {{-5.0, deg_C}, {0.0, deg_C}, {3.5, deg_C}, {8.0, deg_C}, {6.5, deg_C}};
     using celsius_delta = decltype(celsius{} - celsius{});
     std::vector<celsius_delta> deltas(readings.size() - 1);

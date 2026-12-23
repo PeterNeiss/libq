@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Units, kinds, origins and base dimensions of your own:
-// each is one declaration, or a named definition and its name for short type names,
-// and from then on it works like the catalog.
+// Units, kinds and base dimensions of your own: each is one declaration, and works like the catalog's.
 
 #include <iostream>
 
@@ -12,19 +10,18 @@
 
 using namespace q;
 
-// Units, kinds and origins of your own live in q::units (or a namespace in it), where a quantity's text reads
-// them.
+// They live in q::units, or a namespace in it, where a type's text finds them.
 namespace q::units
 {
   // 1. A kind under length, and a unit defined by the metre.
   inline constexpr auto depth  = kind<"depth", isq::length>;
   inline constexpr auto fathom = unit<"ftm", 1.8288_q * si::metre>;
 
-  // 2. A temperature unit whose points count from absolute zero; the options name its ASCII symbol and origin.
+  // 2. A temperature unit whose points count from absolute zero.
   inline constexpr auto rankine = unit<"°R", "5/9"_q * si::kelvin, {.ascii = "deg_R", .origin = si::absolute_zero}>;
 
-  // 3. Currency: a base dimension, its base quantity and two units, as named definitions:
-  //    diagnostics and symbols spell them money_def, euro_def and cent_def, not their content.
+  // 3. Currency: a base dimension, its kind and two units. As named definitions they show as money_def, euro_def and
+  //    cent_def in a compiler message; base_unit<"EUR", "currency"> is the short form.
   inline constexpr auto     currency = base_dimension<"currency">;
   inline constexpr kind_def money_def{"money", currency};
   inline constexpr auto     money = defined_by<money_def>;
@@ -40,7 +37,7 @@ namespace q::units
   inline constexpr auto byte        = unit<"B"  , 8_q * bit>;
   inline constexpr auto kibibyte    = unit<"KiB", 1024_q * byte>;
 
-  // 5. A prefixed unit of your own is named by a tag of it: a quantity's type spells its unit by symbol (kftm, Mbit).
+  // 5. A prefixed unit of your own is a declaration too, so that a type's text can name it (kftm, Mbit).
   inline constexpr auto kilofathom = si::kilo(fathom);
   inline constexpr auto megabit    = si::mega(bit);
 } // namespace q::units
@@ -53,14 +50,14 @@ namespace
 
 int main()
 {
-  // 1. A depth of 12 fathoms is 21.9456 m, exactly; prefixes apply: a kilofathom is 1828.8 m.
+  // 1. A depth of 12 fathoms, exactly in metres.
   using fathoms = id<"[0..100] [ftm]{depth}">;
   const fathoms sounding{12, depth[fathom]};
   std::cout << "sounding   " << sounding << " = " << sounding.in(si::metre) << '\n';
   if (to_string(sounding.in(si::metre)) != "21.9456 m"
       || to_string((1_q * si::kilo(fathom)).in(si::metre)) != "1828.8 m")
     return 1;
-  // Text names it too: parse finds every unit declared where it is called.
+  // parse finds every unit declared before the call.
   using metres = id<"[0..1000] 1/10'000 [m]">;
   const auto read{parse<metres>("12 ftm")};
   std::cout << "read       12 ftm = " << *read << '\n';
@@ -78,7 +75,7 @@ int main()
       || to_string(freezing, text_encoding::ascii) != "491.67 deg_R")
     return 1;
 
-  // 3. 1.25 kg of coffee at 3.99 EUR/kg is 4.9875 EUR exactly; with a 50 ct tip the sum runs in cents.
+  // 3. 1.25 kg of coffee at 3.99 EUR/kg, exactly; with a 50 ct tip the sum runs in cents.
   using euros_per_kg = id<"[0..100] 1/100 [EUR/kg]">;
   using kilograms    = id<"[0..10] 1/1000 [kg]">;
 
@@ -91,7 +88,7 @@ int main()
     return 1;
   static_assert(!addable<decltype(cost), decltype(1_q * si::metre)>); // money never adds to a length
 
-  // 4. A file size over a bandwidth is a time: 64 KiB at 1 Mbit/s takes 64·1024·8 / 10^6 s = 0.524288 s.
+  // 4. A file size over a bandwidth is a time.
   using kibibytes      = id<"[0..1024] [KiB]">;
   using megabits_per_s = id<"[1..100] [Mbit/s]">;
 

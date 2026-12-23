@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A latency histogram in ms with 0.1 ms resolution:
-// conversion_overflows rejects outliers before they are stored,
-// conversion_loses flags samples off the notch, and div<bin> rounds the bin index once.
+// A latency histogram with 0.1 ms resolution: conversion_overflows finds outliers before they are stored,
+// conversion_loses samples off the notch, and div<bin> gives the bin's index.
 
 #include <iostream>
 #include <limits>
@@ -26,7 +25,7 @@ constexpr auto ms = si::milli(si::second);
 
 int main()
 {
-  // Ten bins, 0–9.9, 10–19.9, …, 90–100 ms; a count saturates at a bar height of 9.
+  // Ten bins of 10 ms; a count saturates at a bar height of 9.
   using bar_height = id<quantity_key<sps, clamp_counter<9>>>;
   std::vector<bar_height> bins(10, bar_height{0, sps});
 
@@ -34,11 +33,11 @@ int main()
   double samples[] = {
     2.5, 7.0, 12.3, 18.7, 25.0, 33.4, 47.8, 51.5, 62.1, 71.9, 88.0, 95.5, 150.0,
     -5.0, // out of range: rejected
-    3.05, // off the notch: lossy, as is any double with a decimal fraction (12.3 is 12.300000000000000711)
+    3.05, // off the notch: lossy, as is 12.3, since no double is exactly that
   };
 
   using milliseconds = id<"[0..100] 1/10 [ms] round_half_away">;
-  using bin          = id<"[0..9] clamp|round_floor">; // 100 ms → the last bin; bins takes it as an index
+  using bin          = id<"[0..9] clamp|round_floor">;
   using tally        = id<quantity_key<sps, clamp_counter<1'000'000>>>;
   tally rejected{0, sps};
   tally lossy   {0, sps};
@@ -60,19 +59,17 @@ int main()
       continue;
     }
     const milliseconds lat{*stored};
-    // floor(lat / 10 ms), by bin's round_floor (9.55 floors to 9);
-    // clamp folds 100 ms, quotient 10, into bin 9.
+    // lat / 10 ms, rounded down by bin's policy; clamp puts 100 ms into bin 9.
     const auto b{div<bin>(lat, 10_q * ms)};
-    ++bins[b]; // the counter saturates on ++, so the bar caps at 9
+    ++bins[b];
   }
 
-  // values<bin> iterates every bin, and each indexes bins with no check left: the index type is the proof.
   using bin_label = id<"[0..99] [ms]">;
   std::cout << "bin          count\n";
   for (bin b : values<bin>)
   {
-    const auto lo{b * (10_q * ms)}; // [0..9] × 10 ms → [0..90] ms
-    bin_label  hi{lo + 9_q * ms};   // [9..99] ms: fits bin_label statically
+    const auto lo{b * (10_q * ms)};
+    bin_label  hi{lo + 9_q * ms}; // at most 99 ms, so this store cannot fail
     std::cout << " " << lo << " - " << hi << "  " << bins[b] << "\n";
   }
 

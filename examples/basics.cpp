@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The first things to reach for: what happens at the edge of a range is the type's policy, written once:
-// clamp saturates, wrap is modular, and the default, checked, reports (errors.cpp shows how).
+// What happens at the edge of a range is the type's policy, written once: clamp saturates, wrap is modular,
+// and the default is checked (errors.cpp shows how it reports).
 
 #include <array>
 #include <iostream>
@@ -17,8 +17,7 @@ namespace q::units
   inline constexpr auto DN = base_unit<"DN", "pixel_value">; // a digital number: a raw pixel value
 } // namespace q::units
 
-// A pixel whose channels saturate.
-// A run-time delta has a range too: name it, so `R += d` is quantity += quantity.
+// A pixel whose channels saturate. A run-time delta has a range too.
 using channel       = id<"[0..255] [DN] clamp">;
 using channel_delta = id<"[-512..512] [DN]">;
 
@@ -43,10 +42,10 @@ int main()
   // 1. clamp: a brightness, an RGB pixel.
   using brightness_percent = id<"[0..100] [%] clamp">;
   brightness_percent brightness{120, percent}; // 100 %
-  brightness -= 200_q * percent;               // 0 %: a constant steps a clamp type
+  brightness -= 200_q * percent;               // 0 %
   std::cout << "brightness " << brightness << "\n";
 
-  id<"[0..100]"> strict{50};   // checked by default …
+  id<"[0..100]"> strict{50}; // checked by default …
   strict.with(clamp) = 200;  // … clamped for this one store
   std::cout << "with(clamp) " << strict << "\n";
   if (brightness != 0_q * percent || strict != 100)
@@ -70,9 +69,9 @@ int main()
   if (heading != 290_q * si::degree)
     return 1;
 
-  // 3. Bounded loops: the index is a num, so arr[i] is in range.
+  // 3. Bounded loops: the index type proves that arr[i] is in range.
   const std::array arr{10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
-  using arr_index = id<"[0..9]">; // arr takes it as it is
+  using arr_index = id<"[0..9]">;
   std::cout << "from 5, wrapping:";
   for (arr_index i : num_range<arr_index>{5})
     std::cout << ' ' << arr[i];

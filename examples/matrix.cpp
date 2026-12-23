@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Exact linear algebra on std::mdspan: result types that hold every possible total,
-// rotations in Q1.14 with each coordinate an exact sum rounded once,
-// and Fibonacci matrices whose overflow is reported, not wrapped.
+// Exact linear algebra on std::mdspan: a dot product whose type holds every total, rotations in Q1.14 with each
+// coordinate rounded once, and Fibonacci matrices whose overflow is reported.
 
 #include <array>
 #include <cmath>
@@ -30,8 +29,7 @@ rotation_2x2 rotation(degrees a)
 
 int main()
 {
-  // 1. dot of two static vectors: 4 products of [−100, 100] lie in [−40000, 40000],
-  // worked out at compile time.
+  // 1. The dot product of two static vectors: 4 products on [−100, 100] lie in [−40000, 40000].
   using element = id<"[-100..100]">;
   std::array<element, 4> a{3 , -7, 100, 25},
                          b{12, 9 , -4 , 30};
@@ -67,8 +65,7 @@ int main()
   if (!(worst <= 1.0 / (1 << 8)))
     return 1;
 
-  // 3. Two 30° turns make one of 60°, within a notch:
-  // each entry is an exact sum of two products, rounded once.
+  // 3. Two 30° turns make one of 60°, within a notch.
   rotation_2x2 r60{};
   if (!matrix_product(rot, rot, std::mdspan{r60.data(), matrix_2x2{}}))
     return 1; // an entry past Q1.14
@@ -79,10 +76,8 @@ int main()
     if (r60[k] - direct[k] > "1/16384"_q || direct[k] - r60[k] > "1/16384"_q)
       return 1;
 
-  // 4. Fibonacci: [[1, 1], [1, 0]]^n = [[F(n+1), F(n)], [F(n), F(n−1)]],
-  // 64-bit entries whose products are held exactly in 128 bits.
-  // No product of two such matrices is proven to fit,
-  // so matrix_product returns an expected<void, error>: the first entry that does not fit.
+  // 4. Fibonacci: [[1, 1], [1, 0]]^n = [[F(n+1), F(n)], [F(n), F(n−1)]]. A product may pass 64 bits,
+  // so matrix_product returns an expected with the first error.
   using fibonacci = id<"[0..12'200'160'415'121'876'738]">; // F(93), the largest below 2^64
   const std::array<fibonacci, 4> step {1, 1, 1, 0};
   std::array<fibonacci, 4>       power{1, 0, 0, 1};

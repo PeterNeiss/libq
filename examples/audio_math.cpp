@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Audio corners of q::math: each result is the correctly rounded point of its output grid,
-// with no <cmath>, the same at compile time and on every platform.
+// q::math in audio: an envelope, a sweep in octaves, a soft clip and a loudness curve.
+// Each result is the correctly rounded point of its output grid, the same on every platform.
 
 #include <iostream>
 
@@ -23,8 +23,7 @@ int main()
 {
   using namespace q::si;
 
-  // 1. An envelope exp(t / τ) for t = −4, −3.75, …, 4 s (a cursor in steps of 1/4),
-  // onto 2^-14.
+  // 1. An envelope exp(t / τ) for t = −4, −3.75, …, 4 s, onto 2^-14.
   using seconds = id<"[-4..4] 1/1024 [s] round_half_away">;
   constexpr auto tau{1_q * si::second};
   std::cout << "t     exp(t / 1 s)\n";
@@ -34,8 +33,8 @@ int main()
     std::cout << t << "\t" << math::exp<per<(1 << 14)>>(t / tau) << "\n";
   }
 
-  // 2. A sweep in half octaves from 20 Hz: an octave is a logarithmic frequency range (no plain number),
-  // so the ratio 2^(e / 1 octave) rounds once onto 2^-14, and whole octaves double exactly.
+  // 2. A sweep in half octaves from 20 Hz. e octaves are the ratio 2^(e / 1 octave), rounded once onto 2^-14;
+  // whole octaves double exactly.
   using octaves = id<"[0..4] 1/1024 [oct] round_half_away">;
   constexpr auto f0{20_q * si::hertz};
   auto exp = [](octaves o) { return math::exp2<per<1 << 14>>(o / octave); };
@@ -50,8 +49,7 @@ int main()
   if (exp(octaves{3, octave}) != 8 || exp(octaves{4, octave}) != 16)
     return 1;
 
-  // 3. A tanh soft clip beside a hard clip, on samples in full scale (tanh takes the number x / 1 Pk),
-  // and cosh² − sinh² = 1.
+  // 3. A tanh soft clip beside a hard clip, and cosh² − sinh² = 1. tanh takes the plain number x / 1 Pk.
   using drive        = id<"[-4..4] 1/2048 [Pk] round_half_away">;
   using hard_clipped = id<"[-1..1] 1/1024 [Pk] clamp|round_half_away">;
   constexpr auto full_scale{1_q * Pk};
@@ -69,8 +67,7 @@ int main()
       return 1;
   }
 
-  // 4. A frequency ratio in octaves, log2 of it times 1 octave, and a cube-root loudness curve of an intensity ratio:
-  // exact where the answer is.
+  // 4. A frequency ratio in octaves, by log2, and a cube-root loudness curve: exact where the answer is.
   using frequency_ratio = id<"[0x1p-4..16] 1/1024 round_half_away">;
   using intensity_ratio = id<"[0..64] 1/256 round_half_away">;
   std::cout << "\nratio 8 = "   << math::log2(frequency_ratio{8}) * octave

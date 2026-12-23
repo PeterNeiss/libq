@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// JSON numbers in and out, exactly and with their units: a key names its field's unit in brackets
-// ("price[USD/item]": 19.99), parse_exact takes the number's text straight into the field's grid in that unit
-// (no double in between: a 64-bit ID and a price's cents survive), converting any other unit exactly
-// (¢/item, ‰), a bad field is reported by name and cause, and the writer names each field's unit.
+// JSON numbers in and out, exactly and with their units. A key names its field's unit in brackets,
+// "price[USD/item]": 19.99, and parse_exact reads the number in that unit, with no double in between:
+// a 64-bit ID and a price's cents survive. A bad field is reported by name and cause.
 
 #include <iostream>
 #include <map>
@@ -24,8 +23,7 @@ namespace q::units
   inline constexpr auto item = base_unit<"item", "count">;
 } // namespace q::units
 
-// A flat JSON object of numbers, key → the number's text:
-// no nesting, strings or escapes, just enough for parse.
+// A flat JSON object of numbers, key → the number's text: no nesting, no strings.
 std::map<std::string, std::string_view> scan(std::string_view json)
 {
   std::map<std::string, std::string_view> fields;
@@ -42,10 +40,10 @@ std::map<std::string, std::string_view> scan(std::string_view json)
   return fields;
 }
 
-using order_id      = id<"[0..9'000'000'000'000'000'000]">;                                     // 64-bit IDs
-using usd_per_item  = id<"[0..1'000'000] 1/100 [USD/item] round_half_away">; // to the cent
-using items         = id<"[1..1000] [item]">;                                                     // whole items
-using discount_rate = id<"[0..100] [%]">;                                                         // whole percent
+using order_id      = id<"[0..9'000'000'000'000'000'000]">;
+using usd_per_item  = id<"[0..1'000'000] 1/100 [USD/item] round_half_away">;
+using items         = id<"[1..1000] [item]">;
+using discount_rate = id<"[0..100] [%]">;
 
 struct order
 {
@@ -55,7 +53,7 @@ struct order
   discount_rate discount;
 };
 
-// Every field parsed, or the errors by key. A field's key is its name, and for a quantity its unit in brackets.
+// Every field parsed, or the errors by key.
 std::expected<order, std::vector<std::pair<std::string, error>>> read_order(std::string_view json)
 {
   const auto fields{scan(json)};
@@ -88,7 +86,6 @@ std::expected<order, std::vector<std::pair<std::string, error>>> read_order(std:
   return o;
 }
 
-// The JSON text holds bare numbers, each key naming its unit.
 template <class Q>
 std::string field(std::string_view name, const Q& q)
 {
@@ -103,7 +100,7 @@ std::string write_order(const order& o)
 
 int main()
 {
-  // 1. A valid order: 2^53 + 1 survives, and the total is exact until its one rounding.
+  // 1. A valid order: the id is 2^53 + 1, which no double holds, and the total rounds once.
   using dollars = id<"[0..1'000'000'000] 1/100 [USD] round_half_away">;
   constexpr std::string_view good =
     R"({"id": 9007199254740993, "price[USD/item]": 19.99, "quantity[item]": 3, "discount[%]": 15})";
