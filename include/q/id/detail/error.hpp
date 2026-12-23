@@ -10,6 +10,7 @@
 // Messages are static strings.
 #if LIBQ_HAS_EXCEPTIONS // (config.hpp)
   #include <stdexcept>
+  #include <string>
 #endif
 #if __STDC_HOSTED__
   #include <cstdio>
