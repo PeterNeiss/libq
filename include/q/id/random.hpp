@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Opt-in: uniform sampling over a grid.
-// `uniform<B>(rng)` returns a B drawn uniformly from the grid's slots (Lower, Lower + Notch, …, Upper):
-// exact, any storage.
-// The draw depends only on the generator's outputs, so a seed gives the same B on every standard library
+// uniform<B>(rng): a B drawn uniformly from the points of its grid, whatever the storage.
+// The draw depends only on the generator's outputs, so a seed gives the same B with every standard library
 // (the std::*_distribution algorithms are each library's own).
-// Kept out of the umbrella because <random> is heavy, hosted-only and pulls <cmath>
-// (a LIBQ_MATH_NO_FP build that must stay free of <cmath> does not include it).
+// Opt-in, because <random> is heavy, needs a hosted library and brings <cmath>.
 #ifndef LIBQ_ID_RANDOM_HPP
 #define LIBQ_ID_RANDOM_HPP
 
@@ -20,11 +17,9 @@ namespace q
 {
   namespace detail
   {
-    // 64 uniform bits from g by a fixed recipe:
-    // b bits from each output, b the widest power of two G covers
-    // (outputs past 2^b − 1 above G::min() are drawn again), high bits first;
-    // one output when b ≥ 64, its low 64 bits.
-    // A generator wider than 64 bits (unsigned __int128) works in its own type.
+    // 64 uniform bits from g by a fixed recipe: b bits from each output, b the widest power of two that G covers
+    // (an output past 2^b − 1 above G::min() is drawn again), high bits first; one output when b ≥ 64.
+    // A generator wider than 64 bits works in its own type.
     template <std::uniform_random_bit_generator G>
     constexpr std::uint64_t random_word(G& g)
     {
@@ -61,9 +56,7 @@ namespace q
     }
 
     // An index in [0, N] by Lemire's multiply: the high word of w·(N + 1) for a random word w,
-    // drawn again while the low word is below 2^64 mod (N + 1),
-    // which leaves every index the same number of words
-    // (a draw is repeated with probability below (N + 1)/2^64).
+    // drawn again while the low word is below 2^64 mod (N + 1), which leaves every index the same number of words.
     // N = 0 draws nothing; N = 2^64 − 1 takes the word.
     template <std::uint64_t N, std::uniform_random_bit_generator G>
     constexpr std::uint64_t random_index(G& g)

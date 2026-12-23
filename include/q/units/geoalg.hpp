@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Geometric algebra on units.
-// Basis vectors are units of your own (basis_vector, in units/core.hpp): you state each one's square, +1, -1 or 0,
-// and two different ones anticommute. A product of quantities is then again a quantity, its sign worked out:
-// (3 e₂)(4 e₁) = -12 e₁ e₂.
+// Basis vectors are units of your own (basis_vector, in units/core.hpp):
+// you state each one's square, +1, -1 or 0, and two different ones anticommute.
+// A product of quantities is then again a quantity, its sign worked out: (3 e₂)(4 e₁) = -12 e₁ e₂.
 // This header adds the sums of different blades, multivectors, and the operations of the algebra on them:
 //   - a + b, a - b, -a, a * b (the geometric product), a / b;
 //   - wedge, left_contraction, right_contraction, scalar_product;
@@ -38,15 +38,13 @@ namespace q
     inline constexpr bool is_multivector_v<multivector<P...>> = true;
   } // namespace detail
 
-  // An element of the algebra: a num (a scalar), a quantity (a number times a unit with or without a blade),
-  // or a multivector.
+  // An element of the algebra: a num (a scalar), a quantity (with or without a blade), or a multivector.
   template <class T>
   concept multivector_like = num_like<T> || quantity_like<T> || detail::is_multivector_v<std::remove_cvref_t<T>>;
 
   namespace detail
   {
-    // A part as a multivector holds it: a dimensionless quantity that is a plain number (no blade, no kind)
-    // is its num.
+    // A part as a multivector holds it: a dimensionless quantity that is a plain number (no blade, no kind) is its num.
     template <class P>
     constexpr auto as_part(const P& p)
     {
@@ -139,8 +137,8 @@ namespace q
         return multivector<P...>{p...};
     }
 
-    // Where each blade of a sum comes from: a part of A, of B, or of both (InA, InB), at index A in A's parts and B in
-    // B's.
+    // Where each blade of a sum comes from: from A, from B, or from both (InA, InB),
+    // at index A in A's parts and B in B's.
     struct merge_item
     {
       bool        InA{false};
@@ -206,7 +204,7 @@ namespace q
         return true;
     }
 
-    // a + b: per blade, the parts of one blade added (in their common unit).
+    // a + b: the parts of one blade added in their common unit.
     template <class A, class B>
     constexpr auto mv_add(const A& a, const B& b)
     {
@@ -240,8 +238,8 @@ namespace q
     template <class T, class U, class... R>
     constexpr auto mv_sum(const T& t, const U& u, const R&... r)
     {
-      // Parts already in order, of distinct blades (what each_part gives when f keeps each part's blade): the
-      // multivector of them, formed once.
+      // Parts already in order, of distinct blades (as each_part gives when f keeps each part's blade):
+      // the multivector of them, formed once.
       if constexpr (std::same_as<T, multivector<>> && (is_part<U>() && ... && is_part<R>()))
         if constexpr (canonical_parts<U, R...>())
           return collapse(u, r...);
@@ -291,7 +289,7 @@ namespace q
       return false;
     }
 
-    // Parts i and j of two multivectors' parts multiplied, as a part (multivector<> when the product vanishes).
+    // The product of parts i and j of two multivectors, as a part (multivector<> when it vanishes).
     template <std::size_t I, std::size_t J, class PA, class PB>
     constexpr auto part_product(const PA& pa, const PB& pb)
     {
@@ -313,9 +311,8 @@ namespace q
       return add_parts(as_part(acc + x), r...);
     }
 
-    // A bilinear product's plan: the products it keeps (pair K = i·NB + j) grouped by their blade, the groups in
-    // blade order and each in pair order, as adding the products one after another into a sum would place them;
-    // group g is Order[Start[g]] .. Order[Start[g + 1] - 1].
+    // A bilinear product's plan: the products it keeps (pair K = i·NB + j) grouped by their blade,
+    // the groups in blade order and each in pair order; group g is Order[Start[g]] .. Order[Start[g + 1] - 1].
     template <std::size_t N>
     struct product_plan
     {
@@ -398,7 +395,7 @@ namespace q
       }(std::make_index_sequence<plan.Groups>{});
     }
 
-    // v as an expected (a quotient is one when it can fail).
+    // v as an expected (a quotient is one already when it can fail).
     template <class V>
     constexpr auto as_expected(V&& v)
     {
@@ -492,9 +489,9 @@ namespace q
         });
     }
 
-    // The adjoint whose product with x is a scalar for every value of x's type, if one is:
-    // for each pair of parts i < j, the two cross terms B_i·α(B_j) and B_j·α(B_i) must cancel.
-    // reverse first, then the Clifford conjugate (which also covers G(1,0) and the dual numbers).
+    // The adjoint α whose product with x is a scalar for every value of x's type, if there is one:
+    // for each pair of parts i < j, the cross terms B_i·α(B_j) and B_j·α(B_i) must cancel.
+    // The reverse first, then the Clifford conjugate (which also covers G(1,0) and the dual numbers).
     enum class adjoint_kind : unsigned char { none, reverse, conjugate };
     template <class X>
     consteval adjoint_kind adjoint_of()
@@ -537,7 +534,7 @@ namespace q
                       && !is_zero_multivector_v<decltype(adjoint_norm<adjoint_of<std::remove_cvref_t<X>>()>(
                            std::declval<const std::remove_cvref_t<X>&>()))>;
 
-    // A unit spelled by the basis vectors of d's blade, in name order: its canonical blade (magnitude 1).
+    // The canonical blade of d as a unit: its basis vectors in name order, magnitude 1.
     consteval unit_value canonical_blade_unit(const dimension& d)
     {
       unit_value u{};
@@ -564,7 +561,7 @@ namespace q
       blade_mul(x, blade_of(i));
       return x.size() + blade_of(a).size() == blade_of(i).size();
     }
-    // Where the part of type T comes from in the parts PX: its index, if PX has its blade.
+    // The index in PX of the part whose blade T has, if there is one.
     template <class T, class PX>
     consteval std::optional<std::size_t> source_of()
     {
@@ -615,8 +612,8 @@ namespace q
     template <unit_value U, class P>
     concept part_in_unit = requires(const P& p) { part_in<U>(p); };
 
-    // u without its blade atoms and polynomial variables (its scale kept), and the sign and size of the blade's
-    // spelling: u = factor · physical_atoms(u) · canonical blade · polynomial variables.
+    // u without its blade atoms and polynomial variables (its scale kept), and the sign and size
+    // of the blade's spelling: u = factor · physical_atoms(u) · canonical blade · polynomial variables.
     consteval unit_value physical_atoms(const unit_value& u)
     {
       unit_value r{};
@@ -638,8 +635,8 @@ namespace q
       else
         return p;
     }
-    // p's coefficient times F on B (a canonical blade and polynomial variables), in p's unit without its blade and
-    // variables: no division, so a blade with a null vector moves too.
+    // p's coefficient times F on B (a canonical blade and polynomial variables),
+    // in p's unit without its blade and variables. No division, so a blade with a null vector moves too.
     template <dimension B, grid_number F, class P>
     constexpr auto move_to_blade(const P& p)
     {
@@ -665,7 +662,7 @@ namespace q
 
   // multivector<Parts...>: a sum of parts of different blades, nums (the scalar part, when it is a plain number)
   // and quantities, in canonical order (by grade, then by the names of the basis vectors), all of one dimension but
-  // for their blades. Results with one part are that part, with none the zero multivector<>.
+  // for their blades. A result with one part is that part, one with none is the zero, multivector<>.
   template <class... Parts>
   class multivector
   {
@@ -701,8 +698,8 @@ namespace q
       }(std::make_index_sequence<sizeof...(Parts)>{});
     }
 
-    // Each of X's blades is one of these (of the same dimension), and each part is made from X's part of its
-    // blade, or from 0.
+    // Each of X's blades is one of these (of the same dimension), and each part is made
+    // from X's part of its blade, or from 0.
     template <class X, class... Pol>
     static consteval bool embeds()
     {
@@ -728,8 +725,7 @@ namespace q
 
     constexpr multivector() = default;
 
-    // From its parts, in order: multivector<id<"[0..9]">, id<"[0..9] [i]">>{3, 4_q * i}. A blade's part is a
-    // quantity.
+    // From its parts, in order: multivector<id<"[0..9]">, id<"[0..9] [i]">>{3, 4_q * i}. A blade's part is a quantity.
     template <class... A>
       requires(sizeof...(A) == sizeof...(Parts) && (std::constructible_from<Parts, A> && ...))
     constexpr explicit(!(std::convertible_to<A, Parts> && ...)) multivector(A&&... a)
@@ -814,7 +810,7 @@ namespace q
     };
   } // namespace detail
 
-  // Sums: per blade, the parts of one blade added in their common unit.
+  // Sums: the parts of one blade added in their common unit.
   template <class A, class B>
     requires detail::mv_operands<A, B> && detail::mv_addable<A, B>
   [[nodiscard]] constexpr auto operator+(const A& a, const B& b)
@@ -827,8 +823,8 @@ namespace q
   {
     return detail::mv_add(a, detail::mv_negate(b));
   }
-  // Equality: a multivector with a multivector or a quantity, never with a plain number
-  // (a scalar quantity without a unit does, units/detail/quantity.hpp: x * x == 1, (3_q * x) * (3_q * x) == 9).
+  // Equality: a multivector with a multivector or a quantity, never with a plain number.
+  // (A scalar quantity without a unit compares with one: x * x == 1.)
   template <class A, class B>
     requires detail::mv_operands<A, B> && detail::mv_addable<A, B> && (!num_like<A>) && (!num_like<B>)
   [[nodiscard]] constexpr bool operator==(const A& a, const B& b)
@@ -928,7 +924,6 @@ namespace q
     return detail::mv_product<detail::product_rule::scalar>(a, b);
   }
 
-  // Involutions, grades and parts.
 
   // The reverse x̃ (grade k times (-1)^(k(k-1)/2)): the conjugate of a complex number or a quaternion.
   template <multivector_like X>
@@ -980,7 +975,6 @@ namespace q
       });
   }
 
-  // Norms, inverses and division.
 
   // ⟨x x̃⟩₀ = Σ partᵢ·reverse(partᵢ): |z|² of a complex number z, |q|² of a quaternion, |v|² of a Euclidean vector.
   template <multivector_like X>
@@ -989,8 +983,8 @@ namespace q
     return detail::adjoint_norm<detail::adjoint_kind::reverse>(x);
   }
 
-  // x⁻¹ = α(x) / (x α(x)), α the reverse or the Clifford conjugate: offered when x α(x) is a scalar for every value
-  // of x's type (complex numbers, quaternions, rotors, vectors, dual numbers).
+  // x⁻¹ = α(x) / (x α(x)), α the reverse or the Clifford conjugate: offered when x α(x)
+  // is a scalar for every value of x's type (complex numbers, quaternions, rotors, vectors, dual numbers).
   // Like `/`, an expected when the norm's grid holds 0.
   template <multivector_like X>
     requires detail::invertible<X>
@@ -1065,9 +1059,9 @@ namespace q
     concept versor_type = (parity_of<V>() >= 0) && std::ranges::none_of(dims_of<parts_t<V>>(), has_inner);
   } // namespace detail
 
-  // sandwich(V, x): the versor V acting on x, x's grades kept (the others are 0 for a versor):
-  // V x V⁻¹ for an even V (a rotor), V x̂ V⁻¹ for an odd one, so sandwich(n, v) reflects v in the plane orthogonal
-  // to n. V is invertible by its type (see inverse); like inverse, an expected when V's norm's grid holds 0.
+  // sandwich(V, x): the versor V acting on x, x's grades kept (the others are 0 for a versor): V x V⁻¹
+  // for an even V (a rotor), V x̂ V⁻¹ for an odd one, so sandwich(n, v) reflects v in the plane orthogonal to n.
+  // V is invertible by its type (see inverse); like inverse, an expected when the grid of V's norm holds 0.
   template <multivector_like V, multivector_like X>
     requires detail::invertible<V> && detail::versor_type<std::remove_cvref_t<V>>
   [[nodiscard]] constexpr auto sandwich(const V& v, const X& x)
@@ -1087,7 +1081,7 @@ namespace q
   }
 
   // rotate(R, x): R x R̃ for a rotor R (even, |R| = 1 assumed), x's grades kept: no division, never an expected.
-  // A rotor whose parts were rounded scales x by |R|², as R x R̃ does.
+  // A rotor whose parts were rounded scales x by |R|².
   template <multivector_like R, multivector_like X>
     requires detail::versor_type<std::remove_cvref_t<R>> && (detail::parity_of<std::remove_cvref_t<R>>() == 0)
   [[nodiscard]] constexpr auto rotate(const R& r, const X& x)
@@ -1095,10 +1089,9 @@ namespace q
     return detail::keep_grades_of<std::remove_cvref_t<X>>(r * x * reverse(r));
   }
 
-  // Duals.
 
-  // x · I⁻¹ for a pseudoscalar unit I that squares to ±1: the cross product is dual(u ∧ v, e₁₂₃) up to its sign
-  // convention.
+  // x · I⁻¹ for a pseudoscalar unit I that squares to ±1:
+  // the cross product is dual(u ∧ v, e₁₂₃) up to its sign convention.
   template <multivector_like X, unit_key IK>
     requires detail::pseudoscalar<unit_t<IK>::value>
   [[nodiscard]] constexpr auto dual(const X& x, unit_t<IK> i)

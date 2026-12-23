@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The units machinery without the catalog:
-// dimensions, magnitudes, kinds, units, references, quantities and points,
-// and the tools for units of your own (unit, base_unit, kind, origin, base_dimension).
+// The units machinery without the catalog: dimensions, magnitudes, kinds, units, references,
+// quantities and points, and the tools for units of your own (unit, base_unit, kind, origin, base_dimension).
 // <q/units.hpp> adds the catalog (units/systems.hpp).
 #ifndef LIBQ_UNITS_CORE_HPP
 #define LIBQ_UNITS_CORE_HPP

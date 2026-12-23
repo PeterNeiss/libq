@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // The catalog: ISQ kinds, SI units and prefixes, and the dimensionless percent and per_mille. Part of <q/units.hpp>.
-// (si2019's defining constants are in <q/units/constants.hpp>, the international units in
-// <q/units/international.hpp>.)
+// (<q/units/constants.hpp> has si2019's defining constants, <q/units/international.hpp> the international units.)
 #ifndef LIBQ_UNITS_SYSTEMS_HPP
 #define LIBQ_UNITS_SYSTEMS_HPP
 
@@ -11,9 +10,9 @@
 
 #include <initializer_list>
 
-// A dimension by its SI base exponents (length, mass, time, electric current, thermodynamic temperature, amount of
-// substance, luminous intensity), si_dimension({.L = 2, .M = 1, .T = -3}): the catalog gives a unit without a kind
-// of its own by its magnitude and this.
+// A dimension by its SI base exponents (length, mass, time, electric current, thermodynamic temperature,
+// amount of substance, luminous intensity), si_dimension({.L = 2, .M = 1, .T = -3}):
+// with its magnitude, how the catalog gives a unit without a kind of its own.
 namespace q::detail
 {
   struct si_exponents
@@ -43,16 +42,14 @@ namespace q::detail
 namespace q::units
 {
 
-  // The catalog: ISQ kinds, SI units and prefixes.
-  // Each entry is a named definition and its name, as one of your own can be (units/detail/define.hpp):
-  // diagnostics and symbols spell si::volt as (& q::units::si::volt_def).
-  // Each unit is given by its magnitude and kind (or dimension), which forms no unit to define it: the forms of
-  // one of your own, si::kilogram * si::metre / square(si::second) or 1.8288_q * si::metre, form a unit type and
-  // read its text back for each step, more than half the catalog's compile time. tests/units_catalog.test.cpp
-  // checks each entry against its definition by other units.
+  // The catalog: ISQ kinds, SI units and prefixes. Each entry is a named definition and its name, as one
+  // of your own can be (units/detail/define.hpp): diagnostics and symbols spell si::volt as (& q::units::si::volt_def).
+  // Each unit is given by its magnitude and kind (or dimension), which forms no unit to define it.
+  // The forms of one of your own, si::kilogram * si::metre / square(si::second) or 1.8288_q * si::metre,
+  // form a unit type and read its text back for each step, which was more than half the catalog's compile time.
+  // tests/units_catalog.test.cpp checks each entry against its definition by other units.
 
-  // Base quantities (ISO 80000-1) and the dimensionless one.
-  // The seven base dimensions are declared as one of your own is.
+  // Base quantities (ISO 80000-1), each base dimension declared as one of your own is, and the dimensionless one.
   namespace isq
   {
     inline constexpr kind_def dimensionless_def{"dimensionless", dim_one};
@@ -400,18 +397,18 @@ namespace q::units
 
 } // namespace q::units
 
-// The catalog's units, kinds and origins, read once here after the catalog: a quantity type's unit, kind and origin
-// are looked up here first (units/detail/unit_key.hpp), so a type of the catalog's searches nothing else.
-// Its tags are in q::units itself (percent, per_mille), q::units::isq and q::units::si; <q/units/constants.hpp>
-// adds the tables of q::units::si2019 and q::units::codata2022 after it.
+// The catalog's units, kinds and origins, read once here: a quantity type's are looked up here first
+// (units/detail/unit_key.hpp), so a type of the catalog's searches nothing else.
+// Its tags are in q::units itself (percent, per_mille), q::units::isq and q::units::si;
+// <q/units/constants.hpp> adds the tables of q::units::si2019 and q::units::codata2022.
 namespace q::detail::catalog_index
 {
-  // The units (each with its prefix), kinds and origins of the tags in q::units (not in its namespaces),
-  // q::units::isq and q::units::si, each once, in the order the walk over them finds them
-  // (collect_tags(^^q::units, t, false, false), then collect_tags(^^q::units::isq, t), then
-  // collect_tags(^^q::units::si, t)). Written out: that walk by reflection took about 0.1 s of every translation unit
-  // that includes <q/units.hpp>. tests/units_catalog.test.cpp walks the namespaces and checks this list against what
-  // it finds, entry by entry, so a tag added to the catalog is added here too.
+  // The units (each with its prefix), kinds and origins of the tags in q::units (not in its namespaces), q::units::isq
+  // and q::units::si, each once, in the order the walk over them finds them (collect_tags(^^q::units, t, false, false),
+  // then collect_tags(^^q::units::isq, t), then collect_tags(^^q::units::si, t)).
+  // Written out, as that walk by reflection took about 0.1 s of every translation unit with <q/units.hpp>.
+  // tests/units_catalog.test.cpp compares this list with what the walk finds, entry by entry:
+  // a tag added to the catalog is added here too.
   consteval tag_vectors catalog_tags()
   {
     const auto u = [](const unit_def& d, int prefix = 0)
@@ -455,11 +452,11 @@ namespace q::detail::catalog_index
             .Origins = {&si::absolute_zero_def, &si::ice_point_def}};
   }
 
-  // The widely used prefixed units, which a quantity's text names by their symbols (km, ms, kHz, mV). No other
-  // prefix is read into a symbol: a prefixed unit of your own is named by a tag of it
+  // The widely used prefixed units, which a quantity's text names by their symbols (km, ms, kHz, mV).
+  // No other prefix is read into a symbol: a prefixed unit of your own is named by a tag of it
   // (inline constexpr auto kftm = si::kilo(ftm)).
-  // (Appended as they are: none is among catalog_tags(), which the test checks; tag_vectors::add would compare each
-  // with every unit there, a third of the table's cost.)
+  // (Appended as they are: none is among catalog_tags(), which the test checks.
+  // tag_vectors::add would compare each with every unit there, a third of the table's cost.)
   consteval void add_prefixed(tag_vectors& t, const unit_def& u, std::initializer_list<int> powers)
   {
     for (const int p : powers)

@@ -14,19 +14,16 @@
 #include <iterator>
 #include <numeric>
 
-// Counting and number theory on integer grids, exact, no rounding mode:
+// Counting and number theory, exact:
 //   factorial(n)              n!
 //   binomial(n, k)            C(n, k): 0 for k > n
 //   falling_factorial(n, k)   n·(n−1)···(n−k+1), the k-permutations: 0 for k > n
 //   rising_factorial(n, k)    n·(n+1)···(n+k−1): 1 for k = 0
 //   multinomial(k1, …, km)    (k1 + … + km)! / (k1!···km!)
-//   gcd(a, b), lcm(a, b)      as std::gcd and std::lcm: ≥ 0, gcd(0, 0) = 0,
-//                             lcm(0, b) = 0
-// Each result type holds exactly the values its inputs can produce, worked out at compile time:
-// factorial of id<"[0..20]"> is id<key{grid{1, 20!}}>, of id<"[0..100]"> a wide raw.
-// fn<Out>(…) stores the result into Out by Out's policy (math/detail/functions.hpp has every call form).
-// A count (n, k) is a num on the integers from 0, of any size; gcd and lcm take integer grids of any sign and
-// size. A result whose limit would pass max_count_bits has no type: its grid number is computed while compiling.
+//   gcd(a, b), lcm(a, b)      as std::gcd and std::lcm: ≥ 0, gcd(0, 0) = 0, lcm(0, b) = 0
+// Each result type is the range its inputs can produce, worked out at compile time:
+// [1, 20!] for factorial of an id<"[0..20]">. A result whose limit would pass max_count_bits has no type.
+// A count (n, k) is a num on the integers from 0, of any size; gcd and lcm take lattices of any sign and size.
 namespace q::math
 {
   namespace detail
@@ -44,13 +41,13 @@ namespace q::math
     inline constexpr grid_int count_lower = grid_numerator(lower_of<N>);
     template <num_like N>
     inline constexpr grid_int count_upper = grid_numerator(upper_of<N>);
-    // A count's values at run time: a builtin up to 64 bits, else a wide integer.
+    // A count at run time: a builtin up to 64 bits, else a wide integer.
     template <int Bits>
     using count_work_t = std::conditional_t<(Bits <= 64), std::uint64_t, wide_uint<limbs_for_bits(Bits)>>;
     template <num_like N>
     using count_t = count_work_t<bit_width_of(count_upper<N>)>;
 
-    // The value of an integer-lattice num as the integer type W (a builtin or a wide_int wide enough for it).
+    // The value of a num on an integer lattice as W, which is wide enough for it.
     template <class W, num_like X>
     constexpr W integer_value(const X& x)
     {
@@ -72,9 +69,8 @@ namespace q::math
         return static_cast<count_t<N>>(integer_value<wide_sint<limbs_for_bits(bit_width_of(count_upper<N>) + 1)>>(n));
     }
 
-    // Compile time: the counts of the result limits, as magnitudes.
-    // Each product stops once it passes max_count_bits (Fits false),
-    // so a grid far too large fails fast instead of running the compiler out of time.
+    // Compile time: the limits of the results, as magnitudes.
+    // Each product stops once it passes max_count_bits (Fits false), so a grid far too large fails fast.
     struct counted
     {
       big::mag Value{std::uint64_t{1}};
@@ -86,7 +82,7 @@ namespace q::math
       if (big::bit_width(c.Value) > max_count_bits)
         c.Fits = false;
     }
-    // The counts are magnitudes of any size; a one-limb factor takes the short multiply.
+    // A one-limb factor takes the short multiplication.
     constexpr void times(counted& c, const big::mag& q)
     {
       if (q.empty() || c.Value.empty())
@@ -113,7 +109,6 @@ namespace q::math
     constexpr bool     less(const big::mag& a, const big::mag& b) { return big::compare(a, b) < 0; }
 
     // lo · (lo + 1) ··· (lo + count − 1), 1 for count 0 (lo ≥ 1).
-    // It stops once past max_count_bits, after at most that many factors.
     constexpr counted product(const big::mag& lo, const big::mag& count)
     {
       counted c;
@@ -141,7 +136,6 @@ namespace q::math
     }
     // r · C(s, k), by the multiplicative rule over t = min(k, s − k) steps:
     // each intermediate r·C(s − t + i − 1, i − 1)·(s − t + i) is a multiple of i.
-    // Past max_count_bits it stops: the intermediates grow toward C(s, t).
     constexpr void times_binomial(counted& r, const big::mag& s, const big::mag& k)
     {
       const big::mag rest = big::sub(s, k), t = less(rest, k) ? rest : k, base = big::sub(s, t);
@@ -172,7 +166,7 @@ namespace q::math
       return r;
     }
 
-    // The integer grid [lo, hi] (a point when they are equal); Fits false when hi passes max_count_bits.
+    // The integer grid [lo, hi]; Fits false when hi passes max_count_bits.
     struct count_grid
     {
       grid Grid{grid_number{0}};
@@ -196,8 +190,7 @@ namespace q::math
 
     // falling_factorial is increasing in n and, while k ≤ n, in k;
     // the corner (lowest n, highest k) is 0 when k can pass n there.
-    // (consteval functions, not immediately invoked lambdas:
-    // such a lambda becomes immediate, and GCC 16 then takes the address of its invoker.)
+    // (A consteval function, not an immediately invoked lambda: GCC 16 takes the address of such a lambda's invoker.)
     consteval count_grid falling_grid_of(const grid_int& a, const grid_int& b, const grid_int& c, const grid_int& d)
     {
       const counted hi{b < c ? counted{big::mag{}, true} : falling_count(b.magnitude(), std::min(d, b).magnitude())};
@@ -223,9 +216,8 @@ namespace q::math
     inline constexpr count_grid rising_grid =
       rising_grid_of(count_lower<N>, count_upper<N>, count_lower<K>, count_upper<K>);
 
-    // binomial is increasing in n for k ≤ n, and in k unimodal with its peak at n/2:
-    // the largest at the highest n and the k nearest it,
-    // the smallest at the lowest n and an end of k's range (0 when k can pass n).
+    // binomial is increasing in n for k ≤ n, and in k unimodal with its peak at n/2: the largest at the highest n
+    // and the k nearest the peak, the smallest at the lowest n and an end of k's range (0 when k can pass n).
     consteval count_grid binomial_grid_of(const grid_int& a, const grid_int& b, const grid_int& c, const grid_int& d)
     {
       counted hi{big::mag{}, true};
@@ -253,9 +245,8 @@ namespace q::math
     template <count... Ks>
     inline constexpr int sum_bits = bit_width_of((count_upper<Ks> + ...));
 
-    // gcd and lcm: the result lattices.
-    // Every value of X is a multiple of its unit (unit_of: gcd of Lower and Notch, |Lower| for a point),
-    // so every gcd is a multiple of g = gcd(u_a, u_b) and every lcm of l = lcm(u_a, u_b).
+    // The lattices of gcd and lcm: every value of X is a multiple of its unit u (gcd of Lower and Notch,
+    // |Lower| for a point), so every gcd is a multiple of gcd(u_a, u_b) and every lcm of lcm(u_a, u_b).
     template <num_like X>
     inline constexpr bool holds_zero = grid_of<X>.representable(grid_number{0});
     // The least |v| over X's values.
@@ -298,9 +289,8 @@ namespace q::math
     }
     template <num_like A, num_like B>
     inline constexpr grid gcd_grid = gcd_grid_of<A, B>();
-    // A lattice (a notch) or a point: what gcd and lcm take.
-    // Every value is a whole number of gcd_unit, the gcd of the two value units
-    // (1 or more on integer grids, a fraction on fractional ones).
+    // What gcd and lcm take: a lattice or a point.
+    // Every value is a whole number of gcd_unit, the gcd of the value units.
     template <num_like X>
     inline constexpr bool has_lattice = notched<X> || point_grid<X>;
     template <num_like A, num_like B>
@@ -308,8 +298,7 @@ namespace q::math
     template <num_like A, num_like B>
     inline constexpr bool integer_operands = integer_lattice<A> && integer_lattice<B>;
 
-    // lcm(x, y) = |x·y| / gcd(x, y), and gcd(x, y) is a positive multiple of gcd_unit:
-    // at most |x·y| on integers, |x·y| / gcd_unit on fractions.
+    // lcm(x, y) = |x·y| / gcd(x, y): at most |x·y| on integers, |x·y| / gcd_unit on fractions.
     template <num_like A, num_like B>
     inline constexpr grid_number lcm_upper =
       integer_operands<A, B> ? abs_bound<A> * abs_bound<B>
@@ -335,9 +324,8 @@ namespace q::math
     template <num_like A, num_like B>
     inline constexpr bool lcm_fits = bit_width_of(grid_numerator(lcm_upper<A, B>)) <= max_count_bits;
 
-    // Run time: the counts in a work integer W, sized at compile time from the result's limit
-    // (plus a factor's bits where a step multiplies first).
-    // A count C (count_t) may be wide; the number of factors never is:
+    // Run time: the counts in a work integer W, sized from the result's limit,
+    // plus a factor's bits where a step multiplies first. The number of factors is never wide:
     // a result within max_count_bits has at most that many factors of 2 or more.
     template <class W, class Q>
     constexpr void times(W& w, const Q& q) noexcept
@@ -376,8 +364,7 @@ namespace q::math
       }
     }
 
-    // The num of R (an integer lattice) holding the integer v, which the caller proves lies in R.
-    // (Every caller returns a point result itself.)
+    // The num of R that holds the integer v, which the caller proves lies in R. (A caller returns a point itself.)
     template <num_like R, class W>
     constexpr R lattice_num(const W& v) noexcept
     {
@@ -418,7 +405,6 @@ namespace q::math
   "q::math::" #fn ": the result would pass 16384 bits (math::detail::max_count_bits) - narrow the " \
   "input grids"
 
-    // factorial
     template <num_like N>
       requires detail::count<N> && (detail::factorial_grid<N>.Fits)
     [[nodiscard]] constexpr auto factorial_of([[maybe_unused]] N n) noexcept
@@ -441,7 +427,6 @@ namespace q::math
       }
     }
 
-    // falling_factorial, rising_factorial
     template <num_like N, num_like K>
       requires detail::count<N> && detail::count<K> && (detail::falling_grid<N, K>.Fits)
     [[nodiscard]] constexpr auto falling_factorial_of([[maybe_unused]] N n, [[maybe_unused]] K k) noexcept
@@ -481,7 +466,6 @@ namespace q::math
       }
     }
 
-    // binomial, multinomial
     template <num_like N, num_like K>
       requires detail::count<N> && detail::count<K> && (detail::binomial_grid<N, K>.Fits)
     [[nodiscard]] constexpr auto binomial_of([[maybe_unused]] N n, [[maybe_unused]] K k) noexcept
@@ -491,7 +475,7 @@ namespace q::math
         return R{};
       else
       {
-        // c·(n − t + i) before the division by i: the limit times a factor.
+        // c·(n − t + i) before the division by i.
         using W = detail::count_work_t<detail::result_bits<R> + bit_width_of(detail::count_upper<N>)>;
         using C =
           detail::count_work_t<std::max(bit_width_of(detail::count_upper<N>), bit_width_of(detail::count_upper<K>))>;
@@ -515,7 +499,7 @@ namespace q::math
         return R{};
       else
       {
-        // r·(s − t + i) before the division by i: the limit times a partial sum.
+        // r·(s − t + i) before the division by i.
         using W = detail::count_work_t<detail::result_bits<R> + detail::sum_bits<Ks...>>;
         using C = detail::count_work_t<detail::sum_bits<Ks...>>;
         W r{1};
@@ -532,10 +516,8 @@ namespace q::math
       }
     }
 
-    // gcd, lcm
-    // For fractional lattices (gcd and lcm compute integers directly):
-    // x's value in units of gcd_unit, as a magnitude in an unsigned type that holds both operands',
-    // and the R of n such units.
+    // For fractional lattices: x's value in units of gcd_unit, as a magnitude in an unsigned type
+    // that holds both operands', and the R of n such units.
     template <num_like A, num_like B, int Bits, class X>
     constexpr auto magnitude_in_units(const X& x)
     {
@@ -564,9 +546,8 @@ namespace q::math
       return a / any_gcd(a, b) * b;
     }
 
-    // gcd and lcm of two lattices: of integers as std::gcd and std::lcm;
-    // of fractions x = a·u, y = b·u (u the gcd of the value units) u·gcd(a, b) and u·lcm(a, b),
-    // the largest common divisor and the least common multiple on the lattice uℤ.
+    // gcd and lcm of two lattices: of integers as std::gcd and std::lcm; of fractions x = a·u and y = b·u,
+    // u·gcd(a, b) and u·lcm(a, b).
     template <num_like A, num_like B>
       requires detail::has_lattice<A> && detail::has_lattice<B>
     [[nodiscard]] constexpr auto gcd_of([[maybe_unused]] A a, [[maybe_unused]] B b) noexcept
@@ -626,8 +607,7 @@ namespace q::math
       }
     }
 
-    // The tags (math/detail/functions.hpp): exact, each deduced output the result's own grid;
-    // a call takes what the implementation above takes.
+    // The tags (math/detail/functions.hpp), each deduced output the result's own grid.
 #define LIBQ_COUNT_TAG(fn)                                                                              \
   struct fn##_fn                                                                                        \
   {                                                                                                     \

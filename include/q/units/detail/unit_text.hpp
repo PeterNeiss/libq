@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A quantity read from text with its unit: the units its text names (units/detail/unit_grammar.hpp), and the exact
-// factor (for a point also the shift) from that unit into a quantity's.
+// A quantity read from text with its unit: the units its text names (units/detail/unit_grammar.hpp),
+// and the exact factor (for a point also the shift) from that unit into a quantity's.
 // Internal: include <q/units/io.hpp>.
 #ifndef LIBQ_UNITS_DETAIL_UNIT_TEXT_HPP
 #define LIBQ_UNITS_DETAIL_UNIT_TEXT_HPP
@@ -80,17 +80,15 @@ namespace q::detail
     grid_number      Shift{0};        // a point: that origin into the target's, in the target's unit
   };
 
-  // Where a word is looked up among the units of a set: the units by the last byte of their symbol and of their
-  // ASCII one (a word names only a unit whose symbol ends it), and the shortest and longest text that names each
-  // (names_unit's: each spelling of its prefix, µ, μ or u, before its ASCII symbol or its symbol). The same for every
-  // target, so once per set.
+  // Where a word is looked up among the units of a set, computed once per set: the units by the last byte
+  // of their symbol and of their ASCII one (a word names only a unit whose symbol ends it), and the shortest
+  // and longest text that names each (each spelling of its prefix, µ, μ or u, before its ASCII symbol or its symbol).
   template <unit_set S>
   struct unit_set_names
   {
     static constexpr std::size_t last_of(std::string_view symbol) { return static_cast<unsigned char>(symbol.back()); }
 
-    // The units that end in byte c are units_by_last[by_last_begin[c] .. by_last_begin[c + 1]), in the set's order
-    // (a unit once for each of its two last bytes, once where they are one).
+    // The units that end in byte c are units_by_last[by_last_begin[c] .. by_last_begin[c + 1]), in the set's order.
     static consteval std::array<std::size_t, 257> by_last_begin_of()
     {
       std::array<std::size_t, 257> b{};
@@ -236,8 +234,8 @@ namespace q::detail
     static constexpr std::array<int, S.Size> atom_bits  = atom_bits_of(false);
     static constexpr std::array<int, S.Size> shift_bits = atom_bits_of(true);
 
-    // The width of the exact factor: the powers of the units (each with a prefix up to 10^30), the scale, the
-    // target's magnitude and a point's shift.
+    // The width of the exact factor: the powers of the units (each with a prefix up to 10^30), the scale,
+    // the target's magnitude and a point's shift.
     static consteval int factor_bits()
     {
       int a{0};
@@ -258,9 +256,8 @@ namespace q::detail
       std::size_t Atom{std::string_view::npos};
       std::int8_t Prefix{0};
     };
-    // The unit a symbol names, a whole one (units/detail/unit_key.hpp's rule): the first group's one unit that has
-    // it; none when no unit has it, or when two of one group do.
-    // (Only the units that end in its last byte, unit_set_names, in the set's order; the length first.)
+    // The unit a symbol names, a whole one (units/detail/unit_key.hpp's rule): the first group's one unit that has it;
+    // none when no unit has it, or when two of one group do.
     static constexpr symbol_match match_exact(std::string_view w)
     {
       using N = unit_set_names<S>;
@@ -286,8 +283,8 @@ namespace q::detail
       return m;
     }
 
-    // A plain unit (unit_grammar.hpp's syntax), with a whole symbol tried first (unless the text holds what no
-    // symbol holds: a space, '*', '/', '^', a bracket or parenthesis, unit_symbol_of's rule).
+    // A plain unit, with a whole symbol tried first (unless the text holds what no symbol holds:
+    // a space, '*', '/', '^', a bracket or parenthesis).
     static constexpr bool read_plain(std::string_view t, read_unit_text& u)
     {
       if (const symbol_match m{t.find_first_of(" */^[]()") == std::string_view::npos ? match_exact(t) : symbol_match{}};
@@ -309,8 +306,8 @@ namespace q::detail
       return true;
     }
 
-    // A unit, or [N/D π^k·unit]: a scale (a number, π with an exponent, or both: 2π, ASCII 2*pi, pi^-1), then a
-    // separator and the unit (the separator a space in older text).
+    // A unit, or [N/D π^k·unit]: a scale (a number, π with an exponent, or both: 2π, ASCII 2*pi, pi^-1),
+    // then a separator and the unit.
     static constexpr std::expected<read_unit_text, error> read_unit(std::string_view t)
     {
       read_unit_text   u;
@@ -342,9 +339,9 @@ namespace q::detail
 
     // ---- Converting ----
 
-    // A bound on the bits of u's factor and shift, numerator and denominator alike: the bits of each unit's ratio
-    // and prefix times its exponent, the scale's, the target's and a point's shift. Most texts take one limb
-    // (km/h into m/s is 5/18), which KF, every readable unit's width, exceeds by far.
+    // A bound on the bits of u's factor and shift, numerator and denominator alike:
+    // the bits of each unit's ratio and prefix times its exponent, the scale's, the target's and a point's shift.
+    // Most texts take one limb (km/h into m/s is 5/18), far less than KF, every readable unit's width.
     static constexpr int factor_bits(const read_unit_text& u)
     {
       int bits{bit_width_of(u.Scale.Num) + bit_width_of(u.Scale.Den) + 2 * ratio_bits(target_mag.Ratio)};
@@ -376,8 +373,8 @@ namespace q::detail
       return p < 0 ? wide_rational<K>{wide_sint<K>{1}, t} : wide_rational<K>{t, wide_sint<K>{1}};
     }
     // The factor from the text's unit to the target's, and a point's shift, in K limbs (factor_bits fits them);
-    // incompatible_unit when the dimensions or the powers of π differ, a single unit's kind does not add to the
-    // target's, or a point's origin has another absolute origin.
+    // incompatible_unit when the dimensions or the powers of π differ, a single unit's kind does not add
+    // to the target's, or a point's origin has another absolute origin.
     template <std::size_t K>
     static constexpr std::expected<conversion<K>, error> convert(const read_unit_text& u)
     {
@@ -449,9 +446,10 @@ namespace q::detail
     return reduced_parts(num, negative ? -static_cast<std::int64_t>(den) : static_cast<std::int64_t>(den));
   }
 
-  // The number, times the factor, plus the shift, stored by the target's number type: as the num's parser stores a
-  // 64-bit rational where the product is one (a number and a factor of one limb each, no shift: most texts), else
-  // exactly in the width of every value it may be. The same value and error either way (the_three_stores_agree).
+  // The number, times the factor, plus the shift, stored by the target's number type:
+  // as the num's parser stores a 64-bit rational where the product is one
+  // (a number and a factor of one limb each, no shift: most texts), else exactly in the width of every value it may be.
+  // The same value and error either way (units_text.test: the_three_stores_agree).
   template <class Q, policy_flag F, bool Exact, std::size_t KN, std::size_t KF>
   constexpr std::expected<Q, error> store_quantity_text(const wide_rational<KN>& n, const wide_rational<KF>& factor,
                                                         const wide_rational<KF>& shift)
@@ -480,8 +478,8 @@ namespace q::detail
       return q;
   }
 
-  // The number read exactly: a plain decimal at once, else in one limb where it fits (most texts), else in the
-  // width of every value it may be (parse_limbs, past 4000 bits); then stored: the same value each way.
+  // The number read exactly: a plain decimal at once, else in one limb where it fits (most texts),
+  // else in the width of every value it may be (parse_limbs, past 4000 bits); then stored.
   template <class Q, policy_flag F, bool Exact, std::size_t KF>
   constexpr std::expected<Q, error> store_quantity_text(std::string_view number, const wide_rational<KF>& factor,
                                                         const wide_rational<KF>& shift)
@@ -501,8 +499,7 @@ namespace q::detail
   }
 
   // A number in the quantity's own unit (a factor of 1, no shift): the num's parser reads it into the number type,
-  // its plain decimals and lattices at once, and it is the quantity's number (the value and error of the stores
-  // above, units_text.test's the_three_stores_agree).
+  // with the value and error of the stores above.
   template <class Q, policy_flag F, bool Exact>
   constexpr std::expected<Q, error> store_plain_number(std::string_view number)
   {
@@ -524,9 +521,9 @@ namespace q::detail
       return q;
   }
 
-  // A quantity's own unit as its type spells it (km/h, m/s^2), which reads back as that unit: a text in it needs no
-  // symbol looked up and converts by a factor of 1. Where that is so: a quantity (a point's unit may shift it), and
-  // for a single unit, one whose kind adds to the quantity's (as convert checks).
+  // A quantity's own unit as its type spells it (km/h, m/s^2), which reads back as that unit:
+  // a text in it needs no symbol looked up and converts by a factor of 1. Where that is so: a quantity
+  // (a point's unit may shift it), and for a single unit, one whose kind adds to the quantity's (as convert checks).
   template <reference R>
   inline constexpr unit_key own_unit_key = written_key_of<R.unit()>();
   template <reference R>
@@ -570,8 +567,8 @@ namespace q::detail
     return store_quantity_text<Q, F, Exact, Facts::KF>(number, c->Factor, c->Shift);
   }
 
-  // A unit named in code converts exactly to Q's: the same dimension, no factor of π between them, and for a
-  // point the same absolute origin.
+  // A unit named in code converts exactly to Q's: the same dimension, no factor of π between them,
+  // and for a point the same absolute origin.
   template <class Q, unit_value U>
   consteval bool text_unit_converts()
   {

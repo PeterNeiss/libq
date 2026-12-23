@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The international units (yard and pound agreement, 1959), the nautical ones and the degree Fahrenheit, in
-// q::units::international, where a quantity's text reads them ([ft], [mi], [kn], [℉]). Not part of <q/units.hpp>.
+// The international units (yard and pound agreement, 1959), the nautical ones and the degree Fahrenheit,
+// in q::units::international, where a quantity's text reads them ([ft], [mi], [kn], [℉]). Not part of <q/units.hpp>.
 #ifndef LIBQ_UNITS_INTERNATIONAL_HPP
 #define LIBQ_UNITS_INTERNATIONAL_HPP
 

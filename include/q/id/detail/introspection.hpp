@@ -13,10 +13,8 @@
 #include <cstdint>
 #include <limits>
 
-// A num's template parameters as values (grid_of<B>, policy_of<B>, lower_of<B>, notch_of<B>, …
-// and their 64-bit forms), the num_like and numeric concepts,
-// and the plumbing every layer uses (plain_t, as_rational, raw_t).
-// The storage shapes build on it in id/detail/storage.hpp.
+// A num's parameters as values (grid_of, policy_of, lower_of, notch_of, …), the num_like and numeric concepts, and
+// the helpers every layer uses (plain_t, as_rational, raw_t). The storage shapes build on it (id/detail/storage.hpp).
 namespace q
 {
   namespace detail
@@ -31,9 +29,7 @@ namespace q
   template <typename B>
   concept num_like = detail::is_num_v<std::remove_cvref_t<B>>;
 
-  // The public introspection of a num's template parameters.
-  // Like std::numeric_limits they report what the grid is, used opaquely
-  // (callers never name the rational return type).
+  // The public queries.
   namespace detail
   {
     // The key of an id type: a num's, a quantity's, a point's.
@@ -62,28 +58,26 @@ namespace q
     inline constexpr policy_flag policy_of_impl<flag<V>> = V;
   } // namespace detail
 
-  // The policy flags of a num, a quantity or a point, of a one-shot call_policy<F, E> (id/detail/call_policy.hpp)
-  // or of a named flag; none for anything else, such as an action.
+  // The flags of a num, a quantity, a point, a call_policy or a flag; none for anything else.
   template <typename X>
   inline constexpr policy_flag policy_of = detail::policy_of_impl<std::remove_cvref_t<X>>;
 
   namespace detail
   {
-    // The flags of a store into L under a call's flags F, the one rule of every store: F's rounding mode and its clamp
-    // or wrap replace L's own (override_flags). (F may hold L's flags already, as a stored policy does.)
+    // The flags of a store into L under a call's flags F, the one rule of every store:
+    // F's rounding mode and its clamp or wrap replace L's own (override_flags).
     template <class L, policy_flag F>
     inline constexpr policy_flag store_flags_of = override_flags(policy_of<L>, F);
 
-    // B's grid under the flags F: the type a store under one-shot flags is checked against.
+    // B's grid under the flags F: the type a store under a call's flags is checked against.
     template <num_like B, policy_flag F>
     using with_flags_t = id<key{grid_of<B>, F}>;
-    // B's policy without a cursor's mark: the policy its values and its results carry.
+    // B's policy without a cursor's mark, which its values and results carry.
     template <class B>
     inline constexpr policy_flag value_policy = policy_of<B> & ~cursor_marker;
 
-    // The policy of an arithmetic result (and of the common type): the one both operands share,
-    // where a default-policy point (0_q, std::cw<0>) is neutral, so (a + 0_q) / 2_q rounds as a / 2_q does.
-    // Different policies give the default. A cursor's marker never carries over.
+    // The policy of a result, and of the common type: the one both operands share.
+    // A point with the default policy (0_q) does not count; different policies give the default.
     template <num_like L, num_like R>
     inline constexpr policy_flag result_flags = []
     {
@@ -108,8 +102,8 @@ namespace q
   template <std::integral I>
   inline constexpr interval interval_of<I> = {std::numeric_limits<I>::lowest(), std::numeric_limits<I>::max()};
 
-  // The limits and the notch: grid numbers of a num, quantities of a quantity, and of a point its limits as points
-  // and its notch as a difference (units/detail/quantity.hpp and point.hpp specialise them).
+  // The limits and the notch: grid numbers of a num, quantities of a quantity;
+  // of a point type the limits as points and the notch as a difference (units/detail/quantity.hpp and point.hpp).
   namespace detail
   {
     // A type with a unit: a quantity or a point.
@@ -130,7 +124,7 @@ namespace q
 
   namespace detail
   {
-    // B stores any value without a range failure: its policy is unchecked, clamps or wraps.
+    // B stores any value without a range failure: it is unchecked, clamps or wraps.
     template <num_like B>
     inline constexpr bool stores_any_value = !is_checked(policy_of<B>) || has_any_flag(policy_of<B>, clamp | wrap);
 
@@ -138,8 +132,8 @@ namespace q
     template <num_like B>
     inline constexpr grid_number abs_bound = abs(lower_of<B>) < abs(upper_of<B>) ? abs(upper_of<B>) : abs(lower_of<B>);
 
-    // The same as 64-bit rationals, for the paths that work in 64 bits (the integer fast paths, the math engines).
-    // A grid number past 64 bits fails the build here, never truncates.
+    // As 64-bit rationals, for the paths that work in 64 bits.
+    // A grid number past them fails the build here, never truncates.
     template <num_like B>
     inline constexpr rational lower64 = to_rational(lower_of<B>);
     template <num_like B>
@@ -147,8 +141,8 @@ namespace q
     template <num_like B>
     inline constexpr rational notch64 = to_rational(notch_of<B>);
 
-    // B's notch as P/Q in the int64 the integer fast paths compute in (Q > 0), and Q's shift when Q = 2^QShift
-    // (else -1). Fits: P below 2^63 (Q always is); a fast path that reads P asserts it.
+    // B's notch as P/Q in int64 (Q > 0), and Q's shift when Q = 2^QShift (else -1). Fits:
+    // P below 2^63, which a fast path that reads P asserts.
     struct notch_int64_t
     {
       std::int64_t P{0};
@@ -165,29 +159,27 @@ namespace q
                            std::has_single_bit(q) ? std::countr_zero(q) : -1, fits};
     }();
 
-    // A num or a plain number (integer, floating point, rational), what a store takes; no character and no bool.
+    // What a store takes: a num or a plain number, no character and no bool.
     template <typename N>
     concept numeric = num_like<N> || (plain_number<N> && !character_or_bool<N>);
   } // namespace detail
 
-  // The internal plumbing: storage shape, raw and value conversion, dispatch.
   namespace detail
   {
     template <typename T>
     using plain_t = std::remove_cvref_t<T>;
 
-    // The value and raw helpers, told apart. "Value" is the number a num denotes, "raw" how it is stored
+    // Value and raw helpers. The value is the number a num denotes, the raw how it is stored
     // (§2, "Storage encoding", in docs/internals.md):
-    //   as_rational(x)         value → rational   an exact view of a scalar or a num
-    //   as_double(b)           raw → double       a kind-aware decode; lossy off dyadic grids
+    //   as_rational(x)         value → rational   exact
+    //   as_double(b)           raw → double       rounded once
     //   to_value(b)            raw → int64        the num's integer value (decodes an index)
-    //   from_value(b, v)       int64 → raw        stores the integer value v into b (the inverse of to_value)
-    //   raw_cast<B>(x)         x → raw_t<B>       a type cast only, no value arithmetic
-    //   raw_int64(b)           raw → int64        widens the raw bits (not the value of an index raw)
+    //   from_value(b, v)       int64 → raw        stores the integer value v, the inverse
+    //   raw_cast<B>(x)         x → raw_t<B>       only the type
+    //   raw_int64(b)           raw → int64        the raw itself, widened
     //   raw_from_offset<B>(o)  index → raw_t<B>   adds raw_lo (Lower for a value raw, 0 for an index)
     //   raw_of_slot<B>(o)      index → raw_t<B>   any storage, any width (id/detail/wide_value.hpp)
 
-    // A uniform rational view of a scalar or a num (rational{v} or operator rational()).
     template <numeric N>
     [[nodiscard]] constexpr rational as_rational(N v)
     {

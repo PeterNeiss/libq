@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Opt-in: text for quantities, as io.hpp is for nums: a unit's symbol (unit_symbol), a quantity or point as
-// "5 km" (to_string, <<, std::format), and read back with its unit (parse<Q>, >> into an expected).
-// Brings <string>, <ostream> and <format> through io.hpp; units.hpp alone does not.
+// Opt-in: text for quantities, as io.hpp is for nums: a unit's symbol (unit_symbol), a quantity or point
+// as "5 km" (to_string, <<, std::format), and read back with its unit (parse<Q>, >> into an expected).
+// Brings <string>, <ostream> and <format> through io.hpp.
 #ifndef LIBQ_UNITS_IO_HPP
 #define LIBQ_UNITS_IO_HPP
 
@@ -30,11 +30,11 @@ namespace q
   //   parse<Q>(number, unit)      the two apart: a JSON key price[USD/item], a CSV header
   //   parse<Q>(number, u)         a bare number in a unit named in code (u a unit tag)
   //   parse_exact<Q>(…)           the same, accepting only a value Q holds exactly
-  // The unit may be any unit visible at the call that converts exactly to Q's (a rational factor), read as a type's
-  // text reads it: whole symbols (the catalog's units and its prefixed ones in wide use, km, ms, kHz, …, and your
-  // own tags; the catalog first), products, quotients and powers ("km/h", "kg m²/s²"). The number is multiplied
-  // by that factor exactly (a point also shifted between origins), then stored by Q's number type; a flag given last,
-  // parse<Q>(text, clamp), goes over that type's own.
+  // The unit is read as a type's text reads it:
+  // whole symbols of the units visible at the call (the catalog's with its widely used prefixed ones, then your own),
+  // and products, quotients and powers ("km/h", "kg m²/s²"). It must convert to Q's unit by a rational factor.
+  // The number is multiplied by that factor exactly (a point also shifted between origins),
+  // then stored by Q's number type; a flag given last, parse<Q>(text, clamp), goes over that type's own.
   // A single unit's kind must add to Q's (Hz is no Bq); a compound unit's kind is Q's.
   // Errors: missing_unit, unknown_unit, incompatible_unit, then the number's and the store's own.
   template <class Q, detail::unit_set Units = detail::readable_units<Q>(), class... Pol>
@@ -78,9 +78,9 @@ namespace q
     return detail::parse_quantity_in<Q, detail::none, true, reference_of(Tag{}).unit()>(number);
   }
 
-  // is >> e for e a std::expected of a quantity or a point: a number token, then a unit token unless the number's
-  // token carries it (90°). e holds the value or the error; the stream stays good on a parse error, and only
-  // running out of input sets failbit (e: invalid_format without a number, missing_unit without a unit).
+  // is >> e for e a std::expected of a quantity or a point: a number token, then a unit token unless the number's token
+  // carries it (90°). e holds the value or the error (invalid_format without a number, missing_unit without a unit);
+  // the stream stays good on a parse error, and only running out of input sets failbit.
   // (No >> into a plain quantity: every way to read one reports through an expected.)
   template <class Q, detail::unit_set Units = detail::readable_units<Q>()>
     requires detail::quantity_or_point<Q>
@@ -202,8 +202,8 @@ namespace q
 
   namespace detail
   {
-    // A unit's symbol, written while compiling: a program that prints a quantity holds its symbol's text, not the
-    // code that writes symbols (and prints a scale's ratio).
+    // A unit's symbol, written while compiling: a program that prints a quantity holds the symbol's text,
+    // not the code that writes symbols.
     template <unit_value U, text_encoding E>
     inline constexpr std::string_view unit_symbol_text{std::define_static_string(unit_symbol(U, E))};
     template <unit_value U>
@@ -281,8 +281,8 @@ namespace q
   }
 } // namespace q
 
-// std::format: the spec formats the number as for its num ({:.2f}, {:>8}), then the unit symbol follows
-// ("5 km", "90°").
+// std::format: the spec formats the number as for its num ({:.2f}, {:>8}),
+// then the unit symbol follows ("5 km", "90°").
 template <q::quantity_like Q>
 struct std::formatter<Q> : std::formatter<typename Q::rep>
 {

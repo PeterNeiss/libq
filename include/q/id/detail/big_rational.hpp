@@ -7,20 +7,13 @@
 #include <q/id/detail/rational.hpp>
 #include <q/id/detail/wide_int.hpp>
 
-// big_int and big_rational: grid numbers of any size (static reflection).
-// A grid is a template argument, so its numbers must be structural values.
-// A value of at most one limb is held inline (Small);
-// a larger magnitude is interned in static storage with std::define_static_array and held by pointer.
-// Equal arrays intern to the same object, and every value has one canonical form
-// (a reduced fraction, no leading zero limbs, inline when it fits), so equal values are the same template argument.
-// Interning is consteval, so a value past 64 bits exists only at compile time, and so are the operators:
-// a grid number is formed during compilation, N - 1 folds wherever N is a constant,
-// and run-time code computes with nums, which hold any value of their grid.
-// The same arithmetic by name (big_int::add, big_rational::mul, …) is constexpr,
-// for the constexpr grid constructors, normalization and printing a grid;
-// at run time a result past one limb reports error::overflow.
-// Arithmetic on large values runs on transient std::vector<std::uint64_t> magnitudes with the wide_int limb
-// kernels, during constant evaluation only.
+// big_int and big_rational: grid numbers of any size, as structural values, since a grid is a template argument.
+// A value of at most one limb is held inline (Small); a larger magnitude is interned in static storage
+// (std::define_static_array). Every value has one canonical form, so equal values are the same template argument.
+// Interning is consteval, and so are the operators: a value past 64 bits exists only at compile time,
+// and run-time code computes with nums. The same arithmetic by name (big_int::add, …) is constexpr,
+// for grid constructors and printing; at run time a result past one limb reports error::overflow.
+// Arithmetic on large values runs on transient vectors of limbs, in constant evaluation only.
 #include <algorithm>
 #include <bit>
 #include <compare>
@@ -154,8 +147,7 @@ namespace q::detail
       return compare(x, y) >= 0 ? signed_mag{sub(x, y), xn} : signed_mag{sub(y, x), yn};
     }
 
-    // A fraction of transient magnitudes, unreduced:
-    // nothing is interned, so it computes at run time too (a big grid's predicates against a run-time value).
+    // A fraction of transient magnitudes, unreduced. Nothing is interned, so it computes at run time too.
     struct fraction
     {
       mag  Num;                   // |numerator|
@@ -186,8 +178,7 @@ namespace q::detail
       return divmod(mul(d.Num, n.Den), mul(d.Den, n.Num)).Remainder.empty();
     }
 
-    // A floating-point value within the double range exactly, in lowest terms:
-    // a wider one (long double) as the sum of the doubles it splits into.
+    // A floating point exactly, in lowest terms: a long double as the sum of the doubles it splits into.
     template <std::floating_point T>
     constexpr fraction fraction_of_float(T v)
     {
@@ -221,15 +212,15 @@ namespace q::detail
     }
   } // namespace big
 
-  // big_int: a signed integer of any size; structural.
+  // A signed integer of any size; structural.
   struct big_int
   {
     std::uint64_t        Small    = 0;       // the magnitude when Size == 0
     const std::uint64_t* Limbs    = nullptr; // the interned magnitude, Size ≥ 2 limbs
     std::size_t          Size     = 0;       // tested instead of Limbs (see below)
     bool                 Negative = false;   // never set for zero
-    // Size, not Limbs: under -fno-delete-null-pointer-checks (implied by -fsanitize=null)
-    // GCC cannot compare an interned pointer with nullptr in a constant expression.
+    // Size, not Limbs, tells an interned value: under -fsanitize=null GCC cannot compare an interned pointer
+    // with nullptr in a constant expression.
 
     constexpr big_int() = default;
 
@@ -240,8 +231,7 @@ namespace q::detail
                                            : static_cast<std::uint64_t>(v)},
         Negative{std::is_signed_v<T> && v < 0} {}
 
-    // A builtin wider than 64 bits (__int128): its limbs.
-    // One past a limb exists only at compile time (from_mag), as every big grid number does.
+    // __int128: its limbs. One past a limb exists only at compile time.
     template <std::integral T>
       requires(std::numeric_limits<T>::digits > 64)
     constexpr big_int(T v)
@@ -263,8 +253,7 @@ namespace q::detail
       *this = from_mag(big::mag(m.Word, m.Word + N), neg);
     }
 
-    // By value, not by pointer (see Size):
-    // equal magnitudes intern to the same array, so this matches the defaulted comparison.
+    // By value, not by pointer (see Size); equal magnitudes intern to the same array.
     friend constexpr bool operator==(const big_int& a, const big_int& b) noexcept
     {
       return a.Size == b.Size && a.Small == b.Small && a.Negative == b.Negative
@@ -293,8 +282,7 @@ namespace q::detail
       return r;
     }
 
-    // The canonical big_int of a magnitude and a sign:
-    // inline when it fits one limb, else interned (constant evaluation only).
+    // The canonical big_int of a magnitude and a sign: inline when it fits one limb, else interned.
     static constexpr big_int from_mag(big::mag m, bool neg)
     {
       big::trim(m);
@@ -320,9 +308,7 @@ namespace q::detail
       return Size != 0 ? static_cast<int>(Size - 1) * 64 + std::bit_width(Limbs[Size - 1]) : std::bit_width(Small);
     }
 
-    // Whether the value fits T, a builtin integer or a wide_int: |v| below 2^digits, or v = -2^digits for a signed T;
-    // a negative value never fits an unsigned T. By width, so it never builds a big_int (run time cannot make one past
-    // 64 bits).
+    // Whether the value fits T, a builtin integer or a wide_int. By width, so it never builds a big_int.
     template <typename T>
       requires raw_integer<T>
     [[nodiscard]] constexpr bool fits() const
@@ -339,9 +325,8 @@ namespace q::detail
       return is_signed && (bw <= digits || (bw == digits + 1 && power_of_two));
     }
 
-    // The value as T, a builtin integer or a wide_int that holds it.
-    // In a constant expression a value that does not fit is a compile error; at run time the caller's grids bound it
-    // (unchecked, so a run-time path costs nothing). truncate_to<T>() wraps on purpose.
+    // The value as T, which holds it: in a constant expression a value that does not fit is a compile error,
+    // at run time the caller's grids bound it. truncate_to<T>() wraps on purpose.
     template <typename T>
       requires raw_integer<T>
     constexpr explicit operator T() const
@@ -354,8 +339,7 @@ namespace q::detail
       return truncate_to<T>();
     }
 
-    // The value modulo 2^bits of T (two's complement), for arithmetic that wraps on purpose:
-    // an index in an unsigned twin, the low bit of a negative value.
+    // The value modulo 2^bits of T, for arithmetic that wraps on purpose.
     template <typename T>
       requires raw_integer<T>
     [[nodiscard]] constexpr T truncate_to() const
@@ -398,7 +382,7 @@ namespace q::detail
       return a.Negative ? 0 <=> m : m;
     }
 
-    // The arithmetic by name, for run-time paths on one-limb values.
+    // By name, for run-time paths on one-limb values.
     static constexpr big_int neg(big_int a)
     {
       a.Negative = !a.Negative && !a.is_zero();
@@ -431,7 +415,7 @@ namespace q::detail
         if (p.Hi == 0)
           return of_limb(p.Lo, a.Negative != b.Negative);
       }
-      // ×±1 (a unit denominator, mostly): no product to form and intern.
+      // ×±1, mostly a unit denominator: no product to form and intern.
       if ((a.Size == 0 && a.Small == 1) || (b.Size == 0 && b.Small == 1))
       {
         big_int r{a.Size == 0 && a.Small == 1 ? b : a};
@@ -440,7 +424,7 @@ namespace q::detail
       }
       return from_mag(big::mul(a.magnitude(), b.magnitude()), a.Negative != b.Negative);
     }
-    // Truncating division, as the builtin operators. Pre: b ≠ 0.
+    // Truncating. Pre: b ≠ 0.
     struct divmod_result;
     static constexpr divmod_result divmod(const big_int& a, const big_int& b);
     static constexpr big_int quot(const big_int& a, const big_int& b);
@@ -472,7 +456,7 @@ namespace q::detail
     big_int Remainder;
   };
 
-  // (Free functions, not hidden friends: callers spell detail::abs and gcd.)
+  // (Free functions: callers spell detail::abs and gcd.)
   constexpr big_int abs(big_int a)
   {
     a.Negative = false;
@@ -511,8 +495,8 @@ namespace q::detail
     return from_mag(big::divmod(a.magnitude(), b.magnitude()).Remainder, a.Negative); // (the quotient not interned)
   }
 
-  // Euclid, after the twos both share are shifted out: then a power of two (a binary denominator) is 1, and needs no
-  // division. Past a limb each step of Euclid interns its remainder.
+  // Euclid, after the twos that both share are shifted out, so a binary denominator needs no division.
+  // Past a limb each step interns its remainder.
   constexpr big_int gcd(const big_int& a, const big_int& b)
   {
     const auto euclid = [](const big_int& x, const big_int& y)
@@ -527,7 +511,7 @@ namespace q::detail
 
   constexpr int bit_width_of(const big_int& v) { return v.bit_width(); }
 
-  // big_rational: an exact fraction of any size; structural and canonical (reduced, positive denominator).
+  // An exact fraction of any size; structural, reduced, with a positive denominator.
   struct big_rational;
   constexpr big::fraction fraction_of(const big_rational& r);
 } // namespace q::detail
@@ -540,8 +524,8 @@ namespace q::detail
   template <class T>
   concept big_operand = std::integral<T> || std::same_as<T, rational>;
 
-  // A class other than the exact numbers that converts to the 64-bit rational (a num: -1.2_q):
-  // a grid number or a big_rational takes that one conversion, so it can be a grid limit or notch.
+  // A class that converts to the 64-bit rational and is no exact number (a num: -1.2_q):
+  // a grid number takes that one conversion.
   template <class T>
   concept rational_convertible = std::is_class_v<T> && !std::same_as<T, rational> && !std::same_as<T, grid_number>
                               && !std::same_as<T, big_rational> && std::convertible_to<const T&, rational>;
@@ -565,7 +549,7 @@ namespace q::detail
       if constexpr (wide_float<decltype(d)>)
         if (!is_double_value(d) && !is_finite(static_cast<double>(d)))
           fail_hard<"big_rational: a long double past the double range">(error::overflow);
-      // One limb each (most limits): m·2^e reduced, with no transient magnitudes.
+      // One limb each (most limits): no transient magnitudes.
       if (is_double_value(d))
       {
         auto [m, e] = double_parts(static_cast<double>(d));
@@ -584,7 +568,7 @@ namespace q::detail
           return;
         }
       }
-      // In lowest terms from the start (a long double as the sum of the doubles it splits into).
+      // In lowest terms from the start.
       const big::fraction f{big::fraction_of_float(d)};
       Num = big_int::from_mag(f.Num, f.Negative);
       Den = big_int::from_mag(f.Den, false);
@@ -620,7 +604,7 @@ namespace q::detail
       return Num.fits_limb() && Den.fits_limb() && std::in_range<std::int64_t>(Den.Small);
     }
 
-    // Implicit, so every 64-bit path keeps working on a small grid.
+    // Implicit, so that the 64-bit paths work on a small grid.
     // A value past 64 bits fails the build when such a path meets it.
     constexpr operator rational() const
     {
@@ -632,8 +616,7 @@ namespace q::detail
 
     friend constexpr std::strong_ordering operator<=>(const big_rational& a, const big_rational& b)
     {
-      // One-limb parts compare by a 128-bit cross product, forming no big value:
-      // run-time comparisons (a store's range check) stay free of allocation and errors.
+      // One-limb parts compare by a 128-bit cross product, so a run-time range check forms no big value.
       if (a.Num.fits_limb() && a.Den.fits_limb() && b.Num.fits_limb() && b.Den.fits_limb())
       {
         if (a.Num.negative() != b.Num.negative())
@@ -641,7 +624,7 @@ namespace q::detail
         const std::strong_ordering m{limb::mul_compare(a.Num.Small, b.Den.Small, b.Num.Small, a.Den.Small)};
         return a.Num.negative() ? 0 <=> m : m;
       }
-      // The signs, then integers, decide without forming magnitudes.
+      // The signs, then integers, decide without magnitudes.
       const int sa{a.Num.is_zero() ? 0 : a.Num.negative() ? -1 : 1};
       const int sb{b.Num.is_zero() ? 0 : b.Num.negative() ? -1 : 1};
       if (sa != sb || sa == 0)
@@ -651,7 +634,7 @@ namespace q::detail
       return big::compare(fraction_of(a), fraction_of(b));
     }
 
-    // The arithmetic by name, for run-time paths on one-limb values.
+    // By name, for run-time paths on one-limb values.
     static constexpr big_rational neg(big_rational a)
     {
       a.Num = big_int::neg(a.Num);
@@ -680,8 +663,7 @@ namespace q::detail
 
     [[nodiscard]] constexpr bool is_integer() const noexcept { return Den == big_int{1}; }
 
-    // Mixed with an integer or the 64-bit rational:
-    // each converts to both big_rational and rational, so these exact overloads keep the operators unambiguous.
+    // Exact overloads for an integer or the 64-bit rational, which convert to both big_rational and rational.
     template <big_operand T>
     friend constexpr bool operator==(const big_rational& a, const T& b)
     {
@@ -712,9 +694,8 @@ namespace q::detail
     // The nearest double, by way of the top 64 bits of each part.
     constexpr explicit operator double() const
     {
-      // |v| as top·2^sh, top below 2^64 (with a sticky bit for the bits below):
-      // the quotient of the tops is then finite and the shift is applied once after it,
-      // so a numerator and a denominator both past 2^1024 still give their finite ratio.
+      // |v| as top·2^sh, top below 2^64 with a sticky bit: the quotient of the tops is finite,
+      // and the shift applies once, so two parts past 2^1024 still give their ratio.
       auto split = [](const big_int& v, int& sh)
       {
         const big::mag m = v.magnitude();
@@ -740,7 +721,7 @@ namespace q::detail
     }
     constexpr explicit operator float() const { return static_cast<float>(static_cast<double>(*this)); }
   };
-  // A grid number as a transient fraction, for tests that run at run time too.
+  // As a transient fraction, for tests that run at run time too.
   constexpr big::fraction fraction_of(const big_rational& r)
   {
     return {r.Num.magnitude(), r.Den.magnitude(), r.Num.negative()};

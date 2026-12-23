@@ -10,30 +10,25 @@
 
 #include <type_traits>
 
-// generic: the type-level layer every other header builds on:
-// the public introspection (id/detail/introspection.hpp), the storage shapes (id/detail/storage.hpp),
-// and here the num_assignable concept with its diagnostics.
+// The type-level layer the other headers build on: the public queries (id/detail/introspection.hpp),
+// the storage shapes (id/detail/storage.hpp), and here the num_assignable concept with its diagnostics.
 namespace q
 {
   namespace detail
   {
-    // The two non-trivial clauses of `num_assignable`,
-    // named so the concept and its `num_assignable_why` diagnostic share one definition.
-    // Concepts (not bools) so `||` short-circuits *instantiation*
-    // (e.g. notches_compatible<L,R> is never formed when R isn't num_like).
+    // The two non-trivial clauses of `num_assignable`, shared with its diagnostic. Concepts, not bools,
+    // so that `||` stops *instantiation*: notches_compatible<L, R> is never formed when R is no num.
     template <typename L, typename R, policy_flag P = checked>
     concept assign_intervals_ok =
       (!num_like<R> && !std::integral<R>)
-      // wrap/clamp bring any value into range, so a disjoint rhs interval is fine for them
-      // (the integral-rhs path already allows it: int's interval is unbounded).
+      // wrap and clamp bring any value into range, so a disjoint interval is fine for them
       || has_any_flag(store_flags_of<L, P>, wrap | clamp) || not excludes(interval_of<L>, interval_of<R>);
 
     template <typename L, typename R, policy_flag P>
     concept assign_notch_ok = !num_like<R> || has_flag(store_flags_of<L, P>, snap) || notches_compatible<L, R>;
 
-    // Every value of R lies on L's lattice (or within L's MaxDenominator),
-    // so a store of an R into L never reports rounding_error.
-    // A double, a rational or a grid number carries no lattice in its type: never.
+    // Every value of R lies on L's lattice (or within L's MaxDenominator), so a store never reports rounding_error.
+    // The type of a double, a rational or a grid number says nothing about a lattice: false.
     template <typename L, typename R>
     consteval bool values_on_lattice()
     {
@@ -76,17 +71,16 @@ namespace q
         return false; // a double may be NaN; a rational or grid number has no interval in its type
     }
 
-    // store_proven<L, R, P>: the grids prove that a store of any R into L under P cannot fail at run time:
-    // the range and the notch both hold, or P is `unsafe` (the fit is then a precondition).
-    // A store that is not proven needs a channel (an error&, an on_error hook, try_make), or a constant.
+    // store_proven<L, R, P>: the grids prove that a store of any R into L under P cannot fail at run time,
+    // or P is `unsafe`. Any other store needs a channel or a constant.
     template <typename L, typename R, policy_flag P = policy_of<L>>
     concept store_proven =
       !is_checked(store_flags_of<L, P>)
       || (values_in_range<L, R, store_flags_of<L, P>>()
           && (has_flag(store_flags_of<L, P>, snap) || values_on_lattice<L, R>()));
 
-    // A store under a call's one-shot policy Pol runs on L's twin under Pol's flags over L's (override_flags):
-    // the same grid, so the raw carries over. It is proven there by the grids, or Pol reports into an error&.
+    // A store under a call's policy Pol runs on L's twin under Pol's flags over L's (override_flags):
+    // the same grid, so the raw carries over. It is proven there, or Pol reports into an error&.
     template <typename L, typename Pol>
     inline constexpr policy_flag flags_with = store_flags_of<L, policy_of<Pol>>;
     template <typename L, typename Pol>
@@ -105,11 +99,8 @@ namespace q
     }
   } // namespace detail
 
-  // Compile-time prerequisites for L = R, gating three failure modes at the call site:
-  // (1) R is numeric;
-  // (2) intervals overlap (typed-interval R only: skipped for float/rational, which have no static interval);
-  // (3) integer notch ratio or snap set (else R's notch doesn't divide L's; opt into rounding).
-  // Named `num_assignable` to avoid shadowing std::assignable_from.
+  // What L = R needs at compile time: R is numeric, the intervals overlap (a float or a rational has none),
+  // and the notches fit or the policy rounds. (Named to avoid std::assignable_from.)
   template <typename L, typename R, policy_flag P = checked>
   concept num_assignable =
     detail::numeric<R> && detail::assign_intervals_ok<L, R, P> && detail::assign_notch_ok<L, R, P>;
@@ -121,22 +112,15 @@ namespace q
     concept assignable_with = num_assignable<twin_with<L, Pol>, R, flags_with<L, Pol>>;
   } // namespace detail
 
-  // Diagnostic helper: instantiating `num_assignable_why<L,R,P>` fires a named static_assert per failed clause,
-  // with the two grids' intervals and notches.
-  // Backs the public `explain_assignable` probe below;
-  // num's deleted stores (id/detail/core.hpp) name only the clause,
-  // as a deletion's reason is a fixed string.
+  // Instantiating `num_assignable_why<L, R, P>` fires a static_assert per failed clause, with both grids' numbers. It
+  // backs `explain_assignable`; num's deleted stores name only the clause, since a deletion's reason is a fixed string.
   namespace detail
   {
     template <typename L, typename R, policy_flag P = checked>
     struct num_assignable_why
     {
-      // Collapse each clause to a plain bool *before* the static_assert.
-      // Asserting on a concept-id makes GCC dump the whole satisfaction tree
-      // ("constraints not satisfied / no operand of the disjunction…") on top of the message;
-      // a bool condition prints just the message.
-      // Each clause is self-guarding (the inner disjunctions gate `notches_compatible<L,R>` on `num_like<R>`),
-      // so evaluating all three unconditionally is safe even when R is not numeric.
+      // Each clause as a plain bool before the static_assert: on a concept GCC would print the whole satisfaction tree
+      // on top of the message. Each clause guards itself, so evaluating all three is safe when R is not numeric.
       static constexpr bool is_numeric   = numeric<R>;
       static constexpr bool intervals_ok = detail::assign_intervals_ok<L, R, P>;
       static constexpr bool notch_ok     = detail::assign_notch_ok<L, R, P>;
@@ -156,8 +140,7 @@ namespace q
     };
   } // namespace detail
 
-  // Public manual probe: `static_assert(q::explain_assignable<DstNum, decltype(src)>);`
-  // emits the named per-clause reasons with the grids' numbers.
+  // `static_assert(q::explain_assignable<DstNum, decltype(src)>);` prints the reasons with the grids' numbers.
   template <typename Dst, typename Src, policy_flag P = policy_of<Dst>>
   inline constexpr bool explain_assignable = detail::num_assignable_why<Dst, std::remove_cvref_t<Src>, P>::value;
 } // namespace q

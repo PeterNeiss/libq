@@ -13,31 +13,27 @@
 #include <optional>
 #include <utility>
 
-// The double and dd tiers of the math engine (math/detail/entry.hpp):
-// which kernel applies to an Out and its inputs, the per-call error bound,
-// and the decision that turns a kernel's value into a slot when that bound allows.
+// The double and dd tiers of the math engine (math/detail/entry.hpp): which kernel applies to an Out and its inputs,
+// the error bound of a call, and the decision that turns a kernel's value into a slot when that bound allows.
 // Without an FPU (LIBQ_MATH_NO_FP) both tiers are off.
 namespace q::math::detail::engine
 {
-  // The double tier.
-  // Where an FPU is present, the double kernels (math/detail/fp.hpp) give the value first,
-  // with an error bound computed per call: the kernel's own proved bound, plus,
-  // for an input that is not a double exactly, its rounding (2^-50 of |x|, covering the conversion's roundings)
-  // times the function's slope.
-  // Each kernel is sized to Out: its polynomials get the fewest terms whose truncation stays 10 bits below Out's
-  // notch. When the bound places the result in one slot, that slot is the correctly rounded result;
-  // otherwise the dd tier or the integer path decides, so a result never depends on which path ran.
-  // Runtime only, for outputs up to the kernel's limit (fp_limit).
+  // The double tier, at run time only, for outputs up to the kernel's limit (fp_limit). A double kernel
+  // (math/detail/fp.hpp) gives the value, with an error bound computed per call: the kernel's own proved bound, plus,
+  // for an input that is not a double exactly, its rounding (2^-50 of |x|) times the function's slope.
+  // Each kernel is sized to Out: its polynomials get the fewest terms whose truncation stays 10 bits below Out's notch.
+  // When the bound places the result in one slot, that slot is the correctly rounded result;
+  // otherwise the dd tier or the integer path decides. So a result never depends on which path ran.
 #ifndef LIBQ_MATH_NO_FP
   inline constexpr bool fp_tier_available = true;
 #else
   inline constexpr bool fp_tier_available = false;
 #endif
 
-  // The tiers read an input by its value index and store an output by its slot, both counted in notches from 0:
-  // a grid that does not pass through 0 ({{0.5, 10.5}, 1}) is no exact input, no dd input and no output of theirs.
+  // The tiers count inputs and outputs in notches from 0, so a grid that does not pass through 0 ({{0.5, 10.5}, 1})
+  // is no exact input, no dd input and no output of theirs.
 
-  // Every value of In is a double: a dyadic notch, and values of at most 53 significant bits.
+  // Every value of In is a double: a dyadic notch, and at most 53 significant bits.
   template <num_like In>
   inline constexpr bool fp_exact_input = []
   {
@@ -50,11 +46,11 @@ namespace q::math::detail::engine
     }
   }();
 
-  // Outputs the double tier decides nearly always (up to 2^-14 of results go further):
+  // Outputs the double tier decides nearly always (all but up to 2^-14 of the results):
   // below them no other fast tier runs.
   inline constexpr int fp_only_bits = 36;
 
-  // A directed mode's index from the floor of the value (not an integer):
+  // A directed mode's index from the floor of a value that is not an integer:
   // ceil the next one up, trunc the next one toward zero.
   template <round_mode M, class J>
   [[gnu::always_inline]] constexpr J from_floor(J f) noexcept
@@ -101,9 +97,8 @@ namespace q::math::detail::engine
     }
   }();
 
-  // Bits of Out a kernel must resolve when its values stay below 2^Mag:
-  // |v|/notch < 2^fp_bits, from Out's indices or the function's magnitude over the notch
-  // (≥ 2^-(out_bits − 1)). A relative error of 2^-fp_bits is within one notch.
+  // Bits of Out a kernel must resolve when its values stay below 2^Mag: |v|/notch < 2^fp_bits, from Out's indices or
+  // the function's magnitude over the notch (≥ 2^-(out_bits − 1)). A relative error of 2^-fp_bits is within one notch.
   template <num_like Out, int Mag>
   inline constexpr int fp_bits = std::min(index_bits<Out>, Mag + out_bits<Out> - 1);
 
@@ -111,14 +106,13 @@ namespace q::math::detail::engine
   template <num_like Out>
   inline constexpr bool fp_output = notched<Out> && anchored<Out> && !wide_valued<Out> && index_bits<Out> <= 52;
 
-  // The tier for kernel K: Out within its limit.
-  // Inputs the tier reads as doubles: anything within the 64-bit rationals.
+  // The tier for kernel K: Out within its limit, and inputs within the 64-bit rationals.
   template <num_like Out, typename K, num_like... Ins>
   inline constexpr bool fp_tier =
     fp_tier_available && fp_output<Out> && fp_bits<Out, K::Mag> <= K::Limit && (!wide_valued<Ins> && ...);
 
-  // A grid's notch p/q as doubles (the nearest, so within 2^-53 relative of p and q, at any size),
-  // and whether it is a power of two, so that scaling by it is exact.
+  // A grid's notch p/q as doubles (each the nearest, at any size), and whether it is a power of two,
+  // so that scaling by it is exact.
   template <num_like Out>
   inline constexpr double notch_p = grid_double(grid_numerator(notch_of<Out>));
   template <num_like Out>
@@ -152,19 +146,18 @@ namespace q::math::detail::engine
   template <num_like In>
   inline constexpr double input_rel = fp_exact_input<In> ? 0.0 : 0x1p-50;
 
-  // Next to a pole of f (tan, atanh) the input's rounding times the slope there is only the first order of what it
-  // moves f by: by any amount, where the rounding is the size of the distance to the pole.
-  // A result that fp_decide takes has a bound below a third of a notch, so onto a notch of at most 1
-  // it lies far enough from the pole.
+  // Next to a pole of f (tan, atanh) the input's rounding times the slope there is only the first order
+  // of what it moves f by. A result that fp_decide takes has a bound below a third of a notch,
+  // so onto a notch of at most 1 it lies far enough from the pole.
   template <num_like Out, num_like In>
   inline constexpr bool near_pole_ok = fp_exact_input<In> || (notched<Out> && notch_of<Out> <= 1);
 
   // An integer near t (the nearest in the default rounding mode); NaN stays NaN.
-  // The tests below only need J to be an integer, so no compiler rewrite can make them pass wrongly,
-  // unlike the add-and-subtract-2^52 trick, which reassociation folds away.
+  // The tests below only need J to be an integer, so no compiler rewrite can make them pass wrongly.
+  // (Reassociation folds the add-and-subtract-2^52 trick away.)
   inline double nearest_int(double t) noexcept { return __builtin_nearbyint(t); }
-  // The integer a rounding mode starts from: the nearest, or the floor for the directed modes
-  // (taken as one, not as the nearest less 1: that is a branch which goes either way at random).
+  // The integer a rounding mode starts from: the nearest, or the floor for the directed modes.
+  // (Not the nearest less 1: that is a branch which goes either way at random.)
   template <round_mode M>
   inline double first_int(double t) noexcept
   {
@@ -175,15 +168,15 @@ namespace q::math::detail::engine
   }
 
   // The slot of a kernel value v within an absolute bound, decided in double arithmetic.
-  // t = v·q/p is v's value index (exact for a dyadic notch, else within |t|·2^-52)
-  // and bt the bound in index units, with a margin of 1.5 for the roundings of the bound's arithmetic.
+  // t = v·q/p is v's value index (exact for a dyadic notch, else within |t|·2^-52) and bt the bound in index units,
+  // with a margin of 1.5 for the roundings of the bound's arithmetic.
   // Every point of [t − bt, t + bt] must round to the same index J:
   // for the nearest modes |t − J| < ½ − bt, for the directed ones a floor F with F < t − bt and t + bt < F + 1.
-  // Exact ties and integers fail the strict tests and go to the integer path.
+  // Exact ties and integers fail these strict tests and go to the integer path.
   // NaN and infinities fail every comparison, and the range check runs in double before J becomes an integer,
   // so no finite check is needed. A decided slot inside Out's range is stored in out.
-  // InRange: the caller proves at compile time that every exact value it decides lies in Out's range,
-  // so a decided slot does too and the range check goes (NaN and infinities still fail the tests above).
+  // InRange: the caller proves at compile time that every exact value it decides lies
+  // in Out's range, so the range check goes.
   template <num_like Out, bool InRange = false>
   inline bool fp_decide(double v, double bound, Out& out) noexcept
   {
@@ -218,9 +211,8 @@ namespace q::math::detail::engine
   inline constexpr double in_max = static_cast<double>(max_abs_int<In>);
 
   // What follows a fast tier or a lean kernel: rarely taken, so out of line, which keeps its frame off the fast path.
-  // By value, and its callers capture by value:
-  // a reference would put the inputs in memory, and their address in a noinline call brings the stack protector
-  // into the fast path.
+  // By value, and its callers capture by value: a reference would put the inputs in memory,
+  // and their address in a noinline call brings the stack protector into the fast path.
   template <std::invocable<> F>
   [[gnu::cold]] [[gnu::noinline]] constexpr auto cold_call(F f)
   {
@@ -230,12 +222,10 @@ namespace q::math::detail::engine
 #ifndef LIBQ_MATH_NO_FP
   namespace fpk = ::q::math::detail::fp;
 
-  // The dd tier: outputs past 36 bits whose value indices stay within 2^62 (counted in int64) or 2^dd_index_bits
-  // (counted in 128 bits), after the double tier where both apply.
-  // Its double-double kernels (math/detail/dd.hpp) set the proved bound of their result:
-  // the lean ones, within about 2^-70, first where that decides most results, then the full ones, within about 2^-100.
-  // Inputs that are not doubles add 2^-100 of |x| times the slope.
-  // Undecided results go to the integer path as before.
+  // The dd tier: outputs past 36 bits whose value indices stay within 2^62 (counted in int64)
+  // or 2^dd_index_bits (counted in 128 bits), after the double tier where both apply. The kernels (math/detail/dd.hpp)
+  // set the proved bound of their result: the lean ones first where they decide most results, then the full ones.
+  // Inputs that are not doubles add 2^-100 of |x| times the slope. Undecided results go to the integer path.
   namespace ddk = ::q::math::detail::dd;
 
   // A 64-bit integer as a dd, exactly: two parts of 32 bits, each a double.
@@ -364,8 +354,8 @@ namespace q::math::detail::engine
     }
   }
 
-  // Whether a slot offset lies past [0, count], by one borrow chain
-  // (a compare branches on the high limbs first, which are equal at random where the count takes few bits of its own).
+  // Whether a slot offset lies past [0, count], by one borrow chain.
+  // (A compare branches on the high limbs first, which are equal at random where the count takes few bits of its own.)
   [[gnu::always_inline]] constexpr bool past_slots(const wide_sint<2>& i, const wide_sint<2>& count) noexcept
   {
     std::uint64_t borrow{0};
@@ -374,14 +364,14 @@ namespace q::math::detail::engine
     return borrow != 0;
   }
 
-  // The slot of a dd value v within an absolute bound:
-  // the value index t = v·q/p as a dd (within 2^-104 of t; exact for a dyadic notch),
-  // split into J1 = nearbyint(t.Hi) and the rest u = (t.Hi − J1) + t.Lo, which rounds to J2 with remainder d.
-  // The tests on d are fp_decide's, with the bound widened for Out's largest index:
-  // by t's rounding (2^-100 of t, where the notch is not dyadic) and by u's (|u| ≤ 1 + |t.Lo|, |t.Lo| ≤ 2^-53·|t.Hi|),
+  // The slot of a dd value v within an absolute bound: the value index t = v·q/p as a dd (within 2^-104 of t;
+  // exact for a dyadic notch), split into J1 = nearbyint(t.Hi) and the rest u = (t.Hi − J1) + t.Lo,
+  // which rounds to J2 with remainder d.
+  // The tests on d are fp_decide's, with the bound widened for Out's largest index by t's rounding
+  // (2^-100 of t, where the notch is not dyadic) and by u's (|u| ≤ 1 + |t.Lo|, |t.Lo| ≤ 2^-53·|t.Hi|):
   // one constant, as both lie far below the half notch they count against.
-  // InRange as for fp_decide: no range checks
-  // (NaN and infinities make u and d NaN, which fail the tests before any conversion).
+  // InRange as for fp_decide: no range checks (NaN and infinities make u and d NaN,
+  // which fail the tests before any conversion).
   template <num_like Out, bool InRange = false>
   inline bool dd_decide(ddk::dd v, double bound, Out& out) noexcept
   {
@@ -394,9 +384,8 @@ namespace q::math::detail::engine
     // (the slack is past the roundings of first and last to doubles, and of J to t).
     constexpr double slack{dd_index64<Out> ? 1024 : 0x1p60};
     constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack};
-    // t = J + u with J = j1 + j2:
-    // u is t.Hi's distance to its nearest integer plus t.Lo,
-    // and may pass ½ (t.Hi on a half, or t.Lo carrying it over), so it is rounded again rather than rejected.
+    // t = J + u with J = j1 + j2: u may pass ½ (t.Hi on a half, or t.Lo carrying it over),
+    // so it is rounded again rather than rejected.
     ddk::dd t;
     if constexpr (dyadic_notch<Out>)
       t = {v.Hi * s.Hi, v.Lo * s.Hi}; // s a power of two
@@ -438,11 +427,10 @@ namespace q::math::detail::engine
     return true;
   }
 
-  // The double kernels' bounds hold for IEEE arithmetic in the default rounding mode,
-  // with or without FMA contraction; fp_decide adds a 1.5 margin for the roundings of the bound arithmetic.
-  // The bits a kernel's full-size bound e < 1 resolves: 2^-n ≤ e < 2^-(n−1) gives n − 4,
-  // where the bound spans at most 1/8 of a notch at Out's largest values,
-  // so 3 of 4 results decide there and nearly all of the smaller ones.
+  // The double kernels' bounds hold for IEEE arithmetic in the default rounding mode, with or without FMA contraction;
+  // fp_decide adds a 1.5 margin for the roundings of the bound arithmetic.
+  // The bits a kernel's full-size bound e < 1 resolves: 2^-n ≤ e < 2^-(n−1) gives n − 4, where the bound spans at most
+  // 1/8 of a notch at Out's largest values, so 3 of 4 results decide there and nearly all of the smaller ones.
   consteval int fp_limit(double e)
   {
     int x{0}; // e = m·2^x, m in [½, 1): n = 1 − x
@@ -454,13 +442,12 @@ namespace q::math::detail::engine
   template <num_like Out, typename K>
   inline constexpr int fp_target = std::min(fp_bits<Out, K::Mag> + 10, fpk::full_bits);
 
-  // One kernel per function: its value and proved bound at a target T,
-  // the bits of its values (Mag, 1024 for unbounded), its limit,
-  // and its slope |f′(x)| (for the input's rounding).
+  // One kernel per function: its value and proved bound at a target T, the bits of its values
+  // (Mag, 1024 for unbounded), its limit, and its slope |f′(x)| (for the input's rounding).
   inline constexpr int unbounded = 1024;
-  // A bound of |f| (Most, 0 for none): onto an Out that holds [−Most, Most] no result needs a range check.
-  // Its dd kernel over a set (dd.hpp's lean or full), and the bits of Out up to which the lean one goes first
-  // (fp_limit of its bound: past them it leaves so many results undecided that the full one alone is faster).
+  // Most: a bound of |f| (0 for none); onto an Out that holds [−Most, Most] no result needs a range check.
+  // LeanLimit: the bits of Out up to which the lean dd kernel goes first (fp_limit of its bound;
+  // past them it leaves so many results undecided that the full one alone is faster).
   #define LIBQ_ENGINE_KERNEL(fn, kernel, call, mag, most, limit, lean_bound, slope_expr)               \
     struct fp_##fn                                                                                     \
     {                                                                                                  \
@@ -539,7 +526,7 @@ namespace q::math::detail::engine
     static double slope(double x, double v) { return x == 0 ? 0.0 : __builtin_fabs(v / x); }
   };
 
-  // The kernels of the two-input functions and of tan, pow and Base^x: their bits and limits.
+  // The two-input functions, tan, pow and Base^x: their bits and limits.
   struct fp_tan
   {
     static constexpr int Mag       = unbounded;
@@ -591,8 +578,7 @@ namespace q::math::detail::engine
     return fp_decide<Out, most_in_range<Out, K>>(v, bound, out);
   }
 
-  // atan2: each input's rounding moves the angle by at most its relative rounding
-  // (|∂/∂y|·|y| = |x·y|/r² ≤ ½).
+  // atan2: each input's rounding moves the angle by at most its relative rounding (|∂/∂y|·|y| = |x·y|/r² ≤ ½).
   template <num_like Out, num_like InY, num_like InX>
   inline bool fp_attempt_atan2(const InY& yi, const InX& xi, Out& out)
   {
@@ -626,9 +612,9 @@ namespace q::math::detail::engine
     return fp_decide(t, bound, out);
   }
 
-  // pow = e^(e·ln b): the inputs' roundings move it by |e|·rel(b) and |e·ln b|·rel(e), relatively,
-  // which is the first order alone: the entry takes the tier for |e| ≤ 2^40 only (or an exact b), the dd tier for
-  // |e| ≤ 2^62, so that both stay below 2^-10.
+  // pow = e^(e·ln b): the inputs' roundings move it by |e|·rel(b) and |e·ln b|·rel(e), relatively.
+  // That is the first order alone, so the entry takes this tier for |e| ≤ 2^40 only (or an exact b)
+  // and the dd tier for |e| ≤ 2^62: both stay below 2^-10.
   template <num_like Out, num_like InB, num_like InE>
   inline bool fp_attempt_pow(const InB& bi, const InE& ei, Out& out)
   {
@@ -676,8 +662,7 @@ namespace q::math::detail::engine
 
   // The dd kernels' attempts: kernel.operator()<Set>(bound) is the value from a set (dd.hpp's lean or full),
   // and sets its bound. With Lean the lean set's first, then the full one's out of line;
-  // else the full set's alone.
-  // InRange: every value lies in Out's range (most_in_range).
+  // else the full set's alone. InRange: every value lies in Out's range (most_in_range).
   // kernel captures by value, so neither the inputs nor out leave registers on the fast path.
   template <num_like Out, bool Lean, bool InRange, typename Kernel>
   [[gnu::always_inline]] inline bool dd_attempts(const Kernel& kernel, Out& out)

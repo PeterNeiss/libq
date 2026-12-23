@@ -11,12 +11,12 @@
 namespace q
 {
 
-  // A point: id<K> for a key with an origin, a quantity of the key's reference counted from it
-  // (@ice_point; @0, origin_def::none, the implicit zero of the dimension).
-  // A change of origin shifts the grid by the exact offset, a change of unit rescales it.
+  // A point: id<K> for a key with an origin, a quantity of the key's reference counted from it (@ice_point;
+  // @0, origin_def::none, the implicit zero of the dimension). A change of origin shifts the grid by the exact offset,
+  // a change of unit rescales it.
   //   auto t = point<si::degree_Celsius>(id<"[-40..60]">{20});   // 20 ℃, id<"[-40..60] [deg_C] @ice_point">
-  //   t.quantity_from(si::absolute_zero)                         // 293.15 K… in ℃
-  //   t.point_in(si::kelvin)                                      // the point 293.15 K
+  //   t.quantity_from(si::absolute_zero)                         // 293.15 K, counted in ℃
+  //   t.point_in(si::kelvin)                                     // the point 293.15 K
   template <key K>
     requires detail::origin_key<K>
   struct id<K>;
@@ -47,8 +47,7 @@ namespace q
 
   namespace detail
   {
-    // The number, in unit U, that takes a quantity from origin From to origin To:
-    // (offset(From) − offset(To)) / mag(U).
+    // What takes a quantity's number in unit U from origin From to origin To: (offset(From) − offset(To)) / mag(U).
     template <origin_ref From, origin_ref To, unit_value U>
     consteval grid_number origin_shift()
     {
@@ -82,8 +81,8 @@ namespace q
     template <origin_ref O, class P>
     using quantity_from_t = decltype(std::declval<const P&>().quantity_from(origin_t<O>{}));
 
-    // A point's one-shot store, p.with(clamp) or p.on_error(ec): the action ref of the quantity it holds.
-    // = takes a point (counted from this one's origin, exactly), += and -= a quantity; then the point.
+    // A point's one-shot store, p.with(clamp) or p.on_error(ec): the action ref of the quantity it holds. = takes
+    // a point (counted from this one's origin, exactly), += and -= a quantity; each returns the point.
     template <class P, class Ref>
     struct point_action_ref
     {
@@ -146,8 +145,7 @@ namespace q
 
     // From a number in the point's own unit, counted from its origin, stored as its quantity Q{v, u} stores it:
     // celsius{21.5, si::degree_Celsius}, celsius{v, si::degree_Celsius, clamp}.
-    // (A plain number the grids cannot prove is stored only while compiling: Q's constructor is consteval then, and
-    // this one becomes so through it, one level.)
+    // (A plain number the grids cannot prove is stored only while compiling, as by Q's constructor.)
     template <class V, class Tag, class... Pol>
       requires(sizeof...(Pol) <= 1) && detail::is_reference_tag_v<std::remove_cvref_t<Tag>>
            && detail::own_unit_v<Q, Tag> && std::constructible_from<Q, V, Tag, Pol...>
@@ -165,8 +163,8 @@ namespace q
     id(V&&, Tag, Pol&&...) = delete ("units: a point from a number takes the point's own unit - write point<u>(v) "
                                      "and convert it with point_in or point_for");
 
-    // From a point of another origin (of the same absolute one) or unit:
-    // shifted, then rescaled, exactly; implicit as the quantities are.
+    // From a point of another origin (of the same absolute one) or unit: shifted, then rescaled, exactly;
+    // implicit as the quantities are.
     template <q::point_like P2>
       requires(detail::same(detail::absolute_of(P2::origin), detail::absolute_of(O)))
             && detail::implicit_v<P2::reference, R>
@@ -202,8 +200,8 @@ namespace q
     template <class V>
     static void try_make(const V&) = delete ("units: a number alone has no unit - write P::try_make(v, u)");
 
-    // A store with a hook, as on a quantity: p.on_wrap(f) += d. f gets the point,
-    // then the carry (a count of periods), the overshoot (a quantity) or the error.
+    // A store with a hook, as on a quantity: p.on_wrap(f) += d. f gets the point, then the carry (a count of periods),
+    // the overshoot (a quantity) or the error.
     template <class F>
     [[nodiscard]] constexpr auto on_wrap(F&& f)
     {
@@ -300,7 +298,7 @@ namespace q
     void quantity_from(origin_t<O2>) const
       = delete ("units: an origin shift in a unit with a pi magnitude has no exact grid");
     // The quantity from the absolute origin of the dimension (absolute zero, or the implicit zero):
-    // 20 ℃ → 293.15 K counted in ℃.
+    // 293.15 K for 20 ℃, counted in ℃.
     [[nodiscard]] constexpr auto quantity_from_zero() const
       requires requires(const id& p) { p.quantity_from(origin_t<detail::absolute_of(O)>{}); }
     {
@@ -348,7 +346,7 @@ namespace q
 
   // A value with its quantity or point type: "42 [1..100) [km/h]"_q is 42 km/h of type id<"[1..99] [km/h]">,
   // "21.5 [-40..125] 1/10 [deg_C] @ice_point"_q is 21.5 ℃: the number in the type's unit (counted from its origin),
-  // stored while compiling as Q{point, unit} stores it; "42 [km/h]"_q is the point 42 km/h.
+  // stored while compiling as Q{point, unit} stores it. "42 [km/h]"_q is 42 km/h on the one value 42.
   // (Without a unit, the literal is a num's: id/detail/core.hpp.)
   inline namespace literals
   {
@@ -394,8 +392,8 @@ namespace q
     return detail::lift_to<P>(exact_cast<typename P::quantity_type>(p.quantity_from(origin_t<P::origin>{})));
   }
 
-  // min, max, midpoint and lerp of two points: b counted from a's origin, as a - b counts it, then the quantities'
-  // function in their common unit. A point at a's origin.
+  // min, max, midpoint and lerp of two points: b counted from a's origin, as a - b counts it,
+  // then the quantities' function in their common unit. A point at a's origin.
 #define LIBQ_UNITS_POINT_FN(fn)                                                                                   \
   template <point_like P, point_like P2>                                                                          \
     requires requires(const typename P::quantity_type& a, const detail::quantity_from_t<P::origin, P2>& b) {      \
@@ -493,9 +491,8 @@ namespace q
     return o + q;
   }
 
-  // point ± quantity: a point at the same origin,
-  // in the point's unit when the quantity converts to it exactly (5 K onto a ℃ point stays ℃),
-  // else in the common unit; point − point: a quantity (the second counted from the first's origin).
+  // point ± quantity: a point at the same origin, in the point's unit when the quantity converts to it exactly
+  // (5 K onto a ℃ point stays ℃), else in the common unit.
   namespace detail
   {
     template <unit_value U, quantity_like QR2>
@@ -537,7 +534,7 @@ namespace q
     constexpr origin_ref O{P::origin};
     return detail::make_point<O>(p.quantity_from_origin() - detail::in_point_unit<R.unit()>(q));
   }
-  // Two points: the second counted from the first's origin.
+  // Two points: the second counted from the first's origin; point − point is a quantity.
 #define LIBQ_UNITS_POINT_OP(op)                                                                                        \
   template <point_like P, point_like P2>                                                                               \
     requires requires(const P& a, const P2& b) { a.quantity_from_origin() op b.quantity_from(origin_t<P::origin>{}); } \
@@ -551,8 +548,8 @@ namespace q
 #undef LIBQ_UNITS_POINT_OP
 } // namespace q
 
-// std::hash and std::numeric_limits of a point: its quantity's. The limits are points; the steps between values
-// (epsilon, round_error) are quantities, as the difference of two points is.
+// std::hash and std::numeric_limits of a point: its quantity's. The limits are points;
+// the steps between values (epsilon, round_error) are quantities.
 template <q::point_like P>
 struct std::hash<P>
 {

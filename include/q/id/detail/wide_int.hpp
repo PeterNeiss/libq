@@ -18,19 +18,15 @@
 #include <ranges>
 #include <type_traits>
 
-// wide_int: a fixed-width two's-complement integer of N limbs, for raws and intermediates wider than 64 bits.
-// It behaves like a builtin integer of N·limb_bits bits:
-// + − × wrap, / and % truncate toward zero, >> is arithmetic when signed,
-// and conversions to and from builtin integers truncate or sign-extend as the builtin ones do.
-// Unlike a builtin, overflow and out-of-range shifts are defined (wrap, and 0 or the sign fill).
-// It is structural (a public C array) and trivially copyable, so it can be a template argument member and a num
-// raw; every operation is constexpr and allocation-free.
-// The limb type is a parameter so the tests can run wide_int over uint8_t limbs exhaustively against builtin
-// oracles; the library uses uint64 limbs. big_rational uses the limb kernels too.
+// A fixed-width two's-complement integer of N limbs. It behaves like a builtin one: + − × wrap, / and
+// % truncate toward zero, >> is arithmetic when signed, and conversions truncate or sign-extend.
+// Unlike a builtin, overflow and shifts out of range are defined (wrap, and 0 or the sign fill).
+// It is structural and trivially copyable, so it can be a raw, and every operation is constexpr, without allocation.
+// The limb type is a parameter so that the tests can check wide_int over uint8_t limbs exhaustively;
+// the library uses uint64 limbs.
 namespace q::detail
 {
-  // The builtin word a conversion between wide_int and T goes through:
-  // 128 bits for a T wider than 64 where the target has them.
+  // The builtin word of a conversion: 128 bits for a T wider than 64, where the target has them.
 #if LIBQ_HAS_INT128
   template <class T>
   using conversion_word_t = std::conditional_t<(sizeof(T) > 8), unsigned __int128, std::uint64_t>;
@@ -51,7 +47,7 @@ namespace q::detail
 
     wide_int() = default;
 
-    // From a builtin integer: a negative signed value sign-extends, as in the builtin conversions.
+    // A negative signed value sign-extends.
     template <std::integral T>
     constexpr wide_int(T v) noexcept
     {
@@ -89,7 +85,7 @@ namespace q::detail
 
     constexpr explicit operator bool() const noexcept { return !is_zero(); }
 
-    // To a builtin integer: the low bits (two's complement), as in the builtin narrowing conversions.
+    // The low bits, as in a builtin narrowing conversion.
     template <std::integral T>
     constexpr explicit operator T() const noexcept
     {
@@ -113,7 +109,7 @@ namespace q::detail
       if (bw <= 64)
         return static_cast<double>(static_cast<std::uint64_t>(*this));
       // The top 64 bits, the rest folded into a sticky bit:
-      // 64 > 53 + 2, so the one uint64 → double rounding is the correct one.
+      // 64 > 53 + 2, so the one rounding uint64 → double is the correct one.
       const int     sh {bw - 64};
       std::uint64_t top{static_cast<std::uint64_t>(lshr(*this, sh))};
       if (!(lshr(shl(*this, bits - sh), bits - sh)).is_zero())
@@ -121,9 +117,8 @@ namespace q::detail
       return ldexp(static_cast<double>(top), sh);
     }
 
-    // Arithmetic, wrapping modulo 2^bits.
-    // + − × stay written out: through limb::add_n, sub_n and a truncated addmul_1 product
-    // the math tier's rows lose an instruction each (the instr/op bench).
+    // Wrapping modulo 2^bits. + − × are written out: through the limb kernels,
+    // the math tier's rows lose an instruction each.
     friend constexpr wide_int operator+(wide_int a, const wide_int& b) noexcept
     {
       L c{0};
@@ -164,10 +159,8 @@ namespace q::detail
     }
 
     struct divmod_result;
-    // Truncating division, as the builtin operators.
-    // Division by zero fails the build in constant evaluation;
-    // at run time it is a broken invariant (every caller excludes a zero divisor first,
-    // by a grid or a check that returns division_by_zero), and its report inside noexcept terminates.
+    // Truncating division. A zero divisor fails the build in constant evaluation;
+    // at run time it is a broken invariant, since every caller excludes it first, and its report terminates.
     [[nodiscard]] static constexpr divmod_result divmod(const wide_int& a, const wide_int& b) noexcept;
 
     friend constexpr wide_int operator/(const wide_int& a, const wide_int& b) noexcept
@@ -200,8 +193,7 @@ namespace q::detail
       return a;
     }
 
-    // A shift by s >= bits gives 0 (<<) or the sign fill (>>);
-    // a negative s is a precondition violation, as for builtins.
+    // A shift by s >= bits gives 0 (<<) or the sign fill (>>). Pre: s ≥ 0.
     friend constexpr wide_int operator<<(const wide_int& a, int s) noexcept { return shl(a, s); }
     friend constexpr wide_int operator>>(const wide_int& a, int s) noexcept
     {
@@ -218,9 +210,8 @@ namespace q::detail
           return false;
       return true;
     }
-    // A loop, not lexicographical_compare_three_way on reverse iterators, which moves the instr/op bench both ways.
-    // Always inline: a 128-bit range check would otherwise stay a call by reference in a large unit
-    // (a frame and a stack protector).
+    // A loop: lexicographical_compare_three_way on reverse iterators costs some rows an instruction. Always inline:
+    // a 128-bit range check would otherwise stay a call, with a frame and a stack protector.
     [[gnu::always_inline]] friend constexpr std::strong_ordering
     operator<=>(const wide_int& a, const wide_int& b) noexcept
     {
@@ -257,7 +248,7 @@ namespace q::detail
       return t;
     }
 
-    // |a| (a signed minimum stays itself, as the builtin negation wraps).
+    // |a| (a signed minimum stays itself).
     [[nodiscard]] friend constexpr wide_int abs(const wide_int& a) noexcept { return a.negative() ? -a : a; }
 
     // The number of significant bits of a non-negative value (0 for 0).
@@ -300,7 +291,7 @@ namespace q::detail
   {
     if (b.is_zero())
       fail_hard<"wide_int: division by zero">(error::division_by_zero);
-    // Divide the magnitudes; −min reads correctly as an unsigned magnitude.
+    // The magnitudes divide; −min reads correctly as an unsigned one.
     const bool        na{a.negative()}, nb{b.negative()};
     const wide_int    ua{na ? -a : a}, ub{nb ? -b : b};
     const std::size_t m{limb::top_size(ua.Word, N)};
@@ -357,8 +348,7 @@ namespace q::detail
   template <typename T>
   concept wide_integer = is_wide_int_v<std::remove_cvref_t<T>>;
 
-  // An integer the library may hold in a raw or an intermediate: a builtin integer or a wide_int.
-  // (std::integral cannot be extended to wide_int.)
+  // An integer the library may hold in a raw or an intermediate. (std::integral cannot be extended to wide_int.)
   template <typename T>
   concept raw_integer = std::integral<T> || wide_integer<T>;
 
@@ -369,8 +359,8 @@ namespace q::detail
     return euclid_gcd(a, b);
   }
 
-  // wide_rational: an exact value as a fraction of K-limb integers, the exact paths' intermediate (wide_value.hpp)
-  // and, reduced, the raw of a continuous grid whose limits pass 64 bits. Structural, so it can be a raw.
+  // An exact value as a fraction of K-limb integers: the exact paths' intermediate (wide_value.hpp) and, reduced,
+  // the raw of a continuous grid past 64 bits. Structural.
   inline constexpr std::size_t exact_min_limbs = 8; // scalars, 64-bit rationals
 
   template <std::size_t K>
@@ -397,15 +387,14 @@ namespace q::detail
   template <typename T>
   concept wide_rational_like = is_wide_rational_v<std::remove_cvref_t<T>>;
 
-  // int_for_bits: one rule for every integer the library stores or computes with,
-  // the smallest builtin integer of at least Bits value bits, else a wide_int of enough 64-bit limbs.
-  // Raws and intermediates both size by it, so a grid's bit count decides all its integer types.
+  // The one width rule for every raw and intermediate: the smallest builtin integer of at least Bits value bits,
+  // else a wide_int of enough 64-bit limbs.
   constexpr std::size_t limbs_for_bits(int bits) noexcept { return static_cast<std::size_t>((bits + 63) / 64); }
 
   template <std::size_t I, class... Ts>
   using nth_type_t = Ts...[I];
 
-  // Bits counts value bits; a signed type spends one more on the sign.
+  // A signed type spends one more bit, on the sign.
   template <int Bits, bool Signed>
   struct int_for_bits
   {

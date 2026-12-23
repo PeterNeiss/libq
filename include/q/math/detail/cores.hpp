@@ -11,21 +11,17 @@
 #include <limits>
 #include <optional>
 
-// The integer path of the math engine: the exact inputs, the exact-value helpers,
-// and one core per function (exact square and cube roots, series in wide fixed point),
-// which decides every result and is the only tier at compile time and without an FPU.
-// The tiers and the entry points are in math/detail/entry.hpp; the decision step and the driver in
-// math/detail/adaptive.hpp.
+// The integer path: the exact inputs, the exact-value helpers, and one core per function (exact square and cube roots,
+// series in wide fixed point). It decides every result, and is the only tier at compile time and without an FPU.
+// The entry points are in math/detail/entry.hpp, the decision step and the driver in math/detail/adaptive.hpp.
 namespace q::math::detail::engine
 {
-  // Inputs as exact values, in as few limbs as their grid needs.
 
-  // A grid integer as a double (a notch's p or q, which may pass int64).
+  // A grid integer as a double (it may pass int64).
   constexpr double grid_double(const grid_int& v) { return static_cast<double>(big_rational{v, big_int{1}}); }
 
-  // A value of In is n/d with d dividing the notch's denominator and |n| < 2^magnitude·d: the bits of either
-  // (d's alone for a grid of small values, [1e-25..1e-20]), plus a sign. So values of In are 2^-input_bits apart at least.
-  // A continuous grid takes its raw's: the 64-bit rational's, or a wide fraction's.
+  // A value of In is n/d with d dividing the notch's denominator and |n| < 2^magnitude·d: the bits of either,
+  // plus a sign, so two values are at least 2^-input_bits apart. A continuous grid takes its raw's bits.
   template <num_like In>
   inline constexpr int input_bits = []
   {
@@ -40,7 +36,7 @@ namespace q::math::detail::engine
   template <num_like In>
   inline constexpr std::size_t input_limbs = limbs_for_bits(input_bits<In>);
 
-  // The bits of the values' denominators d alone (d < 2^input_den_bits): the notch's, or the raw's.
+  // The bits of the denominators d alone (d < 2^input_den_bits).
   template <num_like In>
   inline constexpr int input_den_bits = []
   {
@@ -76,7 +72,7 @@ namespace q::math::detail::engine
   template <std::size_t E>
   inline constexpr int fraction_bits = 64 * static_cast<int>(E);
 
-  // Result magnitude bound: values of Out lie below 2^out_kmax.
+  // Values of Out lie below 2^out_kmax.
   template <num_like Out>
   inline constexpr int out_kmax = mag_bits<Out> + 1;
 
@@ -84,9 +80,8 @@ namespace q::math::detail::engine
   template <num_like Out>
   inline constexpr int start_bits = std::max(out_bits<Out> + 8, 16);
 
-  // Exact-value helpers at a compile-time scale S.
 
-  // ⌊√f·2^S⌋ for f ≥ 0 (within 1 unit). Bits bounds the numerator's and denominator's bit widths.
+  // ⌊√f·2^S⌋ for f ≥ 0, within 1 unit. Bits bounds the widths of the numerator and the denominator.
   template <int S, std::size_t K, int Bits, std::size_t E>
   constexpr wide_sint<K> sqrt_exact_q(const wide_rational<E>& f) noexcept
   {
@@ -95,7 +90,7 @@ namespace q::math::detail::engine
     return static_cast<wide_sint<K>>(isqrt(n) / I{f.Den});
   }
 
-  // log x for x > 0 at scale S: x = m·2^e exactly, m in [0.7, 1.42] rounded to scale S, log x = log m + e·ln 2.
+  // log x for x > 0 at scale S: x = m·2^e exactly, with m in [0.7, 1.42], and log x = log m + e·ln 2.
   template <int S, std::size_t K, int Bits, std::size_t E>
   constexpr fixed_approx<K> log_exact(const wide_rational<E>& x) noexcept
   {
@@ -113,7 +108,7 @@ namespace q::math::detail::engine
     return {l.Value + I{e} * ln2, l.Error + static_cast<std::uint64_t>(e < 0 ? -e : e) + 1};
   }
 
-  // An approx moved to scale A ≤ its own, rounding (error shrinks, plus ½).
+  // An approx moved to a scale A ≤ its own: the error shrinks, plus ½.
   template <std::size_t K>
   constexpr fixed_approx<K> rescale(const approx<K>& a, int A) noexcept
   {
@@ -124,30 +119,26 @@ namespace q::math::detail::engine
     return {round_shift(a.Value, sh), shr_bound(a.Error, sh) + 1};
   }
 
-  // asin u for |u| ≤ 1/2 at scale S: atan(u·(1/√(1−u²))) with 1 − u² ≥ 3/4 in fixed point.
-  // The quotient is within dt units (|t| ≤ 0.58):
-  // 6 for a u within ½ (1 − u² then within 1.5), 7 for one within 1 (within 2).
+  // asin u for |u| ≤ 1/2 at scale S: atan(u·(1/√(1−u²))), with 1 − u² ≥ 3/4. The quotient (|t| ≤ 0.58)
+  // is within dt units: 6 for a u within ½ (1 − u² then within 1.5), 7 for one within 1 (within 2).
   template <int S, std::size_t K>
   constexpr fixed_approx<K> asin_q(const wide_sint<K>& u, std::uint64_t dt) noexcept
   {
     return atan_fixed<S>(mul_q(u, rsqrt_q<S>(one_q<K>(S) - mul_q(u, u, S)), S), dt);
   }
 
-  // The cores: one per function.
-  // Each holds its exact inputs and computes the result within its error bound at a precision W (run<W>),
-  // plus the exact rational results (exact()), which are the only values a rounding boundary can hold.
-  // Each core's comment names the theorem that makes its list complete for rational inputs;
-  // every other result is irrational, so the driver decides it at some precision (tests/math_exact).
+  // The cores. Each holds its exact inputs, computes the result within its error bound at a precision W (run<W>),
+  // and gives the exact rational results (exact()), the only values that can lie on a rounding boundary.
+  // A core's comment names the theorem that makes its list complete.
   template <std::size_t E>
   using maybe_exact = std::optional<wide_rational<E>>;
 
-  // deep_extra (adaptive.hpp's deep step): how close the input's grid lets a result come to a rational point without
-  // reaching it. With inputs of b bits (input_bits), x ≠ r are at least 2^-b apart, so where f(r) is rational
-  // a result stays about 2^-b off if f has a slope there (atan at 0, log at 1), and 2^-2b at an extremum.
+  // deep_extra: how close the input's grid lets a result come to a rational point without reaching it.
+  // Inputs of b bits are at least 2^-b apart, so where f(r)
+  // is rational a result stays about 2^-b off if f has a slope there (atan at 0, log at 1), and 2^-2b at an extremum.
   // (An x on the output's own grid needs nothing: atan x − x = −x³/3 is past 2^-3W.)
 
-  // deep_extra bits (saturating at the driver's deep_limit): ⌈2^Mag · milli / 1000⌉
-  // for a result that nears a grid point like 2^(−c·|x|), |x| < 2^Mag.
+  // Bits for a result that nears a grid point like 2^(−c·|x|), |x| < 2^Mag: ⌈2^Mag · milli / 1000⌉, at most deep_limit.
   constexpr int deep_scaled(int mag, int milli) noexcept
   {
     return mag >= 20 ? deep_limit : static_cast<int>(((std::int64_t{1} << mag) * milli + 999) / 1000);
@@ -224,9 +215,8 @@ namespace q::math::detail::engine
     }
   };
 
-  // The integer k with x = B^k (B = 2 or 10), if any, without reducing x:
-  // with the factors 2 (and 5) of n and d stripped, n/d = 2^a·5^c·n'/d' is a power of B
-  // exactly when n' = d' and a (= c, for 10) is that power.
+  // The integer k with x = B^k (B = 2 or 10), if any, without reducing x: with the factors 2 (and 5)
+  // of n and d stripped, n/d = 2^a·5^c·n'/d' is a power of B exactly when n' = d' and a (= c, for 10) is that power.
   template <std::size_t E>
   constexpr std::optional<std::int64_t> exact_log(const wide_rational<E>& x, int B) noexcept
   {
@@ -242,8 +232,8 @@ namespace q::math::detail::engine
     return a;
   }
 
-  // log2 x and log10 x: log x / ln B.
-  // Exact at the integer powers of B: B is not a perfect power, so B^(p/q) is irrational for q ∤ p.
+  // log2 x and log10 x: log x / ln B. Exact at the integer powers of B, which is no perfect power,
+  // so B^(p/q) is irrational for q ∤ p.
   template <std::size_t E, int B, int Bits = fraction_bits<E>>
   struct logb_core
   {
@@ -262,7 +252,7 @@ namespace q::math::detail::engine
       using I = fixed_t<S + std::bit_width(static_cast<unsigned>(Bits)) + 8>;
       constexpr std::size_t K{limbs_of<I>};
       const fixed_approx<K> l{log_exact<S, K, Bits>(X)};
-      // log x · (1/ln B): within 1.45·error + 2 (the constant is within 1).
+      // Within 1.45·error + 2, since the constant is within 1.
       const I inv{B == 2 ? static_cast<I>(log2e_q<S>) : static_cast<I>(log10e_q<S>)};
       return approx<K>{mul_q(l.Value, inv, S), S, 2 * l.Error + 2 + static_cast<std::uint64_t>(Bits)};
     }
@@ -277,16 +267,15 @@ namespace q::math::detail::engine
     return m;
   }();
 
-  // √x, x ≥ 0: ⌊√x·2^P⌋ exactly.
-  // Exact when x is a square of a rational (else irrational, by the rational root theorem).
-  // Near: the bits of x's grid, fewer than its fraction's for a sum of two squares (hypot_near).
+  // √x, x ≥ 0: ⌊√x·2^P⌋ exactly. Exact when x is the square of a rational (else irrational, by the rational root
+  // theorem). Near: the bits of x's grid, fewer than its fraction's for a sum of two squares (hypot_near).
   template <std::size_t E, int Bits = fraction_bits<E>, int Near = Bits>
   struct sqrt_core
   {
     wide_rational<E> X;
     // Every result onto a notch 1/q is decided. With o = out_bits (2q ≤ 2^o), g a boundary and √x ≠ g,
     // |√x − g| = |x − g²|/(√x + g) ≥ 2^-(Near − 1 + 2o). The cap 4o + 32 reaches that for 2o ≥ Near − 33,
-    // and below W0 + deep_extra does.
+    // and below that W0 + deep_extra does.
     static constexpr int deep_extra = std::max(3 * Near / 2 - 24, 0);
     // n/d is the square of a rational exactly when n·d is a perfect square, and then √(n/d) = √(n·d)/d.
     // Most non-squares fail the test mod 64.
@@ -320,8 +309,7 @@ namespace q::math::detail::engine
     return m;
   }();
 
-  // ∛x: ⌊∛(n·d²·2^(3P))⌋/d exactly.
-  // Exact when x is a cube of a rational (else irrational, by the rational root theorem).
+  // ∛x: ⌊∛(n·d²·2^(3P))⌋/d exactly. Exact when x is the cube of a rational.
   template <std::size_t E, int Bits = fraction_bits<E>>
   struct cbrt_core
   {
@@ -356,11 +344,11 @@ namespace q::math::detail::engine
     }
   };
 
-  // tan = s/c from sin and cos at scale S = W + KMax + 14, each within its Error units, below 2^KMax in magnitude:
-  // in integers alone, as a bound in doubles would depend on what the compiler fuses.
-  // - Past 2^KMax where |s| − δs > (|c| + δc)·2^KMax; unresolved while c's sign is unknown.
-  // - Else the quotient is within (δs + |t|·δc)/|c| units, and 1/|c| ≤ (1 + |t|)·(1 + 2^-20) as s² + c² = 1:
-  //   within (1 + δ)·(1 + |t|)² + 2, δ the larger error, 1 + |t| rounded up to 1/256.
+  // tan = s/c from sin and cos at scale S = W + KMax + 14, each within its Error units, below 2^KMax in magnitude.
+  // In integers alone, since a bound in doubles would depend on what the compiler fuses.
+  //   - Past 2^KMax where |s| − δs > (|c| + δc)·2^KMax; unresolved while c's sign is unknown.
+  //   - Else the quotient is within (δs + |t|·δc)/|c| units, and 1/|c| ≤ (1 + |t|)·(1 + 2^-20) as s² + c² = 1:
+  //     within (1 + δ)·(1 + |t|)² + 2, δ the larger error, 1 + |t| rounded up to 1/256.
   // That bound grows as tan²: past 2^62 units (|tan| past 2^29) the result moves to a coarser scale.
   template <int S, int KMax, std::size_t K>
   constexpr approx<K> tan_quotient(const fixed_approx<K>& sn, const fixed_approx<K>& cs) noexcept
@@ -380,17 +368,16 @@ namespace q::math::detail::engine
     return {round_shift(t, sh), S - sh, (err >> sh).Word[0] + 2}; // both shifts round
   }
 
-  // sin, cos and tan: x = k·π/2 + r, |r| ≤ π/4, then the series and the quadrant.
-  // Exact at 0 (Lindemann–Weierstrass); the angles in degrees and turns, exact at Niven's values,
-  // are units/math.hpp's.
+  // sin, cos and tan: x = k·π/2 + r, |r| ≤ π/4, then the series and the quadrant. Exact at 0 (Lindemann–Weierstrass).
+  // Angles in degrees and turns, exact at Niven's values, are in units/math.hpp.
   enum class trig { sin, cos, tan };
 
   template <std::size_t E, int Mag, trig Fn, int KMax>
   struct trig_core
   {
     wide_rational<E> X;
-    // sin x = x − x³/6 near x, cos x = 1 − x²/2 near 1. The zeros of sin and tan and tan's poles lie at multiples of
-    // π/2, which a fraction of b bits comes within about 2^-2b of.
+    // sin x = x − x³/6 near x, cos x = 1 − x²/2 near 1. The zeros of sin and tan and tan's poles lie at multiples
+    // of π/2, which a fraction of b bits comes within about 2^-2b of.
     static constexpr int deep_extra = (Fn == trig::cos ? 2 : 3) * fraction_bits<E>;
     constexpr maybe_exact<E> exact() const
     {
@@ -411,8 +398,7 @@ namespace q::math::detail::engine
       const R               k {round_shift(mul_q(xq, static_cast<R>(two_over_pi_q<T>), T), T)}; // round(x·2/π)
       const I               r {static_cast<I>(round_shift(xq - k * hp, T - S))}; // |r| ≤ π/4 + a hair, within 2
       const unsigned        q {static_cast<unsigned>(k.Word[0] & 3u)};
-      // sin x and cos x by quadrant: (s, c), (c, −s), (−s, −c), (−c, s).
-      // cos is sin one quadrant on.
+      // (sin x, cos x) by quadrant: (s, c), (c, −s), (−s, −c), (−c, s); cos is sin one quadrant on.
       auto quad = [&](unsigned p)
       {
         const fixed_approx<K> f{p & 1u ? cos_series<S>(r, 2) : sin_series<S>(r, 2)};
@@ -430,9 +416,8 @@ namespace q::math::detail::engine
     }
   };
 
-  // atan x, x a fraction: ±atan(p/q) with p/q = |x| ≤ 1, else ±(π/2 − atan(p/q)) with p/q = 1/|x|.
-  // c = j/8 nearest p/q, then atan(p/q) = atan c + atan u with u = (p/q − c)/(1 + c·p/q) = (8p − jq)/(8q + jp),
-  // |u| ≤ 1/16 plus a hair: the only division. Exact at 0.
+  // atan x, x a fraction: ±atan(p/q) with p/q = |x| ≤ 1, else ±(π/2 − atan(p/q)) with p/q = 1/|x|. With c = j/8 nearest
+  // p/q, atan(p/q) = atan c + atan u, u = (8p − jq)/(8q + jp), |u| ≤ 1/16 plus a hair: the only division. Exact at 0.
   template <int S, std::size_t K, std::size_t E>
   constexpr fixed_approx<K> atan_exact(const wide_rational<E>& x) noexcept
   {
@@ -470,9 +455,8 @@ namespace q::math::detail::engine
     }
   };
 
-  // atan2(y, x) in [−π, π]; 0 for y = 0, x ≥ 0 (and the (0, 0) convention).
-  // Every other result is irrational (Lindemann–Weierstrass), ±π and ±π/2 too.
-  // Near: bits that bound how near 0 y/x comes: y's denominator's and x's magnitude's (|y/x| ≥ 1/(d_y·|x|)).
+  // atan2(y, x) in [−π, π]; 0 for y = 0, x ≥ 0. Every other result is irrational (Lindemann–Weierstrass),
+  // ±π and ±π/2 too. Near: how near 0 y/x comes, |y/x| ≥ 1/(d_y·|x|).
   template <std::size_t E, int Near = 2 * fraction_bits<E>>
   struct atan2_core
   {
@@ -506,10 +490,8 @@ namespace q::math::detail::engine
     }
   };
 
-  // asin x (Acos false) or acos x (true), |x| ≤ 1.
-  // For |x| ≤ 1/2 asin directly, acos = π/2 − asin x.
-  // Past 1/2 the half-angle forms, accurate up to ±1, both from a = asin √((1−|x|)/2):
-  // asin = ±(π/2 − 2a); acos = 2a above 0, π − 2a below.
+  // asin x (Acos false) or acos x, |x| ≤ 1. For |x| ≤ 1/2 asin directly, and acos = π/2 − asin x.
+  // Past 1/2 from a = asin √((1−|x|)/2), accurate up to ±1: asin = ±(π/2 − 2a); acos = 2a above 0, π − 2a below.
   // asin is exact at 0, acos at 1 (Lindemann–Weierstrass).
   template <std::size_t E, int Bits, bool Acos>
   struct arcsin_core
@@ -561,8 +543,7 @@ namespace q::math::detail::engine
   template <std::size_t E, int Bits = fraction_bits<E>>
   using acos_core = arcsin_core<E, Bits, true>;
 
-  // sinh, cosh and tanh from e^|x| and e^−|x| at absolute scale A.
-  // Exact at 0 (sinh, tanh: 0; cosh: 1); e^x is transcendental elsewhere.
+  // sinh, cosh and tanh from e^|x| and e^−|x| at absolute scale A. Exact at 0; e^x is transcendental elsewhere.
   enum class hyp { sinh, cosh, tanh };
 
   template <std::size_t E, int Mag, hyp Fn, int KMax>
@@ -624,9 +605,8 @@ namespace q::math::detail::engine
     }
   };
 
-  // asinh x = ±log(|x| + √(x²+1)); acosh x = log(x + √((x−1)(x+1))), x ≥ 1;
-  // atanh x = ±½·log((1+|x|)/(1−|x|)), |x| < 1.
-  // Exact at 0 (acosh: 1): each is a log of an algebraic number ≠ 1 elsewhere (Lindemann–Weierstrass).
+  // asinh x = ±log(|x| + √(x²+1)); acosh x = log(x + √((x−1)(x+1))), x ≥ 1; atanh x = ±½·log((1+|x|)/(1−|x|)), |x| < 1.
+  // Exact at 0 (acosh: 1): elsewhere each is a log of an algebraic number ≠ 1 (Lindemann–Weierstrass).
   enum class ahyp { asinh, acosh, atanh };
 
   // Bits: the input's (input_bits); Deep: its denominator's (input_den_bits), which bound how near 0 a result comes.
@@ -660,8 +640,8 @@ namespace q::math::detail::engine
       }
       else if constexpr (Fn == ahyp::asinh)
       {
-        // c = x² + 1 = m·4^h, m in [1, 4): √c = √m·2^h with √m = m·(1/√m);
-        // log of v/2^h = (|x| + √c)/2^h, plus h·ln 2.
+        // c = x² + 1 = m·4^h, m in [1, 4): √c = √m·2^h with √m = m·(1/√m).
+        // Then the log of v/2^h = (|x| + √c)/2^h, plus h·ln 2.
         const I               aq{to_q<S, K>(a)};                  // within ½
         const I               c {mul_q(aq, aq, S) + one_q<K>(S)}; // within |x| + 1
         const int             h {(bit_width_of(c) - 1 - S) / 2};
@@ -681,18 +661,15 @@ namespace q::math::detail::engine
     }
   };
 
-  // b^e for b > 0: e^(e·log b).
-  // Exact for e = 0, b = 1, and e = p/q when b's numerator and denominator are perfect q-th powers
-  // (4^0.5 = 2, 2.25^1.5 = 3.375) and the power fits PL limbs:
-  // such a result can sit on a rounding boundary, where no approximation decides.
-  // PL is sized from Out: a larger exact power lies past Out's range or off its notch,
-  // where the policy takes it as any value. At least pow_limbs (2048 bits).
+  // b^e for b > 0: e^(e·log b). Exact for e = 0, for b = 1, and for e = p/q when b's parts are perfect q-th powers
+  // (2.25^1.5 = 3.375) and the power fits PL limbs: such a result can lie on a rounding boundary,
+  // where no approximation decides. PL is sized from Out: a larger exact power lies past Out's range or off its notch.
   inline constexpr std::size_t pow_limbs = 32;
   template <num_like Out, int KMax>
   inline constexpr std::size_t pow_exact_limbs =
     std::max(pow_limbs, limbs_for_bits(KMax + 2 * bit_width_of(den_bound(grid_of<Out>)) + 16));
 
-  // The q-th root of n ≥ 0 when n is a perfect q-th power: bit by bit, the largest r with r^q ≤ n, then r^q == n.
+  // The q-th root of n ≥ 0 when n is a perfect q-th power: the largest r with r^q ≤ n, bit by bit, then r^q == n.
   template <class P>
   constexpr std::optional<P> exact_root(const P& n, int q) noexcept
   {
@@ -714,10 +691,8 @@ namespace q::math::detail::engine
     return p == n ? std::optional<P>{r} : std::nullopt;
   }
 
-  // b^(p/q), q > 0 and p/q reduced, is rational exactly when b's numerator and denominator are perfect q-th powers
-  // (the rational root theorem).
-  // A part past 1 that is a q-th power has at least q bits, so q is bounded by the parts' widths;
-  // the roots run as wide as b, the power in PL limbs.
+  // b^(p/q), q > 0 and p/q reduced, is rational exactly when b's parts are perfect q-th powers
+  // (the rational root theorem). Such a part past 1 has at least q bits, which bounds q.
   template <std::size_t PL, std::size_t EB, std::size_t EE>
   constexpr std::optional<wide_rational<PL>> exact_pow(const wide_rational<EB>& b, const wide_rational<EE>& e) noexcept
   {
@@ -745,7 +720,7 @@ namespace q::math::detail::engine
     return k.negative() ? inverse(wide_rational<PL>{n, d}) : wide_rational<PL>{n, d};
   }
 
-  // A pow_base base: a builtin integer (an __int128 too), or a grid integer of any size.
+  // A pow_base base: a builtin integer, or a grid integer of any size.
   template <auto Base>
   inline constexpr int base_bits = []
   {
@@ -762,8 +737,7 @@ namespace q::math::detail::engine
     return exact_of<base_limbs<Base>>(Base);
   }
 
-  // ConstBase, when nonzero, is the base known at compile time (pow_base): its log is then a constant of each
-  // precision.
+  // ConstBase, when nonzero: the base known at compile time (pow_base), whose log is a constant of each precision.
   template <std::size_t EB,
             std::size_t EE,
             int         MagE,
@@ -776,13 +750,13 @@ namespace q::math::detail::engine
   {
     wide_rational<EB> B;
     wide_rational<EE> Exp;
-    // Near an exact power: b^e = 1 + e·ln b near e = 0, and either argument next to one that is exact.
+    // Near an exact power: b^e = 1 + e·ln b near e = 0, and either argument next to an exact one.
     static constexpr int deep_extra = BitsE + (ConstBase != 0 ? 0 : BitsB);
     constexpr std::optional<wide_rational<PL>> exact() const { return exact_pow<PL>(B, Exp); }
     template <int W>
     constexpr auto run() const
     {
-      // log b at MagE more bits, so e·log b (|e| < 2^MagE) is within 2 units at scale S.
+      // log b at MagE more bits, so that e·log b (|e| < 2^MagE) is within 2 units at scale S.
       constexpr int S {W + 12 + KMax};
       constexpr int SL{S + MagE + std::bit_width(static_cast<unsigned>(BitsB))};
       using I = fixed_t<SL + MagE + std::bit_width(static_cast<unsigned>(BitsB)) + BitsE + 8>;
@@ -806,10 +780,8 @@ namespace q::math::detail::engine
     }
   };
 
-  // Auto output grids.
-  // An endpoint of a deduced output is a core's result at an endpoint of the input,
-  // rounded outward to the input's notch: down for a lower end, up for an upper end.
-  // The rounding runs on the core's error interval, so the bound always covers the true value;
+  // The grids of deduced outputs. An endpoint is a core's result at an endpoint of the input, rounded outward
+  // to the input's notch. The rounding runs on the core's error interval, so the bound always covers the true value;
   // one escalation makes it tight except within 2^-2W of a lattice point.
   template <grid_number Notch>
   inline constexpr std::size_t notch_limbs =
@@ -838,8 +810,8 @@ namespace q::math::detail::engine
     constexpr std::size_t K{limbs_of<decltype(a.Value)> + 1};
     using I = wide_sint<K>;
     const I y{a.Value}, e{a.Error};
-    // ⌊v/Notch⌋ of v = y/2^Scale through a shift: a tiny value (exp(−58) ≈ 2^−84) has a 2^Scale past I,
-    // and a nested floor (ceil) by positive divisors is the floor (ceil) of the whole quotient.
+    // ⌊v/Notch⌋ of v = y/2^Scale through a shift: a tiny value (exp(−58) ≈ 2^−84) has a 2^Scale past I.
+    // A nested floor by positive divisors is the floor of the whole quotient.
     auto at = [&](const I& v)
     {
       if (a.Scale < 0)
@@ -873,8 +845,7 @@ namespace q::math::detail::engine
     return exact_of<input_limbs<In>>(r);
   }
 
-  // ⌈|r|⌉ as an int (deduction bounds), saturated at int64: a grid reaching 2^63 must fail every range gate,
-  // not wrap past them.
+  // ⌈|r|⌉ as an int, saturated at int64: a grid reaching 2^63 must fail every range gate, not wrap past them.
   consteval std::int64_t ceil_abs(const grid_number& r)
   {
     const grid_int         n{grid_numerator(r)}, d{grid_denominator(r)};
@@ -887,7 +858,7 @@ namespace q::math::detail::engine
   template <num_like In>
   inline constexpr std::int64_t max_abs_int = ceil_abs(abs_bound<In>);
 
-  // Policy of a deduced output: the input's (no cursor), rounding to nearest unless the input names a mode.
+  // The policy of a deduced output: the input's, rounding to nearest unless it names a mode.
   template <num_like In>
   inline constexpr policy_flag result_policy = with_default_rounding(q::detail::value_policy<In>);
 
@@ -913,9 +884,8 @@ namespace q::math::detail::engine
     return std::bit_width(static_cast<std::uint64_t>(m)) + 1;
   }();
 
-  // The inputs over which a deduced output exists (entry.hpp's range_bounded):
-  // |x| ≤ 4096 for exp, exp2, sinh and cosh; b > 0 and |e|·log2_span(b) ≤ 2^16 for pow;
-  // |x|·bit_width(Base) below 2^31 for pow_base.
+  // The inputs over which a deduced output exists: |x| ≤ 4096 for exp, exp2, sinh and cosh;
+  // b > 0 and |e|·log2_span(b) ≤ 2^16 for pow; |x|·bit_width(Base) below 2^31 for pow_base.
   template <num_like In>
   inline constexpr bool exp_bounded = max_abs_int<In> <= 4096;
   template <num_like InB, num_like InE>
@@ -947,10 +917,9 @@ namespace q::math::detail::engine
     return static_cast<int>(max_abs_int<InE>) * log2_span<InB> + 2;
   }();
 
-  // The magnitude bound of a growing core onto Out: 2^out_kmax,
-  // past which the core returns a stand-in that every policy but wrap treats alike.
-  // A wrap Out folds the true value back, so the bound must cover the result over the whole input:
-  // Grow::bits, read only then (it may not exist for inputs that other outputs take, such as a base reaching 0).
+  // The magnitude bound of a growing core onto Out: 2^out_kmax, past which the core returns a stand-in
+  // that every policy but wrap treats alike. A wrap needs the true value, so there the bound covers the result over
+  // the whole input: Grow::bits, read only then, as it may not exist for other outputs.
   template <num_like Out, typename Grow>
   inline constexpr int grow_kmax = []
   {
@@ -1000,13 +969,11 @@ namespace q::math::detail::engine
   template <num_like Out, num_like In, auto Base>
   inline constexpr int pow_base_out_kmax = grow_kmax<Out, pow_base_grow<In, Base>>;
 
-  // Bits of x² + y² as one fraction: each square doubles its input's bits,
-  // and the sum over two denominators adds them.
+  // The bits of x² + y² as one fraction.
   template <num_like InX, num_like InY>
   inline constexpr int hypot_bits = 2 * (input_bits<InX> + input_bits<InY>) + 2;
 
-  // gcd of two value units (0 when either is continuous), for two-input outputs:
-  // the notches, or finer where a lattice does not pass through 0. Every value of both inputs is a multiple of it.
+  // The gcd of two value units, which every value of both inputs is a multiple of (0 when either is continuous).
   template <num_like A, num_like B>
   inline constexpr grid_number gcd_notch =
     !notched<A> || !notched<B> ? grid_number{0} : gcd(grid_of<A>.value_unit(), grid_of<B>.value_unit());

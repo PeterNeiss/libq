@@ -11,13 +11,10 @@
 #include <type_traits>
 #include <utility>
 
-// Monadic composition for std::expected<T, error>:
-// lift(op, args...) unwraps each expected argument, calls op and wraps the result again;
-// the first argument (left to right) holding an error short-circuits with it.
-// An op that returns an expected already is forwarded as is, so the inner operation reports its own cause.
-// Internal: it backs grid division and the expected-lift operators, which user code chains through.
-// A std::expected is larger than its value (a flag and an error),
-// so it only travels as a parameter or return value, never as stored state.
+// lift(op, args...) unwraps each std::expected argument, calls op and wraps the result; the first argument
+// that holds an error passes it on. An op that returns an expected is forwarded, so it reports its own cause.
+// Behind grid division and the operators on expected operands. A std::expected is larger than its value,
+// so it is only a parameter or a return value, never stored.
 namespace q::detail
 {
   template <class T>
@@ -28,7 +25,7 @@ namespace q::detail
   template <class T>
   inline constexpr bool is_expected_v = is_expected<std::remove_cvref_t<T>>::value;
 
-  // Any std::expected specialization (without cv and ref).
+  // Any std::expected (without cv and ref).
   template <typename T>
   concept expected_like = is_expected_v<T>;
 

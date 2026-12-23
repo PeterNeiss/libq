@@ -2,13 +2,13 @@
 // math::exp(x) of a multivector (or a quantity of a blade): the closed form, each part of the output (the CoDomain)
 // correctly rounded. Internal: include <q/units/math.hpp>.
 //
-// x = a + y, a the scalar part. When y·y is a scalar for every value of Domain (every two of y's parts
-// anticommute), with z = -y·y,
+// x = a + y, a the scalar part. When y·y is a scalar for every value of Domain
+// (every two of y's parts anticommute), with z = -y·y,
 //   exp(x) = e^a · (C + S·y),   C = cos √z,  S = sin √z / √z
 // (for z < 0 these are cosh √-z and sinh √-z / √-z; for z = 0, C = S = 1).
-// e^a, C and S are computed once per call and each part is decided onto its own grid from its error bound, as the
-// scalar functions are: in double (parts of up to 47 bits), else in double-double, and what neither decides on the
-// integer path (ga_exp_core), which also runs at compile time and without an FPU.
+// e^a, C and S are computed once per call, and each part is decided onto its own grid from its error bound,
+// as the scalar functions are: in double (parts of up to 47 bits), else in double-double,
+// else on the integer path (ga_exp_core), which also serves compile time and builds without an FPU.
 // So every part is the correctly rounded value, whichever path ran.
 //
 // Speed:
@@ -72,9 +72,9 @@ namespace q::detail::gaexp
   template <class N>
   inline constexpr double max_abs = static_cast<double>(abs_bound<N>);
 
-  // An upper bound of e^x for 0 ≤ x ≤ 709, at compile time: x halved k times to at most ½,
-  // e^x there by its Taylor sum (positive terms: within 21U, widened by 2^-40),
-  // then squared k times, each square widened by 2^-50 so it stays above. Over by at most 2^-29.
+  // An upper bound of e^x for 0 ≤ x ≤ 709, at compile time, over by at most 2^-29:
+  // x halved k times to at most ½, e^x there by its Taylor sum (positive terms: within 21U, widened by 2^-40),
+  // then squared k times, each square widened by 2^-50 so it stays above.
   consteval double exp_upper(double x)
   {
     int k{0};
@@ -103,7 +103,7 @@ namespace q::detail::gaexp
     using DP = parts_t<Domain>;
     static constexpr std::size_t ND    = std::tuple_size_v<DP>;
     static constexpr auto        ddims = dims_of<DP>();
-    // The scalar part, the part with no blade, when there is one: its index in DP (ND for none).
+    // The index in DP of the scalar part, the one with no blade (ND for none).
     static constexpr std::size_t scalar_at = []
     {
       std::size_t i{0};
@@ -148,7 +148,7 @@ namespace q::detail::gaexp
     // A part squaring to -1 (z can be > 0: trig), and one squaring to +1 (z can be < 0: hyperbolic).
     static constexpr bool has_neg = std::ranges::any_of(sq, [](signed char s) { return s < 0; });
     static constexpr bool has_pos = std::ranges::any_of(sq, [](signed char s) { return s > 0; });
-    // λ = √|z| bounds: over the parts squaring to -1 (z > 0), to +1 (z < 0).
+    // Bounds of λ = √|z|: over the parts squaring to -1 (z > 0), to +1 (z < 0).
     template <int Sign>
     static consteval double lam_bound()
     {
@@ -165,9 +165,9 @@ namespace q::detail::gaexp
     {
       return std::array<int, N>{part_sign<ypart<J>>()...};
     }(std::make_index_sequence<N>{});
-    // Bounds on the result's parts: |e^a·C| ≤ e^amax·cosh λ₊, and |e^a·S·yⱼ| ≤ e^amax when every square is -1
-    // (|yⱼ| ≤ λ), else e^amax·cosh λ₊·max|yⱼ| (|S| ≤ max(1, sinh λ₊/λ₊) ≤ cosh λ₊).
-    // Each is above by at most 2^-29. (e^amax: amax ≤ 0 counts as 0.)
+    // Bounds on the result's parts, above by at most 2^-29: |e^a·C| ≤ e^amax·cosh λ₊, and |e^a·S·yⱼ| ≤ e^amax
+    // when every square is -1 (|yⱼ| ≤ λ), else e^amax·cosh λ₊·max|yⱼ| (|S| ≤ max(1, sinh λ₊/λ₊) ≤ cosh λ₊).
+    // (e^amax: amax ≤ 0 counts as 0.)
     static constexpr double ea = []
     {
       if constexpr (has_scalar)
@@ -206,8 +206,7 @@ namespace q::detail::gaexp
     std::size_t Blade{0}; // j, for part_source::blade
   };
 
-  // What is known about a call onto CoDomain besides: for each part of CoDomain, where its value comes from, and its
-  // sign.
+  // What is known about a call onto CoDomain besides: for each of its parts, where the value comes from, and its sign.
   template <class Domain, class CoDomain>
   struct facts : domain_facts<Domain>
   {
@@ -237,7 +236,6 @@ namespace q::detail::gaexp
       return std::array<int, NC>{part_sign<std::tuple_element_t<P, CP>>()...};
     }(std::make_index_sequence<NC>{});
     // Whether each part of CoDomain holds every value the part takes, so the decides skip their range checks.
-    // (The type is spelled, as part_bound's.)
     static constexpr std::array<bool, NC> in_range = []<std::size_t... P>(std::index_sequence<P...>)
     {
       const auto fits = []<std::size_t Q>()
@@ -274,9 +272,9 @@ namespace q::detail::gaexp
     return domain_facts<Domain>::closed;
   }
 
-  // A named output C: whether part Q holds every value it takes (a part y lacks is 0; a part that clamps, wraps or
-  // is unchecked stores under its own policy), compared exactly against the part's bound: an upper bound, 1 exactly
-  // under unit_bound. A correctly rounded value at most an endpoint on C's lattice rounds to at most it.
+  // A named output C: whether part Q holds every value it takes (a part y lacks is 0;
+  // a part that clamps, wraps or is unchecked stores under its own policy), compared exactly against the part's bound,
+  // 1 exactly under unit_bound. A value at most an endpoint on C's lattice also rounds to at most it.
   template <class F, std::size_t Q>
   consteval double part_bound_of()
   {
@@ -375,8 +373,8 @@ namespace q::detail::gaexp
   }
 
   // The integer path: one part of the result at precision W.
-  // All values are fixed point at scale S, with |e^a| < 2^KE, |C|, |S| < 2^H and |yⱼ| < 2^MagY bounding the
-  // products, so an absolute error of a few units at S is far below 2^-(W + G).
+  // All values are fixed point at scale S, with |e^a| < 2^KE, |C|, |S| < 2^H and |yⱼ| < 2^MagY bounding the products,
+  // so an absolute error of a few units at S is far below 2^-(W + G).
   template <std::size_t                E,
             std::size_t                N,
             std::array<signed char, N> Sq,
@@ -398,12 +396,11 @@ namespace q::detail::gaexp
     // e^a·C near 1 (|x| tiny), e^a near 0 (a very negative), cos √z near 0.
     static constexpr int deep_extra = std::max(eng::deep_scaled(MagA, 1443), 4 * eng::fraction_bits<E>);
 
-    // z = Σ -sqⱼ·yⱼ², exactly.
     constexpr wide_rational<EZ> z_exact() const noexcept { return z_of<EZ>(Y, Sq); }
 
     // The rational results: a part whose coefficient is 0, and every part when a = 0 and z = 0 (1 and y).
-    // Elsewhere e^a·C and e^a·S·yⱼ are transcendental (Lindemann–Weierstrass: e^(a ± i√z) and 1 are linearly
-    // independent over the algebraic numbers unless a = z = 0).
+    // Elsewhere e^a·C and e^a·S·yⱼ are transcendental (Lindemann–Weierstrass:
+    // e^(a ± i√z) and 1 are linearly independent over the algebraic numbers unless a = z = 0).
     constexpr eng::maybe_exact<E> exact() const
     {
       if (!Scalar && eng::is_zero(Y[Part]))
@@ -474,8 +471,8 @@ namespace q::detail::gaexp
         sq = eng::div_q(sh, lam, S);
         es = 1.5 * ((eev + ei) / 2 + 1) + 3 * ::q::detail::ldexp(1.0, H + 1) + 2;
       }
-      // e^a at scale S: exp_fixed gives e^r·2^k at scale S - k
-      // (approx::below is 1 at scale S + 2, which rescales to 0 within 1).
+      // e^a at scale S: exp_fixed gives e^r·2^k at scale S - k (approx::below is 1 at scale S + 2,
+      // which rescales to 0 within 1).
       I      eq{eng::one_q<K>(S)};
       double ee{0};
       if constexpr (HasA)
@@ -522,10 +519,9 @@ namespace q::detail::gaexp
   namespace fpk = ::q::math::detail::fp;
 
   // The most bits (notch and magnitude) a part may need for the double tier to go first:
-  // the composite's bound is a few times 2^-50 relative.
-  // At 47 bits a part near its largest magnitude fails over to the dd tier often enough to cost 5%
-  // (complex onto [-64, 64] at 2^-40), while typical values decide in half the dd tier's time;
-  // at 48 bits that worst case costs 50%.
+  // the composite's bound is a few times 2^-50 relative. At 47 bits a part near its largest magnitude fails over
+  // to the dd tier often enough to cost 5 % (complex onto [-64, 64] at 2^-40),
+  // while typical values decide in half the dd tier's time; at 48 bits that worst case costs 50 %.
   inline constexpr int ga_fp_limit = 47;
 
   template <class N>
@@ -581,10 +577,9 @@ namespace q::detail::gaexp
     return turn(q, fpk::sin_poly<tk::NS>(r), fpk::cos_poly<tk::NC>(r));
   }
 
-  // The shared values of the double tier and their absolute bounds.
-  // With one part of y, S·y itself (SY): sin y, sinh y or y, with no root or quotient.
-  // HasA: a scalar part (else E = 1 exactly); ExactInputs: every input a double exactly (no input terms in the
-  // bounds).
+  // The shared values of the double tier and their absolute bounds. With one part of y, S·y itself (SY):
+  // sin y, sinh y or y, with no root or quotient. HasA: a scalar part (else E = 1 exactly); ExactInputs:
+  // every input a double exactly (no input terms in the bounds).
   struct shared_fp
   {
     double E, bE, C, bC, S, bS, SY, bSY;
@@ -728,20 +723,20 @@ namespace q::detail::gaexp
     }
   }
 
-  // The dd tier, for parts past 36 bits the double tier leaves: e^a, C and W = sin λ (sinh λ) once in
-  // double-double, λ = √|z|, and each blade part as (e^a·W·(1/λ))·yⱼ.
+  // The dd tier, for parts past 36 bits the double tier leaves: e^a, C and W = sin λ (sinh λ) once in double-double,
+  // λ = √|z|, and each blade part as (e^a·W·(1/λ))·yⱼ.
   // With every square of one sign |yⱼ| ≤ λ, so W's absolute bound is not magnified as λ → 0;
   // in a mixed signature near z = 0 the bound grows and the integer path decides.
-  // Error terms of the dd operations as in dd.hpp (sum_err, mul_err, div_err, sqrt_err); the kernels' own bounds, of
-  // dd.hpp's lean set or its full one; the total doubled.
+  // The error is the dd operations' (dd.hpp's sum_err, mul_err, div_err, sqrt_err)
+  // and the kernels' own bounds, the total doubled.
   namespace ddk = ::q::math::detail::dd;
 
   template <class N>
   inline constexpr bool part_dd = eng::dd_output<N>;
 
-  // Which of the two sets a part of N takes, by its bits (the index of its largest value):
-  // the lean one first while its doubled bounds decide most results, the full one after it
-  // from where the lean one leaves more than about one in 2^12 (before, that would only be more code), or alone.
+  // Which of dd.hpp's two sets a part of N takes, by its bits (the index of its largest value):
+  // the lean one first while its doubled bounds decide most results, the full one after it from
+  // where the lean one leaves more than about one in 2^12 (before, that would only be more code), or alone.
   template <class N>
   inline constexpr int part_dd_bits = eng::fp_bits<N, eng::unbounded>;
   inline constexpr int ga_lean_limit = eng::fp_limit(2 * ddk::lean::atan2_err()), ga_lean_alone = ga_lean_limit - 9;
@@ -758,13 +753,12 @@ namespace q::detail::gaexp
     bool    Ok;
   };
 
-  // √z and 1/√z for z > 0 in dd from one root and one quotient: y = RN(√zh) and inv = RN(1/y),
-  // whose residuals zh − y² and 1 − y·inv are exact (fma).
+  // √z and 1/√z for z > 0 in dd from one root and one quotient: y = RN(√zh) and inv = RN(1/y), whose residuals zh − y²
+  // and 1 − y·inv are exact (fma). The root and the quotient overlap, and neither waits for a dd sum.
   // λ = y + (zh − y² + zl)·(inv/2): the Newton step's truncation (zh − y² + zl)²/(8y³) ≤ 1.2U²·λ,
   // the sum's and products' roundings 4.5U²·λ: within 6U² (ddk::sqrt's 7U² stands).
-  // 1/λ = inv/(1 − r), r = 1 − y·inv − l·inv: inv + inv·r, within r²·inv ≤ 4.5U², the roundings of l·inv and
-  // inv·r 3.5U²: within 8U² (a quotient's 32U² stands).
-  // The root and the quotient overlap, and neither waits for a dd sum.
+  // 1/λ = inv/(1 − r), r = 1 − y·inv − l·inv: inv + inv·r, within r²·inv ≤ 4.5U²,
+  // the roundings of l·inv and inv·r 3.5U²: within 8U² (a quotient's 32U² stands).
   struct root_and_inverse
   {
     ddk::dd L, IL;
@@ -908,7 +902,6 @@ namespace q::detail::gaexp
   }
 #endif
 
-  // The call.
   template <std::size_t E, class Num>
   constexpr wide_rational<E> exact_widened(const Num& n, int sign)
   {
@@ -919,8 +912,8 @@ namespace q::detail::gaexp
     return w;
   }
 
-  // x's parts: a multivector's own tuple (no copy: a local copy would sit in memory and bring the stack protector
-  // into the hot path), else a one-part tuple.
+  // x's parts: a multivector's own tuple (no copy:
+  // a local copy would sit in memory and bring the stack protector into the hot path), else a one-part tuple.
   template <class X>
   [[gnu::always_inline]] constexpr decltype(auto) parts_view(const X& x)
   {
@@ -994,7 +987,7 @@ namespace q::detail::gaexp
       return (!::q::detail::wide_valued<num_t<std::tuple_element_t<I, typename F::DP>>> && ...);
     }(std::make_index_sequence<F::ND>{});
     static constexpr bool fp_ok  = eng::fp_tier_available && any_fp && inputs_fp && a_fp && lam_fp;
-    // The parts a kernel set takes: some for exp, which decides each part alone.
+    // Whether a kernel set takes any part: exp decides each part alone.
     static constexpr bool any_lean = []<std::size_t... P>(std::index_sequence<P...>)
     {
       return ((part_lean<num_t<std::tuple_element_t<P, typename F::CP>>> && F::src[P].Kind != part_source::zero) || ...);
@@ -1009,7 +1002,6 @@ namespace q::detail::gaexp
     }(std::make_index_sequence<F::ND>{});
     static constexpr bool lean_ok = eng::fp_tier_available && any_lean && inputs_dd && a_fp && lam_fp;
     static constexpr bool full_ok = eng::fp_tier_available && any_full && inputs_dd && a_fp && lam_fp;
-    // Every input a double exactly: no input terms in the bounds.
     static constexpr bool exact_in = []<std::size_t... I>(std::index_sequence<I...>)
     {
       return (eng::fp_exact_input<num_t<std::tuple_element_t<I, typename F::DP>>> && ...);
@@ -1100,7 +1092,6 @@ namespace q::detail::gaexp
     const shared_fp v{
       shared_values<T, A, X, F::has_neg, F::has_pos, N, F::sq, tier_facts<F>::int_z>(a, ra, y, ry, exact_z<F>(px))};
     constexpr double U{fpk::unit_roundoff};
-    // The bounds take |C|, |S| from Cmax, Smax: none waits for a value.
     const double aE{__builtin_fabs(v.E)};
     // e^a·S (N > 1), its bound, and ≥ its magnitude.
     double p{v.S}, bp{v.bS}, pmax{v.Smax};
@@ -1186,7 +1177,6 @@ namespace q::detail::gaexp
       shared_dd_values<Set, A, X, F::has_neg, F::has_pos, N, F::sq, tier_facts<F>::int_z>(a, ra, y, ry, exact_z<F>(px))};
     if (!v.Ok)
       return;
-    // The bounds take |C|, |W| from Cmax, Wmax: none waits for a value.
     const double aE{__builtin_fabs(v.E.Hi) * (1 + 0x1p-50)};
     // E·w and its bound, w within bw and |w| ≤ wmax.
     const auto times_e = [&](ddk::dd w, double bw, double wmax, double& b)
@@ -1322,8 +1312,8 @@ namespace q::detail::gaexp
   CoDomain run_cold(const Domain& x);
 
   // The call. Hot (Cold false): the exact parts, then the first fast tier inline;
-  // anything left redoes the call out of line from x alone, so the result goes straight to the caller and only
-  // x's address (the caller's object: Domain holds a std::tuple, passed by reference anyway) leaves the frame.
+  // anything left redoes the call out of line from x alone, so the result goes straight to the caller
+  // and only x's address (the caller's object) leaves the frame.
   // Cold: the fast tiers again, the dd tier after the double tier, then the integer path.
   template <class Domain, class CoDomain, bool Cold>
   [[gnu::always_inline]] constexpr CoDomain body(const Domain& x)
@@ -1355,7 +1345,7 @@ namespace q::detail::gaexp
     const DP& px = parts_view(x);
     state<F>  st{};
 
-    // CoDomain's blades the argument lacks: 0.
+    // CoDomain's blades that the argument lacks: 0.
     for_index<NC>(
       [&]<std::size_t P>()
       {
@@ -1366,9 +1356,8 @@ namespace q::detail::gaexp
         }
       });
     // The exact parts of a value: coefficients 0, and with y = 0 the scalar part e^a by the scalar engine
-    // (1 without a scalar part).
-    // Not on the hot path: there a 0 comes out of the fast tiers exactly, and decides unless a directed mode puts
-    // it on a rounding boundary - then the cold call finds it here.
+    // (1 without a scalar part). Not on the hot path: there a 0 comes out of the fast tiers exactly,
+    // and decides unless a directed mode puts it on a rounding boundary - then the cold call finds it here.
     bool all_zero{false};
     const auto exact_parts = [&]
     {
@@ -1450,7 +1439,7 @@ namespace q::detail::gaexp
   }
 
   // flatten: the kernels' helpers (Horner's lambdas, the dd operations) inline into the hot path too;
-  // cold_call stays out of line (noinline).
+  // cold_call stays out of line.
   template <class Domain, class CoDomain>
   [[gnu::always_inline]] [[gnu::flatten]] constexpr CoDomain run(const Domain& x)
   {
@@ -1475,9 +1464,7 @@ namespace q::detail::gaexp
                           }(std::make_index_sequence<D::N>{}))::type;
   };
 
-  // The deduced output: each part's number on [-L, L], L its bound (above by a 2^-30 margin, so its decide skips
-  // the range check) rounded up onto the notch N: the parts' own (their gcd) unless S names one;
-  // the parts' policy (rounding to nearest unless it names a mode) under S's flags.
+  // The deduced output's notch: the parts' own (their gcd), unless the specs name one.
   template <class Domain>
   inline constexpr grid_number parts_notch = []<std::size_t... P>(std::index_sequence<P...>)
   {
@@ -1493,7 +1480,8 @@ namespace q::detail::gaexp
   }(std::make_index_sequence<std::tuple_size_v<parts_t<Domain>>>{});
 
   // A deduced output of exp, log or √ over Domain: on S's notch (else the parts'), part J (J = N the scalar part)
-  // on [−L, L] with L = Bound(J) rounded up onto the notch, under the first part's policy and S's flags.
+  // on [−L, L] with L = Bound(J) rounded up onto the notch (so its decide skips the range check),
+  // under the first part's policy and S's flags.
   template <class Domain, ::q::math::detail::out_spec S, double (*Bound)(std::size_t)>
   struct deduced_on
   {
@@ -1510,7 +1498,7 @@ namespace q::detail::gaexp
     using number = id<key{grid{{-limit(Bound(J)), limit(Bound(J))}, notch}, flags}>;
     using type   = typename output_parts<Domain, number>::type;
   };
-  // exp's: the parts' bounds, widened a hair for their roundings.
+  // exp's bounds, widened a hair for their roundings.
   template <class Domain>
   constexpr double exp_bound(std::size_t j)
   {
@@ -1554,7 +1542,7 @@ namespace q::math::detail
     requires q::detail::is_multivector_v<T>
   inline constexpr int kind_rank<T> = 3;
 
-  // exp of a multivector, or of a quantity of a blade: the closed form, every part of the output correctly rounded.
+  // exp of a multivector, or of a quantity of a blade.
   template <class Domain>
   struct kind<entry::exp_fn, 3, Domain>
   {
@@ -1580,8 +1568,8 @@ namespace q::math::detail
     {
       return q::detail::gaexp::run<Domain, O>(x);
     }
-    // A named output: O itself where each part holds every value it takes, else std::expected<O, error>
-    // (the value rounded once onto O's twin, then stored into O: error::overflow when a part misses).
+    // A named output: O itself where each part holds every value it takes, else std::expected<O,
+    // error> (the value rounded once onto O's twin, then stored into O: error::overflow when a part misses).
     template <class O>
     [[nodiscard]] [[gnu::always_inline]] static constexpr auto eval_named(const Domain& x)
     {

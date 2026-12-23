@@ -21,7 +21,7 @@
 
 namespace q::detail
 {
-  // |d| of a signed denominator (any int64, INT64_MIN too).
+  // |d| of a signed denominator (INT64_MIN too).
   [[nodiscard]] constexpr std::uint64_t abs_den(std::int64_t d) noexcept { return safe_abs(d); }
 
   // Both parts divided by their gcd (the denominator signed).
@@ -53,7 +53,7 @@ namespace q::detail
       return;
     if (std::has_single_bit(a) || std::has_single_bit(b))
     {
-      // A power of two on either side (every dyadic denominator): gcd = 2^ctz(a | b), no loop, no division.
+      // A power of two on either side (every dyadic denominator): the gcd is 2^ctz(a | b), no division.
       const int s{std::countr_zero(a | b)};
       a >>= s;
       b >>= s;
@@ -73,25 +73,19 @@ namespace q::detail
   [[nodiscard]] consteval rational operator*(rational, rational);
   [[nodiscard]] constexpr auto operator<=>(rational, rational) -> std::strong_ordering;
 
-  // rational: a structural type for template arguments (public members only).
-  // The sign is in the denominator (negative: a negative rational), and the numerator is unsigned,
-  // to hold all of uint64. A default rational is 0 (0/1).
-  // Every constructor stores the reduced form; writing Num and Den directly is unchecked (like id::from_raw),
-  // but == and <=> still compare values.
-  // (As a template argument, a hand-built unreduced value is a different argument:
-  // template identity compares the members.)
+  // An exact 64-bit fraction, a structural type. The sign is in the denominator, so the unsigned numerator holds all
+  // of uint64. Every constructor stores the reduced form. Writing Num and Den directly is unchecked,
+  // and == still compares values (but as a template argument a hand-built unreduced value is another one).
   struct rational
   {
     std::uint64_t Num{0};
     std::int64_t  Den{1};
 
     constexpr rational() = default;
-    // Exact for every double of magnitude 2^-10 or more;
-    // one finer than 2^-62 keeps only its bits down to 2^-62 (truncated toward zero), as the denominator has 63 bits.
+    // Exact for every double of magnitude 2^-10 or more; one finer than 2^-62 keeps its bits down to 2^-62.
     // |value| ≥ 2^64 and non-finite values raise.
     constexpr rational(std::floating_point auto);
-    // num/den of any two integers (two size_t too, without a cast):
-    // |num| within 64 bits, den within int64 (the sign lives in it), else overflow.
+    // num/den of any two integers, |num| within 64 bits and den within int64, else overflow.
     template <std::integral N, std::integral D = std::int64_t>
     constexpr rational(N num, D den = 1) : Num{magnitude(num)}, Den{signed_den(num, den)}
     {
@@ -99,13 +93,12 @@ namespace q::detail
       canonicalize(Num, Den);
     }
 
-    // The values, not the members: equal members (two reduced values) answer at once,
-    // anything else compares the fractions (a hand-built 2/2 equals 1).
+    // The values, not the members: equal members answer at once, anything else compares the fractions.
     [[nodiscard]] constexpr bool operator==(rational rhs) const
     {
       return (Num == rhs.Num && Den == rhs.Den) || (*this <=> rhs) == 0;
     }
-    // Exact against a double too (rational{value} truncates one finer than 2^-62): defined after compare_double.
+    // Exact against a double too: defined after compare_double.
     template <plain_number T>
     [[nodiscard]] constexpr bool operator==(T value) const;
 
@@ -139,11 +132,9 @@ namespace q::detail
       return (Den < 0) ? -q : q;
     }
 
-    // A unary + for generic code.
     [[nodiscard]] constexpr rational operator+() const { return *this; }
 
-    // The compound assignments forward to the checked binary op and unwrap it,
-    // so an error (an overflow, a zero divisor) is a compile error. Compile time only.
+    // Compile time only: an overflow or a zero divisor is a compile error.
     consteval rational& operator+=(rational rhs);
     consteval rational& operator-=(rational rhs);
     consteval rational& operator*=(rational rhs);
@@ -157,8 +148,7 @@ namespace q::detail
         raise(error::overflow, "rational: an integer past 64 bits");
     }
 
-    // The two invalid denominators: 0 (n/0 divides by zero, as in parse and big_rational) and int64_min,
-    // which cannot be negated without UB, while every sign flip here assumes it can.
+    // The two invalid denominators: 0, and int64_min, which cannot be negated.
     static constexpr void check_den(std::int64_t den)
     {
       if (den == 0)
@@ -167,7 +157,7 @@ namespace q::detail
         raise(error::overflow, "rational: denominator int64_min (cannot be negated)");
     }
 
-    // The domain check, a canonical zero and the gcd reduction, for the integral constructors.
+    // The domain check, a canonical zero and the reduction, for the integral constructors.
     static constexpr void canonicalize(std::uint64_t& num, std::int64_t& den)
     {
       check_den(den);
@@ -205,11 +195,10 @@ namespace q::detail
 
   [[nodiscard]] constexpr bool divides_evenly(rational, rational);
 
-  // The sign and the named integer reductions, free functions over the public fields (a structural type),
-  // siblings of abs and gcd. The reductions are explicit, lossy alternatives to static_cast:
-  // trunc toward 0, floor toward -∞, ceil toward +∞, round half away from zero.
+  // The named, lossy reductions to an integer: trunc toward 0, floor toward −∞,
+  // ceil toward +∞, round half away from zero.
 
-  // -1, 0 or +1: the one source of the sign convention (the sign lives in Den; the canonical zero is {0, 1}).
+  // -1, 0 or +1: the one source of the sign convention (the sign lives in Den; zero is {0, 1}).
   [[nodiscard]] constexpr int sign(rational v) noexcept
   {
     if (v.Num == 0)
@@ -217,7 +206,7 @@ namespace q::detail
     return (v.Den < 0) ? -1 : 1;
   }
 
-  // A rational from parts already canonical (the magnitude, the signed denominator): no gcd, no domain checks.
+  // From canonical parts: no gcd, no checks.
   [[nodiscard]] constexpr rational rational_from_parts(std::uint64_t num, std::int64_t den) noexcept
   {
     rational r;
@@ -232,9 +221,8 @@ namespace q::detail
     return rational_from_parts(num, den);
   }
 
-  // A failed checked op: during constant evaluation a compile error naming the cause, at run time an error value.
-  // Loud == false is the quiet form behind try_add and the others:
-  // an error value even during constant evaluation, for code that must test whether an op fits.
+  // A failed checked op: in constant evaluation a compile error that names the cause, at run time an error value.
+  // Loud == false gives the error value in constant evaluation too, for code that asks whether an op fits.
   template <fixed_string Msg, bool Loud = true>
   constexpr std::unexpected<error> fail(error code)
   {
@@ -246,8 +234,8 @@ namespace q::detail
     return std::unexpected{code};
   }
 
-  // The numerator with the value's sign, as I (callers ensure it fits).
-  // A builtin I negates in uint64, so −2^63 (numerator 2^63) comes out as INT64_MIN.
+  // The numerator with the value's sign, as I, which the caller ensures holds it.
+  // A builtin I negates in uint64, so −2^63 comes out as INT64_MIN.
   template <class I = std::int64_t>
   [[nodiscard]] constexpr I signed_numerator(rational v) noexcept
   {
@@ -257,8 +245,8 @@ namespace q::detail
       return v.Den < 0 ? -I{v.Num} : I{v.Num};
   }
 
-  // v rounded to an integer by m (nearest: half away from zero), as a sign and a uint64 magnitude.
-  // q + 1 cannot overflow: a nonzero remainder needs a denominator ≥ 2, so q ≤ uint64/2.
+  // v rounded to an integer by m, as a sign and a magnitude. q + 1 cannot overflow:
+  // a nonzero remainder needs a denominator ≥ 2.
   struct rounded_integer
   {
     std::uint64_t Magnitude;
@@ -272,8 +260,7 @@ namespace q::detail
     return {q + rounds_away(m, neg, classify_remainder(m, v.Num % ad, ad), (q & 1) != 0), neg};
   }
 
-  // As an int64: a rational's integer part reaches ±(2^64 − 1),
-  // and one past int64 raises overflow (the library's own callers stay within it).
+  // As an int64; past it raises overflow (the library's callers stay within it).
   [[nodiscard]] constexpr std::int64_t round_to_int(rational v, round_mode m)
   {
     const auto [mag, neg] = round_magnitude(v, m);
@@ -282,7 +269,7 @@ namespace q::detail
     return with_sign(neg, mag);
   }
 
-  // Kept exact as a rational, for indices that may pass int64.
+  // As a rational, for indices that may pass int64.
   [[nodiscard]] constexpr rational round_to_integral(rational v, round_mode m)
   {
     const auto [mag, neg] = round_magnitude(v, m);
@@ -301,8 +288,7 @@ namespace q::detail
     return v;
   }
 
-  // gcd: error::overflow when the combined denominator lcm = (a/gcd)·b passes int64_max (the sign bit is reserved):
-  // the mul_overflow catches it, then the range check.
+  // error::overflow when the combined denominator (a/gcd)·b passes int64.
   [[nodiscard]] constexpr std::expected<rational, error> gcd(rational lhs, rational rhs)
   {
     std::uint64_t a{abs_den(lhs.Den)};
@@ -319,10 +305,10 @@ namespace q::detail
     return rational{numerator, denominator};
   }
 
-  // Floating points wider than double (long double), exactly:
-  // the sum of the doubles they split into, each the rounding error of the last.
+  // Floating points wider than double, exactly: the sum of the doubles they split into,
+  // each the rounding error of the last.
 
-  // |v|·2^wide_float_shift for a finite 2^-64 ≤ |v| < 2^64, truncated to an integer (< 2^244),
+  // |v|·2^wide_float_shift for a finite 2^-64 ≤ |v| < 2^64, truncated to an integer,
   // and the sign of what the truncation dropped (0: exact, as for every long double of at most 116 significant bits).
   inline constexpr int wide_float_shift = 180;
   struct scaled_float
@@ -354,8 +340,7 @@ namespace q::detail
     return {static_cast<wide_uint<4>>(acc), tail};
   }
 
-  // rational{v} for a finite v wider than a double:
-  // exact when it fits, else (bits finer than 2^-62) truncated toward zero, as for a double; |v| ≥ 2^64 raises.
+  // rational{v} for a finite v wider than a double, with a double's rule for bits finer than 2^-62.
   template <std::floating_point T>
   constexpr rational rational_of_wide_float(T v, bool& exact)
   {
@@ -382,9 +367,7 @@ namespace q::detail
     return rational_from_parts(static_cast<std::uint64_t>(num), v < 0 ? -den : den);
   }
 
-  // rational{value}, and whether it is exact:
-  // a finite |value| < 2^64 finer than 2^-62 loses its low bits (truncated toward zero).
-  // abs_fraction's fraction is already reduced.
+  // rational{value}, and whether it is exact: a value finer than 2^-62 loses its low bits.
   constexpr rational rational_of_double(double value, bool& exact)
   {
     exact = true;
@@ -419,9 +402,8 @@ namespace q::detail
     return static_cast<T>(q);
   }
 
-  // a + b exactly, for the checked add once a 64-bit step overflowed:
-  // the numerator and the lcm in 3 limbs, reduced, then checked to fit
-  // (a sum can reduce back into range: (2^63+1)/2 + 1/6 = (3·2^62+2)/3).
+  // a + b exactly, once a 64-bit step overflowed: the sum in 3 limbs, reduced, then checked to fit.
+  // (It can reduce back into range: (2^63+1)/2 + 1/6 = (3·2^62+2)/3.)
   template <bool Loud>
   [[gnu::cold]] [[gnu::noinline]] constexpr std::expected<rational, error> add_wide(rational a, rational b)
   {
@@ -429,7 +411,7 @@ namespace q::detail
     const std::uint64_t ad{abs_den(a.Den)}, bd{abs_den(b.Den)}, g{std::gcd(ad, bd)};
     W                   num{signed_numerator<W>(a) * W{bd / g} + signed_numerator<W>(b) * W{ad / g}};
     W                   den{W{ad} * W{bd / g}};
-    // (num is nonzero: a + b == 0 needs equal denominators, a 64-bit step.)
+    // (num is nonzero: a + b == 0 has equal denominators, a 64-bit step.)
     const W x{wide_gcd(abs(num), den)};
     num = num / x;
     den = den / x;
@@ -441,8 +423,8 @@ namespace q::detail
     return rational_from_parts(static_cast<std::uint64_t>(mag), neg ? -d : d);
   }
 
-  // Reduces n/d, the sum of two reduced fractions over d = the lcm of their denominators, whose gcd is g:
-  // gcd(n, d) = gcd(n, g) (Henrici), so a sum over coprime denominators is already reduced.
+  // Reduces n/d, the sum of two reduced fractions over the lcm d of their denominators, whose gcd is g:
+  // gcd(n, d) = gcd(n, g) (Henrici).
   constexpr void reduce_sum(std::uint64_t& n, std::uint64_t& d, std::uint64_t g) noexcept
   {
     if (g == 1)
@@ -453,17 +435,14 @@ namespace q::detail
     d /= h;
   }
 
-  // rational_add, rational_mul and rational_div, the arithmetic bodies, library-internal
-  // (the public operators are consteval: a rational is compile-time vocabulary, run-time values are nums).
-  // Checked returns expected<rational, error> with overflow or division_by_zero
-  // (Loud: a compile error during constant evaluation);
-  // unchecked overflows silently, and the caller guarantees it cannot (a grid bound proves it).
+  // The arithmetic bodies. Checked returns an expected with overflow or division_by_zero (Loud:
+  // a compile error in constant evaluation). Unchecked overflows silently, and a grid bound proves that it cannot.
   template <bool Checked, bool Loud = true>
   inline constexpr auto rational_add(rational a, rational b)
   {
     using ret_t = std::conditional_t<Checked, std::expected<rational, error>, rational>;
 
-    // (a == −b needs no test: equal denominators and opposite signs give num == 0 below.)
+    // (a == −b needs no test: it gives num == 0 below.)
     if (a.Num == 0)
       return ret_t{b};
     if (b.Num == 0)
@@ -498,8 +477,7 @@ namespace q::detail
       return ret_t{reduced_parts(num, with_sign(r_neg, a_ad))};
     }
 
-    // The common denominator lcm(a_ad, b_ad) = a_ad·(b_ad/g), not a_ad·b_ad:
-    // the reduced cofactors (g = gcd) overflow far less often than the raw product.
+    // The common denominator is a_ad·(b_ad/g), which overflows far less often than a_ad·b_ad.
     std::uint64_t g{std::gcd(a_ad, b_ad)};
     std::uint64_t a_ad_r{a_ad / g}; // a_ad / gcd, coprime with b_ad_r
     std::uint64_t b_ad_r{b_ad / g};
@@ -517,8 +495,7 @@ namespace q::detail
       }
       if (mul_overflow(a.Num, b_ad_r, &A) || mul_overflow(b.Num, a_ad_r, &B))
       {
-        // Mixed signs: |A − B| can fit uint64 even when a cross product alone does not
-        // (1024 − m/2^54 forms 1024·2^54 == 2^64 before the subtraction brings it back),
+        // Mixed signs: |A − B| can fit uint64 even when a cross product does not (1024 − m/2^54),
         // so the difference is retried in 128 bits.
         if (a_neg != b_neg)
         {
@@ -552,13 +529,12 @@ namespace q::detail
       else
         numerator = A + B;
 
-      // num and den are both > 0 here, so the constructor's domain and zero checks are dead: assemble and reduce.
+      // Both are > 0 here: assemble and reduce, without the constructor's checks.
       reduce_sum(numerator, denominator, g);
       return ret_t{rational_from_parts(numerator, with_sign(a_neg, denominator))};
     }
 
-    // numerator == 0 (exact cancellation) cannot happen here:
-    // it needs a == -b, which for canonical inputs has equal denominators and took the branch above.
+    // (Exact cancellation needs a == −b, which took the branch above.)
     std::uint64_t numerator{(A > B) ? (A - B) : (B - A)};
     const bool    r_neg{a_neg ? (A > B) : (B > A)};
     reduce_sum(numerator, denominator, g);
@@ -611,14 +587,12 @@ namespace q::detail
       denominator = a_ad * b_ad;
     }
 
-    // The cross-cancellations above leave gcd(numerator, denominator) == 1,
-    // so rational(num, den) and its redundant cancel_gcd are skipped.
+    // The cross-cancellations leave the parts coprime.
     return ret_t{rational_from_parts(numerator, with_sign(r_neg, denominator))};
   }
 
-  // The multiplicative inverse 1 / a. a is in lowest terms (Num and |Den| coprime), so the swapped pair is too.
-  // The sign lives in the denominator and 1/(-x) has the sign of -x, so it moves with the (now) denominator
-  // unchanged. The caller's contract: a != 0 and a's numerator fits int64.
+  // 1 / a. The parts are coprime, so the swapped ones are too, and the sign moves with the denominator. Pre:
+  // a != 0, and its numerator fits int64.
   inline constexpr rational rational_inv(rational a)
   {
     return rational_from_parts(abs_den(a.Den), signed_numerator(a));
@@ -632,7 +606,7 @@ namespace q::detail
 
     if constexpr (Checked)
     {
-      // a.N/b.N and b.D/a.D are cross-reduced first: b.N need not fit the denominator alone (x/x with x > 2^63 is 1).
+      // Cross-reduced first: b.Num need not fit the denominator alone (x/x with x > 2^63 is 1).
       if (b.Num == 0)
         return ret_t{fail<"rational /: division by zero", Loud>(error::division_by_zero)};
       if (a.Num == 0)
@@ -650,8 +624,7 @@ namespace q::detail
       return rational_mul<false>(a, rational_inv(b));
   }
 
-  // The unchecked arithmetic. The caller guarantees no uint64 overflow on the products,
-  // no zero divisor or numerator, and a result denominator that fits int64; the checked forms enforce all three.
+  // The caller guarantees that no product overflows, no zero divisor, and a denominator within int64.
   inline constexpr rational add_unchecked(rational a, rational b) { return rational_add<false>(a, b); }
 
   inline constexpr rational mul_unchecked(rational a, rational b) { return rational_mul<false>(a, b); }
@@ -663,7 +636,6 @@ namespace q::detail
     if (Num == 0)
       return *this;
 
-    // Already in lowest terms: flip the sign in the denominator, no cancel_gcd.
     return rational_from_parts(Num, -Den);
   }
 
@@ -672,17 +644,14 @@ namespace q::detail
     const int lhs_sign{sign(lhs)}, rhs_sign{sign(rhs)};
     if (lhs_sign != rhs_sign)
       return lhs_sign <=> rhs_sign;
-    // Equal signs: the magnitudes cross-multiplied in 128 bits, reversed for negative values.
-    // Each factor is below 2^64, so the products are exact for every pair: no integer special case, no division.
-    // Two zeros give two zero products: equal.
+    // The magnitudes cross-multiplied in 128 bits, reversed for negative values: exact for every pair, no division.
     const std::uint64_t lhs_ad{abs_den(lhs.Den)}, rhs_ad{abs_den(rhs.Den)};
     return lhs_sign < 0 ? limb::mul_compare(rhs.Num, lhs_ad, lhs.Num, rhs_ad)
                         : limb::mul_compare(lhs.Num, rhs_ad, rhs.Num, lhs_ad);
   }
 
-  // lhs against a finite double finer than 2^-62 (which rational{rhs} truncates):
-  // |lhs| = N/D against |rhs| = s·2^-k (k > 62) as N·2^k against s·D, which stays within two 64-bit factors.
-  // Cold and out of line: the stores compare doubles with their limits.
+  // lhs against a finite double finer than 2^-62:
+  // |lhs| = N/D against s·2^-k as N·2^k against s·D, within two 64-bit factors.
   [[nodiscard]] [[gnu::cold]] [[gnu::noinline]] constexpr std::strong_ordering
   compare_fine_double(rational lhs, double rhs)
   {
@@ -699,8 +668,8 @@ namespace q::detail
     return ls < 0 ? (0 <=> mag) : mag;
   }
 
-  // lhs against a double, exactly (non-finite raises, as rational{rhs} does).
-  // Every rational lies strictly inside ±2^64, so a larger double is decided by its sign.
+  // lhs against a double, exactly (non-finite raises). Every rational lies inside ±2^64,
+  // so a larger double is decided by its sign.
   [[nodiscard]] inline constexpr std::strong_ordering compare_double(rational lhs, double rhs)
   {
     if (is_finite(rhs) && past_64_bits(rhs)) [[unlikely]]
@@ -710,9 +679,8 @@ namespace q::detail
     return compare_fine_double(lhs, rhs);
   }
 
-  // lhs against a floating point of any width, exactly:
-  // one wider than double (long double) with bits past the double's compares as N·2^180 against its scaled magnitude
-  // times D.
+  // lhs against a floating point of any width: a long double with bits past the double's compares
+  // as N·2^180 against its scaled magnitude times D.
   template <std::floating_point T>
   [[nodiscard]] constexpr std::strong_ordering compare_float(rational lhs, T rhs)
   {
@@ -768,14 +736,10 @@ namespace q::detail
       return lhs <=> rational{rhs};
   }
 
-  // The binary operators: the rational ⋈ rational cores, the arithmetic-operand forms and the compound assignments.
-  // All consteval: a rational's arithmetic is compile-time vocabulary, like a grid number's,
-  // and an overflow is a compile error naming the operation, so the result is a plain rational.
-  // At run time exact values are nums, whose grids bound every result;
-  // the library's own run-time steps on rational raws are the named functions above
-  // (a grid proves the unchecked ones fit; a try_* step that misses falls back to the exact wide value).
+  // The operators, all consteval, like a grid number's: an overflow is a compile error that names the operation.
+  // At run time exact values are nums; the library's own steps on rational raws are the named functions above.
 
-  // rational_add fails on a 64-bit step's overflow; the sum may still fit once reduced, which add_wide (cold) settles.
+  // A 64-bit step may overflow although the sum fits once reduced, which add_wide settles.
   [[nodiscard]] inline consteval rational operator+(rational lhs, rational rhs)
   {
     const auto r{rational_add<true, false>(lhs, rhs)};
@@ -794,10 +758,8 @@ namespace q::detail
     return *rational_div<true>(lhs, rhs);
   }
 
-  // The quiet checked ops: like the operators, but an overflow is an error value, in constant evaluation too
-  // (the operators make it a compile error), and they run at run time.
-  // For the library's 64-bit fast steps, each with an exact fallback,
-  // and for compile-time code that asks whether a result fits.
+  // The checked ops as error values, in constant evaluation too: for the 64-bit fast steps,
+  // each with an exact fallback, and for code that asks whether a result fits.
   [[nodiscard]] inline constexpr std::expected<rational, error> try_add(rational a, rational b)
   {
     const auto r{rational_add<true, false>(a, b)};
@@ -851,16 +813,14 @@ namespace q::detail
     if (divisor == 0)
       return true; // the convention: everything divides 0 evenly
 
-    // dividend/divisor ∈ ℤ without forming the quotient's numerator, which may pass uint64.
-    // In lowest terms dividend = p/q and divisor = r/s,
-    // and p·s/(q·r) is integral iff q | s and r | p (gcd(p, q) = gcd(r, s) = 1), tests on single fields.
+    // Whether dividend/divisor is an integer, without forming the quotient:
+    // for p/q over r/s in lowest terms, iff q | s and r | p.
     const std::uint64_t p{dividend.Num}, q{abs_den(dividend.Den)};
     const std::uint64_t r{divisor.Num}, s{abs_den(divisor.Den)};
     return (s % q == 0) && (p % r == 0);
   }
 } // namespace q::detail
 
-// (detail::rational is the library's own: the raw of a bounded continuous num and the fast path of exact
-// arithmetic. It is no part of the user API: an exact value is a num (0.1_q, "1/3"_q, a / b).)
+// (Internal: the raw of continuous nums and the fast path of exact arithmetic. To a user an exact value is a num.)
 
 #endif // LIBQ_ID_DETAIL_RATIONAL_HPP

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Polynomials: sums of parts in the powers of variables of your own (basis_vector<"x", polynomial>),
-// and their calculus, exact:
+// Polynomials: sums of parts in the powers of variables of your own
+// (basis_vector<"x", polynomial>), and their calculus, exact:
 //   - substitute(p, x, a): p with x replaced by a (a number, a quantity, or a polynomial: p∘a);
 //   - derivative(p, x), antiderivative(p, x);
 //   - divmod(p, d): the quotient and the remainder of p / d, in one variable.
@@ -157,9 +157,9 @@ namespace q
       else
         return q;
     }
-    // One step per power of the quotient, from the highest, N + K, down: r's term of x^(N+K) over d's leading
-    // coefficient lc is the quotient's term of x^K, and that multiple of d comes off r; the term it cancels is 0,
-    // and drops out of r's type.
+    // One step per power of the quotient, from the highest, N + K, down: r's term of x^(N+K)
+    // over d's leading coefficient lc is the quotient's term of x^K, and that multiple of d comes off r;
+    // the term it cancels is 0, and drops out of r's type.
     template <unit_value X, int N, int K, class LC, class Q, class R, class D>
     constexpr auto long_division(const LC& lc, const Q& q, const R& r, const D& d)
     {
@@ -172,8 +172,8 @@ namespace q
     }
   } // namespace detail
 
-  // substitute(p, x, a): p with the variable x replaced by a: a number or a quantity gives p's value there, a
-  // polynomial the composition p∘a. Horner's rule, exact; x's powers in p are 0 or more.
+  // substitute(p, x, a): p with the variable x replaced by a: a number or a quantity gives p's value there,
+  // a polynomial the composition p∘a. By Horner's rule, exact; x's powers in p are 0 or more.
   template <multivector_like P, unit_key XK, multivector_like A>
   [[nodiscard]] constexpr auto substitute(const P& p, unit_t<XK>, const A& a)
   {
@@ -222,9 +222,9 @@ namespace q
       });
   }
 
-  // divmod(p, d): the quotient q and the remainder r of polynomials in one variable, p = q d + r with r's degree
-  // below d's, exact: auto [q, r] = divmod(p, d). A std::expected when d's leading coefficient's grid holds 0
-  // (error::division_by_zero when it is 0).
+  // divmod(p, d): the quotient q and the remainder r of polynomials in one variable,
+  // p = q d + r with r's degree below d's, exact: auto [q, r] = divmod(p, d).
+  // A std::expected when the grid of d's leading coefficient holds 0 (error::division_by_zero when it is 0).
   template <multivector_like P, multivector_like D>
     requires(detail::has_polynomial_parts<P>() || detail::has_polynomial_parts<D>())
   [[nodiscard]] constexpr auto divmod(const P& p, const D& d)

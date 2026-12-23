@@ -9,10 +9,7 @@
 #include <cstddef>
 #include <string_view>
 
-// Compile-time diagnostics with the values in them.
-// A static_assert message can be any constant object with size() and data() (P2741),
-// so an error can say "notch 3, Upper − Lower 10":
-// diag_text is that object, text and grid numbers appended with << into a fixed buffer.
+// A static_assert message with values in it (P2741): text and grid numbers appended with << into a fixed buffer.
 //   static_assert(cond, diag_text{} << "grid: the notch must …" << " (notch " << n << ")");
 namespace q::detail
 {

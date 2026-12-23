@@ -5,11 +5,9 @@
 #include <q/id/detail/config.hpp>
 #include <algorithm>
 
-// <stdexcept> backs error_exception, the compile-time diagnostic of a failed check in a constant expression,
-// and is included only when exceptions are available; nothing throws at run time.
-// A hosted build's default handler prints with <cstdio> and stops with <cstdlib>; a freestanding one traps.
-// Otherwise errors stay static const char* messages: no <string>, <string_view> or <system_error>
-// (text output is in the opt-in "q/id/io.hpp").
+// <stdexcept> backs error_exception, the diagnostic of a failed check in a constant expression, and is included only
+// with exceptions on; nothing throws at run time. A hosted build's default handler needs <cstdio> and <cstdlib>.
+// Messages are static strings.
 #if LIBQ_HAS_EXCEPTIONS // (config.hpp)
   #include <stdexcept>
 #endif
@@ -18,13 +16,10 @@
   #include <cstdlib>
 #endif
 
-// Error codes, the replaceable failure handler and diagnostic helpers.
-// A failure a program can expect is a value (a std::expected, an error&, an on_error hook),
-// and a store the grids cannot prove does not compile without one.
-// What is left goes through detail::raise:
-// a precondition (an mdspan index past a dynamic extent, a cursor past its end) or a library bug.
-// raise calls the installed error_handler, by default one that prints the message and aborts (hosted)
-// or traps (freestanding); set_error_handler lets a bare-metal target send failures to a reset or a log.
+// Error codes and the failure handler.
+// A failure that a program can expect is a value (a std::expected, an error&, an on_error hook).
+// What is left, a broken precondition (a cursor past its end) or a library bug, goes through detail::raise
+// to the installed error_handler, by default one that prints and aborts, or traps when freestanding.
 // In a constant expression a failed check is a compile error that names it.
 namespace q
 {
@@ -32,21 +27,18 @@ namespace q
   {
     domain_error = 1, // an argument outside a function's mathematical domain
     division_by_zero, // a zero divisor
-    overflow,         // a value past its destination's range (a num's interval, a native type, a rational's
-                      // 64-bit fields)
+    overflow,         // a value past its destination's range
     rounding_error,   // a value off the grid (between notches)
     not_finite,       // a non-finite double input (NaN, Inf)
     invalid_format,   // text that is not a number (parse, operator>>)
-    missing_unit,     // a quantity's text without its unit ("12.5" for metres)
-    unknown_unit,     // a unit's text that names no unit visible at the call, or does not read as one
-    incompatible_unit // a unit that does not convert exactly to the quantity's (another dimension or kind,
-                      // a factor of pi, another absolute origin)
+    missing_unit,     // a quantity's text without its unit: "12.5" for metres
+    unknown_unit,     // a unit's text that names no unit visible at the call
+    incompatible_unit // another dimension or kind, a factor of π, another absolute origin
   };
 
-  // The errors a run of checked operations met, each code once, not their order:
-  // x.on_error(set) = v and make_policy<F>(set) record into it as an error& does,
-  // and a store onto an integer grid does so without a branch (its value a select, the failure an or),
-  // so an element-wise checked loop vectorizes. (An error& keeps the first error, which takes a branch.)
+  // The errors of a run of checked operations, each code once: the channel x.on_error(set).
+  // A store onto an integer grid records without a branch, so an element-wise loop vectorizes.
+  // (An error& keeps the first error, which takes a branch.)
   class error_set
   {
   public:
@@ -57,15 +49,13 @@ namespace q
     [[nodiscard]] constexpr bool contains(error e) const { return ((Bits >> static_cast<unsigned>(e)) & 1u) != 0; }
 
     constexpr void insert(error e) { Bits |= 1u << static_cast<unsigned>(e); }
-    // e when failed, without a branch.
     constexpr void record(bool failed, error e) { Bits |= static_cast<unsigned>(failed) << static_cast<unsigned>(e); }
 
   private:
     unsigned Bits{0};
   };
 
-  // The static, allocation-free message of a code, the one source for every error path:
-  // a null-terminated literal, so it doubles as the default handler's text and an on_error message.
+  // The static message of a code, a null-terminated literal: the one source for every error path.
   constexpr const char* error_message(error e) noexcept
   {
     switch (e)
@@ -93,17 +83,14 @@ namespace q
   }
 
 #if LIBQ_HAS_EXCEPTIONS
-  // error_exception is thrown only during constant evaluation,
-  // where an uncaught exception is a compile error that prints its what():
-  // the text of a failed check in a constant expression. Nothing throws it at run time.
-  // It derives from std::runtime_error (the library's only <stdexcept> use) and carries its error.
+  // Thrown only in constant evaluation, where an uncaught exception is a compile error that prints its what().
   namespace detail
   {
     struct error_exception : std::runtime_error
     {
       error Code;
       constexpr explicit error_exception(error c) : std::runtime_error(error_message(c)), Code(c) {}
-      // The text from an iterator pair: std::string's const char* constructors null-test the pointer,
+      // The text from an iterator pair: std::string's const char* constructors test the pointer for null,
       // which GCC 16 under ASan cannot do on a template argument's address (fail_hard's Msg).
       constexpr error_exception(error c, const char* what)
         : std::runtime_error(std::string(what, what + std::char_traits<char>::length(what))), Code(c) {}
@@ -111,8 +98,7 @@ namespace q
   } // namespace detail
 #endif
 
-  // The replaceable failure handler, for preconditions (and library bugs).
-  // It must not return (abort, reset, longjmp, throw); if it does, raise traps to honour [[noreturn]].
+  // The handler must not return; if it does, raise traps.
   using error_handler_t = void (*)(error code, const char* what);
 
   namespace detail
@@ -131,16 +117,13 @@ namespace q
 #endif
     }
 
-    // A header-only global, one per program.
-    // Read and written atomically (by the compiler's builtins: <atomic> would cost every program its include),
-    // so one thread may install a handler while another raises;
-    // default visibility, so shared libraries built with -fvisibility=hidden share it.
-    // Only run time changes it (constant evaluation never reads it), so constexpr paths are unaffected.
+    // One per program. Read and written atomically, by the compiler's builtins
+    // (<atomic> would cost every program its include), so one thread may install a handler while another raises.
+    // Default visibility, so that shared libraries built with -fvisibility=hidden share it.
     [[gnu::visibility("default")]] inline error_handler_t g_error_handler{&default_error_handler};
   } // namespace detail
 
   // Installs a handler and returns the previous one; null restores the default.
-  // Never throws; safe while other threads raise.
   inline error_handler_t set_error_handler(error_handler_t h) noexcept
   {
     return __atomic_exchange_n(&detail::g_error_handler, h ? h : &detail::default_error_handler, __ATOMIC_ACQ_REL);
@@ -153,13 +136,11 @@ namespace q
 
   namespace detail
   {
-    // A failed check in a constant expression without exceptions:
-    // a compile error naming the code (printing `what` would need exceptions).
+    // A failed check in a constant expression without exceptions: a compile error naming the code.
     [[noreturn]] constexpr void constexpr_error_of(error code);
 
-    // The outlined failure funnel, cold and not inlined, so the rare machinery is emitted once, off the hot path.
-    // During constant evaluation it throws an error_exception (C++26 constexpr exceptions),
-    // so a failed compile-time path is a compile error whose text is `what`; without exceptions, one naming the code.
+    // The failure path, cold and not inlined, so that it is emitted once.
+    // In constant evaluation it throws an error_exception, whose text is `what`.
     [[noreturn]] [[gnu::cold]] [[gnu::noinline]] constexpr void raise(error code, const char* what = nullptr)
     {
       if consteval
@@ -177,11 +158,8 @@ namespace q
       __builtin_trap(); // the handler must not return; trap if it did
     }
 
-    // A compile-time-only diagnostic:
-    // a fixed_string template argument carries the message into the type,
-    // so a malformed literal or an overflow stops constant evaluation with the text in the instantiation.
-    // No throw token, so it compiles under -fno-exceptions too.
-    // Never reached at run time: every call is behind if consteval or in a consteval function.
+    // A diagnostic of constant evaluation only: a template argument carries the message into the type,
+    // so the text shows in the instantiation, also under -fno-exceptions.
     template <unsigned N>
     struct fixed_string
     {
@@ -221,9 +199,8 @@ namespace q
       }
     }
 
-    // A checked path's hard failure:
-    // Msg as the compile-time diagnostic during constant evaluation, else raised with the code.
-    // It throws without raise's null test: GCC 16 under ASan cannot compare a template argument's address.
+    // A checked path's hard failure: Msg as the diagnostic in constant evaluation, else raised with the code.
+    // It throws without raise's null test, since GCC 16 under ASan cannot compare a template argument's address.
     template <fixed_string Msg>
     [[noreturn]] constexpr void fail_hard(error code)
     {

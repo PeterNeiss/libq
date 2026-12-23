@@ -6,14 +6,11 @@
 
 #include <q/id/compare.hpp> // the num type and its comparisons
 
-// exact_cast<B>(v): v stored into B exactly, or a report, whatever B's policy says about rounding or the range.
-// (The other one-shot stores are the flag constructor: B{v, clamp}, B{v, wrap | round_floor}, B{v, unsafe}.)
+// exact_cast<B>(v): v stored into B exactly, or an error, whatever B's policy. (Other one-time stores: B{v, clamp}.)
 namespace q
 {
-  // B itself where the grids prove every v fits B's interval and lands on its notch,
-  // else a std::expected<B, error> holding error::overflow (out of the interval, as to<T> and the predicate name it)
-  // or error::rounding_error (off the notch).
-  // Any numeric source, nums included.
+  // B itself where the grids prove that every v fits, else a std::expected<B,
+  // error> with overflow (out of the interval) or rounding_error (off the notch).
   template <num_like B, detail::numeric A>
     requires num_assignable<B, A, policy_of<B> | detail::snap>
   [[nodiscard]] constexpr auto exact_cast(A value)
@@ -23,8 +20,7 @@ namespace q
     else
     {
       using result = std::expected<B, error>;
-      // The exact store succeeds exactly when exact_cast does:
-      // try it first and name the failure afterwards, off the common path.
+      // The exact store first; the failure is named afterwards, off the common path.
       using strict = id<key{grid_of<B>}>;
       if constexpr (requires { strict::try_make(value); })
       {
@@ -33,7 +29,6 @@ namespace q
         if constexpr (std::floating_point<A>)
           if (!detail::is_finite(value))
             return result{std::unexpect, error::not_finite};
-        // The exact store failed: off the interval, else off the notch.
         return result{std::unexpect, conversion_overflows<B>(value) ? error::overflow : error::rounding_error};
       }
       if constexpr (std::floating_point<A>)

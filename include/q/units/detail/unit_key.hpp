@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A quantity's type spelled as text: the unit, kind and origin of id<"[0..100] [m]{height} @sea_level">, read
-// among the tags in q::units (the catalog's and your own) where the type is named, and written back as their
-// canonical text:
-//   unit    its symbols (kg*m^2/s^2, us, [1/381*ft], e1*e2), ASCII where the unit has an ASCII symbol (GCC prints
-//           the other bytes of a key as octal escapes)
+// A quantity's type spelled as text: the unit, kind and origin of id<"[0..100] [m]{height} @sea_level">, read among
+// the tags in q::units (the catalog's and your own) where the type is named, and written back as their canonical text:
+//   unit    its symbols (kg*m^2/s^2, us, [1/381*ft], e1*e2), ASCII where the unit has an ASCII symbol
+//           (GCC prints the other bytes of a key as octal escapes)
 //   kind    in braces after the unit, when it is not the unit's own: {height}, {any length*duration}, {none}
 //   origin  after @, a point's: @ice_point, @0 for the zero of the dimension
 // Internal: include <q/units.hpp>.
@@ -30,9 +29,8 @@ namespace q::detail::catalog_index
 
 namespace q::detail
 {
-  // The catalog's units (each with its prefix), kinds and origins, interned.
-  // (Two arrays of scalars, not one of unit_atom: GCC 16 interns an array of a class type with its first elements
-  // zeroed.)
+  // The catalog's units (each with its prefix), kinds and origins, interned. (Two arrays of scalars,
+  // not one of unit_atom: GCC 16 interns an array of a class type with its first elements zeroed.)
   struct atom_set
   {
     const unit_def* const* Units{};
@@ -69,8 +67,8 @@ namespace q::detail
     return {{u.data(), p.data(), u.size()}, {k.data(), k.size()}, {o.data(), o.size()}};
   }
   // The catalog's tables in their order: units/systems.hpp's (the units, then si2019's constants, whose symbols c,
-  // e, k would be others' prefixes), then units/constants.hpp's when it is included. Before its table, the parts
-  // the catalog has read so far (Complete false: a name none of them has may still be the catalog's).
+  // e, k would be others' prefixes), then units/constants.hpp's when it is included. Before its table,
+  // the parts the catalog has read so far (Complete false: a name none of them has may still be the catalog's).
   struct catalog_list
   {
     catalog_sets Sets[16]{};
@@ -79,8 +77,8 @@ namespace q::detail
   };
 
   // The catalog's tables where they have been read, else none (inside the catalog itself, while it is declared).
-  // (A template on what asks, a text or a literal: a call without arguments is evaluated once, where it is first
-  // asked, which is inside the catalog.)
+  // (A template on what asks, a text or a literal: a call without arguments is evaluated once, where it is first asked,
+  // which is inside the catalog.)
   template <class Context>
   consteval catalog_list catalog_table()
   {
@@ -97,9 +95,9 @@ namespace q::detail
     return c;
   }
 
-  // The units a quantity's text reads at run time (parse<Q>, >>), as a key's text reads them: the catalog's tables,
-  // then every other unit tag visible here, each a group; basis vectors are left out. (Context only makes the call
-  // depend on the template, so it runs where parse<Q> is used.)
+  // The units a quantity's text reads at run time (parse<Q>, >>), as a key's text reads them:
+  // the catalog's tables, then every other unit tag visible here, each a group; basis vectors are left out.
+  // (Context only makes the call depend on the template, so it runs where parse<Q> is used.)
   template <class Context>
   consteval unit_set readable_units()
   {
@@ -132,14 +130,12 @@ namespace q::detail
     return {u.data(), p.data(), e.data(), e.size(), u.size()};
   }
 
-  // ---- Names ----
 
-  // What a name names: the catalog's unit (kind, origin) of that name, from the first of its tables that has it
-  // (catalog_table), else the program's own tag (every tag in q::units and the namespaces in it, but the
-  // catalog's namespaces once its tables have been read). Read once per name, where it is first read: the walk
-  // over the program's tags costs most of a lookup,
-  // and copying the catalog's tables much of the rest; both run once for each name, not for each text.
-  // Hits counts what has the name where it is found (more than one: several have this one).
+  // What a name names: the unit (kind, origin) of that name in the first of the catalog's tables that has it,
+  // else the program's own tag (every tag in q::units and the namespaces in it, but the catalog's once its tables have
+  // been read). Hits counts what has the name where it is found (more than one: several have it).
+  // Read once per name, not per text: the walk over the program's tags costs most of a lookup,
+  // and copying the catalog's tables much of the rest.
   template <class T>
   struct name_found
   {
@@ -152,8 +148,8 @@ namespace q::detail
   {
   };
 
-  // The units u[0, n) (with prefixes p) that w names, counted into f: the last bytes first, a call per unit being
-  // most of a search.
+  // The units u[0, n) (with prefixes p) that w names, counted into f. The last bytes are compared first,
+  // as a call per unit is most of a search.
   consteval void count_units(const unit_def* const* u, const std::int8_t* p, std::size_t n, std::string_view w,
                              name_found<unit_atom>& f)
   {
@@ -174,8 +170,7 @@ namespace q::detail
         f.Found = d[i];
   }
 
-  // Counts x into f: the first one found, or a second one that differs (several have this name). Tags of one unit
-  // (equal by content) count once.
+  // Counts x into f: the first one found, or a second one that differs. Tags of one unit (equal by content) count once.
   consteval void count_found(name_found<unit_atom>& f, const unit_atom& x)
   {
     if (f.Hits == 0)
@@ -192,10 +187,10 @@ namespace q::detail
       f.Hits = 2;
   }
 
-  // The program's own tags in ns (and the namespaces in it) that have the name w, counted into f: one look at
-  // each member, and a tag's fields read only where its type is a tag's. A unit's tag brings its kind and origin
-  // (a base_unit's kind has no tag of its own). (but_catalog: leave the catalog's namespaces out. A variable
-  // without a parent is a variable template's specialization, which GCC lists among a namespace's members.)
+  // The program's own tags in ns (and the namespaces in it) that have the name w, counted into f:
+  // one look at each member, and a tag's fields read only where its type is a tag's. A unit's tag brings its kind
+  // and origin (a base_unit's kind has no tag of its own). (but_catalog: leave the catalog's namespaces out.
+  // A variable without a parent is a variable template's specialization, which GCC lists among a namespace's members.)
   template <class T>
   consteval void walk_named(std::meta::info ns, std::string_view w, bool but_catalog, name_found<T>& f)
   {
@@ -273,8 +268,8 @@ namespace q::detail
   template <symbol_text Name>
   inline constexpr name_found<const origin_def*> origin_named = find_named<const origin_def*, Name>();
 
-  // What a name names (unit_named, kind_named or origin_named), read where it is asked; a name too long to be a
-  // template argument names none.
+  // What a name names (unit_named, kind_named or origin_named), read where it is asked;
+  // a name too long to be a template argument names none.
   template <class T>
   consteval name_found<T> named(std::meta::info cache, std::string_view w)
   {
@@ -289,19 +284,16 @@ namespace q::detail
 
   // ---- Reading ----
 
-  // A quantity's text read into its reference and origin.
-  //   unit: symbols, each with an optional prefix and an exponent (^n, ^-n or superscripts), joined by '*', '·' or a
-  //         space, then '/' and a symbol or a parenthesized product (or 1/…); a scaled unit in brackets
-  //         ([1/381*ft], [pi*rad], [2*pi^-1]); 1 is the unit one. Read factor by factor (a basis vector's order
-  //         holds: e1*e2 is not e2*e1).
-  //   kind: none, any, or [any] names with exponents joined by '*' and '/' (length*duration, area/duration).
-  //   origin: a name, or 0.
-  // False where it does not read, with what was expected.
-  // A symbol is a whole one: a unit's own, or a prefixed unit's that a tag names (the catalog's km, ms, kHz, …;
-  // a tag of your own, inline constexpr auto kftm = si::kilo(ftm)). No prefix is read into a symbol (rd is no
-  // ronto-day). A symbol or name is looked up in the catalog first: one the catalog has names the catalog's. Only
-  // one it does not have reads the program's own tags in q::units; inside the catalog, before its table, every
-  // one does. Each name is looked up once (unit_named, kind_named, origin_named).
+  // A quantity's text read into its reference and origin; false where it does not read, with what was expected.
+  //   unit    symbols, each with an optional prefix and an exponent (^n, ^-n or superscripts), joined by '*', '·'
+  //           or a space, then '/' and a symbol or a parenthesized product (or 1/…); a scaled unit in brackets
+  //           ([1/381*ft], [pi*rad], [2*pi^-1]); 1 is the unit one. Read factor by factor (a basis vector's order
+  //           holds: e1*e2 is not e2*e1).
+  //   kind    none, any, or [any] names with exponents joined by '*' and '/' (length*duration, area/duration)
+  //   origin  a name, or 0
+  // A symbol is a whole one: a unit's own, or a prefixed unit's that a tag names (the catalog's km, ms, kHz, …; a tag
+  // of your own, inline constexpr auto kftm = si::kilo(ftm)). No prefix is read into a symbol (rd is no ronto-day).
+  // Each symbol or name is looked up once, in the catalog first (find_named).
   struct quantity_key_reader
   {
     std::string_view Expected{};
@@ -327,7 +319,7 @@ namespace q::detail
       return match(^^unit_named, w, a, ambiguous);
     }
 
-    // A plain unit (unit_grammar.hpp's syntax), each symbol a visible unit's.
+    // A plain unit, each symbol a visible unit's.
     consteval bool read_plain(std::string_view t, unit_value& u)
     {
       const plain_unit_syntax p{read_plain_syntax(t)};
@@ -486,9 +478,9 @@ namespace q::detail
     t.put(static_cast<std::uint64_t>(e < 0 ? -e : e));
   }
 
-  // A unit's canonical text: its symbols (the ASCII one where it has one, with an ASCII prefix: us, not µs) in the
-  // unit's order, those with a positive exponent first, then '/' and the others; a unit with a basis vector all in
-  // its order (e1*e2); a scale in brackets; 1 for the unit one.
+  // A unit's canonical text: its symbols (the ASCII one where it has one, with an ASCII prefix: us, not µs)
+  // in the unit's order, those with a positive exponent first, then '/' and the others;
+  // a unit with a basis vector all in its order (e1*e2); a scale in brackets; 1 for the unit one.
   // False for an empty symbol, or a prefix that has no symbol (a unit's definition rejects a symbol no text reads).
   consteval bool write_unit_text(text_out& t, const unit_value& u)
   {
@@ -566,9 +558,8 @@ namespace q::detail
     return true;
   }
 
-  // A reference's kind when it is not its unit's own: none, any, [any] a name, or [any] a recipe
-  // (those with a positive exponent first, then '/' and the others, in the recipe's order: by name).
-  // Nothing for the unit's own kind. (A kind's definition makes its name an identifier.)
+  // A reference's kind when it is not its unit's own: none, any, [any] a name, or [any] a recipe (those with a positive
+  // exponent first, then '/' and the others, in the recipe's order: by name). Nothing for the unit's own kind.
   consteval bool write_kind_text(text_out& t, const reference& r)
   {
     if (r == reference_of(r.unit()))
@@ -605,7 +596,7 @@ namespace q::detail
     return true;
   }
 
-  // A point's origin: its name (its definition makes it an identifier), or 0 for the zero of the dimension.
+  // A point's origin: its name, or 0 for the zero of the dimension.
   consteval bool write_origin_text(text_out& t, origin_ref o)
   {
     t.put(has(o) ? o->Name : "0");
@@ -614,7 +605,7 @@ namespace q::detail
 
   // ---- For a key ----
 
-  // A quantity's reference (and a point's origin) a text names.
+  // The reference of a quantity (and origin of a point) that a text names.
   struct quantity_read
   {
     reference        Ref{};
@@ -703,8 +694,7 @@ namespace q::detail
   inline constexpr quantity_name_or_none canonical_name =
     quantity_name_for(quantity_of_name<T>.Ref, quantity_of_name<T>.Origin, !T.Origin.view().empty());
 
-  // The canonical text of the quantity a key's text names (detail::key_of_text through this overload).
-  // The units' reader of a key's quantity text, where this header is included (id/key.hpp: units_marker).
+  // The units' reader of a key's quantity text (id/key.hpp: units_marker): the canonical text of the quantity it names.
   template <std::size_t N>
   struct units_reader
   {
@@ -751,8 +741,8 @@ namespace q::detail
   template <key K>
   inline constexpr origin_ref key_origin = key_quantity<K>.Origin;
 
-  // Whether a quantity on R (a point from origin O) is spelled by a key: a text that reads back to R (and O) where
-  // the type is first formed.
+  // Whether a key spells a quantity on R (a point from origin O): its text reads back to R (and O)
+  // where the type is first formed.
   template <reference R, origin_ref O = &origin_def::none, bool Point = false>
   consteval bool reference_has_text()
   {
@@ -812,8 +802,7 @@ namespace q::detail
     return r.U;
   }
 
-  // The unit U's text as written; checked_unit_key reads it back as the type's value, so a formed type's text is
-  // read once.
+  // The unit U's text as written; checked_unit_key reads it back as the type's value (one read).
   template <unit_value U>
   consteval unit_key written_key_of()
   {

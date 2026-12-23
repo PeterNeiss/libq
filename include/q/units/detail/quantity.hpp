@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // id<quantity_key<R, Rep>>: construction, arithmetic, casts and num's algorithms on quantities.
-// Internal: include <q/units.hpp> or <q/units/core.hpp>.
-// Defines LIBQ_UNITS_WHY_SIGN and LIBQ_UNITS_WHY_GEOALG, which units/core.hpp undefines.
+// Internal: include <q/units.hpp> or <q/units/core.hpp>. Defines LIBQ_UNITS_WHY_SIGN and LIBQ_UNITS_WHY_GEOALG,
+// which units/core.hpp undefines.
 #ifndef LIBQ_UNITS_DETAIL_QUANTITY_HPP
 #define LIBQ_UNITS_DETAIL_QUANTITY_HPP
 
@@ -30,9 +30,9 @@ namespace q
 
   namespace detail
   {
-    // The key of a quantity on R, its number Rep: id<"[0..100] [km/h]">, the type every quantity is
-    // (units/detail/unit_key.hpp writes and reads its text). A reference whose text names another one where the
-    // type is formed (a symbol of your own the catalog reads, a symbol several units in q::units share) has no type.
+    // The key of a quantity on R, its number Rep: id<"[0..100] [km/h]"> (units/detail/unit_key.hpp writes
+    // and reads its text). A reference whose text names another one where the type is formed
+    // (a symbol of your own the catalog reads, a symbol several units in q::units share) has no type.
     template <reference R, num_like Rep, origin_ref O = &origin_def::none, bool Point = false>
     consteval key quantity_key_of()
     {
@@ -47,19 +47,18 @@ namespace q
     // A key's number: the num with the key's grid and policy.
     template <key K>
     using key_rep = id<key_of(key_grid<K>, key_policy<K>)>;
-    // A quantity's (a point's) type on the number N: its key's text with N's grid and policy, read once already.
+    // The type of a quantity (or point) Q on the number N: its key's text, read already, with N's grid and policy.
     template <class Q, num_like N>
     using with_rep_t = id<key_of(grid_of<N>, policy_of<N>, quantity_name_of(key_spec<key_v<Q>>))>;
     // A point's quantity: its key without the origin.
     template <key K>
     using point_quantity_t = id<key_of(key_grid<K>, key_policy<K>, quantity_name_of(key_spec<K>, false))>;
 
-    // Whether Rep{n} (Rep{n, pol}) stores at run time, as the constructor a num chooses: a num, a number
-    // the grids prove, or a policy that reports; else only while compiling (a consteval store of a constant).
-    // A quantity's constructors split the same way (constexpr and consteval), so that a function one level above
-    // them (a point's constructor, a wrapper of one's own) becomes consteval one level only: GCC 16 links a
-    // two-level escalation through num's consteval store only now and then (it calls a function it never emits).
-    // (With a one-shot policy Pol, the store under it.)
+    // Whether Rep{n} (Rep{n, pol}) stores at run time, as the constructor a num chooses: a num,
+    // a number the grids prove, or a policy that reports. Else only while compiling (a consteval store of a constant).
+    // A quantity's constructors split the same way (constexpr and consteval), so that a function one level above them
+    // (a point's constructor, a wrapper of one's own) becomes consteval one level only: GCC 16 links a two-level
+    // escalation through num's consteval store only now and then (it calls a function it never emits).
     template <class Rep, class N, class... Pol>
     consteval bool runtime_store()
     {
@@ -79,7 +78,7 @@ namespace q
   namespace detail
   {
     // The library's own way into a quantity: one of type Q from a number in Q's unit, and the number back.
-    // The public API names the unit both ways (Q{v, u}, q.numerical_value_in(u)); the code here holds the unit in R.
+    // (The public API names the unit both ways: Q{v, u}, q.numerical_value_in(u).)
     struct quantity_access
     {
       template <class Q, class V>
@@ -101,8 +100,8 @@ namespace q
     }
   } // namespace detail
 
-  // A sum of quantities of different blades (units/geoalg.hpp).
-  // The empty one is the zero of any dimension: a product that vanishes, ε·ε with ε² = 0.
+  // A sum of quantities of different blades (units/geoalg.hpp). The empty one is the zero of any dimension:
+  // a product that vanishes, ε·ε with ε² = 0.
   template <class... Parts>
   class multivector;
   template <>
@@ -131,8 +130,8 @@ namespace q
     inline constexpr bool exact_rescale_v = exact_factor_v<conversion_factor<From, To>>;
 
     // A quantity of From converts implicitly to To: an exact factor, one dimension, and a kind that converts.
-    // A quantity of its own reference skips the test, in a branch: in an && chain the consteval calls of every operand
-    // run when the expression is formed, whatever the first decides.
+    // A quantity of its own reference skips the test, in a branch:
+    // in an && chain every operand's consteval calls run when the expression is formed, whatever the first decides.
     template <reference From, reference To>
     consteval bool implicit_conversion()
     {
@@ -154,8 +153,7 @@ namespace q
     concept rescalable_into = implicit_rescalable<Q::reference, To, typename Q::rep>;
 
     // A dimensionless quantity that is a plain number: no distinct kind (an angle), and an exact factor to unit one.
-    // (A branch: a quantity type names number_like_v<R> in a declaration, so every quantity forms it, and the factor
-    // to one exists only for dimension one.)
+    // (A branch: every quantity type forms number_like_v<R>, and the factor to one exists only for dimension one.)
     template <reference R>
     consteval bool number_like()
     {
@@ -168,8 +166,8 @@ namespace q
     template <reference R>
     inline constexpr bool number_like_v = number_like<R>();
 
-    // Its number's type; void for any other quantity
-    // (never forming the rescale, whose pi check would fire for an angle in degrees).
+    // Its number's type; void for any other quantity (never forming the rescale,
+    // whose pi check would fire for an angle in degrees).
     template <reference R, class V, bool = number_like_v<R>>
     struct number_type
     {
@@ -197,7 +195,6 @@ namespace q
     }
 
     // A one-shot store's source (Q{x, clamp}, exact_cast<Q>(x)): a quantity, converted to Q's unit exactly first.
-    // A bare number names its unit instead: Q{v, u, clamp}.
     template <class Q, class X>
     constexpr auto number_in(const X& x)
     {
@@ -220,9 +217,8 @@ namespace q
 
     // Q{v, u}: v a number in the unit of the tag u (a unit, or kind[unit]) that names a value of Q.
     // In Q's own unit any number Rep stores. In another unit a num is rescaled exactly first;
-    // a plain number (60, 1.5) is stored into Rep's twin in that unit
-    // (Rep's grid and policy, in u: minutes on integers are seconds on a notch of 60), by every rule of a store,
-    // and the twin converts exactly.
+    // a plain number (60, 1.5) is stored into Rep's twin in that unit (Rep's grid and policy, in u:
+    // minutes on integers are seconds on a notch of 60), by every rule of a store, and the twin converts exactly.
     using q::detail::is_expected_v;
 
     // A tag's reference and unit (Tag may carry cvref).
@@ -274,8 +270,8 @@ namespace q
       else
         return Rep(number_from_tag<Q, Tag>(t));
     }
-    // Q{v, u} and Q{v, u, pol} that store at run time (Runtime) or only while compiling (runtime_store):
-    // v in Q's unit, or a num in another (tag_store); a plain number in another unit, onto Rep's twin there.
+    // Q{v, u} and Q{v, u, pol} that store at run time (Runtime) or only while compiling (runtime_store): v in Q's unit,
+    // or a num in another (tag_store); a plain number in another unit, onto Rep's twin there (twin_store).
     template <class Q, class V, class Tag, bool Runtime, class... Pol>
     concept tag_store =
       number_in_tag<Q, V, Tag> && std::constructible_from<typename Q::rep, number_from_tag_t<Q, V, Tag>, Pol...>
@@ -309,10 +305,9 @@ namespace q
       return R.with_unit(u);
     }
 
-    // A quantity of reference R on a number that num's arithmetic returned:
-    // a num, or an expected of one (division by a grid holding 0).
-    // A product of blades can leave a sign in R's scale (e₂e₁ = -e₁e₂): it goes to the number.
-    // A zero scale is a product that vanishes: the zero multivector.
+    // A quantity of reference R on a number that num's arithmetic returned: a num, or an expected of one
+    // (division by a grid holding 0). A product of blades can leave a sign in R's scale (e₂e₁ = -e₁e₂):
+    // it goes to the number. A zero scale is a product that vanishes: the zero multivector.
     template <reference R, class V>
     constexpr auto make_quantity(V&& v)
     {
@@ -330,9 +325,8 @@ namespace q
         return lift_to<id<quantity_key<R, q::detail::unwrap_t<V>>>>(std::forward<V>(v));
     }
 
-    // q.on_wrap(f) and the other hooks: the num's policy_ref on q's number,
-    // with stores taking quantities (rescaled exactly, as +=) and f called on the quantity.
-    // The other arguments (carry, overshoot, error) are the num's.
+    // q.on_wrap(f) and the other hooks: the num's policy_ref on q's number, with stores taking quantities (rescaled
+    // exactly, as +=) and f called on the quantity. The other arguments (carry, overshoot, error) are the num's.
     template <class F, class Q>
     constexpr auto on_quantity(Q& q, F&& f)
     {
@@ -379,9 +373,9 @@ namespace q
     template <class Rep>
     concept step_needs_channel = num_like<Rep> && notch_of<Rep> != 0 && !requires(Rep& n) { ++n; };
 
-    // The compound ops of a quantity and of its action ref (the quantity undefines the macro): the number
-    // target (of type Num) op= the other quantity's number in this unit (+=, -=, %=), or a num or a builtin integer
-    // (*=, /=), as on a num (q.on_error(ec) *= 2); then self.
+    // The compound ops of a quantity and of its action ref (the quantity undefines the macro):
+    // the number target (of type Num) op= the other quantity's number in this unit (+=, -=, %=),
+    // or a num or a builtin integer (*=, /=), as on a num (q.on_error(ec) *= 2); then self.
 #define LIBQ_UNITS_COMPOUND(Self, Num, target, self)                                \
   template <::q::quantity_like QR2>                                                 \
     requires detail::rescalable_into<QR2, R>                                        \
@@ -451,10 +445,9 @@ namespace q
       return quantity_action_ref<Q, std::remove_cvref_t<Ref>>{q, std::forward<Ref>(r)};
     }
 
-    // Where a quantity keeps its number (and a point its quantity).
-    // A point number (5_q, 1.8288_q) holds no data, so it can sit in a public base:
-    // a quantity of one is then a structural type, a template argument (unit<"ftm", 1.8288_q * si::metre>).
-    // Any other number stays private.
+    // Where a quantity keeps its number (and a point its quantity). A point number (5_q, 1.8288_q)
+    // holds no data, so it can sit in a public base: a quantity of one is then a structural type,
+    // a template argument (unit<"ftm", 1.8288_q * si::metre>). Any other number stays private.
     template <class T>
     struct public_member
     {
@@ -478,8 +471,8 @@ namespace q
       std::conditional_t<key_grid<K>.Lower == key_grid<K>.Upper, public_member<T>, private_member<T, id<K>>>;
   } // namespace detail
 
-  // A quantity: a number Rep (a num, the key's grid and policy) of the reference R (the key's unit and kind),
-  // the type id<"[0..100] [km/h]">, which id<quantity_key<R, Rep>> names.
+  // A quantity, id<"[0..100] [km/h]">: a number Rep (a num, the key's grid and policy)
+  // of the reference R (the key's unit and kind).
   template <key K>
     requires detail::quantity_id_key<K>
   struct id<K> : public detail::member_holder<K, detail::key_rep<K>>
@@ -509,13 +502,11 @@ namespace q
 
     constexpr id() = default;
 
-    // From a number and its unit: id<"[0..100] [m]">{42, si::metre} is 42 m,
-    // stored under Rep's policy.
-    // A num in another unit of the same quantity converts exactly first: Q{n, si::kilo(si::metre)}.
-    // A one-shot policy for this store, as for a num:
-    // a flag or make_policy<F>(ec) (Q{v, si::metre, clamp}, Q{q, round_floor}).
-    // (Each store twice: constexpr where it runs at run time, consteval where only a constant can make it,
-    // detail::runtime_store.)
+    // From a number and its unit, stored under Rep's policy: id<"[0..100] [m]">{42, si::metre} is 42 m.
+    // A num in another unit of the same quantity converts exactly first: Q{n, si::kilo(si::metre)}. A flag or
+    // make_policy<F>(ec) goes over the policy for this store, as for a num: Q{v, si::metre, clamp}, Q{q, round_floor}.
+    // (Each store twice: constexpr where it runs at run time,
+    // consteval where only a constant can make it, detail::runtime_store.)
     template <class V, class Tag, q::detail::one_shot_policy... Pol>
       requires(sizeof...(Pol) <= 1) && detail::tag_store<id, V, Tag, true, Pol...>
     constexpr id(V&& v, Tag, Pol&&... pol)
@@ -543,8 +534,8 @@ namespace q
     template <class V, q::detail::one_shot_policy Pol>
       requires detail::bare_number_for<id, V>
     id(V&&, Pol&&) = delete ("units: a number alone has no unit - write Q{v, si::metre, clamp}");
-    // A plain number in another unit of the quantity:
-    // minutes{90, si::second} is stored once, onto Rep's grid in seconds, and converts exactly.
+    // A plain number in another unit of the quantity: minutes{90, si::second} is stored once,
+    // onto Rep's grid in seconds, and converts exactly.
     template <class V, class Tag, q::detail::one_shot_policy... Pol>
       requires(sizeof...(Pol) <= 1) && detail::twin_store<id, V, Tag, true, Pol...>
     constexpr id(V&& v, Tag, Pol&&... pol)
@@ -557,8 +548,8 @@ namespace q
       requires detail::foreign_unit_tag<id, Tag>
     id(V&&, Tag, Pol&&...) = delete ("units: Q{v, u} - u is a unit of another quantity than Q's");
 
-    // From another quantity: implicit when the kind converts implicitly
-    // and the number, in R's unit, converts implicitly into Rep.
+    // From another quantity: implicit when the kind converts implicitly and the number, in R's unit,
+    // converts implicitly into Rep.
     template <q::quantity_like QR2>
       requires detail::rescalable_into<QR2, R> && std::constructible_from<Rep, detail::rescaled_into_t<QR2, R>>
     constexpr explicit(!std::convertible_to<detail::rescaled_into_t<QR2, R>, Rep>)
@@ -619,9 +610,9 @@ namespace q
       requires(detail::in_error_of<R.unit(), q::unit_t<U>::value>() == detail::in_error::pi)
     void in(q::unit_t<U>) const = delete (LIBQ_UNITS_WHY_PI);
 
-    // A dimensionless quantity is a number: its value in unit one (km/m is ×1000, % is ×1/100),
-    // into any num that takes it, implicitly when that number converts implicitly.
-    // An angle (an distinct kind) stays a quantity; numerical_value_in(u) reads its number.
+    // A dimensionless quantity is a number: its value in unit one (km/m is ×1000, % is ×1/100), into any num
+    // that takes it, implicitly when that number converts implicitly. An angle (a distinct kind) stays a quantity;
+    // numerical_value_in(u) reads its number.
     template <num_like T>
       requires detail::number_like_v<R> && std::constructible_from<T, detail::number_t<R, Rep>>
     constexpr explicit(!std::convertible_to<detail::number_t<R, Rep>, T>) operator T() const
@@ -651,8 +642,7 @@ namespace q
     LIBQ_UNITS_COMPOUND(id, Rep, Value, *this)
 #undef LIBQ_UNITS_COMPOUND
 
-    // A compound assignment whose result the grids cannot prove to fit Rep
-    // (Rep's own op is deleted, its on_error(ec) form is not) is deleted with the fix, as on a num.
+    // A compound assignment whose result the grids cannot prove to fit Rep is deleted with the fix, as on a num.
 #define LIBQ_UNITS_WHY_unproven                                                                       \
   "units: the result may fall outside this quantity's number at run time - store with clamp or wrap " \
   "(q.with(clamp) += d), report with q.on_error(ec) += d or q.on_error(f) += d, or opt out with unsafe"
@@ -736,9 +726,8 @@ namespace q
       return detail::make_quantity<R>(*Value);
     }
 
-    // A store with a hook, as on a num: q.on_wrap(f) += d calls f(q, carry) when the sum wraps.
-    // Stores take quantities; f gets the quantity,
-    // then the carry (a count of periods), the overshoot (a quantity) or the error.
+    // A store with a hook, as on a num: q.on_wrap(f) += d calls f(q, carry) when the sum wraps. Stores take quantities;
+    // f gets the quantity, then the carry (a count of periods), the overshoot (a quantity) or the error.
     template <class F>
     [[nodiscard]] constexpr auto on_wrap(F&& f)
     {
@@ -775,7 +764,7 @@ namespace q
     void on_error(E&) = delete (LIBQ_WHY_flag_argument);
 
     // Rep's try_make of a number and its unit, with flags for the store:
-    // id<quantity_key<si::metre, M>>::try_make(12.5, si::metre, clamp), an expected quantity.
+    // Q::try_make(12.5, si::metre, clamp), an expected quantity.
     template <class V, class Tag, class... Pol>
       requires q::detail::optional_flags<Pol...> && detail::number_in_tag<id, V, Tag>
             && requires(const V& v, Pol&&... pol) { Rep::try_make(detail::number_from_tag<id, Tag>(v), pol...); }
@@ -874,8 +863,8 @@ namespace q
     return detail::make_quantity<reference_of(detail::unit_pow(unit_t<U>::value, -1))>(v);
   }
 
-  // A magnitude scales a quantity's unit, not its number: pi * q is q in [π·unit], exact and free
-  // (π is never rounded; value_cast to a plain unit rounds it once, units/math.hpp). q / pi likewise.
+  // A magnitude scales a quantity's unit, not its number: pi * q is q in [π·unit],
+  // exact and free (value_cast to a plain unit rounds π once, units/math.hpp). q / pi likewise.
   // A magnitude times a number: the number in the scaled unit one ([π]), so pi * 2_q * si::second is 2 in [π s].
   namespace detail
   {
@@ -917,7 +906,6 @@ namespace q
     return detail::scaled_number<M>(v);
   }
 
-  // Arithmetic
   namespace detail
   {
     template <reference A, reference B>
@@ -931,8 +919,8 @@ namespace q
       return sum;
     }
 
-    // Why a sum or comparison of A and B is a unit error, if it is: other dimensions or kinds, or no common unit.
-    // Each reason is a deleted overload with its message.
+    // Why a sum or comparison of A and B is a unit error, if it is:
+    // other dimensions or kinds, or no common unit. Each reason is a deleted overload with its message.
     // Dimensions that differ only in basis vectors are a blade error: their sum is a multivector (units/geoalg.hpp).
     enum class sum_error : unsigned char { none, dimensions, blades, kinds, pi };
 
@@ -957,8 +945,8 @@ namespace q
     {
       return sum_error_of<A, B>() != sum_error::none;
     }
-    // Two quantities of different blades: units/geoalg.hpp adds them, its overloads more constrained than the
-    // deleted ones here.
+    // Two quantities of different blades: units/geoalg.hpp adds them,
+    // its overloads more constrained than the deleted ones here.
     template <class QA, class QB, sum_error E>
     concept sum_error_is = sum_error_of<QA::reference, QB::reference>() == E;
     template <class QA, class QB>
@@ -1024,8 +1012,8 @@ namespace q
 #undef LIBQ_UNITS_SUM_OP
 
   // A unit compares as one of itself, under the rule of two quantities: len == si::metre is len == 1 m,
-  // q * inverse(q) == one; a plain number only with a dimensionless unit (one == 1, below). −u is the quantity
-  // −1 u: i * i == -one, and i * i == -1_q.
+  // q * inverse(q) == one; a plain number only with a dimensionless unit (one == 1, below).
+  // −u is the quantity −1 u: i * i == -one.
   template <class X, detail::reference_tag Tag>
     requires(!detail::is_reference_tag_v<X>) && requires(const X& x, Tag t) { x == 1_q * t; }
   [[nodiscard]] constexpr bool operator==(const X& x, Tag t)
@@ -1044,10 +1032,9 @@ namespace q
     return -1_q * t;
   }
 
-  // Two units (or kind[unit] references) compare as one of each, under the same rule: km == mag<1000> * m,
-  // i * j == k, si::metre < km. Units of other dimensions or kinds do not compare, as their quantities do not, nor
-  // do units whose points count from different zeros (℃ and K); a unit without an origin of its own is a step and
-  // compares with either. A unit's type stays its text: std::same_as tells the same unit.
+  // Two units (or kind[unit] references) compare as one of each, under the same rule:
+  // km == mag<1000> * m, i * j == k, si::metre < km. Not units whose points count from different zeros (℃ and K);
+  // a unit without an origin of its own is a step and compares with either. (std::same_as tells the same unit.)
   namespace detail
   {
     template <class A, class B, sum_error E>
@@ -1095,8 +1082,8 @@ namespace q
 
   // The same in arithmetic: x + u is x + 1 u, and so are x - u, u ± x, u ± v, x += u, x -= u, x % u, divmod(x, u)
   // and u * x for a quantity, a point or a multivector x (a number times a unit stays the way to make a quantity):
-  // jar += international::pound, divmod(t, si::hour), 3_q + x * x, e1 * v. An expected runs its own operators,
-  // which apply these to its value.
+  // jar += international::pound, divmod(t, si::hour), 3_q + x * x, e1 * v.
+  // An expected's own operators apply these to its value.
   namespace detail
   {
     template <class X, class Tag>
@@ -1177,8 +1164,8 @@ namespace q
 
   // A dimensionless quantity that is a plain number (5 %, 2 one, i * i: no kind, no pi, no blade) meets numbers.
   // A comparison needs no grid: any number a num compares with, against the quantity's value in unit one
-  // (5 % == 0.05_q, 5 % < 1). Arithmetic takes the number's grid, so the number is a num, in unit one, and the
-  // rule of two quantities applies: 5 % + 1_q is 105 %, and so are -, %, min, max, midpoint, q += n and q -= n.
+  // (5 % == 0.05_q, 5 % < 1). Arithmetic takes the number's grid, so the number is a num, in unit one,
+  // and the rule of two quantities applies: 5 % + 1_q is 105 %, and so are -, %, min, max, midpoint, q += n and q -= n.
   // A builtin integer has no grid: 5 % + 1 is ill-formed, as x + 1 is on a num.
   namespace detail
   {
@@ -1413,7 +1400,6 @@ namespace q
     }
   }
 
-  // Casts
 
   // kind_cast<kind>(q): the same number as another kind of the dimension:
   // down the tree (length → height) or across one kind; never across Distinct.
@@ -1460,8 +1446,8 @@ namespace q
 
   namespace detail
   {
-    // v stored into Rep2: Rep2 where the grids prove the store,
-    // else std::expected<Rep2, error> (Rep2::try_make), lifted to the quantity Q.
+    // v stored into Rep2: Rep2 where the grids prove the store, else std::expected<Rep2,
+    // error> (Rep2::try_make), lifted to the quantity Q.
     template <class Q, num_like Rep2, class N, class... Pol>
     constexpr auto cast_number(const N& v, const Pol&... pol)
     {
@@ -1474,8 +1460,8 @@ namespace q
   } // namespace detail
 
   // value_cast<Rep2>(q): another representation, the same unit: q's number stored into Rep2 by Rep2's policy.
-  // The quantity where the grids prove the store, else std::expected.
-  // A flag may follow each form, for the store: value_cast<Rep2>(q, round_floor), value_cast<Q>(q, clamp).
+  // The quantity where the grids prove the store, else std::expected. A flag may follow each form, for the store:
+  // value_cast<Rep2>(q, round_floor), value_cast<Q>(q, clamp).
   template <num_like Rep2, quantity_like QR, class... Pol>
     requires detail::optional_flags<Pol...>
           && requires(const typename QR::rep& v, const Pol&... pol) { Rep2::try_make(v, pol...); }
@@ -1498,8 +1484,7 @@ namespace q
     return detail::cast_number<id<quantity_key<to, Rep2>>, Rep2>(q::detail::value_of(q.in(U)), pol...);
   }
 
-  // value_cast<Q>(q): into the quantity type Q = id<quantity_key<R2, Rep2>>, q in R2's unit, stored by Rep2's
-  // constructor.
+  // value_cast<Q>(q): into the quantity type Q, q in Q's unit, stored by its number's constructor.
   // Q's kind must take q's, as for an implicit conversion; only the representation may round.
   namespace detail
   {
@@ -1517,8 +1502,8 @@ namespace q
   {
     return detail::cast_number<Q, typename Q::rep>(q::detail::value_of(q.template in<Q::reference.unit()>()), pol...);
   }
-  // num's algorithms on quantities:
-  // the number goes through the num function in the target's unit, so each still rounds once and checks once.
+  // num's algorithms on quantities: the number goes through the num function in the target's unit,
+  // so each still rounds once and checks once.
   namespace detail
   {
     // A plain num is a quantity of unit one.
@@ -1533,8 +1518,7 @@ namespace q
     template <class T>
     using as_quantity_t = decltype(as_quantity(std::declval<const T&>()));
 
-    // A quantity's number, reference and unit, and its type on another number N;
-    // a plain num's: itself, in unit one.
+    // A quantity's number, reference and unit, and its type on another number N; a plain num's: itself, in unit one.
     template <class T>
     struct number_traits
     {
@@ -1564,8 +1548,8 @@ namespace q
         return lift_to<Out>(std::forward<V>(v));
     }
 
-    // a·b (E = 1) or a/b (E = −1) stored into Out:
-    // the product's reference must convert to Out's, implicitly; a plain Out takes a dimensionless result.
+    // a·b (E = 1) or a/b (E = −1) stored into Out: the product's reference must convert to Out's, implicitly;
+    // a plain Out takes a dimensionless result.
     template <class Out, int E, class A, class B>
     concept into_operands =
       (quantity_like<A> || quantity_like<B> || quantity_like<Out>)
@@ -1584,9 +1568,8 @@ namespace q
         product_reference<as_quantity_t<A>::reference, std::remove_cvref_t<decltype(as_quantity(b))>::reference, E>()};
       return rescale<conversion_factor<P.unit(), number_traits<Out>::unit>>(q::detail::value_of(as_quantity(a)));
     }
-    // The output of mul<C> / div<C> (E = ±1) of a and b:
-    // C, a quantity type or a plain number for a dimensionless result;
-    // or, for another result, C the number of a quantity in the product's unit.
+    // The output of mul<C> / div<C> (E = ±1) of a and b: C, a quantity type or a plain number
+    // for a dimensionless result; or, for another result, C the number of a quantity in the product's unit.
     template <class C, int E, class A, class B>
     struct named_product
     {
@@ -1604,8 +1587,8 @@ namespace q
     using named_product_t = typename named_product<C, E, A, B>::type;
   } // namespace detail
 
-  // mul<C>(a, b [, flag]) / div<C>(a, b [, flag]): a·b or a/b rounded once into C, a quantity type, or its number
-  // (the unit is the product's; a plain number for a dimensionless result).
+  // mul<C>(a, b [, flag]) / div<C>(a, b [, flag]): a·b or a/b rounded once into C, a quantity type,
+  // or its number (the unit is the product's; a plain number for a dimensionless result).
   // The unit factor is folded into the exact product: mul<usd>(eth, usd/eth).
 #define LIBQ_UNITS_NAMED_PRODUCT(fn, E)                                                                           \
   template <class C, class A, class B, class... Fl>                                                               \
@@ -1643,8 +1626,8 @@ namespace q
       pol...));
   }
 
-  // conversion_overflows<Q>(v, u) / conversion_rounds / conversion_loses: v, a number in unit u, against Q's grid
-  // (a num in another unit than Q's rescaled exactly first, as Q{v, u} does).
+  // conversion_overflows<Q>(v, u) / conversion_rounds / conversion_loses:
+  // v, a number in unit u, against Q's grid (a num in another unit than Q's rescaled exactly first, as Q{v, u} does).
 #define LIBQ_UNITS_CONVERSION_TEST(fn)                                                      \
   template <class Q, q::detail::numeric A, class Tag>                                       \
     requires quantity_like<Q> && detail::number_in_tag<Q, A, Tag>                           \
@@ -1770,8 +1753,8 @@ namespace q
   LIBQ_UNITS_PRODUCT_FN(div, -1)
 #undef LIBQ_UNITS_PRODUCT_FN
 
-  // A number over a quantity, as the operator.
-  // (The leading int&... takes no argument: div<C>(a, b) is the named form above.)
+  // A number over a quantity, as the operator. (The leading int&... takes no argument:
+  // div<C>(a, b) is the named form above.)
   template <int&... Barrier, num_like V, quantity_like QA, class... Args>
     requires requires(const V& x, const typename QA::rep& y, Args&&... args) {
       q::div(x, y, std::forward<Args>(args)...);
@@ -1802,8 +1785,8 @@ namespace q
 #undef LIBQ_UNITS_HOOK_DELETED
 } // namespace q
 
-// The limits and the notch of a quantity type, in its unit: upper_of<id<"[0..100] [m]">> is 100 m, a point quantity
-// (the value in its type, no storage).
+// The limits and the notch of a quantity type, in its unit: upper_of<id<"[0..100] [m]">> is 100 m,
+// a point quantity (the value in its type, no storage).
 namespace q
 {
   namespace detail
