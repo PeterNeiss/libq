@@ -61,6 +61,11 @@ These names are gone, each for the spelling beside it:
 
 ### Changed
 
+- The documentation is a quarter shorter, and each fact has one home. Levels (dB, dBm,
+  octaves) have [a page of their own](docs/advanced/levels.md). Corrected: a type's
+  rounding mode never rounds a `/` or a `%`, only the store of the result; a num on a
+  finer notch needs a rounding mode or `exact_cast`, an error channel alone does not
+  compile.
 - Including the headers costs less: `<q/units.hpp>` alone takes about 20 % fewer compiler
   instructions, and `<q/units/constants.hpp>` on top of it about 35 % fewer. The catalog's
   lookup table is written out instead of found by a walk over its namespaces, the constants

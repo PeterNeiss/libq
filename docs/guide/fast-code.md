@@ -58,9 +58,9 @@ integer](../advanced/storage.md#which-raw-a-grid-gets). In a loop
 | 2⁻⁴⁰ | `uint64_t` | 0.11 ns |
 | 2⁻⁶⁰ | two 64-bit limbs | 0.42 ns |
 
-**Why:** half the width puts twice as many values into a SIMD register. Past 64
-bits no single instruction does the job. A product needs the bits of both
-operands, so it gets there first.
+**Why:** half the width puts twice as many values into a SIMD register, and past
+64 bits no single instruction does the job. A product gets there first, since it
+needs the bits of both operands.
 
 Limits count as much as the notch: `id<"[0..255]">` is a byte,
 `id<"[0..256]">` is not.

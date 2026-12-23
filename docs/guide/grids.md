@@ -18,53 +18,20 @@ is `id<"[0..1'000'000] 1/100 [USD]">` with a currency of your own
 
 ## Writing a grid
 
-A grid is `{{Lower, Upper}, Notch}`. The one rule: the notch divides
-Upper − Lower, so the interval holds a whole number of notches. A grid that
-breaks it does not compile, and the message gives both numbers.
+A grid is written as text, `id<"[0..100] 1/4">`, or as a value,
+`id<key{grid{{0, 100}, per<4>}}>`, where the numbers come from a computation.
+[Spelling a type as text](id.md) has the grammar.
 
-With only the limits, `{Lower, Upper}`, the notch is derived: the coarsest
-step 1/k that keeps every integer and both limits on the grid. That is 1 for
-integer limits, 1/2 for `{0.5, 10}`, and 1/80 for
-`{0.3_q, 0.8125_q}`.
-
-Both limits are values of the grid: `{0, 100}` holds 0 and 100. Lower need not
-be a multiple of the notch: `{{0.5, 10.5}, 1}` holds 0.5, 1.5, …, 10.5.
-
-## Writing numbers
-
-Every number in a grid, and every constant in an expression, is exact:
-
-| Spelling | Means |
-|---|---|
-| `42`, `0.5`, `0x1p-4` | an integer, or a floating-point literal that is exact in binary |
-| `per<D>` | the step 1/D |
-| `5_q`, `0.1_q`, `"2/3"_q` | the integer 5, the exact decimal 1/10, the ratio 2/3: a num of one point |
-| `std::cw<V>` | a value the code computes while compiling (`std::cw<N>` in a template), as that point |
-
-The literals `_q` and `_g` are also in `q::literals`:
-`using namespace q::literals;` brings only them.
-
-`std::cw<V>` is the standard `std::constant_wrapper`. The operators,
-comparisons, compound assignments and constructors read it as the point V:
-`x * std::cw<N>`, `x <= std::cw<upper_of<T>>`, `T{std::cw<N>}`,
-`std::cw<v> * si::metre`. A function such as `max` or `mod` takes a num,
-so pass it `2_q` or a point type. Two wrappers combine by std's own rules
-(`std::cw<1> / std::cw<3>` is `std::cw<0>`), and a wrapper of a double is
-rejected as the double is.
-
-`0.1` is not 1/10 in binary, so a grid or a constant that needs 1/10 says
-`0.1_q`, `per<10>` or `"1/10"_q`. A value at run time can be a `double`:
-`id<"[0..1] 1/10 round_half_away">{0.1}` rounds it to the nearest notch,
-1/10.
-
-A point such as `440_q` or `5_q` holds its value in the type and takes no
-storage. Use one as a constant in arithmetic: `x + 1_q`, `x * 0.75_q`.
-
-## Half-open ranges
-
-For a range you think of as half-open, such as an index `[0, N)` or an angle
-`[0, 360)`, say so with a third argument. The open limit moves in by one notch,
-so the grid is still closed and the type is the same:
+- **The notch divides Upper − Lower.** A grid that breaks this rule does not
+  compile, and the message gives both numbers.
+- **Without a notch,** the grid takes the coarsest step 1/k that keeps every
+  integer and both limits: 1 for `[0..100]`, 1/2 for `[0.5..10]`, 1/80 for
+  `[0.3..0.8125]`.
+- **Both limits belong to the grid:** `[0..100]` holds 0 and 100. For a range
+  you think of as half-open, write a parenthesis. The open limit moves in by one
+  notch.
+- **Lower need not be a multiple of the notch:** `[0.5..10.5] 1` holds 0.5, 1.5,
+  …, 10.5.
 
 ```cpp
 using index      = id<"[0..360)">;                                  // id<"[0..359]">
@@ -73,31 +40,47 @@ using inner      = id<"(0..10)">;                                   // id<"[1..9
 using heading    = id<"[0..360) [deg]">;                            // an angle: [0°, 359°]
 ```
 
-## The default value
+`T x;` and `T{}` hold 0, or Lower on a grid without 0: `id<"[5..10]"> x;` holds 5.
 
-`T x;` and `T{}` hold 0, or Lower on a grid without 0:
-`id<"[5..10]"> x;` holds 5.
+## Writing numbers
+
+Every constant in an expression, and every number in a grid, is exact:
+
+| Spelling | Means |
+|---|---|
+| `5_q`, `0.1_q`, `"2/3"_q` | the integer 5, the exact decimal 1/10, the ratio 2/3 |
+| `std::cw<V>` | a value the code computes while compiling, such as a template's `N` |
+| `42`, `0.5`, `0x1p-4` | in a grid value: an integer, or a floating-point literal that is exact in binary |
+| `per<D>`, `0.1_g` | in a grid value: the step 1/D, the exact decimal 1/10 |
+
+- `5_q` is a **point**, a num of one value. It holds the value in its type and
+  takes no storage: `x + 1_q`, `x * 0.75_q`.
+- `0.1` is not 1/10 in binary, so a constant that needs 1/10 says `0.1_q`. A
+  `double` read at run time is rounded onto the grid where the policy allows
+  it: `id<"[0..1] 1/10 round_half_away">{0.1}` holds exactly 1/10.
+- `std::cw<V>`, the standard `std::constant_wrapper`, works in the operators, the
+  comparisons and the stores: `x * std::cw<N>`, `T{std::cw<N>}`. Pass a function
+  such as `max` or `mod` a num. Two wrappers combine by the standard's rules:
+  `std::cw<1> / std::cw<3>` is `std::cw<0>`.
+- `using namespace q::literals;` brings only `_q` and `_g`.
 
 ## Continuous grids
 
-A notch of 0 makes a *continuous* grid: any fraction in the interval whose
-denominator stays within a bound you name.
+A *continuous* grid has no notch. It holds every fraction in its interval whose
+denominator stays within a bound, written `<1000>`:
 
 ```cpp
 using thousandths = id<"[0..1] <1000>">;
 thousandths t{"1/3"_q};                   // exactly 1/3
 ```
 
-You rarely write one yourself. They come from exact division: `a / b` on
-integer grids is a continuous grid that holds the exact quotient.
-[Exact arithmetic](../advanced/exact-arithmetic.md#bounded-continuous-grids)
-explains the bound.
+You rarely write one yourself: they come from exact division, where `a / b` has a
+[bound that holds every
+quotient](../advanced/exact-arithmetic.md#bounded-continuous-grids).
 
 ## Predefined formats
 
-`<q/id/formats.hpp>` names grids that fill a native width, in
-`q::formats` (`using namespace q::formats;` brings
-them in):
+`<q/id/formats.hpp>` names grids that fill a native width, in `q::formats`:
 
 | Types | Range, notch | Stored as | Policy |
 |---|---|---|---|
@@ -116,20 +99,15 @@ wrap_counter<255> counter{255};
 ++counter;                   // 0
 ```
 
-`-x` of an `int64` reaches 2⁶³, past `int64_t`: its type stores a wider
-integer, as every result type holds every result.
-
 ## How a grid is stored
 
-A num stores one integer, its *raw*, and nothing else. The grid picks it:
-the smallest native integer that numbers every point. `id<"[0..100]">` is a
-`uint8_t`, `id<"[-40..85]">` an `int8_t`, a point takes no storage, and a
-grid with more than 2⁶⁴ points gets a wider integer of 64-bit limbs. No flag
-chooses the storage; [Storage](../advanced/storage.md) has the rules, and
-[Writing fast code](fast-code.md#choosing-a-grid) says which grids are fast.
+A num stores one integer, its *raw*, and nothing else. The grid picks the
+smallest native integer that numbers every point: `id<"[0..100]">` is a
+`uint8_t`, `id<"[-40..85]">` an `int8_t`. [Storage](../advanced/storage.md) has
+the rules, and [Writing fast code](fast-code.md#choosing-a-grid) says which grids
+are fast.
 
-A grid's numbers have no size limit: `id<"[0..0x1p100]">` and a notch of
-10⁻⁴¹ are fine
+A grid has no size limit: `id<"[0..0x1p100]">` and a notch of 10⁻⁴¹ are fine
 ([grids past 64 bits](../advanced/storage.md#grids-past-64-bits)).
 
 ## Asking a type about its grid
@@ -137,14 +115,13 @@ A grid's numbers have no size limit: `id<"[0..0x1p100]">` and a notch of
 | Spelling | Gives |
 |---|---|
 | `grid_of<T>` | the grid, as a value |
-| `lower_of<T>`, `upper_of<T>`, `notch_of<T>` | its numbers, grid numbers for spelling other grids (`id<key{grid{lower_of<T>, 2 * upper_of<T>}}>`) |
+| `lower_of<T>`, `upper_of<T>`, `notch_of<T>` | its numbers, to spell other grids with: `id<key{grid{lower_of<T>, 2 * upper_of<T>}}>`. Of a quantity type they carry the unit |
+| `interval_of<T>` | the interval; `includes(a, b)`, `excludes` and `overlaps` compare two |
 | `policy_of<T>` | the policy |
-| `std::numeric_limits<T>::min()`, `max()` | the limits, as nums |
-| `step_count_of<T>` | (Upper − Lower)/Notch, as a point num |
-| `x.step()`, `T::from_step(i)` | a value's step, its count of notches above Lower, as a `step_t<T>` = `id<key{grid{0, step_count}}>`, and back |
+| `std::numeric_limits<T>::min()`, `max()` | the limits, as values of `T` |
+| `step_count_of<T>` | the number of notches from Lower to Upper, as a point |
+| `x.step()`, `T::from_step(i)` | a value's count of notches above Lower, a num of type `step_t<T>`, and back |
 
-Grid numbers are compile-time values: their arithmetic is `consteval`, so
-`N - 1` with a constant `N` is evaluated while compiling, wherever it appears.
-At run time every count and index is a num, which holds any value of its
-grid, past 2⁶⁴ points too
-([at run time](../advanced/storage.md#at-run-time)).
+The numbers of a grid, of type `grid_number`, exist only while compiling: `N - 1`
+with a constant `N` is computed there, wherever it appears. At run time every
+count and index is a num.

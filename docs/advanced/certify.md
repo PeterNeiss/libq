@@ -1,56 +1,32 @@
 # Certifying the math of your own grids
 
-The math engine returns the correctly rounded point of the output grid
-wherever it can decide it, and a deterministic guess where it cannot
-([the math engine](math-engine.md#what-is-guaranteed)). No bound known today rules the guess
-out for an arbitrary grid: this is the table-maker's dilemma. For a grid
-your program actually uses, though, the question has a definite answer, and
-a machine can find it by computing every input. That is what the certify
-tool does.
+The math engine rounds correctly wherever it can decide a result, and otherwise
+stores a [deterministic guess](math-engine.md#when-is-a-result-decided). For the
+grids your program uses you can find out whether that ever happens: the certify
+tool computes every input.
 
 ## What a certificate says
 
-For one function and one pair of grids (input → output), the tool computes
-**every input** twice:
+For one function and one pair of grids (input → output), the tool computes every
+input twice: as a run-time call does, and on the integer path alone, as constant
+evaluation does. The pair is **certified** when both agree everywhere and no result
+was a guess. Then every result is
 
-1. as any run-time call does, through the `double` and double-double tiers
-   where they apply;
-2. on the integer path alone (`math::driver.IntegerOnly`), which is what
-   constant evaluation and an `LIBQ_MATH_NO_FP` build compute.
+- the **correctly rounded** point, and
+- **the same in every build**, under the build rules of
+  [determinism](determinism.md#the-build-rules).
 
-The pair is **certified** when the two agree on every input and the integer
-path decided every result before its precision cap. Then, for every input of
-that pair:
+It also prints a **SHA-256 hash of all results**. Two machines that print the same
+hash computed the same bits, so running the tool on another compiler or an ARM
+board is a determinism check of the grids you ship.
 
-- the result is the **correctly rounded** point under the output's rounding
-  mode, not a guess; and
-- it is the **same in every build**: at compile time, at run time, with and
-  without an FPU, at any optimisation level (under the build rules of
-  [determinism](determinism.md)).
-
-It also prints a **SHA-256 hash of all the results**. Two machines that print
-the same hash for a pair computed the same bits for every input. Run the tool
-on another GCC build, another OS, an ARM board or a `LIBQ_MATH_NO_FP`
-build, and compare. That is a determinism check you can run yourself, on the
-grids you ship.
-
-The library's own certified pairs, with their hashes, are in
-[certified.md](../certified.md): pairs picked to cover every function, and every
-pair the [examples](../../examples) use. CI's optimized configurations
-(including the FP-free build) recompute the pairs up to 2²⁰ inputs, its debug
-ones (sanitized, `-Werror`) those up to 4096, and they must match; the weekly
-run recomputes all of them. A weekly test also scans
-the examples' unoptimized build and fails if one of their pairs has no row
-(`find_grids`, with `-DLIBQ_SLOW_TESTS=ON`).
+[certified.md](../certified.md) lists the library's own pairs and those of the
+[examples](../../examples). CI recomputes them, and the hashes must match.
 
 ## Certify your program's grids
 
-**1. Build your program unoptimized**: a Debug build, or
-add `-O0` (or `-fkeep-inline-functions`). Each math call instantiates
-`q::math::detail::entry::<fn>_fn::eval<Out, In>`, and an unoptimized build
-keeps that instantiation as a symbol whose demangled name spells both grids
-exactly. That includes outputs deduced by `math::sin(x)`, aliases, and the
-numbers inside quantities.
+**1. Build your program unoptimized**: a Debug build, or `-O0`. It keeps a symbol
+for each math call, whose name spells both grids, also those that were deduced.
 
 **2. Find the pairs.** `find_grids.py` scans a folder and its subfolders for
 object files, libraries and executables, and reads their symbols with `nm`:
@@ -109,10 +85,9 @@ The certify program's options:
 | `--dump` | print every result record (what the hash covers) |
 | `--progress`, `--no-progress` | progress on stderr; the default is "when stderr is a terminal" |
 
-`find_grids.py` takes `--nm` (an `nm` of your toolchain, such as `llvm-nm`),
-`--cxx` and `--cxxflags` for the compile, `-I` for the num include
-directory (default: this repository's), `--std` and `--json FILE` (the pairs
-as JSON).
+`find_grids.py` takes `--nm` (the `nm` of your toolchain), `--cxx`, `--cxxflags`
+and `--std` for the compile, `-I` for the include directory (default: this
+repository's), and `--json FILE` for the pairs as JSON.
 
 ## Reading the table
 
@@ -120,17 +95,12 @@ as JSON).
 |:--|:--|:--|--:|--:|--:|:--|:--|
 | `sin` | `{[-4, 4], 1/262144} round_half_away` | `{[-64, 64], 1/16} round_floor, clamp` | 2097153 | 0 | 0 | `bd2965…` | certified |
 
-- **Sections.** A certify program can put its pairs under headings
-  (`runner::section("## …")`); each starts a new table. certified.md has the
-  library's pairs, then the examples' pairs by example file.
 - **inputs** is the number of grid points of the input (the product, for
   `atan2`, `hypot` and `pow`).
-- **guesses** counts results the integer path left undecided at its cap. Any
-  guess fails the pair; the guess itself is still deterministic, but it may
-  be the wrong neighbour.
-- **fp ≠ integer** counts inputs where the floating-point tiers returned
-  something other than the integer path. That would break "the same in every
-  build", so any count fails the pair too. No pair has had one yet.
+- **guesses** counts the results the integer path left undecided. Any guess fails
+  the pair.
+- **fp ≠ integer** counts the inputs where a fast path returned something else than
+  the integer path. Any count fails the pair. No pair has had one yet.
 - **SHA-256** is defined by the results alone. Each input, in grid order
   (for two inputs, the first argument's points outer), contributes 17 bytes:
   a kind byte (0 for a value ≥ 0, 1 for a negative value, 2 for an `error`),
@@ -143,7 +113,8 @@ as JSON).
 
 A certify program is a list of pairs handed to `certify::main`.
 `find_grids.py --emit` writes one; you can also write or extend one by hand,
-for example for a call that only runs at compile time (it leaves no symbol):
+for example for a call that only runs at compile time and leaves no symbol.
+`runner::section("## …")` starts a new table under a heading:
 
 ```cpp
 #include "certify.hpp" // tests/certify; before any libq header
@@ -159,19 +130,18 @@ void pairs(certify::runner& r) {
 int main(int argc, char** argv) { return certify::main(argc, argv, pairs); }
 ```
 
-Compile it optimized (`-O2 -DNDEBUG`) with `-I tests/certify` and
-the num include directory. The repository's own list,
-[`certify.test.cpp`](../../tests/certify.test.cpp), is written the
-same way.
+Compile it optimized (`-O2 -DNDEBUG`) with `-I tests/certify -I include`. The
+repository's own list, [`certify.test.cpp`](../../tests/certify.test.cpp), is
+written the same way.
+
+To count guesses in a program as it runs, build it with `LIBQ_MATH_INSTRUMENT=1`
+and read the counters in `math::driver`.
 
 ## Limits
 
-- **Size.** Exhaustion has to compute every input. A run computes a few
-  million results a second per pair, so pairs up to about 2³² inputs (hours)
-  are practical. Larger ones are skipped with their estimated time. A grid of
-  2⁶⁰ points cannot be certified this way. For it, the guarantee is the one in
-  [the math engine](math-engine.md#what-is-guaranteed): correctly rounded except within about
-  2^−4W of a boundary, and the same in every build.
+- **Size.** A run computes a few million results a second, so pairs up to about
+  2³² inputs are practical. Larger ones are skipped with their estimated time. For
+  them the [general guarantee](math-engine.md#what-is-guaranteed) holds.
 - **What the scanner cannot see.**
   - Calls inlined away by an optimized build, and calls evaluated only at
     compile time, leave no symbol. Build unoptimized, or add the pair by hand.
@@ -180,7 +150,3 @@ same way.
   - Inputs on continuous grids have no finite set of inputs, and are
     reported as not certifiable. So is a pair with a grid number past the
     64-bit rational, which the certify program cannot spell.
-- **Inverse trigonometry into degrees.** `asin`, `acos`, `atan` and `atan2`
-  with a named result in degrees or turns round once; `value_cast` of a radian
-  result rounds a second time ([the math engine](math-engine.md#what-is-guaranteed)).
-  A certified `asin` pair covers the radian result, not such a conversion.

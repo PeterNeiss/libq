@@ -1,13 +1,10 @@
 # Geometric algebra
 
-`<q/units/geoalg.hpp>` adds the geometric algebra of the units: a
-basis vector is a unit of your own, and you state only its square. Sums of
-different blades are multivectors, and the products, involutions, duals and
-inverses of the algebra work on them, with physical units and exact numbers.
-Complex numbers and quaternions are two special cases, not two features.
-Two other rules share the machinery: the vectors of Rⁿ with the dot product,
-and the variables of [polynomials](polynomials.md).
-[Units](../guide/units.md#geometric-algebra) has the short version.
+With `<q/units/geoalg.hpp>`, a basis vector is a unit of your own, and you state
+only its square. Sums of different blades are multivectors, with physical units and
+exact numbers. Complex numbers and quaternions are two special cases. Two other
+rules share the machinery: vectors of Rⁿ with the dot product, and the variables of
+[polynomials](polynomials.md).
 
 ## Basis vectors
 
@@ -16,17 +13,18 @@ namespace q::units   // where units of your own live
 {
   inline constexpr auto e1 = basis_vector<"e₁", geometric<+1>, {.ascii = "e1"}>;   // e₁ e₁ = 1
   inline constexpr auto e2 = basis_vector<"e₂", geometric<+1>, {.ascii = "e2"}>;
+  inline constexpr auto e3 = basis_vector<"e₃", geometric<+1>, {.ascii = "e3"}>;
   inline constexpr auto i  = unit<"i", e1 * e2>;                                   // a blade, named
+  inline constexpr auto j  = unit<"j", e3 * e1>;
+  inline constexpr auto k  = unit<"k", e2 * e3>;
 }
 ```
 
-A `basis_vector` is a base dimension of your own and its unit, in one static
-object. Its second argument is its rule: `geometric<S>` gives its square S,
-+1, −1 or 0 (a null vector). Its options are `.ascii` and `.space_before`, as
-for a named unit. Two different basis vectors anticommute: the basis is
-orthogonal. That is all the algebra needs, and every signature G(p, q, r) has
-such a basis. A non-orthogonal vector, such as the e₀ and e∞ of conformal GA,
-is a multivector over e₊ and e₋.
+The second argument is the rule: `geometric<S>` gives the square S, +1, −1 or 0
+(a null vector). The options are `.ascii` and `.space_before`, as for a unit. Two
+different basis vectors anticommute, so the basis is orthogonal. Every signature
+G(p, q, r) has such a basis, and a non-orthogonal vector, such as the e₀ and e∞ of
+conformal GA, is a multivector over e₊ and e₋.
 
 | Algebra | Basis vectors | |
 |---|---|---|
@@ -73,8 +71,7 @@ A **polynomial** basis vector is a variable: its exponent adds as a unit's
 does, and it commutes with everything. A sum of different powers is a
 multivector, its parts in order of total degree (then the higher power of the
 first variable first: 1, x, y, x², x y, y²). Coefficients may carry units or
-blades, `1 / x` is x⁻¹, and `part(p, x * x)` is x²'s coefficient. Dividing by a
-polynomial of several terms is `divmod`, and the rest of the calculus is in
+blades, and `1 / x` is x⁻¹. Division and calculus are in
 [polynomials](polynomials.md).
 
 ## Products of units carry a sign
@@ -98,13 +95,11 @@ auto p = b * a;                      // -12 e₁·e₂
 auto q = (2_q * i) * (3_q * i);   // -6: i i is a number
 ```
 
-A product keeps its factors' spelling when their blades share no basis vector
-(1·i stays i, and 2 m times e₁ is 2 m·e₁). Otherwise the blade of the product is
-spelled by its basis vectors in name order: i·i is a number, and the
-quaternions' i·j (both hold e₁) is 1 e₂ e₃, which is k. A sum picks the shorter of two spellings of one size, so the k part
-of a product of two quaternions prints as k. A physical unit commutes with
-everything and prints first: `2 m·e₁`. A product that vanishes (ε ε) is the
-zero, `multivector<>`.
+A product keeps its factors' names when their blades share no basis vector.
+Otherwise it is spelled by its basis vectors in name order: the quaternions' i·j
+is e₂ e₃, which is k. A sum picks the shorter of two spellings, so a product of two
+quaternions prints with i, j and k. A physical unit commutes with everything and
+prints first: `2 m·e₁`. A product that vanishes (ε ε) is the zero, `multivector<>`.
 
 Basis vectors divide too: B⁻¹ = B B² for a blade whose square is ±1, so
 x / y is x y when y² = 1. A blade with a null vector has no inverse, and
@@ -173,32 +168,29 @@ a deleted overload that says so.
 
 ## exp
 
-`math::exp(x)` (from `<q/units/math.hpp>`) takes a multivector,
-or a quantity of one blade, and gives every part of its output (its
-CoDomain) correctly rounded, each onto its own grid by its own mode. Write
-x = a + y,
-a the scalar part. When every two of y's parts anticommute, y·y is a scalar
-for every value of the type, and with z = −y·y and λ = √|z|
+`math::exp(x)`, from `<q/units/math.hpp>`, takes a multivector or a quantity of
+one blade, and rounds every part of its result once. Write x = a + y, with a the
+scalar part. When every two parts of y anticommute, y·y is a scalar, and with
+z = −y·y and λ = √|z|
 
-  exp(x) = e^a (cos λ + y sin λ / λ)       for z > 0 (complex, quaternions, rotors),
-  exp(x) = e^a (cosh λ + y sinh λ / λ)     for z < 0 (boosts, split-complex),
-  exp(x) = e^a (1 + y)                     for z = 0 (dual numbers, light-like).
+```text
+exp(x) = e^a (cos λ + y sin λ / λ)       for z > 0 (complex, quaternions, rotors)
+exp(x) = e^a (cosh λ + y sinh λ / λ)     for z < 0 (boosts, split-complex)
+exp(x) = e^a (1 + y)                     for z = 0 (dual numbers)
+```
 
-The library checks the anticommuting parts from the type, at compile time;
-e₁e₂ + e₃e₄ in a 4-D algebra has no such form, and `exp` is then a deleted
-overload that says so. The parts may carry blades and `rad`, nothing
-physical.
+Whether the parts anticommute is decided from the type. Where they do not, as in
+e₁e₂ + e₃e₄, `exp` is a deleted overload that says so. The parts may carry blades
+and `rad`, nothing physical.
 
-The output is deduced as for the scalar functions: the scalar part and each
-blade of y, in x's units, every part's range a bound computed at compile time
-(so its value needs no range check), on x's notch, or the one you name:
-`math::exp<per<(1 << 20)>>(x)`. `math::exp<C>(x)` names it: a multivector that
-holds the scalar part and every blade of y (a part it has beyond them is 0,
-and a part spelled with a sign, j = e₃e₁, gets its sign), or one num, the
-number of every part. Where a part of C may not hold its value, the result is
-a `std::expected<C, error>` (`error::overflow` when one misses), as `f<C>(x)`
-of a num is; a rotor's parts on [−1, 1] hold every value, so `rotor`
-below stays plain.
+The output is chosen [as for the scalar
+functions](../guide/math.md#choosing-the-output-grid):
+
+- `math::exp(x)` deduces it, each part's range included, and
+  `math::exp<per<(1 << 20)>>(x)` names its notch;
+- `math::exp<C>(x)` names a multivector type with the scalar part and every blade
+  of y, or one num for all parts. Where a part may not fit, the result is a
+  `std::expected`. A rotor's parts lie in [−1, 1], so `rotor` below stays plain.
 
 ```cpp
 using coef  = id<"[-1..1] 1/1048576 round_half_away">;
@@ -210,29 +202,26 @@ math::exp<part>(c * i + c * j + c * k);                     // the same rotor
 math::exp<per<(1 << 16)>>(c * i + c * j + c * k);           // the same, its range ±(1 + 2^-16)
 ```
 
-e^a, cos λ and sin λ / λ are computed once per call and each part is decided
-from its own error bound, in `double` for parts of up to 47 bits, else in
-double-double, and on the integer path where neither decides; the same
-integer path runs at compile time. So the result is the same in every build.
+The parts are decided as every result of [the math
+engine](math-engine.md#how-it-works) is, so they are the same in every build.
 
 ## log and sqrt
 
-`math::log(x)` and `math::sqrt(x)` take what `exp` takes, x = s + y with
-y·y = −z a scalar, and round every part of the output once, as `exp` does:
+`math::log(x)` and `math::sqrt(x)` take what `exp` takes, and also round every part
+once. With x = s + y and z = −y·y:
 
-  log x = ½·log(s² + z) + y·atan2(√z, s)/√z     for z > 0 (complex, quaternions, rotors),
-  log x = ½·log(s² + z) + y·atanh(√−z/s)/√−z    for z < 0 (boosts, √−z < s),
-  log x = log s + y/s                           for z = 0 (dual numbers),
-  √x = w/2 + y/w,  w = √(2(s + m)), m = √(s² + z).
+```text
+log x = ½·log(s² + z) + y·atan2(√z, s)/√z     for z > 0 (complex, quaternions, rotors)
+log x = ½·log(s² + z) + y·atanh(√−z/s)/√−z    for z < 0 (boosts, √−z < s)
+log x = log s + y/s                           for z = 0 (dual numbers)
+√x    = w/2 + y/w,  w = √(2(s + m)), m = √(s² + z)
+```
 
-The domain: s² + z > 0 for log (≥ 0 for √), and s > 0 where z ≤ 0; a
+The domain is s² + z > 0 for `log` (≥ 0 for `sqrt`), and s > 0 where z ≤ 0. A
 negative complex number has its principal values, log(−r) = log r + π i and
-√(−r) = √r i, but a negative quaternion scalar has no axis to turn about.
-Where the argument's type proves the domain, the result is plain (√ of any
-complex number, log of one whose scalar part is positive); else a
-`std::expected` with `error::domain_error`. The output is deduced as for
-`exp`, or named; a named part that may not hold its value makes it an
-`expected` too.
+√(−r) = √r i. A negative quaternion scalar has no axis to turn about. Where the
+argument's type proves the domain, the result is plain, as for √ of any complex
+number; elsewhere it is a `std::expected` with `error::domain_error`.
 
 ```cpp
 using part  = id<"[-4..4] 1/64 round_half_away">;
@@ -243,10 +232,6 @@ math::sqrt<roots>(cplx{part{3} + part{4} * i});   // 2 + 1 i, exactly
 math::log<roots>(cplx{part{3} + part{4} * i});    // an expected: 1.609375 + 0.927734375 i
 ```
 
-The parts are computed as `exp`'s are: in `double` where each has up to 47
-bits, else in double-double, and on the exact engine where that leaves a part
-undecided. An argument outside the domain is found on the exact engine.
-
 ## Examples
 
 ```cpp
@@ -256,29 +241,12 @@ auto zq = z / w;                     // -1 + 2 i, exactly
 auto r  = v * i;                     // -1 m·e₁ + 2 m·e₂: a quarter turn
 ```
 
-- [`complex.cpp`](../../examples/complex.cpp) covers five things:
-  - z·w, the conjugate, |z|² and z / w;
-  - turns of the plane;
-  - Gaussian integers whose part ranges are proved in the type;
-  - the current through an impedance in Ω;
-  - e^(iπ) = −1 on a grid of 2^-20.
-- [`quaternions.cpp`](../../examples/quaternions.cpp) covers five things:
-  - Hamilton's rules at compile time;
-  - Euler's four-square identity;
-  - an exact turn of a vector in metres by q v q⁻¹;
-  - q³ = −1;
-  - the same q as exp of its angle times its axis.
-- [`geometric_algebra.cpp`](../../examples/geometric_algebra.cpp) covers four things:
-  - u v = u⌋v + u∧v with lengths;
-  - a reflection;
-  - the volume and the cross product as a dual;
-  - the exact derivative from the dual numbers.
-- [`colorspace.cpp`](../../examples/colorspace.cpp) covers four things:
-  - lights that add as vectors of inner basis vectors, clamped to the gamut;
-  - the luminance and the map to CIE XYZ as dot products;
-  - a filter as a diagonal map;
-  - a turn of hue: the exact 120° rotor about the grey axis, and e^(iθ) on
-    the chroma plane.
+| Program | Shows |
+|---|---|
+| [`complex.cpp`](../../examples/complex.cpp) | z·w and z / w, turns of the plane, the current through an impedance in Ω, e^(iπ) = −1 |
+| [`quaternions.cpp`](../../examples/quaternions.cpp) | Hamilton's rules at compile time, an exact turn of a vector in metres, a rotor as `exp` of its angle |
+| [`geometric_algebra.cpp`](../../examples/geometric_algebra.cpp) | a reflection, the cross product as a dual, derivatives from dual numbers |
+| [`colorspace.cpp`](../../examples/colorspace.cpp) | colours as vectors with the dot product, a turn of hue |
 
 ## Limits
 
@@ -288,8 +256,8 @@ auto r  = v * i;                     // -1 m·e₁ + 2 m·e₂: a quarter turn
   together, as everywhere in the units. A blade spelled by its basis vectors
   uses one per vector, so m·e₁·e₂·e₃·e₄·e₅ fits, and CGA's pseudoscalar times
   N·m does not.
-- **exp, log and sqrt only.** They need the closed form: their argument's
-  non-scalar parts must anticommute.
+- **`exp`, `log` and `sqrt` are the only functions,** and the non-scalar parts of
+  their argument must anticommute.
 - **No hooks on whole multivectors.** num's store hooks (`on_wrap`, …) and
   the algorithms on quantities work on the parts, not on a whole multivector.
 - **Compile time.** Each multivector operation forms its result type part by

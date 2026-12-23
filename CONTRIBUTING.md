@@ -14,12 +14,8 @@ cmake --workflow --preset gcc-release    # RelWithDebInfo
 ```
 
 The `gcc-*` presets use the `g++` on the path, which must be GCC 16; the
-`gcc16-*` presets name `g++-16` (their build directory is then
-`build/gcc16-debug`, …). `cmake --list-presets=workflow` lists them.
-GoogleTest is the installed one if CMake finds it, else a pinned commit
-fetched with FetchContent (`tests/CMakeLists.txt`).
-
-Configured by hand:
+`gcc16-*` presets name `g++-16`. `cmake --list-presets=workflow` lists them.
+GoogleTest is the installed one, or else fetched. Configured by hand:
 
 ```bash
 cmake -B build -S . -DCMAKE_CXX_COMPILER=g++-16 -DCMAKE_CXX_STANDARD=26
@@ -69,8 +65,21 @@ math functions.
 
 ## Before a pull request
 
-Code is formatted by hand, laid out for the reader; no formatter or lint hook
-runs:
+1. **Run the configurations CI runs** (`.github/workflows/ci.yml`): Debug with
+   sanitizers (`gcc-debug`), Release, `-DLIBQ_MATH_NO_FP=ON`, and Debug with
+   `-DLIBQ_WARNINGS_AS_ERRORS=ON`. There must be no warnings.
+2. **Update the docs and the changelog.** A user-visible change gets an entry
+   under *Unreleased* in [CHANGELOG.md](CHANGELOG.md), and the pages that
+   describe it change with it ([below](#documentation)).
+
+A weekly CI run adds what takes longer: the slow tests, the developer tools, the full
+certify run, TSan, the fuzzer, the [regression
+gate](#comparing-two-versions-of-the-headers), and builds without FMA, on AArch64 and
+on 32-bit x86.
+
+### Style
+
+Code is formatted by hand, laid out for the reader; no formatter runs:
 
 - Allman braces: every block brace on its own line (a one-line body such as
   `{ return Raw; }` stays on one line).
@@ -81,22 +90,6 @@ runs:
 - Locals are brace-initialized where the initializer already has their type
   (`const auto total{a + b};`); `=` stays where a value converts.
 - Comments break at clause and sentence boundaries.
-
-1. **Run the configurations CI runs** (`.github/workflows/ci.yml`): Debug
-   with sanitizers (`gcc-debug`), Release, `-DLIBQ_MATH_NO_FP=ON`, and
-   Debug with `-DLIBQ_WARNINGS_AS_ERRORS=ON`. On a pull request CI builds
-   each in three parts (`LIBQ_PART`), the release ones at `-O2`, and runs
-   the `compile-fail` tests in the last one only. A weekly CI run builds
-   them whole, at `-O3` and with every compile-fail test, and adds the slow
-   tests (`-DLIBQ_SLOW_TESTS=ON`), the developer tools
-   (`-DLIBQ_BUILD_TOOLS=ON`), `-DLIBQ_CERTIFY_FULL=ON`, TSan, the fuzzer
-   (`-DLIBQ_FUZZ=ON`), the regression gate
-   (`tools/perf_gate/weekly_gate.sh`), and release builds on x86-64 without
-   FMA (`-DLIBQ_FMA=OFF`), on AArch64 and on 32-bit x86
-   (`-m32 -msse2 -mfpmath=sse`).
-2. **Update the docs and the changelog.** A user-visible change gets an entry
-   under *Unreleased* in [CHANGELOG.md](CHANGELOG.md), and the pages that
-   describe it change with it ([below](#documentation)).
 
 ## Header smoke tests
 
@@ -116,12 +109,11 @@ without), and a public one into the smoke tests that should see it.
 
 ## Developer tools
 
-`tools/` holds the developer tools (with `LIBQ_BUILD_TOOLS=ON` the
-`tools_check` test keeps them working against the headers): the minimax generator, the
-perf comparison scripts below, `symbol_lengths.sh` (how long the names of
-num and quantity types are, mangled and printed),
-`units_compile_time.sh` (how long the units take to compile) and the gdb
-printers (`tools/gdb`, [values in gdb](docs/advanced/diagnostics.md#values-in-gdb)).
+`tools/` holds the developer tools: the minimax generator, the perf comparison
+scripts below, `symbol_lengths.sh` (how long the names of types are, mangled and
+printed), `units_compile_time.sh` and the [gdb
+printers](docs/advanced/diagnostics.md#values-in-gdb). With `LIBQ_BUILD_TOOLS=ON` the
+`tools_check` test keeps them working against the headers.
 
 ## Generated files
 
@@ -169,11 +161,12 @@ build the current sources, set that file to a newer commit of main.
 
 ## Documentation
 
-The docs are in three levels, mapped in [docs/README.md](docs/README.md):
-[Getting started](docs/getting-started.md), the everyday guides in
-`docs/guide/`, and the details in `docs/advanced/`. A guide stays short and
-links into the advanced pages for the rest.
+The docs have three levels, mapped in [docs/README.md](docs/README.md):
+[Getting started](docs/getting-started.md), the everyday guides in `docs/guide/`, and
+the details in `docs/advanced/`.
 
+- A fact has one home, and other pages link to it. A guide stays short and links to
+  the advanced page for the rest.
 - Every C++ block compiles against the current headers, and a value in a
   comment is the value the code produces.
 - Links are relative, so they work on GitHub and in a checkout.

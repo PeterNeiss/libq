@@ -1,114 +1,91 @@
 # The math engine
 
-How `q::math` rounds every result correctly, what exactly is
-guaranteed, the domains and output ranges of each function, and angles over
-many turns. [Math](../guide/math.md) has the everyday view, and [Writing fast
-code](../guide/fast-code.md#math-functions) the speed.
+How `q::math` rounds every result correctly, what exactly is guaranteed, the
+domain of each function, and angles over many turns. [Math](../guide/math.md) has
+the everyday view, [Writing fast code](../guide/fast-code.md#math-functions) the
+speed.
 
-Every transcendental returns the **correctly rounded point of its output
-grid**, under the output's rounding mode, wherever the engine can decide it,
-at whatever precision that grid needs. A result it cannot decide within its
-precision cap is a deterministic guess; [what is guaranteed](#what-is-guaranteed)
-says when that can happen. So:
-
-- **A result does not depend on how it was computed.** The same value comes
-  out on every platform and GCC build, at compile time and at run time, with or
-  without an FPU, under the build rules of [determinism](determinism.md).
-- **There is no precision ceiling.** A 2⁻¹⁰⁰ output grid gets a correctly
-  rounded result, and inputs and outputs may be grids past 64 bits.
+- **A result does not depend on how it was computed.** The same value comes out
+  on every platform, at compile time and at run time, with or without an FPU,
+  under the build rules of [determinism](determinism.md#the-build-rules).
+- **There is no precision ceiling.** A result on a notch of 2⁻¹⁰⁰ is correctly
+  rounded too, and inputs and outputs may be grids past 64 bits.
 
 ## How it works
 
-A result is computed in fixed point together with an error bound, and both
-ends of that interval are mapped onto the output grid. When they land on the
-same point, that point is the correctly rounded result. When they straddle a
-rounding boundary, the engine computes again at twice the precision (Ziv's
-strategy). A transcendental value lies exactly on a boundary only at a few
-exact inputs (`exp(0)`, `log(1)`, `sqrt(9/4)`, `log2(2^k)`, integer powers);
-the engine recognises those and stores them exactly. Every other value is
-irrational, so the doubling ends, but only up to a cap
-([below](#what-is-guaranteed)).
+The engine computes a result in fixed point together with an error bound, and
+maps both ends of that interval onto the output grid. When they land on the same
+point, it is the correctly rounded result. When they do not, the engine computes
+again at twice the precision (Ziv's strategy).
 
-The precision follows the **output** grid: it starts at the bits that resolve
-the output notch, plus 8 guard bits, with no fixed limit.
+The precision follows the **output** grid: the bits that resolve its notch, plus 8.
+Each call takes the first of four paths that applies, and all four give the same
+point:
 
-Each call takes the first of four paths that applies. All four give the same
-grid point:
-
-| Path | When | Cost |
+| Path | When | What it is |
 |---|---|---|
-| table | the input has at most 256 points, the output has an integer raw, and every result is in range (none in an instrumented build) | one load; the table is computed at compile time |
-| double tier | an FPU is present, the output's value indices stay within ±2⁵², and it needs at most 46–48 bits (by function) | the library's own `double` kernels with a proved error bound |
-| double-double tier | an FPU is present, the output needs more than 36 bits, its value indices and the input's take at most 94 and 126 bits | kernels of about 106 bits with a proved bound of about 2⁻¹⁰⁰, behind lean ones of about 2⁻⁷⁰ where those decide most results |
-| integer path | always; the only path at compile time and without an FPU | Taylor series on compile-time coefficient tables, in wide fixed point |
+| table | the input has at most 256 points and every result is in range | one load; the table is computed while compiling |
+| `double` | the output needs at most 46–48 bits, by function | the library's own `double` kernels with a proved error bound |
+| double-double | the output needs at most 94 bits, and the input 126 | pairs of `double`s, with a proved bound of about 2⁻⁷⁰, or 2⁻¹⁰⁰ where that decides too little |
+| integer | always; the only path at compile time and without an FPU | Taylor series in wide fixed point |
 
-How the floating-point tiers prove their bounds, their minimax polynomials,
-and the speed each guard costs, are in
-[internals.md](../internals.md#10-the-math-engine).
+A fast path returns a point only where its error bound proves it. Otherwise the
+next one decides. [Internals](../internals.md#8-the-math-engine) has the kernels
+and their bounds.
 
 ## What is guaranteed
 
-- **The same point in every build.** Under the build rules of
-  [determinism](determinism.md), every path returns the point the integer
-  path computes. The bounds of the `double` and the double-double kernels are
-  proved.
-- **Exact values are exact.** The rational results — `exp(0)`, `2^−1`,
-  `log10(1000)`, `sqrt(9/4)`, `8^(2/3)`, `hypot(3/2, 2)`, sin 30° — are stored
-  exactly, so a tie between two points or a point under directed rounding
-  rounds correctly. The theorems that make the list complete are named in
-  `math/detail/cores.hpp`, and `tests/math.test.cpp`
-  checks each kind.
-- **Correctly rounded, except within about 2^−4W of a boundary.** W is the
-  start precision (the output's bits plus 8, at least 16). The engine doubles
-  it twice, and a function that can come close to a grid point (tanh x → 1,
-  atan x → 0, √x near 2) runs once more at up to 2048 extra bits. A result still
-  undecided then is stored as the point nearest its last approximation: the
-  same in every build, but possibly the wrong neighbour. Nobody knows a bound
-  that rules this out for an arbitrary grid: the table-maker's dilemma.
-- **Certified by exhaustion, per type pair.** The certify tool computes every
-  input of a pair through the public call and through the integer path
-  alone, certifies it when no result differs and none was guessed, and
-  hashes all its results. [Certifying math](certify.md) shows how to find and
-  certify the pairs your own program uses; [certified.md](../certified.md)
-  lists the library's and the examples', with their hashes.
-  `LIBQ_MATH_INSTRUMENT=1` gives a program of your own the counters
-  (`math::driver`); such a build has no table path, so the counters see every
-  call.
-- **Inverse trigonometry into degrees rounds once.** `asin`, `acos`, `atan`
-  and `atan2` with a named result in degrees or turns (a unit with a factor of
-  π) round once into it. Only `value_cast` of a radian result to degrees rounds
-  a second time, so that angle is not correctly rounded.
-- **Measured accuracy.** [accuracy.md](../accuracy.md) checks every function
-  on dyadic, decimal and 2⁻⁴⁰ grids against a `long double` reference. Every
-  maximum error is 0.5 notch, up to the reference's own error: a result
-  within about 2⁻²⁰ notch of a boundary can read a hair past 0.5.
+- **The same point in every build.** Every path returns the point the integer path
+  computes.
+- **Exact values are exact.** Rational results such as `exp(0)`, `log10(1000)`,
+  `sqrt(9/4)`, `8^(2/3)`, `hypot(3/2, 2)` or sin 30° are recognised and stored
+  exactly, so they round correctly under every mode too. Number theory leaves only
+  a few such inputs per function (Lindemann–Weierstrass, Niven).
+- **Every other result is correctly rounded where the engine decides it,** which
+  leaves out a result within about 2^−4W of a rounding boundary, W being the
+  output's bits plus 8.
+- **An undecided result is a guess, and the same guess in every build.** It is the
+  point nearest the last approximation, so it may be the wrong neighbour.
+- **Inverse trigonometry into degrees rounds once** when the result is named in
+  degrees. A `value_cast` of a result in radians rounds a second time.
+
+### When is a result decided?
+
+An irrational result lies on no boundary, so doubling the precision decides it at
+some point. How far that point is, nobody knows in advance for an arbitrary grid:
+this is the table-maker's dilemma. So the engine stops at four times the start
+precision. Where a function can come close to a grid point (tanh x → 1,
+atan x → 0, √x near 2), it runs once more with the bits that takes, up to 2048.
+`sqrt`, `cbrt` and `hypot` onto a notch 1/q are always decided.
+
+A guess is rare: roughly one input in 2^(3W−9), which is one in 2³⁹ for the
+coarsest outputs and far fewer for finer ones. For the grids of your own program
+you can rule it out, by [computing every input](certify.md). All pairs of the
+library and nearly all of the examples are certified this way
+([certified.md](../certified.md)). [accuracy.md](../accuracy.md) measures the error
+against a `long double` reference: at most half a notch everywhere.
+
+The Lean proofs show for all scalar functions that two builds store the same
+result, over the ranges the [proofs page](../../proofs/README.md) states.
 
 ## Output grids
 
-- **`fn(x)` deduces its output** from the input: the input's notch and policy
-  (plus `round_half_away`), and the function's range over the input's range,
-  computed at compile time and rounded outward (`tan` over the input's
-  branch). The exceptions are fixed ranges: `sin`/`cos` [−1, 1], `atan2`
-  [−π, π]; `hypot`
-  uses the gcd of both notches, `pow` the base's notch, `floor` & co. notch 1.
-- **`fn<per<K>, flags…>(x)`** deduces the output as `fn(x)` does, with the
-  range computed on the notch you name and your flags: its rounding mode
-  (`fn<round_floor>(x)`, whatever `x`'s type says), `clamp`, `wrap`.
-  `pow_base<B, …>(x)`; on quantities `math::sqrt(q, round_floor)` & co.
-- **`fn<Out>(x)` names the output.** The result rounds under `Out`'s
-  mode, and a result past `Out`'s range goes through `Out`'s policy (`clamp`
-  saturates, `wrap` wraps the true value, the default reports). `tan` cannot
-  have a `wrap` output: near a pole its value has no bound. `fn<Out, In>(x)`
-  converts x to `In` first.
-- **Grids off the notch's multiples** (`{{0.5, 10.5}, 1}`) are correctly
-  rounded too; such an output cannot use `wrap`.
-- **Domains are mathematical.** `sin` takes any finite argument, `exp` any
-  whose result fits the output, `log` any positive one. Only the deduced forms
-  of `exp`, `exp2`, `sinh` and `cosh` need |x| ≤ 4096, and a deduced `pow`
-  output must stay below 2⁶⁵⁵³⁶; past that, name an output.
-- **`constexpr`** in every build.
+- **Deduced**: the input's notch and policy, with `round_half_away` where it names
+  no mode, and the function's range over the input's range, rounded outward. `sin`
+  and `cos` always have [−1, 1] and `atan2` [−π, π]; `hypot` takes the gcd of both
+  notches, `pow` the base's, `floor` and the like 1.
+- **Past a named output's range** the policy decides: `clamp` saturates, `wrap`
+  wraps the true value, and a checked output reports. `tan` cannot have a `wrap`
+  output, since its value near a pole has no bound, and neither can a grid off the
+  notch's multiples.
+- **Large arguments**: the deduced forms of `exp`, `exp2`, `sinh` and `cosh` need
+  |x| ≤ 4096, and a deduced `pow` stays below 2⁶⁵⁵³⁶. Past that, name an output.
+  `sin` takes any argument.
 
 ## The functions
+
+`constexpr` in every build, on every storage. A domain limit is checked in the
+input's type and is a compile error.
 
 ### Exact grid operations
 
@@ -136,7 +113,7 @@ These work on grids past 64 bits too, and need no rounding mode.
 | Function | Domain | Deduced output | Errors |
 |---|---|---|---|
 | `sin`, `cos` | all | [−1, 1] | none |
-| `tan` | one branch (kπ − π/2, kπ + π/2): an interval holding a pole does not compile | its range over the branch | `overflow` past `Out` (saturates when `Out` has `clamp`) |
+| `tan` | one branch (kπ − π/2, kπ + π/2): an interval holding a pole does not compile | its range over the branch | `overflow` past `Out` |
 | `atan` | all | (−π/2, π/2), rounded out | none |
 | `asin`, `acos` | [−1, 1] | [−π/2, π/2], [0, π], rounded out | none |
 | `atan2(y, x)` | all; `atan2(0, 0)` is 0 | [−π, π], rounded out | none |
@@ -159,31 +136,16 @@ These work on grids past 64 bits too, and need no rounding mode.
 | `pow_base<B>(x)` | `B` an integer ≥ 2, known at compile time (a builtin, or a grid number of any size) | none | |
 | `pow(base, e)` | base ≥ 0 (a base grid below 0 does not compile); deduced form: Lower(base) > 0 | `expected` only when 0 to a negative power is possible: `division_by_zero`; `overflow` past `Out` | exact for integer exponents, and for p/q when the base is a perfect q-th power |
 
-A domain limit visible in the input's *type* is a compile error; the one
-failure that depends on the *value*, `pow`'s pole, comes back in the
-`std::expected`.
-
-## Storage
-
-Any storage works for inputs and outputs: integer index or value raws, the
-exact fractions of continuous grids, and wide raws past 64 bits, all with the
-same results. The double tier reads an integer input as its index times the
-notch (exact on a dyadic grid) and stores integer outputs as raws.
-
 ## Angles over many turns
 
-No rational notch divides 2π, so how an angle survives many revolutions
-depends on how it is carried.
+No rational notch divides 2π, so how an angle survives many revolutions depends on
+how it is carried.
 
-**Best: an angle in a unit with a factor of π.** With units, a phase can be in
-turns, degrees, or slots of 2π/65536 rad. `math::sin`, `math::cos` and
-`math::tan` reduce such an angle exactly: x·r half turns, for a rational r,
-minus whole quarter turns. Only the rest, at most π/4, is approximated. The
-result rounds once, and Niven's rational values (0, ±1/2, ±1) are exact under
-any rounding mode. Where the angle's value times r is a 64-bit integer ratio,
-the reduction runs in int64 and the rest goes through the double tier's
-kernels, decided as every double-tier result is; `value_cast` across π takes
-the same tier:
+**Best: a unit with a factor of π.** With units, a phase can be in turns, degrees,
+or slots of 2π/65536 rad. `math::sin`, `math::cos` and `math::tan` reduce such an
+angle exactly, by whole quarter turns, and only approximate the rest, at most π/4.
+So it wraps at exactly one turn, and the exact values 0, ±1/2 and ±1 stay exact
+under any rounding mode:
 
 ```cpp
 #include <q/units/math.hpp>
@@ -194,31 +156,17 @@ namespace q::units { inline constexpr auto slot = unit<"slot", "1/32768"_q * pi 
 id<"[0..65535] [slot] wrap"> phase{0, slot};                   // wraps at exactly one turn
 phase += 16384_q * slot;                                       // a quarter turn
 math::sin<per<(1 << 14)>>(phase);                              // exactly 1
-math::cos<per<(1 << 14)>>(120_q * si::degree, round_floor); // exactly −1/2, even under round_floor
+math::cos<per<(1 << 14)>>(120_q * si::degree, round_floor);    // exactly −1/2, even under round_floor
 ```
 
-[`oscillator.cpp`](../../examples/oscillator.cpp) runs a phase counter this
-way, and [`audio_mixer.cpp`](../../examples/audio_mixer.cpp) mixes tones whose
-phase offsets are exact fractions of a turn.
+[`oscillator.cpp`](../../examples/oscillator.cpp) runs a phase counter this way,
+and [`audio_mixer.cpp`](../../examples/audio_mixer.cpp) mixes tones whose phase
+offsets are exact fractions of a turn.
 
-**Unwrapped radians are exact.** An angle accumulated on its own grid
-(`x += step`) stays an exact grid value, and `sin`/`cos`/`tan` reduce any
-argument exactly enough, so only the output's rounding remains: no drift,
-however many turns. [`huge_angles.cpp`](../../examples/huge_angles.cpp) takes
-the sine of 10¹⁸ rad, correctly rounded.
+**Radians that never wrap are exact too.** An angle accumulated on its own grid
+(`x += step`) does not drift, and the functions reduce any argument far enough.
+[`huge_angles.cpp`](../../examples/huge_angles.cpp) takes the sine of 10¹⁸ rad.
 
-**Don't `wrap` a radians angle.** `wrap` folds modulo the grid's period,
-span + notch, which is never exactly 2π: `id<"[0..6.28125] 1/64 wrap">`
-folds every 6.296875 rad, so each revolution shifts the angle by about
-0.014 rad.
-
-Carry a wrapping phase in a unit with a factor of π instead, a slot as above
-or a turn (`unit<"tr", 2_q * pi * si::radian>`): its period is exact, and
-`sin` and `cos` reduce it exactly, so no 2π is ever rounded.
-
-## Without floating point
-
-Under `LIBQ_MATH_NO_FP` (automatic with `-ffreestanding`) the
-floating-point tiers compile out and the integer path computes every result.
-**The results do not change**
-([freestanding](freestanding.md#math-without-cmath-libq_math_no_fp)).
+**Do not `wrap` an angle in radians.** The period, span + notch, is never exactly
+2π: `id<"[0..6.28125] 1/64 wrap">` folds every 6.296875 rad, so each revolution
+shifts the angle by about 0.014 rad.

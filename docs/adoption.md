@@ -156,19 +156,16 @@ pain of knowing.
   const auto v = parse<volume>(text);        // expected<volume, error>: the boundary is where to know
   if (!v)
       return reject(text);
-  const auto louder = *v + volume{10};       // id<"[0..110]">: the type widened, nothing wrapped
+  const auto louder = *v + 10_q;             // id<"[10..110]">: the type widened, nothing wrapped
   ```
 
   `parse` and `try_make` turn untrusted input into a value or an error, at the
   boundary, once ([conversions](guide/conversions.md)).
-- **Checked by default.** Every store is checked unless you write `unsafe`, so
-  you are never silently opted out of the information
-  ([policies](guide/policies.md)). When two types can never fit, the compiler says
-  so before the program runs.
-- **Errors that explain themselves.** A rejected store names the clause that
-  failed, and `explain_assignable` prints the values involved
-  ([reading compiler errors](advanced/diagnostics.md)). Reading the
-  information should not require decoding template noise.
+- **Checked by default.** A store that may not fit names what happens, or it does
+  not compile ([policies](guide/policies.md)). Only `unsafe` opts out, and it is
+  visible in the code.
+- **Errors that explain themselves.** A rejected store says why, and what to write
+  instead ([reading compiler errors](advanced/diagnostics.md)).
 - **No price on the fast path.** Where the range proves a result fits, the
   generated code is the same as the `int` it replaces
   ([performance.md](performance.md)). Knowing does not cost cycles.

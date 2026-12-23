@@ -1,12 +1,9 @@
 # mdspan
 
-`std::mdspan` holds nums and quantities as it holds any element. Two
-opt-in headers add what the element type alone cannot give:
-
-- `<q/id/mdspan.hpp>`: extents from index types, views of
-  existing buffers, and exact sums and products;
-- `<q/units/mdspan.hpp>`: the same for quantities, and a view of
-  quantities in another unit.
+`std::mdspan` holds nums and quantities as it holds any element, and takes nums as
+indices. `<q/id/mdspan.hpp>` adds extents from index types, views of existing
+buffers, and exact sums and products. `<q/units/mdspan.hpp>` does the same for
+quantities, and views them in another unit.
 
 [`image.cpp`](../../examples/image.cpp) blurs an image and reads a heat map
 from raw sensor codes; [`matrix.cpp`](../../examples/matrix.cpp) rotates
@@ -15,10 +12,9 @@ points in Q1.14 and computes Fibonacci numbers by matrix powers.
 ## Indices that prove themselves
 
 A `std::mdspan` takes a num on non-negative integers as an
-[index](../guide/conversions.md#indices), as it is: there is no span type of
-the library's own. The index converts to its value, and its type is the proof
-of the bounds. `extents_of`
-turns index types into extents, so the two agree by construction:
+[index](../guide/conversions.md#indices), and the index type is the proof of the
+bounds. `extents_of` turns index types into extents, so the two agree by
+construction:
 
 ```cpp
 namespace q::units { inline constexpr auto DN = base_unit<"DN", "pixel_value">; }   // a raw pixel value
@@ -38,9 +34,8 @@ The same conversion serves every place where `std::mdspan` takes an index:
 `std::dextents<std::size_t, 2>{rows, cols}`, `img[std::array{r, r}]`. Builtin
 integers keep their meaning and may mix with indices.
 
-A value that may lie past an edge is held to the extent by storing it into
-the index type, by that type's policy, so the boundary rule is part of the
-index type and visible where it applies:
+A value that may lie past an edge is first stored into the index type, so the type's
+policy is the boundary rule:
 
 | Index policy | A value past the extent, stored into the index |
 |---|---|
@@ -76,21 +71,19 @@ template <index_for<image::extents_type, 0> R, index_for<image::extents_type, 1>
 pixel at(const image& m, R r, C c) { return m[r, c]; }
 ```
 
-What the types do not cover is `std::mdspan`'s own precondition: an index
-type that reaches past the extent it is used on, and every dynamic extent,
-which no type knows. libstdc++ checks both when built with
-`_GLIBCXX_ASSERTIONS`.
+Nothing checks an index type that reaches past the extent it is used on, or a
+dynamic extent: that stays `std::mdspan`'s precondition. libstdc++ checks it when
+built with `_GLIBCXX_ASSERTIONS`.
 
 `indices(m)` walks every index tuple, the last index fastest. A static extent
 yields its index type `extent_index_t<E, r>` (`id<key{grid{0, N − 1}}>`),
-which is within bounds by its type; a dynamic extent yields integers:
+which is within bounds by its type; a dynamic extent yields integers. It is for
+clear code: the algorithms below run plain loops, which vectorize better.
 
 ```cpp
 for (auto [r, c] : indices(img))
     img[r, c] = pixel{0, DN};
 ```
-
-`indices` is for clear code. The algorithms below run plain loops.
 
 ## Views of existing buffers
 
@@ -159,9 +152,3 @@ std::array<km, 2> legs{km{1, si::kilo(si::metre)}, km{3, si::kilo(si::metre)}};
 auto mm = q::view_in(std::mdspan{legs.data(), std::extents<std::size_t, 2>{}}, si::milli(si::metre));
 // mm[0].get() is 1000000 mm; the storage is still one byte per leg
 ```
-
-## The header
-
-Both headers are opt-in and need a hosted standard library (`<mdspan>`,
-`<ranges>`). `units/mdspan.hpp` brings the units machinery
-(`units/core.hpp`); include `units.hpp` for the catalog's units.
