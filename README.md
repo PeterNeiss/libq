@@ -3,11 +3,10 @@
 [![CI](https://github.com/PeterNeiss/libq/actions/workflows/ci.yml/badge.svg)](https://github.com/PeterNeiss/libq/actions/workflows/ci.yml)
 
 `libq` is a header-only C++26 library for numbers whose **range and
-step size are part of the type**. Arithmetic widens its result type, so it
-cannot overflow; when a value is stored into a narrower type, a policy you
-pick decides what happens. On top of that number sit physical units, where a
-conversion is an exact rescale of the grid, and math functions that return
-the correctly rounded point of any output grid.
+step size are part of the type**. Arithmetic widens the result type, so it
+cannot overflow. When a value is stored into a narrower type, a policy you
+pick decides what happens. The library also has physical units with exact
+conversions, and math functions that round correctly onto any output grid.
 
 ```cpp
 #include <q/id.hpp>           // the number
@@ -55,8 +54,7 @@ The library needs **GCC 16** in C++26 mode with static reflection
 (`-std=c++26 -freflection`). It has no other dependencies.
 
 **Header-only.** Put [`include/`](include) on the include path and compile
-with `g++-16 -std=c++26 -freflection -I include app.cpp`. Include only the
-headers you use (below): each feature is a header of its own.
+with `g++-16 -std=c++26 -freflection -I include app.cpp`.
 
 **CMake.** Install the library and link the `libq::libq` target, which
 adds `-freflection` for you:
@@ -74,43 +72,40 @@ target_link_libraries(app PRIVATE libq::libq)
 `add_subdirectory` or `FetchContent` on this repository gives the same
 target, without the tests and examples.
 
+Each feature is a header of its own, so a program pays only for what it
+includes:
+
 | Header | Holds |
 |---|---|
-| `<q/fwd.hpp>` | forward declarations: names the types, defines none |
 | `<q/id.hpp>` | the number `id`, its arithmetic, policies, ranges |
 | `<q/math.hpp>` | `q::math`: correctly rounded functions and constants |
 | `<q/units.hpp>` | quantities, the SI and ISQ catalog |
 | `<q/units/math.hpp>` | the math functions on quantities: degrees, roots of units, … |
-| `…/id/io.hpp`, `…/units/io.hpp` | text: `to_string`, `<<`, `std::format`, `parse` (opt-in) |
+| `<q/id/io.hpp>`, `<q/units/io.hpp>` | text: `to_string`, `<<`, `std::format`, `parse` |
 
-Everything is in namespace `q`, the math functions in `q::math`.
-The other opt-in headers are listed in
-[docs/README.md](docs/README.md#headers).
+Everything is in namespace `q`, the math functions in `q::math`. The
+[documentation map](docs/README.md#headers) lists every header.
 
 ## Documentation
 
-Start with **[Getting started](docs/getting-started.md)**, a short tour of
-the ideas. Then:
+Start with **[Getting started](docs/getting-started.md)**, a ten-minute tour.
+Then read the guides for everyday use:
+[grids](docs/guide/grids.md) ·
+[types as text](docs/guide/id.md) ·
+[policies](docs/guide/policies.md) ·
+[arithmetic](docs/guide/arithmetic.md) ·
+[conversions and text](docs/guide/conversions.md) ·
+[ranges and the STL](docs/guide/ranges.md) ·
+[units](docs/guide/units.md) ·
+[math](docs/guide/math.md) ·
+[fast code](docs/guide/fast-code.md).
 
-- **Guides**, for everyday use:
-  [grids](docs/guide/grids.md) ·
-  [types as text](docs/guide/id.md) ·
-  [policies](docs/guide/policies.md) ·
-  [arithmetic](docs/guide/arithmetic.md) ·
-  [conversions and text](docs/guide/conversions.md) ·
-  [ranges and the STL](docs/guide/ranges.md) ·
-  [units](docs/guide/units.md) ·
-  [math](docs/guide/math.md)
-- **Advanced topics**, for the details: exact arithmetic, storage, hooks,
-  the units model, the math engine, determinism, fixed point, bare metal,
-  compiler errors and more.
-
-[docs/README.md](docs/README.md) is the map of all pages.
+[docs/README.md](docs/README.md) maps all pages, with the advanced topics.
 
 ## Examples
 
-[`examples/`](examples/) holds 46 programs; each checks its own output and
-runs as a test (`ctest --preset gcc-debug -L example`). A few to start with:
+[`examples/`](examples/) holds 46 programs, each checking its own output
+([all by theme](docs/README.md#examples)). A few to start with:
 
 - [`basics.cpp`](examples/basics.cpp): clamp, wrap and bounded loops.
 - [`units.cpp`](examples/units.cpp): conversions, kinds, temperatures.
@@ -122,19 +117,14 @@ runs as a test (`ctest --preset gcc-debug -L example`). A few to start with:
 - [`solar_system.cpp`](examples/solar_system.cpp): nanometres across the solar
   system, on a grid past 64 bits.
 
-[docs/README.md](docs/README.md#examples) lists all of them by theme.
-
 ## Status
 
-Under development: the API may change between versions, and each release
-lists what changed in the [changelog](CHANGELOG.md). Not yet proposed for
-standardization; three draft papers are in [docs/proposal](docs/proposal):
-the number ([num.md](docs/proposal/num.md)), quantities
-([quantity.md](docs/proposal/quantity.md)) and correctly rounded math
-([math.md](docs/proposal/math.md)). Developed with
-[Claude Code](https://claude.com/claude-code).
+Under development: the API may change between versions, and the
+[changelog](CHANGELOG.md) lists each change with its replacement. Three draft
+papers for the C++ committee are in [docs/proposal](docs/proposal), not yet
+submitted. Developed with [Claude Code](https://claude.com/claude-code).
 
-Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
+To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

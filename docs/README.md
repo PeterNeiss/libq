@@ -1,11 +1,10 @@
 # Documentation
 
-The pages come in three levels. Read [Getting started](getting-started.md)
-first; it introduces every idea the other pages build on.
+Read [Getting started](getting-started.md) first: it introduces every idea the
+other pages build on. The guides cover everyday use, the advanced pages the
+details.
 
 ## Guides
-
-Everyday use, one task per page.
 
 | Page | Covers |
 |---|---|
@@ -21,18 +20,17 @@ Everyday use, one task per page.
 
 ## Advanced topics
 
-The details behind the guides, and topics most programs never need.
-
 | Page | Covers |
 |---|---|
-| [Exact arithmetic](advanced/exact-arithmetic.md) | how result grids and policies are formed, the division paths, bounded continuous grids, rounding on every kind of grid |
+| [Exact arithmetic](advanced/exact-arithmetic.md) | how result grids and policies are formed, division, rounding on every kind of grid, fractions |
 | [Storage](advanced/storage.md) | which raw integer a grid gets, offset grids, wide raws, grids past 64 bits, raw access |
-| [Hooks and errors](advanced/hooks-and-errors.md) | `on_wrap`, `on_clamp`, `on_error`, the error codes, the handler, which channel reports what |
+| [Hooks and errors](advanced/hooks-and-errors.md) | `on_wrap`, `on_clamp`, `on_error`, the error codes, the error handler |
 | [Text in detail](advanced/text.md) | the printed forms, format specs, the parse grammar |
 | [The units model](advanced/units-model.md) | dimensions, magnitudes, kinds, origins, the catalog, num's algorithms on quantities |
-| [Geometric algebra](advanced/geometric-algebra.md) | basis vectors as units, the signs of their products, multivectors, wedge, contractions, inverses, duals, exp; inner (Rⁿ) and polynomial basis vectors |
+| [Levels](advanced/levels.md) | dB, dBm, octaves: levels, their references, and the ratios they stand for |
+| [Geometric algebra](advanced/geometric-algebra.md) | basis vectors as units, multivectors and their products, `exp`, `log`, `sqrt`; vectors of Rⁿ |
 | [Polynomials](advanced/polynomials.md) | variables as basis vectors, `substitute`, `derivative`, `antiderivative`, `divmod` |
-| [The math engine](advanced/math-engine.md) | how results are rounded correctly, what is guaranteed, angles over many turns |
+| [The math engine](advanced/math-engine.md) | how results are rounded correctly, what is guaranteed, every function's domain, angles over many turns |
 | [Constants](advanced/constants.md) | the mathematical and physical constants |
 | [For fixed-point users](advanced/fixed-point.md) | Qm.n formats as grids, and with units |
 | [mdspan](advanced/mdspan.md) | nums as indices of `std::mdspan`, views of raw buffers, exact sums and matrix products, quantities |
@@ -45,7 +43,7 @@ The details behind the guides, and topics most programs never need.
 
 | Page | Covers |
 |---|---|
-| [Internals](internals.md) | why the library is shaped this way, for contributors |
+| [Internals](internals.md) | how the library works inside, for contributors |
 | [Roadmap](roadmap.md) | what is not implemented, and why |
 | [Resources](resources.md) | prior art, a feature comparison, talks |
 | [Adopting safe numbers](adoption.md) | why safer number types are hard to adopt |
@@ -60,18 +58,20 @@ cover the math engine's decisions.
 
 | Header | Holds |
 |---|---|
-| `<q/fwd.hpp>` | forward declarations: `id`, `key`, `grid`, the policies, `error`, `unit_t`, `reference_t`, `kind_t`, `origin_t` and their keys; names the types, defines none |
+| `<q/fwd.hpp>` | forward declarations: names the types (`id`, `key`, `grid`, the policies, `error`, `unit_t`, …), defines none |
 | `<q/id.hpp>` | the number: `id`, grids, policies, arithmetic, casts, ranges, `cursor`, `std::hash` and `std::numeric_limits` |
 | `<q/id/io.hpp>` | text: `to_string`, `<<`, `>>`, `std::format`, `parse` of a `string_view` |
 | `<q/id/formats.hpp>` | the native formats `uint8` … `int64`, `unorm8` …, `uq8_8` …, and the counters |
 | `<q/id/random.hpp>` | `uniform<B>(rng)` |
 | `<q/id/mdspan.hpp>` | `std::mdspan` support: `extents_of`, `index_for`, `indices`, the accessors, `sum`, `dot`, the matrix products |
-| `<q/math.hpp>` | `q::math`: the functions and the constants |
+| `<q/math.hpp>` | `q::math`: the functions, the counting functions, the constants |
+| `<q/math/integer.hpp>` | the counting functions alone: `factorial`, `binomial`, `gcd`, … |
 | `<q/math/constants.hpp>` | the constants alone (`math::pi`, …), with the engine that computes them |
 | `<q/units.hpp>` | quantities: the machinery and the SI and ISQ catalog |
 | `<q/units/core.hpp>` | the machinery alone, enough for units of your own |
 | `<q/units/io.hpp>` | text of quantities: `to_string`, `<<`, `std::format`, `parse<Q>` with the unit, `>>` into an expected (with `units/core.hpp`; include `units.hpp` for the catalog's units) |
 | `<q/units/math.hpp>` | math on quantities: roots of units, angles in degrees, `value_cast` across π |
+| `<q/units/levels.hpp>` | levels: dB, dBm, dBV, octaves, … with `to_linear`, `to_level`, `power_sum` |
 | `<q/units/random.hpp>` | `uniform<Q>(rng)` |
 | `<q/units/mdspan.hpp>` | `std::mdspan` of quantities, `view_in` (with `units/core.hpp`) |
 | `<q/units/constants.hpp>` | the physical constants as quantities, and their units: `si2019::` (c, h, e, k, N_A, …) and `codata2022::` |
@@ -80,9 +80,9 @@ cover the math engine's decisions.
 | `<q/units/polynomial.hpp>` | polynomials: `substitute`, `derivative`, `antiderivative`, `divmod` |
 
 Each header includes what it needs and nothing more, so a translation unit
-pays only for the features it includes: `id.hpp` parses in about 0.6 s,
+pays only for the features it includes: `id.hpp` compiles in about 0.6 s,
 most of it the standard library, `math.hpp` in about 0.7 s and `units.hpp`
-in about 1.3 s.
+in about 1.1 s.
 
 ## Examples
 

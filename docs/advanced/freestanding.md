@@ -1,64 +1,44 @@
 # Freestanding and bare metal
 
-The core has **no `<system_error>` dependency**, builds no `std::string` on
-its own, and never throws: a failure a program can expect is a value (a
-`std::expected`, an `error&`, a hook), and a precondition goes to one
-**replaceable handler**. The math engine needs no FPU. This page shows how to
-build without exceptions or floating point, and where the limits are. It is
-also the home of `LIBQ_MATH_NO_FP`.
+The library never throws at run time, needs no FPU, and keeps text out of the
+core. This page shows how to build without exceptions or floating point, and
+where the limits are.
 
 > [!IMPORTANT]
-> `-ffreestanding` does not compile today. The library needs static
-> reflection, and libstdc++ 16 ships `<meta>` (`std::define_static_array`)
-> as a hosted header; its freestanding `<optional>` also fails in C++26.
-> Exceptions off and the FP-free math work on a hosted library, which is what
-> the smoke tests check.
+> `-ffreestanding` does not compile today. The library needs static reflection,
+> and libstdc++ 16 has `<meta>` only as a hosted header. Everything below works
+> with a hosted library, which is what the tests check.
 
 **In short:**
 
-- compile with `-fno-exceptions` (nothing throws at run time either way), and
-  install a handler with `set_error_handler` if a trap is not what a broken
-  precondition should do;
-- don't include `id/io.hpp`, `units/io.hpp`, `id/random.hpp` or
-  `units/random.hpp`;
-- for the math without an FPU, build with `LIBQ_MATH_NO_FP`, and
-  `<cmath>` is never included.
+- compile with `-fno-exceptions`;
+- install an error handler, if aborting is not what a broken precondition should do;
+- leave out the headers in this table;
+- define `LIBQ_MATH_NO_FP` for the math without an FPU.
 
-## What needs a hosted library
-
-| Header | Needs |
+| Header | Brings |
 |---|---|
-| every header | `<meta>` (static reflection), hosted in libstdc++ 16 |
-| `id/io.hpp` | also `<string>`, `<ostream>`, `<format>` |
-| `units/io.hpp` | also `id/io.hpp` |
-| `id/random.hpp`, `units/random.hpp` | also `<random>` |
+| `id/io.hpp`, `units/io.hpp` | `<string>`, `<ostream>`, `<format>` |
+| `id/random.hpp`, `units/random.hpp` | `<random>`, and with it `<cmath>` |
+| `id/mdspan.hpp`, `units/mdspan.hpp` | `<mdspan>` |
 
-Beyond `<meta>`, no `<system_error>`, `<string>`, `<ostream>`, `<format>` or
-`<stdexcept>` reaches the core with exceptions off. Under
-`LIBQ_MATH_NO_FP` (no FPU, but a full library) units and their math
-work unchanged: neither header uses floating point.
+## Errors without exceptions
 
-## Two build conditions
+A store that can fail reports through a value: a `std::expected` from `try_make`,
+an `error&`, or a result that says it can fail
+([Policies](../guide/policies.md#which-channel-reports-a-failure)). Test
+`has_value()` and read `error()`; `.value()` would throw.
 
-### 1. Exceptions off: the handler
-
-A store the grids cannot prove names its channel or does not compile, so an
-out-of-range store, a division by zero, a rounding mismatch or a non-finite
-input is a value the program reads. What is left is a broken precondition (a
-cursor stepped past its end, a raw read off the grid): it goes through `q::detail::raise`, which calls the
-installed handler. The **default** handler prints the message and calls
-`std::abort()` on a hosted build, and **traps** on a freestanding one.
-`<stdexcept>` is included only with exceptions on, for the compile-time
-diagnostic of a constant expression.
-
-For anything other than that, install your own handler:
+What is left is a broken precondition, such as a cursor stepped past its end. It
+goes to one handler, which by default prints and aborts. Install your own at
+start-up:
 
 ```cpp
 #include <q/id.hpp>
 
 #include <utility>
 
-// The handler must not return (raise() traps if it does): log, reset, longjmp.
+// Must not return: log, reset, longjmp.
 [[noreturn]] void on_libq_error(q::error code, const char* what) noexcept {
     board_log(std::to_underlying(code), what);   // `what` is a static message
     board_fault_reset();
@@ -67,74 +47,29 @@ For anything other than that, install your own handler:
 
 int main() {
     q::set_error_handler(&on_libq_error);   // returns the previous handler
-    // get_error_handler() reads it; set_error_handler(nullptr) restores the default
 }
 ```
 
-`what` is a static, null-terminated string (`error_message(code)` by default):
-no allocation, no `<string>`.
+## Math without an FPU
 
-### 2. Drop the text layer
-
-`to_string`, `operator<<`, `operator>>` and the `std::formatter`
-specializations live in `id/io.hpp` and `units/io.hpp`, the only headers
-that pull in `<string>`, `<ostream>` and `<format>`. Don't include them, and
-report state through the handler and the error codes instead.
-
-## Errors without exceptions
-
-Besides the handler, errors come back as values, without `std::error_code`:
-
-- construction through `try_make`, an `std::expected<num, error>`;
-- stores and free functions through an `error&` out-parameter;
-- `clamp` and `wrap` policies, which never fail;
-- `std::expected` results of division, math and named outputs (`mul<Out>`,
-  `sum<T>`, `exact_cast<T>`). Test `has_value()` and read `error()`; don't
-  call `.value()`, which would throw.
-
-[Hooks and errors](hooks-and-errors.md#error-codes) shows the surface.
-
-## Math without `<cmath>` (`LIBQ_MATH_NO_FP`)
-
-The math functions (`math::sin`, `cos`, `exp`, `log`, `sqrt`, `pow`, `atan`, …
-in `math.hpp`) work without an FPU. Under `LIBQ_MATH_NO_FP`
-the engine's `double` and double-double tiers, and their `#include <cmath>`,
-are compiled out **entirely**; the integer path computes every result. The
-interface, the output grids, the types **and the values** are unchanged:
-the floating-point tiers only ever return the integer path's point
-([the math engine](math-engine.md#what-is-guaranteed)).
-
-- It turns on by itself when `__STDC_HOSTED__ == 0` (`-ffreestanding`), or set
-  the CMake option `LIBQ_MATH_NO_FP=ON`, or define the macro.
-- The smoke `nofp_smoke` compiles every header but the random ones with a
-  *poison* `<cmath>` first on the include path, so any `<cmath>` that sneaks
-  in breaks the build. The random ones are left out because `<random>`
-  includes `<cmath>`.
-- The whole test suite also runs with `LIBQ_MATH_NO_FP=ON` on a hosted
-  build, units included.
-- Every math function is `constexpr`, so it works at compile time too.
+Under `LIBQ_MATH_NO_FP` the math engine's floating-point paths and their
+`#include <cmath>` are compiled out, and the integer path computes every result.
+The functions, the types **and the values** are the same
+([the math engine](math-engine.md#what-is-guaranteed)); only the speed differs.
+Units and their math work too.
 
 ```bash
 g++-16 -std=c++26 -freflection -DLIBQ_MATH_NO_FP -I include my_app.cpp
 ```
 
+With CMake, set the option `LIBQ_MATH_NO_FP=ON`.
+
 ## Limits
 
-- **It depends on the toolchain.** `-ffreestanding` waits for a libstdc++
-  whose `<meta>` is freestanding; the library does not work around that.
-- **Bare metal.** A bare-metal link also needs `abort` or `__builtin_trap` for the failure path,
-  libm's `sqrt` and `fma` unless `LIBQ_MATH_NO_FP` is on, and a start-up
-  that does not assume a hosted environment.
-- **Exceptions on, freestanding** needs `<stdexcept>` for the compile-time
-  diagnostic of a constant expression: use `-fno-exceptions`.
+- `-ffreestanding` waits for a libstdc++ whose `<meta>` is freestanding. The macro
+  above and a trapping default handler are already in place for it.
+- A bare-metal link needs `abort` for the default handler, and libm's `sqrt` and
+  `fma` unless `LIBQ_MATH_NO_FP` is on.
 
-## A worked example
-
-`tests/freestanding_smoke.test.cpp` is a complete translation unit that
-includes every header but the text ones, with exceptions off. It installs a
-trapping handler and runs clamp, wrap, the error codes and arithmetic:
-
-```sh
-ctest --test-dir <build-dir> -R freestanding_smoke
-# built with -fno-exceptions
-```
+`tests/freestanding_smoke.test.cpp` is a complete program with exceptions off and a
+handler of its own.

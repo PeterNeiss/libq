@@ -1,65 +1,36 @@
 # Roadmap
 
-What is deliberately *not* implemented, as of December 2026, and what would
-unblock each item. Nothing here is a promise of
-a date; the [changelog](../CHANGELOG.md) records what has shipped.
+What is deliberately *not* implemented, as of December 2026, and why. Nothing here
+is a promise of a date; the [changelog](../CHANGELOG.md) records what has shipped.
 
-## Gated on the C++ standard
+## Open
 
-### A heap-backed, unbounded grid number
+- **`-ffreestanding`** waits for a standard library whose `<meta>` is freestanding
+  ([limits](advanced/freestanding.md#limits)).
+- **Other compilers** need C++26 static reflection, which among released
+  compilers only GCC 16 has.
+- **`exp`, `log` and `sqrt` of any multivector.** They exist where the non-scalar
+  parts anticommute ([geometric algebra](advanced/geometric-algebra.md#exp)); an
+  argument such as e₁e₂ + e₃e₄ would need another method.
+- **Interval unions in the type**, such as [−1000, −1] ∪ [1, 1000], would make a
+  division by a range around zero total. Every operator and predicate would have to
+  handle them, so this waits for a use case.
 
-Grids past 64 bits already work by interning limbs in static
-storage ([Storage](advanced/storage.md#grids-past-64-bits)). A *heap-backed*
-bignum as a template argument stays impossible: a class template argument must
-be structural, with public members only ([temp.param]/7), so `std::vector`
-cannot qualify; a pointer argument must point to static storage
-([temp.arg.nontype]); and non-transient `constexpr` allocation ([P1974], after
-C++20's transient [P0784]) has stalled.
+## Declined
 
-## Not gated on the standard
-
-### Units
-
-The gaps found while moving the examples to units. Each one is a library
-change, not an example workaround:
-
-- The [differences from mp-units](advanced/units-model.md#differences-from-mp-units): no
-  representation other than a num. Vectors are
-  [multivectors](advanced/geometric-algebra.md), not vector characters.
-
-### Geometric algebra
-
-- **exp, log and sqrt of an argument without the closed form** (e₁e₂ + e₃e₄
-  in 4-D, as a product of two); exp, log and sqrt with it are there
-  ([geometric algebra](advanced/geometric-algebra.md#exp)).
-
-### Declined or parked
-
-- **`dyn_num`** (bounds known only at run time): declined on design grounds,
-  since there is no space- and time-efficient implementation; not deferred.
-- **Interval unions in the type.** Intel's
-  [safe-arithmetic](resources.md) models disjoint unions
-  (`ival<-1000,-1> || ival<1,1000>`), so a divisor that excludes zero makes
-  division total at compile time. `grid::operator/` already computes the two
-  zero-free halves internally, but expressing the union in the type would
-  touch every operator and predicate, so it stays a sketch until a use case
-  needs it.
-- **Modules.** Parked; modules are C++20, not a blocker.
-- **A shared exact fallback for the math functions.** Each call compiles the
-  exact integer fallback behind its double and double-double tiers once per
-  output type and precision width. Sharing its decision functions across output
-  types (the lattice passed as values) would save at most 8–12 % of the compile
-  time of a math-heavy translation unit (measured December 2026: audio_math
-  −12 %, navigation −11 %, moon_rocket −8 %, most others nothing), for a second
-  mode in the engine's core and slower cold calls. Parked.
-- **A compiled part of the library.** With the wide-integer division and the
-  number text instantiated once in a library (`extern template`), most programs
-  that print would compile 4–8 % cheaper and text-only ones up to 17 %
-  (measured December 2026). Declined: libq stays header-only. Sharing that code
-  between widths inside one program gains nothing, since each program still
-  emits a copy.
-- **`<ranges>` out of the core.** It costs every program about 3 % of its
-  headers, but `std::ranges::view_interface` has no other standard header.
-
-[P0784]: https://wg21.link/p0784
-[P1974]: https://wg21.link/p1974
+- **Bounds known only at run time.** There is no implementation that is efficient
+  in space and time.
+- **Representations other than a num** for a quantity, such as `double`. The exact
+  conversions and sums rest on the num
+  ([differences from mp-units](advanced/units-model.md#differences-from-mp-units)).
+- **A grid number on the heap.** A template argument has to be structural, which
+  excludes a `std::vector`, and non-transient `constexpr` allocation is not in the
+  standard. Grids past 64 bits [work without it](advanced/storage.md#grids-past-64-bits).
+- **C++20 modules.** The library is header-only.
+- **A compiled part of the library.** Programs that print would compile 4–8 %
+  cheaper, most others not at all (measured December 2026).
+- **One shared integer path for all math functions.** It would save 8–12 % of the
+  compile time of a math-heavy program, for a second mode in the engine's core and
+  slower rare cases (measured December 2026).
+- **`<ranges>` out of the core.** It costs every program about 3 % of its headers,
+  but `std::ranges::view_interface` has no other header.

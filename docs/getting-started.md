@@ -6,7 +6,8 @@ takes about ten minutes; the [guides](README.md#guides) take each idea further.
 ## Your first program
 
 The library needs GCC 16 in C++26 mode with static reflection. It is
-header-only: put [`include/`](../include) on the include path.
+header-only: put [`include/`](../include) on the include path. Each feature is a
+[header](README.md#headers) of its own.
 
 ```cpp
 #include <q/id.hpp>
@@ -25,11 +26,7 @@ int main() {
 g++-16 -std=c++26 -freflection -I include first.cpp && ./a.out
 ```
 
-With CMake, link the `libq::libq` target instead ([README](../README.md#getting-it)).
-Each feature is a header of its own, so a program includes only what it uses:
-the number, its text, the math, the units
-([headers](README.md#headers)). `<q/fwd.hpp>` names the types without
-defining them, for headers that only pass them along.
+With CMake, link the `libq::libq` target ([README](../README.md#getting-it)).
 
 ## A number with a grid
 
@@ -88,9 +85,8 @@ int  n = 150;                     // read at run time
 auto m = id<"[0..100]">::try_make(n);   // a std::expected: error::overflow
 ```
 
-Nothing throws. A store that the grids cannot prove to fit names what happens
-(`try_make`, `clamp`, `wrap`, an `error&`, an `on_error` hook) or does not
-compile.
+Nothing throws. A store that the types cannot prove to fit names what happens
+(`try_make`, a flag, a place for the error) or does not compile.
 
 A value between two notches needs permission to round:
 
@@ -99,12 +95,9 @@ using hundredths = id<"[0..1000] 1/100 round_half_away">;
 hundredths x{19.999};             // 20.00
 ```
 
-The policies are `clamp`, `wrap`, the rounding modes (`round_half_away`,
-`round_floor`, `round_ceil`, `round_half_even`, `round_toward_zero`) and
-`unsafe`, which drops the checks. Combine them with `|`:
-`id<"[0..100] clamp|round_half_away">`.
-[Policies](guide/policies.md) has the details, including every way a store
-reports.
+Combine `clamp` or `wrap` with a rounding mode by `|`:
+`id<"[0..100] clamp|round_half_away">`. [Policies](guide/policies.md) has all
+flags, and every way a store reports.
 
 ## Reading values out
 

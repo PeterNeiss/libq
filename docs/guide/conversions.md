@@ -1,7 +1,6 @@
 # Conversions and text
 
-How values cross the boundary of a num: native numbers in and out,
-casts, comparisons, and text.
+How values get into a num and out again: native numbers, comparisons and text.
 
 ```cpp
 id<"[0..1000]"> b{42};                     // in: from an int
@@ -13,10 +12,9 @@ auto p = parse<id<"[0..1000]">>("42");     // text in: a std::expected
 
 ## Into a num
 
-A num is built from an integer, a `double`, a `float` or another
-num (a constant such as `0.1_q` is one). The store follows the type's [policy](policies.md): a value
-out of range or between notches is an error unless the policy clamps, wraps
-or rounds.
+A num is built from an integer, a `float`, a `double` or another num, under the
+type's [policy](policies.md). A character or a `bool` is no number: write
+`T{c - '0'}` or `T{b ? 1 : 0}`.
 
 | Write | For |
 |---|---|
@@ -45,17 +43,12 @@ conversion_loses<bounded>(150);       // true: either of the two
 | `x.numerator()`, `x.denominator()` | the exact value in lowest terms, as nums on the integers: `3` and `16` for 0.1875 (`.to<int>()` reads them) |
 | `x.step()` | the count of notches above Lower, a `step_t<T>`; `T::from_step(i)` goes back |
 
-The type of `to<T>()` says whether it can fail: where `T` holds the whole
-grid it is a plain `T`, with nothing to check; elsewhere it is a
-`std::expected`. `T::from_step(i)` follows the same rule: a plain `T` where
-every value of `i` is a step of `T`, else an expected.
+So the type of `to<T>()` says whether it can fail, and so does the type of
+`T::from_step(i)`. `x.to<int>()` of 2.75 is `error::rounding_error`, and
+`x.to<int>(round_floor)` is 2.
 
-A fraction into an integer type needs permission to round, as a store does:
-`x.to<int>()` of 2.75 is `error::rounding_error`, `x.to<int>(round_floor)`
-is 2. A `float` or `double` result is rounded once from the exact value.
-
-`to` is a free function too, `to<T>(x)`, which spares generic code the
-`x.template to<T>()` spelling.
+In generic code, the free function `to<T>(x)` spares the spelling
+`x.template to<T>()`.
 
 ## Indices
 
@@ -77,20 +70,18 @@ a[r] = 1;       // also std::vector, std::span, std::mdspan, a builtin array
   11 of a larger array. A grid with a negative or fractional value is no
   index (`x.to<T>()` reads it), and neither is a cursor, whose end lies one
   past the last index.
-- No builtin operator takes an index except the subscript and the pointer
-  arithmetic behind it: `n + x`, `n += x`, `x << 2`, `x & 1` and `if (x)` do
-  not compile, so the arithmetic stays on nums.
+- Only the subscript takes an index. `n + x`, `n += x`, `x << 2`, `x & 1` and
+  `if (x)` do not compile, so the arithmetic stays on nums.
 - The index type is the proof of the bounds, so give a container the extent
-  its index reaches. A result is an index where its grid is: `a[r + 1_q]`
-  compiles, and reaches 480. Store it into the index type first where that
-  matters, by its policy: `row{r + 1_q, clamp}`.
+  its index reaches. The type of `r + 1_q` reaches 480, one past the end above,
+  and `a[r + 1_q]` compiles. Store the result into the index type first:
+  `row{r + 1_q, clamp}`.
   [mdspan](../advanced/mdspan.md) builds extents from index types and
   checks an index type against an extent.
 
 ## Comparing
 
-A num compares with other nums, integers and rationals, exactly, and
-without narrowing either side:
+A num compares with other nums and with integers, exactly:
 
 ```cpp
 id<"[0..100]"> a{42}, c{58};
@@ -100,9 +91,9 @@ a + c == 100;     // true
 // a < 50.5;      // does not compile: no comparison with a double
 ```
 
-A num does not compare with a `double`, because 0.1 is not 1/10 in
-binary: a num holding 1/10 would compare unequal to 0.1. Compare with
-`0.1_q`.
+A `double` is rejected because 0.1 is not 1/10 in binary: a num holding 1/10
+would compare unequal to 0.1. Compare with `0.1_q`. A `bool` or a character is
+rejected too.
 
 ## Printing
 
@@ -143,14 +134,13 @@ It reads every form `to_string` prints: `-1'000`, `1.25`, `1.5e2`, `0xff`,
 
 ## Quantities
 
-A quantity converts like its number, with the unit spelled out: `q.in(u)`
-changes the unit exactly, `q.numerical_value_in(u)` gives the num in unit
-`u`, and text
-prints the number and the unit (`5 km`). See [Units](units.md#conversions).
+A quantity converts like its number, with the unit named: `q.in(u)` changes the
+unit, `q.numerical_value_in(u)` gives the num in unit `u`, and text has the
+number and the unit (`5 km`). See [Units](units.md#conversions).
 
 ## Details
 
 - [Text in detail](../advanced/text.md): every printed form, the format specs
   and how they round, the parse grammar, `parse_exact`.
-- [Determinism](../advanced/determinism.md#conversions-to-and-from-double):
-  how a `double` is read and written.
+- [Determinism](../advanced/determinism.md#the-build-rules): the build rules for
+  conversions with `double`.

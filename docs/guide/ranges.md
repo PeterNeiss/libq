@@ -20,10 +20,8 @@ point and wrap once past the end:
 for (auto i : num_range<bin>{5}) std::cout << i;   // 5 6 7 8 9 0 1 2 3 4: a ring in age order
 ```
 
-Both are random-access sized ranges, so views and algorithms compose with
-them, and `[i]`, `size()` and `back()` cost nothing. A grid of more than 2⁶³
-values (`uint64`, `int64`, a grid past 64 bits) gets a bidirectional range
-without a size instead: `begin`, `end`, `++`, `--`, `std::views::take`.
+Both are sized random-access ranges, so views and algorithms compose with them.
+A grid of more than 2⁶³ values gives a bidirectional range without a size.
 
 ```cpp
 num_range<bin> r;
@@ -59,9 +57,9 @@ quantity, and the step is a number in the quantity's unit.
 
 ## Standard algorithms
 
-Nums and quantities sort, search and compare like integers, and as fast.
-A predicate on quantities compares with a value of the same kind, never a bare
-number; here the readings are ℃ points:
+Nums and quantities sort, search and compare like integers, and as fast. A
+quantity compares with a value of its kind, never with a bare number; here the
+readings are ℃ points:
 
 ```cpp
 constexpr auto deg_C = si::degree_Celsius;
@@ -83,12 +81,9 @@ matrix products.
 
 ## `min`, `max`, `midpoint`
 
-`min`, `max` and `midpoint` are found by argument-dependent lookup, so
-unqualified calls in generic code work. On two different grids, the result
-type holds exactly the values the result can take: `min` of
-`id<"[0..100]">` and `id<"[0..10]">` is an `id<"[0..10]">`. `midpoint` is
-the **exact** mean, on a grid with half the notch: unlike `std::midpoint` on
-integers, it neither rounds nor overflows.
+Call these unqualified. The result type holds what the result can be: `min` of
+an `id<"[0..100]">` and an `id<"[0..10]">` is an `id<"[0..10]">`. `midpoint` is
+the **exact** mean, on half the notch.
 
 ```cpp
 id<"[0..100]"> a = 30, b = 71;
@@ -97,8 +92,7 @@ auto lo  = min(a, c);           // 4, an id<"[0..10]">
 auto mid = midpoint(a, b);      // 50.5, exactly
 ```
 
-There is no `clamp` function: `clamp` is the policy flag. To clamp a value,
-store it with the flag: `T{v, clamp}`.
+There is no `clamp` function, since `clamp` is a policy flag: write `T{v, clamp}`.
 
 ## Hashing and limits
 
@@ -132,5 +126,5 @@ adds `uniform<Q>(rng)` for quantities and points.
 
 - [`ranges.cpp`](../../examples/ranges.cpp) and
   [`algorithms.cpp`](../../examples/algorithms.cpp) run these on real data.
-- [Determinism](../advanced/determinism.md#other-surfaces): what a seed and a
-  hash guarantee across platforms.
+- [Determinism](../advanced/determinism.md): what a seed and a hash guarantee across
+  platforms.

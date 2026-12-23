@@ -1,17 +1,14 @@
 # Resources: prior art and talks
 
-`libq` did not appear in a vacuum. The idea that a number's range belongs in its
-*type*, that arithmetic should *widen* that range automatically, and that
-fixed-point and overflow safety deserve first-class library support has been
-explored by several excellent projects. This page collects the prior art that
-shaped `libq`'s thinking, plus talks worth watching if these ideas are new to
-you.
+Several excellent projects explored the ideas behind `libq` before it: that a
+number's range belongs in its *type*, that arithmetic should *widen* that range, and
+that fixed point deserves library support. This page compares them, and lists talks
+worth watching if these ideas are new to you.
 
 ## Feature matrix
 
-How `libq` compares to the projects below. This is meant to be *fair*, not
-flattering — see the caveat after the tables. Legend: **●** full · **◐**
-partial / related · **○** no · **—** not applicable.
+This is meant to be *fair*, not flattering; see the caveat after the tables.
+Legend: **●** full · **◐** partial or related · **○** no · **—** not applicable.
 
 **Numeric model & capabilities**
 
@@ -32,7 +29,7 @@ partial / related · **○** no · **—** not applicable.
 
 | Library | Header-only | Single header | Min C++ | License | Maturity / status |
 |---|---|---|---|---|---|
-| **libq** | ● | ○ ⁹ | C++26 (reflection) | Apache-2.0 WITH LLVM-exception | **under development (v0.14.0) · single-author · not yet battle-tested** |
+| **libq** | ● | ○ ⁹ | C++26 (reflection) | Apache-2.0 WITH LLVM-exception | **under development · single-author · not yet battle-tested** |
 | **bounded::integer** | ○ (C++ modules) ⁸ | ○ | C++20+ (clang 22+) | BSL-1.0 | mature · active |
 | **Intel safe-arithmetic** | ● | ○ | C++20 | BSL-1.0 | **pre-release · WIP (not for production)** |
 | **Boost.SafeNumerics** | ● | ○ | C++14 | BSL-1.0 | mature (Boost) |
@@ -53,8 +50,8 @@ Notes:
 6. `ranged<T>` constrains a range; repo archived April 2026 with only `trapping<T>` fully implemented.
 7. `Trigonometric` / `ExpLog` / `Root` mix-ins delegate to `<cmath>` on the wrapped type.
 8. implemented as C++20 modules, so not header-only in the classic sense.
-9. a header per feature (the number, its text, the math, the units, …) and a forward-declaration header (`<q/fwd.hpp>`), so a translation unit pays only for what it includes — SafeInt (`SafeInt.hpp`) and PSsst (`pssst.h`) are authored as a single file; the rest ship a multi-header tree (fpm, e.g., splits `fixed.hpp` / `math.hpp` / `ios.hpp`).
-10. core compiles `-fno-exceptions` (no `<system_error>`; a replaceable `error_handler`; strings/printing only in the opt-in `q/id/io.hpp`). `LIBQ_MATH_NO_FP` compiles the `<cmath>` dependency out of `q::math` entirely; `-ffreestanding` waits for a freestanding `<meta>` — see [freestanding.md](advanced/freestanding.md). The units' text (`units/io.hpp`) needs a hosted library.
+9. a header per feature, so a translation unit pays only for what it includes. SafeInt (`SafeInt.hpp`) and PSsst (`pssst.h`) are a single file; the rest ship several headers.
+10. compiles with `-fno-exceptions` and, under `LIBQ_MATH_NO_FP`, without `<cmath>`; `-ffreestanding` waits for a freestanding `<meta>` ([freestanding.md](advanced/freestanding.md)).
 11. C++20 modules (clang-only) with throwing policies; no documented freestanding / no-exceptions path.
 12. `-fno-exceptions` via the compile-time `trap` exception policy; the default policy throws.
 13. non-throwing overflow tags (`native` / `saturated` / `undefined`) and no `<cmath>`, but no explicit `-ffreestanding` guarantee.
@@ -69,29 +66,23 @@ Notes:
 
 Freestanding marks are best-effort from each project's docs as of June 2026 — corrections welcome.
 
-A filled-in cell is **not** a verdict. The mature, widely deployed options here
-(Boost.SafeNumerics, SafeInt, CNL, fpm) have years of production hardening, broad
-compiler support, and wide use; `libq` is at its fourteenth release (0.14.0, December 2026),
-under development, single-author, and not yet battle-tested. What `libq` brings that the others
-don't combine is *rational* grids with arbitrary `[lower, upper]` bounds **and**
-reproducible transcendental math over those grids — not dominance of every
-column. Pick the tool that fits: if you need overflow-safe plain integers,
-`bounded::integer` or Boost.SafeNumerics are proven; for pure fixed-point DSP,
-`fpm` or CNL; `libq` is for when the *domain* of a value is part of its type.
+A filled-in cell is **not** a verdict. Boost.SafeNumerics, SafeInt, CNL and fpm have
+years of production use and broad compiler support; `libq` is under development, by a
+single author, and not yet battle-tested. What it combines, and the others do not, is
+*rational* grids with any `[lower, upper]`, reproducible math over them, and units.
+Pick the tool that fits: for overflow-safe plain integers, `bounded::integer` or
+Boost.SafeNumerics; for pure fixed-point DSP, `fpm` or CNL; `libq` where the *domain*
+of a value is part of its type.
 
 ## Implementation patterns considered and not adopted
 
-- **CRTP operator mix-ins** (PSsst, Boost's operator generation) — `libq`'s
-  operators dispatch on storage shape with `if constexpr`, which a generic
-  mix-in base can't see.
-- **Selectable promotion policies** (Boost.SafeNumerics `native`/`automatic`) —
-  a "native" mode would bring back the silent narrowing the library prevents.
-- **Constraint/verifier splitting** (type_safe) — the policy bitmask plus the
-  `on_*` actions already separate what is enforced from what happens.
-- **Wrapper stacking** (CNL's `overflow<rounding<scaled<int>>>`) — one flat
-  policy set keeps flag interactions in one place.
-- **Disjoint interval unions** (Intel safe-arithmetic) — a
-  [roadmap sketch](roadmap.md).
+- **CRTP operator mix-ins** (PSsst, Boost): `libq`'s operators choose their code by
+  the storage, which a generic base cannot see.
+- **Selectable promotion policies** (Boost.SafeNumerics): a "native" mode would bring
+  back the silent narrowing the library prevents.
+- **Wrapper stacking** (CNL's `overflow<rounding<scaled<int>>>`): one set of flags
+  keeps their interactions in one place.
+- **Disjoint interval unions** (Intel safe-arithmetic): [open](roadmap.md#open).
 
 ## Related libraries
 
@@ -142,11 +133,10 @@ column. Pick the tool that fits: if you need overflow-safe plain integers,
 
 ## Units libraries
 
-`units.hpp` follows the design of mp-units, without depending on it; the
-other libraries here shaped the field. What sets `units.hpp` apart is the
-number: always a num, so a conversion is an exact rescale of its grid and
-a mixed-unit sum cannot overflow. The others take any arithmetic type as the
-number, and are far more mature.
+`units.hpp` follows the design of mp-units, without depending on it. What sets it
+apart is the number: always a num, so a conversion is exact and a mixed-unit sum
+cannot overflow. The other libraries take any arithmetic type, and are far more
+mature.
 
 - **[mp-units](https://github.com/mpusz/mp-units)** (Mateusz Pusz) — the
   modern C++20 units library behind the WG21 proposal

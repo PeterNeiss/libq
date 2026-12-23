@@ -1,97 +1,20 @@
 # Proofs
 
 Lean 4 proofs that the math engine gives the same result in every build, and that its kernels keep their error bounds.
-This table says what is proved.
 
-| Claim | `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `log10`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `atan`, `atan2`, `asin`, `acos`, `pow`, `pow_base`, `sqrt`, `cbrt`, `hypot`; `sin`, `cos`, `tan` and `value_cast` across π; `asin`, `acos`, `atan` and `atan2` into units with a factor of π |
+They cover every function that rounds a number: the roots and `hypot`, the trigonometric, exponential and hyperbolic
+functions, the logarithms, the powers, and all their inverses. They also cover the functions of angles in degrees or
+turns, and `value_cast` across π. Not covered are the sums of levels and the functions of multivectors, whose integer
+path takes some error bounds from doubles.
+
+| Claim | Proved |
 |---|---|
-| The decision steps are right: where one decides, the slot is the one the true value rounds to | **proved** |
-| The kernel of the `double` tier stays within its bound, in every build | **proved** at every polynomial size |
-| The lean and the full kernel of the double-double tier stay within their bounds, in every build | **proved** |
-| The integer path's core stays within its error, at every precision | **proved** (the logarithms, the inverse hyperbolics and the powers: up to 2¹⁴ bits; the arctangents: up to 8000; `asin` and `acos`: up to 4096) |
-| The integer path decides every result that a fast tier decides, so it does not guess there | **proved** |
-| Two builds store the same result | **proved** |
-
-The proofs of these functions (`trig_determinism`, `tan_determinism`, `exp_determinism`, `exp2_determinism`, `log_determinism`,
-`logB_determinism`, `hyp_determinism` for `sinh` and `cosh`, `tanh_determinism`, `asinh_determinism`, `acosh_determinism`,
-`atanh_determinism`, `atan_determinism`, `atan2_determinism`, `arc_determinism` for `asin` and `acos`, `pow_determinism`,
-`powBase_determinism` for a constant to the power x, `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism`;
-`piTrig_determinism` for `sin` and `cos` of angles in degrees or turns, `piTan_determinism` for their `tan`,
-`piCast_determinism` for `value_cast` across π, `piArcsin_determinism` for `asin` and `acos` into such units,
-`piAtan_determinism` and `piAtan2_determinism`)
-cover:
-
-- **Arguments**: radians up to 2²⁰ for `sin`, `cos` and `tan`, up to 700 for `exp`, `sinh` and `cosh`, 1000 for `exp2` and 300
-  for `tanh`, from 2⁻⁶⁴ to 2⁶⁴ for the logarithms and the base of `pow`, up to 2⁶⁴ for `asinh` and `acosh` and all of
-  (−1, 1) for `atanh`, with exponents up to 2⁶⁴, and up to 1000 for
-  `pow_base`; 0 and magnitudes from 2⁻²⁵⁶ to 2⁴⁰⁰ for the roots; for `atan` and `atan2` any on the double tier (an x of
-  `atan2` 0 or from 2⁻⁶⁴) and 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier; for `asin` and `acos` all of [−1, 1] on
-  the double tier, and 0 or from 2⁻²⁵⁶ on the double-double tier; across π every angle whose t = x·n/d half turns has a
-  denominator of at most 2¹⁰³² (the deep step's bits; 2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole,
-  as `pi_tan_facts` finds for the angle's grid), and on the double tier every input that reduces in int64
-  (`pi_scaled::ints`); into units (n/d)·π the radian arguments, for n and d below 2⁵³ and d/n below 2⁴⁰, with the
-  integer path's precisions up to 4096 bits. That is as far as the fast tiers go, and every input of 64 bits for the
-  logarithms, `pow` and the roots.
-- **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
-- **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
-
-Across π an angle x·(n/d)·π is t = ±x·n/d half turns, reduced exactly by k = round(2t) quarter turns: the double tier in
-int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approximated (`piReduce_spec`, `piTrigR_err`).
-`exact()` gives Niven's values, ±½ and ±1 where 6t is an integer (`piTrigExact_spec`); any other sin or cos that is not 0
-is at least 1/den from it (`sin_pi_rat`, Jordan's inequality), which the deep step of 2·near − 16 bits resolves.
-`value_cast`'s core is within 2 units at W + 2, an interval of 2^-W; its double bound of 2⁻⁵⁰·|y| leaves room for that
-(`piCast_last`). At 0 its bound is 0, and its answer is the exact one.
-`tan` across π reads the radian tan's polynomials at the same r; the reduction's rounding moves it by at most 4.77·U of
-itself, which the bound's 2⁻⁵⁰·|t| covers (`piTan_kernel`). No grid holds a pole, and the lattice keeps 2^-KMax from
-each, so |cos| ≥ 2^(1−KMax) and |tan| ≤ 2^(KMax−1) (`piTan_far`): the core resolves cos and takes no stand-in. Its error
-grows as tan², which past 1 the 2⁻⁵⁰·|t| leaves room for; below 1 a value that is not 0 is at least |sin| ≥ 2/den from
-it, which the deep step of near bits resolves (`piTan_last`). `exact()` gives 0 and ±1 where 4t is an integer
-(`piTanExact_spec`).
-The arcs into a unit (n/d)·π scale the radian full kernel's value and bound by c = fl(d/(n·π)), within 2.37·U of its
-value; the bound's factor 1 + 2⁻⁵⁰ and its 2⁻⁵¹·|y| cover c's and y's roundings (`piArc_kernel`). Their integer path
-scales the radian core's value at Amp + Down + 4 more bits (`piArcCore_spec`). `exact()` gives the angles that are
-rational multiples of π, where Niven's theorem allows them (`arcHalf_spec`, `atanHalf_spec`, `atan2Half_spec`); any other
-is the radian gap times d/(n·π) ≥ 2^-(Down+3) from 0, which the Down bits of the core keep (`piArc_gap`).
-
-**Outside the proofs** are the sums of levels, and the functions of multivectors, whose integer path takes some of its error
-bounds from doubles: a build's fusing could change such a bound, and so a guess at the precision cap.
-
-`tan`'s bounds say nothing next to a pole. There no tier decides, which its proof shows from the decision itself, and the
-integer path resolves the pole in its deep step.
-
-`acosh` next to 1 and `atanh` next to ±1 take more care. A reading of `atanh`'s input can round to ±1 or one or two last
-bits past it, where the code's quotient is infinite or its bound so large that it decides nothing: `check.sh` runs the
-kernels at each of these doubles (`ahyp_pole`), and the proof leaves such a call to the integer path (`atanhPole`). Where
-the double tier decides, its bound puts the input's rounding within half of the distance to the pole, and there the
-first order of the move is within the bound. A double-double reading's low part stays within half a last bit of its high
-part, so its distance to ±1 is at least half of the high part's.
-
-`asin` and `acos` add the input's rounding times the slope 1/√(1 − x²), taken at the double that the tier reads. Where
-that double is ±1 and the reading inexact, or past ±1, the slope is infinite or no number and nothing decides: the proofs
-leave such a call to the integer path (`asinPole`, `ddAsinFar`). Elsewhere the distance to ±1 shrinks by at most half
-between the reading and the input, and the move stays within what the bound adds (`arcsin_move`, `arcsin_read_move`).
-`asin` is exact at 0 and `acos` at 1; any other result is at least 2^-(bits + 2) from 0, where bits are those of the deep
-step (`input_bits`).
-
-The deep step of `asinh`, `acosh`, `atanh` and `atan` takes the bits of the input's denominator (`input_den_bits`): a result
-that is not exact is at least 2^-(bits + 2) from it. `atan2`'s adds those of y's denominator and of x's magnitude
-(`in_mag`); the proof asks that bits ≤ 2048, where the deep step stops. Both of its tiers
-skip the range check where the output holds [−4, 4]. The double-double reduction's t can be a pair below 2⁻¹³⁵ that is no
-double-double, but only next to a table entry past atan(1/64), which then dominates the sum.
-
-A call that no tier answers takes the integer path in every build, so there is nothing to prove (`untiered`): `pow` of 0 or
-with |e·ln b| past 745, `pow_base` of a base past 64 bits. A result of `pow` too small for every precision leaves the
-integer path at its stand-in for a tiny value, and the proof shows that this rounds as the true value does.
-
-The integer path of the roots is within one unit at every precision, so four times the start precision decides wherever a
-tier does. `std::sqrt` is the correctly rounded root in every build. For the input 0 the double tier's bound is 0, and its
-answer is the exact result.
-
-The double-double bounds of `sinh` and `cosh` are proved for |x| ≤ 278. Past 277 the results lie past 2³⁹⁰, so past every
-output that this tier takes, and the proof shows that it decides nothing there.
-
-`log`'s table has 24 guard bits at every precision, so its error does not stay within the stated one without end; outputs
-and inputs need at most a few thousand bits.
+| The decision steps are right: where one decides, the slot is the one the true value rounds to | yes |
+| The kernels of the `double` tier stay within their bounds, in every build | at every polynomial size |
+| The lean and the full kernels of the double-double tier stay within their bounds, in every build | yes |
+| The integer path stays within its error | at every precision; up to 2¹⁴ bits for the logarithms, the inverse hyperbolics and the powers, 8000 for the arctangents, 4096 for `asin` and `acos` |
+| The integer path decides every result that a fast tier decides, so it does not guess there | yes |
+| **Two builds store the same result** | yes, over the ranges [below](#what-the-theorems-cover) |
 
 ## Run it
 
@@ -99,10 +22,51 @@ and inputs need at most a few thousand bits.
 proofs/check.sh
 ```
 
-It checks the proofs, then compares the Lean definitions with the C++. It needs
-[elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16 for the comparison. The first run
-downloads about 2.5 GB into `proofs/.lake`, which git ignores; after that it takes about three minutes (six
-minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's three standard ones fails it.
+It checks the proofs, and then compares the Lean definitions with the C++. It needs
+[elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16. The first run downloads about 2.5 GB
+into `proofs/.lake`, which git ignores; after that it takes about three minutes, or six when all proofs are built
+again. `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's
+three standard ones fails it.
+
+**The definitions and the C++.** The Lean definitions are written by hand, so a test connects them with the code.
+`cases.cpp` prints what the library's own functions give on random inputs, and `Check.lean` computes each result
+again, on exact fractions: it has to be the same to the last bit. The tables of the double-double tier, the constants
+and the coefficients are compared one by one, and the code's bounds have to be as large as the proofs need. So a
+change to a decision step, a kernel or a bound in the C++ fails `check.sh` until the Lean side follows.
+
+**What the proofs take for granted:**
+
+- `wide_int` is an integer: its width holds every value.
+- GCC keeps the build rules of [determinism.md](../docs/advanced/determinism.md#the-build-rules).
+- No overflow, infinity or NaN: a double has no largest exponent here. In the code those fail the decisions' tests.
+- An exact result is stored correctly rounded (`store_exact`).
+
+## What the theorems cover
+
+A `Build` rounds every operation to a nearest double, with any rule for ties, rounds a square root once, and fuses any
+set of products into the sums after them (`-ffp-contract=fast`). The theorems hold for every `Build`.
+
+| Function | Theorem | Arguments |
+|---|---|---|
+| `sin`, `cos`; `tan` | `trig_determinism`; `tan_determinism` | up to 2²⁰ |
+| `exp`; `exp2` | `exp_determinism`; `exp2_determinism` | up to 700; up to 1000 |
+| `log`; `log2`, `log10` | `log_determinism`; `logB_determinism` | from 2⁻⁶⁴ to 2⁶⁴, every input of 64 bits |
+| `pow`; `pow_base` | `pow_determinism`; `powBase_determinism` | a base from 2⁻⁶⁴ to 2⁶⁴ and an exponent up to 2⁶⁴, every input of 64 bits; an exponent up to 1000 |
+| `sinh`, `cosh`; `tanh` | `hyp_determinism`; `tanh_determinism` | up to 700; up to 300 |
+| `asinh`; `acosh`; `atanh` | `asinh_determinism`; `acosh_determinism`; `atanh_determinism` | up to 2⁶⁴; up to 2⁶⁴; all of (−1, 1) |
+| `sqrt`, `cbrt`, `hypot` | `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism` | 0 and from 2⁻²⁵⁶ to 2⁴⁰⁰, every input of 64 bits |
+| `atan`, `atan2` | `atan_determinism`, `atan2_determinism` | any on the double tier (an x of `atan2` 0 or from 2⁻⁶⁴); 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier |
+| `asin`, `acos` | `arc_determinism` | all of [−1, 1] on the double tier; 0 or from 2⁻²⁵⁶ on the double-double tier |
+| `sin`, `cos` across π; `tan`; `value_cast` | `piTrig_determinism`; `piTan_determinism`; `piCast_determinism` | t = x·n/d half turns with a denominator of at most 2¹⁰³² (2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole); on the double tier every input that reduces in int64 |
+| `asin`, `acos`, `atan`, `atan2` into (n/d)·π | `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | as in radians, for n and d below 2⁵³ and d/n below 2⁴⁰, with up to 4096 bits on the integer path |
+
+That is as far as the fast tiers go.
+
+- **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
+- **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
+
+A call that no tier answers takes the integer path in every build, so there is nothing to prove (`untiered`): `pow` of
+0 or with |e·ln b| past 745, `pow_base` of a base past 64 bits.
 
 ## What is where
 
@@ -181,21 +145,65 @@ minutes when all proofs are built again). `-DLIBQ_PROOFS=ON` runs it as the ctes
 | `Libq/PiArc.lean` | `piArc_kernel`, the radian cores as `ArcRun`, Niven's values, `piArc_gap`, `piArc_frame`; `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | `pi_arc_double`, `pi_arc_core::half_turns`, `pi_arc_facts`, `pi_arc` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
-A `Build` rounds every operation to a nearest double, with any rule for ties, rounds a square root once, and fuses any set
-of products into the sums after them (`-ffp-contract=fast`). The theorems hold for every `Build`.
+## Notes on the functions
 
-## The definitions and the C++
+These are the places where a proof needs more than the kernel's error bound.
 
-The Lean definitions are written by hand. `cases.cpp` prints what the library's own functions give on random inputs, and
-`Check.lean` computes each result again with the definitions that the proofs are about, on exact fractions: it has to be
-the same to the last bit. The double-double tier's tables are compared entry by entry, all of them. It also compares the constants and the fits' coefficients themselves, since a last bit of those
-rarely changes a result, and checks that the code's bounds are as large as the proofs need. So a change to a
-decision step, to a kernel or to a bound in the C++ fails `check.sh` until the Lean side follows. This part is a test,
-not a proof.
+**Angles across π.** An angle x·(n/d)·π is t = ±x·n/d half turns, reduced exactly by k = round(2t) quarter turns: the
+double tier in int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approximated (`piReduce_spec`,
+`piTrigR_err`). `exact()` gives Niven's values, ±½ and ±1 where 6t is an integer (`piTrigExact_spec`); any other sin or
+cos that is not 0 is at least 1/den from it (`sin_pi_rat`, Jordan's inequality), which the deep step of 2·near − 16 bits
+resolves.
 
-## What the proofs take for granted
+**`value_cast` across π.** Its core is within 2 units at W + 2, an interval of 2^-W; its double bound of 2⁻⁵⁰·|y| leaves
+room for that (`piCast_last`). At 0 its bound is 0, and its answer is the exact one.
 
-- `wide_int` is an integer: its width holds every value.
-- GCC keeps the build rules of [determinism.md](../docs/advanced/determinism.md).
-- No overflow, infinity or NaN: a double has no largest exponent here. In the code those fail the decisions' tests.
-- An exact result is stored correctly rounded (`store_exact`).
+**`tan` across π.** It reads the radian tan's polynomials at the same r; the reduction's rounding moves it by at most
+4.77·U of itself, which the bound's 2⁻⁵⁰·|t| covers (`piTan_kernel`). No grid holds a pole, and the lattice keeps
+2^-KMax from each, so |cos| ≥ 2^(1−KMax) and |tan| ≤ 2^(KMax−1) (`piTan_far`): the core resolves cos and takes no
+stand-in. Its error grows as tan², which past 1 the 2⁻⁵⁰·|t| leaves room for; below 1 a value that is not 0 is at least
+|sin| ≥ 2/den from it, which the deep step of near bits resolves (`piTan_last`). `exact()` gives 0 and ±1 where 4t is an
+integer (`piTanExact_spec`).
+
+**Arcs into degrees or turns.** Those into a unit (n/d)·π scale the radian full kernel's value and bound by c =
+fl(d/(n·π)), within 2.37·U of its value; the bound's factor 1 + 2⁻⁵⁰ and its 2⁻⁵¹·|y| cover c's and y's roundings
+(`piArc_kernel`). Their integer path scales the radian core's value at Amp + Down + 4 more bits (`piArcCore_spec`).
+`exact()` gives the angles that are rational multiples of π, where Niven's theorem allows them (`arcHalf_spec`,
+`atanHalf_spec`, `atan2Half_spec`); any other is the radian gap times d/(n·π) ≥ 2^-(Down+3) from 0, which the Down bits
+of the core keep (`piArc_gap`).
+
+**`tan` next to a pole.** The bounds say nothing there. No tier decides, which its proof shows from the decision itself,
+and the integer path resolves the pole in its deep step.
+
+**`acosh` next to 1 and `atanh` next to ±1.** A reading of `atanh`'s input can round to ±1 or one or two last bits past
+it, where the code's quotient is infinite or its bound so large that it decides nothing: `check.sh` runs the kernels at
+each of these doubles (`ahyp_pole`), and the proof leaves such a call to the integer path (`atanhPole`). Where the
+double tier decides, its bound puts the input's rounding within half of the distance to the pole, and there the first
+order of the move is within the bound. A double-double reading's low part stays within half a last bit of its high part,
+so its distance to ±1 is at least half of the high part's.
+
+**`asin` and `acos` next to ±1.** They add the input's rounding times the slope 1/√(1 − x²), taken at the double that
+the tier reads. Where that double is ±1 and the reading inexact, or past ±1, the slope is infinite or no number and
+nothing decides: the proofs leave such a call to the integer path (`asinPole`, `ddAsinFar`). Elsewhere the distance to
+±1 shrinks by at most half between the reading and the input, and the move stays within what the bound adds
+(`arcsin_move`, `arcsin_read_move`). `asin` is exact at 0 and `acos` at 1; any other result is at least 2^-(bits + 2)
+from 0, where bits are those of the deep step (`input_bits`).
+
+**The deep steps.** The deep step of `asinh`, `acosh`, `atanh` and `atan` takes the bits of the input's denominator
+(`input_den_bits`): a result that is not exact is at least 2^-(bits + 2) from it. `atan2`'s adds those of y's
+denominator and of x's magnitude (`in_mag`); the proof asks that bits ≤ 2048, where the deep step stops. Both of its
+tiers skip the range check where the output holds [−4, 4]. The double-double reduction's t can be a pair below 2⁻¹³⁵
+that is no double-double, but only next to a table entry past atan(1/64), which then dominates the sum.
+
+**Tiny powers.** A result of `pow` too small for every precision leaves the integer path at its stand-in for a tiny
+value, and the proof shows that this rounds as the true value does.
+
+**The roots.** Their integer path is within one unit at every precision, so four times the start precision decides
+wherever a tier does. `std::sqrt` is the correctly rounded root in every build. For the input 0 the double tier's bound
+is 0, and its answer is the exact result.
+
+**`sinh` and `cosh`.** The double-double bounds are proved for |x| ≤ 278. Past 277 the results lie past 2³⁹⁰, so past
+every output that this tier takes, and the proof shows that it decides nothing there.
+
+**The table of `log`.** It has 24 guard bits at every precision, so its error does not stay within the stated one
+without end; outputs and inputs need at most a few thousand bits.
