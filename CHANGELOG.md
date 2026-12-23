@@ -42,6 +42,8 @@ These names are gone, each for the spelling beside it:
   point type its limits as points (60 ℃) and its notch as a difference. `q.step()`,
   `Q::from_step(i)`, `step_count_of<Q>` and `step_t<Q>` work as on a num, and a
   quantity has `%=`.
+- A cursor over a quantity or a point is an iterator with `end(t)` as its sentinel, as one
+  over a num is: `std::ranges::subrange{t, end(t)}`.
 
 ### Fixed
 

@@ -603,3 +603,20 @@ TEST(UnitsParityTest, casts_and_sums_take_a_flag) {
     const kelvin hot{400, si::kelvin};
     EXPECT_TRUE((value_cast<celsius>(hot, clamp | round_floor) == celsius{60, deg_C}));
 }
+
+// A cursor over a quantity or a point is an iterator with end(t) as its sentinel, as one over a num is.
+TEST(UnitsParityTest, a_cursor_over_a_quantity_is_a_range) {
+    using minutes = cursor<id<"[0..60] [min]">, 15>;
+    using oven    = cursor<id<"[-40..60] 0.5 [deg_C] @ice_point">, 50>;
+    static_assert(std::bidirectional_iterator<minutes> && std::sentinel_for<decltype(end(minutes{})), minutes>);
+    static_assert(std::bidirectional_iterator<oven> && std::sentinel_for<decltype(end(oven{})), oven>);
+    static_assert(std::same_as<std::iter_value_t<minutes>, std::remove_cvref_t<decltype(*minutes{})>>);
+    static_assert(!std::input_or_output_iterator<id<"[0..60] [min]">>); // only a cursor
+
+    const minutes              t;
+    const std::ranges::subrange quarters{t, end(t)};
+    EXPECT_EQ(std::ranges::distance(quarters), 5);
+    EXPECT_TRUE(std::ranges::max(quarters) == 60_q * si::minute);
+    const oven c;
+    EXPECT_EQ(std::ranges::distance(c, end(c)), 3); // -40, 10, 60
+}
