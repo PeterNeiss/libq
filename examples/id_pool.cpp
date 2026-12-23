@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A bounded ID allocator on std::unordered_set<num>:
-// std::hash and std::numeric_limits of a num, values<T>.size() as the capacity,
-// and conversion_overflows as a fail-fast gate for untrusted input.
+// A bounded ID allocator on a std::unordered_set of nums, with conversion_overflows as the gate for untrusted input.
 
 #include <iostream>
 #include <unordered_set>
@@ -21,13 +19,12 @@ struct id_pool
 
   bool allocate(int request)
   {
-    // The gate at the trust boundary (IDs parsed from a wire format): reject before anything is stored.
     if (conversion_overflows<pool_id>(request))
     {
       std::cout << "  reject (out of range): " << request << "\n";
       return false;
     }
-    // The gate checked it, so the store needs no check of its own: unsafe states that precondition.
+    // Checked above, so the store needs no check: unsafe says so.
     auto [_, inserted] = allocated.insert(pool_id{request, unsafe});
     if (!inserted)
       std::cout << "  reject (duplicate):  " << request << "\n";
@@ -60,7 +57,7 @@ int main()
   pool.release(42);
   std::cout << "\nafter release(42): " << pool.allocated.size() << " IDs\n";
 
-  // try_make returns std::expected<num, error>: the value, or why it failed. Nothing throws.
+  // Or in one step: try_make returns the value, or why it failed.
   auto bad {pool_id::try_make(2000)};
   auto good{pool_id::try_make(123)};
   std::cout << "\ntry_make(2000) -> " << (bad  ? to_string(*bad)  : error_message(bad.error()))  << "\n";

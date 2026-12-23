@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Textbook RSA-1024 on exact integer grids: a residue mod n is id<key{grid{0, n - 1}}>,
-// the product of two residues is a 2048-bit grid without anyone writing it,
-// and "% n" lands back in [0, n - 1] as a plain value, since the point divisor n cannot be 0.
-// Not cryptography: a fixed test key, no padding, not constant-time.
+// Textbook RSA-1024 on exact integer grids: a residue mod n is a num on [0, n - 1], the product of two is on a 2048-bit
+// grid, and "% n" brings it back. Not cryptography: a fixed test key, no padding, not constant-time.
 
 #include <expected>
 #include <iostream>
@@ -14,7 +12,7 @@
 
 using namespace q;
 
-// The test key: two 512-bit primes, made with Python's random module from seed 1024 (not a secret, not for use).
+// The test key: two 512-bit primes, made with Python's random module from seed 1024.
 constexpr auto P =
   11593995768512807176495193119162431506583664557643191747914725129316042719710315266793819966352295590610036539054051400435059844065957971582735710464378453_g;
 constexpr auto Q =
@@ -31,7 +29,7 @@ using modulus  = id<key{grid{N, N      }}>; // the point n: "% modulus{}" never 
 using totient  = id<key{grid{Phi, Phi  }}>; // the point phi(n)
 using exponent = id<key{grid{0, Phi - 1}}>; // exponents mod phi(n)
 
-// b^e mod M by right-to-left square-and-multiply, for the residues mod n and the 512-bit ones mod p and q.
+// b^e mod M by square-and-multiply.
 template <typename Residue, typename Modulus, typename Exponent>
 constexpr Residue powmod(Residue b, Exponent e)
 {
@@ -46,9 +44,7 @@ constexpr Residue powmod(Residue b, Exponent e)
   return r;
 }
 
-// d = e^-1 mod phi by extended Euclid:
-// the remainders stay in [0, phi], the Bezout coefficients in [-phi, phi],
-// and each step checks its way back there (exact_cast, an expected).
+// d = e^-1 mod phi by extended Euclid. The Bezout coefficients stay in [-phi, phi], which each step checks.
 // An e without an inverse is a domain_error.
 std::expected<exponent, error> inverse_mod_phi()
 {
@@ -107,7 +103,7 @@ std::string digits(const residue& x)
 
 int main()
 {
-  // 1. The private exponent d, by extended Euclid with divmod on 1024-bit grids.
+  // 1. The private exponent d.
   const auto checked_d{inverse_mod_phi()};
   if (!checked_d)
     return 1;

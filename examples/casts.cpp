@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// One-shot stores whose intent reads at the call site: the flag constructor B{v, F}
-// (clamp, wrap, unsafe and a rounding direction, replacing B's own flags of that kind),
-// at home in a std::ranges::transform lambda.
+// One store under other flags than the type's: B{v, clamp} for a new value, x.with(clamp) = v for an assignment,
+// x.on_error(ec, clamp) = v where the store can still fail.
 
 #include <algorithm>
 #include <iostream>
@@ -23,23 +22,27 @@ int main()
   std::vector<double> raw = {-1.0, 2.4, 3.5, 7.9, 12.0};
   std::vector<coarse> down(raw.size()), up(raw.size()), nearest(raw.size());
 
-  // clamp with a rounding mode, in transform.
-  // A run-time double may be NaN, which no clamp places:
-  // the policy reports it into ec (the store leaves 0).
+  // A run-time double may be a NaN, which clamp cannot place, so the store also names an error.
   error ec{};
-  std::ranges::transform(raw, down.begin(),
-                         [&](double v) { return coarse{v, make_policy<clamp | round_floor>(ec)}; });
-  std::ranges::transform(raw, up.begin(),
-                         [&](double v) { return coarse{v, make_policy<clamp | round_ceil>(ec)}; });
-  std::ranges::transform(raw, nearest.begin(),
-                         [&](double v) { return coarse{v, make_policy<clamp | round_half_away>(ec)}; });
+  auto to_coarse = [&ec](auto flags)
+  {
+    return [&ec, flags](double v)
+    {
+      coarse c{0};
+      c.on_error(ec, flags) = v;
+      return c;
+    };
+  };
+  std::ranges::transform(raw, down.begin()   , to_coarse(clamp | round_floor));
+  std::ranges::transform(raw, up.begin()     , to_coarse(clamp | round_ceil));
+  std::ranges::transform(raw, nearest.begin(), to_coarse(clamp | round_half_away));
   if (ec != error{})
   {
     std::cout << "a raw value is not a number\n";
     return 1;
   }
 
-  std::cout << "coarse{v, clamp | round_*} into id<\"[0..10] 2\"> (out-of-range saturates):\n";
+  std::cout << "clamp | round_* into id<\"[0..10] 2\"> (out-of-range saturates):\n";
   std::cout << "   raw     floor   ceil    round\n";
   for (std::size_t i = 0; i < raw.size(); ++i)
     std::cout << "  " << raw[i] << "\t " << down[i] << "\t " << up[i] << "\t " << nearest[i] << "\n";
@@ -49,16 +52,15 @@ int main()
   std::cout << "\nhue{370°, wrap} = " << hue{370, si::degree, wrap} << "   hue{-30°, wrap} = "
             << hue{-30, si::degree, wrap} << "\n";
 
-  // clamp saturates whatever the target's own policy;
-  // unsafe trusts the caller and checks nothing (UB if out).
+  // clamp saturates; unsafe checks nothing, and a value out of range is undefined behaviour.
   using percentage = id<"[0..100] [%]">;
   std::cout << "percentage{150 %, clamp} = "   << percentage{150, percent, clamp}
             << "   percentage{-5 %, clamp} = " << percentage{-5, percent, clamp} << "\n";
   std::cout << "percentage{42 %, unsafe} = " << percentage{42, percent, unsafe}
             << "   (trusted — no runtime check)\n";
 
-  // The same intents for one store on a strict num: x.with(F) opts in for that write only.
-  std::cout << "\nper-operation overrides on a strict id<\"[0..100]\">:\n";
+  // An assignment under other flags: they hold for this store only.
+  std::cout << "\none store each into a checked id<\"[0..100]\">:\n";
   id<"[0..100]"> q{0};
   q.with(round_floor) = 3.7;
   std::cout << "  with(round_floor)       = 3.7  -> " << q << "\n";
@@ -69,7 +71,7 @@ int main()
   q.with(round_half_even) = 2.5;
   std::cout << "  with(round_half_even)   = 2.5  -> " << q << "\n";
 
-  id<"[0..359] [deg]"> angle{0, si::degree}; // a quantity takes the same one-shot flags
+  id<"[0..359] [deg]"> angle{0, si::degree};
   angle.with(wrap) = 400_q * si::degree;
   std::cout << "  with(wrap)              = 400° -> " << angle << "\n";
   return 0;

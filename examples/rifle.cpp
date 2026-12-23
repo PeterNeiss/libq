@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A rifle, its magazine and a reserve, built on policies.
-// Ammunition is a base dimension in rounds (rd), and so are trigger pulls (pull: hits, misses, dry clicks)
-// and reloads, so none of them mix.
-// The magazine wraps (firing past empty is the reload event, on_wrap),
-// and the reserve clamps (a withdrawal past empty saturates, and on_clamp's overshoot says how short it was).
+// A rifle, its magazine and a reserve, built on policies. The magazine wraps: firing past empty is the reload event.
+// The reserve clamps: on_clamp's overshoot says how short a withdrawal was. Rounds, trigger pulls and reloads are
+// dimensions of their own, so they never mix.
 
 #include <iostream>
 #include <string_view>
@@ -26,7 +24,7 @@ namespace q::units
 
 namespace
 {
-  using pulls        = id<quantity_key<pull, clamp_counter<1'000'000>>>; // saturating event tallies
+  using pulls        = id<quantity_key<pull, clamp_counter<1'000'000>>>;
   using reload_count = id<quantity_key<reload, clamp_counter<1'000'000>>>;
 } // namespace
 
@@ -34,7 +32,7 @@ class magazine
 {
 public:
   static constexpr auto capacity = 30_q * rd;
-  using rounds_t = id<"[0..30] [rd] wrap">; // 31 states; wraps at empty
+  using rounds_t = id<"[0..30] [rd] wrap">;
 
   rounds_t rounds{capacity}; // starts full
 
@@ -50,7 +48,7 @@ public:
   pulls          pulled_trigger{0, pull};
   pulls          missed_shots  {0, pull};
   reload_count   reloads       {0, reload};
-  dropped_rounds rounds_dropped{0, rd}; // accumulates the magazine's rounds
+  dropped_rounds rounds_dropped{0, rd};
 };
 
 class player
@@ -87,8 +85,7 @@ void player::pull_trigger()
   weapon.mag.rounds.on_wrap(
     [&](auto& m, auto)
     {
-      // The wrap put m at capacity: withdraw a full magazine;
-      // on_clamp's overshoot is how short the reserve was.
+      // The wrap put m at capacity: withdraw a full magazine, or what is left.
       magazine::rounds_t shortfall{0, rd};
       reserve.on_clamp([&](auto&, auto over) { shortfall = magazine::rounds_t{-over}; }) -= magazine::capacity;
       ++weapon.reloads;
@@ -99,7 +96,7 @@ void player::pull_trigger()
 
 void player::combat_reload()
 {
-  weapon.rounds_dropped += weapon.mag.rounds; // saturates, so this stays a plain += of two round counts
+  weapon.rounds_dropped += weapon.mag.rounds;
 
   magazine::rounds_t shortfall{0, rd};
   reserve.on_clamp([&](auto&, auto over) { shortfall = magazine::rounds_t{-over}; }) -= magazine::capacity;

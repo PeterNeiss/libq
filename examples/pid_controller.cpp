@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A PID temperature loop: errors and their integral in K, gains in %/K,
-// and a heater command in % whose clamp and rounding policy saturates and snaps the summed terms in one store;
-// on_clamp on the integrator counts wind-up.
+// A PID temperature loop: errors and their integral in K, gains in %/K, and a heater command in % whose policy
+// saturates and rounds the summed terms in one store. on_clamp on the integrator counts wind-up.
 
 #include <iostream>
 
@@ -14,11 +13,10 @@
 using namespace q;
 using namespace q::formats;
 
-using error_kelvins    = id<"[-10..10] 1/16 [K] round_half_away|clamp">;                                // 1/16 K
-using integral_kelvins = id<"[-200..200] 1/16 [K] round_half_away|clamp">;                              // anti-wind-up
-
+using error_kelvins      = id<"[-10..10] 1/16 [K] clamp|round_half_away">;
+using integral_kelvins   = id<"[-200..200] 1/16 [K] clamp|round_half_away">; // clamp: the anti-wind-up
 using percent_per_kelvin = id<"[0..4] 1/256 [%/K] round_half_away">;
-using command_percent    = id<"[-100..100] [%] clamp|round_half_away">; // saturates and rounds
+using command_percent    = id<"[-100..100] [%] clamp|round_half_away">;
 
 namespace q::units
 {
@@ -37,18 +35,15 @@ struct pid
 
   command_percent step(error_kelvins err)
   {
-    // The integrator at its boundary is the classic wind-up sign;
-    // on_clamp gets the overshoot, here just counted.
+    // An integrator at its limit is winding up.
     integral.on_clamp([&](auto&, auto) { ++windup_events; }) += err;
 
-    // Three weighted terms, each a % on a wider grid than err; + adds them exactly, widening further.
+    // The three terms are in % and add exactly.
     auto p_term{kp * err};
     auto i_term{ki * integral};
     auto d_term{kd * (err - previous)};
     previous = err;
-    auto raw{p_term + i_term + d_term};
-
-    return command_percent{raw}; // the type's policy saturates and snaps to whole percent
+    return command_percent{p_term + i_term + d_term};
   }
 };
 

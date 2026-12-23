@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A quadrature oscillator: a 16-bit phase counter that wraps at a full turn,
-// in slots of 2π/65536 rad, a unit of our own.
-// A unit with a factor of π reduces exactly, so sin and cos round once onto 2^-14, no 2π approximated.
+// A quadrature oscillator: a 16-bit phase counter in slots of 2π/65536 rad, a unit of our own. It wraps at exactly one
+// turn, and sin and cos reduce such an angle exactly, so nothing drifts.
 
 #include <iostream>
 
@@ -19,7 +18,7 @@ namespace q::units
 
 int main()
 {
-  using phase_slots = id<"[0..65535] [slot] wrap">; // wrap is the periodicity
+  using phase_slots = id<"[0..65535] [slot] wrap">;
 
   // A fixed frequency, 1/8 turn per sample: on_wrap counts the completed cycles.
   std::cout << "Fixed-frequency oscillator (1/8 turn per sample, 8 samples = 1 cycle):\n";
@@ -47,8 +46,7 @@ int main()
   std::cout << "\nSwept-frequency oscillator (increment grows each step):\n";
   std::cout << "  i   inc        phase        sin\n";
   {
-    // increment / 4 truncates; clamp keeps the growth within 65535
-    // (×1.25 twelve times from 256 reaches 3725, which the grid cannot show).
+    // increment / 4 truncates. The growth stays far below 65535, but the grids cannot show that, so clamp says it.
     using increment_slots = id<"[1..65535] [slot] round_toward_zero|clamp">;
     phase_slots     phase    {0  , slot};
     increment_slots increment{256, slot}; // 1/256 turn
@@ -56,8 +54,8 @@ int main()
     {
       std::cout << "  " << i << "   " << increment << "    " << phase << "    "
                 << math::sin<per<(1 << 14)>>(phase) << "\n";
-      phase     += increment;           // wraps at a full turn
-      increment += increment / 4_q;     // ×1.25
+      phase     += increment;
+      increment += increment / 4_q; // ×1.25
     }
   }
   return 0;

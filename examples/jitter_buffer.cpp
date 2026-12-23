@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A reorder buffer whose slots are checked: an out-of-range write trips on_error,
-// which is exactly the "arrived too late to fit the window" event a jitter buffer needs.
-// Offsets are in pkt, a unit of our own; times in ms.
+// A reorder buffer for packets: a slot holds offsets up to 63 packets, and a write past that calls on_error,
+// which is the event "too far past the window".
 
 #include <iostream>
 #include <vector>
@@ -16,13 +15,12 @@ using namespace q;
 namespace q::units
 {
   inline constexpr auto pkt = base_unit<"pkt", "packets">;
-  constexpr auto        ms  = si::milli(si::second);
+  inline constexpr auto ms  = si::milli(si::second);
 } // namespace q::units
 
 int main()
 {
-  // 16 slots; each holds a packet's offset from the playback base, 0..63 pkt
-  // (in one byte, so whether a slot is filled is kept apart).
+  // 16 slots, each with a packet's offset from the playback base.
   using slot_index  = id<"[0..15]">;
   using slot_offset = id<"[0..63] [pkt]">;
   constexpr std::size_t    window{values<slot_index>.size()}; // 16
@@ -34,14 +32,14 @@ int main()
   using seq_offset = id<"[-1024..1024] [pkt]">;
   auto insert = [&](int seq, int base)
   {
-    const auto stored_offset{seq_offset::try_make(seq - base, pkt)}; // a run-time count: try_make reports
+    const auto stored_offset{seq_offset::try_make(seq - base, pkt)};
     if (!stored_offset)
     {
       ++dropped;
       return;
     }
     const auto offset{*stored_offset};
-    const auto idx   {slot_index{seq, wrap}}; // seq modulo the window: the wrap flag folds it into a slot
+    const auto idx   {slot_index{seq, wrap}}; // seq modulo the window
 
     bool stored{true};
     slots[idx].on_error(
@@ -69,7 +67,7 @@ int main()
   }
   std::cout << "\ndrop events: " << dropped << "\n";
 
-  // Timestamps on a 1/8 ms notch meet sub-millisecond audio clocks without floating point.
+  // Timestamps on a 1/8 ms notch, exactly.
   using milliseconds = id<"[0..8000] 1/8 [ms] round_half_away">;
   milliseconds arrival {125.375, ms};
   milliseconds playback{125.5  , ms};

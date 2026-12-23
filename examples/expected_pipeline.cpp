@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A calibration pipeline, text → reading → (reading − offset) / gain in volts,
-// where each step can fail and the cause matters.
-// Every step returns std::expected, so the steps chain and the first failure comes out with its cause;
-// a step whose grids prove it total returns a plain value, and its error handling disappears.
+// A calibration pipeline, text → reading → (reading − offset) / gain in volts. Each step that can fail returns a
+// std::expected, so the steps chain and the first failure comes out with its cause. A step that cannot fail returns a
+// plain value.
 
 #include <expected>
 #include <iostream>
@@ -21,10 +20,8 @@ using volts         = id<"[-1..1] 1/1'000'000 [V] round_half_away">; // the resu
 
 constexpr reading_volts offset{"1/4000"_q * si::volt}; // 0.25 mV
 
-// One sample, a reading with its unit and the channel's gain as text.
-// The reading may come in any unit of voltage (mV, µV): parse converts it exactly, or reports why not.
-// k's grid holds 0, so div<volts> (one rounding into volts) is an expected
-// carrying a zero gain or a failed store.
+// One sample: a reading in any unit of voltage, and the channel's gain, as text.
+// div<volts> rounds once, and reports a zero gain or a result past volts.
 std::expected<volts, error> calibrate(std::string_view r, std::string_view g)
 {
   return parse<reading_volts>(r).and_then(
@@ -70,13 +67,12 @@ int main()
     })};
   std::cout << "dead channel with fallback -> " << *fallback << "\n";
 
-  // The lift operators chain without and_then:
-  // an expected operand makes the expression an expected, and the first error wins.
+  // The operators chain without and_then: an expected operand makes the result an expected.
   const auto chained{(reading_volts{0.01_q * si::volt} - offset) / gain{0} * 2_q
                      + reading_volts{0.001_q * si::volt}};
   std::cout << "chained -> " << error_message(chained.error()) << "\n";
 
-  // A gain that cannot be 0 makes the division total: a plain value.
+  // A gain that cannot be 0 makes the quotient a plain value.
   using live_gain = id<"[0.5..10] 1/100">;
   const auto always{(reading_volts{0.01_q * si::volt} - offset) / live_gain{2}};
   static_assert(quantity_like<decltype(always)>);

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// A recipe in mixed units: pounds, ounces, grams, litres and millilitres add exactly, scaling is exact,
-// oven temperatures are points (℉ ↔ ℃ is an exact shift of the grid),
+// A recipe in mixed units: pounds and grams add exactly, oven temperatures are points on two scales,
 // and a mass never adds to a volume.
 
 #include <iostream>
@@ -34,9 +33,8 @@ int main()
   if (to_string((flour * scale).in(si::gram)) != "980.388555 g" || to_string(milk * scale) != "975 mL")
     return 1;
 
-  // 3. 350 ℉ is the point (350 − 32)·5/9 = 530/3 ℃ exactly, and a whole-degree dial rounds it once;
-  // 25 ℉ more is a difference.
-  // The dial's [0, 300] ℃ may not hold the oven, so value_cast is an expected.
+  // 3. 350 ℉ is exactly 530/3 ℃, and a dial in whole degrees rounds it once. 25 ℉ more is a difference.
+  // The oven can pass the dial's 300 ℃, so value_cast is an expected.
   using oven_dial = id<"[0..300] round_half_away">;
   const auto oven   {point<international::degree_Fahrenheit>(id<"[0..600]">{350})};
   const auto oven_c {oven.point_in(si::degree_Celsius)};
@@ -51,8 +49,7 @@ int main()
       || to_string(*dial_up) != "191 ℃")
     return 1;
 
-  // 4. 250 mL of flour at 0.53 g/mL: density·volume is a mass.
-  // A mass and a volume never add:
+  // 4. 250 mL of flour at 0.53 g/mL: density·volume is a mass. A mass and a volume never add:
   //   auto bad = flour + milk; // does not compile: another dimension
   using grams_per_ml = id<"[0..2] 1/100 [g/mL]{mass_density}">;
   using millilitres  = id<"[0..1000] [mL]{volume}">;
@@ -65,8 +62,7 @@ int main()
   if (to_string(cup_of_flour) != "132.50 g")
     return 1;
 
-  // 5. A flour jar that holds 2 kg, to the gram, starting at 1.5 kg:
-  // a pound fits (rounded to the gram), and its clamp policy stops the second pound at 2 kg.
+  // 5. A flour jar that holds 2 kg, to the gram: one more pound fits, and clamp stops the second at 2 kg.
   using jar_kilograms = id<"[0..2] 1/1000 [kg] clamp|round_half_away">;
   jar_kilograms jar{1.5_q * si::kilogram};
   jar += international::pound;

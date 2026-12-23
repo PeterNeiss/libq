@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Carry cascades with wrap and on_wrap: a field that overflows hands the carry to the next one up,
-// one line per field.
-// Each field is a quantity in its own unit, so a carry of n periods is just n of the next unit.
+// A clock and a calendar as cascades: a field that wraps hands its carry to the next one up (on_wrap).
+// Each field is a quantity in its own unit, so a carry of n periods is n of the next unit.
 
 #include <array>
 #include <iostream>
@@ -15,7 +14,7 @@ using namespace q;
 
 namespace q::units
 {
-  // Calendar units of our own: a 30-day month (for clarity), a 12-month year, a 7-day week.
+  // A simplified calendar: every month has 30 days.
   inline constexpr auto month = unit<"mo", 30_q * si::day>;
   inline constexpr auto year  = unit<"yr", 12_q * month>;
   inline constexpr auto week  = unit<"wk", 7_q  * si::day>;
@@ -35,8 +34,7 @@ struct clock24
   clock24() = default;
   clock24(int h, int m, int s) : hours(h, si::hour), minutes(m, si::minute), seconds(s, si::second) {}
 
-  // Each field takes any duration (90 min is 5400 s);
-  // a wrap past 60 s hands its periods on as minutes.
+  // Each takes a duration in any unit.
   void add_seconds(const auto& d)
   {
     seconds.on_wrap([&](auto&, auto carry) { add_minutes(carry * si::minute); }) += d;
@@ -47,7 +45,7 @@ struct clock24
   }
   void add_hours(const auto& d) { hours += d; }
 
-  // A time of day from a duration: whole days wrap away on the store, then one divmod per field.
+  // The time of day after a duration since midnight: whole days wrap away, then one divmod per field.
   using day_seconds = id<"[0..86400) [s]">;
   static clock24 from(const auto& since_midnight)
   {
@@ -61,7 +59,7 @@ struct clock24
     return c;
   }
 
-  // …and back: h + min + s runs in seconds on [0, 86399], a day_seconds as it stands.
+  // The sum runs in seconds, on [0, 86399] by its type.
   [[nodiscard]] day_seconds seconds_since_midnight() const { return hours + minutes + seconds; }
 
   friend std::ostream& operator<<(std::ostream& os, const clock24& c)
@@ -81,7 +79,7 @@ struct clock24
   }
 };
 
-// A calendar: days 1–30 → months 1–12 → years, which take the final carry.
+// Days 1–30 → months 1–12 → years, which take the final carry.
 struct date
 {
   using day_of_month  = id<"[1..30] [d] wrap">;
@@ -113,8 +111,7 @@ struct date
 
 int main()
 {
-  // 1. The clock: each delta is a quantity,
-  // so the carry through sec → min → hour counts the next unit up.
+  // 1. The clock.
   clock24 t(23, 59, 45);
   std::cout << "start:      " << t << "\n";
   t.add_seconds(20_q * si::second);
@@ -126,7 +123,7 @@ int main()
   if (to_string(t.hours) != "3 h" || to_string(t.minutes) != "0 min" || to_string(t.seconds) != "35 s")
     return 1;
 
-  // The same steps as one duration: the cascade agrees with it, and the clock converts both ways.
+  // The same steps as one duration give the same time.
   {
     const auto end{23_q * si::hour + 59_q * si::minute + 45_q * si::second
                    + 20_q * si::second + 90_q * si::minute + 5430_q * si::second}; // past midnight
@@ -153,9 +150,8 @@ int main()
   if (d.years != 2028_q * year || d.months != 4_q * month || d.day != 15_q * si::day)
     return 1;
 
-  // Weeks and the day of the week by one divmod: a week's grid excludes 0, so it cannot fail.
+  // Whole weeks and the days left, from one divmod.
   using day_number = id<"[0..1'000'000] [d] round_toward_zero">;
-  // The quotient counts whole weeks: a number, times the week a duration again.
   const auto [weeks, dow] = divmod(day_number{14003, si::day}, week);
   std::cout << "day 14003 is " << weeks * week << " + " << dow << " (0 d = the reference day's weekday)\n";
   if (weeks * week != 2000_q * week || dow != 3_q * si::day)

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Images and fields with std::mdspan: indices that are nums prove every access within the extents,
-// a clamp index pads the edges of a blur,
-// and a sensor's raw codes are viewed as kelvin without copying.
+// Images with std::mdspan: index types prove every access within the extents, a clamp index pads the edges of a blur,
+// and a sensor's raw codes are read as kelvin without copying.
 
 #include <algorithm>
 #include <array>
@@ -25,20 +24,18 @@ namespace q::units
   inline constexpr auto DN = base_unit<"DN", "pixel_value">; // a digital number: a raw pixel value
 } // namespace q::units
 
-// Pixel values are quantities in DN; the indices stay plain nums.
 using pixel  = id<"[0..255] [DN]">;
-using smooth = id<"[0..255] [DN] round_half_away">; // a blurred pixel: rounded once
-using row    = id<"[0..7] clamp">;                           // clamp: an index past an edge is the edge
+using smooth = id<"[0..255] [DN] round_half_away">; // a blurred pixel
+using row    = id<"[0..7] clamp">;                  // past an edge: the edge
 using col    = id<"[0..7] clamp">;
 using offset = id<"[-1..1] clamp">;
 
-using image        = std::mdspan<pixel , extents_of<row, col>>; // a std::mdspan takes the indices as they are
+using image        = std::mdspan<pixel , extents_of<row, col>>;
 using smooth_image = std::mdspan<smooth, extents_of<row, col>>;
-// The sum of 9 pixels: sum counts at run time, so its type cannot show they fit;
-// clamp names what would happen.
+// The sum of 9 pixels. sum does not know the count from the type, so the target says what would happen: clamp.
 using window = id<"[0..2295] [DN] clamp">;
 
-// out = the 3×3 mean of in: each 9-pixel sum is exact, then rounded once into the output pixel.
+// out = the 3×3 mean of in, each rounded once.
 void blur(const image& in, const smooth_image& out)
 {
   for (auto [i, j] : indices(in))
@@ -48,7 +45,7 @@ void blur(const image& in, const smooth_image& out)
                           [&](auto d)
                           {
                             const auto [dr, dc] = d;
-                            return in[row{i + dr}, col{j + dc}]; // past an edge: the edge
+                            return in[row{i + dr}, col{j + dc}];
                           })};
     out[i, j] = sum<window>(around) / 9_q;
   }
@@ -75,8 +72,7 @@ int main()
     std::cout << (c == 0 ? "  " : " ") << std::string(3 - v.size(), ' ') << v << (c == 7 ? "\n" : "");
   }
 
-  // The corner reads itself 4 times (clamped), its neighbours twice, the diagonal once:
-  // 1070/9, rounded to 119.
+  // The corner counts itself 4 times, its neighbours twice, the diagonal once: 1070/9, rounded to 119.
   const auto corner{blurred[row{0}, col{0}]};
   const auto total {sum(img)}; // exact, on [0, 64·255]
   static_assert(upper_of<decltype(total)::rep> == 64 * 255);
@@ -114,8 +110,7 @@ int main()
   const auto        heat_total{sum(heat)};
   std::cout << "heat: " << heat[0, 0] << " to " << heat[3, 5] << ", mean " << (heat_total / 24_q) << "\n";
 
-  // The hottest cell, by comparing quantities;
-  // the indices of the extents 4 × 6 are id<"[0..3]"> and id<"[0..5]">.
+  // The hottest cell. The index types of the extents 4 × 6 are id<"[0..3]"> and id<"[0..5]">.
   extent_index_t<kelvin_view::extents_type, 0> hot_r;
   extent_index_t<kelvin_view::extents_type, 1> hot_c;
   for (auto [r, c] : indices(heat))
@@ -123,8 +118,8 @@ int main()
       hot_r = r, hot_c = c;
   std::cout << "hottest cell (" << hot_r << ", " << hot_c << ") at " << heat[hot_r, hot_c] << "\n";
 
-  // The rise from each cell to its right neighbour: two shifted views of one buffer, subtracted elementwise.
-  // (A rise past 20 K would not fit: transform_into reports it.)
+  // The rise from each cell to its right neighbour: two shifted views of one buffer, subtracted.
+  // transform_into would report a rise past 20 K.
   using rise_kelvins = id<"[-20..20] 1/10 [K]">;
   std::array<rise_kelvins, 20> g{};
   const std::mdspan gradient{g.data(), std::extents<std::size_t, 4, 5>{}};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Polynomials: x is a basis vector whose powers add (x·x = x²), so a polynomial is a sum of parts, one per power,
-// each with its own proved range. Values, composition, the calculus and division with a remainder are exact.
+// Polynomials: x is a basis vector whose powers add, so a polynomial is a sum of parts, one per power, each with its
+// own range. Values, composition, calculus and division with a remainder are exact.
 
 #include <iostream>
 
@@ -19,14 +19,14 @@ namespace q::units
 
 int main()
 {
-  // 1. Products multiply out: (1 + x)³ = 1 + 3 x + 3 x² + x³.
+  // 1. Products multiply out.
   const auto a{1_q + x};
   std::cout << "(1 + x)³ = " << a * a * a << '\n';
   if (!(a * a * a == 1_q + 3_q * x + 3_q * x * x + x * x * x))
     return 1;
 
-  // 2. substitute gives a value, by Horner's rule: coefficients in [-10, 10] and an argument in [0, 2]
-  // prove p(a) in [-70, 70]. A polynomial in its place gives the composition: p(1 + y) = y² - y.
+  // 2. substitute a value: coefficients in [-10, 10] and an argument in [0, 2] prove p(a) in [-70, 70].
+  // Substitute a polynomial: the composition.
   using coefficient = id<"[-10..10]">;
   using argument    = id<"[0..2] 1/10">;
   const auto p{coefficient{2} - coefficient{3} * x + coefficient{1} * x * x}; // (x - 1)(x - 2)
@@ -37,7 +37,7 @@ int main()
   if (!(v == -0.25_q) || !(substitute(p, x, 1_q + y) == y * y - y))
     return 1;
 
-  // 3. The calculus: p′ = 2 x - 3, and ∫₀² p dx = F(2) - F(0) = 2/3 from the antiderivative F.
+  // 3. The derivative, and ∫₀² p dx = F(2) - F(0) from the antiderivative F.
   const auto F{antiderivative(p, x)};
   std::cout << "p′ = " << derivative(p, x) << ", F = " << F << ", ∫₀² p dx = "
             << substitute(F, x, 2_q) - substitute(F, x, 0_q) << '\n';
@@ -45,7 +45,7 @@ int main()
       || !(substitute(F, x, 2_q) - substitute(F, x, 0_q) == "2/3"_q))
     return 1;
 
-  // 4. Division with a remainder: x³ - 1 = (x - 1)(x² + x + 1), and p = q (2 x + 1) + r with exact fractions.
+  // 4. Division with a remainder, in exact fractions.
   const auto [q1, r1]{divmod(x * x * x - 1_q, x - 1_q)};
   std::cout << "(x³ - 1) / (x - 1) = " << q1 << ", remainder " << r1 << '\n';
   const auto d{1_q + 2_q * x};

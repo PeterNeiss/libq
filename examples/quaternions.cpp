@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Quaternions as the even part of the geometric algebra G(3,0):
-// with three basis vectors of your own that square to +1,
-// the bivectors i = e₁e₂, j = e₃e₁ and k = e₂e₃ satisfy Hamilton's rules; nothing else is stated.
+// Quaternions as the even part of the geometric algebra G(3,0): of three basis vectors that square to +1,
+// the bivectors i, j and k satisfy Hamilton's rules. Nothing else is stated.
 
 #include <iostream>
 
@@ -22,12 +21,11 @@ namespace q::units
   inline constexpr auto i = unit<"i", e1 * e2>;
   inline constexpr auto j = unit<"j", e3 * e1>; // -e₁e₃: the unit tracks the sign
   inline constexpr auto k = unit<"k", e2 * e3>;
-
 } // namespace q::units
 
 int main()
 {
-  // 1. Hamilton's rules, i² = j² = k² = ijk = -1 and ij = k = -ji, at compile time.
+  // 1. Hamilton's rules, at compile time.
   static_assert(i * i == -1);
   static_assert(i * i == j * j);
   static_assert(j * j == k * k);
@@ -47,8 +45,8 @@ int main()
       || to_string(p * q) != "-4 + 1 i + 3 j + 2 k")
     return 1;
 
-  // 3. q turns a vector in metres a third of a turn about (1, 1, 1): e₁ → e₃ → e₂ → e₁, exactly.
-  // q v q⁻¹ has a grade-3 part, 0 for a rotor; sandwich(q, v) keeps v's grade.
+  // 3. q turns a vector a third of a turn about (1, 1, 1), exactly. q v q⁻¹ has a grade-3 part, which is 0 for a
+  // rotor; sandwich(q, v) leaves it out.
   const auto v   {si::metre * e1 + 2_q * si::metre * e2 + 3_q * si::metre * e3};
   const auto r   {sandwich(q, v)};
   const auto full{q * v * inverse(q)};
@@ -62,9 +60,8 @@ int main()
   if (!(q * q * q == -one))
     return 1;
 
-  // 5. q from its angle, exp(θ/2 · n) with θ/2 = π/3 about n = (i + j + k)/√3:
-  // each bivector coefficient is π/(3√3) = 0.6045997880780726… on 2^-20,
-  // and exp rounds each part once onto 2^-16, exactly ½: it is q.
+  // 5. q from its angle, exp(θ/2 · n) with θ/2 = π/3 and n = (i + j + k)/√3, so each coefficient is π/(3√3).
+  // exp rounds each part once, to exactly ½: it is q.
   using coefficient = id<"[-1..1] 1/1048576 round_half_away">;
   using rotor_part  = id<"[-1..1] 1/65536 round_half_away">;
   using rotor       = multivector<rotor_part, id<"[-1..1] 1/65536 [i] round_half_away">,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Counting (math/integer.hpp): the numbers outgrow any fixed-width integer,
-// and the result types follow that growth at compile time, so a type is the range of its answer.
+// Counting: the numbers outgrow any fixed-width integer, and each result type is the range of its answer,
+// worked out at compile time.
 
 #include <format>
 #include <iostream>
@@ -23,15 +23,14 @@ std::string digits(const std::string& s)
   return s.substr(0, 12) + "..." + s.substr(s.size() - 12) + " (" + std::to_string(s.size()) + " digits)";
 }
 
-// A count read at run time, as from input:
-// checked where it comes in, so a value past T is an error value here.
+// A count read at run time, as from input, and checked where it comes in.
 template <num_like T>
 std::expected<T, error> read(int v)
 {
   volatile int x{v};
   return T::try_make(x);
 }
-// A length or a duration read at run time: the number, checked in its unit.
+// The same for a quantity.
 template <class Q, class Unit>
 std::expected<Q, error> read(int v, Unit u)
 {
@@ -41,8 +40,7 @@ std::expected<Q, error> read(int v, Unit u)
 
 int main()
 {
-  // 1. Factorials: on [0, 20] the result's grid is [0!, 20!],
-  // so a uint64_t is proven enough before anything runs.
+  // 1. Factorials: of [0, 20] the result's grid is [0!, 20!], which fits 8 bytes.
   const auto n{read<id<"[0..20]">>(20)};
   if (!n)
     return 1;
@@ -53,7 +51,7 @@ int main()
   if (to_string(f) != "2432902008176640000")
     return 1;
 
-  const auto n100{read<id<"[0..100]">>(100)}; // on [0, 100] the same call returns a 525-bit integer
+  const auto n100{read<id<"[0..100]">>(100)}; // of [0, 100] the same call returns a 525-bit integer
   if (!n100)
     return 1;
   const auto f100{math::factorial(*n100)};
@@ -61,12 +59,11 @@ int main()
   if (digits(to_string(f100)) != "933262154439...000000000000 (158 digits)")
     return 1;
 
-  // 2. Binomials: on [0, 60] the deduced type ends exactly at C(60, 30);
-  // Pascal's identity holds everywhere.
+  // 2. Binomials: of [0, 60] the deduced type ends at C(60, 30). Pascal's identity holds everywhere.
   using small_count = id<"[0..60]">;
   static_assert(upper_of<decltype(math::binomial(small_count{}, small_count{}))> == 118'264'581'564'861'424);
   for (int a = 1; a <= 60; ++a)
-    for (int b = 1; b < a; ++b) // the loop bounds keep a and b in [0, 60]: unsafe states that precondition
+    for (int b = 1; b < a; ++b) // the loop keeps a and b in [0, 60], which unsafe states
       if (math::binomial(small_count{a, unsafe}, small_count{b, unsafe})
           != math::binomial(small_count{a - 1, unsafe}, small_count{b - 1, unsafe})
                + math::binomial(small_count{a - 1, unsafe}, small_count{b, unsafe}))
@@ -101,7 +98,7 @@ int main()
   if (podium != 336 || scoops != 35 || mississip != 34'650)
     return 1;
 
-  // 4. Odds as exact fractions: one ticket's chance is exactly 1/C(49, 6), which a double rounds.
+  // 4. Odds as exact fractions: one ticket's chance is 1/C(49, 6).
   const auto odds{1_q / tickets}; // an expected: C(n, k) can be 0 on [0, 60]
   std::cout << "lottery     " << *odds << " (double " << std::format("{:.17g}", 1.0 / 13'983'816) << ")\n";
   if (to_string(*odds) != "1/13983816")
@@ -112,8 +109,8 @@ int main()
   std::cout << "4 of a kind " << quads << "\n";
   static_assert(quads == "1/4165"_q);
 
-  // The birthday problem, 1 − 365·364···(366 − n) / 365^n:
-  // at 23 a shared birthday is more likely than not, at 22 not yet, decided exactly while compiling.
+  // The birthday problem, 1 − 365·364···(366 − n) / 365^n: more likely than not from 23 people on,
+  // decided exactly while compiling.
   constexpr auto shared23{1_q - math::falling_factorial(365_q, 23_q) / math::pown<23>(365_q)};
   constexpr auto shared22{1_q - math::falling_factorial(365_q, 22_q) / math::pown<22>(365_q)};
   static_assert(shared23 > 0.5_q && shared22 < 0.5_q);
@@ -127,8 +124,7 @@ int main()
   if (to_string(demer) != "671/1296")
     return 1;
 
-  // 5. gcd and lcm, of quantities in their common unit: buses every 12 and 18 min meet again after their lcm;
-  // a 42 cm × 56 cm board cuts into squares of side gcd.
+  // 5. Buses every 12 and 18 min meet again after their lcm; a 42 cm × 56 cm board cuts into squares of side gcd.
   using minutes     = id<"[1..60] [min]">;
   using centimetres = id<"[1..100] [cm]">;
   const auto every12{read<minutes>(12, si::minute)}, every18{read<minutes>(18, si::minute)};

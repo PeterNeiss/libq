@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Which raw a num stores, always deduced from the grid:
-// the smallest integer that numbers every point, native widths from <q/id/formats.hpp>,
-// and a fixed wire layout written with to<T>().
+// Which raw a num stores: the smallest integer that numbers every point of its grid. A fixed wire layout has fields of
+// its own types.
 
 #include <cstdint>
 #include <iostream>
 
 #include <q/id/formats.hpp>
 #include <q/id.hpp>
-#include <q/id/io.hpp> // to_string_debug: value, raw and raw type
+#include <q/id/io.hpp>
 #include <q/units.hpp>
 #include <q/units/io.hpp>
 
@@ -25,14 +24,13 @@ constexpr auto m     = si::metre;
 
 int main()
 {
-  // 1. Deduced storage: the value itself where a whole-number range costs no width, else the 0-based index.
-  using register_value = id<"[5..100]">;         // uint8_t, raw == value (no wider than the index)
-  using offset         = id<"[200..300]">;       // uint8_t, raw == value − 200 (300 needs 16 bits)
-  using half_steps     = id<"[-5..5] 0.5">;      // uint8_t index: a fractional notch is offset-encoded
-  // A unit adds no byte: a quantity, or a point, stores its number.
-  using percentage     = id<"[0..100] [%]">;                    // uint8_t, raw == value
-  using celsius        = id<"[-40..85] [deg_C] @ice_point">;    // int8_t, raw == value (signed)
-  using altitude       = id<"[-500..9000] [m]">;                // int16_t
+  // 1. The value itself where that costs no width, else the index from the lower limit. A unit adds no byte.
+  using register_value = id<"[5..100]">;                     // uint8_t, raw == value
+  using offset         = id<"[200..300]">;                   // uint8_t, raw == value − 200
+  using half_steps     = id<"[-5..5] 0.5">;                  // uint8_t, an index
+  using percentage     = id<"[0..100] [%]">;                 // uint8_t, raw == value
+  using celsius        = id<"[-40..85] [deg_C] @ice_point">; // int8_t, raw == value
+  using altitude       = id<"[-500..9000] [m]">;             // int16_t
   static_assert(sizeof(half_steps) == 1 && sizeof(percentage) == 1 && sizeof(celsius) == 1
                 && sizeof(altitude) == 2);
   const celsius cold{-12, deg_C};
@@ -42,13 +40,13 @@ int main()
       || half_steps{-4.5}.raw() != 1)
     return 1;
 
-  // Signed arithmetic stays exact and its result grid widens: no overflow.
+  // The result grid widens, so its raw does where it has to.
   const auto climb{altitude{4500, m} - altitude{-200, m}};
   std::cout << "climb " << climb << "\n";
   if (climb != 4700_q * m)
     return 1;
 
-  // 2. Presets at native widths that still carry a range and a policy, here as the numbers of PCM samples.
+  // 2. The predefined formats at native widths, here as the numbers of PCM samples.
   static_assert(sizeof(uint8) == 1 && sizeof(int16) == 2 && sizeof(unorm16) == 2 && sizeof(uq8_8) == 2
                 && sizeof(uq16_16) == 4);
   using sample = id<quantity_key<LSB, int16>>;
@@ -60,13 +58,13 @@ int main()
   if (mixed != 32767_q * LSB || out != 5001_q * LSB)
     return 1;
 
-  // 3. A fixed wire layout: the field's type is the wire's, the value checked.
+  // 3. A fixed wire layout.
   struct packet
   {
-    std::uint16_t slot; // 0..65535
+    std::uint16_t slot;
   };
   using slot = id<"[0..1000]">;
-  const packet p{slot{750}}; // an index-like num converts to an integer that holds its grid
+  const packet p{slot{750}}; // an index converts to an integer that holds its grid
   std::cout << "packet slot " << p.slot << "\n";
   if (p.slot != 750)
     return 1;

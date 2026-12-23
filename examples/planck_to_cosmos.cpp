@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// One length type from the Planck length (1.616255·10^-35 m) to the observable universe (8.8·10^26 m),
-// on a 10^-41 m grid of about 2^226 points; its type's text spells its grid numbers exactly.
+// One length type from the Planck length to the observable universe: a 10^-41 m grid of about 2^226 points.
 
 #include <format>
 #include <iostream>
@@ -21,18 +20,16 @@ int main()
   const metres planck   = 1.616255e-35_q * si::metre;
   const metres universe = 8.8e26_q * si::metre;
 
-  // 1. The universe in Planck lengths:
-  // an exact plain ratio of 226-bit integers, and one rounding for its log10.
+  // 1. The universe in Planck lengths: an exact ratio, and one rounding for its log10.
   const auto ratio{universe / planck};
   std::cout << "universe / planck = " << ratio << "\n";
-  const auto d{math::log10<per<(1 << 20)>>(ratio)}; // to 2^-20: about 61.74
+  const auto d{math::log10<per<(1 << 20)>>(ratio)};
   std::cout << std::format("log10              = {:.6f}\n", d);
   if (to_string(ratio) != "17600000000000000000000000000000000000000000000000000000000000000000/323251"
       || d != "64734859/1048576"_q)
     return 1;
 
-  // 2. Their geometric mean, halfway on a log scale:
-  // sqrt of m² is m again, exact to the last of 41 decimals.
+  // 2. Their geometric mean, halfway on a log scale, correctly rounded to 41 decimals.
   const metres mean = math::sqrt<length_number>(planck * universe);
   std::cout << "sqrt(planck * universe) = " << mean << "\n";
   if (mean != *parse<metres>("0.00011926040415829555623064347860850441433 m"))

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// sin and cos of huge arguments, correctly rounded:
-// 10^18 rad is exact as an integer, and the engine reduces it by 2π exactly.
-// The double route fails twice: 2^62 − 1 is no double, and fmod(x, 2π) uses a 2π off by 2^-51.
+// sin and cos of huge arguments, correctly rounded: 10^18 rad is exact as an integer, and the engine takes as many
+// digits of π as the reduction needs. In double, 2^62 − 1 is not representable, and fmod(x, 2π) uses a rounded 2π.
 
 #include <cmath>
 #include <cstdint>
@@ -35,12 +34,11 @@ int main()
     const auto    c {math::cos<per<(std::int64_t{1} << 52)>>(x)};
     const double  xd{x.numerical_value_in(si::radian).to<double>()};
 
-    // The results print exactly: a 2^-52 grid point has 52 decimals.
     std::cout << "x = " << x << "\n  sin                    " << s << "\n  cos                    " << c << "\n";
     std::printf("  std::sin(double)       %.16f\n  sin(fmod(x, 2*pi))     %.16f\n", std::sin(xd),
                 std::sin(std::fmod(xd, 2 * 3.141592653589793)));
 
-    constexpr auto scale{std::cw<(std::int64_t{1} << 52)>}; // s · 2^52 is a whole number, exactly
+    constexpr auto scale{std::cw<(std::int64_t{1} << 52)>};
     if (s * scale != r.sin_slot || c * scale != r.cos_slot)
       return 1;
   }

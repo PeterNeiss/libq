@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Grids as ranges: the values of a type are a sequence you can pipe, index and search without building a table,
-// from a mid-grid start that wraps, or by a cursor and its end.
+// Grids as ranges: the values of a type are a sequence to pipe, index and search, with no table in memory.
 
 #include <algorithm>
 #include <array>
@@ -29,9 +28,8 @@ void show(std::string_view label, R&& r)
 
 int main()
 {
-  // 1. values<T>: every value of T as a random-access sized view,
-  // so views compose on it and [i], size(), back() cost nothing.
-  using digit = id<"[0..9]">; // an index: a container takes it as it is
+  // 1. values<T>: every value of T, as a random-access sized view.
+  using digit = id<"[0..9]">;
   static_assert(rng::random_access_range<decltype(values<digit>)>);
   static_assert(rng::sized_range<decltype(values<digit>)>);
 
@@ -46,20 +44,17 @@ int main()
   using eighth = id<"[0..1] 1/8">; // a fractional notch walks the same way, exactly
   show("eighths:     ", values<eighth> | views::drop(5));
 
-  // Every digit indexes another container in range, by construction.
+  // Every digit indexes this array, by its type.
   constexpr std::array<char, values<digit>.size()> names{'z', 'o', 't', 't', 'f', 'f', 's', 's', 'e', 'n'};
   show("initials:    ", values<digit> | views::transform([&](digit d) { return names[d]; }));
 
-  // 2. partition_point bisects the grid itself:
-  // the first tenth of a ℃ past 212 ℉ in 11 exact comparisons out of 2001 values
-  // (a ℃ point's ℉ point is an exact shift and scale of the grid).
-  using tenths = id<"[-50..150] 1/10">;
-  const auto celsius   {values<tenths> | views::transform([](tenths t) { return point<si::degree_Celsius>(t); })};
-  const auto fahrenheit{[](const auto& c) { return c.point_in(international::degree_Fahrenheit); }};
-  const auto boiling   {point<international::degree_Fahrenheit>(212_q)};
-  const auto boil      {*rng::partition_point(celsius, [&](const auto& c) { return fahrenheit(c) <= boiling; })};
-  std::cout << "above 212 ℉: " << boil << " = " << fahrenheit(boil) << "\n";
-  if (boil != point<si::degree_Celsius>(100.1_q) || to_string(fahrenheit(boil)) != "212.18 ℉")
+  // 2. partition_point bisects the grid itself: the first tenth of a ℃ past 212 ℉, in 11 exact comparisons.
+  using celsius = id<"[-50..150] 1/10 [deg_C] @ice_point">;
+  const auto boiling{point<international::degree_Fahrenheit>(212_q)};
+  const celsius boil{*rng::partition_point(values<celsius>, [&](celsius c) { return c <= boiling; })};
+  const auto    in_f{boil.point_in(international::degree_Fahrenheit)};
+  std::cout << "above 212 ℉: " << boil << " = " << in_f << "\n";
+  if (boil != celsius{100.1_q, si::degree_Celsius} || to_string(in_f) != "212.18 ℉")
     return 1;
 
   // The first thousandth whose square exceeds 2: sqrt(2), rounded up.
@@ -69,17 +64,15 @@ int main()
   if (*root2 != 1.415_q)
     return 1;
 
-  // 3. A ring buffer read oldest first:
-  // num_range<slot>{head} starts at the next slot to overwrite and wraps once.
+  // 3. A ring buffer read oldest first: num_range<slot>{head} starts at the next slot to overwrite and wraps once.
   using slot = id<"[0..7]">;
   const std::array<char, values<slot>.size()> ring{'i', 'j', 'c', 'd', 'e', 'f', 'g', 'h'};
   const slot                                  head{2};
   show("oldest first:", num_range<slot>{head} | views::transform([&](slot s) { return ring[s]; }));
 
-  // 4. A cursor and its end as a subrange, which pipes too: the quarter hours of a day (0 … 1440 min, both ends)
-  // and the ones in office hours. The cursor is an index; the range it walks yields quantities.
-  cursor<id<"[0..1440]">, 15> c;
-  const auto quarters{rng::subrange{c, end(c)} | views::transform([](auto n) { return n * si::minute; })};
+  // 4. A cursor and its end make a range that pipes too: the quarter hours of a day, and those in office hours.
+  cursor<id<"[0..1440] [min]">, 15> c;
+  const rng::subrange quarters{c, end(c)};
   const auto opens   {9_q * si::hour};
   const auto closes  {17_q * si::hour};
   auto       office  {quarters | views::filter([&](const auto& t) { return t >= opens && t < closes; })};

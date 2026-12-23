@@ -1858,4 +1858,25 @@ public:
   }
 };
 
+// A cursor over a quantity or a point is a bidirectional iterator, as one over a num is (id/detail/core.hpp).
+namespace q::detail
+{
+  template <key K>
+  concept unit_cursor_key = !num_key<K> && steppable<id<K>> && has_flag(policy_of<step_number_t<id<K>>>, cursor_marker);
+} // namespace q::detail
+
+template <q::key K>
+  requires q::detail::unit_cursor_key<K>
+struct std::incrementable_traits<q::id<K>>
+{
+  using difference_type = std::ptrdiff_t;
+};
+
+template <q::key K>
+  requires q::detail::unit_cursor_key<K>
+struct std::indirectly_readable_traits<q::id<K>>
+{
+  using value_type = std::remove_cvref_t<decltype(*std::declval<const q::id<K>&>())>;
+};
+
 #endif // LIBQ_UNITS_DETAIL_QUANTITY_HPP

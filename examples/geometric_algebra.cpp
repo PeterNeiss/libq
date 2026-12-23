@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The geometric algebra of units: a basis vector is a unit of your own whose square you state (+1, -1 or 0),
-// and two different ones anticommute.
-// Every product, sum and dual below follows, with units and exact numbers.
+// Geometric algebra: a basis vector is a unit whose square you state (+1, -1 or 0), and two different ones
+// anticommute. Every product, sum and dual below follows, with units and exact numbers.
 
 #include <iostream>
 
@@ -33,8 +32,7 @@ namespace
 
 int main()
 {
-  // 1. In G(3,0) with lengths: u v = u⌋v + u∧v,
-  // a scalar in m² (the dot product) plus an oriented area.
+  // 1. With lengths, u v = u⌋v + u∧v: the dot product in m² plus an oriented area.
   const auto u{m * e1 + 2_q * m * e2 + 3_q * m * e3};
   const auto v{4_q * m * e1 + 5_q * m * e2 + 6_q * m * e3};
   std::cout << "u v = " << u * v << '\n';
@@ -43,8 +41,7 @@ int main()
       || !(wedge(u, v) == -wedge(v, u)))
     return 1;
 
-  // 2. Reflection in the plane orthogonal to n = e₁ + e₂: sandwich(n, v) is -n v n⁻¹,
-  // exact (n⁻¹ = n / 2), without its grade-3 part, which is 0.
+  // 2. Reflection in the plane orthogonal to n: sandwich(n, v) is -n v n⁻¹, exactly.
   const auto n{e1 + e2};
   const auto w{sandwich(n, v)};
   std::cout << "n⁻¹ = " << inverse(n) << ", -n v n⁻¹ = " << w << '\n';
@@ -59,8 +56,7 @@ int main()
   if (to_string(volume) != "-3 m³·e₁·e₂·e₃" || to_string(cross) != "-3 m²·e₁ + 6 m²·e₂ - 3 m²·e₃")
     return 1;
 
-  // 4. Dual numbers a + b ε: ε ε drops out of products,
-  // so f(3 + ε) = f(3) + f′(3) ε, the exact derivative.
+  // 4. Dual numbers: ε ε is 0, so f(3 + ε) = f(3) + f′(3) ε, the exact derivative.
   static_assert(std::same_as<decltype(1_q * eps * (1_q * eps)), multivector<>>);
   const auto fx{f(3_q + eps)};
   std::cout << "f(3 + ε) = " << fx << " (f(3) = 21, f′(3) = 25)\n";
