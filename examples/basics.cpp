@@ -47,8 +47,8 @@ int main()
   std::cout << "brightness " << brightness << "\n";
 
   id<"[0..100]"> strict{50};   // checked by default …
-  strict.with<clamp>() = 200;  // … clamped for this one store
-  std::cout << "with<clamp> " << strict << "\n";
+  strict.with(clamp) = 200;  // … clamped for this one store
+  std::cout << "with(clamp) " << strict << "\n";
   if (brightness != 0_q * percent || strict != 100)
     return 1;
 

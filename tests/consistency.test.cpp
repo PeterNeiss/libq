@@ -76,7 +76,7 @@ TEST(ConsistencyTest, integer_source_rounds_on_every_path) {
     EXPECT_EQ(rational{F{3}}, frac(4));
     EXPECT_EQ(rational{*F::try_make(3)}, frac(4));
     F b        = F{0.0};
-    b.with<>() = 3;
+    b.with(checked) = 3;
     EXPECT_EQ(rational{b}, frac(4));
 }
 
@@ -234,11 +234,11 @@ TEST(ConsistencyTest, zero_divisor_handling_agrees) {
     X    b{6};
     b.on_error([&](auto&, error e, auto) { called = (e == error::division_by_zero); }) /= X{0};
     EXPECT_TRUE(called);
-    EXPECT_NO_THROW(b.with<unsafe>() /= X{0});
+    EXPECT_NO_THROW(b.with(unsafe) /= X{0});
 }
 
 // unsafe is the one opt-out of the runtime checks, and it wins over checked
-// (the default policy's own bit), so a per-call with<unsafe>() opts a
+// (the default policy's own bit), so a per-call with(unsafe) opts a
 // default num out.
 TEST(ConsistencyTest, unsafe_is_the_one_opt_out_and_wins_over_checked) {
     static_assert(detail::is_checked(checked) && detail::is_checked(clamp | round_half_away) &&
@@ -251,10 +251,10 @@ TEST(ConsistencyTest, unsafe_is_the_one_opt_out_and_wins_over_checked) {
 
     using D = id<"[0..10]">;
     D b{6};
-    EXPECT_NO_THROW(b.with<unsafe>() /= D{0});
-    EXPECT_NO_THROW(b.with<unsafe>() %= D{0});
+    EXPECT_NO_THROW(b.with(unsafe) /= D{0});
+    EXPECT_NO_THROW(b.with(unsafe) %= D{0});
     EXPECT_EQ(b, 6);
-    static_assert(!test::can_div<D, D> && !test::can_div<decltype(b.with()), D>);
+    static_assert(!test::can_div<D, D> && !test::can_div<decltype(b.with(checked)), D>);
     error ec{};
     b.on_error(ec) /= D{0};
     EXPECT_EQ(ec, error::division_by_zero);

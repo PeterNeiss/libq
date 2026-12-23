@@ -14,7 +14,7 @@
 // The run-time policy of a call or store:
 // detail::call_policy<F, E>, compile-time flags F plus an optional E holding a q::error& or a q::error_set& (empty by
 // EBO otherwise); make_policy<F>(); and with_flags<O>(pol), a call's policy under the flags O, keeping its channel.
-// The proxies of b.with<F>(), b.on_error(ec) and on_*() are in id/detail/policy_ref.hpp.
+// The proxies of b.with(clamp), b.on_error(ec) and on_*() are in id/detail/policy_ref.hpp.
 namespace q
 {
   // call_policy derives from E for EBO: the reporting form (E == empty_ref) is zero-sized,
@@ -155,6 +155,20 @@ namespace q
     inline constexpr bool reports_into_error = std::is_base_of_v<error_ref, std::remove_cvref_t<Pol>>
                                             || std::is_base_of_v<error_set_ref<true>, std::remove_cvref_t<Pol>>
                                             || std::is_base_of_v<error_set_ref<false>, std::remove_cvref_t<Pol>>;
+
+    // The flags of a store's trailing argument, x.with(clamp) or try_make(v, clamp | round_floor):
+    // a named flag, or make_policy<F>() where the flags are a value. (An error& has its own channel, on_error(ec).)
+    template <class Pol>
+    concept store_flags = one_shot_policy<Pol> && !reports_into_error<Pol>;
+    // An optional one, and its flags (none without).
+    template <class... Pol>
+    concept optional_flags = sizeof...(Pol) <= 1 && (store_flags<Pol> && ...);
+    template <class... Pol>
+    inline constexpr policy_flag flags_of = (policy_flag{0} | ... | policy_of<Pol>);
+
+#define LIBQ_WHY_flag_argument                                                                                \
+  "libq: a flag is an argument - write x.with(clamp), T::try_make(v, clamp), x.to<int>(round_floor), "        \
+  "x.on_error(ec, clamp), parse<T>(text, clamp); flags held as a value: make_policy<F>()"
   } // namespace detail
 
   template <policy_flag F = detail::none>
@@ -198,6 +212,17 @@ namespace q
         return call_policy<O, error_ref>{pol.Code};
       else
         return call_policy<O, empty_ref>{};
+    }
+
+    // The policy pol of a store into L with the flags of that store (store_flags_of), its channel kept.
+    template <class L, class Pol>
+    constexpr auto store_policy(const Pol& pol)
+    {
+      constexpr policy_flag O{store_flags_of<L, Pol::Flags>};
+      if constexpr (O == Pol::Flags)
+        return pol;
+      else
+        return with_flags<O>(pol);
     }
 
     // The policy a compound op stores its result under: its channel records a failure out of line, behind a branch

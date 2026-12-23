@@ -42,8 +42,8 @@ int main(int argc, char**)
 
   // Per-operation override on an otherwise-checked value.
   checked_100 p{50};
-  p.with<clamp>() = 150;
-  std::cout << "with<clamp>() 150 -> " << p << "\n";
+  p.with(clamp) = 150;
+  std::cout << "with(clamp) 150 -> " << p << "\n";
 
   return 0;
 }

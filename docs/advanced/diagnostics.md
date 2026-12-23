@@ -112,7 +112,7 @@ assignment checks print the numbers that failed:
 error: static assertion failed: grid: the notch must divide Upper − Lower evenly
        (notch 3, Upper − Lower 10)
 error: static assertion failed: num_assignable: incompatible notches — use
-       `with<round_toward_zero>()` or a rounding policy to allow rounding (lhs notch 1, rhs notch 1/2)
+       `with(round_toward_zero)` or a rounding policy to allow rounding (lhs notch 1, rhs notch 1/2)
 error: static assertion failed: num_assignable: rhs interval lies entirely outside
        lhs interval … (lhs [0, 3], rhs [5, 10])
 ```
@@ -145,7 +145,7 @@ error: use of deleted function '…': libq: the source's interval lies entirely
 
 The two clauses are *interval lies entirely outside* (the value cannot fit
 the range) and *incompatible notches* (the value is off the grid's step:
-allow rounding with `with<round_toward_zero>()` or a rounding policy). Because the overload
+allow rounding with `with(round_toward_zero)` or a rounding policy). Because the overload
 is deleted, `std::is_constructible`, `std::convertible_to` and `requires`
 probes answer `false`, so nums work in `std::variant`, `std::optional` and
 other code that probes convertibility. For the two grids' numbers, ask:
@@ -163,7 +163,7 @@ assignment, `++` or a flag proxy, the deleted overload says so:
 ```text
 error: use of deleted function '…': libq: the source's values may fall outside
        this grid, or off its notch, at run time - store with clamp, wrap or a
-       rounding mode (x.with<clamp>() = v, T{v, clamp}), report with
+       rounding mode (x.with(clamp) = v, T{v, clamp}), report with
        T::try_make(v), x.on_error(ec) = v or x.on_error(f) = v, or opt out with unsafe
 ```
 

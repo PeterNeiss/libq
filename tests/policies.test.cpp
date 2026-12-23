@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Policies and their hooks: one-shot policies and the policy handles
-// (x.with<F>()), the actions on_clamp/on_wrap/on_error, the error
+// (x.with(F)), the actions on_clamp/on_wrap/on_error, the error
 // handler and the error vocabulary.
 
 #include <q/id.hpp>
@@ -16,6 +16,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <atomic>
 #include <cfloat>
 #include <cmath>
@@ -40,6 +41,58 @@ using namespace q::formats;
 using namespace q::detail;
 
 // clamp policy on assignment
+// The flags of one store replace the type's own of their kind, whatever the form of the store:
+// the constructor, with, try_make, on_error, parse and to.
+TEST(PolicyFlagTest, a_stores_flags_replace_the_types) {
+    using floor_t = id<"[0..9] round_floor">;
+    using clamp_t = id<"[0..9] clamp">;
+    using wrap_t  = id<"[0..9] wrap">;
+    volatile double v = 3.5;
+    volatile int    n = 12;
+    error           ec{};
+
+    floor_t x{0};
+    EXPECT_TRUE((floor_t{3.5_q, round_ceil} == 4));
+    x.with(round_ceil) = 3.5_q;
+    EXPECT_TRUE(x == 4);
+    x = floor_t{0};
+    x.on_error(ec, round_ceil) = double(v);
+    EXPECT_TRUE(x == 4 && ec == error{});
+    x.with(round_ceil) /= 3_q; // 4/3
+    EXPECT_TRUE(x == 2);
+    EXPECT_TRUE(*floor_t::try_make(double(v), round_ceil) == 4 && *floor_t::try_make(double(v)) == 3);
+    EXPECT_TRUE(*floor_t::try_make(double(v), make_policy<round_ceil>()) == 4);
+    EXPECT_TRUE(*parse<floor_t>("3.5", round_ceil) == 4 && *parse<floor_t>("3.5") == 3);
+    EXPECT_EQ((id<"[0..9] 1/2 round_floor">{3.5}.to<int>(round_ceil)), 4);
+    x.with(clamp) = 12.5_q; // the type still rounds
+    EXPECT_TRUE(x == 9);
+
+    clamp_t c{0};
+    EXPECT_TRUE((clamp_t{int(n), wrap} == 2));
+    c.with(wrap) = int(n);
+    EXPECT_TRUE(c == 2);
+    EXPECT_TRUE(*clamp_t::try_make(int(n), wrap) == 2 && *clamp_t::try_make(int(n)) == 9);
+    EXPECT_TRUE(*parse<clamp_t>("12", wrap) == 2);
+    int carries = 0;
+    c.on_wrap([&](auto&, auto carry) { carries += carry.template to<int>(); }) = 25_q;
+    EXPECT_TRUE(c == 5 && carries == 2); // a hook names its handling too
+    wrap_t w{0};
+    w.with(clamp) = int(n);
+    EXPECT_TRUE(w == 9);
+    EXPECT_TRUE(*wrap_t::try_make(int(n), clamp) == 9);
+
+    // Read out into another type: the call's flags, then the target's, then those the operands shared.
+    id<"[0..100] 1/4 round_floor"> source{3.25};
+    const id<"[0..100] round_ceil">      up = source.with(clamp);
+    EXPECT_TRUE(up == 4);
+
+    // sum takes a flag for its store.
+    const std::array<id<"[0..9]">, 3> r{id<"[0..9]">{9}, id<"[0..9]">{8}, id<"[0..9]">{7}};
+    EXPECT_TRUE(sum<id<"[0..9]">>(r, clamp) == 9 && sum<clamp_t>(r, wrap) == 4);
+    static_assert(std::same_as<decltype(sum<id<"[0..9]">>(r, clamp)), id<"[0..9]">>);
+    EXPECT_EQ(sum<id<"[0..9]">>(r).error(), error::overflow);
+}
+
 // `checked` has no bits of its own: a set has it when it does not name unsafe.
 TEST(PolicyFlagTest, checked_is_every_policy_without_unsafe) {
     static_assert(has_flag(checked, checked) && has_flag(clamp | round_floor, checked));
@@ -494,189 +547,189 @@ using namespace q::formats;
 using namespace q::detail;
 
 //---------------------------------------------------------------------------
-// with<clamp>
+// with(clamp)
 //---------------------------------------------------------------------------
-// with<clamp>: integer rhs, both directions
+// with(clamp): integer rhs, both directions
 TEST(PolicyHandleTest, clamp_integer_rhs_both_directions) {
     using u100 = id<"[0..100]">;
     u100 x{50};
 
-    x.with<clamp>() = 150;
+    x.with(clamp) = 150;
     ASSERT_EQ(x, 100);
-    x.with<clamp>() = -50;
+    x.with(clamp) = -50;
     ASSERT_EQ(x, 0);
-    x.with<clamp>() = 75;
+    x.with(clamp) = 75;
     ASSERT_EQ(x, 75); // in-range passes through
 }
 
-// with<clamp>: float rhs
+// with(clamp): float rhs
 TEST(PolicyHandleTest, clamp_float_rhs) {
     using u10 = id<"[0..10] 0.5">;
     u10 x{5};
 
-    x.with<clamp>() = 100.0;
+    x.with(clamp) = 100.0;
     ASSERT_EQ(x, 10);
-    x.with<clamp>() = -5.0;
+    x.with(clamp) = -5.0;
     ASSERT_EQ(x, 0);
-    x.with<clamp>() = 3.5;
+    x.with(clamp) = 3.5;
     ASSERT_EQ(x, 3.5_r);
 }
 
-// with<clamp>: num rhs
+// with(clamp): num rhs
 TEST(PolicyHandleTest, clamp_num_rhs) {
     using wide   = id<"[0..200]">;
     using narrow = id<"[0..100]">;
     narrow n{0};
     wide   over{150};
 
-    n.with<clamp>() = over;
+    n.with(clamp) = over;
     ASSERT_EQ(n, 100);
 
     wide under_zero{0};
-    n.with<clamp>() = under_zero;
+    n.with(clamp) = under_zero;
     ASSERT_EQ(n, 0);
 }
 
-// with<clamp>: signed num
+// with(clamp): signed num
 TEST(PolicyHandleTest, clamp_signed_num) {
     using s = id<"[-100..100]">;
     s x{0};
 
-    x.with<clamp>() = 200;
+    x.with(clamp) = 200;
     ASSERT_EQ(x, 100);
-    x.with<clamp>() = -200;
+    x.with(clamp) = -200;
     ASSERT_EQ(x, -100);
 }
 
 //---------------------------------------------------------------------------
-// with<wrap>
+// with(wrap)
 //---------------------------------------------------------------------------
-// with<wrap>: integer rhs, both directions
+// with(wrap): integer rhs, both directions
 TEST(PolicyHandleTest, wrap_integer_rhs_both_directions) {
     using u10 = id<"[0..9]">;
     u10 x{5};
 
-    x.with<wrap>() = 13;
+    x.with(wrap) = 13;
     ASSERT_EQ(x, 3); // 13 % 10
-    x.with<wrap>() = 23;
+    x.with(wrap) = 23;
     ASSERT_EQ(x, 3); // 23 % 10
-    x.with<wrap>() = -1;
+    x.with(wrap) = -1;
     ASSERT_EQ(x, 9); // -1 wraps to top
-    x.with<wrap>() = -11;
+    x.with(wrap) = -11;
     ASSERT_EQ(x, 9);
-    x.with<wrap>() = 5;
+    x.with(wrap) = 5;
     ASSERT_EQ(x, 5); // in-range
 }
 
-// with<wrap>: signed num
+// with(wrap): signed num
 TEST(PolicyHandleTest, wrap_signed_num) {
     using s = id<"[-5..5]">; // 11 values
     s x{0};
 
     // 6 ≡ -5 (mod 11) within [-5, 5]
-    x.with<wrap>() = 6;
+    x.with(wrap) = 6;
     ASSERT_EQ(x, -5);
     // 17 = 6 + 11 ≡ -5 (mod 11)
-    x.with<wrap>() = 17;
+    x.with(wrap) = 17;
     ASSERT_EQ(x, -5);
     // -6 ≡ 5 (mod 11)
-    x.with<wrap>() = -6;
+    x.with(wrap) = -6;
     ASSERT_EQ(x, 5);
 }
 
-// with<wrap>: num rhs
+// with(wrap): num rhs
 TEST(PolicyHandleTest, wrap_num_rhs) {
     using src = id<"[0..100]">;
     using dst = id<"[0..9]">;
     dst d{0};
 
     src high{45};
-    d.with<wrap>() = high;
+    d.with(wrap) = high;
     ASSERT_EQ(d, 5); // 45 % 10
 }
 
 //---------------------------------------------------------------------------
-// with<round_toward_zero> (truncates toward zero)
+// with(round_toward_zero) (truncates toward zero)
 //---------------------------------------------------------------------------
-// with<round_toward_zero>: num rhs with finer notch
+// with(round_toward_zero): num rhs with finer notch
 TEST(PolicyHandleTest, round_toward_zero_num_rhs_with_finer_notch) {
     using coarse = id<"[0..10] 2">;
     using fine   = id<"[0..10] 1">;
 
     coarse c{0};
-    c.with<round_toward_zero>() = fine{3};
+    c.with(round_toward_zero) = fine{3};
     ASSERT_EQ(c, 2); // 3 truncates toward zero -> 2
-    c.with<round_toward_zero>() = fine{4};
+    c.with(round_toward_zero) = fine{4};
     ASSERT_EQ(c, 4); // exact
-    c.with<round_toward_zero>() = fine{5};
+    c.with(round_toward_zero) = fine{5};
     ASSERT_EQ(c, 4); // 5 -> 4
-    c.with<round_toward_zero>() = fine{7};
+    c.with(round_toward_zero) = fine{7};
     ASSERT_EQ(c, 6); // 7 -> 6
 }
 
-// with<round_toward_zero>: float rhs not on notch
+// with(round_toward_zero): float rhs not on notch
 TEST(PolicyHandleTest, round_toward_zero_float_rhs_not_on_notch) {
     using coarse = id<"[0..10] 2">;
     coarse c{0};
 
-    c.with<round_toward_zero>() = 3.0;
+    c.with(round_toward_zero) = 3.0;
     ASSERT_EQ(c, 2); // 3 truncates to 2
-    c.with<round_toward_zero>() = 3.99;
+    c.with(round_toward_zero) = 3.99;
     ASSERT_EQ(c, 2);
-    c.with<round_toward_zero>() = 4.0;
+    c.with(round_toward_zero) = 4.0;
     ASSERT_EQ(c, 4); // exact
 }
 
 //---------------------------------------------------------------------------
-// with<round_half_away> (round half away)
+// with(round_half_away) (round half away)
 //---------------------------------------------------------------------------
-// with<round_half_away>: float rhs
+// with(round_half_away): float rhs
 TEST(PolicyHandleTest, round_half_away_float_rhs) {
     using coarse = id<"[0..10] 2">;
     coarse c{0};
 
-    c.with<round_half_away>() = 3.0;
+    c.with(round_half_away) = 3.0;
     ASSERT_EQ(c, 4); // halfway-up: 3 -> 4
-    c.with<round_half_away>() = 2.99;
+    c.with(round_half_away) = 2.99;
     ASSERT_EQ(c, 2);
-    c.with<round_half_away>() = 3.01;
+    c.with(round_half_away) = 3.01;
     ASSERT_EQ(c, 4);
-    c.with<round_half_away>() = 4.0;
+    c.with(round_half_away) = 4.0;
     ASSERT_EQ(c, 4); // exact
 
     using half = id<"[0..10] 0.5">;
     half h;
-    h.with<round_half_away>() = 3.3;
+    h.with(round_half_away) = 3.3;
     ASSERT_EQ(h, 3.5_r); // 3.5
-    h.with<round_half_away>() = 3.2;
+    h.with(round_half_away) = 3.2;
     ASSERT_EQ(h, 3); // 3.0
 }
 
-// with<round_half_away>: num rhs incompatible notches
+// with(round_half_away): num rhs incompatible notches
 TEST(PolicyHandleTest, round_half_away_num_rhs_incompatible_notches) {
     using coarse = id<"[0..10] 2">;
     using fine   = id<"[0..10] 1">;
 
     coarse c{0};
-    c.with<round_half_away>() = fine{3};
+    c.with(round_half_away) = fine{3};
     ASSERT_EQ(c, 4); // 3 -> 4 (round half up)
-    c.with<round_half_away>() = fine{5};
+    c.with(round_half_away) = fine{5};
     ASSERT_EQ(c, 6); // 5 -> 6
-    c.with<round_half_away>() = fine{4};
+    c.with(round_half_away) = fine{4};
     ASSERT_EQ(c, 4); // exact
 }
 
 //---------------------------------------------------------------------------
-// with<round_toward_zero> vs with<round_half_away> divergence
+// with(round_toward_zero) vs with(round_half_away) divergence
 //---------------------------------------------------------------------------
-// with<round_toward_zero> vs with<round_half_away> disagree on halfway
+// with(round_toward_zero) vs with(round_half_away) disagree on halfway
 TEST(PolicyHandleTest, round_toward_zero_and_round_half_away_differ_on_a_tie) {
     using coarse = id<"[0..10] 2">;
     coarse c{0};
 
-    c.with<round_toward_zero>() = 3.0;
+    c.with(round_toward_zero) = 3.0;
     ASSERT_EQ(c, 2); // toward zero
-    c.with<round_half_away>() = 3.0;
+    c.with(round_half_away) = 3.0;
     ASSERT_EQ(c, 4); // half away from zero
 }
 
@@ -691,64 +744,64 @@ TEST(PolicyHandleTest, the_handle_selects_the_rounding_mode) {
     coarse c{0};
 
     // +3 is halfway between 2 and 4.
-    c.with<round_toward_zero>() = 3.0;
+    c.with(round_toward_zero) = 3.0;
     ASSERT_EQ(c, 2); // default == truncate toward zero
-    c.with<round_toward_zero>() = 3.0;
+    c.with(round_toward_zero) = 3.0;
     ASSERT_EQ(c, 2); // explicit round_toward_zero == the default
-    c.with<round_floor>() = 3.0;
+    c.with(round_floor) = 3.0;
     ASSERT_EQ(c, 2); // toward −∞
-    c.with<round_ceil>() = 3.0;
+    c.with(round_ceil) = 3.0;
     ASSERT_EQ(c, 4); // toward +∞
-    c.with<round_half_away>() = 3.0;
+    c.with(round_half_away) = 3.0;
     ASSERT_EQ(c, 4); // half away from zero
-    c.with<round_half_even>() = 3.0;
+    c.with(round_half_even) = 3.0;
     ASSERT_EQ(c, 4); // tie → even quotient
 
     // −3 is halfway between −4 and −2: floor / ceil / truncate now disagree.
-    c.with<round_toward_zero>() = -3.0;
+    c.with(round_toward_zero) = -3.0;
     ASSERT_EQ(c, -2); // truncate toward zero
-    c.with<round_floor>() = -3.0;
+    c.with(round_floor) = -3.0;
     ASSERT_EQ(c, -4); // toward −∞
-    c.with<round_ceil>() = -3.0;
+    c.with(round_ceil) = -3.0;
     ASSERT_EQ(c, -2); // toward +∞
-    c.with<round_half_away>() = -3.0;
+    c.with(round_half_away) = -3.0;
     ASSERT_EQ(c, -4); // half away from zero
-    c.with<round_half_even>() = -3.0;
+    c.with(round_half_even) = -3.0;
     ASSERT_EQ(c, -4); // tie → even quotient
 }
 
-// A snapped temporary returned by value: with<round_toward_zero>() on an rvalue yields a
+// A snapped temporary returned by value: with(round_toward_zero) on an rvalue yields a
 // value-owning policy_buffer (moves the product in), so this is safe — the buffer
 // outlives the `num*num` temporary. Defined at namespace scope so the temporary is
 // truly gone by the time the caller reads the result.
 namespace {
 using small_t = q::id<"[0..10] 1/10 clamp">;
-auto square(small_t n) { return (n * n).with<round_toward_zero>(); }
+auto square(small_t n) { return (n * n).with(round_toward_zero); }
 } // namespace
 
 //---------------------------------------------------------------------------
-// with<round_toward_zero>() as a value. On an lvalue it converts through a (reference) policy_ref;
+// with(round_toward_zero) as a value. On an lvalue it converts through a (reference) policy_ref;
 // on a *temporary* it returns a value-owning policy_buffer, so the snapped result can
 // be returned/stored without dangling. Either way the target's own policy (clamp) and
 // the handle's rounding merge via uses_flag.
 //---------------------------------------------------------------------------
-// with<round_toward_zero>() proxy converts to a value (RHS / return position)
+// with(round_toward_zero) proxy converts to a value (RHS / return position)
 TEST(PolicyHandleTest, the_handle_converts_to_a_value) {
     using small = small_t;
     small a     = 2.5; // exact (dyadic) on the 1/10 grid
 
     // a*a is 6.25 on the finer 1/100 grid — off small's notch. These compile because
     // the proxy converts to `small`, applying clamp (range) + round_toward_zero (notch).
-    small trunc   = (a * a).with<round_toward_zero>(); // 6.25 → 6.2 (truncate)
-    small nearest = (a * a).with<round_half_away>();   // 6.25 → 6.3 (nearest)
+    small trunc   = (a * a).with(round_toward_zero); // 6.25 → 6.2 (truncate)
+    small nearest = (a * a).with(round_half_away);   // 6.25 → 6.3 (nearest)
     ASSERT_EQ(trunc, 6.2_r);
     ASSERT_EQ(nearest, 6.3_r);
 
     // Out-of-range still clamps, via small's own policy merged in at conversion.
     small four = 4;
-    ASSERT_EQ(small((four * four).with<round_toward_zero>()), 10); // 16 → clamp → 10
+    ASSERT_EQ(small((four * four).with(round_toward_zero)), 10); // 16 → clamp → 10
 
-    // Safety: `auto square(){ return (n*n).with<round_toward_zero>(); }` returns the value-owning
+    // Safety: `auto square(){ return (n*n).with(round_toward_zero); }` returns the value-owning
     // buffer; converting it to `small` after the temporary is gone is well-defined.
     small from_temp = square(small{2.5});
     small sq        = square(small{4});
@@ -759,18 +812,18 @@ TEST(PolicyHandleTest, the_handle_converts_to_a_value) {
     // rvalue → policy_buffer (owns the value). Both convert to small; neither to a
     // target whose interval the value can never enter (conversion stays constrained).
     using big = decltype(small{} * small{});
-    static_assert(std::is_same_v<decltype(std::declval<big&>().with<round_toward_zero>()),
-                                 policy_ref<big, call_policy<policy_of<big> | round_toward_zero>>>);
-    static_assert(std::is_same_v<decltype(std::declval<big>().with<round_toward_zero>()),
-                                 policy_buffer<big, call_policy<policy_of<big> | round_toward_zero>>>);
-    static_assert(std::is_convertible_v<decltype(std::declval<big&>().with<round_toward_zero>()), small>);
-    static_assert(std::is_convertible_v<decltype(std::declval<big>().with<round_toward_zero>()), small>);
+    static_assert(std::is_same_v<decltype(std::declval<big&>().with(round_toward_zero)),
+                                 policy_ref<big, call_policy<round_toward_zero>>>);
+    static_assert(std::is_same_v<decltype(std::declval<big>().with(round_toward_zero)),
+                                 policy_buffer<big, call_policy<round_toward_zero>>>);
+    static_assert(std::is_convertible_v<decltype(std::declval<big&>().with(round_toward_zero)), small>);
+    static_assert(std::is_convertible_v<decltype(std::declval<big>().with(round_toward_zero)), small>);
     // big keeps small's clamp (a result keeps its operands' shared policy), so it
     // clamps into any target; a checked product stays constrained.
     static_assert(
-        std::is_convertible_v<decltype(std::declval<big&>().with<round_toward_zero>()), id<"[1000..2000] 1">>);
+        std::is_convertible_v<decltype(std::declval<big&>().with(round_toward_zero)), id<"[1000..2000] 1">>);
     using checked_big = decltype(id<"[0..10]">{} * id<"[0..10]">{});
-    static_assert(!std::is_convertible_v<decltype(std::declval<checked_big&>().with<round_toward_zero>()),
+    static_assert(!std::is_convertible_v<decltype(std::declval<checked_big&>().with(round_toward_zero)),
                                          id<"[1000..2000] 1">>);
 }
 } // namespace with_methods_tests
@@ -1026,7 +1079,7 @@ TEST(PolicyTest, wrap_folds_past_the_64_bit_rational) {
     EXPECT_EQ(*halves_ceil::try_make(full{i64_min}), 3.5_q);
     EXPECT_EQ(*digit::try_make(-0x1p63), 2_q);
     EXPECT_EQ(*digit::try_make(1e30), 6_q); // the double's exact value, mod 10
-    EXPECT_EQ(to_string(*full::try_make<wrap>(1e30)), "5076964154930102272");
+    EXPECT_EQ(to_string(*full::try_make(1e30, wrap)), "5076964154930102272");
     EXPECT_EQ(*fine::try_make(rational{4}), (rational{(1ull << 62) - 3, 1ll << 62})); // 4 mod (1 + 2^-62)
     EXPECT_EQ(digit::try_make(1.5).error(), error::rounding_error);                   // no rounding flag
 }
@@ -1183,7 +1236,7 @@ TEST(PolicyTest, one_shot_policy_applies_to_dyadic_target) {
     EXPECT_EQ(rational{(RealSmall{low, clamp})}, rational{0.0});
     EXPECT_EQ(rational{(RealSmall{big, wrap})}, rational{7.5 - 4.25});
     RealSmall r     = RealSmall{1.0};
-    r.with<clamp>() = big;
+    r.with(clamp) = big;
     EXPECT_EQ(rational{r}, rational{4.0});
 }
 
@@ -1202,12 +1255,13 @@ TEST(PolicyTest, policy_handle_zero_divisor_does_not_divide) {
     using X = id<"[0..10] round_toward_zero">;
     using Z = id<"[0..10] unsafe">;
     X b{6};
-    b.with<unsafe>() /= X{0};
-    b.with<unsafe>() %= X{0};
-    b.with() /= Z{0};
+    b.with(unsafe) /= X{0};
+    b.with(unsafe) %= X{0};
+    b.with(checked) /= Z{0};
     EXPECT_EQ(b, 6);
     // A checked divisor that may be 0 needs a channel for it.
-    static_assert(!test::can_div<decltype(b.with()), X> && !test::can_mod<decltype(b.with()), X>);
+    static_assert(!test::can_div<decltype(b.with(checked)), X> &&
+                  !test::can_mod<decltype(b.with(checked)), X>);
     error ec{};
     b.on_error(ec) %= X{0};
     EXPECT_EQ(ec, error::division_by_zero);
@@ -1395,7 +1449,7 @@ TEST(PoliciesArmTest, policy_ref_remainder_by_an_unsafe_zero) {
     id<"[0..10]">         b{7};
     volatile int            zero = 0;
     id<"[0..10] unsafe"> z{static_cast<int>(zero)};
-    b.with<wrap>() %= z;
+    b.with(wrap) %= z;
     EXPECT_TRUE(b == 7);
 }
 } // namespace reached_arms_tests
@@ -1408,7 +1462,7 @@ using namespace q::formats;
 TEST(PoliciesArmTest, policy_ref_remainder) {
     id<"[0..10]"> b{7};
     volatile int    four = 4;
-    b.with<wrap>() %= test::store<id<"[1..10]">>(static_cast<int>(four));
+    b.with(wrap) %= test::store<id<"[1..10]">>(static_cast<int>(four));
     EXPECT_TRUE(b == 3);
 }
 } // namespace reached_arms_tests

@@ -576,9 +576,9 @@ TEST(UnitsApiTest, number_like_quantities_take_an_nums_grid_in_arithmetic) {
     EXPECT_EQ(to_string(percents(5, percent) + id<"[0..2] 1/4">{0.25}), "30 %");
 
     id<"[0..200] [%]"> q{5, percent};
-    q.with<clamp>() += 1_q;
+    q.with(clamp) += 1_q;
     EXPECT_TRUE(q == 1.05_q);
-    q.with<clamp>() -= 2_q;
+    q.with(clamp) -= 2_q;
     EXPECT_TRUE(q == 0);
 
     // A builtin number has no grid; a quantity of a dimension or a kind is no number.
@@ -1369,7 +1369,7 @@ TEST(NumberInAnotherUnitTest, run_time_numbers_take_a_channel) {
     EXPECT_EQ(to_string(*minutes::try_make(n * 60, si::second)), "3 min");
     EXPECT_EQ(minutes::try_make(n * 61, si::second).error(), error::rounding_error);
     EXPECT_EQ(minutes::try_make(-60 * n, si::second).error(), error::overflow);
-    EXPECT_EQ(to_string(*minutes::try_make<round_floor>(n * 61, si::second)), "3 min");
+    EXPECT_EQ(to_string(*minutes::try_make(n * 61, si::second, round_floor)), "3 min");
     // A double is rounded once, from its exact value: 45.3 is just below
     // 0.755 min.
     EXPECT_EQ(to_string(*hundredths::try_make(n * 15.1, si::second)), "0.75 min");

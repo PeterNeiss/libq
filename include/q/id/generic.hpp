@@ -26,10 +26,10 @@ namespace q
       (!num_like<R> && !std::integral<R>)
       // wrap/clamp bring any value into range, so a disjoint rhs interval is fine for them
       // (the integral-rhs path already allows it: int's interval is unbounded).
-      || has_any_flag(policy_of<L> | P, wrap | clamp) || not excludes(interval_of<L>, interval_of<R>);
+      || has_any_flag(store_flags_of<L, P>, wrap | clamp) || not excludes(interval_of<L>, interval_of<R>);
 
     template <typename L, typename R, policy_flag P>
-    concept assign_notch_ok = !num_like<R> || has_flag(policy_of<L> | P, snap) || notches_compatible<L, R>;
+    concept assign_notch_ok = !num_like<R> || has_flag(store_flags_of<L, P>, snap) || notches_compatible<L, R>;
 
     // Every value of R lies on L's lattice (or within L's MaxDenominator),
     // so a store of an R into L never reports rounding_error.
@@ -81,14 +81,14 @@ namespace q
     // A store that is not proven needs a channel (an error&, an on_error hook, try_make), or a constant.
     template <typename L, typename R, policy_flag P = policy_of<L>>
     concept store_proven =
-      !is_checked(policy_of<L> | P)
-      || (values_in_range<L, R, policy_of<L> | P>()
-          && (has_flag(policy_of<L> | P, snap) || values_on_lattice<L, R>()));
+      !is_checked(store_flags_of<L, P>)
+      || (values_in_range<L, R, store_flags_of<L, P>>()
+          && (has_flag(store_flags_of<L, P>, snap) || values_on_lattice<L, R>()));
 
     // A store under a call's one-shot policy Pol runs on L's twin under Pol's flags over L's (override_flags):
     // the same grid, so the raw carries over. It is proven there by the grids, or Pol reports into an error&.
     template <typename L, typename Pol>
-    inline constexpr policy_flag flags_with = override_flags(policy_of<L>, policy_of<Pol>);
+    inline constexpr policy_flag flags_with = store_flags_of<L, policy_of<Pol>>;
     template <typename L, typename Pol>
     using twin_with = with_flags_t<L, flags_with<L, Pol>>;
     template <typename L, typename R, typename Pol>
@@ -149,7 +149,7 @@ namespace q
                             << interval_of<R>.Lower << ", " << interval_of<R>.Upper << "])");
       static_assert(
         notch_ok,
-        detail::diag_text{} << "num_assignable: incompatible notches — use `x.with<round_toward_zero>()` or a "
+        detail::diag_text{} << "num_assignable: incompatible notches — use `x.with(round_toward_zero)` or a "
                                "rounding policy to allow rounding (lhs notch "
                             << notch_of<L> << ", rhs notch " << detail::notch_or_zero<R>() << ")");
       static constexpr bool value = num_assignable<L, R, P>;

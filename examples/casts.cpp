@@ -57,20 +57,20 @@ int main()
   std::cout << "percentage{42 %, unsafe} = " << percentage{42, percent, unsafe}
             << "   (trusted — no runtime check)\n";
 
-  // The same intents for one store on a strict num: x.with<F>() opts in for that write only.
+  // The same intents for one store on a strict num: x.with(F) opts in for that write only.
   std::cout << "\nper-operation overrides on a strict id<\"[0..100]\">:\n";
   id<"[0..100]"> q{0};
-  q.with<round_floor>() = 3.7;
-  std::cout << "  with<round_floor>()       = 3.7  -> " << q << "\n";
-  q.with<round_ceil>() = 3.2;
-  std::cout << "  with<round_ceil>()        = 3.2  -> " << q << "\n";
-  q.with<round_toward_zero>() = 9.9;
-  std::cout << "  with<round_toward_zero>() = 9.9  -> " << q << "\n";
-  q.with<round_half_even>() = 2.5;
-  std::cout << "  with<round_half_even>()   = 2.5  -> " << q << "\n";
+  q.with(round_floor) = 3.7;
+  std::cout << "  with(round_floor)       = 3.7  -> " << q << "\n";
+  q.with(round_ceil) = 3.2;
+  std::cout << "  with(round_ceil)        = 3.2  -> " << q << "\n";
+  q.with(round_toward_zero) = 9.9;
+  std::cout << "  with(round_toward_zero) = 9.9  -> " << q << "\n";
+  q.with(round_half_even) = 2.5;
+  std::cout << "  with(round_half_even)   = 2.5  -> " << q << "\n";
 
   id<"[0..359] [deg]"> angle{0, si::degree}; // a quantity takes the same one-shot flags
-  angle.with<wrap>() = 400_q * si::degree;
-  std::cout << "  with<wrap>()              = 400° -> " << angle << "\n";
+  angle.with(wrap) = 400_q * si::degree;
+  std::cout << "  with(wrap)              = 400° -> " << angle << "\n";
   return 0;
 }

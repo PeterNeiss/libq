@@ -542,12 +542,16 @@ namespace q
     return stream;
   }
 
-  // parse<B, F>(text) / parse_exact<B>(text): the std::string_view forms of the pointer-pair overloads.
-  template <num_like B, policy_flag F = detail::none>
-  [[nodiscard]] constexpr std::expected<B, error> parse(std::string_view text)
+  // parse<B>(text), parse<B>(text, clamp) and parse_exact<B>(text): the std::string_view forms of the pointer-pair
+  // overloads.
+  template <num_like B, class... Pol>
+    requires detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr std::expected<B, error> parse(std::string_view text, Pol&&... pol)
   {
-    return parse<B, F>(text.data(), text.data() + text.size());
+    return parse<B>(text.data(), text.data() + text.size(), pol...);
   }
+  template <class B, policy_flag F>
+  void parse(std::string_view) = delete (LIBQ_WHY_flag_argument);
   template <num_like B>
   [[nodiscard]] constexpr std::expected<B, error> parse_exact(std::string_view text)
   {

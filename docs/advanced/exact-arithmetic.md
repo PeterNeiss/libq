@@ -103,14 +103,14 @@ using finer  = id<"[0..10] 1">;        // 0, 1, 2, …, 10
 coarse c{0};
 finer  f{3};
 // c = f;                              // does not compile: 3 is between notches
-c.with<round_toward_zero>() = f;                    // 2: this store rounds toward zero
-c.with<round_half_away>() = f;           // 4: this store rounds to nearest
-auto half = [](finer x) -> coarse { return x.with<round_toward_zero>(); };     // round at the return
+c.with(round_toward_zero) = f;                    // 2: this store rounds toward zero
+c.with(round_half_away) = f;           // 4: this store rounds to nearest
+auto half = [](finer x) -> coarse { return x.with(round_toward_zero); };     // round at the return
 ```
 
-`.with<round_toward_zero>()` on a temporary, `(a * a).with<round_toward_zero>()`, holds the value,
+`.with(round_toward_zero)` on a temporary, `(a * a).with(round_toward_zero)`, holds the value,
 so it is safe to return. The target's own policy still applies: into a
-`clamp` type the range clamps while `with<round_toward_zero>()` handles the notch.
+`clamp` type the range clamps while `with(round_toward_zero)` handles the notch.
 
 ### How each mode rounds
 
@@ -209,7 +209,7 @@ with an optional last argument:
 |---|---|
 | `op(l, r)` | the operator |
 | `op(l, r, round_floor)` | a flag: how a division rounds |
-| `op(l, r, make_policy<F>())`, `make_policy<F>(ec)` | flags, and an `error&` |
+| `op(l, r, F)`, `make_policy<F>(ec)` | flags, and an `error&` |
 | `op(l, r, ec)` | an `error&` that receives a zero divisor |
 
 They take no hooks: the arithmetic cannot fail but for a zero divisor, which

@@ -209,7 +209,7 @@ using quarter = id<"[0..10] 1/4">;
 quarter q = 2.75_q;
 auto num  = q.numerator();                               // 11: the value is 11/4
 auto i    = q.to<int>();                                 // unexpected(error::rounding_error)
-auto down = q.to<int, round_floor>();                    // 2: rounding named in the call
+auto down = q.to<int>(round_floor);                    // 2: rounding named in the call
 auto neg  = id<"[-5..5]">{-1}.to<unsigned>();            // unexpected(error::overflow)
 ```
 
@@ -226,7 +226,7 @@ auto up         = div(whole{7}, step{2}, round_ceil);  // 4
 auto [quo, rem] = divmod(whole{17}, step{5});            // 3 and 2
 
 whole x = 50;
-x.with<clamp>() = 150;                                      // 100: this store saturates
+x.with(clamp) = 150;                                      // 100: this store saturates
 
 using seconds = id<"[0..59] wrap">;
 using minutes = id<"[0..59] clamp">; // m += carry names what happens past 59

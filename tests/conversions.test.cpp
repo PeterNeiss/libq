@@ -49,9 +49,9 @@ TEST(NumToTest, to_is_plain_where_it_cannot_fail) {
     static_assert(std::same_as<decltype(id<"[0..1000]">{}.to<std::uint8_t>()), std::expected<std::uint8_t, error>>);
     static_assert(std::same_as<decltype(id<"[-5..5]">{}.to<unsigned>()), std::expected<unsigned, error>>);
     static_assert(std::same_as<decltype(money{}.to<int>()), std::expected<int, error>>); // 0.25 does not round
-    static_assert(std::same_as<decltype(money{}.to<int, round_floor>()), int>);
+    static_assert(std::same_as<decltype(money{}.to<int>(round_floor)), int>);
     static_assert(std::same_as<decltype(money{}.to<double>()), double>);
-    EXPECT_EQ((money{2.75}.to<int, round_floor>()), 2);
+    EXPECT_EQ((money{2.75}.to<int>(round_floor)), 2);
     EXPECT_EQ(digits{7}.to<int>(), 7);
 }
 
@@ -84,7 +84,7 @@ TEST(NumToTest, num_to_unsigned_t) {
         SCOPED_TRACE("a fractional value needs permission to round");
         using B = id<"[0..1] 1/2">;
         ASSERT_EQ(B{0.5}.to<std::uint8_t>().error(), error::rounding_error); // no rounding named
-        ASSERT_TRUE((B{0.5}.to<std::uint8_t, round_toward_zero>() == 0));    // 0.5 -> 0
+        ASSERT_TRUE((B{0.5}.to<std::uint8_t>(round_toward_zero) == 0));    // 0.5 -> 0
         ASSERT_TRUE(B{1}.to<std::uint8_t>().value() == 1);
     }
 
@@ -220,7 +220,7 @@ TEST(NumToTest, as_t_is_a_non_expected_shortcut_for_to_t_value) {
     ASSERT_TRUE(to<std::int64_t>(narrow{42}) == 42);
     ASSERT_TRUE(to<double>(frac{7.5}) == 7.5);
     ASSERT_TRUE(to<std::int64_t>(frac{7.5}) == 8);
-    ASSERT_TRUE((to<std::int64_t, round_floor>(frac{7.5}) == 7));
+    ASSERT_TRUE((to<std::int64_t>(frac{7.5}, round_floor) == 7));
     ASSERT_TRUE(to<double>(narrow{3}) == 3.0);
 }
 
@@ -456,15 +456,15 @@ TEST(ConversionTest, no_comparison_with_floating_point) {
     static_assert(C{rational{1, 2}} == 0.5_r && thirds{rational{1, 3}} == "1/3"_q);
 }
 
-// to<T, round_toward_zero>() truncates first, then range-checks: 127.5 →
+// to<T>(round_toward_zero) truncates first, then range-checks: 127.5 →
 // int8 is 127, −0.5 → unsigned is 0. Without a rounding a fractional value
 // is a rounding_error.
 TEST(ConversionTest, to_rounds_before_the_range_check) {
     using H = id<"[-0.5..200] 0.5">;
-    static_assert(*H{-0.5}.to<unsigned, round_toward_zero>() == 0u);
-    static_assert(*H{127.5}.to<std::int8_t, round_toward_zero>() == 127);
+    static_assert(*H{-0.5}.to<unsigned>(round_toward_zero) == 0u);
+    static_assert(*H{127.5}.to<std::int8_t>(round_toward_zero) == 127);
     static_assert(H{127.5}.to<std::int8_t>().error() == error::rounding_error);
-    static_assert(H{127.5}.to<int, round_half_away>() == 128 && H{127.5}.to<int, round_floor>() == 127);
+    static_assert(H{127.5}.to<int>(round_half_away) == 128 && H{127.5}.to<int>(round_floor) == 127);
     static_assert(id<"[0..10] 1/4 round_half_away">{2.75}.to<int>() == 3); // the type's own mode
     static_assert(H{128}.to<std::int8_t>().error() == error::overflow);
     static_assert(id<"[-5..5]">{-1}.to<unsigned>().error() == error::overflow);
@@ -1013,8 +1013,8 @@ void check_to_int() {
     using q = id<"[-8..8] 1/16">; // values n/16, n in [-128, 128]
     for (int n = -128; n <= 128; ++n) {
         const q x = q::from_raw(static_cast<detail::raw_t<q>>(n + 128), unsafe);
-        EXPECT_EQ((to<int, F>(x)), ref_div(n, 16, ref_of<F>)) << n;
-        const auto u = to<std::uint8_t, F>(x); // negative results do not fit
+        EXPECT_EQ((to<int>(x, make_policy<F>())), ref_div(n, 16, ref_of<F>)) << n;
+        const auto u = to<std::uint8_t>(x, make_policy<F>()); // negative results do not fit
         const auto r = ref_div(n, 16, ref_of<F>);
         if (r < 0)
             EXPECT_EQ(u.error(), error::overflow) << n;
@@ -1048,20 +1048,20 @@ void check_coarse_store() {
     using odd   = id<"[-7..14] 7/2">;             // anchored, notch 7/2
     using off   = id<"[1..601] 60">;              // unanchored: 1, 61, …
     for (int n = -600; n <= 600; ++n) {
-        const auto r = sixty::try_make<F>(n);
+        const auto r = sixty::try_make(n, make_policy<F>());
         ASSERT_TRUE(r) << n;
         EXPECT_EQ(*r, ref_div(n, 60, ref_of<F>) * 60) << n;
     }
     for (int n = -7; n <= 14; ++n) {
-        const auto r = odd::try_make<F>(n); // 2n / 7 notches
+        const auto r = odd::try_make(n, make_policy<F>()); // 2n / 7 notches
         ASSERT_TRUE(r) << n;
         EXPECT_EQ(static_cast<long long>(r->step()) - 2, ref_div(2 * n, 7, ref_of<F>)) << n;
     }
     for (int n = 1; n <= 601; ++n) {
-        const auto r = off::try_make<F>(n);
+        const auto r = off::try_make(n, make_policy<F>());
         ASSERT_TRUE(r) << n;
         // The same store through the 64-bit fraction: the general path.
-        EXPECT_EQ(*r, *off::try_make<F>(detail::rational{n})) << n;
+        EXPECT_EQ(*r, *off::try_make(detail::rational{n}, make_policy<F>())) << n;
     }
 }
 

@@ -514,7 +514,7 @@ namespace q::detail
     if constexpr (Exact)
       r = ::q::parse_exact<Rep>(first, last);
     else
-      r = ::q::parse<Rep, F>(first, last);
+      r = ::q::parse<Rep>(first, last, make_policy<F>());
     if (!r)
       return std::unexpected{r.error()};
     const T q{quantity_access::make<T>(*r)};

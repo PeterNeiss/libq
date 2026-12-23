@@ -226,15 +226,15 @@ TEST(UnitsParityTest, the_quantity_forms_compile) {
     // Members: the one-shot policy, the policy handles and the hooks.
     static_assert(requires { metres{150, si::metre, clamp}; });
     static_assert(requires { metres{k, clamp}; });
-    static_assert(requires { m.with<clamp>() = k; });
-    static_assert(requires { m.with<clamp>() += k; });
-    static_assert(requires { m.with<clamp>() *= 2_q; });
+    static_assert(requires { m.with(clamp) = k; });
+    static_assert(requires { m.with(clamp) += k; });
+    static_assert(requires { m.with(clamp) *= 2_q; });
     static_assert(requires { m.on_error(ec) = k; });
     static_assert(requires { m.on_clamp([](auto&, auto) {}) *= 2_q; });
     static_assert(requires { metres::try_make(5, si::metre); });
-    static_assert(requires(ratio r) { r.to<int, round_floor>(); });
+    static_assert(requires(ratio r) { r.to<int>(round_floor); });
     static_assert(requires(ratio r) { r.to<int>(); });
-    static_assert(requires(ratio r) { to<int, round_floor>(r); });
+    static_assert(requires(ratio r) { to<int>(r, round_floor); });
     static_assert(requires(ratio r) { to<double>(r); });
     static_assert(!has_as<metres>); // a length is no number
 
@@ -293,11 +293,11 @@ TEST(UnitsParityTest, the_new_forms_work) {
     EXPECT_TRUE(+m == m);
     EXPECT_TRUE(+num{7} == num{7});
 
-    m.with<clamp>() = k; // 1 km is 1000 m: clamped to 100 m
+    m.with(clamp) = k; // 1 km is 1000 m: clamped to 100 m
     EXPECT_TRUE(m == 100_q * si::metre);
-    m.with<clamp>() *= 0_q;
+    m.with(clamp) *= 0_q;
     EXPECT_TRUE(m == 0_q * si::metre);
-    m.with<wrap>() += 105_q * si::metre; // the period is 101
+    m.with(wrap) += 105_q * si::metre; // the period is 101
     EXPECT_TRUE(m == 4_q * si::metre);
 
     error ec{};
@@ -314,8 +314,8 @@ TEST(UnitsParityTest, the_new_forms_work) {
 
     const ratio r{25, percent}; // 25 %: the number 1/4
     EXPECT_EQ(r.to<double>(), 0.25);
-    EXPECT_EQ((r.to<int, round_half_away>()), 0);
-    EXPECT_EQ((to<int, round_ceil>(r)), 1);
+    EXPECT_EQ((r.to<int>(round_half_away)), 0);
+    EXPECT_EQ((to<int>(r, round_ceil)), 1);
     EXPECT_EQ(r.to<int>().error(), error::rounding_error); // 1/4 is no int without a rounding
 
     std::mt19937_64 rng{7};
@@ -606,4 +606,19 @@ TEST(UnitsParityTest, modulo_assignment) {
     ec = error{};
     m.on_error(ec) %= metres{5, si::metre};
     EXPECT_TRUE(ec == error{} && m == 2_q * si::metre);
+}
+
+// value_cast and sum take a flag for the store, as T{v, clamp} does.
+TEST(UnitsParityTest, casts_and_sums_take_a_flag) {
+    const km two{2, si::kilo(si::metre)};
+    static_assert(std::same_as<decltype(value_cast<metres>(two, clamp)), metres>); // cannot fail
+    EXPECT_TRUE(value_cast<metres>(two, clamp) == 100_q * si::metre);
+    EXPECT_EQ(value_cast<metres>(two).error(), error::overflow);
+    const id<"[0..9] 1/4 [m]"> d{2.75, si::metre};
+    EXPECT_TRUE(value_cast<id<"[0..9]">>(d, round_ceil) == 3_q * si::metre);
+    EXPECT_TRUE(value_cast<metres>(d, round_floor) == 2_q * si::metre);
+    const std::vector<km> v{two, two};
+    EXPECT_TRUE(sum<metres>(v, clamp) == 100_q * si::metre);
+    const kelvin hot{400, si::kelvin};
+    EXPECT_TRUE((value_cast<celsius>(hot, clamp | round_floor) == celsius{60, deg_C}));
 }

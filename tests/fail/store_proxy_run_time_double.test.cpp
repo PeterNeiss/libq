@@ -7,5 +7,5 @@ using namespace q;
 
 int main(int argc, char**) {
     id<"[0..100]"> x{0};
-    x.with<round_floor>() = argc * 0.5;
+    x.with(round_floor) = argc * 0.5;
 }

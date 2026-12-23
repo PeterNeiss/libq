@@ -54,7 +54,7 @@ int main()
   using sample = id<quantity_key<LSB, int16>>;
   static_assert(sizeof(sample) == 2);
   sample mixed{0, LSB};
-  mixed.with<clamp>() = sample{30000, LSB} + sample{20000, LSB};                  // a mix: 50000 saturates
+  mixed.with(clamp) = sample{30000, LSB} + sample{20000, LSB};                  // a mix: 50000 saturates
   const sample out{mul<sample>(unorm16{0.5_q}, sample{10001, LSB}, round_half_away)}; // a gain, rounded once
   std::cout << "mix " << mixed << ", gain " << out << "\n";
   if (mixed != 32767_q * LSB || out != 5001_q * LSB)

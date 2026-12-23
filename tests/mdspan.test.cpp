@@ -156,7 +156,7 @@ TEST(MdspanTest, compound_assignment_takes_builtin_integers) {
     EXPECT_TRUE(t == 8 && ec == error{});
     t.on_error(ec) += n * 100;
     EXPECT_TRUE(t == 8 && ec == error::overflow);
-    t.with<clamp>() *= 1000;
+    t.with(clamp) *= 1000;
     EXPECT_TRUE(t == 100);
     T u = 1;
     u.on_error([&](auto&, error, auto) { n = -1; }) -= 5;

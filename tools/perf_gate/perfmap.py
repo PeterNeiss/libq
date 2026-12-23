@@ -157,7 +157,7 @@ def f_store_int():
                                f"return {base}{{a, {POLICIES[p][0]}}};", tw)
                 if p in ROUNDING:
                     yield Pair("store from an integer", f"store_int/{s}/try_make_{p}", arg,
-                               f"return {base}::try_make<{POLICIES[p][0]}>(a);", tw)
+                               f"return {base}::try_make(a, {POLICIES[p][0]});", tw)
 
 
 @family("store from a double", ["num::member (constructor)", "num::member try_make"])
@@ -171,10 +171,10 @@ def f_store_double():
             tw = f"return twin::store_double<{base}, twin::range::{POLICIES[p][1]}, twin::mode::{mode}>(a);"
             if p == "checked":
                 yield Pair("store from a double", f"store_double/{s}/try_make", arg,
-                           f"return {base}::try_make<round_half_away>(a);", tw)
+                           f"return {base}::try_make(a, round_half_away);", tw)
             elif POLICIES[p][1] == "check":
                 yield Pair("store from a double", f"store_double/{s}/try_make_{p}", arg,
-                           f"return {base}::try_make<{POLICIES[p][0]}>(a);", tw)
+                           f"return {base}::try_make(a, {POLICIES[p][0]});", tw)
             else:
                 yield Pair("store from a double", f"store_double/{s}/{p}", arg, f"return {base}{{a, {POLICIES[p][0]}}};", tw)
 
@@ -192,7 +192,7 @@ def f_store_num():
             base = T(dst)
             tw = f"return twin::store_num<{base}, {T(src)}, {twin_args(p)}>(a);"
             real = (f"return {base}::try_make(a);" if p == "checked"
-                    else f"return {base}::try_make<{POLICIES[p][0]}>(a);" if POLICIES[p][1] == "check"
+                    else f"return {base}::try_make(a, {POLICIES[p][0]});" if POLICIES[p][1] == "check"
                     else f"return {base}{{a, {POLICIES[p][0]}}};")
             yield Pair("store from another num", f"store_num/{src}->{dst}/{p}", [X(src)], real, tw)
 
@@ -349,7 +349,7 @@ def f_out():
         for m in ["trunc", "half_away", "floor"]:
             yield Pair("conversion out", f"to_int/{s}/{m}", [X(s)], f"return to<long long, {POLICIES[m][0]}>(a);",
                        f"return twin::to_int<{C}, long long, twin::mode::{m}>(a);")
-        yield Pair("conversion out", f"to_u8/{s}", [X(s)], "return to<std::uint8_t, round_toward_zero>(a);",
+        yield Pair("conversion out", f"to_u8/{s}", [X(s)], "return to<std::uint8_t>(a, round_toward_zero);",
                    f"return twin::to_int<{C}, std::uint8_t, twin::mode::trunc>(a);")
         yield Pair("conversion out", f"numerator/{s}", [X(s)], "return std::pair{a.numerator(), a.denominator()};",
                    f"return twin::numerator_denominator<{C}>(a);")
@@ -483,7 +483,7 @@ def f_units():
     yield Pair(F, "q_numerical_value_in/km->m", [("qn", km)], "return a.numerical_value_in(si::metre);",
                "return a * 1000_q;", "num")
     yield Pair(F, "q_ctor_other_unit/min<-s", [("int", (0, 36000))],
-               f"return {mn}::try_make<round_floor>(a, si::second);",
+               f"return {mn}::try_make(a, si::second, round_floor);",
                "return num<{{0, 36000}, 60}, round_floor>::try_make(a);", "num")
     yield Pair(F, "q_ctor_clamp/m", [("int", (-1000, 101000))], f"return {m}{{a, si::metre, clamp}};",
                "return num<{0, 100000}>{a, clamp};", "num")
@@ -846,7 +846,7 @@ def f_grid_choice():
             ("store_coarser", f"{D2}{{a}}", f"{P2}{{a}}"),
             ("store_finer", f"{D3}{{a}}", f"{P3}{{a}}"),
             ("to_double", "to<double>(a)", "to<double>(a)"),
-            ("to_int", "a.template to<int, round_half_away>()", "a.template to<int, round_half_away>()"),
+            ("to_int", "a.template to<int>(round_half_away)", "a.template to<int>(round_half_away)"),
             ("sin_in", "math::sin<per<(1 << 20)>>(a)", "math::sin<per<(1 << 20)>>(a)"),
             ("exp_in", "math::exp<per<(1 << 20)>>(a)", "math::exp<per<(1 << 20)>>(a)")]:
         yield pair(f"decimal/{name}", (D,), real, (P,), ideal)
@@ -1041,7 +1041,7 @@ def cpp_args(p):
         elif kind == "intval":  # an integer value of the grid `ty`
             real.append(f"long long {v}")
             ideal.append(f"long long {v}")
-            setup.append(f"std::vector<long long> x{v}(1024); for (auto& e : x{v}) e = to<long long, round_floor>(sample<{ty}>(g));")
+            setup.append(f"std::vector<long long> x{v}(1024); for (auto& e : x{v}) e = to<long long>(sample<{ty}>(g), round_floor);")
             real_call.append(f"x{v}[j]")
             ideal_call.append(f"x{v}[j]")
         elif kind == "q":  # a quantity; the twin gets its number's raw

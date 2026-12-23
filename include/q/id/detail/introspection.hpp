@@ -69,6 +69,11 @@ namespace q
 
   namespace detail
   {
+    // The flags of a store into L under a call's flags F, the one rule of every store: F's rounding mode and its clamp
+    // or wrap replace L's own (override_flags). (F may hold L's flags already, as a stored policy does.)
+    template <class L, policy_flag F>
+    inline constexpr policy_flag store_flags_of = override_flags(policy_of<L>, F);
+
     // B's grid under the flags F: the type a store under one-shot flags is checked against.
     template <num_like B, policy_flag F>
     using with_flags_t = id<key{grid_of<B>, F}>;

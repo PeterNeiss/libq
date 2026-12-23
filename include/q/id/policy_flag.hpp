@@ -146,7 +146,7 @@ namespace q
     }
 
     // Runtime checks run unless the flag set carries `unsafe`, which wins over `checked`
-    // (the default policy's own bit, so `x.with<unsafe>()` opts a default num out).
+    // (the default policy's own bit, so `x.with(unsafe)` opts a default num out).
     // `id<key{G, round_half_away}>` and `id<key{G, clamp}>` are checked, exactly like the default `id<key{G}>`.
     [[nodiscard]] constexpr bool is_checked(policy_flag set) noexcept { return !has_flag(set, unsafe_marker); }
 

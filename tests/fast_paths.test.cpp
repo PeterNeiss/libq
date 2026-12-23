@@ -40,10 +40,10 @@ std::expected<L, error> exact_store(const V& v) {
         return std::unexpected{ec};
     return l;
 }
-// The store under test: try_make<F> (checked) or the flag constructor.
+// The store under test: try_make(v, F) (checked) or the flag constructor.
 template <class L, policy_flag F, class V>
 std::expected<L, error> fast_store(const V& v) {
-    return L::template try_make<F>(v);
+    return L::try_make(v, make_policy<F>());
 }
 template <class V>
 std::string text_of(const V& v) {
@@ -430,10 +430,10 @@ void steps_and_values() {
         EXPECT_EQ(to<double>(*f), static_cast<double>(v));
         EXPECT_EQ(f->template to<float>(), static_cast<float>(bd::nearest_float<double>(bd::exact_of(*f))));
         EXPECT_EQ(bd::rational(bd::to_value(f->numerator()), bd::to_value(f->denominator())), v);
-        EXPECT_EQ((plain(to<long long, round_floor>(*f))), bd::floor(v));
-        EXPECT_EQ((plain(to<long long, round_ceil>(*f))), bd::ceil(v));
-        EXPECT_EQ((plain(to<long long, round_half_away>(*f))), bd::round(v));
-        EXPECT_EQ((plain(to<long long, round_toward_zero>(*f))), bd::trunc(v));
+        EXPECT_EQ((plain(to<long long>(*f, round_floor))), bd::floor(v));
+        EXPECT_EQ((plain(to<long long>(*f, round_ceil))), bd::ceil(v));
+        EXPECT_EQ((plain(to<long long>(*f, round_half_away))), bd::round(v));
+        EXPECT_EQ((plain(to<long long>(*f, round_toward_zero))), bd::trunc(v));
     }
 }
 

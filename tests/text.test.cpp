@@ -437,11 +437,11 @@ TEST(ParseTest, trailing_zeros_and_zero_exponent) {
 TEST(ParseTest, per_call_flags) {
     using cents = id<"[0..100] 1/100">; // checked: off-grid is an error
     EXPECT_EQ(parse<cents>("1.005").error(), error::rounding_error);
-    EXPECT_EQ((rational{*parse<cents, round_half_away>("1.005")}), (rational{101, 100}));
-    EXPECT_EQ((rational{*parse<cents, round_floor>("1.009")}), (rational{1}));
-    EXPECT_EQ((rational{*parse<cents, clamp>("150")}), rational{100});
+    EXPECT_EQ((rational{*parse<cents>("1.005", round_half_away)}), (rational{101, 100}));
+    EXPECT_EQ((rational{*parse<cents>("1.009", round_floor)}), (rational{1}));
+    EXPECT_EQ((rational{*parse<cents>("150", clamp)}), rational{100});
     // Long decimals take the exact parse, with the same flags.
-    EXPECT_EQ((rational{*parse<cents, round_half_away>("1.004999999999999999999999")}), rational{1});
+    EXPECT_EQ((rational{*parse<cents>("1.004999999999999999999999", round_half_away)}), rational{1});
 }
 
 TEST(ParseTest, exact_rejects_what_the_policy_would_round_or_clamp) {
@@ -463,7 +463,7 @@ TEST(ParseTest, try_make_takes_an_expected) {
     EXPECT_EQ(volts::try_make(any{3} / any{2}).error(), error::overflow);
     using strict = id<"[-1..1] 1/1000">;
     EXPECT_EQ(strict::try_make(any{1} / any{3}).error(), error::rounding_error);
-    EXPECT_EQ(rational{*strict::try_make<round_half_away>(any{1} / any{3})}, (rational{333, 1000}));
+    EXPECT_EQ(rational{*strict::try_make(any{1} / any{3}, round_half_away)}, (rational{333, 1000}));
 }
 } // namespace parse_tests
 

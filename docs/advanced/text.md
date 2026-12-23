@@ -72,7 +72,7 @@ accepts only a value B holds exactly, whatever B's policy:
 ```cpp
 using hundredths = id<"[0..1'000'000] 1/100">;
 parse<hundredths>("1.005");                    // error::rounding_error
-parse<hundredths, round_half_away>("1.005");   // 1.01: the tie goes away from zero
+parse<hundredths>("1.005", round_half_away);   // 1.01: the tie goes away from zero
 
 using rounded = id<"[0..1'000'000] 1/100 round_half_away|clamp">;
 parse<rounded>("1.005");                   // 1.01: rounded rounds
@@ -115,9 +115,9 @@ parse<minutes>("90", si::second); // a unit named in code
 
 | Form | Reads |
 |---|---|
-| `parse<Q, F>(text)`, `parse_exact<Q>(text)` | the number, then its unit after a space or against it (`90°`, `90deg`) |
-| `parse<Q, F>(number, unit)` | the two apart |
-| `parse<Q, F>(number, u)` | a bare number in the unit `u`, named in code; a `u` that does not convert exactly does not compile |
+| `parse<Q>(text, F)`, `parse_exact<Q>(text)` | the number, then its unit after a space or against it (`90°`, `90deg`) |
+| `parse<Q>(number, unit, F)` | the two apart |
+| `parse<Q>(number, u, F)` | a bare number in the unit `u`, named in code; a `u` that does not convert exactly does not compile |
 | `is >> e`, `e` a `std::expected<Q, error>` | a number token and a unit token; `e` holds the value or the error, and the stream stays good on a parse error (only running out of input sets failbit). There is no `>>` into a plain quantity. |
 
 **Which units.** Any unit in `q::units` where `parse` is called that converts

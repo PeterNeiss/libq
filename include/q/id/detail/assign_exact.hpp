@@ -23,7 +23,7 @@ namespace q::detail
   template <num_like L, typename P, typename A>
   inline constexpr bool needs_runtime_range_check =
     clamp_action<plain_t<A>> || wrap_action<plain_t<A>> || error_action<plain_t<A>>
-    || range_handled(policy_of<L> | plain_t<P>::Flags);
+    || range_handled(store_flags_of<L, plain_t<P>::Flags>);
 
   // The shared out-of-range cascade:
   // clamp or wrap actions, then clamp or wrap policy bits, then an on_error action, then range_fail.
@@ -324,7 +324,7 @@ namespace q::detail
             lhs = L::from_raw(fraction_raw_of<raw_t<L>>(onto_bound<L, plain_t<P>>(x)), unsafe);
             return;
           }
-          else if (std::is_constant_evaluated() || is_checked(policy_of<L> | plain_t<P>::Flags))
+          else if (std::is_constant_evaluated() || is_checked(store_flags_of<L, plain_t<P>::Flags>))
             return fail(error::rounding_error);
         }
         lhs = L::from_raw(fraction_raw_of<raw_t<L>>(x), unsafe);
