@@ -8,6 +8,13 @@
   reflection ([building with Clang](docs/advanced/clang.md)). Every certified math pair
   has the same hash as with GCC.
 
+### Fixed
+
+- A double below about 1e-300 stored into a grid past double's own precision
+  (`[-4000000000..4000000000] 1/1000003`): without a rounding mode it could come out as an
+  end of the grid or as `overflow`. It is `rounding_error`, like any other value between
+  two notches.
+
 ## 0.15.0 — 2026-12-24
 
 One way to write each thing: a flag is always an argument, `x.with(clamp) = v` and

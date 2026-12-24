@@ -84,7 +84,7 @@ namespace q::detail
       const bool low{v < fold::lower};
       lhs = L::from_raw(raw_of_slot<L>(low ? W{0} : fold::span), unsafe);
       if constexpr (clamp_action<plain_t<A>>) // the source minus the limit, exact
-        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of_source(rhs) + -exact_of(lhs)));
+        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of_source<L>(rhs) + -exact_of(lhs)));
     }
 
     template <typename A>
@@ -303,7 +303,7 @@ namespace q::detail
             action.Fn(lhs, infinite_clamp_overshoot<L, R>(low));
             return;
           }
-        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of_source(rhs) + -exact_of(lhs)));
+        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of_source<L>(rhs) + -exact_of(lhs)));
       }
     }
 
@@ -316,7 +316,7 @@ namespace q::detail
       // past Upper. A floating source of 2^63 or more has no rational form and folds exactly.
       if constexpr (std::floating_point<R>)
         if (!(rhs < 0x1p63 && rhs > -0x1p63)) [[unlikely]]
-          return wrap_exact(lhs, exact_of_double(static_cast<double>(rhs)), policy, action);
+          return wrap_exact(lhs, exact_of_double<L>(static_cast<double>(rhs)), policy, action);
       rational rhs_r{rhs};
       if constexpr (!notched<L> && grid_of<L>.MaxDenominator != 0 && uses_flag<L, P, snap>)
       {
@@ -439,11 +439,11 @@ namespace q::detail
       // A recording on_error stands in for the caller's (it ranks below clamp and wrap).
       if constexpr (error_action<plain_t<A>>)
         assign_exact<R>(r,
-                        exact_of_double(rhs),
+                        exact_of_double<L>(rhs),
                         recording_policy<P>{code},
                         on_error([&code](L&, error c, auto&&) { code = c; }));
       else
-        assign_exact<R>(r, exact_of_double(rhs), recording_policy<P>{code}, std::forward<A>(action));
+        assign_exact<R>(r, exact_of_double<L>(rhs), recording_policy<P>{code}, std::forward<A>(action));
       if constexpr (rational_storage<L>)
       {
         if (code == error{})
@@ -674,7 +674,7 @@ namespace q::detail
           const rational r{d};
           return r < lower64<L> || upper64<L> < r;
         }
-        const auto v{exact_of_double(d)};
+        const auto v{exact_of_double<L>(d)};
         return v < exact_of(lower64<L>) || exact_of(upper64<L>) < v;
       }
       else
@@ -698,7 +698,7 @@ namespace q::detail
               report_failure(lhs, policy, action, error::overflow);
               return lhs;
             }
-          return assign_exact<R>(lhs, exact_of_long_double(rhs), policy, std::forward<A>(action));
+          return assign_exact<R>(lhs, exact_of_long_double<L>(rhs), policy, std::forward<A>(action));
         }
         return assignment<L, double>::assign(lhs, d, policy, std::forward<A>(action));
       }
@@ -729,12 +729,12 @@ namespace q::detail
             if constexpr (uses_flag<L, P, wrap> || clamp_action<plain_t<A>> || wrap_action<plain_t<A>>)
               if (is_finite(rhs))
                 return assign_exact<R>(
-                  lhs, exact_of_double(static_cast<double>(rhs)), policy, std::forward<A>(action));
+                  lhs, exact_of_double<L>(static_cast<double>(rhs)), policy, std::forward<A>(action));
             return assign_exact<R>(lhs, exact_of_large<L>(static_cast<double>(rhs)), policy, std::forward<A>(action));
           }
         if constexpr (std::floating_point<R>)
           if (!abs_fraction_exact(static_cast<double>(rhs))) [[unlikely]] // finer than 2^-62
-            return assign_exact<R>(lhs, exact_of_double(static_cast<double>(rhs)), policy, std::forward<A>(action));
+            return assign_exact<R>(lhs, exact_of_double<L>(static_cast<double>(rhs)), policy, std::forward<A>(action));
         return assign_exact<R>(lhs, exact_of(rational{rhs}), policy, std::forward<A>(action));
       }
       else

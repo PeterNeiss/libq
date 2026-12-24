@@ -85,14 +85,14 @@ namespace q
         // A long double that is no double has bits the 64-bit paths drop.
         const double d{static_cast<double>(value)};
         if (static_cast<A>(d) != value)
-          return exact_lossy<B>(exact_of_long_double(value));
+          return exact_lossy<B>(exact_of_long_double<B>(value));
         if (exact_grid_only<B> || past_rational(d))
-          return exact_lossy<B>(exact_of_double(d));
+          return exact_lossy<B>(exact_of_double<B>(d));
       }
       else if constexpr (std::floating_point<A>)
       {
         if (exact_grid_only<B> || past_rational(static_cast<double>(value)))
-          return exact_lossy<B>(exact_of_double(static_cast<double>(value)));
+          return exact_lossy<B>(exact_of_double<B>(static_cast<double>(value)));
       }
       else if constexpr (wide_num<A> || wide_builtin<A>)
         return exact_lossy<B>(exact_of(value));

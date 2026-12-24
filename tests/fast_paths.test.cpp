@@ -33,7 +33,7 @@ std::expected<L, error> exact_store(const V& v) {
     error ec{};
     L     l{};
     if constexpr (std::floating_point<V>)
-        bd::assign_exact<V>(l, bd::exact_of_double(v), make_policy<F>(ec), bd::no_action{});
+        bd::assign_exact<V>(l, bd::exact_of_double<L>(v), make_policy<F>(ec), bd::no_action{});
     else
         bd::assign_exact<V>(l, bd::exact_of(v), make_policy<F>(ec), bd::no_action{});
     if (ec != error{})
@@ -564,5 +564,30 @@ TEST(FastPathTest, exact_cast_and_the_predicates_match_the_exact_store) {
         EXPECT_EQ(conversion_overflows<q88>(n), n < 0 || n > 255) << n;
         EXPECT_FALSE(conversion_rounds<q88>(n)) << n;
     }
+}
+
+// The least doubles, whose denominators reach 2^1074: off the grid is a rounding_error, never a limit's clamp, and
+// a directed mode takes them to 0 or its neighbour.
+template <class L>
+void tiny_doubles() {
+    const L up = L::try_make(detail::point_v<notch_of<L>>).value();
+    for (const double v : {5e-324, 1e-323, 1.5e-323, 1e-320, 0x1p-1022, 1e-300}) {
+        EXPECT_EQ(L::try_make(v), std::unexpected{error::rounding_error}) << v;
+        EXPECT_EQ(L::try_make(-v), std::unexpected{error::rounding_error}) << v;
+        EXPECT_EQ(L::try_make(v, clamp), std::unexpected{error::rounding_error}) << v;
+        EXPECT_EQ(L::try_make(v, round_ceil), up) << v;
+        EXPECT_EQ(L::try_make(v, round_floor), 0) << v;
+        EXPECT_EQ(L::try_make(-v, round_ceil), 0) << v;
+        EXPECT_EQ(L::try_make(-v, round_floor), -up) << v;
+        EXPECT_EQ(L::try_make(v, round_half_away), 0) << v;
+        EXPECT_FALSE(conversion_overflows<L>(v)) << v;
+        EXPECT_TRUE(conversion_rounds<L>(v)) << v;
+    }
+}
+TEST(FastPathTest, the_least_doubles_are_off_the_grid) {
+    tiny_doubles<id<"[-4000000000..4000000000] 1/1000003">>();
+    tiny_doubles<id<"[-0x1p200..0x1p200] 0x1p-200">>();
+    tiny_doubles<id<"[-1/3..1/3] 1/3000000021">>();
+    tiny_doubles<id<"[-999999999999/1000000007..999999999999/1000000007] 1/3000000021">>();
 }
 } // namespace fast_path_tests

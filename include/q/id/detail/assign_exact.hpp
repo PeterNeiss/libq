@@ -181,12 +181,12 @@ namespace q::detail
       return exact_value_result<C>(wide_rational<sizeof(Q) / sizeof(std::uint64_t)>{q, Q{1}});
   }
 
-  // The exact value of a scalar source.
-  template <typename R>
+  // The exact value of a scalar source, for a store into L.
+  template <num_like L, typename R>
   constexpr auto exact_of_source(const R& rhs)
   {
     if constexpr (std::floating_point<R>)
-      return exact_of_double(static_cast<double>(rhs)); // a float or double: exact
+      return exact_of_double<L>(static_cast<double>(rhs)); // a float or double: exact
     else if constexpr (std::integral<R>)
       return exact_of(rhs); // any width (__int128 too)
     else
