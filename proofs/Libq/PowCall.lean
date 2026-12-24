@@ -72,7 +72,7 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ (b.ddTry o false lo hi margin (ddv b full) (ddb b full)).bind (o.finish false) = some s))
+      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   obtain ⟨V, last, hV, mem⟩ := precisions_last W extra
@@ -261,8 +261,8 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
       ∨ (dbl = true ∧ |powY b size x e rdB rdE| ≤ 745
         ∧ (b.fpDecide o (powFpValue b size x e rdB rdE) (powFpBound b size x e rdB rdE)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, |(ddPowY b (b.ddRead x ddB) (b.ddRead e ddE) full).hi| ≤ 700
-        ∧ (b.ddTry o false lo hi margin (ddPowValue b (b.ddRead x ddB) (b.ddRead e ddE) full)
-          (ddPowAttemptBound b es ls ddB.rel ddE.rel (b.ddRead x ddB) (b.ddRead e ddE) full)).bind (o.finish false) = some s))
+        ∧ b.ddAnswer o false lo hi margin (ddPowValue b (b.ddRead x ddB) (b.ddRead e ddE) full)
+          (ddPowAttemptBound b es ls ddB.rel ddE.rel (b.ddRead x ddB) (b.ddRead e ddE) full) = some s))
     (b₁ b₂ : Build) :
     (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₁ = (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
@@ -333,8 +333,8 @@ theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^
     (hf : ∀ b s, fast b = some s → (∃ n, (powBaseCall B x Mag bits bitsE KMax PL W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (powBaseFpValue b size B x rd) (powBaseFpBound b size B x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, |(ddPowBaseY b (b.ddRead x ddRd) (b.lnBase B)).hi| ≤ 700
-        ∧ (b.ddTry o false lo hi margin (ddPowBaseValue b (b.ddRead x ddRd) (b.lnBase B) full)
-          (ddPowBaseAttemptBound b es ddRd.rel (b.ddRead x ddRd) (b.lnBase B) full)).bind (o.finish false) = some s))
+        ∧ b.ddAnswer o false lo hi margin (ddPowBaseValue b (b.ddRead x ddRd) (b.lnBase B) full)
+          (ddPowBaseAttemptBound b es ddRd.rel (b.ddRead x ddRd) (b.lnBase B) full) = some s))
     (b₁ b₂ : Build) :
     (powBaseCall B x Mag bits bitsE KMax PL W quick).result o fast b₁
       = (powBaseCall B x Mag bits bitsE KMax PL W quick).result o fast b₂ := by

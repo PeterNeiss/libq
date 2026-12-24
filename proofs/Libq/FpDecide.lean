@@ -400,7 +400,8 @@ theorem η_le_U : 1000000 * η ≤ U * U := by
 
 /-- What `dd_decide` needs of its constants and of the double-double it decides.
 `ε` is the part of the margin for the notch's rounding: `2^-100` of the largest index, or 0 on a dyadic notch.
-`W` bounds the low part: `2^-53` of the largest index, or what a kernel that does not normalize its sum states. -/
+`W` bounds the low part: `2^-53` of the largest index, or 0 where the kernel's bound pays for its rounding, as one does that
+leaves its sum as it is. -/
 structure DdInput (o : Out) (margin c bound tHi tLo ε W y : ℝ) : Prop where
   c_ge : 1.49 * o.factor ≤ c
   bound_nonneg : 0 ≤ bound
@@ -409,7 +410,7 @@ structure DdInput (o : Out) (margin c bound tHi tLo ε W y : ℝ) : Prop where
   /-- The code's margin is at least 0.99 of `ε + (W + 2)·2^-52`. -/
   margin_ge : 0.99 * (ε + (W + 2) * (2 * U)) ≤ margin
   tHi_double : IsDouble tHi
-  tLo_le : |tLo| ≤ 1.001 * W + 2 * U
+  tLo_le : U * |tLo| ≤ U * (1.001 * W + 2 * U) + 0.2 * (bound * o.factor)
   /-- The double-double may be off by the kernel's bound and a quarter of it, by three quarters of `ε`, and by 2^-53 of a
   notch. The last is what makes room for the integer path (`DDCall.lean`). -/
   close : |tHi + tLo - o.index y| ≤ 5 / 4 * (bound * o.factor) + 3 / 4 * ε + U
@@ -437,13 +438,12 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
   have u₁ := b.rnd_err (tHi - j₁ + tLo)
   have u₂ := b.rnd_double (tHi - j₁ + tLo)
   set u := b.rnd (tHi - j₁ + tLo)
-  have sum : |tHi - j₁ + tLo| ≤ 0.51 + 1.001 * W := by
-    refine (abs_add_le _ _).trans ?_
-    have := abs_le.2 near₁
+  have sum : |tHi - j₁ + tLo| ≤ 1 / 2 + |tLo| := (abs_add_le _ _).trans (add_le_add (abs_le.2 near₁) le_rfl)
+  have u₃ : |u - (tHi - j₁ + tLo)| ≤ U * (0.52 + 1.001 * W) + 0.2 * (bound * o.factor) := by
+    have : U * |tHi - j₁ + tLo| ≤ U * (1 / 2 + |tLo|) := by have := U_pos; gcongr
     rw [U_val] at *; linarith
-  have u₃ : |u - (tHi - j₁ + tLo)| ≤ U * (0.52 + 1.001 * W) := by rw [U_val] at *; linarith
   -- the bound of the code from below
-  have hbt : 5 / 4 * (bound * o.factor) + 0.98 * ε + 1.9 * U * (W + 2) ≤ b.rnd (b.prod 0 bound c + margin) := by
+  have hbt : 1.46 * (bound * o.factor) + 0.98 * ε + 1.9 * U * (W + 2) ≤ b.rnd (b.prod 0 bound c + margin) := by
     have c₁ : 1.49 * (bound * o.factor) ≤ bound * c := by
       calc _ = bound * (1.49 * o.factor) := by ring
         _ ≤ _ := by gcongr

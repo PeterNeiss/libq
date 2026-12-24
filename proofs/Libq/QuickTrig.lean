@@ -57,14 +57,9 @@ end Machine
 
 /-! ## The reduction -/
 
-/-- The integer from the sum with 1.5·2^52: nearest to the exact product, with no rounding between. -/
-theorem quickSteps_near (b : Build) {x : ℝ} (hx : |x| ≤ 2 ^ 20) :
-    |x * (invPi128 : ℚ) - b.quickSteps x| ≤ 1 / 2 := by
-  set t := x * ((invPi128 : ℚ) : ℝ) with ht
-  have t₁ : |t| ≤ 2 ^ 26 := by
-    have := abs_mul_le hx (le_of_eq (abs_of_pos (by norm_num [invPi128] : (0 : ℝ) < ((invPi128 : ℚ) : ℝ))))
-    refine this.trans ?_
-    norm_num [invPi128]
+/-- The integer from the sum with 1.5·2^52: nearest to the exact value, with no rounding between. -/
+theorem magic_near (b : Build) {t : ℝ} (t₁ : |t| ≤ 2 ^ 26) :
+    |t - b.nint (b.rnd (b.rnd (t + 6755399441055744) - 6755399441055744))| ≤ 1 / 2 := by
   obtain ⟨t₂, t₃⟩ := abs_le.1 t₁
   -- an integer within ½ of the sum is a double
   have near := abs_le.1 (abs_sub_round t)
@@ -99,9 +94,8 @@ theorem quickSteps_near (b : Build) {x : ℝ} (hx : |x| ≤ 2 ^ 20) :
   have e : b.rnd ((m : ℝ) - 6755399441055744) = ((m - 6755399441055744 : ℤ) : ℝ) := by
     have := b.rnd_eq (isDouble_int m₁)
     push_cast at this ⊢; exact this
-  have k : b.quickSteps x = m - 6755399441055744 := by
-    unfold Machine.quickSteps
-    rw [← ht, hm, e]
+  have k : b.nint (b.rnd (b.rnd (t + 6755399441055744) - 6755399441055744)) = m - 6755399441055744 := by
+    rw [hm, e]
     have a := b.nint_near ((m - 6755399441055744 : ℤ) : ℝ)
     rw [← Int.cast_sub, ← Int.cast_abs] at a
     have : |m - 6755399441055744 - b.nint ((m - 6755399441055744 : ℤ) : ℝ)| < 1 := by
@@ -113,6 +107,43 @@ theorem quickSteps_near (b : Build) {x : ℝ} (hx : |x| ≤ 2 ^ 20) :
   push_cast
   rw [show (m : ℝ) - 6755399441055744 - t = m - (t + 6755399441055744) by ring]
   exact n₂
+
+theorem quickSteps_near (b : Build) {x : ℝ} (hx : |x| ≤ 2 ^ 20) :
+    |x * (invPi128 : ℚ) - b.quickSteps x| ≤ 1 / 2 := by
+  refine magic_near b ?_
+  have := abs_mul_le hx (le_of_eq (abs_of_pos (by norm_num [invPi128] : (0 : ℝ) < ((invPi128 : ℚ) : ℝ))))
+  refine this.trans ?_
+  norm_num [invPi128]
+
+/-- The first difference of a reduction, x − k·c₀, cancels by a factor of 2 at most on either side: exact. -/
+theorem first_double {x C c₀ : ℝ} {k : ℤ} (hx : IsDouble x) (C₀ : 0 < C) (q : |x - k * C| ≤ 1 / 2 * C + 2 * U * |x|)
+    (s₁ : C / 4294967296 ≤ C - c₀) (s₂ : C - c₀ ≤ C / 536870912) (d₀ : IsDouble ((k : ℝ) * c₀)) : IsDouble (x - k * c₀) := by
+  have hU := U_val
+  by_cases hk₀ : k = 0
+  · rw [hk₀]; simpa using hx
+  have N₁ : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk₀
+  set P := |(k : ℝ)| * C with hP
+  have P₁ : C ≤ P := by rw [hP]; nlinarith
+  have kC : |(k : ℝ) * C| = P := by rw [abs_mul, abs_of_pos C₀]
+  have X₁ := abs_sub_abs_le_abs_sub x (k * C)
+  rw [kC] at X₁
+  have XP : |x| ≤ 1.51 * P := by rw [hU] at q; linarith
+  have r₁ : P / 4294967296 ≤ |(k : ℝ)| * (C - c₀) := by rw [hP, mul_div_assoc]; gcongr
+  have r₂ : |(k : ℝ)| * (C - c₀) ≤ P / 536870912 := by rw [hP, mul_div_assoc]; gcongr
+  have q' : |x - k * C| ≤ 1 / 2 * C + 4 * U * (P + C / 2) := by
+    refine q.trans ?_; rw [hU]; linarith
+  have main : |x - k * c₀| ≤ |x| ∧ |x - k * c₀| ≤ |(k : ℝ) * c₀| := by
+    rcases lt_or_gt_of_ne hk₀ with h | h
+    · have a : |(k : ℝ)| = -k := abs_of_neg (by exact_mod_cast h)
+      have f := first_exact (X := -x) (m₀ := -(k * c₀)) (s := |(k : ℝ)| * (C - c₀)) C₀ P₁
+        (by rw [show -x - P = -(x - k * C) by rw [hP, a]; ring, abs_neg]; exact q') (by rw [hP, a]; ring) r₁ r₂
+      rw [show -x - -((k : ℝ) * c₀) = -(x - k * c₀) by ring, abs_neg, abs_neg, abs_neg] at f
+      exact f
+    · have a : |(k : ℝ)| = k := abs_of_pos (by exact_mod_cast h)
+      have e : P = k * C := by rw [hP, a]
+      exact first_exact (m₀ := (k : ℝ) * c₀) (s := |(k : ℝ)| * (C - c₀)) C₀ P₁
+        (by rw [e]; rw [e] at q'; exact q') (by rw [e, a]; ring) r₁ r₂
+  exact hx.sub_of_le d₀ main.1 main.2
 
 /-- **The reduced argument**: its high part is a double, and its low one is past the high one's last place only by the
 part of π/128 that a double leaves out. -/
@@ -201,25 +232,8 @@ theorem quickRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
       have := (abs_le.1 parts).1; norm_num [piPart, quickPart] at this ⊢; linarith
     have s₂ : C - (piPart 0 : ℚ) ≤ C / 536870912 := by
       have := (abs_le.1 parts).2; norm_num [piPart, quickPart] at this ⊢; linarith
-    have r₁ : P / 4294967296 ≤ |(k : ℝ)| * (C - (piPart 0 : ℚ)) := by rw [hP, mul_div_assoc]; gcongr
     have r₂ : |(k : ℝ)| * (C - (piPart 0 : ℚ)) ≤ P / 536870912 := by rw [hP, mul_div_assoc]; gcongr
-    have q' : |x - k * C| ≤ 1 / 2 * C + 4 * U * (P + C / 2) := by
-      refine q.trans ?_; rw [hU]; linarith
-    have e₀ : IsDouble (x - k * (piPart 0 : ℚ)) := by
-      have main : |x - k * ((piPart 0 : ℚ) : ℝ)| ≤ |x| ∧ |x - k * ((piPart 0 : ℚ) : ℝ)| ≤ |(k : ℝ) * ((piPart 0 : ℚ) : ℝ)| := by
-        rcases lt_or_gt_of_ne hk₀ with h | h
-        · have h' : (k : ℝ) < 0 := by exact_mod_cast h
-          have a : |(k : ℝ)| = -k := abs_of_neg h'
-          have f := first_exact (X := -x) (m₀ := -(k * (piPart 0 : ℚ))) (s := |(k : ℝ)| * (C - (piPart 0 : ℚ))) C₀ P₁
-            (by rw [show -x - P = -(x - k * C) by rw [hP, a]; ring, abs_neg]; exact q') (by rw [hP, a]; ring) r₁ r₂
-          rw [show -x - -((k : ℝ) * (piPart 0 : ℚ)) = -(x - k * (piPart 0 : ℚ)) by ring, abs_neg, abs_neg, abs_neg] at f
-          exact f
-        · have h' : (0 : ℝ) < k := by exact_mod_cast h
-          have a : |(k : ℝ)| = k := abs_of_pos h'
-          have e : P = k * C := by rw [hP, a]
-          exact first_exact (m₀ := (k : ℝ) * ((piPart 0 : ℚ) : ℝ)) (s := |(k : ℝ)| * (C - (piPart 0 : ℚ))) C₀ P₁
-            (by rw [e]; rw [e] at q'; exact q') (by rw [e, a]; ring) r₁ r₂
-      exact hx.sub_of_le d₀ main.1 main.2
+    have e₀ := first_double hx C₀ q s₁ s₂ d₀
     refine ⟨e₀, ?_⟩
     -- its bits against the second product's
     set w := (k : ℝ) * (piPart 1 : ℚ) with hw

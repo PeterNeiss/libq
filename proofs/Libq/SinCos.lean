@@ -168,17 +168,16 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     {dbl : Bool} (size : TrigSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdTrigSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ o.factor ≤ 2 ^ ((W : ℤ) - 9))
-    {qk : Bool} {L qMargin qBound : ℝ}
-    (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin L ∧ IsDouble (x : ℝ) ∧ 7.6e-5 ≤ L
+    {qk : Bool} {qMargin qBound : ℝ}
+    (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ)
       ∧ 6e-20 + 3.1e-21 * max 1 |(x : ℝ)| ≤ qBound)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (trigCall cosine x Mag E W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (trigValue b size cosine x rd) (trigAttemptBound b size cosine x rd)).bind
           (o.finish inRange) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddTrigValue b cosine x ddRd full)
-          (ddTrigAttemptBound b ddSize x ddRd full)).bind (o.finish inRange) = some s)
-      ∨ (qk = true ∧ (b.ddTry o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound).bind
-          (o.finish inRange) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inRange lo hi margin (ddTrigValue b cosine x ddRd full)
+          (ddTrigAttemptBound b ddSize x ddRd full) = some s)
+      ∨ (qk = true ∧ b.ddAnswer o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound = some s))
     (b₁ b₂ : Build) :
     (trigCall cosine x Mag E W quick).result o fast b₁ = (trigCall cosine x Mag E W quick).result o fast b₂ := by
   -- the double kernel, in every build
@@ -237,8 +236,8 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     (pole := fun _ => False) (fun hb b j _ hj => ⟨?_, fun hz => .inl ?_⟩) (dd := dd) (lo := lo) (hi := hi) (margin := margin)
     (fun h => (hdd h).1) (ddv := fun b => ddTrigValue b cosine x ddRd) (ddb := fun b => ddTrigAttemptBound b ddSize x ddRd)
     (far := fun _ _ => False) (fun hb b full _ => ⟨?_, narrow hb⟩)
-    (more := fun b s => qk = true ∧ (b.ddTry o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound).bind
-      (o.finish inRange) = some s) (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
+    (more := fun b s => qk = true ∧ b.ddAnswer o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound
+      = some s) (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
   · -- x = 0
     unfold trigCall at h ⊢
     dsimp only at h ⊢
@@ -265,11 +264,13 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
   · rw [trigCall_y]; exact ddTrig_result b ddSize cosine hx (hdd hb).2.1 full
   · -- the quick kernel
     obtain ⟨hb, hs⟩ := h
-    obtain ⟨h₀, hc, h₁, h₂, h₃⟩ := hqk hb
+    obtain ⟨h₀, hc, h₁, h₃⟩ := hqk hb
     obtain ⟨k₁, k₂, k₃, k₄⟩ := quickTrig_err b cosine h₁ hx
     have t : ((turn cosine : ℤ) : ℝ) = if cosine then 1 else 0 := by cases cosine <;> simp [turn]
     have M := le_max_left 1 |(x : ℝ)|
-    refine quick_answer holdsOut (narrow h₀) b hc k₁ k₂ (k₃.trans h₂) (by linarith) ?_ hs
+    refine quick_answer holdsOut (narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
+    · have : 5 * U * |(b.quickTrig cosine (x : ℝ)).lo| ≤ 5 * U * 7.6e-5 := by have := U_pos; gcongr
+      rw [U_val] at *; linarith
     rw [trigCall_y, t]; linarith
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
     · exact .inl h

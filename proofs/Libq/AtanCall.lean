@@ -2,6 +2,7 @@ module
 
 public import Libq.AtanDDRes
 public import Libq.InvHypCall
+public import Libq.QuickAtan
 
 /-!
 # atan and atan2 store the same result in every build
@@ -101,7 +102,8 @@ theorem atan2_gap {y x : ℚ} (hne : ¬(y = 0 ∧ 0 ≤ x)) {by' bx : ℕ} (hd :
 /-! ## The two functions -/
 
 /-- **atan stores the same result in every build**, for x held as n/d with `x.den ≤ 2^bits` (`input_bits`). The double
-tier reads any x; the double-double tier one that is 0 or from 2^-256 to 2^380 in magnitude. -/
+tier reads any x; the double-double tier one that is 0 or from 2^-256 to 2^380 in magnitude, a double with the quick kernel
+where `qk` holds. -/
 theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.first ≤ o.index (-2) ∧ o.index 2 ≤ o.last)
     {x : ℚ} {n d : ℤ} (hx : (x : ℝ) = n / d) (d₀ : 0 < d)
     {bits W : ℕ} (hb : bits ≤ 2048) (hd : x.den ≤ 2 ^ bits) (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
@@ -109,11 +111,12 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
     {dbl : Bool} (size : AtanSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdAtanSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) ∧ |(x : ℝ)| ≤ 2 ^ 380)
+    {qk : Bool} {qMargin qBound : ℝ} (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ 3e-22 ≤ qBound)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n', (atanCall x n d bits W quick).tableEntry o n' = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (atanFpValue b size x rd) (atanFpBound b size x rd)).bind (o.finish inRange) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddAtanValue b x ddRd full) (ddAtanBound b ddSize x ddRd full)).bind
-          (o.finish inRange) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inRange lo hi margin (ddAtanValue b x ddRd full) (ddAtanBound b ddSize x ddRd full) = some s)
+      ∨ (qk = true ∧ b.ddAnswer o inRange lo hi qMargin (b.quickPair o (b.quickAtan (x : ℝ))) qBound = some s))
     (b₁ b₂ : Build) : (atanCall x n d bits W quick).result o fast b₁ = (atanCall x n d bits W quick).result o fast b₂ := by
   have holds : inRange = true → o.Holds (atanCall x n d bits W quick).y := fun hi => by
     have a := abs_lt.1 (show |arctan (x : ℝ)| < 2 by
@@ -131,11 +134,20 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
     (fun r h => by unfold atanCall at h ⊢; split_ifs at h with h₀; simp [h₀]) hq (fun h => (hdbl h).1)
     (pole := fun _ => False) (fun h b j _ _ => atan_result b size (hdbl h).2) (fun h => (hdd h).1)
     (far := fun _ _ => False) (fun h b full _ => ddAtan_result b ddSize (hdd h).2.2.1 (hdd h).2.2.2 (hdd h).2.1 full)
-    (fun b s h => ?_) (fun hi => holds hi) b₁ b₂
-  rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
+    (more := fun b s => qk = true ∧ b.ddAnswer o inRange lo hi qMargin (b.quickPair o (b.quickAtan (x : ℝ))) qBound = some s)
+    (fun narrow b s h => ?_) (fun b s h => ?_) (fun hi => holds hi) b₁ b₂
+  · obtain ⟨hb, hs⟩ := h
+    obtain ⟨h₀, hc, h₁, h₂⟩ := hqk hb
+    obtain ⟨k₁, k₂, k₃, k₄⟩ := quickAtan_err b h₁ (hdd h₀).2.2.2
+    refine quick_answer holds (fun _ => narrow) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
+    · have : 5 * U * |(b.quickAtan (x : ℝ)).lo| ≤ 5 * U * 1.6e-7 := by have := U_pos; gcongr
+      rw [U_val] at *; linarith
+    · change |(b.quickAtan (x : ℝ)).val - arctan x| ≤ _; linarith
+  rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
   · exact .inl h
   · exact .inr (.inl ⟨hb, id, h⟩)
-  · exact .inr (.inr ⟨hb, full, id, h⟩)
+  · exact .inr (.inr (.inl ⟨hb, full, id, h⟩))
+  · exact .inr (.inr (.inr h))
 
 /-- **atan2 stores the same result in every build**, for y and x held as yn/yd and xn/xd, with `y.den ≤ 2^by` and
 `|x| ≤ 2^bx` where by + bx are the bits of the deep step (`input_bits` of both: a magnitude's bits and a denominator's).
@@ -154,8 +166,7 @@ theorem atan2_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n', (atan2Call y x yn yd xn xd bits W quick).tableEntry o n' = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx)).bind (o.finish inRange) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full)).bind
-          (o.finish inRange) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inRange lo hi margin (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full) = some s))
     (b₁ b₂ : Build) :
     (atan2Call y x yn yd xn xd bits W quick).result o fast b₁ = (atan2Call y x yn yd xn xd bits W quick).result o fast b₂ := by
   refine ahyp_frame (c := atan2Call y x yn yd xn xd bits W quick) (inRange := inRange) rfl hW hb hf'
@@ -185,8 +196,8 @@ theorem atan2_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.
     (fun h => (hdd h).1) (far := fun _ _ => False)
     (fun h b full _ => by
       obtain ⟨-, f₁, f₂, f₃, f₄, f₅, f₆⟩ := hdd h
-      exact ddAtan2_result b ddSize f₃ f₄ f₅ f₆ f₁ f₂ full)
-    (fun b s h => ?_) (fun hi => ?_) b₁ b₂
+      exact ddAtan2_result b ddSize f₃ f₄ f₅ f₆ f₁ f₂ full) (more := fun _ _ => False) (fun _ _ _ h => h.elim)
+    (fun b s h => no_more ?_) (fun hi => ?_) b₁ b₂
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
     · exact .inl h
     · exact .inr (.inl ⟨hb, id, h⟩)

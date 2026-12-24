@@ -177,7 +177,7 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddv b full) (ddb b full)).bind (o.finish false) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   obtain ⟨hh, er, sc⟩ := core (4 * W)
@@ -201,7 +201,8 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
       _ = _ := by rw [zpow_neg, one_div]; rfl
   refine one_input (inRange := false) (by simp) ho (value := value) (bound := bound) (fun hb b => (kernel hb b).1) hd
     (ddv := ddv) (ddb := ddb) ddk exact_eq (fun s h j hj => ?_) (fun hb hz b j hj => ⟨_, step, rfl, ?_⟩)
-    (fun _ _ => ⟨_, step, rfl, .inr ⟨hh, ne, w₁.trans (by rw [U_val]; norm_num)⟩⟩) hf b₁ b₂
+    (fun _ _ => ⟨_, step, rfl, .inr ⟨hh, ne, w₁.trans (by rw [U_val]; norm_num)⟩⟩)
+    (more := fun _ _ => False) (fun _ _ h => h.elim) (fun b s h => no_more (hf b s h)) b₁ b₂
   · rw [hs] at h
     simp only [steps, List.mem_map] at h
     obtain ⟨V, -, rfl⟩ := h

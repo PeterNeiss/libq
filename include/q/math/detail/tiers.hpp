@@ -372,9 +372,12 @@ namespace q::math::detail::engine
   // one constant, as both lie far below the half notch they count against.
   // InRange as for fp_decide: no range checks (NaN and infinities make u and d NaN,
   // which fail the tests before any conversion).
-  // Low: a bound of |v.Lo| where the kernel leaves its sum as it is (0: |v.Lo| ≤ 2^-53·|v.Hi|);
-  // u is then as large as v.Lo in notches, and its rounding too.
-  template <num_like Out, bool InRange = false, double Low = 0.0>
+  // Loose: the kernel leaves its sum as it is, so |v.Lo| may pass 2^-53·|v.Hi|. On a dyadic notch u is then as large as
+  // v.Lo in notches, and its rounding is part of the kernel's bound, which is at least 5·2^-53·|v.Lo|;
+  // on others the product with s needs a normalized sum.
+  // A value far past an end is that end under a clamp: past the slack and its own rounding, with the bound below that.
+  // (Its index need not fit J, and past 2^100 the bounds say nothing.)
+  template <num_like Out, bool InRange = false, bool Loose = false>
   inline bool dd_decide(ddk::dd v, double bound, Out& out) noexcept
   {
     using J = std::conditional_t<dd_index64<Out>, std::int64_t, wide_sint<2>>;
@@ -392,13 +395,22 @@ namespace q::math::detail::engine
     if constexpr (dyadic_notch<Out>)
       t = {v.Hi * s.Hi, v.Lo * s.Hi}; // s a power of two
     else
-      t = ddk::mul(Low == 0 ? v : ddk::two_sum(v.Hi, v.Lo), s);
+      t = ddk::mul(Loose ? ddk::two_sum(v.Hi, v.Lo) : v, s);
     const double j1{nearest_int(t.Hi)};
-    if (!InRange && !(j1 >= lo && j1 <= hi))
-      return false; // NaN and infinities too
     constexpr double most  {std::max(-lo, hi)}; // ≥ |t.Hi|
-    constexpr double most_u{Low != 0 && dyadic_notch<Out> ? Low * s.Hi : most * 0x1p-53}; // ≥ |t.Lo|
+    constexpr double most_u{Loose && dyadic_notch<Out> ? 0.0 : most * 0x1p-53}; // ≥ |t.Lo|, or its rounding is in bound
     constexpr double margin{(dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most_u + 2) * 0x1p-52};
+    if (!InRange && !(j1 >= lo && j1 <= hi)) // NaN and infinities too
+    {
+      if constexpr (has_flag(policy_of<Out>, clamp))
+      {
+        constexpr double past{most * 0x1p-50};
+        const double     at  {t.Hi + t.Lo};
+        if ((at < lo - past || at > hi + past) && __builtin_fabs(at) <= 0x1p100 && bound * (1.5 * s.Hi) <= 64)
+          return decided_past_end(at < lo, out);
+      }
+      return false;
+    }
     const double     u     {(t.Hi - j1) + t.Lo};
     const double     j2    {first_int<M>(u)}; // j1 + j2 = floor(t) for the directed modes
     const double     d     {u - j2};
@@ -695,18 +707,58 @@ namespace q::math::detail::engine
     }
   }
 
-  // The quick kernels of a double (dd.hpp): their value and its bound for every |x| ≤ Max, a constant.
+  // The quick kernels of a double (dd.hpp): the value, its bound where it is v.Hi, and the most of that bound for
+  // |x| ≤ Max, relative to the largest value.
   template <typename K>
-  inline constexpr bool quick_kernel = std::same_as<K, fp_sin> || std::same_as<K, fp_cos>;
-  template <double Max>
-  inline constexpr double quick_bound = ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * std::max(1.0, Max));
+  struct quick_kernel
+  {
+    static constexpr bool Exists = false;
+  };
+  template <bool Cos>
+  struct quick_trig_kernel
+  {
+    static constexpr bool Exists = true;
+    template <double Max>
+    static constexpr double Most = ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * std::max(1.0, Max));
+    static ddk::dd          value(double x) { return ddk::quick_sincos<Cos, ddk::dd>(x); }
+    template <double Max>
+    static double bound(double) { return Most<Max>; }
+  };
+  template <>
+  struct quick_kernel<fp_sin> : quick_trig_kernel<false>
+  {
+  };
+  template <>
+  struct quick_kernel<fp_cos> : quick_trig_kernel<true>
+  {
+  };
+  template <>
+  struct quick_kernel<fp_exp>
+  {
+    static constexpr bool Exists = true;
+    template <double>
+    static constexpr double Most = ddk::quick_exp::Rel;
+    static ddk::dd          value(double x) { return ddk::quick_exp_value<ddk::dd>(x); }
+    template <double>
+    static double bound(double v) { return ddk::quick_exp::Rel * v + fpk::tiny; }
+  };
+  template <>
+  struct quick_kernel<fp_atan>
+  {
+    static constexpr bool Exists = true;
+    template <double>
+    static constexpr double Most = ddk::quick_atan::Abs;
+    static ddk::dd          value(double x) { return ddk::quick_atan_value<ddk::dd>(x); }
+    template <double>
+    static double bound(double) { return ddk::quick_atan::Abs; }
+  };
 
   // Whether K's quick kernel goes first: x is a double, and the bound at most 1/16 of a notch or so.
   template <num_like Out, typename K, num_like In>
   inline constexpr bool quick_first = []
   {
-    if constexpr (quick_kernel<K> && fp_exact_input<In>)
-      return fp_bits<Out, K::Mag> <= fp_limit(quick_bound<in_max<In>>) - 1;
+    if constexpr (quick_kernel<K>::Exists && fp_exact_input<In>)
+      return fp_bits<Out, K::Mag> <= fp_limit(quick_kernel<K>::template Most<in_max<In>>) - 1;
     else
       return false;
   }();
@@ -720,8 +772,8 @@ namespace q::math::detail::engine
     {
       constexpr bool inside{most_in_range<Out, K>};
       const double   x{input_double(in)};
-      const ddk::dd  v{ddk::quick_sincos<std::same_as<K, fp_cos>, ddk::dd>(x)};
-      if (dd_decide<Out, inside, ddk::quick_trig::Low>(v, quick_bound<in_max<In>>, out)) [[likely]]
+      const ddk::dd  v{quick_kernel<K>::value(x)};
+      if (dd_decide<Out, inside, true>(v, quick_kernel<K>::template bound<in_max<In>>(v.Hi), out)) [[likely]]
         return true;
       const auto r{cold_call(
         [x]

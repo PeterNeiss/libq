@@ -26,6 +26,8 @@ public import Libq.DDReduce
 public import Libq.DDTrig
 public import Libq.DDTrigFull
 public import Libq.QuickTrig
+public import Libq.QuickExp
+public import Libq.QuickAtan
 public import Libq.DDExp
 public import Libq.DDLog
 public import Libq.DDRead

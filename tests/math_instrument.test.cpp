@@ -255,7 +255,7 @@ void quick_check(const char* what) {
 #ifndef LIBQ_MATH_NO_FP
     static_assert(engine::quick_first<Out, engine::fp_sin, In> == Quick);
     static_assert(engine::quick_first<Out, engine::fp_cos, In> == Quick);
-    static_assert(!engine::quick_first<Out, engine::fp_atan, In>);
+    static_assert(!engine::quick_first<Out, engine::fp_asin, In>);
 #endif
     fine_check<In>(what, [](auto x, auto) { return am::sin<Out>(x); });
     fine_check<In>(what, [](auto x, auto) { return am::cos<Out>(x); });
@@ -275,9 +275,50 @@ TEST(MathInstrumentTest, the_quick_kernel_gives_the_integer_paths_results) {
     quick_check<id<"[-1..1] 1e-15 round_half_away">, near>("10^-15");
     quick_check<id<"[-1000..1000] 1e-14 round_floor">, fine>("10^-14, floor");
     quick_check<id<"[-1..1] 1/1000000000000007 round_half_even">, far>("a prime denominator");
+    // A clamp decides values far past an end, on either side of 0 and with no 0 in the range.
+    quick_check<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">, near>("clamped on both sides");
+    quick_check<id<"[1/4..3/4] 1e-15 round_floor|clamp">, far>("clamped above 0");
+    quick_check<id<"[-3/4..-1/4] 0x1p-55 round_half_even|clamp">, fine>("clamped below 0");
+    quick_check<id<"[-1/8..1/2] 0x1p-70 round_ceil|clamp">, near, false>("clamped, 2^-70");
+    // Next to asin(1/2) the kernel's high part passes the end and its low part does not.
+    quick_check<id<"[-7/8..1/2] 0x1p-52 round_half_away|clamp">, id<"[1072/2048..1073/2048] 0x1p-30">>("next to an end");
     // Past its bound the lean kernel goes first.
     quick_check<id<"[-1..1] 0x1p-62 round_half_away">, near, false>("2^-62");
     quick_check<id<"[-1..1] 0x1p-52 round_half_away">, id<"[-1000000..1000000] 1/8">, false>("arguments up to 10^6");
+    EXPECT_EQ(read().Guesses, before.Guesses);
+}
+
+// The same of exp, whose bound grows with the result, and of atan, on both sides of 1.
+TEST(MathInstrumentTest, the_quick_kernels_of_exp_and_atan) {
+    const counts before = read();
+    const auto exps = []<class Out, class In, bool Quick = true>(const char* what) {
+#ifndef LIBQ_MATH_NO_FP
+        static_assert(engine::quick_first<Out, engine::fp_exp, In> == Quick);
+#endif
+        fine_check<In>(what, [](auto x, auto) { return am::exp<Out>(x); });
+    };
+    const auto atans = []<class Out, class In, bool Quick = true>(const char* what) {
+#ifndef LIBQ_MATH_NO_FP
+        static_assert(engine::quick_first<Out, engine::fp_atan, In> == Quick);
+#endif
+        fine_check<In>(what, [](auto x, auto) { return am::atan<Out>(x); });
+    };
+    using near = id<"[-4..4] 0x1p-20">;
+    using far  = id<"[-1000000..1000000] 0x1p-12">;
+    using fine = id<"[-1..1] 0x1p-48">;
+    exps.operator()<id<"[0..60] 0x1p-52 round_half_away">, near>("2^-52");
+    exps.operator()<id<"[0..3] 0x1p-55 round_half_even">, fine>("2^-55, half even");
+    exps.operator()<id<"[0..60] 1e-15 round_floor">, near>("10^-15, floor");
+    exps.operator()<id<"[0..1] 0x1p-57 round_half_away">, id<"[-700..0] 0x1p-20">>("down to e^-700");
+    exps.operator()<id<"[1/2..2] 0x1p-52 round_toward_zero|clamp">, near>("clamped on both sides");
+    exps.operator()<id<"[0..5] 1e-15 round_half_away|clamp">, id<"[-10..10] 0x1p-30">>("clamped");
+    exps.operator()<id<"[0..60] 0x1p-60 round_half_away">, near, false>("2^-60");
+    atans.operator()<id<"[-2..2] 0x1p-52 round_half_away">, near>("2^-52");
+    atans.operator()<id<"[-2..2] 0x1p-60 round_half_even">, far>("2^-60, large arguments");
+    atans.operator()<id<"[-2..2] 0x1p-64 round_floor">, fine>("2^-64, floor");
+    atans.operator()<id<"[-1000..1000] 1e-15 round_ceil">, near>("10^-15, ceil");
+    atans.operator()<id<"[-1/4..1] 0x1p-55 round_toward_zero|clamp">, near>("clamped");
+    atans.operator()<id<"[-2..2] 0x1p-70 round_half_away">, near, false>("2^-70");
     EXPECT_EQ(read().Guesses, before.Guesses);
 }
 

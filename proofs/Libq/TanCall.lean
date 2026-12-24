@@ -91,8 +91,7 @@ theorem tan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x 
       ∨ (dbl = true ∧ ¬b.tanPole size.NS (rd.double b x)
         ∧ (b.fpDecide o (tanValue b size x rd) (tanAttemptBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, ¬ddTanFar b ddSize x ddRd full
-        ∧ (b.ddTry o false lo hi margin (ddTanValue b x ddRd full) (ddTanAttemptBound b ddSize x ddRd full)).bind
-          (o.finish false) = some s))
+        ∧ b.ddAnswer o false lo hi margin (ddTanValue b x ddRd full) (ddTanAttemptBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) :
     (tanCall x Mag E KMax W quick).result o fast b₁ = (tanCall x Mag E KMax W quick).result o fast b₂ := by
   refine every_tier (inRange := false) (by simp) (fun r h => ?_) (fun s h j hj => ?_) (dbl := dbl) (fun h => (hdbl h).1)

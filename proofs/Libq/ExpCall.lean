@@ -2,6 +2,7 @@ module
 
 public import Libq.Exp
 public import Libq.Tiers
+public import Libq.QuickExp
 
 /-!
 # exp stores the same result in every build
@@ -199,10 +200,33 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by linarith
 
+/-- The quick kernel's bound as the code rounds it covers its error, and its low part's rounding. -/
+theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) (h₁ : 6e-20 ≤ qRel) :
+    5 * U * |(b.quickExp x).lo| ≤ b.ddExpBound qRel 0 x (b.quickExp x).hi
+      ∧ |(b.quickExp x).val - exp x| ≤ 1.2 * b.ddExpBound qRel 0 x (b.quickExp x).hi := by
+  obtain ⟨-, -, k₃, k₄, k₅⟩ := quickExp_err b hx hx'
+  have hU := U_val
+  have hη := η_pos
+  have tiny := tiny_η
+  have v₀ : 0 < (b.quickExp x).hi := lt_of_lt_of_le (by positivity) k₃
+  set v := (b.quickExp x).hi
+  have q₀ : 0 ≤ qRel := by linarith
+  have t₀ : (0 : ℝ) ≤ 1 / 2 ^ 500 := by positivity
+  have qv : 6e-20 * v ≤ qRel * v := by gcongr
+  unfold Machine.ddExpBound
+  rw [ite_eq_left rfl]
+  have a₁ := prod_ge b 32 q₀ v₀.le
+  generalize (1 : ℝ) / 2 ^ 500 = τ at *
+  have p₀ : 0 ≤ b.prod 32 qRel v + τ := by rw [hU] at a₁; linarith
+  have a₂ := rnd_ge b p₀
+  have low : 5 * U * |(b.quickExp x).lo| ≤ 5 * U * (8.47e-5 * v) := by have := U_pos; gcongr
+  rw [hU] at *
+  constructor <;> linarith
+
 set_option maxHeartbeats 1000000 in
 /-- **exp stores the same result in every build**, for `|x| ≤ 700`: every output whose first point past its end is at most
 `2^KMax` (or that wraps, where `2^KMax` is past every result), on the tiers as in `trig_determinism`: `dbl` for the double
-one, `dd` for the double-double one. -/
+one, `dd` for the double-double one, and there `qk` for the quick kernel of a double, with its relative bound `qRel`. -/
 theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KMax W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag)
     (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : o.policy = .wrap → exp x < 2 ^ KMax)
     (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
@@ -210,12 +234,16 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
     {dbl : Bool} (size : ExpSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdExpSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ o.factor ≤ 2 ^ ((W : ℤ) - 9) ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
+    {qk : Bool} {qMargin qRel : ℝ}
+    (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ 6e-20 ≤ qRel)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (expCall x Mag E KMax W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.expValue size.N (rd.double b x)) (expAttemptBound b size x rd)).bind
           (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddExpValue b x ddRd full)
-          (ddExpAttemptBound b ddSize x ddRd full)).bind (o.finish false) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddExpValue b x ddRd full)
+          (ddExpAttemptBound b ddSize x ddRd full) = some s)
+      ∨ (qk = true ∧ b.ddAnswer o false lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
+          (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s))
     (b₁ b₂ : Build) :
     (expCall x Mag E KMax W quick).result o fast b₁ = (expCall x Mag E KMax W quick).result o fast b₂ := by
   have kernel : dbl = true → ∀ b : Build,
@@ -286,12 +314,38 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       exact_mod_cast this
     calc _ ≤ (4 * ((V + KMax : ℕ) : ℝ) + 6024) * (1.5 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x) := by gcongr
       _ = _ := by ring
+  -- nor after the double-double one
+  have narrow : dd = true → (expCall x Mag E KMax W quick).Narrow o := fun hb => by
+    obtain ⟨-, -, hfac, W₁, K₁⟩ := hdd hb
+    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
+    rcases last with h | ⟨h₁, h₃, h₅, h₄⟩
+    · exact .inl h
+    refine .inr ⟨h₁, h₃, ?_⟩
+    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    obtain ⟨D, hD⟩ : ∃ D, V = W + D := ⟨V - W, by omega⟩
+    have grow : ∀ m : ℕ, 128 ≤ m → 4 * m + 8394632 ≤ 2 ^ (m - 100) := fun m hm => by
+      induction m, hm using Nat.le_induction with
+      | base => norm_num
+      | succ m hm ih => rw [show m + 1 - 100 = m - 100 + 1 by omega, pow_succ]; omega
+    have err : (4 * ((V + KMax : ℕ) : ℝ) + 6024) ≤ 2 ^ (D - 100) := by
+      have h₆ := grow D (by omega)
+      have : 4 * (V + KMax) + 6024 ≤ 2 ^ (D - 100) := by omega
+      exact_mod_cast this
+    have exps : (2 : ℝ) ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) = 2 ^ (-116 : ℤ) := by
+      rw [← zpow_natCast, ← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]
+      congr 1; push_cast; omega
+    calc _ ≤ 1.5 * (4 * ((V + KMax : ℕ) : ℝ) + 6024) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x * o.factor := by gcongr
+      _ ≤ 1.5 * 2 ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by gcongr
+      _ = 1.5 * (2 ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9)) := by ring
+      _ ≤ _ := by rw [exps, U_val]; norm_num
   refine one_input (inRange := false) (by simp) (dbl := dbl) (fun h => (hdbl h).1)
     (value := fun b => b.expValue size.N (rd.double b x)) (bound := fun b => expAttemptBound b size x rd) kernel
     (dd := dd) (lo := lo) (hi := hi) (margin := margin) (fun h => (hdd h).1)
     (ddv := fun b => ddExpValue b x ddRd) (ddb := fun b => ddExpAttemptBound b ddSize x ddRd)
     (fun hb b full => ddExp_result b ddSize hx (hdd hb).2.1 full) (fun r h => ?_) (fun s h j hj => ?_)
-    (fun hb _ b j hj => ?_) (fun hb _ => ?_) hf b₁ b₂
+    (fun hb _ b j hj => ?_) (fun hb _ => narrow hb)
+    (more := fun b s => qk = true ∧ b.ddAnswer o false lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
+      (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s) (fun b s h => ?_) hf b₁ b₂
   · unfold expCall at h ⊢
     dsimp only at h ⊢
     split_ifs at h with h₀
@@ -337,28 +391,11 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       _ ≤ _ := by
         have : 1.5 * (1 / 2 ^ 138) * (1 / U + 1.2) ≤ 0.05 := by rw [U_val]; norm_num
         nlinarith
-  · -- nor after the double-double one
-    obtain ⟨-, -, hfac, W₁, K₁⟩ := hdd hb
-    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
-    rcases last with h | ⟨h₁, h₃, h₅, h₄⟩
-    · exact .inl h
-    refine .inr ⟨h₁, h₃, ?_⟩
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-    obtain ⟨D, hD⟩ : ∃ D, V = W + D := ⟨V - W, by omega⟩
-    have grow : ∀ m : ℕ, 128 ≤ m → 4 * m + 8394632 ≤ 2 ^ (m - 100) := fun m hm => by
-      induction m, hm using Nat.le_induction with
-      | base => norm_num
-      | succ m hm ih => rw [show m + 1 - 100 = m - 100 + 1 by omega, pow_succ]; omega
-    have err : (4 * ((V + KMax : ℕ) : ℝ) + 6024) ≤ 2 ^ (D - 100) := by
-      have h₆ := grow D (by omega)
-      have : 4 * (V + KMax) + 6024 ≤ 2 ^ (D - 100) := by omega
-      exact_mod_cast this
-    have exps : (2 : ℝ) ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) = 2 ^ (-116 : ℤ) := by
-      rw [← zpow_natCast, ← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]
-      congr 1; push_cast; omega
-    calc _ ≤ 1.5 * (4 * ((V + KMax : ℕ) : ℝ) + 6024) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x * o.factor := by gcongr
-      _ ≤ 1.5 * 2 ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 1.5 * (2 ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9)) := by ring
-      _ ≤ _ := by rw [exps, U_val]; norm_num
+  · -- the quick kernel
+    obtain ⟨hb, hs⟩ := h
+    obtain ⟨h₀, hc, h₁, h₂⟩ := hqk hb
+    obtain ⟨k₁, k₂, -⟩ := quickExp_err b h₁ hx
+    obtain ⟨k₃, k₄⟩ := quickExp_bound b h₁ hx h₂
+    exact quick_answer (by simp) (fun _ => narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ k₃ k₄ hs
 
 end Libq

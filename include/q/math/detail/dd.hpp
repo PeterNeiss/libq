@@ -1001,7 +1001,7 @@ namespace q::math::detail::dd
   // With r = rh + rl (rl past rh's last place, as c2's part stays there), z = rh² and A, B the table's:
   //   A + B·sin r + A·(cos r − 1) = s + lo,  s = A.Hi + B.Hi·rh rounded, which is error-free,
   //   lo = B.Lo·rh + A.Lo + B.Hi·ts + A.Hi·cm,  ts = rh·z·S(z) + rl,  cm = z·C(z) − rh·rl, all in double.
-  // The sum stays as it is: |lo| ≤ Low, not half a last place of s (dd_decide takes that bound).
+  // The sum stays as it is: |lo| ≤ 7.6·10^-5, not half a last place of s (dd_decide's Loose).
   // The last bits of 1.5·2^52 + x·128/π hold n, the nearest integer, and the last 8 of them the table's index.
   // quickTrig_err (proofs/Libq/QuickTrig.lean) proves the kernel within Abs + Per·max(1, |x|):
   // - Abs: cm's truncation z⁴/8! (1.3·10^-20), and five roundings at the size of z/2: z, C's last two sums, cm, lo;
@@ -1010,7 +1010,6 @@ namespace q::math::detail::dd
   {
     static constexpr double Abs = up(6e-20);
     static constexpr double Per = up(3.1e-21);
-    static constexpr double Low = 0x1p-13;
   };
 
   [[gnu::always_inline]] inline dd quick_rotate(dd a, dd b, double rh, double ts, double cm) noexcept
@@ -1058,6 +1057,40 @@ namespace q::math::detail::dd
     static constexpr double Rel = up(2.603e-8 * unit_roundoff);
   };
 
+  // e^r − 1 = r + r²·P(r), P = 1/2! + r/3! + r²/4!.
+  inline constexpr fpk::poly<3> quick_exp_c =
+    fpk::series<3>([](int k) { return fpk::term{1.0, fpk::factorial(k + 2)}; });
+
+  // e^x of a double x, for notches far above its bound: the lean kernel without its error-free product.
+  // |r| < 2^-13.5, so whatever rounds at the size of r is 2^-66.5 of the result: r itself, e^r − 1, and the last sum.
+  //   e^x = 2^m·(T + T·(e^r − 1)) = p + lo,  p = A.Hi·B.Hi rounded, A and B the two table entries, 2^m in A,
+  //   lo = p·(e^r − 1) + (p's error + A.Hi·B.Lo + A.Lo·B.Hi), in double.
+  // The sum stays as it is: |lo| ≤ 8.47·10^-5·p (dd_decide's Loose).
+  // quickExp_err (proofs/Libq/QuickExp.lean) proves the kernel within Rel, six roundings at the size of r, 9.4·10^-21
+  // each: three for p against T (its own and the entries' low parts), one each for r, e^r − 1 and lo.
+  struct quick_exp
+  {
+    static constexpr double Rel = up(6e-20);
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline D quick_exp_value(double x) noexcept
+  {
+    using C = consts<D>;
+    constexpr double    c1{C::Ln2By4096[1] + C::Ln2By4096[2]};
+    const double        nm{__builtin_fma(x, inv_ln2_by_4096, 0x1.8p52)};
+    const double        k {nm - 0x1.8p52};
+    const std::uint64_t i {std::bit_cast<std::uint64_t>(nm)};
+    const double        r {__builtin_fma(-k, c1, __builtin_fma(-k, C::Ln2By4096[0], x))};
+    const double        e {__builtin_fma(r * r, fpk::horner(r, quick_exp_c.C), r)};
+    const D&            a {C::Exp2By64[static_cast<std::size_t>((i >> 6) & 63)]};
+    const D&            b {C::Exp2By4096[static_cast<std::size_t>(i & 63)]};
+    // 2^m, m = k >> 12: its exponent field is (i >> 12) + 1023 below the 2^51 that nm carries.
+    const double        q {std::bit_cast<double>(((i >> 12) + 1023) << 52)};
+    const double        ah{a.Hi * q}, al{a.Lo * q};
+    const D             p {two_prod(ah, b.Hi)};
+    return {p.Hi, __builtin_fma(p.Hi, e, __builtin_fma(ah, b.Lo, __builtin_fma(al, b.Hi, p.Lo)))};
+  }
+
   // 2·atanh s = 2s + 2s·z·P(z), P = 1/3 + z/5 + z²/7.
   inline constexpr fpk::poly<3> lean_log_c = fpk::log_tail_c<3>;
 
@@ -1096,6 +1129,47 @@ namespace q::math::detail::dd
   {
     static constexpr double Abs = up(1.7701e-22);
   };
+
+  // atan t = t − t·z·P(z), P = 1/3 − z/5 + z²/7 − z³/9.
+  inline constexpr fpk::poly<4> quick_atan_c =
+    fpk::series<4>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 3}; });
+
+  // atan x of a double x: a = |x| against 1 as n/d, n ≤ d, so one of them is 1.
+  // c = j/64 nearest n/d, and atan(n/d) = atan c + atan t with t = u/v, u = n − c·d, v = d + c·n.
+  // u is a double exactly, and takes the side: a > 1 has |atan x| = π/2 − atan(n/d). v = vh + vl. t = th + tl,
+  // tl the residual u − th·vh − th·vl times 1/vh.
+  //   |atan x| = s + lo,  s = B.Hi + th error-free (B the table's angle), lo = s's error + B.Lo + (tl − th·z·P(z)),
+  // z = th², in double. The sum stays as it is: |lo| ≤ 1.6·10^-7 (dd_decide's Loose).
+  // quickAtan_err (proofs/Libq/QuickAtan.lean) proves the kernel within Abs:
+  // tl·th² (1.8·10^-22), the tail's roundings (0.7·10^-22), two at the size of lo, and the table's.
+  struct quick_atan
+  {
+    static constexpr double Abs = up(3.2e-22);
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline D quick_atan_value(double x) noexcept
+  {
+    using C = consts<D>;
+    // n = min(a, 1) and d = max(a, 1), as integers: of doubles GCC makes a branch, which goes either way at random.
+    constexpr std::uint64_t one{std::bit_cast<std::uint64_t>(1.0)};
+    const double            a  {__builtin_fabs(x)};
+    const std::uint64_t     ab {std::bit_cast<std::uint64_t>(a)};
+    const double            n  {std::bit_cast<double>(std::min(ab, one))}, d{std::bit_cast<double>(std::max(ab, one))};
+    const double        side{__builtin_copysign(1.0, 1 - a)}, sign{__builtin_copysign(1.0, x)};
+    const double        cm{n / d + 0x1.8p46}; // the last bits hold j
+    const double        c {cm - 0x1.8p46};
+    const double        u {__builtin_fma(-c, d, n) * side};
+    const double        vh{__builtin_fma(c, n, d)}, vl{__builtin_fma(c, n, d - vh)};
+    const double        w {1 / vh};
+    const double        th{u * w};
+    const double        tl{__builtin_fma(-th, vl, __builtin_fma(-th, vh, u)) * w};
+    const double        z {th * th};
+    const double        T {__builtin_fma(-(th * z), fpk::horner(z, quick_atan_c.C), tl)};
+    const std::uint64_t swap{std::bit_cast<std::uint64_t>(side) >> 63};
+    const D&            base{C::Angle[static_cast<std::size_t>((std::bit_cast<std::uint64_t>(cm) & 127) + 65 * swap)]};
+    const D             s {fast_two_sum(base.Hi, th)};
+    return {s.Hi * sign, (T + (s.Lo + base.Lo)) * sign};
+  }
 
   // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.
   inline constexpr fpk::poly<5> lean_asin_c = fpk::series<5>(

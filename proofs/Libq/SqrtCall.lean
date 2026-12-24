@@ -61,8 +61,7 @@ theorem sqrt_determinism {o : Out} {x : ℚ} (hx : 0 ≤ x) (x₀ : x = 0 ∨ 1 
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (sqrtCall x near W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.root (rd.double b x)) (sqrtFpBound b rel x rd)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ (b.ddTry o false lo hi margin (b.ddSqrt (b.ddRead x ddRd)) (ddSqrtBound b ddRel x ddRd)).bind
-          (o.finish false) = some s))
+      ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (b.ddSqrt (b.ddRead x ddRd)) (ddSqrtBound b ddRel x ddRd) = some s))
     (b₁ b₂ : Build) : (sqrtCall x near W quick).result o fast b₁ = (sqrtCall x near W quick).result o fast b₂ := by
   have exact_eq : ∀ r, (sqrtCall x near W quick).exact = some r → (sqrtCall x near W quick).y = r :=
     fun r h => sqrtExact_spec hx h
@@ -185,8 +184,7 @@ theorem hypot_determinism {o : Out} {x y : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 �
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (hypotCall x y near W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (hypotFpValue b x y rx ry) (hypotFpBound b rel x y rx ry)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ (b.ddTry o false lo hi margin (ddHypotValue b x y dx dy) (ddHypotAttemptBound b ddRel x y dx dy)).bind
-          (o.finish false) = some s))
+      ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (ddHypotValue b x y dx dy) (ddHypotAttemptBound b ddRel x y dx dy) = some s))
     (b₁ b₂ : Build) : (hypotCall x y near W quick).result o fast b₁ = (hypotCall x y near W quick).result o fast b₂ := by
   have nn : (0 : ℚ) ≤ x ^ 2 + y ^ 2 := by positivity
   have e : √((x : ℝ) ^ 2 + (y : ℝ) ^ 2) = √((x ^ 2 + y ^ 2 : ℚ) : ℝ) := by push_cast; rfl

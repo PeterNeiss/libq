@@ -307,8 +307,8 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
     (hf : ∀ b s, fast b = some s → (∃ n, (logCall x bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.logValue size.N (rd.double b x)) (logAttemptBound b size x rd)).bind
           (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddLogValue b x ddRd full)
-          (ddLogAttemptBound b ddSize x ddRd full)).bind (o.finish false) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddLogValue b x ddRd full)
+          (ddLogAttemptBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) :
     (logCall x bits W quick).result o fast b₁ = (logCall x bits W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) < x := by exact_mod_cast hx
@@ -383,7 +383,7 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
     (dd := dd) (lo := lo) (hi := hi) (margin := margin) (fun h => (hdd h).1)
     (ddv := fun b => ddLogValue b x ddRd) (ddb := fun b => ddLogAttemptBound b ddSize x ddRd)
     (fun hb b full => ddLog_result b ddSize x₃ x₄ (hdd hb).2 full) (fun r h => ?_) (fun s h j hj => ?_)
-    (fun hb hz b j hj => ?_) (fun _ _ => ?_) hf b₁ b₂
+    (fun hb hz b j hj => ?_) (fun _ _ => ?_) (more := fun _ _ => False) (fun _ _ h => h.elim) (fun b s h => no_more (hf b s h)) b₁ b₂
   · unfold logCall at h ⊢
     dsimp only at h ⊢
     split_ifs at h with h₀
