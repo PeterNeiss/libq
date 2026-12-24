@@ -20,12 +20,15 @@ for f in "${ALL[@]}"; do
   esac
 done
 
-OBJ="$(mktemp --suffix=.o)"
-trap 'rm -f "$OBJ"' EXIT
+OBJ="$(mktemp --suffix=.o)" OBJ3="$(mktemp --suffix=.o)"
+trap 'rm -f "$OBJ" "$OBJ3"' EXIT
 
 # Force -O2 regardless of the project's build type: this guards *optimized*
 # codegen, which is what ships and what a refactor can pessimize.
-"$CXX" ${FLAGS[@]+"${FLAGS[@]}"} -std="c++${STD}" -freflection -O2 -I "$INC" -c "$SRC" -o "$OBJ"
+compile() { "$CXX" ${FLAGS[@]+"${FLAGS[@]}"} -std="c++${STD}" -freflection "$1" -I "$INC" -c "$SRC" -o "$2"; }
+compile -O3 "$OBJ3" & # the loops, below
+compile -O2 "$OBJ"
+wait $!
 
 # -r prints each call's relocation (its target symbol) on the next line.
 DIS="$(objdump -drC --no-show-raw-insn "$OBJ")"
@@ -62,7 +65,18 @@ if printf '%s\n' "$unit_in" | grep -qE '\b(add|sub|imul|mul|lea|shl|sar|shr|div|
   fail "num_perf_unit_in does arithmetic — a unit conversion no longer keeps the raw" "$unit_in"
 fi
 
-# Vectorization is reported but NOT gated: whether the loop autovectorizes at -O2
+# The element-wise loops at -O3: call-free, and vectorized, since the same loops written by hand are.
+# (Packed integer or double arithmetic; a clear or a move alone does not count.)
+DIS3="$(objdump -drC --no-show-raw-insn "$OBJ3")"
+packed='\bv?(p(add|sub|mull|mulh|mulu|madd|min|max|sra|srl|sll|cmp)[a-z]*|(add|sub|mul|div)pd|cvt[a-z0-9]*pd[a-z0-9]*)\b'
+for fn in floor near decimal saturate quotient remainder check check16; do
+  body="$(printf '%s\n' "$DIS3" | sed -n "/<num_loop_$fn>:/,/^\$/p")"
+  [ -n "$body" ] || fail "could not find num_loop_$fn in the disassembly" "$DIS3"
+  [ -z "$(calls_besides_raise "$body")" ] || fail "num_loop_$fn contains a call at -O3" "$body"
+  printf '%s\n' "$body" | grep -qE "$packed" || fail "num_loop_$fn does not vectorize at -O3" "$body"
+done
+
+# Vectorization at -O2 is reported but NOT gated: whether the loop autovectorizes at -O2
 # varies between GCC versions on the same loop, so it is too
 # brittle to fail on. A packed-integer add (SSE2 paddd/paddq, AVX vpaddd/vpaddq)
 # means it still vectorizes; its absence is a soft heads-up, not a failure.

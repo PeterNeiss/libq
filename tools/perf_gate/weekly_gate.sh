@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # The weekly regression gate: the working tree's sources built against a
 # baseline's headers (a) and the head's (b), with the same compiler:
-#   run time      irgate.sh, the cachegrind Ir of perf_workload's 14 keys:
+#   run time      irgate.sh, the cachegrind Ir of perf_workload's 20 keys:
 #                 at most +1 % each;
 #   compile time  units_compile_time.sh's units.hpp TUs, the headers a
 #                 program with units and printing includes, and five heavy

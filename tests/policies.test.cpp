@@ -1370,6 +1370,27 @@ TEST(PolicyTest, error_set_records_each_failed_code) {
     (void)x;
 }
 
+// Every code has its own bit: a set of one holds that one alone, and a full set all of them.
+TEST(PolicyTest, error_set_holds_every_code) {
+    constexpr error codes[] = {error::domain_error,   error::division_by_zero, error::overflow,
+                               error::rounding_error, error::not_finite,       error::invalid_format,
+                               error::missing_unit,   error::unknown_unit,     error::incompatible_unit};
+    error_set       all;
+    for (const error e : codes) {
+        EXPECT_FALSE(all.contains(e)) << error_message(e);
+        error_set one;
+        one.record(false, e);
+        EXPECT_TRUE(one.empty()) << error_message(e);
+        one.insert(e);
+        EXPECT_FALSE(one.empty()) << error_message(e);
+        for (const error other : codes)
+            EXPECT_EQ(one.contains(other), other == e) << error_message(e) << " / " << error_message(other);
+        all.insert(e);
+    }
+    for (const error e : codes)
+        EXPECT_TRUE(all.contains(e)) << error_message(e);
+}
+
 //---------------------------------------------------------------------------
 // on_error compound subtract that does not fail
 TEST(PolicyTest, on_error_compound_subtract_that_does_not_fail) {

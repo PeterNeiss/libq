@@ -668,7 +668,7 @@ TEST(CrossGridTest, integer_paths_stay_engaged_and_fp_stays_excluded) {
 
     using tenths       = id<"[0..100] 1/10">;
     using quarter_grid = id<"[0..100] 1/4 round_half_away">;
-    static_assert(detail::assignment<quarter_grid, tenths>::affine_map.Ok);
+    static_assert(detail::assignment<quarter_grid, tenths>::stores_count<round_half_away, no_action>);
 
     // fp-backed operands: the sum is exact either way.
     using coarse_real = id<key{grid{{0, (std::uint64_t{1} << 40)}, per<2>}}>;
@@ -1358,11 +1358,10 @@ TEST(NamedOutputTest, native_paths_agree_with_the_wide_path) {
     using clamp_out = id<"[-5..5] 1/2 clamp|round_ceil">;
     using check_out = id<"[-20..20] 1/2">;
     using wrap_out  = id<"[-3..3] 1/4 wrap|round_half_even">;
-    // Both native paths are taken: the product num, and the rational
-    // product where the store would reject the product type at compile time.
-    static_assert(detail::native_product<round_out, checked, int_g, quart>);
-    static_assert(detail::native_product<clamp_out, checked, int_g, int_g>);
-    static_assert(!detail::native_product<check_out, checked, int_g, quart>);
+    // The products of counts are taken in integers, and off the grid the store decides.
+    static_assert(detail::product_count<round_out, int_g, quart, policy_of<round_out>>::ok);
+    static_assert(detail::product_count<clamp_out, int_g, int_g, policy_of<clamp_out>>::ok);
+    static_assert(detail::product_count<check_out, int_g, quart, policy_of<check_out>>::ok);
     static_assert(detail::rational_operands<int_g, quart>);
     expect_mul_div_agree<round_out, checked, int_g, quart>();
     expect_mul_div_agree<round_out, checked, quart, thirds>();

@@ -346,9 +346,10 @@ namespace q
     [[nodiscard]] constexpr std::int64_t snap_double_index(double v) noexcept
     {
       constexpr double   nd{static_cast<double>(G.Notch)};
-      const double       q {v / nd};
-      const std::int64_t t {static_cast<std::int64_t>(q)}; // toward zero
-      const double       f {q - static_cast<double>(t)};   // exact, sign of q, |f| < 1
+      const double       q{v / nd};
+      const std::int64_t t{static_cast<std::int64_t>(q)}; // toward zero
+      // The rest, exact, of v's sign, |f| < 1. (Past a notch of 1 the least doubles have no quotient: v / nd is 0.)
+      const double f{G.Notch > 1 && q == 0 && v != 0 ? (v < 0 ? -0x1p-54 : 0x1p-54) : q - static_cast<double>(t)};
       if constexpr (M == round_mode::nearest)
         return t + (f >= 0.5) - (G.Lower < 0 && f <= -0.5);
       else if constexpr (M == round_mode::floor)

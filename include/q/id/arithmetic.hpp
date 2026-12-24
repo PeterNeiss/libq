@@ -166,23 +166,6 @@ namespace q
       assignment<Out, V>::assign(out, v, policy, no_action{});
       return out;
     }
-    // Native paths: the exact product as a num when its grid has 64-bit raws, else the product or quotient
-    // as a 64-bit rational when it fits. Each rounds once, as the wide path does, which is the fallback.
-    // A store of a num needs notches that fit (or round) and intervals that meet;
-    // the wide path reports those cases at run time.
-    template <num_like Out, policy_flag F, num_like A, num_like B>
-    inline constexpr bool native_product = []
-    {
-      if constexpr (!mul_defined<A, B>)
-        return false;
-      else
-      {
-        using P = typename multiplication<A, B>::result;
-        constexpr policy_flag all{override_flags(policy_of<Out>, F)};
-        return values_fit_int64<P> && (notches_compatible<Out, P> || has_flag(all, snap))
-            && (has_flag(all, clamp) || has_flag(all, wrap) || !excludes(interval_of<Out>, interval_of<P>));
-      }
-    }();
     template <num_like A, num_like B>
     inline constexpr bool rational_operands = rational_readable<A> && rational_readable<B>;
 
@@ -277,14 +260,14 @@ namespace q
         return {0, lattice_status::unhandled};
       return slot_in_range<Out, P>(qr.Quotient - jlo);
     }
-    // a·b (Div: a/b) from its slot: stored, or an overflow reported, or off the grid without a mode, where the general
+    // a·b (Div: a/b) from its raw: stored, or an overflow reported, or off the grid without a mode, where the general
     // store decides.
     template <num_like Out, bool Div, num_like A, num_like B, typename Pol>
-    [[gnu::always_inline]] constexpr Out slot_store(const lattice_slot& s, const A& a, const B& b, Pol& policy)
+    [[gnu::always_inline]] constexpr Out raw_store(const stored_raw<Out>& s, const A& a, const B& b, Pol& policy)
     {
       constexpr policy_flag P{policy_of<Pol>};
       if (s.Status == lattice_status::ok) [[likely]]
-        return Out::from_raw(raw_from_offset<Out>(s.Slot), unsafe);
+        return Out::from_raw(s.Raw, unsafe);
       if (s.Status == lattice_status::overflow)
       {
         policy.report(error::overflow);
@@ -344,10 +327,8 @@ namespace q
     constexpr policy_flag P{detail::override_flags(policy_of<Out>, F)};
     const auto product = [&](auto&& policy) -> Out
     {
-      if constexpr (detail::native_product<Out, F, A, B>)
-        return detail::store_into<Out>(a * b, policy);
-      else if constexpr (using count = detail::product_count<Out, A, B, P>; count::ok)
-        return detail::slot_store<Out, false>(count::slot(a, b), a, b, policy);
+      if constexpr (using count = detail::product_count<Out, A, B, P>; count::ok)
+        return detail::raw_store<Out, false>(count::store(a, b), a, b, policy);
       else
       {
         if constexpr (detail::rational_operands<A, B>)
@@ -374,7 +355,7 @@ namespace q
     const auto quotient = [&](auto&& policy)
     {
       if constexpr (using count = detail::quotient_count<Out, A, B, P>; count::ok)
-        return detail::slot_store<Out, true>(count::slot(a, b), a, b, policy);
+        return detail::raw_store<Out, true>(count::store(a, b), a, b, policy);
       else if constexpr (detail::rational_operands<A, B> && detail::unreduced_store<Out>)
       {
         if (const auto q = detail::unreduced_quotient(detail::as_rational(a), detail::as_rational(b)); q.Den != 0)

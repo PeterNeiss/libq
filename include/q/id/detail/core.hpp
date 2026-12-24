@@ -843,7 +843,9 @@ namespace q
       {
         // Integer raws: the negated value index is −J, in int64 when the bounds allow, else by wrapping.
         // Between two index storages, the slot counts from the opposite end.
-        using W = detail::index_work_t<negated_type, id, G.Notch, id, G.Notch>;
+        // (In 32 bits where they do, as a sum: a loop then keeps narrow lanes.)
+        using W = std::conditional_t<(detail::index_work_bits<negated_type, id, G.Notch, id, G.Notch> <= 31),
+                                     std::int32_t, detail::index_work_t<negated_type, id, G.Notch, id, G.Notch>>;
         if constexpr (detail::index_storage<id> && detail::index_storage<negated_type>)
         {
           constexpr W count{static_cast<W>(G.step_count())};

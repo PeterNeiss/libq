@@ -586,11 +586,23 @@ namespace q::detail
     else
     {
       using T = native_div_t<L, R>;
-      const T rhs_val{static_cast<T>(to_value(rhs))};
-      result res;
-      const T lhs_val{static_cast<T>(to_value(lhs))};
-      from_value(res, std::int64_t{div_rem_rounded(lhs_val, rhs_val, rmode).Remainder});
-      return res;
+      if constexpr (lower_of<L> >= 0 && lower_of<R> >= 0 && (rmode == round_mode::trunc || rmode == round_mode::floor))
+      {
+        // Nothing negative: the unsigned remainder, in the narrowest type of both, which a loop divides fastest.
+        constexpr grid_int most{grid_numerator(upper_of<L> < upper_of<R> ? upper_of<R> : upper_of<L>)};
+        using V = int_for_bits_t<bit_width_of(most), false>;
+        const V a{static_cast<V>(value_in_units<T, grid_number{1}>(lhs))};
+        const V b{static_cast<V>(value_in_units<T, grid_number{1}>(rhs))};
+        return from_value_index<result>(static_cast<T>(static_cast<V>(a % b)));
+      }
+      else
+      {
+        const T rhs_val{static_cast<T>(to_value(rhs))};
+        result res;
+        const T lhs_val{static_cast<T>(to_value(lhs))};
+        from_value(res, std::int64_t{div_rem_rounded(lhs_val, rhs_val, rmode).Remainder});
+        return res;
+      }
     }
   }
 

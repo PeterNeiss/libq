@@ -60,6 +60,21 @@ namespace q
     inline constexpr raw_t<X> point_slot_of =
       static_cast<raw_t<X>>(raw_lo_exact<X> + exact_quotient(lower_of<P> - lower_of<X>, notch_of<X>));
 
+    // The bits that hold both values as counts of a common unit, 0 where they have none or it passes four limbs.
+    template <num_like L, num_like R>
+    inline constexpr int wide_units_bits = []
+    {
+      if constexpr (!integer_storage<L> || !integer_storage<R>)
+        return 0;
+      else if constexpr (constexpr grid_number U{gcd(unit_of<L>, unit_of<R>)}; U == 0)
+        return 0;
+      else
+      {
+        constexpr int bits{signed_value_bits({units_lo<L, U>, units_hi<L, U>, units_lo<R, U>, units_hi<R, U>})};
+        return bits < 256 ? bits : 0;
+      }
+    }();
+
     // num ⋈ num (⋈ = `cmp`: <=> or ==) in the cheapest exact form the two storages allow.
     template <num_like L, num_like R, class Cmp>
     constexpr auto compare(const L& lhs, const R& rhs, Cmp cmp)
@@ -71,7 +86,13 @@ namespace q
         return cmp(lhs.raw(), point_slot_of<L, R>);
       else if constexpr (point_is_slot<R, L>)
         return cmp(point_slot_of<R, L>, rhs.raw());
-      // a wide operand: exact wide fractions
+      // a wide operand: counts of a common unit in 128 bits or limbs, else exact wide fractions
+      else if constexpr ((wide_valued<L> || wide_valued<R>) && wide_units_bits<L, R> != 0)
+      {
+        constexpr grid_number U{gcd(unit_of<L>, unit_of<R>)};
+        using W = count_work_t<wide_units_bits<L, R>, true>;
+        return cmp(count_of<W, U>(lhs), count_of<W, U>(rhs));
+      }
       else if constexpr (wide_valued<L> || wide_valued<R>)
         return cmp(exact_of(lhs), exact_of(rhs));
       // integer raws: both values as counts of a unit that divides them both, one integer compare
@@ -128,6 +149,24 @@ namespace q
       }
     }();
 
+    // The same past 64 bits: the count of units P/Q times P against c times Q, 0 as above.
+    template <num_like B, typename A>
+    inline constexpr int wide_scalar_bits = []
+    {
+      if constexpr (!std::integral<A> || wide_builtin<A> || !integer_storage<B>)
+        return 0;
+      else if constexpr (constexpr grid_number U{unit_of<B>}; U == 0)
+        return 0;
+      else
+      {
+        constexpr grid_int p{grid_numerator(U)}, q{grid_denominator(U)};
+        constexpr int      bits{signed_value_bits({units_lo<B, U> * p, units_hi<B, U> * p, p, q,
+                                                   grid_int{std::numeric_limits<A>::min()} * q,
+                                                   grid_int{std::numeric_limits<A>::max()} * q})};
+        return bits < 256 ? bits : 0;
+      }
+    }();
+
     // num ⋈ integer or rational. Integer storage compares as integers when the scalar's type fits int64;
     // a wide num or __int128 compares exactly; everything else goes through rational.
     template <class A>
@@ -139,6 +178,13 @@ namespace q
                                   || (std::unsigned_integral<A> && sizeof(A) < sizeof(std::int64_t))};
       if constexpr (wide_builtin<A>)
         return cmp(exact_of(lhs), exact_of(rhs));
+      else if constexpr (wide_valued<B> && wide_scalar_bits<B, A> != 0)
+      {
+        constexpr grid_number U{unit_of<B>};
+        using W = count_work_t<wide_scalar_bits<B, A>, true>;
+        return cmp(static_cast<W>(count_of<W, U>(lhs) * count_constant<W>(grid_numerator(U))),
+                   static_cast<W>(static_cast<W>(rhs) * count_constant<W>(grid_denominator(U))));
+      }
       else if constexpr (wide_valued<B>)
         return cmp(exact_of(lhs), exact_of(as_rational(rhs)));
       else if constexpr (integer_value_storage<B> && values_fit_int64<B> && int64_scalar)

@@ -152,7 +152,7 @@ build the current sources, set that file to a newer commit of main.
 
 | Script | Measures |
 |---|---|
-| `irgate.sh <a> <b> [<threshold %>]` | the cachegrind instruction count of the perf workload's 14 keys, before and after (needs valgrind); with a threshold it exits 1 when a key grows by more |
+| `irgate.sh <a> <b> [<threshold %>]` | the cachegrind instruction count of the perf workload's 20 keys, before and after (needs valgrind); with a threshold it exits 1 when a key grows by more |
 | `weekly_gate.sh <a> <b>` | the weekly CI gate: `irgate.sh` at most +1 % per key, and the compile time and peak memory of the units.hpp TUs of `tools/units_compile_time.sh`, the headers of a program with units and printing, and five heavy examples at most +10 % each (needs valgrind and GNU time) |
 | `gate.sh <label> <inc>`, `instrdiff.py <a.md> <b.md>` | the benchmark table for one include dir; the rows whose instr/op moved |
 | `kern.sh <inc> <kernels.cpp>` | per `k_*` function: hot-path instructions, divisions, stack canary, calls |
