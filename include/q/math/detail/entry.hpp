@@ -123,7 +123,7 @@ namespace q::math::detail::entry
         const R    lo{fn.template operator()<Lo>(anchored_input(xs)...)};
         const auto unwrap = [](const auto& r) -> const auto&
         {
-          if constexpr (checked)
+          if constexpr (expected_like<R>)
             return *r;
           else
             return r;

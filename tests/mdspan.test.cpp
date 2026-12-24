@@ -263,6 +263,7 @@ TEST(MdspanTest, indexing_std_mdspan) {
 #endif
 }
 
+#ifdef __cpp_lib_submdspan // (libc++ 21 has none)
 TEST(MdspanTest, submdspan_takes_indices) {
     std::array<pixel, 20> a = ramp();
     const img_t           img{a.data()};
@@ -272,6 +273,7 @@ TEST(MdspanTest, submdspan_takes_indices) {
     EXPECT_TRUE((part[row{3}, std::size_t{1}] == 170));
     EXPECT_EQ(img.size(), 20u);
 }
+#endif
 
 TEST(MdspanTest, value_accessor) {
     using tenth = id<"[-10..10] 1/10 round_half_away">;

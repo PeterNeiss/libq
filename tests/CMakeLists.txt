@@ -7,6 +7,7 @@ FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
     GIT_TAG 52eb8108c5bdec04579160ae17225d66034bd723
+    SYSTEM
     FIND_PACKAGE_ARGS NAMES GTest
 )
 FetchContent_MakeAvailable(googletest)
@@ -118,6 +119,11 @@ if(LIBQ_PART STREQUAL "math")
     return()
 endif()
 
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # `template for` has a flag of its own.
+    target_compile_options(libq.tests.units_parity PRIVATE -fexpansion-statements)
+endif()
+
 # units_text has a second translation unit that sees fewer units (each call site's set is its own).
 target_sources(libq.tests.units_text PRIVATE units_text_other.cpp)
 
@@ -190,20 +196,23 @@ add_test(
 # honor the FP-free guard (the math engine runs on its integer path). The proof
 # relies on -I ordering for angle-bracket includes. Compile-only (an object
 # library).
-add_library(libq.tests.nofp_smoke OBJECT nofp_smoke.test.cpp)
-# The poison dir must precede include/ AND the system dirs. BEFORE keeps it
-# ahead of the library's include directory; angle-bracket search already places
-# -I dirs ahead of the system headers, so <cmath> resolves to the poison shim.
-target_include_directories(
-    libq.tests.nofp_smoke
-    BEFORE
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/nofp_poison"
-)
-target_link_libraries(
-    libq.tests.nofp_smoke
-    PRIVATE libq::libq libq.warnings
-)
-target_compile_definitions(libq.tests.nofp_smoke PRIVATE LIBQ_MATH_NO_FP)
+# (libc++'s <format> includes <cmath> itself.)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_library(libq.tests.nofp_smoke OBJECT nofp_smoke.test.cpp)
+    # The poison dir must precede include/ AND the system dirs. BEFORE keeps it
+    # ahead of the library's include directory; angle-bracket search already places
+    # -I dirs ahead of the system headers, so <cmath> resolves to the poison shim.
+    target_include_directories(
+        libq.tests.nofp_smoke
+        BEFORE
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/nofp_poison"
+    )
+    target_link_libraries(
+        libq.tests.nofp_smoke
+        PRIVATE libq::libq libq.warnings
+    )
+    target_compile_definitions(libq.tests.nofp_smoke PRIVATE LIBQ_MATH_NO_FP)
+endif()
 
 # <q/fwd.hpp> alone names the types: compile-only, and an #error if it
 # pulled in a definition header.
@@ -282,7 +291,7 @@ if(LIBQ_BUILD_TOOLS)
 
     # The developer tools still work against the headers (tools_check.cmake).
     find_package(Python3 COMPONENTS Interpreter)
-    if(Python3_Interpreter_FOUND)
+    if(Python3_Interpreter_FOUND AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         add_test(
             NAME libq.tests.tools_check
             COMMAND

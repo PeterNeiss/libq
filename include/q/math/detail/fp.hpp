@@ -71,14 +71,14 @@ namespace q::math::detail::fp
   // Under -ffp-contract=fast (GCC's default) a product feeding a later sum may be fused into an fma,
   // which adds the exact product where an error-free transformation expects the rounded one.
   // fenced() keeps an operand out of that, at no run-time cost.
-  constexpr double fenced(double x) noexcept { return __builtin_assoc_barrier(x); }
+  constexpr double fenced(double x) noexcept { return LIBQ_FP_BARRIER(x); }
 
   // The product rounded once, which the compiler cannot fuse further: fma(a, b, +0),
   // one instruction with hardware FMA (+0 keeps it from folding back to a·b). Without FMA nothing contracts.
   constexpr double rounded_product(double a, double b) noexcept
   {
   #if LIBQ_HAS_FMA
-    return std::fma(a, b, 0.0);
+    return __builtin_fma(a, b, 0.0);
   #else
     return a * b;
   #endif

@@ -4,6 +4,10 @@
 # `ctest -L example` runs them all (through CMAKE_CROSSCOMPILING_EMULATOR on
 # cross builds).
 file(GLOB ALL_EXAMPLES CONFIGURE_DEPENDS *.cpp)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # libc++ 21 has neither views::zip_transform nor std::submdspan.
+    list(FILTER ALL_EXAMPLES EXCLUDE REGEX "/(algorithms|image)\\.cpp$")
+endif()
 
 foreach(example_src ${ALL_EXAMPLES})
     get_filename_component(example ${example_src} NAME_WE)

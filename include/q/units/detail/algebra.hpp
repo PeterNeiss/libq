@@ -573,6 +573,8 @@ namespace q
   {
     detail::kind_factor F[detail::max_kind_factors]{};
     std::int8_t Size{0};
+    constexpr recipe()              = default;
+    constexpr recipe(const recipe&) = default;
     // (Assigned as an lvalue only: an assignment to reference::derived() would change nothing.)
     constexpr recipe& operator=(const recipe&) & = default;
     friend constexpr bool operator==(const recipe& a, const recipe& b)
@@ -956,7 +958,8 @@ namespace q
     detail::unit_atom Atoms[detail::max_unit_atoms]{};
     magnitude Scale{};
 
-    constexpr unit_value() = default;
+    constexpr unit_value()                  = default;
+    constexpr unit_value(const unit_value&) = default;
     constexpr unit_value(const unit_def& u) : Atoms{{&u, 0, 1}} {}
     constexpr explicit unit_value(detail::unit_atom a) : Atoms{a} {} // (by value: see reference)
     // (Assigned as an lvalue only: an assignment to reference::unit() would change nothing.)

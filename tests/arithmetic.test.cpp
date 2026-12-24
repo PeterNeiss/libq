@@ -1714,7 +1714,7 @@ TEST(ArithmeticTest, signed_multiplication_in_the_third_quadrant) {
 TEST(ArithmeticTest, product_stays_exact_past_2_53) {
     using U = id<key{grid{{0, 4}, per<(1u << 26)>}}>; // f=26
 
-    const U        a  = 4.0 - std::ldexp(1.0, -26); // index 2^28-1, exact
+    const U        a  = 4.0 - 0x1p-26; // index 2^28-1, exact
     auto           p  = a * a;                      // product grid f=52 > 53 bits
     const rational ar = static_cast<rational>(a);
     ASSERT_TRUE(exact{p} == exact{ar} * exact{ar});

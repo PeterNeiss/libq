@@ -17,7 +17,8 @@ namespace q
     grid_number Lower;
     grid_number Upper;
 
-    interval() = default;
+    interval()                          = default;
+    constexpr interval(const interval&) = default;
     // (On an lvalue only: an assignment to grid::interval() would change nothing.)
     constexpr interval& operator=(const interval&) & = default;
 

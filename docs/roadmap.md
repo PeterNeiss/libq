@@ -7,8 +7,8 @@ is a promise of a date; the [changelog](../CHANGELOG.md) records what has shippe
 
 - **`-ffreestanding`** waits for a standard library whose `<meta>` is freestanding
   ([limits](advanced/freestanding.md#limits)).
-- **Other compilers** need C++26 static reflection, which among released
-  compilers only GCC 16 has.
+- **Released compilers other than GCC 16** have no C++26 static reflection yet. An
+  [experimental Clang](advanced/clang.md) with it compiles the library.
 - **`exp`, `log` and `sqrt` of any multivector.** They exist where the non-scalar
   parts anticommute ([geometric algebra](advanced/geometric-algebra.md#exp)); an
   argument such as e₁e₂ + e₃e₄ would need another method.

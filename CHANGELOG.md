@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The library compiles with a second compiler, an experimental Clang with C++26
+  reflection ([building with Clang](docs/advanced/clang.md)). Every certified math pair
+  has the same hash as with GCC.
+
 ## 0.15.0 — 2026-12-24
 
 One way to write each thing: a flag is always an argument, `x.with(clamp) = v` and

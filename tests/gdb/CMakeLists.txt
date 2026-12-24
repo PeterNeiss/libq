@@ -18,6 +18,10 @@ if(NOT gdb_output MATCHES "has python")
     return()
 endif()
 
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    return() # the printers read the type names as GCC writes them
+endif()
+
 add_executable(libq.gdb_values values.cpp)
 target_link_libraries(libq.gdb_values PRIVATE libq::libq libq.warnings)
 target_compile_options(libq.gdb_values PRIVATE -g -O0)

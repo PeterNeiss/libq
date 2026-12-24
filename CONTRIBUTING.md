@@ -2,7 +2,8 @@
 
 How to build and test the library, what to run before a pull request, and
 how the generated files are made. The library needs **GCC 16** in C++26 mode
-with static reflection (`-freflection`); no other compiler has it yet.
+with static reflection (`-freflection`). An [experimental
+Clang](docs/advanced/clang.md) runs the tests too, except those of GCC's tools and messages.
 
 ## Build and test
 
