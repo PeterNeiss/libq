@@ -24,6 +24,7 @@
 #include <optional>
 #include <expected> // std::expected, std::unexpected
 #include <iterator> // std::incrementable_traits, std::indirectly_readable_traits
+#include <string_view>
 #include <utility>  // std::pair
 
 // The work is elsewhere: addition, multiplication and division.hpp (the operators), assignment.hpp (stores),
@@ -522,7 +523,7 @@ namespace q
       {
         // Raw·Notch can pass 64 bits on the way to a value that fits.
         const auto scaled{detail::try_mul(detail::rational{Raw}, detail::notch64<id>)};
-        const auto value{scaled ? detail::try_add(*scaled, detail::lower64<id>) : scaled};
+        const auto value{scaled && detail::index_storage<id> ? detail::try_add(*scaled, detail::lower64<id>) : scaled};
         if (value) [[likely]]
           return *value;
         if (const auto exact = detail::try_rational(detail::exact_of(*this)))
@@ -533,12 +534,23 @@ namespace q
     }
 
   private:
-    // to<T>(Round) cannot fail: the grid lies within T's limits, and every value is an integer or the call may round.
+    // to<T>(Round) rounds by the call's mode, else by this type's, and its ends then bound what comes out.
+    template <policy_flag Round>
+    static constexpr bool to_rounds = Round != detail::none || has_flag(P, detail::snap);
+    template <policy_flag Round>
+    static constexpr detail::round_mode to_mode = detail::rounding_of(Round != detail::none ? Round : P);
+    template <policy_flag Round>
+    static constexpr grid_number to_lower =
+      to_rounds<Round> ? detail::grid_round<to_mode<Round>>(lower_of<id>) : lower_of<id>;
+    template <policy_flag Round>
+    static constexpr grid_number to_upper =
+      to_rounds<Round> ? detail::grid_round<to_mode<Round>>(upper_of<id>) : upper_of<id>;
+
+    // to<T>(Round) cannot fail: the grid, rounded, lies within T's limits, and every value is an integer or may round.
     template <std::integral T, policy_flag Round>
-    static constexpr bool total_to =
-      !(lower_of<id> < grid_number{std::numeric_limits<T>::min()})
-      && !(upper_of<id> > grid_number{std::numeric_limits<T>::max()})
-      && (detail::integer_lattice<id> || Round != detail::none || has_flag(P, detail::snap));
+    static constexpr bool total_to = !(to_lower<Round> < grid_number{std::numeric_limits<T>::min()})
+                                  && !(to_upper<Round> > grid_number{std::numeric_limits<T>::max()})
+                                  && (detail::integer_lattice<id> || to_rounds<Round>);
     // to<T>(Round) may succeed: some value of the grid is an integer of T, or rounds onto one.
     template <std::integral T, policy_flag Round>
     static consteval bool may_convert()
@@ -547,8 +559,8 @@ namespace q
       constexpr grid_number lo{lower_of<id> < min ? min : lower_of<id>}, hi{upper_of<id> < max ? upper_of<id> : max};
       if constexpr (total_to<T, Round>)
         return true;
-      else if constexpr (Round != detail::none || has_flag(P, detail::snap))
-        return min < upper_of<id> + one && lower_of<id> < max + one;
+      else if constexpr (to_rounds<Round>)
+        return !(to_upper<Round> < min) && !(max < to_lower<Round>);
       else if constexpr (!detail::notched<id>)
         return !(hi < lo) && (lo != hi || detail::grid_divides_evenly(lo, one));
       else
@@ -567,10 +579,10 @@ namespace q
     {
       constexpr policy_flag Round{detail::flags_of<Pol...>};
       using lim = std::numeric_limits<T>;
-      constexpr bool               check_lo{lower_of<id> < grid_number{lim::min()}};
-      constexpr bool               check_hi{upper_of<id> > grid_number{lim::max()}};
-      constexpr bool               rounds{Round != detail::none || has_flag(P, detail::snap)};
-      constexpr detail::round_mode mode{detail::rounding_of(Round != detail::none ? Round : P)};
+      constexpr bool               check_lo{to_lower<Round> < grid_number{lim::min()}};
+      constexpr bool               check_hi{to_upper<Round> > grid_number{lim::max()}};
+      constexpr bool               rounds{to_rounds<Round>};
+      constexpr detail::round_mode mode{to_mode<Round>};
       if constexpr (detail::integer_lattice<id> && !check_lo && !check_hi && detail::values_fit_int64<id>)
         return static_cast<T>(detail::to_value(*this));
       else if constexpr (detail::integer_lattice<id> && detail::values_fit_int64<id>)
@@ -1258,7 +1270,7 @@ namespace q
   // an optional sign, then a literal (1'000, 1.25, 1.5e2, 0xff, 0b1010, 0x1.8p3) or a fraction N/D;
   // else error::invalid_format. The value goes through B::try_make, under B's policy or the call's flags.
   // parse_exact<B> accepts only a value that B holds exactly, whatever B's policy.
-  // (io.hpp adds the std::string_view overloads and operator>>.)
+  // (io.hpp adds operator>>.)
   namespace detail
   {
     // An exact value read from text, stored as parse or (Exact) parse_exact stores it.
@@ -1375,6 +1387,41 @@ namespace q
     // A fraction, or a value past the 64-bit rational: exactly.
     return detail::parse_wide<B, detail::none, true>(first, last);
   }
+
+  // The same for a std::string_view.
+  template <num_like B, class... Pol>
+    requires detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr std::expected<B, error> parse(std::string_view text, Pol&&... pol)
+  {
+    return parse<B>(text.data(), text.data() + text.size(), pol...);
+  }
+  template <class B, policy_flag F>
+  void parse(std::string_view) = delete (LIBQ_WHY_flag_argument);
+  template <num_like B>
+  [[nodiscard]] constexpr std::expected<B, error> parse_exact(std::string_view text)
+  {
+    return parse_exact<B>(text.data(), text.data() + text.size());
+  }
+
+  // min and max are found by argument-dependent lookup, the math functions are not: abs(x) without its namespace
+  // gets the reason. (With q::math in scope its own function is the more constrained one: detail::takes.)
+  namespace detail
+  {
+    template <class... In>
+    concept math_arguments = (std::is_class_v<In> || ...); // the library's types, none of them a builtin
+  } // namespace detail
+#define LIBQ_MATH_BY_NAME(name)                                                                         \
+  template <auto... Spec, class... In>                                                                  \
+    requires detail::math_arguments<In...>                                                              \
+  void name(const In&...) = delete ("libq: the math functions are in q::math - write q::math::" #name   \
+                                    "(x), from <q/math.hpp> (<q/units/math.hpp> for a quantity)");
+  LIBQ_MATH_BY_NAME(abs)
+  LIBQ_MATH_BY_NAME(floor)
+  LIBQ_MATH_BY_NAME(ceil)
+  LIBQ_MATH_BY_NAME(round)
+  LIBQ_MATH_BY_NAME(trunc)
+  LIBQ_MATH_BY_NAME(sqrt)
+#undef LIBQ_MATH_BY_NAME
 
   // A grid's counts as nums, for run time.
   //   - step_t<T>: what t.step() returns and T::from_step(i) takes back.

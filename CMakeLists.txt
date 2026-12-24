@@ -156,20 +156,23 @@ if(NOT LIBQ_HAS_FREFLECTION)
         "libq needs C++26 static reflection (-freflection): build with g++-16, or with the Clang of https://github.com/PeterNeiss/clang-p2996"
     )
 endif()
-target_compile_options(libq INTERFACE -freflection)
+set(LIBQ_CXX_OPTIONS -freflection)
+if(LIBQ_FMA AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    list(APPEND LIBQ_CXX_OPTIONS -mfma)
+endif()
 # Clang's limits of constant evaluation are lower than GCC's.
 set(LIBQ_CLANG_OPTIONS
     -fconstexpr-steps=2000000000
     -fconstexpr-depth=2000
     -fbracket-depth=2000
 )
+# For C++ only: a target may have C files too.
 target_compile_options(
     libq
-    INTERFACE "$<$<CXX_COMPILER_ID:Clang>:${LIBQ_CLANG_OPTIONS}>"
+    INTERFACE
+        "$<$<COMPILE_LANGUAGE:CXX>:${LIBQ_CXX_OPTIONS}>"
+        "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:Clang>>:${LIBQ_CLANG_OPTIONS}>"
 )
-if(LIBQ_FMA AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
-    target_compile_options(libq INTERFACE -mfma)
-endif()
 
 # Error reporting carries no strings and nothing throws: a store the grids cannot
 # prove names its channel (an expected, an error&, a hook) or does not compile; a

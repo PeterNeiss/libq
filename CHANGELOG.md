@@ -7,6 +7,40 @@
 - The library compiles with a second compiler, an experimental Clang with C++26
   reflection ([building with Clang](docs/advanced/clang.md)). Every certified math pair
   has the same hash as with GCC.
+- `value_cast<Q>(q)` takes a quantity type across a factor of π too: degrees into
+  `id<"[-7..7] 0x1p-40 [rad] round_half_away">`.
+- `parse<T>(text)` of a `std::string_view` or `std::string` needs only `<q/id.hpp>`, and
+  `abs(x)` without its namespace says where the function is.
+
+### Changed
+
+- **The raw of a signed Q format is its two's complement word.** A lattice through 0 with
+  values below 0 stores value/notch, as whole numbers always did, where that needs no wider
+  type than an index: `id<"[-1..1) 1/32768">` is an `int16_t` with the bits of a Q15, so an
+  existing buffer can be viewed with `raw_accessor`. It was an unsigned index from the lower
+  limit. Code that reads `raw()` or calls `from_raw` on such a type sees other numbers;
+  `step()` and `from_step(i)` still count from the lower limit. Sizes do not change.
+- The proof that a store fits counts the rounding in, as the store always did: every value of
+  `[0..9.5] 1/2` fits `[0..9] round_floor`, so the store compiles without a channel. For the
+  same reason `mul<Out>`, `div<Out>` and `x.to<T>(mode)` return a plain value, not a
+  `std::expected`, where every rounded result fits: `id<"[0..255.5] 1/2">` to `std::uint8_t`
+  under `round_floor`.
+- `mul<Out>`, `div<Out>` and stores whose integers pass 64 bits run in integers of up to
+  256 bits, not in fractions, with the same results. A product of two 2⁻⁵⁰ grids takes
+  55 instructions (was 3457), a 16.16 quotient 30 (857), and a store of 1/10000 steps times
+  2⁻⁵⁰ ones 101 (1015).
+- A `double` stores as fast onto a half-open decimal grid (`[-180..180) 1/1000`) as onto a
+  closed one, and one that wraps around takes 78 instructions (was 1961).
+
+### Fixed
+
+- `values<T>` of whole numbers below 0 (`[-5..6]`) compiles.
+- `mul<Q>` and `div<Q>` of an angle and a number: a number times an angle is an angle.
+- `libq::libq` passes its compiler options to C++ files only, so a target may have C files too.
+- A double below about 1e-300 stored into a grid past double's own precision
+  (`[-4000000000..4000000000] 1/1000003`): without a rounding mode it could come out as an
+  end of the grid or as `overflow`. It is `rounding_error`, like any other value between
+  two notches.
 
 ## 0.15.0 — 2026-12-24
 

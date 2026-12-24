@@ -19,6 +19,7 @@ target_sources(
                 id/detail/config.hpp
                 id/detail/constant.hpp
                 id/detail/core.hpp
+                id/detail/count_slot.hpp
                 id/detail/diag_text.hpp
                 id/detail/division.hpp
                 id/detail/error.hpp

@@ -461,7 +461,12 @@ TEST(ConversionTest, no_comparison_with_floating_point) {
 // is a rounding_error.
 TEST(ConversionTest, to_rounds_before_the_range_check) {
     using H = id<"[-0.5..200] 0.5">;
-    static_assert(*H{-0.5}.to<unsigned>(round_toward_zero) == 0u);
+    // The grids prove the first: no value of H truncates below 0. [-0.5..200] rounded down holds −1.
+    static_assert(std::same_as<decltype(H{}.to<unsigned>(round_toward_zero)), unsigned>);
+    static_assert(H{-0.5}.to<unsigned>(round_toward_zero) == 0u);
+    static_assert(H{-0.5}.to<unsigned>(round_floor).error() == error::overflow);
+    static_assert(id<"[0..255.5] 0.5">{255.5}.to<std::uint8_t>(round_floor) == 255);
+    static_assert(id<"[0..255.5] 0.5">{255.5}.to<std::uint8_t>(round_ceil).error() == error::overflow);
     static_assert(*H{127.5}.to<std::int8_t>(round_toward_zero) == 127);
     static_assert(H{127.5}.to<std::int8_t>().error() == error::rounding_error);
     static_assert(H{127.5}.to<int>(round_half_away) == 128 && H{127.5}.to<int>(round_floor) == 127);
@@ -720,16 +725,16 @@ TEST(ConversionTest, rational_of_a_fractional_q_format_value) {
 //---------------------------------------------------------------------------
 TEST(ConversionTest, fraction_and_to_value_fast_paths_match_rational) {
     using Q = id<"[-4..4] 1/8">; // dyadic, negative Lower
-    static_assert(index_storage<Q> && q_format_fits<Q>);
-    for (std::int64_t k = 0; k <= 64; ++k) {
+    static_assert(multiple_storage<Q> && q_format_fits<Q>);
+    for (std::int64_t k = -32; k <= 32; ++k) {
         Q                  q = Q::from_raw(static_cast<Q::raw_type>(k), unsafe);
         const rational     r{q};
         const std::int64_t num = static_cast<std::int64_t>((r.Den < 0) ? std::uint64_t{0} - r.Num : r.Num);
         EXPECT_EQ(q.numerator(), num);
         EXPECT_EQ(q.denominator(), static_cast<std::int64_t>(abs_den(r.Den)));
     }
-    using I = id<"[-30..90] 3">; // integer notch 3, index storage
-    static_assert(index_storage<I> && integer_lattice<I>);
+    using I = id<"[-30..90] 3">; // integer notch 3
+    static_assert(multiple_storage<I> && integer_lattice<I>);
     for (std::int64_t v = -30; v <= 90; v += 3) {
         I i = test::store<I>(v);
         EXPECT_EQ(to_value(i), v);
@@ -1012,7 +1017,7 @@ template <policy_flag F>
 void check_to_int() {
     using q = id<"[-8..8] 1/16">; // values n/16, n in [-128, 128]
     for (int n = -128; n <= 128; ++n) {
-        const q x = q::from_raw(static_cast<detail::raw_t<q>>(n + 128), unsafe);
+        const q x = q::from_raw(static_cast<detail::raw_t<q>>(n), unsafe);
         EXPECT_EQ((to<int>(x, make_policy<F>())), ref_div(n, 16, ref_of<F>)) << n;
         const auto u = to<std::uint8_t>(x, make_policy<F>()); // negative results do not fit
         const auto r = ref_div(n, 16, ref_of<F>);

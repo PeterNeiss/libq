@@ -776,6 +776,18 @@ namespace q
     return detail::store_twin<detail::with_rep_t<std::remove_cvref_t<decltype(r)>, Out>, policy_of<Pol>>::back(r);
   }
 
+  // value_cast<Q>(q) across a pi factor: into the quantity type Q, in its unit, rounded once onto its grid.
+  template <class Q, quantity_like QR, class... Pol>
+    requires quantity_like<Q> && detail::optional_flags<Pol...>
+          && (dimension_of(Q::reference.unit()) == dimension_of(QR::reference.unit()))
+          && (detail::kind_converts(QR::reference, Q::reference))
+          && (!detail::exact_factor_v<detail::conversion_factor<QR::reference.unit(), Q::reference.unit()>>)
+  [[nodiscard]] constexpr Q value_cast(const QR& q, const Pol&... pol)
+  {
+    constexpr unit_type<Q::reference.unit()> u{};
+    return detail::quantity_access::make<Q>(q::detail::value_of(value_cast<u, typename Q::rep>(q, pol...)));
+  }
+
   namespace detail
   {
     template <class X>

@@ -17,13 +17,52 @@ namespace q
 {
   namespace detail
   {
+    // v rounded onto L's lattice as a store rounds it, limits aside.
+    template <typename L, round_mode M>
+    consteval grid_number round_onto_lattice(const grid_number& v)
+    {
+      const grid_number t{(v - lower_of<L>) / notch_of<L>};
+      const grid_int    q{floor_quotient(t, grid_number{1})}, d{grid_denominator(t)}, r{grid_numerator(t) - q * d};
+      const grid_int    index{q + lower_index_wide<L>};
+      const bool        odd{index % grid_int{2} != grid_int{0}};
+      const bool        up{rounds_up(M, v < 0, classify_remainder(M, r, d), odd)};
+      return lower_of<L> + grid_number{up ? q + grid_int{1} : q} * notch_of<L>;
+    }
+
+    // Where the values of R (a num or an integer type) lie once a store into L under the flags F has rounded them.
+    // Rounding keeps their order, so the ends decide. Toward zero onto a lattice without 0 does not keep it: values
+    // of either sign swap the two points around 0, so those count too.
+    template <typename L, typename R, policy_flag F>
+    inline constexpr interval stored_interval = []
+    {
+      if constexpr (has_flag(F, snap) && notched<L>)
+      {
+        const interval    iv{interval_of<R>};
+        const grid_number lo{round_onto_lattice<L, rounding_of(F)>(iv.Lower)};
+        const grid_number hi{round_onto_lattice<L, rounding_of(F)>(iv.Upper)};
+        if (rounding_of(F) != round_mode::trunc || anchored<L> || !(iv.Lower < 0) || iv.Upper < 0)
+          return interval{lo, hi};
+        const interval around{round_onto_lattice<L, round_mode::floor>(0), round_onto_lattice<L, round_mode::ceil>(0)};
+        return interval_hull(interval_hull(interval{lo, lo}, interval{hi, hi}), around);
+      }
+      else
+        return interval_of<R>;
+    }();
+    // (R's own interval first: it settles most stores without that arithmetic.)
+    template <typename L, typename R, policy_flag F>
+    concept values_within =
+      includes(interval_of<L>, interval_of<R>) || includes(interval_of<L>, stored_interval<L, R, F>);
+    template <typename L, typename R, policy_flag F>
+    concept values_meet =
+      !excludes(interval_of<L>, interval_of<R>) || !excludes(interval_of<L>, stored_interval<L, R, F>);
+
     // The two non-trivial clauses of `num_assignable`, shared with its diagnostic. Concepts, not bools,
     // so that `||` stops *instantiation*: notches_compatible<L, R> is never formed when R is no num.
     template <typename L, typename R, policy_flag P = checked>
     concept assign_intervals_ok =
       (!num_like<R> && !std::integral<R>)
       // wrap and clamp bring any value into range, so a disjoint interval is fine for them
-      || has_any_flag(store_flags_of<L, P>, wrap | clamp) || not excludes(interval_of<L>, interval_of<R>);
+      || has_any_flag(store_flags_of<L, P>, wrap | clamp) || values_meet<L, R, store_flags_of<L, P>>;
 
     template <typename L, typename R, policy_flag P>
     concept assign_notch_ok = !num_like<R> || has_flag(store_flags_of<L, P>, snap) || notches_compatible<L, R>;
@@ -62,12 +101,12 @@ namespace q
         return false;
     }
 
-    // Every value of R lies in L's interval, or the flags F clamp or wrap it.
+    // Every value of R lies in L's interval once F has rounded it, or F clamps or wraps it.
     template <typename L, typename R, policy_flag F>
     consteval bool values_in_range()
     {
       if constexpr (num_like<R> || std::integral<R>)
-        return has_any_flag(F, clamp | wrap) || includes(interval_of<L>, interval_of<R>);
+        return has_any_flag(F, clamp | wrap) || values_within<L, R, F>;
       else
         return false; // a double may be NaN; a rational or grid number has no interval in its type
     }

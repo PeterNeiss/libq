@@ -37,7 +37,8 @@ such as an actuator command.
   `id<"[0..100] clamp">` does not round, so the constant 3.5 does not compile.
 - A policy has at most one rounding mode, and not both `clamp` and `wrap`.
 - Rounding comes before the range check: 9.5 into `id<"[0..9] round_floor">`
-  stores 9.
+  stores 9. The compiler counts on it, so a num on `[0..9.5] 1/2` stores there
+  without a check.
 
 ## One store under other flags
 

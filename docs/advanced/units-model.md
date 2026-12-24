@@ -55,8 +55,9 @@ one in J.
 
 A degree is π/180 rad, so no grid holds that conversion and `.in()` refuses it.
 `value_cast<si::radian, Out>(q)`, from `<q/units/math.hpp>`, computes π to as many
-bits as `Out` needs and rounds once. The trigonometric functions take degrees
-directly ([Math](../guide/math.md#quantities)).
+bits as `Out` needs and rounds once. `value_cast<Q>(q)` does the same into a quantity
+type Q. The trigonometric functions take degrees directly
+([Math](../guide/math.md#quantities)).
 
 π can also stay in the **unit**: `pi * 2_q * si::second` is the number 2 in the
 unit [π·s], and a later `value_cast<si::hour, Out>` rounds once, with the true π.

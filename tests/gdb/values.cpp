@@ -44,7 +44,11 @@ int main()
   const id<"[5..100]">            above    {7};
   const id<"[-9223372036854775808..9223372036854775807]"> int64{-9'223'372'036'854'775'807_q};
   const id<"[0..18446744073709551615]">                   uint64{18'446'744'073'709'551'615_q};
+  // The value in notches, below 0
+  const id<"[-1..1) 1/32768">     sample   {-0.75_q};
+  const id<"[-40..60] 1/2">       halves   {59.5_q};
   // The step from Lower
+  const id<"[-10..100] 1/2">      narrow   {-9.5_q};
   const id<"[200..300]">          stepped  {250};
   const id<"[0..1'000'000] 1/100">price    {19.9_q};
   const id<"[-5..5] 1/4">         quarter  {-1.25_q};
@@ -86,6 +90,9 @@ int main()
   SHOW(above);
   SHOW(int64);
   SHOW(uint64);
+  SHOW(sample);
+  SHOW(halves);
+  SHOW(narrow);
   SHOW(stepped);
   SHOW(price);
   SHOW(quarter);

@@ -24,10 +24,11 @@ constexpr auto m     = si::metre;
 
 int main()
 {
-  // 1. The value itself where that costs no width, else the index from the lower limit. A unit adds no byte.
+  // 1. The value itself, or below 0 the value in notches, where that costs no width. Else the index from the lower
+  // limit. A unit adds no byte.
   using register_value = id<"[5..100]">;                     // uint8_t, raw == value
   using offset         = id<"[200..300]">;                   // uint8_t, raw == value − 200
-  using half_steps     = id<"[-5..5] 0.5">;                  // uint8_t, an index
+  using half_steps     = id<"[-5..5] 0.5">;                  // int8_t, raw == value / 0.5
   using percentage     = id<"[0..100] [%]">;                 // uint8_t, raw == value
   using celsius        = id<"[-40..85] [deg_C] @ice_point">; // int8_t, raw == value
   using altitude       = id<"[-500..9000] [m]">;             // int16_t
@@ -37,7 +38,7 @@ int main()
   const auto    cold_number{cold.quantity_from_origin().numerical_value_in(deg_C)}; // the num it stores
   std::cout << to_string_debug(offset{242}) << "\n" << cold << ": " << to_string_debug(cold_number) << "\n";
   if (register_value{42}.raw() != 42 || offset{242}.raw() != 42 || cold_number.raw() != -12
-      || half_steps{-4.5}.raw() != 1)
+      || half_steps{-4.5}.raw() != -9)
     return 1;
 
   // The result grid widens, so its raw does where it has to.

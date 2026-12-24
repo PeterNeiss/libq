@@ -6,6 +6,7 @@
 
 #include <q/id/compare.hpp> // the num type and its comparisons
 #include <q/id/casts.hpp>
+#include <q/id/detail/count_slot.hpp>
 #include <q/id/detail/op_result.hpp>
 
 #include <algorithm>
@@ -256,10 +257,7 @@ namespace q
       return r.Value;
     }
 
-    // mul<Out> / div<Out> between anchored integer lattices within int64:
-    // Out's value index is J = round(Ja·Jb·Cp / Cq) for a product, round(Ja·Cp / (Jb·Cq)) for a quotient,
-    // with C = Notch_A·Notch_B / Notch_Out or Notch_A / (Notch_B·Notch_Out) reduced at compile time:
-    // one rounded division, where every product is shown to fit int64.
+    // A lattice of integer raws, its values, slots and value indices within int64.
     template <num_like X>
     inline constexpr bool int_lattice = []
     {
@@ -268,60 +266,6 @@ namespace q
       else
         return anchored<X> && value_indices_fit_int64<X> && lower_index_fits_int64<X>;
     }();
-    // A notch 1/2^k, 1 ≤ k ≤ 63.
-    template <num_like X>
-    inline constexpr bool binary_notch =
-      notched<X> && grid_int{1} < grid_denominator(notch_of<X>) && grid_denominator(notch_of<X>).bit_width() <= 64
-      && std::has_single_bit(static_cast<std::uint64_t>(grid_denominator(notch_of<X>)));
-    template <num_like Out, num_like A, num_like B, bool Div>
-    struct lattice_op
-    {
-      static constexpr bool grids = int_lattice<Out> && int_lattice<A> && int_lattice<B>;
-      static constexpr grid_number C = []
-      {
-        if constexpr (!grids)
-          return grid_number{1};
-        else if constexpr (Div)
-          return notch_of<A> / (notch_of<B> * notch_of<Out>);
-        else
-          return notch_of<A> * notch_of<B> / notch_of<Out>;
-      }();
-      static consteval grid_int max_abs_index(const grid_number& lo, const grid_number& hi)
-      {
-        const grid_number a{abs(lo)}, b{abs(hi)};
-        return grid_numerator(a < b ? b : a);
-      }
-      static constexpr bool ok = []
-      {
-        if constexpr (!grids)
-          return false;
-        else
-        {
-          constexpr grid_int lim{std::int64_t{1} << 62};
-          const grid_int     ja{max_abs_index(lower_index_of<A>, upper_index_of<A>)};
-          const grid_int     jb{max_abs_index(lower_index_of<B>, upper_index_of<B>)};
-          const grid_int     cp{grid_numerator(C)}, cq{grid_denominator(C)};
-          if (!(max_index_of<Out> < (std::uint64_t{1} << 62)))
-            return false;
-          return Div ? ja * cp < lim && jb * cq < lim : ja * jb * cp < lim && cq < lim;
-        }
-      }();
-      static constexpr std::int64_t Cp  = ok ? static_cast<std::int64_t>(grid_numerator(C)) : 1;
-      static constexpr std::int64_t Cq  = ok ? static_cast<std::int64_t>(grid_denominator(C)) : 1;
-      static constexpr std::int64_t Jlo = ok ? static_cast<std::int64_t>(grid_numerator(lower_index_of<Out>)) : 0;
-    };
-    // (One status byte, not two flags: GCC builds a second flag through the stack.)
-    enum class lattice_status : std::uint8_t
-    {
-      ok,
-      unhandled, // the general store decides (off the grid without a mode)
-      overflow   // rounded, and past the limits of a checked Out
-    };
-    struct lattice_slot
-    {
-      std::uint64_t  Slot;
-      lattice_status Status;
-    };
     // Out's value index n/d (d ≠ 0) rounded by P onto Out's slots, with P's clamp or wrap past the limits.
     template <num_like Out, policy_flag P>
     [[gnu::always_inline]] constexpr lattice_slot lattice_round_slot(std::int64_t n, std::int64_t d) noexcept
@@ -331,31 +275,14 @@ namespace q
       const auto             qr {div_rem_rounded(n, d, snp ? rounding_of(P) : round_mode::trunc)};
       if (!snp && qr.Remainder != 0)
         return {0, lattice_status::unhandled};
-      const std::int64_t slot{qr.Quotient - jlo};
-      if (slot >= 0 && std::cmp_less_equal(slot, max_index_of<Out>)) [[likely]]
-        return {static_cast<std::uint64_t>(slot), lattice_status::ok};
-      if constexpr (has_flag(P, clamp) || has_flag(P, wrap))
-        return {past_range_slot<Out, has_flag(P, clamp)>(slot), lattice_status::ok};
-      else if constexpr (is_checked(P))
-        return {0, lattice_status::overflow};
-      else
-        return {0, lattice_status::unhandled};
+      return slot_in_range<Out, P>(qr.Quotient - jlo);
     }
-    template <num_like Out, policy_flag P, bool Div, num_like A, num_like B>
-    [[gnu::always_inline]] constexpr lattice_slot lattice_op_slot(const A& a, const B& b) noexcept
-    {
-      using L = lattice_op<Out, A, B, Div>;
-      const std::int64_t ja{value_index<std::int64_t>(a)};
-      const std::int64_t jb{value_index<std::int64_t>(b)};
-      return lattice_round_slot<Out, P>(Div ? ja * L::Cp : ja * jb * L::Cp, Div ? jb * L::Cq : L::Cq);
-    }
-    // a·b (Div: a/b) on two lattices through its slot: stored, or an overflow reported, or off the grid without a mode,
-    // where the general store decides.
+    // a·b (Div: a/b) from its slot: stored, or an overflow reported, or off the grid without a mode, where the general
+    // store decides.
     template <num_like Out, bool Div, num_like A, num_like B, typename Pol>
-    [[gnu::always_inline]] constexpr Out lattice_op_store(const A& a, const B& b, Pol& policy)
+    [[gnu::always_inline]] constexpr Out slot_store(const lattice_slot& s, const A& a, const B& b, Pol& policy)
     {
       constexpr policy_flag P{policy_of<Pol>};
-      const auto            s{lattice_op_slot<Out, P, Div>(a, b)};
       if (s.Status == lattice_status::ok) [[likely]]
         return Out::from_raw(raw_from_offset<Out>(s.Slot), unsafe);
       if (s.Status == lattice_status::overflow)
@@ -419,17 +346,14 @@ namespace q
     {
       if constexpr (detail::native_product<Out, F, A, B>)
         return detail::store_into<Out>(a * b, policy);
+      else if constexpr (using count = detail::product_count<Out, A, B, P>; count::ok)
+        return detail::slot_store<Out, false>(count::slot(a, b), a, b, policy);
       else
       {
-        if constexpr (detail::lattice_op<Out, A, B, false>::ok)
-          return detail::lattice_op_store<Out, false>(a, b, policy);
-        else
-        {
-          if constexpr (detail::rational_operands<A, B>)
-            if (const auto p = detail::try_mul(detail::as_rational(a), detail::as_rational(b)))
-              return detail::store_into<Out>(*p, policy);
-          return detail::mul_wide<Out>(a, b, policy);
-        }
+        if constexpr (detail::rational_operands<A, B>)
+          if (const auto p = detail::try_mul(detail::as_rational(a), detail::as_rational(b)))
+            return detail::store_into<Out>(*p, policy);
+        return detail::mul_wide<Out>(a, b, policy);
       }
     };
     if constexpr (detail::product_proven<Out, P, A, B>())
@@ -446,14 +370,11 @@ namespace q
     Out,
     std::expected<Out, error>>
   {
-    constexpr policy_flag F{detail::call_flags<Fl...>};
+    constexpr policy_flag P{detail::override_flags(policy_of<Out>, detail::call_flags<Fl...>)};
     const auto quotient = [&](auto&& policy)
     {
-      // (Binary notches decode without a gcd, so the unreduced quotient below is as cheap there.)
-      if constexpr (detail::lattice_op<Out, A, B, true>::ok
-                    && !(detail::rational_operands<A, B> && detail::unreduced_store<Out> && detail::binary_notch<A>
-                         && detail::binary_notch<B>))
-        return detail::lattice_op_store<Out, true>(a, b, policy);
+      if constexpr (using count = detail::quotient_count<Out, A, B, P>; count::ok)
+        return detail::slot_store<Out, true>(count::slot(a, b), a, b, policy);
       else if constexpr (detail::rational_operands<A, B> && detail::unreduced_store<Out>)
       {
         if (const auto q = detail::unreduced_quotient(detail::as_rational(a), detail::as_rational(b)); q.Den != 0)
@@ -464,7 +385,6 @@ namespace q
       else
         return detail::div_reduced<Out>(a, b, policy);
     };
-    constexpr policy_flag P{detail::override_flags(policy_of<Out>, F)};
     if constexpr (detail::divisor_excludes_zero<B> && detail::quotient_proven<Out, P, A, B>())
       return quotient(make_policy<P>());
     else

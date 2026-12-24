@@ -85,7 +85,7 @@ typename B::raw_type random_in_range_raw(std::mt19937_64& rng) {
         return static_cast<raw>(dist(rng));
     } else {
         std::uniform_int_distribution<std::uint64_t> dist(0, max_index_of<B>);
-        return static_cast<raw>(dist(rng));
+        return raw_from_offset<B>(dist(rng));
     }
 }
 

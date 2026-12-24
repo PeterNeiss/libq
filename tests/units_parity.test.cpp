@@ -89,6 +89,13 @@ constexpr std::array num_only{
     exception{"to_string_debug", "a num's raw and grid"},
     // Index tuples of an mdspan's extents: no values.
     exception{"indices", "index tuples, no values"},
+    // Deleted for nums and quantities alike: the functions are math::abs and so on.
+    exception{"abs", "deleted, names math::abs"},
+    exception{"floor", "deleted, names math::floor"},
+    exception{"ceil", "deleted, names math::ceil"},
+    exception{"round", "deleted, names math::round"},
+    exception{"trunc", "deleted, names math::trunc"},
+    exception{"sqrt", "deleted, names math::sqrt"},
 };
 
 // Member functions of a num without a quantity counterpart: properties of
@@ -629,6 +636,23 @@ TEST(UnitsParityTest, modulo_assignment) {
     ec = error{};
     m.on_error(ec) %= metres{5, si::metre};
     EXPECT_TRUE(ec == error{} && m == 2_q * si::metre);
+}
+
+template <class Q, class A, class B>
+constexpr bool can_mul = requires(const A& a, const B& b) { mul<Q>(a, b); };
+
+// A number times an angle is an angle, in the named product as in the operator, and a unit is no operand.
+TEST(UnitsParityTest, named_products_keep_the_kind) {
+    using arcs = id<"[-100..100] 1/100 [arcsec] round_half_away">;
+    using num  = id<"[-10..10] 1/8">;
+    const arcs a{2.25, si::arcsecond};
+    const num  n{1.5};
+    static_assert(std::same_as<decltype(mul<arcs>(num{}, a, clamp)), arcs>);
+    EXPECT_TRUE(mul<arcs>(n, a).value() == arcs(3.38_q * si::arcsecond)); // 3.375
+    EXPECT_TRUE(mul<arcs>(a, n).value() == arcs(3.38_q * si::arcsecond));
+    EXPECT_TRUE(div<arcs>(a, n).value() == arcs(1.5_q * si::arcsecond));
+    EXPECT_TRUE(mul<arcs::rep>(n, a).value() == arcs(3.38_q * si::arcsecond));
+    static_assert(!can_mul<arcs, num, std::remove_cvref_t<decltype(si::arcsecond)>>);
 }
 
 // value_cast and sum take a flag for the store, as T{v, clamp} does.

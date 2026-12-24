@@ -274,22 +274,29 @@ namespace q::detail
     return {neg ? -v : v, I{1}};
   }
 
-  // A finite double's exact value m·2^e, with 2^1024 and 2^-1074 in reach.
-  constexpr wide_rational<18> exact_of_double(double d) noexcept
+  // The limbs for a double's exact value on its way into L: 2^1024 and 2^-1126 (a subnormal's 53-bit significand)
+  // in reach, times the products with L's limits and notch that a comparison, an index or a fold forms.
+  template <num_like L>
+  inline constexpr std::size_t double_limbs = limbs_for_bits(1134 + 4 * exact_value_bits<L>);
+
+  // A finite double's exact value m·2^e, for a store into L.
+  template <num_like L>
+  constexpr wide_rational<double_limbs<L>> exact_of_double(double d) noexcept
   {
-    using I = wide_sint<18>;
+    using I = wide_sint<double_limbs<L>>;
     const auto [mant, e] = double_parts(d);
     const I n{e >= 0 ? I{mant} << e : I{mant}};
     return {d < 0 ? -n : n, e >= 0 ? I{1} : I{1} << -e};
   }
 
-  // A long double's exact value: the sum of the doubles it splits into, over 2^1130.
+  // A long double's exact value, for a store into L: the sum of the doubles it splits into, over 2^1130.
   // Past the double range a stand-in: ±2^1100, beyond every limit,
   // or ±2^-1130 for a part below the subnormals, which only rounds.
-  template <std::floating_point T>
-  constexpr wide_rational<36> exact_of_long_double(T v) noexcept
+  template <num_like L, std::floating_point T>
+  constexpr auto exact_of_long_double(T v) noexcept -> wide_rational<std::max<std::size_t>(36, double_limbs<L>)>
   {
-    using I = wide_sint<36>;
+    constexpr std::size_t K{std::max<std::size_t>(36, double_limbs<L>)};
+    using I = wide_sint<K>;
     constexpr int shift{1130};
     I             num{0};
     bool          past{false};
@@ -307,7 +314,7 @@ namespace q::detail
       return {rem < 0 ? -(I{1} << 1100) : I{1} << 1100, I{1}};
     if (rem != 0)
       num += rem < 0 ? I{-1} : I{1};
-    return reduced(wide_rational<36>{num, I{1} << shift});
+    return reduced(wide_rational<K>{num, I{1} << shift});
   }
 
   // The T nearest an exact value, ties to even: its top digits + 2 bits and a sticky bit, rounded once and scaled
@@ -629,10 +636,13 @@ namespace q::detail
       return raw_t<L>{};
     else if constexpr (index_storage<L>)
       return static_cast<raw_t<L>>(offset);
-    else // an integer value raw on a whole-number grid: raw == J (Notch 1)
+    else // a raw that counts from 0: the value index J
     {
-      static_assert(integer_value_storage<L>, "raw_of_slot: a slot needs a notched grid");
-      return static_cast<raw_t<L>>(offset + static_cast<W>(slot_base<L>));
+      static_assert(integer_storage<L>, "raw_of_slot: a slot needs a notched grid");
+      if constexpr (std::same_as<W, grid_int>)
+        return static_cast<raw_t<L>>(offset + slot_base<L>);
+      else // (modulo W: an unsigned offset plus a negative base)
+        return static_cast<raw_t<L>>(offset + slot_base<L>.template truncate_to<W>());
     }
   }
 
@@ -782,8 +792,8 @@ namespace q::detail
       return Result::from_raw(static_cast<raw_t<Result>>((j - static_cast<W>(base)) / static_cast<W>(scale)),
                               unsafe);
     }
-    else // integer values counted in Unit = 1/k
-      return Result::from_raw(static_cast<raw_t<Result>>(j / static_cast<W>(exact_quotient(grid_number{1}, Unit))),
+    else // a raw that counts from 0
+      return Result::from_raw(static_cast<raw_t<Result>>(j / static_cast<W>(exact_quotient(notch_of<Result>, Unit))),
                               unsafe);
   }
 

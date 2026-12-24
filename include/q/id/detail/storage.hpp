@@ -21,11 +21,12 @@ namespace q::detail
   //     rational_storage        a 64-bit rational
   //     fraction_storage        a wide_rational (continuous, past 64 bits)
   //     integer_value_storage   a builtin integer
+  //   multiple_storage          a builtin integer, value/Notch ≠ value: a lattice through 0 with values below 0
   //   index_storage: the raw is a 0-based slot index; value = Lower + raw·Notch
   //     point_storage           empty: one slot, the value is in the type
   //     integer_index_storage   a builtin integer
   //     wide_index_storage      a wide_int (more than 2^64 slots)
-  //   integer_storage = index_storage | integer_value_storage
+  //   integer_storage = index_storage | integer_value_storage | multiple_storage
   //
   // Concepts, so that the groups subsume their leaves and can constrain helpers.
   template <typename B>
@@ -35,15 +36,16 @@ namespace q::detail
   template <typename B>
   concept fraction_storage = num_like<B> && wide_rational_like<raw_t<B>>;
 
-  // Whether an integer raw holds the value itself, not a slot index (grid.hpp deduces_value).
-  template <num_like B>
-  inline constexpr bool integer_raw_holds_value = deduces_value<grid_of<B>>;
+  template <typename B>
+  concept integer_value_storage =
+    num_like<B> && std::integral<raw_t<B>> && raw_counts_from_zero<grid_of<B>> && bool(notch_of<B> == 1);
 
   template <typename B>
-  concept integer_value_storage = num_like<B> && std::integral<raw_t<B>> && integer_raw_holds_value<B>;
+  concept multiple_storage =
+    num_like<B> && std::integral<raw_t<B>> && raw_counts_from_zero<grid_of<B>> && bool(notch_of<B> != 1);
 
   template <typename B>
-  concept integer_index_storage = num_like<B> && std::integral<raw_t<B>> && !integer_raw_holds_value<B>;
+  concept integer_index_storage = num_like<B> && std::integral<raw_t<B>> && !raw_counts_from_zero<grid_of<B>>;
 
   // A point's raw acts as index slot 0.
   template <typename B>
@@ -60,10 +62,10 @@ namespace q::detail
   concept index_storage = point_storage<B> || integer_index_storage<B> || wide_index_storage<B>;
 
   template <typename B>
-  concept integer_storage = index_storage<B> || integer_value_storage<B>;
+  concept integer_storage = index_storage<B> || integer_value_storage<B> || multiple_storage<B>;
 
   // The same raw type and encoding: only then does one num's raw mean the same as another's.
-  // ({5, 100} holds values, {5, 1000} an index.)
+  // ({200, 300} holds an index, {5, 100} the value.)
   template <num_like L, num_like R>
   inline constexpr bool same_storage = std::is_same_v<raw_t<L>, raw_t<R>> && index_storage<L> == index_storage<R>;
 
@@ -142,14 +144,15 @@ namespace q::detail
   struct index_double_codec
   {
     bool         Ok;
-    std::int64_t LowerIndex; // Lower / Notch
+    std::int64_t LowerIndex; // Lower / Notch, 0 for a raw that counts from 0
     std::int64_t P;          // Notch numerator
     double       Q;          // Notch denominator
   };
   template <num_like B>
   inline constexpr index_double_codec index_double = []
   {
-    if constexpr (!integer_index_storage<B> || !anchored<B> || wide_valued<B> || !value_indices_fit64<B>)
+    if constexpr ((!integer_index_storage<B> && !multiple_storage<B>) || !anchored<B> || wide_valued<B>
+                  || !value_indices_fit64<B>)
       return index_double_codec{};
     else
     {
@@ -162,7 +165,8 @@ namespace q::detail
       if (m > k53 / n.Num)
         return index_double_codec{};
       return index_double_codec{
-        true, signed_numerator(lo), static_cast<std::int64_t>(n.Num), static_cast<double>(abs_den(n.Den))};
+        true, multiple_storage<B> ? 0 : signed_numerator(lo), static_cast<std::int64_t>(n.Num),
+        static_cast<double>(abs_den(n.Den))};
     }
   }();
 
@@ -310,119 +314,6 @@ namespace q::detail
     }
   }();
 
-  // A signed slot offset folded onto L's slots 0 … max_index: a wrap by the period.
-  template <num_like L>
-  inline constexpr std::int64_t slot_period = static_cast<std::int64_t>(max_index_of<L>) + 1;
-  template <num_like L>
-  constexpr std::uint64_t fold_slot(std::int64_t offset) noexcept
-  {
-    const std::int64_t w{offset % slot_period<L>};
-    return static_cast<std::uint64_t>(w < 0 ? w + slot_period<L> : w);
-  }
-
-  // The same for an offset past int64: cold, and by value, so that the hot path keeps no frame for it.
-  template <num_like L, typename W>
-  [[gnu::cold]] [[gnu::noinline]] constexpr std::uint64_t fold_wide_slot(W offset) noexcept
-  {
-    if constexpr (wide_integer<W>)
-    {
-      // |offset| modulo the one-limb period, limb by limb; a negative offset's remainder r folds to period − r.
-      constexpr std::size_t   N{sizeof(W) / sizeof(std::uint64_t)};
-      constexpr std::uint64_t p{static_cast<std::uint64_t>(slot_period<L>)};
-      const bool              neg{offset.negative()};
-      const wide_uint<N>      u{static_cast<wide_uint<N>>(offset)};
-      const std::uint64_t     r{divmod_small<N>(neg ? wide_uint<N>{0} - u : u, p).Remainder};
-      return neg && r != 0 ? p - r : r;
-    }
-    else
-      return static_cast<std::uint64_t>(floor_divmod(offset, static_cast<W>(slot_period<L>)).Rem);
-  }
-
-  // The slot that a clamp (Clamp) or a wrap without a hook takes for one past L's 0 … max_index.
-  template <num_like L, bool Clamp, typename W>
-  constexpr std::uint64_t past_range_slot(W slot) noexcept
-  {
-    if constexpr (Clamp)
-      return slot < W{0} ? std::uint64_t{0} : max_index_of<L>;
-    else if constexpr (std::same_as<W, std::int64_t>)
-      return fold_slot<L>(slot);
-    else
-      return slot >= W{std::numeric_limits<std::int64_t>::min()} && slot <= W{std::numeric_limits<std::int64_t>::max()}
-             ? fold_slot<L>(static_cast<std::int64_t>(slot))
-             : fold_wide_slot<L>(slot);
-  }
-
-  // value → raw, integer math only.
-  template <num_like B>
-    requires q_format_fits<B>
-  constexpr raw_t<B> q_format_encode(std::int64_t value) noexcept
-  {
-    constexpr std::int64_t nd{notch_int64<B>.Q};
-    return raw_cast<B>((value - lower_int64<B>) * nd);
-  }
-
-  // The value of a num on an integer lattice as int64, which the caller proves holds it.
-  template <num_like B>
-    requires integer_lattice<B>
-  [[nodiscard]] constexpr std::int64_t to_value(B b) noexcept
-  {
-    if constexpr (value_storage<B>)
-      return raw_int64(b);
-    else // in uint64: raw·Notch can pass int64 although the value fits
-      return static_cast<std::int64_t>(
-        static_cast<std::uint64_t>(lower_int64<B>) + static_cast<std::uint64_t>(raw_int64(b)) * notch64<B>.Num);
-  }
-
-  // Stores an integer of B on an integer lattice (a fold count, a native quotient or remainder).
-  template <num_like B>
-  constexpr void from_value(B& b, std::int64_t val)
-  {
-    static_assert(notch64<B>.Num != 0 && abs_den(notch64<B>.Den) == 1 && abs_den(lower64<B>.Den) == 1);
-    if constexpr (value_storage<B>)
-      b = B::from_raw(raw_cast<B>(val), unsafe);
-    else
-      b = B::from_raw(
-        raw_cast<B>((static_cast<std::uint64_t>(val) - static_cast<std::uint64_t>(lower_int64<B>)) / notch64<B>.Num),
-        unsafe);
-  }
-
-  // The raw of L's limits. An index raw starts at 0, a value raw at Lower, which an offset has to add back.
-  // (if constexpr: naming lower_int64 instantiates it, and an index raw's grid may have limits past 64 bits.)
-  template <num_like B>
-  inline constexpr std::int64_t raw_lo = []
-  {
-    if constexpr (integer_value_storage<B>)
-      return lower_int64<B>;
-    else
-      return std::int64_t{0};
-  }();
-
-  template <num_like B>
-  inline constexpr std::int64_t raw_hi = []
-  {
-    if constexpr (integer_value_storage<B>)
-      return upper_int64<B>;
-    else
-      return static_cast<std::int64_t>(max_index_of<B>);
-  }();
-
-  // The exact raw range, which sizes the work types below.
-  template <num_like B>
-  inline constexpr grid_int raw_lo_exact = index_storage<B> ? grid_int{0} : grid_numerator(lower_of<B>);
-  template <num_like B>
-  inline constexpr grid_int raw_hi_exact = index_storage<B> ? steps_of<B>() : grid_numerator(upper_of<B>);
-
-  // The bits that hold every value in a list.
-  constexpr int signed_value_bits(std::initializer_list<grid_int> vals) noexcept
-  {
-    const auto [mn, mx] = std::minmax(vals);
-    return signed_value_bits(mn, mx);
-  }
-
-  // The signed work type for an intermediate of Bits bits: int64 where that suffices, else a wide_int.
-  template <int Bits>
-  using work_int_t = int_for_bits_t<(Bits < 63 ? 63 : Bits), true>;
-
   // t = Quot·m + Rem with 0 ≤ Rem < m: division rounded toward −∞, the fold of every wrap.
   // A wide int divides once for both.
   template <typename W>
@@ -449,12 +340,167 @@ namespace q::detail
     return f;
   }
 
+  // ⌊n / D⌋ and the remainder for a constant D > 0: a shift for a power of two, multiplications by the reciprocal
+  // for any other D of one limb.
+  template <typename W, typename Rem>
+  struct constant_floored
+  {
+    W   Quot;
+    Rem Remainder;
+  };
+  template <grid_int D>
+  inline constexpr bool constant_divisor = is_pow2(D) || D.bit_width() <= 64;
+  template <grid_int D, raw_integer W>
+    requires constant_divisor<D>
+  [[gnu::always_inline]] constexpr auto floor_divmod_constant(const W& n) noexcept
+  {
+    if constexpr (is_pow2(D))
+    {
+      constexpr int s{bit_width_of(D) - 1};
+      const W       q{n >> s};
+      if constexpr (std::integral<W>)
+        return constant_floored<W, std::uint64_t>{q, static_cast<std::uint64_t>(n - (q << s))};
+      else if constexpr (s <= 63)
+        return constant_floored<W, std::uint64_t>{q, n.Word[0] & ((std::uint64_t{1} << s) - 1)};
+      else
+        return constant_floored<W, W>{q, n - (q << s)};
+    }
+    else if constexpr (std::integral<W>)
+    {
+      const auto [q, r] = floor_divmod(n, static_cast<W>(D));
+      return constant_floored<W, std::uint64_t>{q, static_cast<std::uint64_t>(r)};
+    }
+    else
+    {
+      // Limb by limb on the magnitude, by the reciprocal of the normalized D (limb::div_preinv).
+      constexpr std::size_t   K{sizeof(W) / sizeof(std::uint64_t)};
+      constexpr std::uint64_t d{static_cast<std::uint64_t>(D)};
+      constexpr int           s{std::countl_zero(d)};
+      constexpr std::uint64_t dn{d << s}, inv{limb::reciprocal(dn)};
+      const bool              neg{n.negative()};
+      const wide_uint<K>      u{static_cast<wide_uint<K>>(neg ? -n : n)};
+      W                       q{0};
+      std::uint64_t           rem{s == 0 ? std::uint64_t{0} : u.Word[K - 1] >> (64 - s)};
+      for (std::size_t i = K; i-- > 0;)
+      {
+        const std::uint64_t lo{s == 0 ? u.Word[i]
+                                      : (u.Word[i] << s) | (i > 0 ? u.Word[i - 1] >> (64 - s) : std::uint64_t{0})};
+        const auto          qr{limb::div_preinv(rem, lo, dn, inv)};
+        q.Word[i] = qr.Hi;
+        rem       = qr.Lo;
+      }
+      rem >>= s;
+      if (!neg)
+        return constant_floored<W, std::uint64_t>{q, rem};
+      return rem == 0 ? constant_floored<W, std::uint64_t>{-q, 0}
+                      : constant_floored<W, std::uint64_t>{~q, d - rem}; // −q − 1
+    }
+  }
+
+  // A signed slot offset folded onto L's slots 0 … max_index: a wrap by the period.
+  template <num_like L>
+  inline constexpr std::int64_t slot_period = static_cast<std::int64_t>(max_index_of<L>) + 1;
+  template <num_like L>
+  constexpr std::uint64_t fold_slot(std::int64_t offset) noexcept
+  {
+    const std::int64_t w{offset % slot_period<L>};
+    return static_cast<std::uint64_t>(w < 0 ? w + slot_period<L> : w);
+  }
+
+  // The slot that a clamp (Clamp) or a wrap without a hook takes for one past L's 0 … max_index.
+  template <num_like L, bool Clamp, typename W>
+  constexpr std::uint64_t past_range_slot(W slot) noexcept
+  {
+    if constexpr (Clamp)
+      return slot < W{0} ? std::uint64_t{0} : max_index_of<L>;
+    else if constexpr (std::same_as<W, std::int64_t>)
+      return fold_slot<L>(slot);
+    else
+      return floor_divmod_constant<grid_int{slot_period<L>}>(slot).Remainder;
+  }
+
+  // value → raw, integer math only.
+  template <num_like B>
+    requires q_format_fits<B>
+  constexpr raw_t<B> q_format_encode(std::int64_t value) noexcept
+  {
+    constexpr std::int64_t nd{notch_int64<B>.Q};
+    return raw_cast<B>(index_storage<B> ? (value - lower_int64<B>) * nd : value * nd);
+  }
+
+  // The value of a num on an integer lattice as int64, which the caller proves holds it.
+  template <num_like B>
+    requires integer_lattice<B>
+  [[nodiscard]] constexpr std::int64_t to_value(B b) noexcept
+  {
+    if constexpr (value_storage<B>)
+      return raw_int64(b);
+    else // in uint64: raw·Notch can pass int64 although the value fits
+      return static_cast<std::int64_t>((index_storage<B> ? static_cast<std::uint64_t>(lower_int64<B>) : 0)
+                                       + static_cast<std::uint64_t>(raw_int64(b)) * notch64<B>.Num);
+  }
+
+  // The raw of L's limits. An index raw starts at 0, any other integer raw at Lower/Notch, which an offset has to add
+  // back.
+  // (if constexpr: naming lower_int64 instantiates it, and an index raw's grid may have limits past 64 bits.)
+  template <num_like B>
+  inline constexpr std::int64_t raw_lo = []
+  {
+    if constexpr (integer_value_storage<B>)
+      return lower_int64<B>;
+    else if constexpr (multiple_storage<B>)
+      return static_cast<std::int64_t>(grid_numerator(multiples<grid_of<B>>.Lower));
+    else
+      return std::int64_t{0};
+  }();
+
+  template <num_like B>
+  inline constexpr std::int64_t raw_hi = []
+  {
+    if constexpr (integer_value_storage<B>)
+      return upper_int64<B>;
+    else if constexpr (multiple_storage<B>)
+      return static_cast<std::int64_t>(grid_numerator(multiples<grid_of<B>>.Upper));
+    else
+      return static_cast<std::int64_t>(max_index_of<B>);
+  }();
+
+  // The exact raw range, which sizes the work types below.
+  template <num_like B>
+  inline constexpr grid_int raw_lo_exact = index_storage<B> ? grid_int{0} : grid_numerator(lower_index_of<B>);
+  template <num_like B>
+  inline constexpr grid_int raw_hi_exact = index_storage<B> ? steps_of<B>() : grid_numerator(upper_index_of<B>);
+
+  // The bits that hold every value in a list.
+  constexpr int signed_value_bits(std::initializer_list<grid_int> vals) noexcept
+  {
+    const auto [mn, mx] = std::minmax(vals);
+    return signed_value_bits(mn, mx);
+  }
+
+  // The signed work type for an intermediate of Bits bits: int64 where that suffices, else a wide_int.
+  template <int Bits>
+  using work_int_t = int_for_bits_t<(Bits < 63 ? 63 : Bits), true>;
+
   // Offset → raw. It adds in uint64: the bits are the same, but offset + Lower may pass int64.
   template <num_like L, std::integral W>
   constexpr raw_t<L> raw_from_offset(W offset) noexcept
   {
     return raw_cast<L>(
       static_cast<std::uint64_t>(offset) + static_cast<std::uint64_t>(raw_lo<L>)); // raw_lo: 0 for an index raw
+  }
+
+  // Stores an integer of B on an integer lattice (a fold count, a native quotient or remainder).
+  template <num_like B>
+  constexpr void from_value(B& b, std::int64_t val)
+  {
+    static_assert(notch64<B>.Num != 0 && abs_den(notch64<B>.Den) == 1 && abs_den(lower64<B>.Den) == 1);
+    if constexpr (value_storage<B>)
+      b = B::from_raw(raw_cast<B>(val), unsafe);
+    else
+      b = B::from_raw(raw_from_offset<B>((static_cast<std::uint64_t>(val) - static_cast<std::uint64_t>(lower_int64<B>))
+                                         / notch64<B>.Num),
+                      unsafe);
   }
 
   // Raw → offset, the inverse, in uint64.
@@ -584,6 +630,23 @@ namespace q::detail
     }
   }();
 
+  // The magnitudes that double_slot takes, in range or not: |v|·K below 2^50, 2^61 for a power-of-two K.
+  template <num_like L>
+  inline constexpr double double_slot_reach =
+    (std::has_single_bit(static_cast<std::uint64_t>(lattice_codec<L>.K)) ? 0x1p61 : 0x1p50)
+    / static_cast<double>(lattice_codec<L>.K);
+
+  // The double nearest a limit from inside, so that d ≤ Upper is d ≤ that double (upper), and d ≥ Lower likewise.
+  consteval double double_within(const grid_number& limit, bool upper)
+  {
+    const double d{static_cast<double>(limit)};
+    if (upper ? !(limit < grid_number{d}) : !(grid_number{d} < limit))
+      return d;
+    // One step towards the inside: the magnitude shrinks where upper and positive agree.
+    const auto bits{std::bit_cast<std::int64_t>(d)};
+    return std::bit_cast<double>(upper == (d > 0) ? bits - 1 : bits + 1);
+  }
+
   // v·k = p + error exactly.
   constexpr double product_error(double v, double k, double p) noexcept
   {
@@ -602,7 +665,8 @@ namespace q::detail
     std::int64_t Slot;
     bool         Exact;
   };
-  // The slot of an in-range v rounded by M. The directed modes need the floor of v·K and whether anything is left;
+  // The slot of v, within double_slot_reach, rounded by M.
+  // The directed modes need the floor of v·K and whether anything is left;
   // the nearest ones compare the fraction with 1/2, on the magnitude.
   template <num_like L, round_mode M>
   [[gnu::always_inline]] constexpr double_slot_t double_slot(double v) noexcept
