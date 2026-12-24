@@ -8,6 +8,15 @@
   reflection ([building with Clang](docs/advanced/clang.md)). Every certified math pair
   has the same hash as with GCC.
 
+### Changed
+
+- `mul<Out>`, `div<Out>` and stores whose integers pass 64 bits run in integers of up to
+  256 bits, not in fractions, with the same results. A product of two 2⁻⁵⁰ grids takes
+  57 instructions (was 3457), a 16.16 quotient 33 (857), and a store of 1/1000 steps times
+  2⁻⁵⁰ ones 102 (1015).
+- A `double` stores as fast onto a half-open decimal grid (`[-180..180) 1/1000`) as onto a
+  closed one, and one that wraps around takes 75 instructions (was 1961).
+
 ### Fixed
 
 - A double below about 1e-300 stored into a grid past double's own precision

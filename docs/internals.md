@@ -138,6 +138,18 @@ A store from a fraction or a `double` takes the same shortcut (`store_checked` i
 `id/detail/assignment.hpp`): the offset ((num/den) − Lower)/Notch is
 (num·K − M·den)/(den·S), one division, and `round_quotient` places it.
 
+**Past `int64`** a num is still a count of its unit, and so is a product of two.
+`count_onto` in `id/detail/count_slot.hpp` maps such a count n to the target's slot
+(n·Mul + Add)/Den in as many limbs as the bounds need, up to four, with one division by
+the constant Den: a shift, or multiplications by its reciprocal. `quotient_count` does
+the same for `div<Out>`, with a divisor of one limb. Only what passes these takes the
+exact wide fractions.
+
+**A `double`** is compared with the outermost doubles within the limits
+(`double_within`), which decides the range for any limits. One past them, but within
+`double_slot_reach`, rounds to its slot like one in range, and the slot is clamped,
+folded or reported.
+
 ## 5. Stores and policies
 
 **The flags of one store** are the type's, with the call's in place of those of the
@@ -308,6 +320,7 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `id/detail/lift.hpp` | `lift`, the combinator behind the lift operators; `is_expected_v`, `unwrap_t` |
 | `id/detail/op_result.hpp` | what the result of `+`, `×` or `÷` needs: `exact_fits`, `exact_path_fits` (an exact wide path where the 64-bit kernels' intermediates could overflow), `point_scale` |
 | `id/detail/rounding.hpp` | `classify_remainder`, `rounds_up`, `rounds_away`: the one rounding decision every integer path shares |
+| `id/detail/count_slot.hpp` | counts past `int64` onto a lattice, for stores, `mul<Out>` and `div<Out>` |
 | `id/detail/assignment.hpp`, `assign_exact.hpp` | stores for integral, fractional and num sources; the exact and wide store, the out-of-range cascade, the `on_wrap` carry grid |
 | `id/detail/addition.hpp`, `multiplication.hpp`, `division.hpp` | `addition<L, R>`, `multiplication<L, R>`, `division<L, R, F>`, `modulo<L, R, F>`, `divmod_result` |
 | `id/detail/diag_text.hpp` | `diag_text`: `static_assert` messages with values |

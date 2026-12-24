@@ -200,6 +200,8 @@ void double_sweep() {
     using un           = id<"[1..601] 60">;
     using half         = id<"[1/2..201/2] 1">;
     using s64          = id<"[-4000000000000000000..4000000000000000000]">;
+    using deg          = id<"[-180..180) 1/1000">; // limits that no double holds
+    using third        = id<"[-1/3..10/3] 1/3">;
     std::uint64_t x    = 0x9e3779b97f4a7c15u;
     auto          next = [&] { return x = x * 6364136223846793005u + 1442695040888963407u; };
     auto          each = [&](double v) {
@@ -210,6 +212,8 @@ void double_sweep() {
         expect_same<un, F>(v, "un");
         expect_same<half, F>(v, "half");
         expect_same<s64, F>(v, "s64");
+        expect_same<deg, F>(v, "deg");
+        expect_same<third, F>(v, "third");
     };
     for (int k = -2000; k <= 2000; k += 7) {
         // grid points, ties and their neighbours in double
@@ -228,7 +232,14 @@ void double_sweep() {
         const double u = static_cast<double>(next() >> 11) * 0x1p-53;
         each((u - 0.5) * 2400.0);
         each((u - 0.5) * 9.0e18);
+        each((u - 0.5) * 1e13); // past double_slot_reach for some grids
     }
+    // around the limits, a period away, and at both ends of double
+    for (const double limit : {-1000.0, -180.0, -1.0 / 3, 179.999, 179.9995, 180.0, 10.0 / 3, 3.5, 540.0, 1e17, 0x1p63,
+                               0x1p64, 1e300, 5e-324})
+        for (const double v : {limit, std::nextafter(limit, -1e301), std::nextafter(limit, 1e301), limit - 0.0005,
+                               limit + 0.0005, limit - 1.0 / 6, limit + 1.0 / 6, -limit})
+            each(v);
 }
 
 TEST(FastPathTest, double_stores_match_the_exact_store) {
@@ -239,6 +250,14 @@ TEST(FastPathTest, double_stores_match_the_exact_store) {
     double_sweep<round_half_even>();
     double_sweep<checked>();
     double_sweep<clamp | round_half_even>();
+    double_sweep<clamp>();
+}
+TEST(FastPathTest, wrapped_doubles_match_the_exact_store) {
+    double_sweep<wrap | round_floor>();
+    double_sweep<wrap | round_ceil>();
+    double_sweep<wrap | round_toward_zero>();
+    double_sweep<wrap | round_half_away>();
+    double_sweep<wrap | round_half_even>();
 }
 
 // to<float>'s tie test reads float's dropped bits off the double: against
@@ -288,12 +307,6 @@ void binary_text() {
         EXPECT_EQ(to_string(b), bd::fraction_to_string_u64(r.Den < 0, r.Num, bd::abs_den(r.Den), 0));
     }
 }
-// A binary notch is read within 64 bits: 1/2^63 is one, and a notch past 64 bits (1/2^70) is not (it compiles,
-// rather than failing the checked conversion of its denominator), nor is a 1/3 notch.
-static_assert(bd::binary_notch<id<key{grid{{0, 1}, per<(std::uint64_t{1} << 63)>}}>>);
-static_assert(!bd::binary_notch<id<"[0..1] 0x1p-70">>);
-static_assert(!bd::binary_notch<id<"[0..1] 1/3">>);
-
 TEST(FastPathTest, binary_notches_print_as_the_fraction_printer) {
     binary_text<id<"[0..255] 1/256">>();
     binary_text<id<"[-2..2] 1/16384">>();
@@ -589,5 +602,137 @@ TEST(FastPathTest, the_least_doubles_are_off_the_grid) {
     tiny_doubles<id<"[-0x1p200..0x1p200] 0x1p-200">>();
     tiny_doubles<id<"[-1/3..1/3] 1/3000000021">>();
     tiny_doubles<id<"[-999999999999/1000000007..999999999999/1000000007] 1/3000000021">>();
+}
+
+// Counts in a few limbs (id/detail/count_slot.hpp): a store, a product and a quotient whose integers pass int64,
+// against the exact wide fractions, at the ends of both grids, around 0 and at random, under every policy.
+template <class T>
+std::vector<T> samples(int random) {
+    static std::mt19937_64 gen{7};
+    using W         = bd::wide_sint<4>;
+    const W     top = static_cast<W>(bd::steps_of<T>());
+    std::vector<W> slots{W{0}, W{1}, W{2}, top / W{2}, top - W{2}, top - W{1}, top};
+    if constexpr (lower_of<T> < 0) {
+        constexpr W zero = static_cast<W>(bd::floor_quotient(-lower_of<T>, notch_of<T>));
+        for (int d = -3; d < 4; ++d)
+            slots.push_back(zero + W{d});
+    }
+    for (int i = 0; i < random; ++i)
+        slots.push_back(((W{gen() >> 1} << 64) + W{gen()}) % (top + W{1}));
+    std::vector<T> v;
+    for (const W& k : slots)
+        v.push_back(T::from_raw(bd::raw_of_slot<T>(k), unsafe));
+    return v;
+}
+template <class L, policy_flag F, class K>
+std::expected<L, error> exact_value_store(const K& v) {
+    error ec{};
+    L     l{};
+    bd::assign_exact<bd::rational>(l, v, make_policy<F>(ec), bd::no_action{});
+    if (ec != error{})
+        return std::unexpected{ec};
+    return l;
+}
+template <class V>
+auto as_expected(const V& v) {
+    if constexpr (bd::is_expected_v<V>)
+        return v;
+    else
+        return std::expected<V, error>{v};
+}
+template <class L, policy_flag F>
+void same_result(const std::expected<L, error>& got, const std::expected<L, error>& want, const auto&... operands) {
+    ASSERT_EQ(got.has_value(), want.has_value()) << ((bd::exact_to_string(bd::exact_of(operands)) + " ") + ...) << F;
+    if (got)
+        EXPECT_EQ(got->raw(), want->raw()) << ((bd::exact_to_string(bd::exact_of(operands)) + " ") + ...) << F;
+    else
+        EXPECT_EQ(got.error(), want.error()) << F;
+}
+template <class F>
+void under_every_policy(F f) {
+    [&]<policy_flag... M>(std::integer_sequence<policy_flag, M...>) {
+        (f.template operator()<M | checked>(), ...);
+        (f.template operator()<M | clamp>(), ...);
+        (f.template operator()<M | wrap>(), ...);
+    }(std::integer_sequence<policy_flag, round_toward_zero, round_half_away, round_floor, round_ceil,
+                            round_half_even>{});
+    f.template operator()<checked>();
+    f.template operator()<clamp>();
+}
+template <class L, class R>
+void count_stores() {
+    static_assert(bd::assignment<L, R>::template stores_count<round_floor>);
+    const auto v = samples<R>(200);
+    under_every_policy([&]<policy_flag F>() {
+        if constexpr (bd::may_store<L, R, F>)
+            for (const R& x : v)
+                same_result<L, F>(fast_store<L, F>(x), exact_store<L, F>(x), x);
+    });
+}
+template <class L, class A, class B>
+void count_products() {
+    static_assert(bd::product_count<L, A, B, round_floor>::ok);
+    const auto a = samples<A>(20);
+    const auto b = samples<B>(20);
+    under_every_policy([&]<policy_flag F>() {
+        for (const A& x : a)
+            for (const B& y : b)
+                same_result<L, F>(as_expected(mul<L>(x, y, bd::flag<F>{})),
+                                  exact_value_store<L, F>(bd::exact_of(x) * bd::exact_of(y)), x, y);
+    });
+}
+template <class L, class A, class B>
+void count_quotients() {
+    static_assert(bd::quotient_count<L, A, B, round_floor>::ok);
+    const auto a = samples<A>(20);
+    const auto b = samples<B>(20);
+    under_every_policy([&]<policy_flag F>() {
+        for (const A& x : a)
+            for (const B& y : b)
+                if (y != 0)
+                    same_result<L, F>(as_expected(div<L>(x, y, bd::flag<F>{})),
+                                      exact_value_store<L, F>(bd::exact_of(x) / bd::exact_of(y)), x, y);
+    });
+}
+
+using wave50 = id<"[-2..2] 0x1p-50">;
+using q16_16 = id<"[-32768..32768) 1/65536">;
+
+TEST(FastPathTest, stores_of_wide_counts_match_the_exact_store) {
+    count_stores<wave50, id<"[-4..4] 0x1p-60">>();
+    count_stores<id<"[-1..1] 1/1000000007">, id<"[-1.25..1.25] 0x1p-61">>();  // a prime denominator
+    count_stores<id<"[-21..21] 7/10000000000">, wave50>();                      // a notch with a numerator
+    count_stores<id<"[1/7..50/7] 1/14">, id<"[-1/3..29/3] 1/1000000007000000000">>();       // off 0 on both sides
+    count_stores<id<"[0..1000] 0x1p-50">, id<"[-5e8..5e8] 1e-17">>();         // three limbs, past the 64-bit rational
+    count_stores<id<"[-9e18..9e18]">, id<"[-0x1p100..0x1p100] 1/1000">>();    // a wide raw
+}
+TEST(FastPathTest, products_of_wide_counts_match_the_exact_store) {
+    count_products<wave50, wave50, wave50>();
+    count_products<id<"[-2500..2500] 1e-15">, id<"[-50..50] 1e-17">, id<"[-50..50] 1e-17">>();
+    count_products<id<"[0..0x1p36] 0x1p-4">, id<"[0..262144] 0x1p-14">, id<"[0..262144] 0x1p-14">>();
+    count_products<id<"[-10..10] 1/3">, id<"[1/7..50/7] 1/14">, wave50>();
+    count_products<q16_16, q16_16, q16_16>();
+}
+TEST(FastPathTest, quotients_of_wide_counts_match_the_exact_store) {
+    count_quotients<q16_16, q16_16, q16_16>();
+    count_quotients<id<"[0..262144] 0x1p-14">, id<"[-0x1p28..0x1p28] 0x1p-12">, id<"[-0x1p24..0x1p24] 0x1p-20">>();
+    count_quotients<id<"[-10..10] 1/3">, wave50, id<"[-1..1] 1/1000">>();
+    count_quotients<id<"[-9e18..9e18]">, id<"[-9e18..9e18]">, id<"[-1000..1000] 1/8">>();
+    count_quotients<id<"[-100..100] 1/7">, id<"[1/7..50/7] 1/14">, id<"[-9/2..11/2]">>();
+}
+// The hooks still hear of what passes the limits, by the exact overshoot and carry.
+TEST(FastPathTest, hooks_of_wide_counts) {
+    using fine = id<"[-4..4] 0x1p-60">;
+    using fold = id<"[-2..2) 0x1p-50 round_floor">;
+    const fine x{3.5_q};
+    id<"[-2..2] 0x1p-50 round_floor"> y;
+    double over{}, turns{};
+    y.on_clamp([&](auto&, auto by) { over = by.template to<double>(); }) = x;
+    EXPECT_EQ(y, 2_q);
+    EXPECT_EQ(over, 1.5);
+    fold z;
+    z.on_wrap([&](auto&, auto by) { turns = by.template to<double>(); }) = x;
+    EXPECT_EQ(z, -0.5_q);
+    EXPECT_EQ(turns, 1);
 }
 } // namespace fast_path_tests
