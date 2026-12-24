@@ -7,6 +7,10 @@
 - The library compiles with a second compiler, an experimental Clang with C++26
   reflection ([building with Clang](docs/advanced/clang.md)). Every certified math pair
   has the same hash as with GCC.
+- `value_cast<Q>(q)` takes a quantity type across a factor of π too: degrees into
+  `id<"[-7..7] 0x1p-40 [rad] round_half_away">`.
+- `parse<T>(text)` of a `std::string_view` or `std::string` needs only `<q/id.hpp>`, and
+  `abs(x)` without its namespace says where the function is.
 
 ### Changed
 
@@ -24,6 +28,8 @@
 
 ### Fixed
 
+- `mul<Q>` and `div<Q>` of an angle and a number: a number times an angle is an angle.
+- `libq::libq` passes its compiler options to C++ files only, so a target may have C files too.
 - A double below about 1e-300 stored into a grid past double's own precision
   (`[-4000000000..4000000000] 1/1000003`): without a rounding mode it could come out as an
   end of the grid or as `overflow`. It is `rounding_error`, like any other value between

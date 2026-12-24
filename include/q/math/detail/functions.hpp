@@ -171,8 +171,9 @@ namespace q::math::detail
   template <class F, class... Args>
   using kind_of = kind<F, rank_of<Args...>, Args...>;
 
+  // (math_arguments: a more constrained overload than the one that names the namespace, id/detail/core.hpp.)
   template <class F, class... Args>
-  concept takes = kind_of<F, Args...>::takes;
+  concept takes = math_arguments<Args...> && kind_of<F, Args...>::takes;
 
   // A named output f<C>(x): C itself where C holds every value f takes over the input grids, clamps or wraps;
   // else std::expected<C, error>. The value is computed once onto a twin of C with an interval that holds every value,
@@ -270,7 +271,7 @@ namespace q::math::detail
   inline constexpr policy_flag last_flags = policy_of<Args...[sizeof...(Args) - 1]>;
   // Whether F takes the arguments before them.
   template <class F, class... Args>
-  concept takes_flagged = flags_last<Args...> && []<std::size_t... I>(std::index_sequence<I...>)
+  concept takes_flagged = math_arguments<Args...> && flags_last<Args...> && []<std::size_t... I>(std::index_sequence<I...>)
   {
     return takes<F, Args...[I]...>;
   }(std::make_index_sequence<sizeof...(Args) - 1>{});

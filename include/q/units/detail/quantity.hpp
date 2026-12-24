@@ -1523,14 +1523,14 @@ namespace q
   // so each still rounds once and checks once.
   namespace detail
   {
-    // A plain num is a quantity of unit one.
+    // A plain num is a quantity of unit one, and neutral in a product: an angle times a number is an angle.
     template <class T>
     constexpr auto as_quantity(const T& x)
     {
       if constexpr (quantity_like<T>)
         return x;
       else
-        return quantity_access::make<id<quantity_key<reference_of(one), T>>>(x);
+        return quantity_access::make<id<quantity_key<reference::empty_product(), T>>>(x);
     }
     template <class T>
     using as_quantity_t = decltype(as_quantity(std::declval<const T&>()));
@@ -1564,6 +1564,9 @@ namespace q
       else
         return lift_to<Out>(std::forward<V>(v));
     }
+
+    template <class T>
+    concept product_operand = num_like<T> || quantity_like<T>;
 
     // a·b (E = 1) or a/b (E = −1) stored into Out: the product's reference must convert to Out's, implicitly;
     // a plain Out takes a dimensionless result.
@@ -1609,7 +1612,8 @@ namespace q
   // The unit factor is folded into the exact product: mul<usd>(eth, usd/eth).
 #define LIBQ_UNITS_NAMED_PRODUCT(fn, E)                                                                           \
   template <class C, class A, class B, class... Fl>                                                               \
-    requires(!num_like<A> || !num_like<B>) && detail::into_operands<detail::named_product_t<C, E, A, B>, E, A, B> \
+    requires detail::product_operand<A> && detail::product_operand<B> && (!num_like<A> || !num_like<B>)           \
+         && detail::into_operands<detail::named_product_t<C, E, A, B>, E, A, B>                                   \
          && requires(const A& a, const B& b, const Fl&... f)                                                      \
             {                                                                                                     \
               q::fn<typename detail::number_traits<detail::named_product_t<C, E, A, B>>::number>(                 \

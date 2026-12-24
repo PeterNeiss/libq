@@ -1094,6 +1094,20 @@ concept can_gcd = requires(const A& a, const B& b) { math::gcd(a, b); } || requi
 };
 } // namespace
 
+// value_cast<Q> across a factor of pi takes a quantity type, as it does for any other factor.
+template <class Q, class X>
+concept can_cast_onto = requires(const X& x) { value_cast<Q>(x); };
+TEST(UnitsMathTest, value_cast_across_pi_onto_a_quantity_type) {
+    using degrees = id<"[-360..360] 1/1000 [deg]">;
+    using radians = id<"[-7..7] 0x1p-40 [rad] round_half_away">;
+    using plain   = id<"[-7..7] 0x1p-40 [rad]">;
+    const degrees d{57.296_q * si::degree};
+    static_assert(std::same_as<decltype(value_cast<radians>(d)), radians>);
+    EXPECT_TRUE(value_cast<radians>(d) == (value_cast<si::radian, radians::rep>(d)));
+    EXPECT_TRUE(value_cast<plain>(d, round_floor) == (value_cast<si::radian, plain::rep>(d, round_floor)));
+    static_assert(can_cast_onto<radians, degrees> && !can_cast_onto<id<"[0..9] [m] round_floor">, degrees>);
+}
+
 TEST(UnitsMathTest, degree_to_radian_rounds_once) {
     const id<"[0..360] [deg]"> a{90, si::degree};
     const auto                                   r = value_cast<si::radian, rad_t>(a);

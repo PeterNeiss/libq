@@ -526,21 +526,6 @@ namespace q
     return stream;
   }
 
-  // The std::string_view forms of the pointer-pair overloads (id/detail/core.hpp).
-  template <num_like B, class... Pol>
-    requires detail::optional_flags<Pol...>
-  [[nodiscard]] constexpr std::expected<B, error> parse(std::string_view text, Pol&&... pol)
-  {
-    return parse<B>(text.data(), text.data() + text.size(), pol...);
-  }
-  template <class B, policy_flag F>
-  void parse(std::string_view) = delete (LIBQ_WHY_flag_argument);
-  template <num_like B>
-  [[nodiscard]] constexpr std::expected<B, error> parse_exact(std::string_view text)
-  {
-    return parse_exact<B>(text.data(), text.data() + text.size());
-  }
-
   // Reads one token with parse<B>. On an error the stream's failbit is set and `b` keeps its value.
   template <num_like B>
   inline std::istream& operator>>(std::istream& stream, B& b)

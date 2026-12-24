@@ -24,6 +24,7 @@
 #include <optional>
 #include <expected> // std::expected, std::unexpected
 #include <iterator> // std::incrementable_traits, std::indirectly_readable_traits
+#include <string_view>
 #include <utility>  // std::pair
 
 // The work is elsewhere: addition, multiplication and division.hpp (the operators), assignment.hpp (stores),
@@ -1269,7 +1270,7 @@ namespace q
   // an optional sign, then a literal (1'000, 1.25, 1.5e2, 0xff, 0b1010, 0x1.8p3) or a fraction N/D;
   // else error::invalid_format. The value goes through B::try_make, under B's policy or the call's flags.
   // parse_exact<B> accepts only a value that B holds exactly, whatever B's policy.
-  // (io.hpp adds the std::string_view overloads and operator>>.)
+  // (io.hpp adds operator>>.)
   namespace detail
   {
     // An exact value read from text, stored as parse or (Exact) parse_exact stores it.
@@ -1386,6 +1387,41 @@ namespace q
     // A fraction, or a value past the 64-bit rational: exactly.
     return detail::parse_wide<B, detail::none, true>(first, last);
   }
+
+  // The same for a std::string_view.
+  template <num_like B, class... Pol>
+    requires detail::optional_flags<Pol...>
+  [[nodiscard]] constexpr std::expected<B, error> parse(std::string_view text, Pol&&... pol)
+  {
+    return parse<B>(text.data(), text.data() + text.size(), pol...);
+  }
+  template <class B, policy_flag F>
+  void parse(std::string_view) = delete (LIBQ_WHY_flag_argument);
+  template <num_like B>
+  [[nodiscard]] constexpr std::expected<B, error> parse_exact(std::string_view text)
+  {
+    return parse_exact<B>(text.data(), text.data() + text.size());
+  }
+
+  // min and max are found by argument-dependent lookup, the math functions are not: abs(x) without its namespace
+  // gets the reason. (With q::math in scope its own function is the more constrained one: detail::takes.)
+  namespace detail
+  {
+    template <class... In>
+    concept math_arguments = (std::is_class_v<In> || ...); // the library's types, none of them a builtin
+  } // namespace detail
+#define LIBQ_MATH_BY_NAME(name)                                                                         \
+  template <auto... Spec, class... In>                                                                  \
+    requires detail::math_arguments<In...>                                                              \
+  void name(const In&...) = delete ("libq: the math functions are in q::math - write q::math::" #name   \
+                                    "(x), from <q/math.hpp> (<q/units/math.hpp> for a quantity)");
+  LIBQ_MATH_BY_NAME(abs)
+  LIBQ_MATH_BY_NAME(floor)
+  LIBQ_MATH_BY_NAME(ceil)
+  LIBQ_MATH_BY_NAME(round)
+  LIBQ_MATH_BY_NAME(trunc)
+  LIBQ_MATH_BY_NAME(sqrt)
+#undef LIBQ_MATH_BY_NAME
 
   // A grid's counts as nums, for run time.
   //   - step_t<T>: what t.step() returns and T::from_step(i) takes back.
