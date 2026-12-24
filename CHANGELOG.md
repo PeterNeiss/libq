@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 — 2026-12-24
+
+One way to write each thing: a flag is always an argument, `x.with(clamp) = v` and
+`math::exp(x, round_floor)`, and replaces the type's own flag of its kind in every form.
+The second spellings of the operators are gone. This release changes names: the tables
+below list each old spelling with its new one.
+
+Points (a temperature, a level from a reference) store, report, clamp and iterate as
+quantities do, and the limits of a quantity type carry its unit.
+
+Programs compile faster: `<q/units.hpp>` alone takes about 20 % fewer compiler
+instructions.
 
 ### Upgrading from 0.14.0
 

@@ -180,7 +180,7 @@ programs or from the repository's generated \file{docs/performance.md}. Every
 program is built as C++26 (\code{-std=c++26}), and every language rule cited is
 C++26's. The compiler is GCC 16.0.1 on \mbox{x86-64} Linux unless stated
 otherwise.
-\code{libq} is at version 0.14.0 and still under development, so its API may
+\code{libq} is at version 0.15.0 and still under development, so its API may
 change. The paper and the library were developed with
 \href{https://claude.com/claude-code}{Claude Code}, which wrote and ran the
 programs, extracted the figures and typeset the document. The argument and the
@@ -1334,26 +1334,26 @@ within 10\%, the rest within 1.5$\times$, and instruction counts within
 \end{sloppypar}
 
 \begin{benchtablec}{construct (u8 [0,200])}
-  100.0\% & 0.30 & 7.00 & no & \texttt{native uint8} \\
-  72.7\% & 0.41 & 13.00 & yes & \texttt{native clamped} \\
-  91.3\% & 0.33 & 9.00 & yes & \texttt{native checked (exceptions)} \\
-  95.2\% & 0.31 & 7.00 & no & \texttt{num<unsafe>} \\
+  100.0\% & 0.29 & 7.00 & no & \texttt{native uint8} \\
+  72.0\% & 0.41 & 13.00 & yes & \texttt{native clamped} \\
+  94.1\% & 0.31 & 9.00 & yes & \texttt{native checked (exceptions)} \\
+  100.0\% & 0.29 & 7.00 & no & \texttt{num<unsafe>} \\
 \end{benchtablec}
 
 \begin{benchtablec}{add (u8 [0,200])}
   100.0\% & 0.41 & 11.00 & no & \texttt{native uint8} \\
-  30.9\% & 1.32 & 15.00 & yes & \texttt{native clamped} \\
-  72.4\% & 0.57 & 17.00 & yes & \texttt{native checked (exceptions)} \\
-  99.0\% & 0.41 & 10.00 & no & \texttt{num<unsafe>} \\
+  36.0\% & 1.13 & 15.00 & yes & \texttt{native clamped} \\
+  79.8\% & 0.51 & 17.00 & yes & \texttt{native checked (exceptions)} \\
+  99.9\% & 0.41 & 10.00 & no & \texttt{num<unsafe>} \\
 \end{benchtablec}
 
 \begin{benchtable}{accumulate 1000 (u32 [0,200000], per element)}
   100.0\% & 0.05 & 1.03 & \texttt{native loop} \\
-  101.1\% & 0.05 & 1.03 & \texttt{num<unsafe> loop} \\
-  24.6\% & 0.21 & 8.01 & \texttt{num<checked> loop} \\
-  223.6\% & 0.02 & 0.53 & \texttt{q::sum<checked> (bulk check)} \\
-  99.3\% & 0.05 & 1.03 & \texttt{std::accumulate native} \\
-  101.4\% & 0.05 & 1.03 & \texttt{std::accumulate num} \\
+  99.2\% & 0.05 & 1.03 & \texttt{num<unsafe> loop} \\
+  24.0\% & 0.21 & 8.01 & \texttt{num<checked> loop} \\
+  218.9\% & 0.02 & 0.53 & \texttt{q::sum<checked> (bulk check)} \\
+  100.0\% & 0.05 & 1.03 & \texttt{std::accumulate native} \\
+  99.3\% & 0.05 & 1.03 & \texttt{std::accumulate num} \\
 \end{benchtable}
 
 \noindent
@@ -1363,10 +1363,10 @@ whether a step fails depends on the steps before it.
 Without the check, both loops vectorise like native code.
 
 \begin{benchtable}{comparison ==}
-  100.0\% & 0.54 & 12.00 & \texttt{native int16} \\
-  100.8\% & 0.54 & 12.00 & \texttt{num same grid} \\
-  132.8\% & 0.41 & 9.00 & \texttt{num == int scalar (value raw)} \\
-  132.3\% & 0.41 & 9.00 & \texttt{num Q8.8 == int scalar (index raw)} \\
+  100.0\% & 0.52 & 12.00 & \texttt{native int16} \\
+  100.1\% & 0.52 & 12.00 & \texttt{num same grid} \\
+  127.9\% & 0.41 & 9.00 & \texttt{num == int scalar (value raw)} \\
+  127.8\% & 0.41 & 9.00 & \texttt{num Q8.8 == int scalar (index raw)} \\
 \end{benchtable}
 
 \noindent
@@ -1374,17 +1374,18 @@ The grid lets a comparison against a scalar run on raw storage, which takes
 fewer instructions than native.
 
 \begin{benchtable}{rational add (continuous grid)}
-  100.0\% & 4.72 & 99.20 & \texttt{native fraction} \\
-  430.6\% & 1.10 & 12.00 & \texttt{std double (reference)} \\
-  193.0\% & 2.44 & 56.62 & \texttt{num (continuous)} \\
+  100.0\% & 4.75 & 99.20 & \texttt{native fraction} \\
+  824.2\% & 0.58 & 12.00 & \texttt{std double (reference)} \\
+  195.5\% & 2.43 & 56.62 & \texttt{num (continuous)} \\
 \end{benchtable}
 
 \noindent
 Overflow-checked rational addition beats a hand-rolled reduced \code{int64}
 fraction, and costs about 4$\times$ a \code{double}. That is the price of
 exactness. Only continuous grids pay it: any notched grid, thirds included,
-stores an integer index. Sort and \code{std::transform} run at 93.6\% and
-100.3\% of native, and the increment (\code{u32 [0,200000]}) at 98.7\%.
+stores an integer index. Sort and \code{std::transform} run at 94.0\% and
+100.1\% of native, and the increment (\code{u32 [0,200000]}) takes the same
+5.01 instructions per step.
 
 \subsection{What correct rounding costs}\label{sec:mathcost}
 
@@ -1397,12 +1398,12 @@ measures it onto the grid deduced from a $2^{-14}$ input:
 \toprule
 Function (deduced grid) & \code{std} ns & \code{num} ns & rel. \\
 \midrule
-\code{sin}   & 3.46 & 4.46 &  77.5\% \\
-\code{hypot} & 2.95 & 2.77 & 106.6\% \\
-\code{atan2} & 7.72 & 6.28 & 122.9\% \\
-\code{log}   & 2.61 & 4.88 &  53.6\% \\
-\code{sqrt}  & 1.23 & 1.73 &  71.1\% \\
-\code{exp}   & 2.74 & 4.74 &  57.9\% \\
+\code{sin}   & 3.44 & 3.96 &  86.9\% \\
+\code{hypot} & 2.96 & 2.76 & 106.9\% \\
+\code{atan2} & 7.68 & 6.19 & 124.0\% \\
+\code{log}   & 2.61 & 4.85 &  53.8\% \\
+\code{sqrt}  & 1.22 & 1.73 &  70.9\% \\
+\code{exp}   & 2.74 & 4.74 &  57.8\% \\
 \bottomrule
 \end{tabular}
 \end{center}
