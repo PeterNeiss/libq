@@ -165,7 +165,8 @@ namespace q::detail
       if (m > k53 / n.Num)
         return index_double_codec{};
       return index_double_codec{
-        true, multiple_storage<B> ? 0 : signed_numerator(lo), static_cast<std::int64_t>(n.Num), static_cast<double>(abs_den(n.Den))};
+        true, multiple_storage<B> ? 0 : signed_numerator(lo), static_cast<std::int64_t>(n.Num),
+        static_cast<double>(abs_den(n.Den))};
     }
   }();
 
@@ -664,7 +665,8 @@ namespace q::detail
     std::int64_t Slot;
     bool         Exact;
   };
-  // The slot of v, within double_slot_reach, rounded by M. The directed modes need the floor of v·K and whether anything is left;
+  // The slot of v, within double_slot_reach, rounded by M.
+  // The directed modes need the floor of v·K and whether anything is left;
   // the nearest ones compare the fraction with 1/2, on the magnitude.
   template <num_like L, round_mode M>
   [[gnu::always_inline]] constexpr double_slot_t double_slot(double v) noexcept

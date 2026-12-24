@@ -723,7 +723,8 @@ namespace q::detail
     {
       if constexpr (std::floating_point<R>)
       {
-        // One test passes a value in range and fails NaN, ±inf and every |v| ≥ 2^64, so only the rest takes the checks below.
+        // One test passes a value in range and fails NaN, ±inf and every |v| ≥ 2^64,
+        // so only the rest takes the checks below.
         const double d{static_cast<double>(rhs)};
         if (in_interval(d)) [[likely]]
         {

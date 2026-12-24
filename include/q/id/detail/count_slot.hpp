@@ -209,7 +209,8 @@ namespace q::detail
       else
         return grid_int{0};
     }
-    static constexpr grid_int dividend = most<A>() * grid_numerator(scale), divisor = most<B>() * grid_denominator(scale);
+    static constexpr grid_int dividend = most<A>() * grid_numerator(scale);
+    static constexpr grid_int divisor  = most<B>() * grid_denominator(scale);
     static constexpr int      bits     = signed_value_bits({-dividend, dividend, -dividend - slot_base<L>,
                                                             dividend - slot_base<L>, grid_numerator(scale)});
     static constexpr bool     ok       = grids && bits < 256 && divisor.bit_width() <= 63;

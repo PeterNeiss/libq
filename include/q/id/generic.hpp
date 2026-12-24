@@ -50,7 +50,8 @@ namespace q
     }();
     // (R's own interval first: it settles most stores without that arithmetic.)
     template <typename L, typename R, policy_flag F>
-    concept values_within = includes(interval_of<L>, interval_of<R>) || includes(interval_of<L>, stored_interval<L, R, F>);
+    concept values_within =
+      includes(interval_of<L>, interval_of<R>) || includes(interval_of<L>, stored_interval<L, R, F>);
     template <typename L, typename R, policy_flag F>
     concept values_meet =
       !excludes(interval_of<L>, interval_of<R>) || !excludes(interval_of<L>, stored_interval<L, R, F>);

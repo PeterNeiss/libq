@@ -271,7 +271,8 @@ namespace q::math::detail
   inline constexpr policy_flag last_flags = policy_of<Args...[sizeof...(Args) - 1]>;
   // Whether F takes the arguments before them.
   template <class F, class... Args>
-  concept takes_flagged = math_arguments<Args...> && flags_last<Args...> && []<std::size_t... I>(std::index_sequence<I...>)
+  concept takes_flagged =
+    math_arguments<Args...> && flags_last<Args...> && []<std::size_t... I>(std::index_sequence<I...>)
   {
     return takes<F, Args...[I]...>;
   }(std::make_index_sequence<sizeof...(Args) - 1>{});

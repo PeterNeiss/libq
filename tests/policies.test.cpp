@@ -1558,8 +1558,9 @@ void proven_when_all_fit() {
         } else if constexpr (bd::may_store<L, R, policy_of<L>>) {
             const auto got = L::try_make(x);
             ASSERT_EQ(got.has_value(), ec == error{}) << x.template to<double>();
-            if (got)
+            if (got) {
                 EXPECT_EQ(got->raw(), want.raw()) << x.template to<double>();
+            }
         } else {
             EXPECT_NE(ec, error{}) << x.template to<double>();
         }
