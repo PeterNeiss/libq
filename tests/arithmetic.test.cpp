@@ -784,9 +784,10 @@ TEST(SignedTest, signed_storage_type_selection) {
     static_assert(std::is_same_v<typename s16::raw_type, std::int16_t>);
     static_assert(std::is_same_v<typename s32::raw_type, std::int32_t>);
 
-    // fractional notch with negative lower stays unsigned (notch storage)
-    using frac_neg = id<"[-10..10] 0.25">;
-    static_assert(std::is_unsigned_v<typename frac_neg::raw_type>);
+    // fractional notch with negative lower: value/notch, signed, where that is no wider than an index
+    static_assert(std::is_same_v<id<"[-10..10] 0.25">::raw_type, std::int8_t>);
+    static_assert(std::is_same_v<id<"[-1..63] 0.25">::raw_type, std::int16_t>);
+    static_assert(std::is_same_v<id<"[-1..62] 0.25">::raw_type, std::uint8_t>);
 }
 
 // signed construction and arithmetic

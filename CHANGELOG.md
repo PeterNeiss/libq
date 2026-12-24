@@ -14,6 +14,12 @@
 
 ### Changed
 
+- **The raw of a signed Q format is its two's complement word.** A lattice through 0 with
+  values below 0 stores value/notch, as whole numbers always did, where that needs no wider
+  type than an index: `id<"[-1..1) 1/32768">` is an `int16_t` with the bits of a Q15, so an
+  existing buffer can be viewed with `raw_accessor`. It was an unsigned index from the lower
+  limit. Code that reads `raw()` or calls `from_raw` on such a type sees other numbers;
+  `step()` and `from_step(i)` still count from the lower limit. Sizes do not change.
 - The proof that a store fits counts the rounding in, as the store always did: every value of
   `[0..9.5] 1/2` fits `[0..9] round_floor`, so the store compiles without a channel. For the
   same reason `mul<Out>`, `div<Out>` and `x.to<T>(mode)` return a plain value, not a
@@ -28,6 +34,7 @@
 
 ### Fixed
 
+- `values<T>` of whole numbers below 0 (`[-5..6]`) compiles.
 - `mul<Q>` and `div<Q>` of an angle and a number: a number times an angle is an angle.
 - `libq::libq` passes its compiler options to C++ files only, so a target may have C files too.
 - A double below about 1e-300 stored into a grid past double's own precision

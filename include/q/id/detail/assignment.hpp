@@ -821,7 +821,7 @@ namespace q::detail
         return false;
       else
       {
-        const rational lo{Offset + (index_storage<L> ? rational{0} : lower64<L>)};
+        const rational lo{Offset + rational{raw_lo<L>}};
         const rational hi{lo + Factor * rational{max_index_of<R>}};
         return lo >= rational{std::numeric_limits<std::int64_t>::min()}
             && hi <= rational{std::numeric_limits<std::int64_t>::max()};
@@ -880,7 +880,7 @@ namespace q::detail
     }();
 
     // L's raw for R's offset 0, which is_integer_mapping proves fits int64 (Offset alone may not).
-    static constexpr std::int64_t map_bias = signed_numerator(Offset + (index_storage<L> ? rational{0} : lower64<L>));
+    static constexpr std::int64_t map_bias = signed_numerator(Offset + rational{raw_lo<L>});
 
     // rhs's raw in L's raw space. Every mapped raw fits int64, so the wrapping uint64 multiply-add is exact even
     // where an intermediate is not.
@@ -1115,7 +1115,7 @@ namespace q::detail
         return false;
       else
       {
-        const rational lo{Offset + (index_storage<L> ? rational{0} : lower64<L>)};
+        const rational lo{Offset + rational{raw_lo<L>}};
         const rational hi{lo + Factor * rational{max_index_of<R>}};
         const rational b{raw_lo<L>};
         const auto     slo{try_sub(lo, b)}, shi{try_sub(hi, b)};

@@ -523,7 +523,7 @@ namespace q
       {
         // Raw·Notch can pass 64 bits on the way to a value that fits.
         const auto scaled{detail::try_mul(detail::rational{Raw}, detail::notch64<id>)};
-        const auto value{scaled ? detail::try_add(*scaled, detail::lower64<id>) : scaled};
+        const auto value{scaled && detail::index_storage<id> ? detail::try_add(*scaled, detail::lower64<id>) : scaled};
         if (value) [[likely]]
           return *value;
         if (const auto exact = detail::try_rational(detail::exact_of(*this)))

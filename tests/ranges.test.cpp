@@ -325,7 +325,7 @@ TEST(RangeTest, num_range_fast_decode_arms_engage_dispatch_pins) {
     // a storage-selection change silently reroutes a type to another arm.
     static_assert(integer_value_storage<num_range<id<"[0..999]">>::value_type>);
     static_assert(index_storage<num_range<id<"[0..4] 1/256">>::value_type>);
-    static_assert(index_storage<num_range<id<"[-2..2] 1/4">>::value_type>);
+    static_assert(multiple_storage<num_range<id<"[-2..2] 1/4">>::value_type>);
     static_assert(index_storage<num_range<id<"[0..2] 1/3">>::value_type>);
 }
 
@@ -370,12 +370,27 @@ std::vector<rational> quarter_steps() {
 }
 } // namespace
 
+// Whole numbers below 0, in a constant expression too: an unsigned slot plus a negative base.
+TEST(RangeTest, values_below_zero) {
+    constexpr int sum = [] {
+        int n = 0;
+        for (const auto v : values<id<"[-5..6]">>)
+            n += v.to<int>();
+        return n;
+    }();
+    static_assert(sum == 6);
+    int want = -5;
+    for (const auto v : values<id<"[-5..6]">>)
+        EXPECT_EQ(v.to<int>(), want++);
+    EXPECT_EQ(want, 7);
+}
+
 TEST(CursorTest, type) {
     static_assert(grid_of<cur> == grid{{-4, 4.25_r}, 0.25_r});
     static_assert(has_flag(policy_of<cur>, round_half_away));
     static_assert(has_flag(policy_of<cur>, cursor_marker));
-    static_assert(index_storage<cur>);
-    static_assert(std::is_same_v<raw_t<cur>, std::uint8_t>);
+    static_assert(multiple_storage<cur>);
+    static_assert(std::is_same_v<raw_t<cur>, std::int8_t>);
     // a whole-number cursor stores its value, and still starts at Lower
     static_assert(integer_value_storage<cursor<id<"[5..100]">>>);
     static_assert(rational{cursor<id<"[5..100]">>{}} == 5);

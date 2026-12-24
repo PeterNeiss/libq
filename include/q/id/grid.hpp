@@ -391,32 +391,44 @@ namespace q
 
     // Storage is a function of the grid alone, in this order: a point is empty;
     // a continuous grid is an exact fraction; more than 2^64 slots are a wide_int index;
-    // a whole-number grid is its value where that costs no width (deduces_value); anything else is the 0-based index.
+    // whole numbers, and a lattice through 0 with values below it, are value/Notch where that costs no width
+    // (raw_counts_from_zero): the value itself, or the pattern of a signed Q format; else the 0-based index.
 
     // Unsigned index raw for G's slots: a builtin up to 64 bits, else wide.
     template <grid G>
     using index_raw_for_t = int_for_bits_t<G.slot_bits(), false>;
 
-    // The value raw of a whole-number grid above 0: unsigned, holding Upper.
+    // The limits as multiples of the notch, on a lattice through 0.
     template <grid G>
-    using value_uint_for_t = int_for_bits_t<bit_width_of(grid_numerator(G.Upper)), false>;
+    inline constexpr interval multiples{G.Lower / G.Notch, G.Upper / G.Notch};
 
-    // A whole-number grid stores the value itself where that is free: below 0 a signed value;
-    // from 0 the index is the value; above 0 when its type is no wider than the index's
-    // ({5, 100} stores 5..100 in a uint8_t, {200, 300} the index 0..100).
+    // The raw of value/Notch: signed below 0, else unsigned.
     template <grid G>
-    inline constexpr bool deduces_value = []
+    using multiple_raw_t =
+      std::conditional_t<(G.Lower < 0),
+                         int_for_bits_t<signed_value_bits(grid_numerator(multiples<G>.Lower),
+                                                          grid_numerator(multiples<G>.Upper)), true>,
+                         int_for_bits_t<bit_width_of(grid_numerator(multiples<G>.Upper)), false>>;
+
+    // Whether a lattice's raw is value/Notch, not the index from Lower.
+    //   whole numbers: always when some are below 0, else where the type is no wider than the index's
+    //     ({5, 100} stores 5..100 in a uint8_t, {200, 300} the index 0..100);
+    //   another notch: below 0, where the type is no wider, so [-1..1) in steps of 1/32768 is a Q15 in an int16_t.
+    template <grid G>
+    inline constexpr bool raw_counts_from_zero = []
     {
-      if constexpr (G.Lower == G.Upper || !unit_lattice(G) || !max_index_representable(G))
+      if constexpr (G.Lower == G.Upper || G.Notch == 0 || !max_index_representable(G))
         return false;
-      else if constexpr (G.Lower < 0)
-        return fits_int64(G.interval());
       else if constexpr (G.Lower == 0)
-        return true;
-      else if constexpr (!fits_int64(G.interval()))
+        return G.Notch == 1;
+      else if constexpr (!G.anchored() || !fits_int64(multiples<G>))
         return false;
+      else if constexpr (G.Notch == 1 && G.Lower < 0)
+        return true;
+      else if constexpr (G.Notch != 1 && G.Lower > 0)
+        return false; // (codes that count from an offset, as sensors send them)
       else
-        return sizeof(value_uint_for_t<G>) <= sizeof(index_raw_for_t<G>);
+        return sizeof(multiple_raw_t<G>) <= sizeof(index_raw_for_t<G>);
     }();
 
     // A continuous grid stores an exact fraction: the 64-bit rational, or past it a reduced fraction
@@ -443,15 +455,10 @@ namespace q
         return point_slot{};
       else if constexpr (G.Notch == 0)
         return continuous_raw_t<G>{};
-      else if constexpr (!deduces_value<G>)
-        return index_raw_for_t<G>{};
-      else if constexpr (G.Lower < 0)
-        return int_for_bits_t<signed_value_bits(grid_numerator(G.Lower), grid_numerator(G.Upper)),
-                              true>{};
-      else if constexpr (G.Lower == 0)
+      else if constexpr (!raw_counts_from_zero<G> || G.Lower == 0)
         return index_raw_for_t<G>{};
       else
-        return value_uint_for_t<G>{};
+        return multiple_raw_t<G>{};
     }
 
     // The raw type of id<key{G, P}> (the policy plays no part).

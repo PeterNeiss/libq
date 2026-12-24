@@ -50,14 +50,15 @@ namespace q
         return a == b;
     };
 
-    // A point P that is one of X's slots, X storing a builtin index: X's raw orders like its value,
+    // A point P that is one of X's slots, X storing an index or value/Notch: X's raw orders like its value,
     // so it compares with that constant slot (`t != end(t)`, `x <= 4_q`).
     template <num_like X, num_like P>
     inline constexpr bool point_is_slot =
-      integer_index_storage<X> && !point_grid<X> && point_grid<P> && grid_of<X>.representable(lower_of<P>);
+      (integer_index_storage<X> || multiple_storage<X>) && !point_grid<X> && point_grid<P>
+      && grid_of<X>.representable(lower_of<P>);
     template <num_like X, num_like P>
     inline constexpr raw_t<X> point_slot_of =
-      static_cast<raw_t<X>>(exact_quotient(lower_of<P> - lower_of<X>, notch_of<X>));
+      static_cast<raw_t<X>>(raw_lo_exact<X> + exact_quotient(lower_of<P> - lower_of<X>, notch_of<X>));
 
     // num ⋈ num (⋈ = `cmp`: <=> or ==) in the cheapest exact form the two storages allow.
     template <num_like L, num_like R, class Cmp>
@@ -146,9 +147,8 @@ namespace q
         return cmp(raw_int64(lhs), rhs); // a 64-bit unsigned: sign-safe, by the cmp_* forms
       else if constexpr (scalar_index_cmp_fits<B, A>)
       {
-        // (An index raw: the value index is raw + Lower/Notch.)
         static_assert(notch_int64<B>.Fits);
-        return cmp((signed_numerator(lower_index64<B>) + raw_int64(lhs)) * notch_int64<B>.P,
+        return cmp(value_index<std::int64_t>(lhs) * notch_int64<B>.P,
                    static_cast<std::int64_t>(rhs) * notch_int64<B>.Q);
       }
       else

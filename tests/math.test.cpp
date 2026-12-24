@@ -585,7 +585,7 @@ TEST(MathIntegerTest, fractional_lattices) {
     static_assert(grid_of<decltype(math::lcm(halves{}, thirds{}))> == grid{0, 72}); // |x·y| / (1/6)
     for (int i = 0; i <= 16; ++i)
         for (int j = 0; j <= 9; ++j) {
-            const auto x = halves::from_raw(static_cast<halves::raw_type>(i), unsafe);
+            const auto x = halves::from_raw(static_cast<halves::raw_type>(i - 8), unsafe);
             const auto y = thirds::from_raw(static_cast<thirds::raw_type>(j), unsafe);
             const long a = 3 * std::abs(i - 8), b = 2 * j; // x = ±a/6, y = b/6
             EXPECT_EQ(rational{math::gcd(x, y)}, (rational{std::gcd(a, b), 6})) << i << " " << j;

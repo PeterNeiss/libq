@@ -2,6 +2,8 @@
 // Fixed point as grids: a notch of 1/2^n is a Qm.n format, and any other notch works the same way.
 // Products are exact, on a finer grid; storing back rounds by the policy.
 
+#include <array>
+#include <cstdint>
 #include <iomanip>
 #include <iostream>
 
@@ -46,6 +48,16 @@ int main()
     return 1;
   std::cout << "7.25 * 1.00390625 = " << b * gain << " -> Q8.8 " << *scaled << "\n";
   if (*scaled != "1863/256"_q) // 1863.25/256 rounds to 1863/256
+    return 1;
+
+  // A signed format's raw is its two's complement word, so Q15 samples in a buffer are read as they are.
+  using q15 = id<"[-1..1) 1/32768 round_half_away">;
+  const std::array<std::int16_t, 3> dma{16384, -32768, 3};
+  std::cout << "Q15 words";
+  for (const std::int16_t word : dma)
+    std::cout << " " << word << " = " << q15::from_raw(word, unsafe);
+  std::cout << "\n";
+  if (q15::from_raw(dma[0], unsafe) != 0.5_q || q15{-0.25}.raw() != -8192)
     return 1;
 
   // A 0.5 ℃ grid with its unit: readings are points, and body − room is a difference.

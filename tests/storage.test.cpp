@@ -794,3 +794,46 @@ using namespace q::formats;
 // A notch-0 point's numerator is its value.
 TEST(StorageArmTest, numerator_of_a_notch_zero_point) { EXPECT_TRUE((id<"[5]">{}.numerator() == 5)); }
 } // namespace reached_arms_tests
+
+// Below 0 a raw is value/notch where that is no wider than an index: a signed Q format's own word.
+namespace signed_word_tests {
+using namespace q;
+
+template <class T, class R>
+void every_word() {
+    static_assert(std::same_as<typename T::raw_type, R>);
+    const double n = 1 / static_cast<double>(static_cast<std::int64_t>(detail::abs_den(detail::notch64<T>.Den)));
+    for (int w = std::numeric_limits<R>::min(); w <= std::numeric_limits<R>::max(); ++w) {
+        const T x = T::from_raw(static_cast<R>(w), unsafe);
+        // The value is w notches, by the double, which holds it exactly; and every way back gives the word.
+        ASSERT_EQ(x.template to<double>(), w * n);
+        ASSERT_EQ(T::try_make(w * n).value().raw(), w);
+        ASSERT_EQ(T::from_step(x.step()).raw(), w);
+        ASSERT_EQ((-x).template to<double>(), -w * n);
+        ASSERT_EQ(x < 0, w < 0);
+        ASSERT_EQ(x == 0.5_q, w * n == 0.5);
+    }
+}
+TEST(SignedWordTest, a_q_format_is_its_word) {
+    every_word<id<"[-1..1) 1/32768">, std::int16_t>();
+    every_word<id<"[-1..1) 1/128">, std::int8_t>();
+    every_word<id<"[-128..128) 1/256">, std::int16_t>();
+    static_assert(std::same_as<id<"[-32768..32768) 1/65536">::raw_type, std::int32_t>);
+    static_assert(id<"[-1..1) 1/32768">{-0.5_q}.raw() == -16384);
+    // Off 0, from 0 up, or wider than an index: an unsigned index, as before.
+    static_assert(std::same_as<id<"[-3/2..5/2] 1">::raw_type, std::uint8_t>);
+    static_assert(std::same_as<id<"[200..400] 1/10">::raw_type, std::uint16_t>);
+    static_assert(std::same_as<id<"[-10..100] 1/2">::raw_type, std::uint8_t> && id<"[-10..100] 1/2">{0}.raw() == 20);
+}
+// The ends of int64: 2^64 values, one word each.
+TEST(SignedWordTest, words_of_64_bits) {
+    using wide = id<"[-4611686018427387904..4611686018427387904) 1/2">;
+    static_assert(std::same_as<wide::raw_type, std::int64_t>);
+    const wide lo = std::numeric_limits<wide>::min(), hi = std::numeric_limits<wide>::max();
+    EXPECT_EQ(lo.raw(), std::numeric_limits<std::int64_t>::min());
+    EXPECT_EQ(hi.raw(), std::numeric_limits<std::int64_t>::max());
+    EXPECT_TRUE(hi == 4611686018427387903.5_q);
+    EXPECT_TRUE(lo + hi == -0.5_q);
+    EXPECT_TRUE((id<"[-1..1] 1/2">{lo, clamp}) == -1);
+}
+} // namespace signed_word_tests

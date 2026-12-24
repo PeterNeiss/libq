@@ -61,9 +61,10 @@ Storage is a function of the grid alone, `raw_for_t<G>` in `grid.hpp`:
   Lower == Upper (a point)          ───▶  empty raw      (reads as index 0)
   Notch == 0                        ───▶  rational raw   (wide_rational where the bound passes 64 bits)
   more than 2⁶⁴ indices             ───▶  wide_int raw   (the index in 64-bit limbs)
-  deduces_value<G>: whole numbers,
-    and the value needs no wider
-    type than the index             ───▶  integer raw    (the raw IS the value)
+  raw_counts_from_zero<G>: whole
+    numbers, or values below 0 on a
+    lattice through 0, and no wider
+    type than the index             ───▶  integer raw    (value/Notch: the value, or a signed Q format's word)
   otherwise                         ───▶  unsigned raw   (the 0-based notch index)
 ```
 
@@ -77,11 +78,12 @@ raw holds. The groups are disjunctions of the leaves, so they subsume them in
 | ├ `rational_storage<B>` | `rational` | an exact 64-bit fraction |
 | ├ `fraction_storage<B>` | `wide_rational<K>` | a continuous grid whose bound passes 64 bits |
 | └ `integer_value_storage<B>` | a builtin integer | the plain value |
+| `multiple_storage<B>` | a signed builtin integer | value/Notch, for another notch than 1 |
 | `index_storage<B>` | | the raw is a 0-based index; value = Lower + raw·Notch |
 | ├ `point_storage<B>` | `point_slot` | a point's empty raw, read as index 0 |
 | ├ `integer_index_storage<B>` | a builtin integer | |
 | └ `wide_index_storage<B>` | `wide_int` | more than 2⁶⁴ indices |
-| `integer_storage<B>` | | `index_storage` or `integer_value_storage` |
+| `integer_storage<B>` | | `index_storage`, `integer_value_storage` or `multiple_storage` |
 
 Dispatch on the **storage concept, not on the raw type's signedness**: a
 whole-number grid above 0 has an unsigned raw that is the value. Three helpers read

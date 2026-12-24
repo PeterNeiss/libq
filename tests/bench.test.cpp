@@ -644,9 +644,9 @@ static void bench_fixed_point() {
         do_not_optimize(a + b);
     });
     q14g.run("num (raw-level)", [&] {
-        auto a = q14::from_raw(20000, unsafe);
+        auto a = q14::from_raw(5000, unsafe);
         ++i;
-        auto b = q14::from_raw(static_cast<std::uint16_t>(10000 + (i & 63)), unsafe);
+        auto b = q14::from_raw(static_cast<std::int16_t>(-3000 + static_cast<int>(i & 63)), unsafe);
         do_not_optimize((a + b).raw());
     });
 

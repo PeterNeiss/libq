@@ -202,7 +202,7 @@ namespace q::math::detail::engine
     }
     if (!InRange && !(j >= lo && j <= hi))
       return (j < lo || j > hi) && decided_past_end(j < lo, out); // NaN: neither
-    out = at_slot<Out>(static_cast<std::uint64_t>(static_cast<std::int64_t>(j - lo)));
+    out = from_value_index<Out>(static_cast<std::int64_t>(j));
     return true;
   }
 
@@ -415,7 +415,7 @@ namespace q::math::detail::engine
     {
       if (!InRange && (j < first || j > last))
         return decided_past_end(j < first, out);
-      out = at_slot<Out>(static_cast<std::uint64_t>(j) - static_cast<std::uint64_t>(first));
+      out = from_value_index<Out>(j);
     }
     else
     {

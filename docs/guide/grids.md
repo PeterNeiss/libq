@@ -103,7 +103,8 @@ wrap_counter<255> counter{255};
 
 A num stores one integer, its *raw*, and nothing else. The grid picks the
 smallest native integer that numbers every point: `id<"[0..100]">` is a
-`uint8_t`, `id<"[-40..85]">` an `int8_t`. [Storage](../advanced/storage.md) has
+`uint8_t`, `id<"[-40..85]">` an `int8_t`, and `id<"[-1..1) 1/32768">` an
+`int16_t` with the bits of a Q15. [Storage](../advanced/storage.md) has
 the rules, and [Writing fast code](fast-code.md#choosing-a-grid) says which grids
 are fast.
 

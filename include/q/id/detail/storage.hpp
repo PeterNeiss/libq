@@ -21,11 +21,12 @@ namespace q::detail
   //     rational_storage        a 64-bit rational
   //     fraction_storage        a wide_rational (continuous, past 64 bits)
   //     integer_value_storage   a builtin integer
+  //   multiple_storage          a builtin integer, value/Notch ≠ value: a lattice through 0 with values below 0
   //   index_storage: the raw is a 0-based slot index; value = Lower + raw·Notch
   //     point_storage           empty: one slot, the value is in the type
   //     integer_index_storage   a builtin integer
   //     wide_index_storage      a wide_int (more than 2^64 slots)
-  //   integer_storage = index_storage | integer_value_storage
+  //   integer_storage = index_storage | integer_value_storage | multiple_storage
   //
   // Concepts, so that the groups subsume their leaves and can constrain helpers.
   template <typename B>
@@ -35,15 +36,16 @@ namespace q::detail
   template <typename B>
   concept fraction_storage = num_like<B> && wide_rational_like<raw_t<B>>;
 
-  // Whether an integer raw holds the value itself, not a slot index (grid.hpp deduces_value).
-  template <num_like B>
-  inline constexpr bool integer_raw_holds_value = deduces_value<grid_of<B>>;
+  template <typename B>
+  concept integer_value_storage =
+    num_like<B> && std::integral<raw_t<B>> && raw_counts_from_zero<grid_of<B>> && bool(notch_of<B> == 1);
 
   template <typename B>
-  concept integer_value_storage = num_like<B> && std::integral<raw_t<B>> && integer_raw_holds_value<B>;
+  concept multiple_storage =
+    num_like<B> && std::integral<raw_t<B>> && raw_counts_from_zero<grid_of<B>> && bool(notch_of<B> != 1);
 
   template <typename B>
-  concept integer_index_storage = num_like<B> && std::integral<raw_t<B>> && !integer_raw_holds_value<B>;
+  concept integer_index_storage = num_like<B> && std::integral<raw_t<B>> && !raw_counts_from_zero<grid_of<B>>;
 
   // A point's raw acts as index slot 0.
   template <typename B>
@@ -60,10 +62,10 @@ namespace q::detail
   concept index_storage = point_storage<B> || integer_index_storage<B> || wide_index_storage<B>;
 
   template <typename B>
-  concept integer_storage = index_storage<B> || integer_value_storage<B>;
+  concept integer_storage = index_storage<B> || integer_value_storage<B> || multiple_storage<B>;
 
   // The same raw type and encoding: only then does one num's raw mean the same as another's.
-  // ({5, 100} holds values, {5, 1000} an index.)
+  // ({200, 300} holds an index, {5, 100} the value.)
   template <num_like L, num_like R>
   inline constexpr bool same_storage = std::is_same_v<raw_t<L>, raw_t<R>> && index_storage<L> == index_storage<R>;
 
@@ -142,14 +144,15 @@ namespace q::detail
   struct index_double_codec
   {
     bool         Ok;
-    std::int64_t LowerIndex; // Lower / Notch
+    std::int64_t LowerIndex; // Lower / Notch, 0 for a raw that counts from 0
     std::int64_t P;          // Notch numerator
     double       Q;          // Notch denominator
   };
   template <num_like B>
   inline constexpr index_double_codec index_double = []
   {
-    if constexpr (!integer_index_storage<B> || !anchored<B> || wide_valued<B> || !value_indices_fit64<B>)
+    if constexpr ((!integer_index_storage<B> && !multiple_storage<B>) || !anchored<B> || wide_valued<B>
+                  || !value_indices_fit64<B>)
       return index_double_codec{};
     else
     {
@@ -162,7 +165,7 @@ namespace q::detail
       if (m > k53 / n.Num)
         return index_double_codec{};
       return index_double_codec{
-        true, signed_numerator(lo), static_cast<std::int64_t>(n.Num), static_cast<double>(abs_den(n.Den))};
+        true, multiple_storage<B> ? 0 : signed_numerator(lo), static_cast<std::int64_t>(n.Num), static_cast<double>(abs_den(n.Den))};
     }
   }();
 
@@ -421,7 +424,7 @@ namespace q::detail
   constexpr raw_t<B> q_format_encode(std::int64_t value) noexcept
   {
     constexpr std::int64_t nd{notch_int64<B>.Q};
-    return raw_cast<B>((value - lower_int64<B>) * nd);
+    return raw_cast<B>(index_storage<B> ? (value - lower_int64<B>) * nd : value * nd);
   }
 
   // The value of a num on an integer lattice as int64, which the caller proves holds it.
@@ -432,30 +435,20 @@ namespace q::detail
     if constexpr (value_storage<B>)
       return raw_int64(b);
     else // in uint64: raw·Notch can pass int64 although the value fits
-      return static_cast<std::int64_t>(
-        static_cast<std::uint64_t>(lower_int64<B>) + static_cast<std::uint64_t>(raw_int64(b)) * notch64<B>.Num);
+      return static_cast<std::int64_t>((index_storage<B> ? static_cast<std::uint64_t>(lower_int64<B>) : 0)
+                                       + static_cast<std::uint64_t>(raw_int64(b)) * notch64<B>.Num);
   }
 
-  // Stores an integer of B on an integer lattice (a fold count, a native quotient or remainder).
-  template <num_like B>
-  constexpr void from_value(B& b, std::int64_t val)
-  {
-    static_assert(notch64<B>.Num != 0 && abs_den(notch64<B>.Den) == 1 && abs_den(lower64<B>.Den) == 1);
-    if constexpr (value_storage<B>)
-      b = B::from_raw(raw_cast<B>(val), unsafe);
-    else
-      b = B::from_raw(
-        raw_cast<B>((static_cast<std::uint64_t>(val) - static_cast<std::uint64_t>(lower_int64<B>)) / notch64<B>.Num),
-        unsafe);
-  }
-
-  // The raw of L's limits. An index raw starts at 0, a value raw at Lower, which an offset has to add back.
+  // The raw of L's limits. An index raw starts at 0, any other integer raw at Lower/Notch, which an offset has to add
+  // back.
   // (if constexpr: naming lower_int64 instantiates it, and an index raw's grid may have limits past 64 bits.)
   template <num_like B>
   inline constexpr std::int64_t raw_lo = []
   {
     if constexpr (integer_value_storage<B>)
       return lower_int64<B>;
+    else if constexpr (multiple_storage<B>)
+      return static_cast<std::int64_t>(grid_numerator(multiples<grid_of<B>>.Lower));
     else
       return std::int64_t{0};
   }();
@@ -465,15 +458,17 @@ namespace q::detail
   {
     if constexpr (integer_value_storage<B>)
       return upper_int64<B>;
+    else if constexpr (multiple_storage<B>)
+      return static_cast<std::int64_t>(grid_numerator(multiples<grid_of<B>>.Upper));
     else
       return static_cast<std::int64_t>(max_index_of<B>);
   }();
 
   // The exact raw range, which sizes the work types below.
   template <num_like B>
-  inline constexpr grid_int raw_lo_exact = index_storage<B> ? grid_int{0} : grid_numerator(lower_of<B>);
+  inline constexpr grid_int raw_lo_exact = index_storage<B> ? grid_int{0} : grid_numerator(lower_index_of<B>);
   template <num_like B>
-  inline constexpr grid_int raw_hi_exact = index_storage<B> ? steps_of<B>() : grid_numerator(upper_of<B>);
+  inline constexpr grid_int raw_hi_exact = index_storage<B> ? steps_of<B>() : grid_numerator(upper_index_of<B>);
 
   // The bits that hold every value in a list.
   constexpr int signed_value_bits(std::initializer_list<grid_int> vals) noexcept
@@ -492,6 +487,19 @@ namespace q::detail
   {
     return raw_cast<L>(
       static_cast<std::uint64_t>(offset) + static_cast<std::uint64_t>(raw_lo<L>)); // raw_lo: 0 for an index raw
+  }
+
+  // Stores an integer of B on an integer lattice (a fold count, a native quotient or remainder).
+  template <num_like B>
+  constexpr void from_value(B& b, std::int64_t val)
+  {
+    static_assert(notch64<B>.Num != 0 && abs_den(notch64<B>.Den) == 1 && abs_den(lower64<B>.Den) == 1);
+    if constexpr (value_storage<B>)
+      b = B::from_raw(raw_cast<B>(val), unsafe);
+    else
+      b = B::from_raw(raw_from_offset<B>((static_cast<std::uint64_t>(val) - static_cast<std::uint64_t>(lower_int64<B>))
+                                         / notch64<B>.Num),
+                      unsafe);
   }
 
   // Raw → offset, the inverse, in uint64.

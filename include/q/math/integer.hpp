@@ -375,11 +375,12 @@ namespace q::math
       {
         constexpr W lo{static_cast<W>(grid_numerator(lower_of<R>))};
         constexpr W n {static_cast<W>(grid_numerator(notch_of<R>))};
-        return R::from_raw(raw_cast<R>(W::divmod(v - lo, n).Quotient), unsafe);
+        return R::from_raw(raw_of_slot<R>(W::divmod(v - lo, n).Quotient), unsafe);
       }
       else
-        return R::from_raw(raw_cast<R>((static_cast<std::uint64_t>(v) - static_cast<std::uint64_t>(lower_int64<R>))
-                                       / notch64<R>.Num),
+        return R::from_raw(raw_from_offset<R>((static_cast<std::uint64_t>(v)
+                                               - static_cast<std::uint64_t>(lower_int64<R>))
+                                              / notch64<R>.Num),
                            unsafe);
     }
 

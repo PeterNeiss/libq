@@ -449,6 +449,19 @@ TEST(UnitsMdspanTest, accessors) {
     EXPECT_EQ(raw[1], 42);
 }
 
+// A buffer of signed Q15 words is read, and written, in place.
+TEST(UnitsMdspanTest, a_q15_buffer) {
+    using q15   = id<"[-1..1) 1/32768 round_half_away|clamp">;
+    using words = std::extents<std::size_t, 4>;
+    std::array<std::int16_t, 4> dma{16384, -32768, 1, -1};
+    const std::mdspan<q15, words, std::layout_right, raw_accessor<q15, const std::int16_t>> in{dma.data()};
+    EXPECT_TRUE(in[0] == 0.5_q && in[1] == -1 && in[2] == "1/32768"_q && in[3] == "-1/32768"_q);
+    EXPECT_TRUE(sum(in) == -0.5_q);
+    const std::mdspan<q15, words, std::layout_right, raw_accessor<q15, std::int16_t>> out{dma.data()};
+    out[2] = q15{-0.25};
+    EXPECT_EQ(dma[2], -8192);
+}
+
 TEST(UnitsMdspanTest, view_in_keeps_the_raw) {
     std::array<km, 2> k{km{1, si::kilo(si::metre)}, km{3, si::kilo(si::metre)}};
     const auto        mm = view_in(std::mdspan{k.data(), std::extents<std::size_t, 2>{}}, si::milli(si::metre));

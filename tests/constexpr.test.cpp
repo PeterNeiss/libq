@@ -189,9 +189,9 @@ TEST(ConstexprTest, constexpr_storage_min_picks_the_smallest_fitting_raw) {
     // notch 0 → rational raw
     static_assert(std::is_same_v<raw_t<id<"[-10..10] <1000>">>, rational>);
 
-    // fractional notch with unsigned offset (signed lower forced into offset
-    // encoding because notch != 1).
-    static_assert(std::is_same_v<raw_t<id<key{grid{{-5, 5}, rational{1u, 2}}}>>, std::uint8_t>);
+    // another notch below 0 → value/notch, an unsigned offset where that is narrower
+    static_assert(std::is_same_v<raw_t<id<key{grid{{-5, 5}, rational{1u, 2}}}>>, std::int8_t>);
+    static_assert(std::is_same_v<raw_t<id<key{grid{{-5, 100}, rational{1u, 2}}}>>, std::uint8_t>);
 }
 
 // constexpr: storage-kind classification

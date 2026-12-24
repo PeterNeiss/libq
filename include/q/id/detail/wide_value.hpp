@@ -636,10 +636,13 @@ namespace q::detail
       return raw_t<L>{};
     else if constexpr (index_storage<L>)
       return static_cast<raw_t<L>>(offset);
-    else // an integer value raw on a whole-number grid: raw == J (Notch 1)
+    else // a raw that counts from 0: the value index J
     {
-      static_assert(integer_value_storage<L>, "raw_of_slot: a slot needs a notched grid");
-      return static_cast<raw_t<L>>(offset + static_cast<W>(slot_base<L>));
+      static_assert(integer_storage<L>, "raw_of_slot: a slot needs a notched grid");
+      if constexpr (std::same_as<W, grid_int>)
+        return static_cast<raw_t<L>>(offset + slot_base<L>);
+      else // (modulo W: an unsigned offset plus a negative base)
+        return static_cast<raw_t<L>>(offset + slot_base<L>.template truncate_to<W>());
     }
   }
 
@@ -789,8 +792,8 @@ namespace q::detail
       return Result::from_raw(static_cast<raw_t<Result>>((j - static_cast<W>(base)) / static_cast<W>(scale)),
                               unsafe);
     }
-    else // integer values counted in Unit = 1/k
-      return Result::from_raw(static_cast<raw_t<Result>>(j / static_cast<W>(exact_quotient(grid_number{1}, Unit))),
+    else // a raw that counts from 0
+      return Result::from_raw(static_cast<raw_t<Result>>(j / static_cast<W>(exact_quotient(notch_of<Result>, Unit))),
                               unsafe);
   }
 

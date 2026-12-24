@@ -158,22 +158,22 @@ TEST(FastPathTest, cross_grid_stores_match_the_exact_store) {
 // numerator spans most of int64.
 template <policy_flag F>
 void products_stored_back() {
-    using q1616                   = id<"[-30000..30000] 1/65536">; // raw: the index from Lower, 0 … 3932160000
+    using q1616                   = id<"[-30000..30000] 1/65536">; // raw: value·65536, ±1966080000
     using half                    = id<"[1/2..201/2] 1">;
-    constexpr std::int64_t raws[] = {0,
+    constexpr std::int32_t raws[] = {-1966080000,
+                                     -1966079999,
+                                     -1966014465,
+                                     -1966014463,
+                                     -1842623211,
+                                     -65536,
+                                     0,
                                      1,
-                                     65535,
-                                     65537,
-                                     123456789,
-                                     1966014464,
-                                     1966080000,
-                                     1966080001,
-                                     1966145536,
-                                     2000000000,
-                                     3932159999,
-                                     3932160000};
-    for (const std::int64_t a : raws)
-        for (const std::int64_t b : raws)
+                                     65536,
+                                     33920000,
+                                     1966079999,
+                                     1966080000};
+    for (const std::int32_t a : raws)
+        for (const std::int32_t b : raws)
             expect_same<q1616, F>(q1616::from_raw(a, unsafe) * q1616::from_raw(b, unsafe), "q1616*q1616");
     for (const auto a : values<half>)
         for (const auto b : {half{0.5_q}, half{1.5_q}, half{50.5_q}, half{100.5_q}})
@@ -313,16 +313,16 @@ TEST(FastPathTest, binary_notches_print_as_the_fraction_printer) {
     binary_text<id<"[-1..1] 1/524288">>();
     binary_text<id<"[-3..5] 1/2">>();
     using q1616 = id<"[-100000..100000] 1/65536">; // a sample
-    for (const std::int64_t raw : {std::int64_t{0},
-                                   std::int64_t{1},
-                                   std::int64_t{65535},
-                                   std::int64_t{65536},
-                                   std::int64_t{6553600000} - 1,
-                                   std::int64_t{6553600000},
-                                   std::int64_t{6553600001},
-                                   std::int64_t{13107200000} - 3,
-                                   std::int64_t{13107200000}}) {
-        const q1616        b = q1616::from_raw(raw, unsafe);
+    for (const std::int64_t step : {std::int64_t{0},
+                                    std::int64_t{1},
+                                    std::int64_t{65535},
+                                    std::int64_t{65536},
+                                    std::int64_t{6553600000} - 1,
+                                    std::int64_t{6553600000},
+                                    std::int64_t{6553600001},
+                                    std::int64_t{13107200000} - 3,
+                                    std::int64_t{13107200000}}) {
+        const q1616        b = q1616::from_step(step).value();
         const bd::rational r = bd::as_rational(b);
         EXPECT_EQ(to_string(b), bd::fraction_to_string_u64(r.Den < 0, r.Num, bd::abs_den(r.Den), 0));
     }
@@ -336,8 +336,8 @@ void dot_sweep(std::mt19937_64& g) {
     for (int trial = 0; trial < 2000; ++trial) {
         std::array<q, 8> a{}, b{};
         for (std::size_t i = 0; i < 8; ++i) {
-            a[i] = q::from_raw(static_cast<std::uint32_t>(g() % 65537), unsafe);
-            b[i] = q::from_raw(static_cast<std::uint32_t>(g() % 65537), unsafe);
+            a[i] = q::from_raw(static_cast<std::int32_t>(g() % 65537) - 32768, unsafe);
+            b[i] = q::from_raw(static_cast<std::int32_t>(g() % 65537) - 32768, unsafe);
         }
         const auto d     = dot<Out>(std::mdspan{a.data(), std::extents<std::size_t, 8>{}},
                                     std::mdspan{b.data(), std::extents<std::size_t, 8>{}});

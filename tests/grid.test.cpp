@@ -77,13 +77,21 @@ TEST(GridTest, grid_storage_min_selection) {
     static_assert(std::is_same_v<raw_for_t<grid{-32000, 32000, 1}>, std::int16_t>);
 
     // Lower above 0: the value when it is no wider than the index, else the index
-    static_assert(deduces_value<grid{5, 100, 1}> && std::is_same_v<raw_for_t<grid{5, 100, 1}>, std::uint8_t>);
-    static_assert(deduces_value<grid{1024, 65535, 1}>);
+    static_assert(raw_counts_from_zero<grid{5, 100, 1}> && std::is_same_v<raw_for_t<grid{5, 100, 1}>, std::uint8_t>);
+    static_assert(raw_counts_from_zero<grid{1024, 65535, 1}>);
     static_assert(std::is_same_v<raw_for_t<grid{1024, 65535, 1}>, std::uint16_t>);
-    static_assert(!deduces_value<grid{200, 300, 1}> && std::is_same_v<raw_for_t<grid{200, 300, 1}>, std::uint8_t>);
-    // a notched or offset lattice keeps the index
-    static_assert(!deduces_value<grid{{0, 1}, rational{1, 256}}>);
-    static_assert(!deduces_value<grid{{0.5_r, 10.5_r}, 1}>);
+    static_assert(!raw_counts_from_zero<grid{200, 300, 1}> && std::is_same_v<raw_for_t<grid{200, 300, 1}>, std::uint8_t>);
+    // another notch from 0 up, or a lattice off 0, keeps the index
+    static_assert(!raw_counts_from_zero<grid{{0, 1}, rational{1, 256}}>);
+    static_assert(!raw_counts_from_zero<grid{{0.5_r, 10.5_r}, 1}>);
+    static_assert(!raw_counts_from_zero<grid{{200, 400}, rational{1, 10}}>);
+    // … and with values below 0 it is value/notch where no wider: a signed Q format's own pattern
+    static_assert(std::is_same_v<raw_for_t<grid{{-1, 1}, per<32768>, bounds::half_open}>, std::int16_t>);
+    static_assert(std::is_same_v<raw_for_t<grid{{-32768, 32768}, per<65536>, bounds::half_open}>, std::int32_t>);
+    static_assert(std::is_same_v<raw_for_t<grid{{-40, 60}, 0.5_r}>, std::int8_t>);
+    static_assert(std::is_same_v<raw_for_t<grid{{-60, 60}, 5}>, std::int8_t>);
+    static_assert(!raw_counts_from_zero<grid{{-10, 100}, 0.5_r}>); // −20..200 needs 16 bits, 0..220 eight
+    static_assert(std::is_same_v<raw_for_t<grid{{-10, 100}, 0.5_r}>, std::uint8_t>);
 }
 
 // grid arithmetic

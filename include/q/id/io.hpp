@@ -424,7 +424,7 @@ namespace q
       {
         // A notch 1/K: the integer part, then the fraction's decimals.
         constexpr std::int64_t K  {notch_int64<B>.Q};
-        const std::int64_t     num{raw_int64(b) + lower_int64<B> * K};
+        const std::int64_t     num{value_index<std::int64_t>(b)}; // the value times K
         const std::uint64_t    a  {num < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(num)
                                  : static_cast<std::uint64_t>(num)};
         if (num < 0)

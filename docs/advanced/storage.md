@@ -10,7 +10,8 @@ The raw is the smallest native integer that numbers every point of the grid:
 | Grid | Raw | Example |
 |---|---|---|
 | whole numbers, notch 1 | the value itself, where that needs no wider type than an index | `id<"[5..100]">`: `uint8_t`; `id<"[-40..85]">`: `int8_t`; `id<"[-255..255]">`: `int16_t` |
-| any other notch, or a Lower that would need a wider type | an unsigned index: the value is Lower + raw · Notch | `id<"[-5..5] 0.5">`: `uint8_t`; `id<"[200..300]">`: `uint8_t` |
+| another notch, with values below 0 | value/notch, signed, where that needs no wider type than an index and 0 is on the lattice | `id<"[-1..1) 1/32768">`: `int16_t`, a Q15; `id<"[-40..60] 0.5">`: `int8_t` |
+| anything else | an unsigned index: the value is Lower + raw · Notch | `id<"[0..1) 1/256">` and `id<"[200..300]">`: `uint8_t`; `id<"[-10..100] 0.5">`: `uint8_t`, since value/notch needs 16 bits |
 | more than 2⁶⁴ points | a `wide_int` of as many 64-bit limbs as needed | `id<"[0..0x1p100]">`: 2 limbs |
 | a single point | nothing: the value is in the type | `5_q`: 0 bytes as a `[[no_unique_address]]` member |
 | continuous | a fraction of two 64-bit integers, or of wider ones where the bound needs them | `id<"[-10..10] <1000>">`, exact quotients |

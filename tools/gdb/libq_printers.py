@@ -98,16 +98,21 @@ class Grid:
         return ("" if unit == "1" else unit) + (origin[1] if origin else "")
 
     @property
-    def holds_values(self):
-        """Whether an integer raw is the value itself, not its step from Lower (deduces_value, id/grid.hpp)."""
-        lo, hi = self.lower, self.upper
-        if self.notch != 1 or lo.denominator != 1 or lo == hi:
+    def counts_from_zero(self):
+        """Whether an integer raw is value/notch, not the step from Lower (raw_counts_from_zero, id/grid.hpp)."""
+        if self.lower == self.upper:
             return False
+        lo, hi = self.lower / self.notch, self.upper / self.notch  # as multiples of the notch
         if lo == 0:
-            return True
-        if lo < -(2**63) or hi >= 2**63:
+            return self.notch == 1
+        if lo.denominator != 1 or lo < -(2**63) or hi >= 2**63 or hi - lo >= 2**64:
             return False
-        return lo < 0 or storage_bytes(hi) <= storage_bytes(hi - lo)
+        if self.notch == 1 and lo < 0:
+            return True
+        if lo > 0:
+            return self.notch == 1 and storage_bytes(hi) <= storage_bytes(hi - lo)
+        signed = storage_bytes(2 * max(-lo - 1, hi, 0) + 1)  # a sign bit above the magnitude
+        return signed <= storage_bytes(hi - lo)
 
     def contains(self, value):
         return self.lower <= value <= self.upper
@@ -183,7 +188,7 @@ class IdPrinter:
             shown = f"{num}/{den}"
         else:
             shown = integer_of(raw)
-            value = Fraction(shown) if grid.holds_values else grid.lower + shown * grid.notch
+            value = shown * grid.notch if grid.counts_from_zero else grid.lower + shown * grid.notch
         if value is None or not grid.contains(value):
             return f"<no value of {grid.interval}: raw {shown}>"
         return grid.text(value)
