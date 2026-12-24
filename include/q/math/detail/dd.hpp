@@ -993,6 +993,53 @@ namespace q::math::detail::dd
     return fast_two_sum(s2.Hi, (s1.Lo + s2.Lo) + lo);
   }
 
+  // cos r = 1 + r²·C(r²), C = −1/2! + z/4! − z²/6!.
+  inline constexpr fpk::poly<3> quick_cos_c =
+    fpk::series<3>([](int k) { return fpk::term{k % 2 ? 1.0 : -1.0, fpk::factorial(2 * k + 2)}; });
+
+  // sin and cos of a double x, for notches far above their bound: the lean kernel with one error-free product.
+  // With r = rh + rl (rl past rh's last place, as c2's part stays there), z = rh² and A, B the table's:
+  //   A + B·sin r + A·(cos r − 1) = s + lo,  s = A.Hi + B.Hi·rh rounded, which is error-free,
+  //   lo = B.Lo·rh + A.Lo + B.Hi·ts + A.Hi·cm,  ts = rh·z·S(z) + rl,  cm = z·C(z) − rh·rl, all in double.
+  // The sum stays as it is: |lo| ≤ Low, not half a last place of s (dd_decide takes that bound).
+  // The last bits of 1.5·2^52 + x·128/π hold n, the nearest integer, and the last 8 of them the table's index.
+  // quickTrig_err (proofs/Libq/QuickTrig.lean) proves the kernel within Abs + Per·max(1, |x|):
+  // - Abs: cm's truncation z⁴/8! (1.3·10^-20), and five roundings at the size of z/2: z, C's last two sums, cm, lo;
+  // - Per: c2's part of rl grows with x, and the kernel leaves out rl·(cos r − 1) and rl²/2.
+  struct quick_trig
+  {
+    static constexpr double Abs = up(6e-20);
+    static constexpr double Per = up(3.1e-21);
+    static constexpr double Low = 0x1p-13;
+  };
+
+  [[gnu::always_inline]] inline dd quick_rotate(dd a, dd b, double rh, double ts, double cm) noexcept
+  {
+    const dd     p {two_prod(b.Hi, rh)};
+    const dd     s {fast_two_sum(a.Hi, p.Hi)};
+    const double lo{__builtin_fma(b.Lo, rh, a.Lo + p.Lo)};
+    return {s.Hi, __builtin_fma(a.Hi, cm, __builtin_fma(b.Hi, ts, s.Lo + lo))};
+  }
+
+  template <bool Cos, dd_type D>
+  [[gnu::always_inline]] inline D quick_sincos(double x) noexcept
+  {
+    using C = consts<D>;
+    constexpr double    c2{C::PiBy128[2] + C::PiBy128[3]};
+    const double        nm{__builtin_fma(x, inv_pi_by_128, 0x1.8p52)};
+    const double        n {nm - 0x1.8p52};
+    const std::uint64_t j {std::bit_cast<std::uint64_t>(nm)};
+    const double        t {__builtin_fma(-n, C::PiBy128[0], x)};
+    const dd            r {fast_two_sum(t, -(n * C::PiBy128[1]))};
+    const double        rh{r.Hi}, rl{__builtin_fma(-n, c2, r.Lo)};
+    const double        z {rh * rh};
+    const double        ts{__builtin_fma(rh * z, fpk::horner(z, lean_sin_c.C), rl)};
+    const double        cm{__builtin_fma(z, fpk::horner(z, quick_cos_c.C), -(rh * rl))};
+    const D&            sa{C::Sin[static_cast<std::size_t>(j & 255)]};
+    const D&            ca{C::Sin[static_cast<std::size_t>((j + 64) & 255)]};
+    return Cos ? quick_rotate(ca, neg(sa), rh, ts, cm) : quick_rotate(sa, ca, rh, ts, cm);
+  }
+
   // e^r − 1 = r + r²·P(r), P = 1/2! + r/3! + r²/4! + r³/5!.
   inline constexpr fpk::poly<4> lean_exp_c =
     fpk::series<4>([](int k) { return fpk::term{1.0, fpk::factorial(k + 2)}; });

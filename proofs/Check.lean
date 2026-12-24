@@ -196,6 +196,24 @@ def check (f : Array String) : Bool := Id.run do
     let v := if full then machine.fullTrig cosine x else machine.leanTrig cosine x
     return v.hi = d 5 ∧ v.lo = d 6 ∧ machine.ddTrigBound (d 7) (d 8) x.hi = d 9
       ∧ (if full then 183 / 2 ^ 106 else 412 / 10 ^ 24) ≤ d 7 ∧ 302 / 100 / 2 ^ 106 ≤ d 8 -- what the proofs ask for
+  | "quick_trig" =>
+    let v := machine.quickTrig (z 1 = 1) (d 2)
+    return v.hi = d 3 ∧ v.lo = d 4 ∧ 6 / 10 ^ 20 ≤ d 5 ∧ 31 / 10 ^ 22 ≤ d 6 ∧ 76 / 10 ^ 6 ≤ d 7 ∧ |v.lo| ≤ d 7
+  | "quick_try" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let inRange := z 8 = 1
+    let x := d 17
+    let slot (margin bound : ℚ) (v : DD ℚ) : Option ℤ :=
+      match (machine.ddTry o inRange (d 9) (d 10) margin v bound).bind (o.finish inRange) with
+      | some (.slot j) => some j
+      | _ => none
+    let X : DD ℚ := ⟨x, 0⟩
+    let j := slot (d 12) (d 14) (machine.quickPair o (machine.quickTrig cosine x))
+      <|> slot (d 11) (machine.ddTrigBound (d 15) (d 16) x) (machine.fullTrig cosine X)
+    return j = opt 19 ∧ ddConsts o (d 9) (d 10) (d 11) (z 18).toNat -- and what `trig_determinism` asks of the quick kernel:
+      ∧ (if o.Dyadic then 99 / 100 * ((d 13 * (o.q / o.p) + 2) * (2 * u)) ≤ d 12 else d 11 ≤ d 12)
+      ∧ 6 / 10 ^ 20 + 31 / 10 ^ 22 * max 1 |x| ≤ d 14
+      ∧ (inRange → o.first * o.p ≤ -(o.q : ℤ) ∧ (o.q : ℤ) ≤ o.last * o.p)
   | "P" =>
     let full := z 1 = 1
     let x : DD ℚ := ⟨d 2, d 3⟩

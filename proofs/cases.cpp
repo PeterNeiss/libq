@@ -666,6 +666,28 @@ void dd_trig(std::int64_t set, double abs, int n)
   }
 }
 
+// quick_trig  the quick kernel's sin (0) or cos (1) of a double: x, the two parts, and its constants.
+void quick_trig(int n)
+{
+  while (n-- > 0)
+  {
+    double x{(2 * unit01() - 1) * std::ldexp(1.0, 20 - below(60))};
+    if (rng() % 4 == 0) // next to a step of the reduction
+      x = std::nearbyint(x) * (fpk::pi_double / 128);
+    if (n % 100 == 0)
+      x = n % 200 == 0 ? 0.0 : 0x1p20;
+    if (!(std::fabs(x) <= 0x1p20))
+      continue;
+    const bool    cos{rng() % 2 != 0};
+    const ddk::dd v{cos ? ddk::quick_sincos<true, ddk::dd>(x) : ddk::quick_sincos<false, ddk::dd>(x)};
+    std::cout << "quick_trig";
+    put(std::int64_t{cos});
+    for (const double d : {x, v.Hi, v.Lo, ddk::quick_trig::Abs, ddk::quick_trig::Per, ddk::quick_trig::Low})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
 // P: exp of the double-double kernels, as S.
 template <class Set>
 void dd_exp(std::int64_t set, double rel, double red, int n)
@@ -800,12 +822,47 @@ void dd_inputs(int n)
   }
 }
 
+// quick_try  dd_attempt of sin (Fn 0) or cos (1) onto Out where the quick kernel goes first: dd_decide's constants for it
+// and for the full kernel, the quick bound, the full kernel's constants, the start precision, and the index.
+template <int Fn, class K, class Out, class In>
+void quick_attempts(int n)
+{
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double part{engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100};
+  constexpr double margin{part + (most * 0x1p-53 + 2) * 0x1p-52};
+  constexpr double scale{ddk::div(engine::notch_q_dd<Out>, engine::notch_p_dd<Out>).Hi};
+  constexpr double quick{
+    engine::dyadic_notch<Out> ? part + (ddk::quick_trig::Low * scale + 2) * 0x1p-52 : margin};
+  while (n-- > 0)
+  {
+    const In   in{random_num<In>()};
+    Out        r{};
+    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    output<Out>("quick_try");
+    put(std::int64_t{Fn}), put(std::int64_t{engine::most_in_range<Out, K>});
+    for (const double d : {lo, hi, margin, quick, ddk::quick_trig::Low, engine::quick_bound<engine::in_max<In>>,
+                           ddk::full_trig::Abs, ddk::trig_reduce_err, engine::input_double(in)})
+      put(d);
+    put(std::int64_t{engine::start_bits<Out>});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
 // Z: dd_attempt of sin, cos, exp, log, exp2, log2, log10, sinh, cosh and tanh (0 to 9) onto Out, with the constants of
 // dd_decide, both kernels' constants and bounds, and the start precision.
 template <int Fn, class K, class Out, class In>
 void dd_attempts(int n)
 {
   static_assert(engine::dd_output<Out> && engine::dd_input<In>);
+  if constexpr (engine::quick_first<Out, K, In>)
+    return quick_attempts<Fn, K, Out, In>(n);
   using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
   constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
   constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
@@ -1688,7 +1745,7 @@ inline wide_rational<1> ahyp_argument(int fn, int mag)
   const bool minus{rng() % 2 == 0};
   if (rng() % 8 == 0) // the exact point, or next to it
   {
-    const std::int64_t k{below(3)};
+    const std::int64_t d{below(3)}, k{fn == 2 ? std::min(d, den - 1) : d}; // (atanh's stay below 1)
     return fn == 1 ? wide_rational<1>{wide_sint<1>{den + k}, wide_sint<1>{den}} : wide_rational<1>{wide_sint<1>{minus ? -k : k}, wide_sint<1>{den}};
   }
   if (fn == 2)
@@ -2935,6 +2992,7 @@ int main(int argc, char** argv)
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
   constants(), tables(), operations(200);
   dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
+  quick_trig(1000);
   dd_exp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 500), dd_exp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 500);
   dd_log<ddk::lean>(0, ddk::lean_log::Abs, ddk::lean_log::Per, 500);
   dd_log<ddk::full>(1, ddk::full_log::Abs, ddk::full_log::Per, 500);
@@ -2965,6 +3023,10 @@ int main(int argc, char** argv)
   using engine::fp_sin, engine::fp_cos, engine::fp_exp, engine::fp_log;
   dd_attempts<0, fp_sin, id<"[-1..1] 1/1099511627776 round_ceil">>(20);
   dd_attempts<1, fp_cos, id<"[-1..1] 1/1000000000000000 round_half_away">>(20);
+  dd_attempts<0, fp_sin, id<"[-1..1] 1/4503599627370496 round_half_even">, id<"[-4..4] 1/1048576">>(200);
+  dd_attempts<1, fp_cos, id<"[-1/2..1/2] 1/144115188075855872 round_floor|clamp">, id<"[-4..4] 1/1048576">>(200);
+  dd_attempts<1, fp_cos, id<"[-1..1] 1/1125899906842624 round_toward_zero">, id<"[-1000..1000] 1/4096">>(200);
+  dd_attempts<0, fp_sin, id<"[-1000..1000] 1/100000000000000 round_ceil">, id<"[-100..100] 1/1099511627776">>(200);
   dd_attempts<0, fp_sin, id<"[-1/2..1/2] 1/1208925819614629174706176 round_floor|clamp">>(20);
   dd_attempts<1, fp_cos, id<"[-2..2] 1/1000000000000000000000000 round_half_even">>(20);
   dd_attempts<2, fp_exp, id<"[0..1000000] 1/1099511627776 round_half_away|clamp">>(20);

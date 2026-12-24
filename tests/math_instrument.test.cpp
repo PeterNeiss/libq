@@ -247,6 +247,40 @@ TEST(MathInstrumentTest, fine_notches_take_the_dd_tier) {
 }
 #undef FINE_CHECK
 
+// The quick kernel of sin and cos (dd.hpp), which leaves its sum as it is: of a double onto notches from 2^-41
+// to 2^-58, dyadic or not, whether the output holds [-1, 1] or cuts it, for small arguments and large ones.
+namespace {
+template <class Out, class In, bool Quick = true>
+void quick_check(const char* what) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(engine::quick_first<Out, engine::fp_sin, In> == Quick);
+    static_assert(engine::quick_first<Out, engine::fp_cos, In> == Quick);
+    static_assert(!engine::quick_first<Out, engine::fp_atan, In>);
+#endif
+    fine_check<In>(what, [](auto x, auto) { return am::sin<Out>(x); });
+    fine_check<In>(what, [](auto x, auto) { return am::cos<Out>(x); });
+}
+} // namespace
+TEST(MathInstrumentTest, the_quick_kernel_gives_the_integer_paths_results) {
+    const counts before = read();
+    using near = id<"[-4..4] 0x1p-20">;
+    using far  = id<"[-1000..1000] 0x1p-12">;
+    using fine = id<"[-8..8] 0x1p-45">;
+    quick_check<id<"[-1..1] 0x1p-52 round_half_away">, near>("2^-52");
+    quick_check<id<"[-1..1] 0x1p-52 round_half_even">, fine>("2^-52, half even");
+    quick_check<id<"[-2..2] 0x1p-52 round_toward_zero">, far>("2^-52, large arguments");
+    quick_check<id<"[-1..1] 0x1p-58 round_half_away">, near>("2^-58");
+    quick_check<id<"[-1..1] 0x1p-57 round_floor">, fine>("2^-57, floor");
+    quick_check<id<"[-63/64..1] 0x1p-55 round_ceil|clamp">, near>("clamped"); // (the integer path does the clamping)
+    quick_check<id<"[-1..1] 1e-15 round_half_away">, near>("10^-15");
+    quick_check<id<"[-1000..1000] 1e-14 round_floor">, fine>("10^-14, floor");
+    quick_check<id<"[-1..1] 1/1000000000000007 round_half_even">, far>("a prime denominator");
+    // Past its bound the lean kernel goes first.
+    quick_check<id<"[-1..1] 0x1p-62 round_half_away">, near, false>("2^-62");
+    quick_check<id<"[-1..1] 0x1p-52 round_half_away">, id<"[-1000000..1000000] 1/8">, false>("arguments up to 10^6");
+    EXPECT_EQ(read().Guesses, before.Guesses);
+}
+
 // An exact power with a root degree past 64: (2^128)^(1/128) = 2 is a
 // rounding boundary of a floor or ceil output, decided exactly (no guess).
 TEST(MathInstrumentTest, an_exact_power_past_root_64_is_decided) {

@@ -372,7 +372,9 @@ namespace q::math::detail::engine
   // one constant, as both lie far below the half notch they count against.
   // InRange as for fp_decide: no range checks (NaN and infinities make u and d NaN,
   // which fail the tests before any conversion).
-  template <num_like Out, bool InRange = false>
+  // Low: a bound of |v.Lo| where the kernel leaves its sum as it is (0: |v.Lo| ≤ 2^-53·|v.Hi|);
+  // u is then as large as v.Lo in notches, and its rounding too.
+  template <num_like Out, bool InRange = false, double Low = 0.0>
   inline bool dd_decide(ddk::dd v, double bound, Out& out) noexcept
   {
     using J = std::conditional_t<dd_index64<Out>, std::int64_t, wide_sint<2>>;
@@ -390,12 +392,13 @@ namespace q::math::detail::engine
     if constexpr (dyadic_notch<Out>)
       t = {v.Hi * s.Hi, v.Lo * s.Hi}; // s a power of two
     else
-      t = ddk::mul(v, s);
+      t = ddk::mul(Low == 0 ? v : ddk::two_sum(v.Hi, v.Lo), s);
     const double j1{nearest_int(t.Hi)};
     if (!InRange && !(j1 >= lo && j1 <= hi))
       return false; // NaN and infinities too
     constexpr double most  {std::max(-lo, hi)}; // ≥ |t.Hi|
-    constexpr double margin{(dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+    constexpr double most_u{Low != 0 && dyadic_notch<Out> ? Low * s.Hi : most * 0x1p-53}; // ≥ |t.Lo|
+    constexpr double margin{(dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most_u + 2) * 0x1p-52};
     const double     u     {(t.Hi - j1) + t.Lo};
     const double     j2    {first_int<M>(u)}; // j1 + j2 = floor(t) for the directed modes
     const double     d     {u - j2};
@@ -692,20 +695,59 @@ namespace q::math::detail::engine
     }
   }
 
+  // The quick kernels of a double (dd.hpp): their value and its bound for every |x| ≤ Max, a constant.
+  template <typename K>
+  inline constexpr bool quick_kernel = std::same_as<K, fp_sin> || std::same_as<K, fp_cos>;
+  template <double Max>
+  inline constexpr double quick_bound = ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * std::max(1.0, Max));
+
+  // Whether K's quick kernel goes first: x is a double, and the bound at most 1/16 of a notch or so.
+  template <num_like Out, typename K, num_like In>
+  inline constexpr bool quick_first = []
+  {
+    if constexpr (quick_kernel<K> && fp_exact_input<In>)
+      return fp_bits<Out, K::Mag> <= fp_limit(quick_bound<in_max<In>>) - 1;
+    else
+      return false;
+  }();
+
   // A one-input kernel K: its value, and the input's rounding times its slope.
+  // Where the quick kernel leaves a result open, the full one follows: the lean one would save little there.
   template <num_like Out, typename K, num_like In>
   inline bool dd_attempt(const In& in, Out& out)
   {
-    const ddk::dd x{dd_read(in)};
-    return dd_attempts<Out, lean_first<Out, K>, most_in_range<Out, K>>(
-      [x]<class Set>(double& bound)
-      {
-        const ddk::dd v{K::template dd_value<Set>(x, bound)};
-        if constexpr (dd_input_rel<In> != 0)
-          bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
-        return v;
-      },
-      out);
+    if constexpr (quick_first<Out, K, In>)
+    {
+      constexpr bool inside{most_in_range<Out, K>};
+      const double   x{input_double(in)};
+      const ddk::dd  v{ddk::quick_sincos<std::same_as<K, fp_cos>, ddk::dd>(x)};
+      if (dd_decide<Out, inside, ddk::quick_trig::Low>(v, quick_bound<in_max<In>>, out)) [[likely]]
+        return true;
+      const auto r{cold_call(
+        [x]
+        {
+          dd_result<Out> f{};
+          f.Ok = dd_attempts<Out, false, inside>(
+            [x]<class Set>(double& bound) { return K::template dd_value<Set>(ddk::dd{x, 0}, bound); }, f.Value);
+          return f;
+        })};
+      if (r.Ok)
+        out = r.Value;
+      return r.Ok;
+    }
+    else
+    {
+      const ddk::dd x{dd_read(in)};
+      return dd_attempts<Out, lean_first<Out, K>, most_in_range<Out, K>>(
+        [x]<class Set>(double& bound)
+        {
+          const ddk::dd v{K::template dd_value<Set>(x, bound)};
+          if constexpr (dd_input_rel<In> != 0)
+            bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+          return v;
+        },
+        out);
+    }
   }
 
   template <num_like Out, num_like InY, num_like InX>
