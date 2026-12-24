@@ -4,6 +4,7 @@
 
 #include <q/id/detail/config.hpp>
 #include <algorithm>
+#include <cstdint>
 
 // <stdexcept> backs error_exception, the diagnostic of a failed check in a constant expression, and is included only
 // with exceptions on; nothing throws at run time. A hosted build's default handler needs <cstdio> and <cstdlib>.
@@ -45,15 +46,25 @@ namespace q
   public:
     constexpr error_set() = default;
 
-    [[nodiscard]] constexpr bool empty() const { return Bits == 0; }
-    constexpr explicit           operator bool() const { return Bits != 0; }
-    [[nodiscard]] constexpr bool contains(error e) const { return ((Bits >> static_cast<unsigned>(e)) & 1u) != 0; }
+    [[nodiscard]] constexpr bool empty() const { return (Bits[0] | Bits[1]) == 0; }
+    constexpr explicit           operator bool() const { return !empty(); }
+    [[nodiscard]] constexpr bool contains(error e) const
+    {
+      return ((unsigned{Bits[byte(e)]} >> bit(e)) & 1u) != 0;
+    }
 
-    constexpr void insert(error e) { Bits |= 1u << static_cast<unsigned>(e); }
-    constexpr void record(bool failed, error e) { Bits |= static_cast<unsigned>(failed) << static_cast<unsigned>(e); }
+    constexpr void insert(error e) { record(true, e); }
+    constexpr void record(bool failed, error e)
+    {
+      Bits[byte(e)] = static_cast<std::uint8_t>(Bits[byte(e)] | (failed ? 1u << bit(e) : 0u));
+    }
 
   private:
-    unsigned Bits{0};
+    // (Bytes, so that a loop over bytes that records into the set keeps its lanes.)
+    static constexpr unsigned byte(error e) { return static_cast<unsigned>(e) / 8; }
+    static constexpr unsigned bit(error e) { return static_cast<unsigned>(e) % 8; }
+
+    std::uint8_t Bits[2]{};
   };
 
   // The static message of a code, a null-terminated literal: the one source for every error path.

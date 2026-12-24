@@ -13,6 +13,9 @@
 // fallback to the error handler / rational path leaking in. Whether add_loop
 // autovectorizes is reported but not gated (it varies by compiler version).
 //
+// The num_loop_* functions at the end are compiled again at -O3: each must be
+// call-free there too, and vectorize as the same loop written by hand does.
+//
 // The functions are extern "C" so the symbol names survive un-mangled and the
 // disassembly is easy to slice. x86-64 GCC only (see CMakeLists guard).
 
@@ -105,4 +108,52 @@ extern "C" long num_perf_unit_sum(long a, long b) {
                  q::si::kilo(q::si::metre)};
     const m_t  y{id<"[0..1000]">::from_raw(static_cast<m_t::rep::raw_type>(b), unsafe), q::si::metre};
     return static_cast<long>((x + y).numerical_value_in(q::si::metre).raw());
+}
+
+// Element-wise loops whose stores round, clamp or record: the kernels of tools/perf_gate/native.cpp, where a loop
+// written by hand vectorizes. One branch per element, a work type wider than the lane, or a slow path that the
+// compiler cannot rule out, and the loop is scalar again, at three to ten times the cost.
+using q15       = id<"[-1..1) 1/32768">;
+using q15_floor = id<"[-1..1) 1/32768 clamp|round_floor">;
+using q15_near  = id<"[-1..1) 1/32768 clamp|round_half_away">;
+using milli     = id<"[-10..10] 1/1000">;
+using millis    = id<"[-100..100] 1/1000 round_half_away">;
+using s16       = id<"[-32768..32767] clamp">;
+using part      = id<"[1..60000]">;
+using ratio     = id<"[0..60000] 1/1024 round_floor">;
+using small     = id<"[0..200]">;
+using byte      = id<"[0..100]">;
+
+template <class A, class B, class C, class F>
+[[gnu::always_inline]] inline void each(const A* __restrict a, const B* __restrict b, C* __restrict c, F f) {
+    for (int i = 0; i < 1024; ++i)
+        f(a[i], b[i], c[i]);
+}
+extern "C" void num_loop_floor(const q15* a, const q15* b, q15_floor* c) {
+    each(a, b, c, [](q15 x, q15 y, q15_floor& z) { z = mul<q15_floor>(x, y); });
+}
+extern "C" void num_loop_near(const q15* a, const q15* b, q15_near* c) {
+    each(a, b, c, [](q15 x, q15 y, q15_near& z) { z = mul<q15_near>(x, y); });
+}
+extern "C" void num_loop_decimal(const milli* a, const milli* b, millis* c) {
+    each(a, b, c, [](milli x, milli y, millis& z) { z = mul<millis>(x, y); });
+}
+extern "C" void num_loop_saturate(const s16* a, const s16* b, s16* c) {
+    each(a, b, c, [](s16 x, s16 y, s16& z) { z = x + y; });
+}
+extern "C" void num_loop_quotient(const part* a, const part* b, ratio* c) {
+    each(a, b, c, [](part x, part y, ratio& z) { z = div<ratio>(x, y); });
+}
+extern "C" void num_loop_remainder(const small* a, const small* b, id<"[0..400] clamp">* c) {
+    each(a, b, c, [](small x, small y, auto& z) { z = x - x % 10_q + y; });
+}
+extern "C" bool num_loop_check16(const q15* a, const q15* b, q15* c) {
+    error_set failed;
+    each(a, b, c, [&](q15 x, q15 y, q15& z) { z.on_error(failed) = x + y; });
+    return !failed.empty();
+}
+extern "C" bool num_loop_check(const byte* a, const byte* b, byte* c) {
+    error_set failed;
+    each(a, b, c, [&](byte x, byte y, byte& z) { z.on_error(failed) = x + y; });
+    return !failed.empty();
 }

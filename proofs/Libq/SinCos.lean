@@ -2,6 +2,7 @@ module
 
 public import Libq.Fixed
 public import Libq.Tiers
+public import Libq.QuickTrig
 
 /-!
 # sin and cos store the same result in every build
@@ -156,6 +157,7 @@ The double tier takes the call where `dbl` says so: then the output's notch is o
 exactly or as an index on a 64-bit notch. The double-double tier takes it where `dd` does: then the notch has at most 256
 bits, the indices at most 95, and `W` resolves the notch with 8 bits to spare (`start_bits`). Whatever the two builds fuse,
 however they round ties, whichever tiers run, and whether the result comes from a compile-time table, they store the same.
+On that tier the quick kernel takes the call where `qk` does: then x is a double, and `qBound` a constant that holds for it.
 `fast` is the answer of the tiers before the integer path.
 
 `Mag`, `E` and `W` are the core's magnitude bits, its limbs and the start precision (at least 16 in the code). -/
@@ -166,12 +168,17 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     {dbl : Bool} (size : TrigSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdTrigSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ o.factor ≤ 2 ^ ((W : ℤ) - 9))
+    {qk : Bool} {L qMargin qBound : ℝ}
+    (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin L ∧ IsDouble (x : ℝ) ∧ 7.6e-5 ≤ L
+      ∧ 6e-20 + 3.1e-21 * max 1 |(x : ℝ)| ≤ qBound)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (trigCall cosine x Mag E W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (trigValue b size cosine x rd) (trigAttemptBound b size cosine x rd)).bind
           (o.finish inRange) = some s)
       ∨ (dd = true ∧ ∃ full, (b.ddTry o inRange lo hi margin (ddTrigValue b cosine x ddRd full)
-          (ddTrigAttemptBound b ddSize x ddRd full)).bind (o.finish inRange) = some s))
+          (ddTrigAttemptBound b ddSize x ddRd full)).bind (o.finish inRange) = some s)
+      ∨ (qk = true ∧ (b.ddTry o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound).bind
+          (o.finish inRange) = some s))
     (b₁ b₂ : Build) :
     (trigCall cosine x Mag E W quick).result o fast b₁ = (trigCall cosine x Mag E W quick).result o fast b₂ := by
   -- the double kernel, in every build
@@ -211,15 +218,27 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
   have err : ((trigCore Mag (turn cosine) x V).error : ℝ) ≤ 20 := by
     rcases (shape V).1 with h | h <;> rw [h] <;> norm_num
   have ne : (trigCore Mag (turn cosine) x V).error ≠ 2 ^ 64 - 1 := by rcases (shape V).1 with h | h <;> rw [h] <;> norm_num
-  refine one_input (inRange := inRange) (fun hi => ?_) (dbl := dbl) (fun h => (hdbl h).1)
-    (value := fun b => trigValue b size cosine x rd) (bound := fun b => trigAttemptBound b size cosine x rd)
-    (fun hb b => ?_) (dd := dd) (lo := lo) (hi := hi) (margin := margin) (fun h => (hdd h).1)
-    (ddv := fun b => ddTrigValue b cosine x ddRd) (ddb := fun b => ddTrigAttemptBound b ddSize x ddRd) (fun hb b full => ?_)
-    (fun r h => ?_) (fun s h j hj => ?_) (fun hb hz b j hj => ?_) (fun hb hz => ?_) hf b₁ b₂
-  · rw [trigCall_y]
+  have holdsOut : inRange = true → o.Holds (trigCall cosine x Mag E W quick).y := fun hi => by
+    rw [trigCall_y]
     exact ⟨(hr hi).1.trans (o.index_mono (neg_one_le_sin _)), (o.index_mono (sin_le_one _)).trans (hr hi).2⟩
-  · rw [trigCall_y]; exact (kernel hb b).1
-  · rw [trigCall_y]; exact ddTrig_result b ddSize cosine hx (hdd hb).2.1 full
+  -- the last precision's interval is far below the part of a notch that the double-double tier's margin leaves
+  have narrow : dd = true → (trigCall cosine x Mag E W quick).exact = none → (trigCall cosine x Mag E W quick).Narrow o := fun hb hz => by
+    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, .inr ⟨by rw [trigCall_y]; exact holds V (by omega), ne, ?_⟩⟩
+    obtain ⟨-, -, hfac⟩ := hdd hb
+    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    change 2 * ((trigCore Mag (turn cosine) x V).error : ℝ) * 2 ^ (-(trigCore Mag (turn cosine) x V).scale) * o.factor ≤ _
+    rw [(shape V).2]
+    calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
+      _ = 40 * 2 ^ (-((V + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
+      _ ≤ 40 * 2 ^ (-147 : ℤ) := by gcongr <;> [norm_num; omega]
+      _ ≤ _ := by rw [U_val]; norm_num
+  refine every_tier_and holdsOut (fun r h => ?_) (fun s h j hj => ?_) (dbl := dbl) (fun h => (hdbl h).1)
+    (value := fun b => trigValue b size cosine x rd) (bound := fun b => trigAttemptBound b size cosine x rd)
+    (pole := fun _ => False) (fun hb b j _ hj => ⟨?_, fun hz => .inl ?_⟩) (dd := dd) (lo := lo) (hi := hi) (margin := margin)
+    (fun h => (hdd h).1) (ddv := fun b => ddTrigValue b cosine x ddRd) (ddb := fun b => ddTrigAttemptBound b ddSize x ddRd)
+    (far := fun _ _ => False) (fun hb b full _ => ⟨?_, narrow hb⟩)
+    (more := fun b s => qk = true ∧ (b.ddTry o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound).bind
+      (o.finish inRange) = some s) (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
   · -- x = 0
     unfold trigCall at h ⊢
     dsimp only at h ⊢
@@ -229,6 +248,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     obtain ⟨V, hV, rfl⟩ := h
     refine o.settle_sound ?_ (holds V (mem_precisions hW hV)) hj
     exact hq V
+  · rw [trigCall_y]; exact (kernel hb b).1
   · -- no guess after the double tier: the last precision goes past its bound of 2^-109
     refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
     obtain ⟨⟨h₁, h₂, h₃, h₄⟩, h₅⟩ := kernel hb b
@@ -242,15 +262,19 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
         rw [← e] at h₅
         generalize (2 : ℝ) ^ (-122 : ℤ) = t at *
         linarith
-  · -- nor after the double-double one: it is far below the part of a notch that its margin leaves
-    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, .inr ⟨by rw [trigCall_y]; exact holds V (by omega), ne, ?_⟩⟩
-    obtain ⟨-, -, hfac⟩ := hdd hb
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-    change 2 * ((trigCore Mag (turn cosine) x V).error : ℝ) * 2 ^ (-(trigCore Mag (turn cosine) x V).scale) * o.factor ≤ _
-    rw [(shape V).2]
-    calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 40 * 2 ^ (-((V + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-      _ ≤ 40 * 2 ^ (-147 : ℤ) := by gcongr <;> [norm_num; omega]
-      _ ≤ _ := by rw [U_val]; norm_num
+  · rw [trigCall_y]; exact ddTrig_result b ddSize cosine hx (hdd hb).2.1 full
+  · -- the quick kernel
+    obtain ⟨hb, hs⟩ := h
+    obtain ⟨h₀, hc, h₁, h₂, h₃⟩ := hqk hb
+    obtain ⟨k₁, k₂, k₃, k₄⟩ := quickTrig_err b cosine h₁ hx
+    have t : ((turn cosine : ℤ) : ℝ) = if cosine then 1 else 0 := by cases cosine <;> simp [turn]
+    have M := le_max_left 1 |(x : ℝ)|
+    refine quick_answer holdsOut (narrow h₀) b hc k₁ k₂ (k₃.trans h₂) (by linarith) ?_ hs
+    rw [trigCall_y, t]; linarith
+  · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
+    · exact .inl h
+    · exact .inr (.inl ⟨hb, id, h⟩)
+    · exact .inr (.inr (.inl ⟨hb, full, id, h⟩))
+    · exact .inr (.inr (.inr h))
 
 end Libq

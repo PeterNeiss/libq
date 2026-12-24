@@ -128,7 +128,7 @@ def Attempt.Proved (o : Out) (y : ℝ) (a : Attempt) : Prop :=
   match a with
   | .double _ v bound =>
     o.Small ∧ IsDouble v ∧ 2 ^ (-500 : ℤ) ≤ bound ∧ U * |v| ≤ bound ∧ |v - y| ≤ 5 / 4 * bound
-  | .dd r lo hi margin c bound tHi tLo => ∃ ε, DdInput o r lo hi margin c bound tHi tLo ε y
+  | .dd _ _ _ margin c bound tHi tLo => ∃ ε W, DdInput o margin c bound tHi tLo ε W y
 
 /-- A fast tier never guesses: where it decides, the index is the rounded true value. -/
 theorem Attempt.sound {b : Build} {o : Out} {y : ℝ} {a : Attempt} (h : a.Proved o y) {j : ℤ}
@@ -138,7 +138,7 @@ theorem Attempt.sound {b : Build} {o : Out} {y : ℝ} {a : Attempt} (h : a.Prove
     obtain ⟨-, h₁, h₂, h₃, h₄, h₅⟩ := h
     exact b.fpDecide_sound h₁ h₂ h₃ h₄ h₅ hj
   | dd r lo hi margin c bound tHi tLo =>
-    obtain ⟨-, ε, h⟩ := h
+    obtain ⟨-, ε, W, h⟩ := h
     exact b.ddDecide_sound h hj
 
 /-- The hypotheses of `determinism`, for one call onto `o`. In the build `b` the fast tiers try `attempts b`, in any

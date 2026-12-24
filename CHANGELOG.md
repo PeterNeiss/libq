@@ -25,12 +25,29 @@
   same reason `mul<Out>`, `div<Out>` and `x.to<T>(mode)` return a plain value, not a
   `std::expected`, where every rounded result fits: `id<"[0..255.5] 1/2">` to `std::uint8_t`
   under `round_floor`.
-- `mul<Out>`, `div<Out>` and stores whose integers pass 64 bits run in integers of up to
-  256 bits, not in fractions, with the same results. A product of two 2⁻⁵⁰ grids takes
-  55 instructions (was 3457), a 16.16 quotient 30 (857), and a store of 1/10000 steps times
-  2⁻⁵⁰ ones 101 (1015).
-- A `double` stores as fast onto a half-open decimal grid (`[-180..180) 1/1000`) as onto a
-  closed one, and one that wraps around takes 78 instructions (was 1961).
+- **Stores, products and quotients cost what careful hand-written code costs**, with the same
+  results as before. They run in the narrowest integers that hold their values, without a
+  branch, so loops over them vectorize. Cycles per element:
+
+  | | 0.15.0 | Now | By hand |
+  |---|---|---|---|
+  | Q15 product, to the nearest | 8.6 | 0.8 | 0.8 |
+  | product on 1/1000, to the nearest | 4.0 | 1.3 | 1.3 |
+  | quotient onto 1/1024 | 10 | 2.0 | 2.0 |
+  | sum of two `int16_t`, clamped | 2.0 | 0.7 | 0.6 |
+  | product of two 2⁻⁵⁰ grids | 671 | 4.1 | 4.0 |
+  | sign of a sum of two 64-bit integers | 144 | 3.7 | 3.5 |
+  | `double` onto 1/100 | 7.7 | 5.0 | 5.6 |
+  | sum of two `int16_t`, checked into an `error_set` | 2.0 | 1.2 | 1.3 |
+
+  [How close to native speed](docs/advanced/native-speed.md) has the whole comparison, and
+  the hard reasons why some of it cannot be free.
+- `math::sin` and `math::cos` onto notches from about 2⁻⁴¹ to 2⁻⁵⁸ take half the time for an
+  input that is a `double` exactly: 24 cycles onto 2⁻⁵² (was 49), with the same results. A Lean
+  proof covers the new kernel.
+- Integers past 64 bits stay integers, of up to 256 bits, and no longer become fractions: a
+  16.16 quotient takes 30 instructions (was 857), a store of 1/10000 steps times 2⁻⁵⁰ ones
+  101 (1015), and a `double` that wraps around 78 (1961).
 
 ### Fixed
 
@@ -41,6 +58,8 @@
   (`[-4000000000..4000000000] 1/1000003`): without a rounding mode it could come out as an
   end of the grid or as `overflow`. It is `rounding_error`, like any other value between
   two notches.
+- The least doubles stored with `round_ceil` or `round_floor` onto a notch of 2, 4, 8, …:
+  5e-324 rounded up onto `[-64..64] 4` gave 0. It is 4.
 
 ## 0.15.0 — 2026-12-24
 

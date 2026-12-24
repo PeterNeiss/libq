@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # The developer tools still work against the headers (they are no test of their own, and CI built none of them
 # before they rotted): every Python tool parses, every shell script parses, the C++ the perf gate compiles
-# (tools/perf_gate/twins.hpp, inventory.cpp and one kernel of each perfmap family) compiles, and
+# (tools/perf_gate/twins.hpp, inventory.cpp, native.cpp and one kernel of each perfmap family) compiles, and
 # units_compile_time.sh and symbol_lengths.sh run. The perfmap kernels need <gmp.h>; without it they are skipped.
 #
 #   cmake -D LIBQ_ROOT=<source dir> -D CXX=<g++-16> -D PYTHON=<python3> -D OUT=<scratch dir> -P tools_check.cmake
@@ -32,6 +32,7 @@ file(WRITE "${OUT}/twins.cpp" "#include <q/id.hpp>\n#include <q/math.hpp>\n#incl
      "#include \"tools/perf_gate/twins.hpp\"\nint main() {}\n")
 check("tools/perf_gate/twins.hpp" COMMAND ${cxx} -I "${LIBQ_ROOT}" -fsyntax-only "${OUT}/twins.cpp")
 check("tools/perf_gate/inventory.cpp" COMMAND ${cxx} -fsyntax-only "${LIBQ_ROOT}/tools/perf_gate/inventory.cpp")
+check("tools/perf_gate/native.cpp" COMMAND ${cxx} -fsyntax-only "${LIBQ_ROOT}/tools/perf_gate/native.cpp")
 file(WRITE "${OUT}/gmp.cpp" "#include <gmp.h>\nint main() {}\n")
 execute_process(COMMAND ${CXX} -fsyntax-only "${OUT}/gmp.cpp" RESULT_VARIABLE has_gmp OUTPUT_QUIET ERROR_QUIET)
 if(has_gmp EQUAL 0)

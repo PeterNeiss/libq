@@ -5,17 +5,18 @@ page collects what costs more, why, and what to choose instead.
 
 The times are for one call on the maintainer's machine (x86-64, GCC 16,
 `-O3 -mfma`). Yours will differ; the ratios are what matters.
-[Performance](../performance.md) has the full tables.
+[Performance](../performance.md) has the full tables, and [How close to native
+speed](../advanced/native-speed.md) says what no choice of types can avoid.
 
 ## In short
 
 | Do | Rather than | Gain |
 |---|---|---|
-| choose a power-of-two notch, `1/1024` | a decimal one, `1/1000` | rounding and math functions 1.2–1.4× faster |
+| choose a power-of-two notch, `1/1024` | a decimal one, `1/1000` | rounding and math functions 1.2–1.3× faster |
 | keep as few steps as the job needs | spare range and precision | nearly twice the speed for half the width, in a loop |
-| name a quotient's type, `div<Out>(a, b)` | work with the exact `a / b` | 6× and more |
+| name a quotient's type, `div<Out>(a, b)` | work with the exact `a / b` | 10× and more |
 | add up with `sum<Target>(v)` | `total += x` in a loop | 9× |
-| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | 2–3× against 2⁻⁵², 6× against 2⁻⁸⁰ |
+| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | up to 3× against 2⁻⁵², 4–7× against 2⁻⁸⁰ |
 | use types that prove a store fits | a check at each store | no check is compiled |
 
 ## Choosing a grid
@@ -30,14 +31,14 @@ its integer is.
 | | Notch 1/1000 | Notch 1/1024 |
 |---|---|---|
 | `a + b`, `a * b`, `a < b` | 0.8 ns | 0.8 ns |
-| round onto a coarser notch (1/100, 1/64) | 1.5 ns | 1.1 ns |
-| round a product, `mul<Out>(a, b)` | 1.6 ns | 1.3 ns |
-| round a `double` | 2.3 ns | 1.7 ns |
-| `sin`, input and output (10⁻⁶, 2⁻²⁰) | 6.2 ns | 5.1 ns |
-| `exp`, input and output (10⁻⁶, 2⁻²⁰) | 7.7 ns | 6.0 ns |
+| round onto a coarser notch (1/100, 1/64) | 0.8 ns | 0.7 ns |
+| round a product, `mul<Out>(a, b)` | 1.0 ns | 0.8 ns |
+| round a `double` | 1.8 ns | 1.7 ns |
+| `sin`, input and output (10⁻⁶, 2⁻²⁰) | 5.4 ns | 4.3 ns |
+| `exp`, input and output (10⁻⁶, 2⁻²⁰) | 7.7 ns | 5.9 ns |
 
 **Why:** rounding onto a power of two drops bits with a shift; onto a decimal
-notch it takes a multiplication and a correction. And a multiple of 1/1024 is
+notch it takes a multiplication. And a multiple of 1/1024 is
 a `double` exactly, while one of 1/1000 is not, so a math function has to
 divide to read it and to allow for that rounding.
 
@@ -66,7 +67,7 @@ Limits count as much as the notch: `id<"[0..255]">` is a byte,
 `id<"[0..256]">` is not.
 
 **The exception:** a notch that holds every value of the source rounds
-nothing. A store from 1/1024 onto 1/4096 takes 0.6 ns, onto 1/64 1.1 ns.
+nothing. A store from 1/1024 onto 1/4096 takes 0.6 ns, onto 1/64 0.7 ns.
 
 ### Notches that divide each other
 
@@ -77,13 +78,13 @@ the steps. Powers of two always divide each other.
 ### Limits on multiples of the notch
 
 `{{0, 10}, 1}` rather than `{{0.5, 10.5}, 1}`. Off the multiples, a value is an
-offset plus an integer, so rounding onto such a grid takes 1.2× the time and a
-math function's result 1.5×.
+offset plus an integer, so rounding onto such a grid takes 1.1× the time and a
+math function's result 2×.
 
 ### No fractions in a hot loop
 
 The exact `a / b` is a fraction on a [continuous
-grid](grids.md#continuous-grids): 22 ns, against 3.6 ns for `div<Out>(a, b)`,
+grid](grids.md#continuous-grids): 23 ns, against 2.3 ns for `div<Out>(a, b)`,
 and every operation after it is slow too. **Why:** each result is reduced by a
 gcd. A fixed denominator needs no fractions: thirds are exact on a notch of 1/3.
 
@@ -107,8 +108,8 @@ auto   half = div(a, 3_q, round_toward_zero);     // a native division: 170/1024
   divides 0.5.
 - **Divide with `div(a, b, mode)`** where a whole-notch quotient will do. On
   integer grids it is the native division.
-- **Round down if you may.** A store under `round_floor` takes 0.6 ns, under
-  `round_half_away` 1.2 ns: the first drops bits, the second adds half a notch
+- **Round down if you may.** A store under `round_floor` takes 0.5 ns, under
+  `round_half_away` 0.7 ns: the first drops bits, the second adds half a notch
   by the value's sign. Math functions are the other way round: there the
   nearest modes are up to 1.3× faster than the directed ones.
 
@@ -138,13 +139,14 @@ The **output's** notch decides the cost:
 
 | Output notch | `sin` | `exp` | `atan` | Computed in |
 |---|---|---|---|---|
-| 2⁻²⁰ | 4.4 ns | 5.0 ns | 5.4 ns | `double` |
-| 2⁻⁴⁰ | 5.6 ns | 6.2 ns | 6.4 ns | `double` |
-| 2⁻⁴⁶ | 7.0 ns | 8.3 ns | 12 ns | mostly `double` |
-| 2⁻⁵² to 2⁻⁶⁰ | 12 ns | 13 ns | 17 ns | pairs of `double`s |
-| 2⁻⁶⁴ | 20 ns | 17 ns | 23 ns | pairs of `double`s |
-| 2⁻⁸⁰ | 34 ns | 27 ns | 46 ns | pairs of `double`s |
-| 2⁻⁹⁶ | 120 ns | 110 ns | 130 ns | wide integers |
+| 2⁻²⁰ | 4.2 ns | 5.0 ns | 5.4 ns | `double` |
+| 2⁻⁴⁰ | 5.0 ns | 6.2 ns | 6.5 ns | `double` |
+| 2⁻⁴⁶ | 5.4 ns | 8.2 ns | 11 ns | mostly `double` |
+| 2⁻⁵² | 5.7 ns | 13 ns | 17 ns | pairs of `double`s |
+| 2⁻⁶⁰ | 11 ns | 13 ns | 17 ns | pairs of `double`s |
+| 2⁻⁶⁴ | 17 ns | 17 ns | 23 ns | pairs of `double`s |
+| 2⁻⁸⁰ | 34 ns | 27 ns | 42 ns | pairs of `double`s |
+| 2⁻⁹⁶ | 120 ns | 110 ns | 150 ns | wide integers |
 
 **Why:** every result is correctly rounded, which takes more bits than the
 result has. [The math engine](../advanced/math-engine.md#how-it-works) lists

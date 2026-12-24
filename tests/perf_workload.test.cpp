@@ -16,6 +16,12 @@
 //   checked_add       — add + checked narrowing assignment (runtime range branch)
 //   rational_store    — exact fraction stored into a Q-format grid (rounding)
 //   rational_compare  — exact fraction ordering (128-bit cross products)
+//   loop_product      — Q15 products onto Q15, to the nearest (an element-wise loop, vectorized)
+//   loop_decimal      — products of 1/1000 onto 1/1000, to the nearest (the same)
+//   loop_quotient     — integer quotients onto 1/1024, down (the same, through double)
+//   loop_saturate     — int16 sums that clamp (the same)
+//   wide_product      — 52-bit products onto 2^-50, to the nearest (128-bit counts)
+//   double_store      — doubles onto 1/100, to the nearest
 //   math_table        — sin of a 256-slot input (the compile-time table)
 //   math_double       — sin onto a 2^-20 grid (the double tier, a sized kernel)
 //   math_double_fine  — sin onto a 2^-40 grid (the double tier near its limit)
@@ -179,6 +185,66 @@ std::int64_t run_rational_compare() {
     return acc;
 }
 
+// Element-wise loops over arrays, as an application has them: a store that rounds, clamps or divides.
+constexpr int  loop_count   = 1024;
+constexpr long loop_repeats = 200L * LIBQ_PERF_SCALE;
+
+template <class T>
+void fill(T (&v)[loop_count], std::int64_t& x) {
+    const auto slots = static_cast<std::uint64_t>(static_cast<std::int64_t>(grid_of<T>.step_count())) + 1;
+    for (T& e : v)
+        e = T::from_raw(detail::raw_from_offset<T>((static_cast<std::uint64_t>(lcg(x)) >> 8) % slots), unsafe);
+}
+template <class Out, class A, class B, class F>
+[[gnu::noinline]] void loop_over(const A* __restrict a, const B* __restrict b, Out* __restrict out, F f) {
+    for (int i = 0; i < loop_count; ++i)
+        out[i] = f(a[i], b[i]);
+}
+template <class Out, class A, class B, class F>
+std::int64_t run_loop(F f) {
+    static A     a[loop_count];
+    static B     b[loop_count];
+    static Out   out[loop_count];
+    std::int64_t acc = 0, x = 1;
+    fill(a, x), fill(b, x);
+    for (long r = 0; r < loop_repeats; ++r) {
+        loop_over(a, b, out, f);
+        acc += static_cast<std::int64_t>(out[r % loop_count].raw());
+    }
+    return acc;
+}
+std::int64_t run_loop_product() {
+    using q15 = id<"[-1..1) 1/32768 clamp|round_half_away">;
+    return run_loop<q15, q15, q15>([](q15 a, q15 b) { return mul<q15>(a, b); });
+}
+std::int64_t run_loop_decimal() {
+    using milli = id<"[-10..10] 1/1000">;
+    using out   = id<"[-100..100] 1/1000 round_half_away">;
+    return run_loop<out, milli, milli>([](milli a, milli b) { return mul<out>(a, b); });
+}
+std::int64_t run_loop_quotient() {
+    using part = id<"[1..60000]">;
+    using out  = id<"[0..60000] 1/1024 round_floor">;
+    return run_loop<out, part, part>([](part a, part b) { return div<out>(a, b); });
+}
+std::int64_t run_loop_saturate() {
+    using s16 = id<"[-32768..32767] clamp">;
+    return run_loop<s16, s16, s16>([](s16 a, s16 b) { return s16{a + b}; });
+}
+std::int64_t run_wide_product() {
+    using w50 = id<"[-2..2] 0x1p-50 clamp|round_half_away">;
+    return run_loop<w50, w50, w50>([](w50 a, w50 b) { return mul<w50>(a, b); });
+}
+std::int64_t run_double_store() {
+    using cent       = id<"[-1000..1000] 1/100 round_half_away">;
+    std::int64_t acc = 0, x = 1;
+    for (long i = 0; i < iters; ++i) {
+        const double v = static_cast<double>(lcg(x) >> 12) * 0x1p-42; // in [-512, 512)
+        acc += static_cast<std::int64_t>(cent::try_make(v).value_or(cent{}).raw());
+    }
+    return acc;
+}
+
 // Math: a fixed sweep over the input grid, one call per step.
 constexpr long math_iters = 10000L * LIBQ_PERF_SCALE;
 
@@ -273,6 +339,18 @@ int main(int argc, char** argv) {
         acc = run_rational_store();
     else if (std::strcmp(key, "rational_compare") == 0)
         acc = run_rational_compare();
+    else if (std::strcmp(key, "loop_product") == 0)
+        acc = run_loop_product();
+    else if (std::strcmp(key, "loop_decimal") == 0)
+        acc = run_loop_decimal();
+    else if (std::strcmp(key, "loop_quotient") == 0)
+        acc = run_loop_quotient();
+    else if (std::strcmp(key, "loop_saturate") == 0)
+        acc = run_loop_saturate();
+    else if (std::strcmp(key, "wide_product") == 0)
+        acc = run_wide_product();
+    else if (std::strcmp(key, "double_store") == 0)
+        acc = run_double_store();
     else if (std::strcmp(key, "math_table") == 0)
         acc = run_math_table();
     else if (std::strcmp(key, "math_double") == 0)

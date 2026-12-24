@@ -140,12 +140,19 @@ A store from a fraction or a `double` takes the same shortcut (`store_checked` i
 `id/detail/assignment.hpp`): the offset ((num/den) − Lower)/Notch is
 (num·K − M·den)/(den·S), one division, and `round_quotient` places it.
 
-**Past `int64`** a num is still a count of its unit, and so is a product of two.
-`count_onto` in `id/detail/count_slot.hpp` maps such a count n to the target's slot
-(n·Mul + Add)/Den in as many limbs as the bounds need, up to four, with one division by
-the constant Den: a shift, or multiplications by its reciprocal. `quotient_count` does
-the same for `div<Out>`, with a divisor of one limb. Only what passes these takes the
-exact wide fractions.
+**Every num on a lattice is a count** of its unit, and so is a product of two.
+`count_onto` in `id/detail/count_slot.hpp` maps such a count n to the target's raw,
+⌊(n·Mul + Add + bias)/Den⌋. The bias is the rounding: 0 down, Den − 1 up, half of Den to
+the nearest, so nothing looks at a remainder but a tie to even. It works in the narrowest
+type that holds the bounds: 32 bits, where a loop then runs in SIMD lanes of that width,
+64, a native 128, or up to four limbs. The division by the constant Den is a shift or a
+multiplication. A clamp is a minimum and a maximum, and a store that cannot fail returns
+no status (`total`).
+
+`quotient_count` does the same for `div<Out>`, with a divisor of one limb. Where dividend
+and divisor fit 31 bits it divides two `double`s, which vectorizes; the quotient cut off
+is exact, since one just below an integer lies further from it than a `double` rounds.
+Only what passes these takes the exact wide fractions.
 
 **A `double`** is compared with the outermost doubles within the limits
 (`double_within`), which decides the range for any limits. One past them, but within
@@ -270,10 +277,13 @@ double-double. The full ones carry every term but the last few:
 | `asin`, `acos` (absolute) | 2^-100.5 | 2^-69.5 |
 | `cbrt` (relative) | 2^-102.8 | 2^-68.0 |
 
-The other functions are built from these. A lean kernel goes first where its bound
-decides 3 results in 4, up to 65 bits for `atan` and 74 for `exp`. Onto a 2⁻⁵² grid it
-leaves about one result in 60 000 to the full kernel. The full ones decide nearly
-every result up to 2⁹⁴ notches from 0.
+The other functions are built from these. `sin` and `cos` of a `double` have a third,
+quick kernel for notches down to about 2⁻⁵⁸ (`quick_sincos`, within 2⁻⁶³·⁸ for |x| up to
+4). It carries one product exactly and leaves its two parts unnormalized. It leaves about
+one result in 800 to the full kernel onto a 2⁻⁵² grid, at half the lean kernel's time.
+Elsewhere a lean kernel goes first where its bound decides 3 results in 4, up to 65 bits
+for `atan` and 74 for `exp`. Onto a 2⁻⁵² grid it leaves about one result in 60 000 to the
+full kernel. The full ones decide nearly every result up to 2⁹⁴ notches from 0.
 
 Tests check every kernel against its bound, and that the tiers agree slot for slot.
 The [Lean proofs](../proofs/README.md) prove the bounds.
@@ -322,7 +332,7 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `id/detail/lift.hpp` | `lift`, the combinator behind the lift operators; `is_expected_v`, `unwrap_t` |
 | `id/detail/op_result.hpp` | what the result of `+`, `×` or `÷` needs: `exact_fits`, `exact_path_fits` (an exact wide path where the 64-bit kernels' intermediates could overflow), `point_scale` |
 | `id/detail/rounding.hpp` | `classify_remainder`, `rounds_up`, `rounds_away`: the one rounding decision every integer path shares |
-| `id/detail/count_slot.hpp` | counts past `int64` onto a lattice, for stores, `mul<Out>` and `div<Out>` |
+| `id/detail/count_slot.hpp` | counts onto a lattice in the narrowest integers, for stores, `mul<Out>` and `div<Out>` |
 | `id/detail/assignment.hpp`, `assign_exact.hpp` | stores for integral, fractional and num sources; the exact and wide store, the out-of-range cascade, the `on_wrap` carry grid |
 | `id/detail/addition.hpp`, `multiplication.hpp`, `division.hpp` | `addition<L, R>`, `multiplication<L, R>`, `division<L, R, F>`, `modulo<L, R, F>`, `divmod_result` |
 | `id/detail/diag_text.hpp` | `diag_text`: `static_assert` messages with values |

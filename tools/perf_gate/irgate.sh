@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# Ir gate: the cachegrind instruction count (Ir) of each of perf_workload's 14
+# Ir gate: the cachegrind instruction count (Ir) of each of perf_workload's 20
 # keys, built from the working tree against two include dirs (a, then b),
 # and the change per key. Both builds use the same binary path: the length
 # of argv[0] shifts Ir by up to ±14. Ir does not depend on the machine's
@@ -14,7 +14,7 @@ R=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 G=$R/build/perf-gate
 CXX=${CXX:-g++-16}
 mkdir -p "$G/bin" "$G/out"
-keys="integer_qformat integer_mul qformat_div cross_grid_assign checked_add rational_store rational_compare math_table math_double math_double_fine math_dd math_integer math_decimal math_rotor"
+keys="integer_qformat integer_mul qformat_div cross_grid_assign checked_add rational_store rational_compare loop_product loop_decimal loop_quotient loop_saturate wide_product double_store math_table math_double math_double_fine math_dd math_integer math_decimal math_rotor"
 for side in a b; do
   inc=$1; [ $side = b ] && inc=$2
   "$CXX" -I"$inc" -O3 -DNDEBUG -std=c++26 -freflection -mfma "$R/tests/perf_workload.test.cpp" -o "$G/bin/pw" || exit 1

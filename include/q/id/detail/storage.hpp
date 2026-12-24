@@ -749,6 +749,30 @@ namespace q::detail
     }
   }
 
+  // The raw of the same, for a v whose slot lies in L's range: v·K itself where every whole number of 1/K is a point
+  // and the raw counts from 0, so that no origin is taken off and added again.
+  template <num_like L, round_mode M>
+  [[gnu::always_inline]] constexpr raw_t<L> double_raw(double v) noexcept
+  {
+    constexpr auto c{lattice_codec<L>};
+    if constexpr (c.S != 1 || (M != round_mode::nearest && M != round_mode::half_even))
+      return raw_from_offset<L>(double_slot<L, M>(v).Slot);
+    else
+    {
+      // The nearest: v·K = p + e with p the product rounded. p ± 1/2 cut off is a candidate j, and p − j is exact.
+      // Below 1/2 it proves j: p and j are multiples of p's last place, so v·K lies at least half of one away from the
+      // tie, and |e| is at most that. A tie, or a sum p ± 1/2 that was itself rounded, takes the general way.
+      // (In 32 bits where the indices fit: a conversion between them and a double is the shorter one.)
+      using J = std::conditional_t<signed_value_bits(lower_index_wide<L>, lower_index_wide<L> + steps_of<L>()) <= 30,
+                                   std::int32_t, std::int64_t>;
+      const double p{v * static_cast<double>(c.K)};
+      const J      j{static_cast<J>(p + __builtin_copysign(0.5, p))};
+      if (__builtin_fabs(p - static_cast<double>(j)) < 0.5) [[likely]]
+        return static_cast<raw_t<L>>(j - static_cast<J>(index_storage<L> ? c.M : std::int64_t{0}));
+      return raw_from_offset<L>(double_slot<L, M>(v).Slot);
+    }
+  }
+
   // One rounding step onto L's lattice by rounding_for<L, P>: the exact lattice offset q (v/Notch when anchored, else
   // (v − Lower)/Notch) as a base index, and whether to step up from it. A rational index never wraps, however large.
   struct lattice_step
@@ -898,39 +922,6 @@ namespace q::detail
   [[nodiscard]] constexpr std::uint64_t round_quotient(std::uint64_t num, std::uint64_t den) noexcept
   {
     return round_split<L, P>(num / den, num % den, den);
-  }
-
-  // ⌊c⌋, c = −Lower/Notch, where L's values stop being negative, when it fits int64.
-  template <num_like L>
-  inline constexpr grid_int zero_slot_floor = notched<L> ? floor_quotient(-lower_of<L>, notch_of<L>) : grid_int{0};
-  template <num_like L>
-  inline constexpr bool signed_slots_fit =
-    notched<L> && !(zero_slot_floor<L> < grid_int{std::numeric_limits<std::int64_t>::min()})
-    && !(grid_int{std::numeric_limits<std::int64_t>::max()} < zero_slot_floor<L>);
-
-  // round_split for any slot offset num/den, past either limit too (a clamp or a wrap takes the slot next).
-  // The value Lower + (num/den)·Notch is negative exactly when num/den < c:
-  // q below ⌊c⌋, or at it with a remainder below c's fraction.
-  template <num_like L, typename P>
-    requires signed_slots_fit<L>
-  [[nodiscard]] constexpr std::int64_t round_signed_slot(std::int64_t num, std::int64_t den) noexcept
-  {
-    const auto [q, r] = floor_divmod(num, den);
-    if (r == 0)
-      return q;
-    constexpr round_mode   m{rounding_for<L, P>};
-    constexpr std::int64_t fc{static_cast<std::int64_t>(zero_slot_floor<L>)};
-    bool                   negative{q < fc};
-    if constexpr (!anchored<L>)
-      if (q == fc)
-      {
-        constexpr grid_number frac{-lower_index_of<L> - grid_number{zero_slot_floor<L>}};
-        constexpr grid_int    fn{grid_numerator(frac)}, fd{grid_denominator(frac)};
-        using W = wide_uint<limbs_for_bits(64 + fd.bit_width())>;
-        negative = W{static_cast<std::uint64_t>(r)} * static_cast<W>(fd)
-                 < static_cast<W>(fn) * W{static_cast<std::uint64_t>(den)};
-      }
-    return q + lattice_rounds_up<L>(m, negative, q, static_cast<std::uint64_t>(r), static_cast<std::uint64_t>(den));
   }
 
   // Defined in assignment.hpp.
