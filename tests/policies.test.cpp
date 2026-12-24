@@ -1537,3 +1537,82 @@ TEST(PolicyActionsTest, wrap_carry_past_int64_is_exact) {
         std::uint64_t{0};
 }
 } // namespace wrap_carry_tests
+
+// Rounding comes before the range check in the proof too: a store is proven exactly when every value of the source
+// rounds inside, by the exact store over the whole source.
+namespace rounding_proof_tests {
+using namespace q;
+namespace bd = q::detail;
+
+template <class L, class R>
+void proven_when_all_fit() {
+    bool all = true;
+    for (const R x : values<R>) {
+        error ec{};
+        L     want;
+        bd::assign_exact<R>(want, bd::exact_of(x), make_policy<>(ec), bd::no_action{});
+        all = all && ec == error{};
+        if constexpr (bd::store_proven<L, R>) {
+            const L got{x};
+            EXPECT_EQ(got.raw(), want.raw()) << x.template to<double>();
+        } else if constexpr (bd::may_store<L, R, policy_of<L>>) {
+            const auto got = L::try_make(x);
+            ASSERT_EQ(got.has_value(), ec == error{}) << x.template to<double>();
+            if (got)
+                EXPECT_EQ(got->raw(), want.raw()) << x.template to<double>();
+        } else {
+            EXPECT_NE(ec, error{}) << x.template to<double>();
+        }
+    }
+    // Toward zero onto a lattice without 0, the two points around 0 count whether or not a value reaches them.
+    if constexpr (bd::rounding_of(policy_of<L>) == bd::round_mode::trunc
+                  && !bd::anchored<L> && lower_of<R> < 0 && upper_of<R> > 0)
+        EXPECT_TRUE((!bd::store_proven<L, R> || all));
+    else
+        EXPECT_EQ((bd::store_proven<L, R>), all) << typeid(L).name() << " <- " << typeid(R).name();
+}
+template <class L>
+void from_every_source() {
+    proven_when_all_fit<L, id<"[0..9.5] 1/2">>();
+    proven_when_all_fit<L, id<"[0..9.5) 1/4">>();
+    proven_when_all_fit<L, id<"[-0.5..9.25] 1/4">>();
+    proven_when_all_fit<L, id<"[-0.25..9] 1/8">>();
+    proven_when_all_fit<L, id<"[-5.5..-4.5] 1/2">>();
+    proven_when_all_fit<L, id<"[9.25..9.75] 1/4">>();
+    proven_when_all_fit<L, id<"[-1/3..28/3] 1/3">>();
+    proven_when_all_fit<L, id<"[1/3..31/3] 1">>();
+    proven_when_all_fit<L, id<"[10..12]">>();
+}
+template <policy_flag M>
+void onto_every_target() {
+    from_every_source<bd::with_flags_t<id<"[0..9]">, M>>();
+    from_every_source<bd::with_flags_t<id<"[-5..10]">, M>>();
+    from_every_source<bd::with_flags_t<id<"[1/2..19/2] 1">, M>>();  // unanchored: half-integers
+    from_every_source<bd::with_flags_t<id<"[-9/2..9/2] 3">, M>>();
+    from_every_source<bd::with_flags_t<id<"[0..9] 9/10">, M>>();
+}
+TEST(RoundingProofTest, proven_exactly_when_every_value_rounds_inside) {
+    onto_every_target<round_floor>();
+    onto_every_target<round_ceil>();
+    onto_every_target<round_toward_zero>();
+    onto_every_target<round_half_away>();
+    onto_every_target<round_half_even>();
+}
+TEST(RoundingProofTest, products_quotients_and_integers) {
+    using nine = id<"[0..9] round_floor">;
+    using half = id<"[0..9.5] 1/2">;
+    static_assert(std::same_as<decltype(mul<nine>(half{}, 1_q)), nine>);
+    static_assert(std::same_as<decltype(div<nine>(half{}, 1_q)), nine>);
+    static_assert(std::same_as<decltype(mul<id<"[0..9]">>(half{}, 1_q, round_floor)), id<"[0..9]">>);
+    static_assert(std::same_as<decltype(mul<id<"[0..9]">>(half{}, 1_q, round_ceil)), std::expected<id<"[0..9]">, error>>);
+    // Every std::uint8_t rounds down into [0..250], but 255 does not round up into it.
+    static_assert(bd::store_proven<id<"[0..250] 10 round_floor">, std::uint8_t>);
+    static_assert(!bd::store_proven<id<"[0..250] 10 round_ceil">, std::uint8_t>);
+    for (int n = 0; n <= 255; ++n)
+        EXPECT_EQ(id<"[0..250] 10 round_floor">{static_cast<std::uint8_t>(n)}, n / 10 * 10) << n;
+    // The store itself, on counts past int64.
+    using fine = id<"[0..2] 0x1p-61">;
+    const id<"[0..2) 1/65536 round_floor"> x{fine{1.75_q} * 1_q, clamp};
+    EXPECT_EQ(x, 1.75_q);
+}
+} // namespace rounding_proof_tests

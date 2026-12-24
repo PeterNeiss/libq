@@ -461,7 +461,12 @@ TEST(ConversionTest, no_comparison_with_floating_point) {
 // is a rounding_error.
 TEST(ConversionTest, to_rounds_before_the_range_check) {
     using H = id<"[-0.5..200] 0.5">;
-    static_assert(*H{-0.5}.to<unsigned>(round_toward_zero) == 0u);
+    // The grids prove the first: no value of H truncates below 0. [-0.5..200] rounded down holds −1.
+    static_assert(std::same_as<decltype(H{}.to<unsigned>(round_toward_zero)), unsigned>);
+    static_assert(H{-0.5}.to<unsigned>(round_toward_zero) == 0u);
+    static_assert(H{-0.5}.to<unsigned>(round_floor).error() == error::overflow);
+    static_assert(id<"[0..255.5] 0.5">{255.5}.to<std::uint8_t>(round_floor) == 255);
+    static_assert(id<"[0..255.5] 0.5">{255.5}.to<std::uint8_t>(round_ceil).error() == error::overflow);
     static_assert(*H{127.5}.to<std::int8_t>(round_toward_zero) == 127);
     static_assert(H{127.5}.to<std::int8_t>().error() == error::rounding_error);
     static_assert(H{127.5}.to<int>(round_half_away) == 128 && H{127.5}.to<int>(round_floor) == 127);

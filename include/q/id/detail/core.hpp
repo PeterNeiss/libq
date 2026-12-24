@@ -533,12 +533,23 @@ namespace q
     }
 
   private:
-    // to<T>(Round) cannot fail: the grid lies within T's limits, and every value is an integer or the call may round.
+    // to<T>(Round) rounds by the call's mode, else by this type's, and its ends then bound what comes out.
+    template <policy_flag Round>
+    static constexpr bool to_rounds = Round != detail::none || has_flag(P, detail::snap);
+    template <policy_flag Round>
+    static constexpr detail::round_mode to_mode = detail::rounding_of(Round != detail::none ? Round : P);
+    template <policy_flag Round>
+    static constexpr grid_number to_lower =
+      to_rounds<Round> ? detail::grid_round<to_mode<Round>>(lower_of<id>) : lower_of<id>;
+    template <policy_flag Round>
+    static constexpr grid_number to_upper =
+      to_rounds<Round> ? detail::grid_round<to_mode<Round>>(upper_of<id>) : upper_of<id>;
+
+    // to<T>(Round) cannot fail: the grid, rounded, lies within T's limits, and every value is an integer or may round.
     template <std::integral T, policy_flag Round>
-    static constexpr bool total_to =
-      !(lower_of<id> < grid_number{std::numeric_limits<T>::min()})
-      && !(upper_of<id> > grid_number{std::numeric_limits<T>::max()})
-      && (detail::integer_lattice<id> || Round != detail::none || has_flag(P, detail::snap));
+    static constexpr bool total_to = !(to_lower<Round> < grid_number{std::numeric_limits<T>::min()})
+                                  && !(to_upper<Round> > grid_number{std::numeric_limits<T>::max()})
+                                  && (detail::integer_lattice<id> || to_rounds<Round>);
     // to<T>(Round) may succeed: some value of the grid is an integer of T, or rounds onto one.
     template <std::integral T, policy_flag Round>
     static consteval bool may_convert()
@@ -547,8 +558,8 @@ namespace q
       constexpr grid_number lo{lower_of<id> < min ? min : lower_of<id>}, hi{upper_of<id> < max ? upper_of<id> : max};
       if constexpr (total_to<T, Round>)
         return true;
-      else if constexpr (Round != detail::none || has_flag(P, detail::snap))
-        return min < upper_of<id> + one && lower_of<id> < max + one;
+      else if constexpr (to_rounds<Round>)
+        return !(to_upper<Round> < min) && !(max < to_lower<Round>);
       else if constexpr (!detail::notched<id>)
         return !(hi < lo) && (lo != hi || detail::grid_divides_evenly(lo, one));
       else
@@ -567,10 +578,10 @@ namespace q
     {
       constexpr policy_flag Round{detail::flags_of<Pol...>};
       using lim = std::numeric_limits<T>;
-      constexpr bool               check_lo{lower_of<id> < grid_number{lim::min()}};
-      constexpr bool               check_hi{upper_of<id> > grid_number{lim::max()}};
-      constexpr bool               rounds{Round != detail::none || has_flag(P, detail::snap)};
-      constexpr detail::round_mode mode{detail::rounding_of(Round != detail::none ? Round : P)};
+      constexpr bool               check_lo{to_lower<Round> < grid_number{lim::min()}};
+      constexpr bool               check_hi{to_upper<Round> > grid_number{lim::max()}};
+      constexpr bool               rounds{to_rounds<Round>};
+      constexpr detail::round_mode mode{to_mode<Round>};
       if constexpr (detail::integer_lattice<id> && !check_lo && !check_hi && detail::values_fit_int64<id>)
         return static_cast<T>(detail::to_value(*this));
       else if constexpr (detail::integer_lattice<id> && detail::values_fit_int64<id>)

@@ -133,7 +133,7 @@ namespace q::detail
     static constexpr L& assign(L& lhs, const R& rhs, P&& policy, A&& action = {})
     {
       // wrap and clamp bring any value into range.
-      static_assert(uses_flag<L, P, wrap> || uses_flag<L, P, clamp> || not excludes(interval_of<L>, interval_of<R>),
+      static_assert(assign_intervals_ok<L, R, plain_t<P>::Flags>,
                     "rhs type's range lies entirely outside lhs interval and the policy cannot bring it into range");
 
       // (Separate arms: naming integers_on_grid instantiates L's 64-bit views.)
@@ -1149,6 +1149,15 @@ namespace q::detail
           affine_map.Add + (static_cast<std::int64_t>(rhs.raw()) - raw_lo<R>) * affine_map.Mul, affine_map.Den);
     }
 
+    template <policy_flag F>
+    static constexpr bool rounds_inside = []
+    {
+      if constexpr (has_flag(F, snap) && affine_map.Ok && !includes(interval_of<L>, interval_of<R>))
+        return signed_slots_fit<L> && values_within<L, R, F>;
+      else
+        return false;
+    }();
+
     // A failure that goes into an error_set, with no hook, clamp or wrap to run: a store that needs no branch.
     template <typename P, typename A>
     static constexpr bool branch_free_failure = []
@@ -1168,7 +1177,7 @@ namespace q::detail
     template <typename P, typename A>
     static constexpr void static_checks()
     {
-      static_assert(uses_flag<L, P, wrap> || uses_flag<L, P, clamp> || not excludes(interval_of<L>, interval_of<R>),
+      static_assert(assign_intervals_ok<L, R, plain_t<P>::Flags>,
                     "rhs interval lies entirely outside lhs interval and the policy cannot bring it into range");
       static_assert(notches_compatible<L, R> || uses_flag<L, P, snap> || has_channel<P, A>,
                     "incompatible notches: use x.with(round_toward_zero) or a rounding policy to allow rounding");
@@ -1182,7 +1191,13 @@ namespace q::detail
       if constexpr (!notches_compatible<L, R> && !uses_flag<L, P, snap>)
         return assignment<L, rational>::assign(lhs, as_rational(rhs), policy, std::forward<A>(action));
 
-      if constexpr (not includes(interval_of<L>, interval_of<R>))
+      // Every value rounds inside, though some lie past a limit: the slot, and no range test.
+      if constexpr (rounds_inside<store_flags_of<L, plain_t<P>::Flags>>)
+      {
+        lhs = L::from_raw(raw_from_offset<L>(rounded_slot<P>(rhs)), unsafe);
+        return lhs;
+      }
+      else if constexpr (not includes(interval_of<L>, interval_of<R>))
       {
         if constexpr (needs_runtime_range_check<L, plain_t<P>, plain_t<A>>)
         {

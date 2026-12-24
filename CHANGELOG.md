@@ -10,6 +10,11 @@
 
 ### Changed
 
+- The proof that a store fits counts the rounding in, as the store always did: every value of
+  `[0..9.5] 1/2` fits `[0..9] round_floor`, so the store compiles without a channel. For the
+  same reason `mul<Out>`, `div<Out>` and `x.to<T>(mode)` return a plain value, not a
+  `std::expected`, where every rounded result fits: `id<"[0..255.5] 1/2">` to `std::uint8_t`
+  under `round_floor`.
 - `mul<Out>`, `div<Out>` and stores whose integers pass 64 bits run in integers of up to
   256 bits, not in fractions, with the same results. A product of two 2⁻⁵⁰ grids takes
   57 instructions (was 3457), a 16.16 quotient 33 (857), and a store of 1/1000 steps times
