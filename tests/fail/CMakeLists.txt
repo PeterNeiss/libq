@@ -13,6 +13,10 @@
 # control_compiles.test.cpp is the harness control: valid code that must build.
 #---------------------------------------------------------------------------
 file(GLOB LIBQ_FAIL_SOURCES CONFIGURE_DEPENDS *.test.cpp)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # Rejected too, but Clang 21 cannot throw in a constant expression and cuts the message short.
+    list(FILTER LIBQ_FAIL_SOURCES EXCLUDE REGEX "/consteval_store_(overflow|rounding)\\.")
+endif()
 
 # The compile line every case shares: C++26, the library's include directory,
 # compile options and definitions (-freflection, LIBQ_MATH_NO_FP, …),
@@ -32,6 +36,11 @@ get_target_property(fail_options libq INTERFACE_COMPILE_OPTIONS)
 get_target_property(fail_definitions libq INTERFACE_COMPILE_DEFINITIONS)
 if(NOT fail_options)
     set(fail_options "")
+endif()
+# (A test's command cannot hold the condition on the compiler.)
+string(GENEX_STRIP "${fail_options}" fail_options)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    list(APPEND fail_options ${LIBQ_CLANG_OPTIONS})
 endif()
 if(fail_definitions)
     list(TRANSFORM fail_definitions PREPEND -D)

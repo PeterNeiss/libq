@@ -5,12 +5,14 @@
 // The build options and platform macros in one place; the other headers test these, never a platform macro themselves.
 //   build options  LIBQ_MATH_NO_FP, LIBQ_MATH_INSTRUMENT
 //   features       LIBQ_HAS_EXCEPTIONS, LIBQ_HAS_INT128, LIBQ_HAS_FMA
-// The library is C++26 with static reflection (GCC 16, -freflection), in the GNU dialect.
+// The library is C++26 with static reflection (-freflection), in the GNU dialect: GCC 16, or the Clang of
+// https://github.com/PeterNeiss/clang-p2996 with its libc++.
 
 #include <version>
 
 #if !defined(__cpp_impl_reflection) || !__has_include(<meta>)
-  #error "libq needs C++26 static reflection: compile with g++-16 -std=c++26 -freflection"
+  #error \
+    "libq needs C++26 static reflection: compile with g++-16 -std=c++26 -freflection (or see docs/advanced/clang.md)"
 #endif
 
 // LIBQ_MATH_NO_FP: no floating point in the math engine. Its integer path computes every result,
@@ -60,6 +62,13 @@
   #define LIBQ_HAS_FMA 1
 #else
   #define LIBQ_HAS_FMA 0
+#endif
+
+// A double that the optimizer neither reassociates nor contracts into another operation (math/detail/fp.hpp).
+#if defined(__clang__)
+  #define LIBQ_FP_BARRIER(x) __arithmetic_fence(x)
+#else
+  #define LIBQ_FP_BARRIER(x) __builtin_assoc_barrier(x)
 #endif
 
 #endif // LIBQ_ID_DETAIL_CONFIG_HPP

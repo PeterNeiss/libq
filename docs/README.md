@@ -36,6 +36,7 @@ details.
 | [mdspan](advanced/mdspan.md) | nums as indices of `std::mdspan`, views of raw buffers, exact sums and matrix products, quantities |
 | [Determinism](advanced/determinism.md) | which results are bit-identical across platforms, and the build rules |
 | [Certifying math](advanced/certify.md) | proving the math of your own grids correct by exhaustion |
+| [Building with Clang](advanced/clang.md) | the experimental Clang with reflection, its options, what differs |
 | [Freestanding and bare metal](advanced/freestanding.md) | no exceptions, no FPU, no text |
 | [Reading compiler errors](advanced/diagnostics.md) | decoding the types in a message, the named reasons, probing operations, values in gdb |
 

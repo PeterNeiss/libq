@@ -5,7 +5,8 @@ takes about ten minutes; the [guides](README.md#guides) take each idea further.
 
 ## Your first program
 
-The library needs GCC 16 in C++26 mode with static reflection. It is
+The library needs GCC 16 in C++26 mode with static reflection (or an
+[experimental Clang](advanced/clang.md)). It is
 header-only: put [`include/`](../include) on the include path. Each feature is a
 [header](README.md#headers) of its own.
 

@@ -738,7 +738,7 @@ namespace q
   {
     constexpr q::reference R{QR::reference};
     constexpr q::unit_value u{decltype(U)::value};
-    constexpr magnitude       f{detail::conversion_factor<R.unit(), u>};
+    static constexpr magnitude f{detail::conversion_factor<R.unit(), u>}; // (static: the lambda below names it)
     static_assert(dimension_of(u) == dimension_of(R.unit()), "units: value_cast - the unit has another dimension");
     static_assert(f.Pi == 1 || f.Pi == -1, "units: value_cast - only a factor of pi or 1/pi rounds");
     q::math::detail::entry::require_rounding<Out>();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // The double-double kernels of the dd tier (math/detail/entry.hpp), for outputs finer than the double tier decides:
-// a value is an unevaluated sum Hi + Lo of two doubles (about 106 bits), its sums and products error-free (std::fma).
+// a value is an unevaluated sum Hi + Lo of two doubles (about 106 bits), its sums and products error-free (by fma).
 // Two sets of kernels, each with a proved bound: the full ones, within about 2^-100, and the lean ones,
 // within about 2^-70 in half the time. Where a bound does not decide, the integer path does (math/detail/tiers.hpp).
 // Every constant and table is computed at compile time from the integer path's exact series (math/detail/adaptive.hpp).
@@ -17,7 +17,6 @@
   #include <algorithm>
   #include <array>
   #include <bit>
-  #include <cmath> // std::fma
   #include <concepts>
   #include <cstdint>
   #include <iterator>
@@ -44,7 +43,7 @@ namespace q::math::detail::dd
   [[gnu::always_inline]] constexpr dd two_prod(double a, double b) noexcept
   {
     const double p{rounded_product(a, b)};
-    return {p, std::fma(a, b, -p)};
+    return {p, __builtin_fma(a, b, -p)};
   }
 
   constexpr dd neg(dd a) noexcept { return {-a.Hi, -a.Lo}; }
@@ -240,7 +239,7 @@ namespace q::math::detail::dd
     constexpr int W{S + 16};
     auto          step = [](int i)
     {
-      const fixed s{engine::inverse_series<engine::limbs_of<fixed>>(2 * i - 1, +1, W)};
+      const fixed s{engine::inverse_series<engine::limbs_of<fixed>>(2 * i - 1, +1, S + 16)}; // (Clang: no W here)
       return s + s;
     };
     const auto         to_dd = [](const fixed& s) { return of_fixed(s, W); };
@@ -335,7 +334,7 @@ namespace q::math::detail::dd
   // and k·c3 lies far below the result's last bit. So the chain is two sums long.
   inline dd reduce(dd x, double k, double c0, double c1, double c2, double c3) noexcept
   {
-    const double a{std::fma(-k, c0, x.Hi)};
+    const double a{__builtin_fma(-k, c0, x.Hi)};
     const dd     w{fast_two_sum(k * c1, k * c2)};
     const dd     d{two_sum(a, -w.Hi)};
     return fast_two_sum(d.Hi, d.Lo + ((x.Lo - w.Lo) - k * c3));
@@ -561,7 +560,7 @@ namespace q::math::detail::dd
     if (!(x.Hi > 0))
       return D{0, 0};
     const double y{fpk::fp_sqrt(x.Hi)};
-    return fast_two_sum(y, (std::fma(-y, y, x.Hi) + x.Lo) / (2 * y));
+    return fast_two_sum(y, (__builtin_fma(-y, y, x.Hi) + x.Lo) / (2 * y));
   }
 
   // √(1 − x²) as √((1 − x)(1 + x)): asin x = atan2(x, that), acos x = atan2(that, x).
@@ -988,9 +987,9 @@ namespace q::math::detail::dd
     const D q {two_prod(a.Hi, h)};
     const D s1{fast_two_sum(a.Hi, p.Hi)};
     const D s2{fast_two_sum(s1.Hi, q.Hi)};
-    double  lo{std::fma(a.Lo, h, std::fma(b.Lo, rh, a.Lo + (p.Lo + q.Lo)))};
-    lo = std::fma(a.Hi, tc, lo);
-    lo = std::fma(b.Hi, ts, lo);
+    double  lo{__builtin_fma(a.Lo, h, __builtin_fma(b.Lo, rh, a.Lo + (p.Lo + q.Lo)))};
+    lo = __builtin_fma(a.Hi, tc, lo);
+    lo = __builtin_fma(b.Hi, ts, lo);
     return fast_two_sum(s2.Hi, (s1.Lo + s2.Lo) + lo);
   }
 
@@ -1087,9 +1086,9 @@ namespace q::math::detail::dd
       const double rh{r.Hi}, rl{r.Lo};
       const D      z {two_prod(rh, rh)};
       const double zh{z.Hi};
-      const double ts{std::fma(fpk::rounded_product(rh, zh), fpk::horner(zh, lean_sin_c.C), rl)};
+      const double ts{__builtin_fma(fpk::rounded_product(rh, zh), fpk::horner(zh, lean_sin_c.C), rl)};
       const double tc{
-        std::fma(fpk::rounded_product(zh, zh), fpk::horner(zh, lean_cos_c.C), -std::fma(rh, rl, 0.5 * z.Lo))};
+        __builtin_fma(fpk::rounded_product(zh, zh), fpk::horner(zh, lean_cos_c.C), -__builtin_fma(rh, rl, 0.5 * z.Lo))};
       const double h{-0.5 * zh};
       return {lean_rotate(sa, ca, rh, ts, h, tc), lean_rotate(ca, neg(sa), rh, ts, h, tc)};
     }
@@ -1104,10 +1103,10 @@ namespace q::math::detail::dd
     {
       const auto [r, t, m] = exp_reduce(x);
       const double rh{r.Hi};
-      const double tp{std::fma(fpk::rounded_product(rh, rh), fpk::horner(rh, lean_exp_c.C), r.Lo)};
+      const double tp{__builtin_fma(fpk::rounded_product(rh, rh), fpk::horner(rh, lean_exp_c.C), r.Lo)};
       const D      p {two_prod(t.Hi, rh)};
       const D      s {fast_two_sum(t.Hi, p.Hi)};
-      const double lo{std::fma(t.Hi, tp, std::fma(t.Lo, rh, s.Lo + (p.Lo + t.Lo)))};
+      const double lo{__builtin_fma(t.Hi, tp, __builtin_fma(t.Lo, rh, s.Lo + (p.Lo + t.Lo)))};
       return scale(fast_two_sum(s.Hi, lo), m);
     }
 
@@ -1152,14 +1151,14 @@ namespace q::math::detail::dd
       const double        c   {C::CbrtPoint[i] * sign}; // so f·c > 0
       const D             t   {mul(C::Cbrt[i], C::Cbrt2[static_cast<std::size_t>(e % 3)])};
       const D             p   {two_prod(f.Hi, c)};
-      const double        uh  {p.Hi - 1}, ul{std::fma(f.Lo, c, p.Lo)};
+      const double        uh  {p.Hi - 1}, ul{__builtin_fma(f.Lo, c, p.Lo)};
       const double        q   {fpk::horner(uh, lean_cbrt_c.C)};
       const D             th  {two_prod(uh, fpk::third)};
-      const double        w   {std::fma(uh * uh, q, std::fma(ul, std::fma(2 * uh, q, fpk::third),
-                                                              std::fma(uh, fpk::third_lo, th.Lo)))};
+      const double        w   {__builtin_fma(uh * uh, q, __builtin_fma(ul, __builtin_fma(2 * uh, q, fpk::third),
+                                                                    __builtin_fma(uh, fpk::third_lo, th.Lo)))};
       const D             h   {two_prod(t.Hi, th.Hi)};
       const D             s   {fast_two_sum(t.Hi, h.Hi)};
-      const double        lo  {s.Lo + (h.Lo + (t.Lo + std::fma(t.Hi, w, t.Lo * th.Hi)))};
+      const double        lo  {s.Lo + (h.Lo + (t.Lo + __builtin_fma(t.Hi, w, t.Lo * th.Hi)))};
       const D             v   {scale(fast_two_sum(s.Hi, lo), static_cast<long>(e / 3) - 341)};
       return {v.Hi * sign, v.Lo * sign};
     }
@@ -1181,15 +1180,15 @@ namespace q::math::detail::dd
       const D      p1  {two_prod(a.Hi, cj.Hi)}, p2{two_prod(w.Hi, sj.Hi)};
       const D      d   {two_sum(p1.Hi, -p2.Hi)};
       const double dl  {(d.Lo + (p1.Lo - p2.Lo))
-                        + (std::fma(a.Hi, cj.Lo, a.Lo * cj.Hi) - std::fma(w.Hi, sj.Lo, w.Lo * sj.Hi))};
+                        + (__builtin_fma(a.Hi, cj.Lo, a.Lo * cj.Hi) - __builtin_fma(w.Hi, sj.Lo, w.Lo * sj.Hi))};
       const double t   {d.Hi * d.Hi};
-      const double e   {std::fma(dl, 0.5 * t, dl)};
+      const double e   {__builtin_fma(dl, 0.5 * t, dl)};
       const double side{Acos ? -sign : 1.0};
       const double n   {Acos ? 64 - sign * j : static_cast<double>(j)};
       const D      q   {two_prod(n, C::PiStep.Hi)};
       const D      v   {fast_two_sum(q.Hi, side * d.Hi)};
       const double s   {v.Lo + (q.Lo + (n * C::PiStep.Lo + side * e))};
-      const D      r   {fast_two_sum(v.Hi, std::fma(side * (d.Hi * t), fpk::horner(t, lean_asin_c.C), s))};
+      const D      r   {fast_two_sum(v.Hi, __builtin_fma(side * (d.Hi * t), fpk::horner(t, lean_asin_c.C), s))};
       return Acos ? r : D{r.Hi * sign, r.Lo * sign};
     }
     static constexpr double Arc = lean_asin::Abs;

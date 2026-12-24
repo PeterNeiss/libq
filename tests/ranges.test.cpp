@@ -182,6 +182,7 @@ TEST(RangeTest, num_range_works_with_std_views_reverse) {
 }
 
 // std::views::enumerate pairs each value with its position
+#ifdef __cpp_lib_ranges_enumerate // (libc++ 21 has none)
 TEST(RangeTest, num_range_with_std_views_enumerate) {
     small_grid                                         r;
     std::vector<std::pair<std::int64_t, std::int64_t>> seen;
@@ -189,8 +190,10 @@ TEST(RangeTest, num_range_with_std_views_enumerate) {
         seen.emplace_back(i, v.to<std::int64_t>());
     ASSERT_TRUE((seen == std::vector<std::pair<std::int64_t, std::int64_t>>{{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 4}}));
 }
+#endif
 
 // std::views::stride visits every step-th value
+#ifdef __cpp_lib_ranges_stride // (libc++ 21 has none)
 TEST(RangeTest, num_range_with_std_views_stride) {
     small_grid r; // 0,1,2,3,4
     auto       collect = [&](std::int64_t step) {
@@ -211,6 +214,7 @@ TEST(RangeTest, num_range_with_std_views_stride) {
         fseen.push_back(rational{v});
     ASSERT_TRUE((fseen == std::vector<rational>{rational{0}, rational{1, 2}, rational{1}}));
 }
+#endif
 
 //---------------------------------------------------------------------------
 // values<T>: the range of a type's values

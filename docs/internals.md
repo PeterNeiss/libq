@@ -278,7 +278,7 @@ one:
 | `nearbyint` to round the index, not adding and subtracting 1.5·2⁵² | reassociation folding that away | 0.1–0.4 ns per call |
 | the range checked before the index becomes an integer | a huge or non-finite value converted to an integer | nothing measured |
 | the input's conversion error times the function's slope added to the bound, for inputs that are no `double` | a decimal input's rounding that moves a result | a few more fallbacks |
-| error-free sums fenced against contraction (`__builtin_assoc_barrier`) | GCC's `-ffp-contract=fast` fusing a product into a later sum | about 2 % more instructions in the double-double tier |
+| error-free sums fenced against contraction (`LIBQ_FP_BARRIER`) | GCC's `-ffp-contract=fast` fusing a product into a later sum | about 2 % more instructions in the double-double tier |
 | constants and tables computed from the integer path's series | a literal that drifts from the series | 0.1–0.3 s of compile time where the tier is used |
 
 ## 9. The headers

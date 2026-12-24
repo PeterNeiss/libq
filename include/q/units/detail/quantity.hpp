@@ -1326,7 +1326,8 @@ namespace q
   [[nodiscard]] constexpr auto operator*(const QA& a, const QB& b)
   {
     constexpr q::reference A{QA::reference}, B{QB::reference};
-    return detail::make_quantity<detail::product_reference<A, B, 1>()>(q::detail::value_of(a) * q::detail::value_of(b));
+    constexpr auto         R{detail::product_reference<A, B, 1>()}; // (named, so that Clang shows why it fails)
+    return detail::make_quantity<R>(q::detail::value_of(a) * q::detail::value_of(b));
   }
   template <quantity_like QA, num_like V>
     requires detail::number_op<typename QA::rep, V, '*'>

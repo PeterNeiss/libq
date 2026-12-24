@@ -91,7 +91,7 @@ TEST(GeoalgWideTest, wide_grids_agree_with_the_exact_engine) {
     // A rotation, onto a decimal notch from doubles.
     using D          = id<"[-1..1] 1/1024 round_half_away">;
     using P          = id<"[-64..64] 1e-24 round_floor">;
-    constexpr auto d = std::type_identity<D>{};
+    static constexpr auto d = std::type_identity<D>{};
     wide_grids_agree<multivector<D, id<quantity_key<i, D>>>, multivector<P, id<quantity_key<i, P>>>>(
         "complex onto 1e-24", [](auto r) { return r(d) + r(d) * i; });
 }

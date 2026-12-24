@@ -563,7 +563,7 @@ namespace q::detail::gaexp
   [[gnu::always_inline]] inline sin_cos turn(long q, double s, double c)
   {
     const double qs{quarter_sin[q]}, qc{quarter_cos[q]};
-    return {std::fma(s, qc, c * qs), std::fma(c, qc, -(s * qs))};
+    return {__builtin_fma(s, qc, c * qs), __builtin_fma(c, qc, -(s * qs))};
   }
 
   // sin x and cos x for |x| ≤ 2^20 to T bits from one reduction, each within trig_k's Rel·|v| + AbsX·max(1, |x|).
@@ -669,10 +669,10 @@ namespace q::detail::gaexp
           {
             if constexpr (Sq[J] != 0)
             {
-              ss = std::fma(y[J], y[J], ss);
-              z  = Sq[J] < 0 ? std::fma(y[J], y[J], z) : std::fma(-y[J], y[J], z);
+              ss = __builtin_fma(y[J], y[J], ss);
+              z  = Sq[J] < 0 ? __builtin_fma(y[J], y[J], z) : __builtin_fma(-y[J], y[J], z);
               if constexpr (!ExactInputs)
-                sr = std::fma(ry[J] * y[J], y[J], sr);
+                sr = __builtin_fma(ry[J] * y[J], y[J], sr);
             }
           });
         bz = fpk::up((static_cast<double>(N) + 2) * U * ss + 2 * sr) + fpk::tiny;
@@ -767,9 +767,9 @@ namespace q::detail::gaexp
   {
     const double y  {fpk::fp_sqrt(z.Hi)};
     const double inv{1.0 / y};
-    const double e  {std::fma(-y, y, z.Hi) + z.Lo};
+    const double e  {__builtin_fma(-y, y, z.Hi) + z.Lo};
     const double l  {e * (0.5 * inv)};
-    const double r  {std::fma(-y, inv, 1.0) - l * inv};
+    const double r  {__builtin_fma(-y, inv, 1.0) - l * inv};
     return {fpk::fast_two_sum(y, l), fpk::fast_two_sum(inv, r * inv)};
   }
 
@@ -843,7 +843,7 @@ namespace q::detail::gaexp
               else
               {
                 y2 = ddk::sqr(y[J]);
-                sr = std::fma(ry[J], y2.Hi, sr);
+                sr = __builtin_fma(ry[J], y2.Hi, sr);
               }
               if constexpr (Sq[J] > 0)
                 y2 = ddk::neg(y2);
@@ -1137,7 +1137,7 @@ namespace q::detail::gaexp
             constexpr std::size_t j {F::src[Q].Blade};
             const double          ay{__builtin_fabs(y[j])};
             val = p * y[j];
-            if constexpr (X)
+            if constexpr (tier_facts<F>::exact_in)
               b = ay * (bp + U * pmax * (1 + U));
             else
               b = ay * (bp + (U + ry[j]) * pmax * (1 + U));
@@ -1228,7 +1228,7 @@ namespace q::detail::gaexp
             {
               constexpr std::size_t j {F::src[Q].Blade};
               const double          ay{__builtin_fabs(y[j].Hi) * (1 + 0x1p-50)};
-              if constexpr (X)
+              if constexpr (tier_facts<F>::exact_in)
               {
                 val = ddk::mul(w, y[j].Hi);
                 b   = ay * (bw + ddk::mul_err * wmax);

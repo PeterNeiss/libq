@@ -23,7 +23,9 @@
 #include <functional>
 #include <limits>
 #include <random>
+#if __has_include(<stdfloat>) // (libc++ 21 has none)
 #include <stdfloat>
+#endif
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1716,7 +1718,11 @@ namespace mm  = fpk::minimax;
 namespace ddk = q::math::detail::dd;
 
 namespace {
+#ifdef __STDCPP_FLOAT128_T__
 using quad = std::float128_t; // (__float128 is x86 only)
+#else
+using quad = __float128;
+#endif
 
 template <std::size_t N>
 quad horner(quad z, const std::array<double, N>& c) {

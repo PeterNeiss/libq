@@ -155,7 +155,8 @@ namespace q
     template <class PA, class PB>
     consteval auto make_merge_plan()
     {
-      constexpr auto                    da{dims_of<PA>()}, db{dims_of<PB>()};
+      constexpr auto                    da{dims_of<PA>()};
+      constexpr auto                    db{dims_of<PB>()};
       merge_plan<da.size() + db.size()> p;
       std::size_t                       i{0}, j{0};
       while (i < da.size() || j < db.size())
@@ -324,7 +325,8 @@ namespace q
     consteval auto make_product_plan()
     {
       constexpr std::size_t NA{std::tuple_size_v<PA>}, NB{std::tuple_size_v<PB>}, N{NA * NB};
-      constexpr auto        da{dims_of<PA>()}, db{dims_of<PB>()};
+      constexpr auto        da{dims_of<PA>()};
+      constexpr auto        db{dims_of<PB>()};
       std::array<bool, N>      kept{};
       std::array<dimension, N> dim{};
       [&]<std::size_t... K>(std::index_sequence<K...>)

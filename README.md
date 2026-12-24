@@ -51,7 +51,8 @@ math::sqrt(id<"[0..10] 1/1000 round_half_away">{2});   // 1.414, correctly round
 ## Getting it
 
 The library needs **GCC 16** in C++26 mode with static reflection
-(`-std=c++26 -freflection`). It has no other dependencies.
+(`-std=c++26 -freflection`), or an [experimental Clang](docs/advanced/clang.md). It has
+no other dependencies.
 
 **Header-only.** Put [`include/`](include) on the include path and compile
 with `g++-16 -std=c++26 -freflection -I include app.cpp`.

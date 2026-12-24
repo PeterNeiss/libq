@@ -122,6 +122,36 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -j "$(nproc)"
 
+  # The experimental Clang with reflection (docs/advanced/clang.md), weekly: a second compiler and standard library,
+  # with the same tests and certify hashes. The compiler is prebuilt: building it here would outlast the tests by far.
+  clang:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    env:
+      CLANG_URL: https://github.com/PeterNeiss/clang-p2996/releases/download/libq-20261224/clang-p2996-libq-20261224-x86_64-linux.tar.zst
+      CLANG_SHA256: "1a939cb2bf88da3fa7c510ab2948ca75b025585c103b9811bad419df3c0c0d93"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Clang and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build zstd
+          curl -fsSL -o clang.tar.zst "$CLANG_URL"
+          echo "$CLANG_SHA256  clang.tar.zst" | sha256sum -c
+          mkdir "$RUNNER_TEMP/clang"
+          tar --zstd -xf clang.tar.zst -C "$RUNNER_TEMP/clang" --strip-components=1
+      - name: Configure
+        run: |
+          lib="$RUNNER_TEMP/clang/lib/x86_64-unknown-linux-gnu"
+          cmake -B build -G Ninja -DCMAKE_CXX_COMPILER="$RUNNER_TEMP/clang/bin/clang++" -DCMAKE_CXX_STANDARD=26 \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_BUILD_TYPE=Release -DLIBQ_WARNINGS_AS_ERRORS=ON \
+            -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS="-L$lib -Wl,-rpath,$lib" \
+            -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
+      - name: Build
+        run: cmake --build build --target all all_verify_interface_header_sets -- -k 0
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+
   # The weekly regression gate: compile time and the perf workload's Ir against the committed baseline
   # (tools/perf_gate/baseline, a commit), both built here with the same compiler.
   perf-gate:
@@ -147,7 +177,7 @@ jobs:
 
   # A failed weekly run opens an issue (or comments on the open one), so it is seen.
   report:
-    needs: [test, test-i686, perf-gate]
+    needs: [test, test-i686, clang, perf-gate]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
