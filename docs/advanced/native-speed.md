@@ -118,7 +118,7 @@ starts again with more if not. The C library promises no last digit and stops ea
 | | Cycles |
 |---|---|
 | `std::sin`, the last digit not promised | 20 |
-| [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a `double` correctly rounded | 24 |
+| [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a `double` correctly rounded | 20–23, by version |
 | `math::sin` onto 2⁻²⁰, every result correctly rounded | 17 |
 | `math::sin` onto 2⁻⁵², the same | 24 |
 
