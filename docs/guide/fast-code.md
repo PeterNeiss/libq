@@ -16,7 +16,7 @@ speed](../advanced/native-speed.md) says what no choice of types can avoid.
 | keep as few steps as the job needs | spare range and precision | nearly twice the speed for half the width, in a loop |
 | name a quotient's type, `div<Out>(a, b)` | work with the exact `a / b` | 10× and more |
 | add up with `sum<Target>(v)` | `total += x` in a loop | 9× |
-| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | up to 3× against 2⁻⁵², 4–7× against 2⁻⁸⁰ |
+| name a math function's notch, about 2⁻⁴⁰ or coarser | the finest one | 4–7× against 2⁻⁸⁰ |
 | use types that prove a store fits | a check at each store | no check is compiled |
 
 ## Choosing a grid
@@ -141,10 +141,10 @@ The **output's** notch decides the cost:
 |---|---|---|---|---|
 | 2⁻²⁰ | 4.2 ns | 5.0 ns | 5.4 ns | `double` |
 | 2⁻⁴⁰ | 5.0 ns | 6.2 ns | 6.5 ns | `double` |
-| 2⁻⁴⁶ | 5.4 ns | 8.2 ns | 11 ns | mostly `double` |
-| 2⁻⁵² | 5.7 ns | 13 ns | 17 ns | pairs of `double`s |
-| 2⁻⁶⁰ | 11 ns | 13 ns | 17 ns | pairs of `double`s |
-| 2⁻⁶⁴ | 17 ns | 17 ns | 23 ns | pairs of `double`s |
+| 2⁻⁴⁶ | 5.4 ns | 7.4 ns | 9.5 ns | mostly `double` |
+| 2⁻⁵² | 5.9 ns | 5.9 ns | 10 ns | pairs of `double`s |
+| 2⁻⁶⁰ | 11 ns | 12 ns | 10 ns | pairs of `double`s |
+| 2⁻⁶⁴ | 17 ns | 17 ns | 17 ns | pairs of `double`s |
 | 2⁻⁸⁰ | 34 ns | 27 ns | 42 ns | pairs of `double`s |
 | 2⁻⁹⁶ | 120 ns | 110 ns | 150 ns | wide integers |
 
