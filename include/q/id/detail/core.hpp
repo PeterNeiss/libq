@@ -1057,10 +1057,22 @@ namespace q
       constexpr detail::grid_int plus_hi{detail::raw_hi_exact<R> + add_bias<R>};
       constexpr detail::grid_int lo{Minus ? -plus_hi : plus_lo}, hi{Minus ? -plus_lo : plus_hi};
       using W = raw_work_t<lo, hi>;
-      using D = delta_work_t<R>;
-      constexpr D bias{static_cast<D>(add_bias<R>)};
-      const D     delta{static_cast<D>(rhs.raw()) + bias};
-      return store_raw<W, one_period(lo, hi)>(static_cast<W>(Raw) + static_cast<W>(Minus ? -delta : delta));
+      if constexpr (!detail::range_handled(P) && detail::is_wide_int_v<W> && std::integral<raw_type>)
+      {
+        // Nothing looks at the exact sum, so its low bits do: no detour through 128 bits.
+        using U = std::uint64_t;
+        constexpr U bias{add_bias<R>.template truncate_to<U>()};
+        const U     delta{static_cast<U>(rhs.raw()) + bias};
+        Raw = static_cast<raw_type>(Minus ? static_cast<U>(Raw) - delta : static_cast<U>(Raw) + delta);
+        return *this;
+      }
+      else
+      {
+        using D = delta_work_t<R>;
+        constexpr D bias{static_cast<D>(add_bias<R>)};
+        const D     delta{static_cast<D>(rhs.raw()) + bias};
+        return store_raw<W, one_period(lo, hi)>(static_cast<W>(Raw) + static_cast<W>(Minus ? -delta : delta));
+      }
     }
 
     // The store of a compound assignment. An expected result holds a value here:

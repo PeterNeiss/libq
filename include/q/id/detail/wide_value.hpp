@@ -793,6 +793,51 @@ namespace q::detail
       return Result::from_raw(static_cast<raw_t<Result>>(j), unsafe);
   }
 
+  // The raw x/D, for a D > 0 that divides x. From 128 bits it is a shift and a product with the inverse of D's odd part
+  // modulo 2^64, or 2^128 for a wider raw: exact, since the quotient fits the raw, and no division at all.
+  template <grid_int D, typename Raw, typename W>
+  constexpr Raw exact_raw_quotient(const W& x) noexcept
+  {
+    if constexpr (is_wide_int_v<W> && has_native_int128 && sizeof(W) == 2 * sizeof(std::uint64_t))
+    {
+      using wide = conversion_word_t<native_int128>;
+      using U    = std::conditional_t<(sizeof(Raw) > sizeof(std::uint64_t)), wide, std::uint64_t>;
+      constexpr int twos = []
+      {
+        int      n{0};
+        grid_int d{D};
+        for (grid_int half{d / grid_int{2}}; half * grid_int{2} == d; half = d / grid_int{2})
+        {
+          d = half;
+          ++n;
+        }
+        return n;
+      }();
+      constexpr U inverse = []
+      {
+        const auto o  {static_cast<wide_uint<2>>(D / (grid_int{1} << twos))};
+        const U    odd{static_cast<U>(static_cast<wide>(o.Word[1]) << 64 | o.Word[0])};
+        U          i  {odd}; // right in 3 bits, and each step doubles them
+        for (int bits = 3; bits < 8 * static_cast<int>(sizeof(U)); bits *= 2)
+          i *= 2 - odd * i;
+        return i;
+      }();
+      const auto v{static_cast<native_int128>(static_cast<wide>(x.Word[1]) << 64 | x.Word[0]) >> twos};
+      const U    q{static_cast<U>(static_cast<U>(v) * inverse)};
+      if constexpr (is_wide_int_v<Raw>)
+      {
+        W r;
+        r.Word[0] = static_cast<std::uint64_t>(q);
+        r.Word[1] = static_cast<std::uint64_t>(q >> 64);
+        return static_cast<Raw>(r);
+      }
+      else
+        return static_cast<Raw>(q);
+    }
+    else
+      return static_cast<Raw>(x / static_cast<W>(D));
+  }
+
   // The Result whose value is j Units; an exact division when Unit is finer than its notch.
   template <num_like Result, grid_number Unit, typename W>
   constexpr Result from_value_in_units(const W& j) noexcept
@@ -802,11 +847,11 @@ namespace q::detail
     else if constexpr (index_storage<Result>)
     {
       constexpr grid_int base{exact_quotient(lower_of<Result>, Unit)}, scale{exact_quotient(notch_of<Result>, Unit)};
-      return Result::from_raw(static_cast<raw_t<Result>>((j - static_cast<W>(base)) / static_cast<W>(scale)),
+      return Result::from_raw(exact_raw_quotient<scale, raw_t<Result>>(static_cast<W>(j - static_cast<W>(base))),
                               unsafe);
     }
     else // a raw that counts from 0
-      return Result::from_raw(static_cast<raw_t<Result>>(j / static_cast<W>(exact_quotient(notch_of<Result>, Unit))),
+      return Result::from_raw(exact_raw_quotient<exact_quotient(notch_of<Result>, Unit), raw_t<Result>>(j),
                               unsafe);
   }
 
