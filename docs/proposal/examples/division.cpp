@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Tour 5: division is exact, and fallible only when the divisor may be zero.
+#include "qty.hpp"
+
 #include <q/id.hpp>
 
 #include <expected>
@@ -9,13 +11,13 @@ using namespace q;
 
 int main() {
     // [listing]
-    using num  = id<"[0..100]">;
-    using any  = id<"[0..10]">;                // may be zero
-    using some = id<"[1..10]">;                // never zero
+    using num  = qty<"[0..100]">;
+    using any  = qty<"[0..10]">;  // may be zero
+    using some = qty<"[1..10]">;  // never zero
 
-    auto q = num{7} / some{3};                 // exactly 7/3, a plain value
-    auto r = num{7} / any{3};                  // std::expected<..., error>
-    auto z = num{7} / any{0};                  // unexpected(error::division_by_zero)
+    auto q = num{7} / some{3};  // exactly 7/3, a plain value
+    auto r = num{7} / any{3};   // std::expected<..., error>
+    auto z = num{7} / any{0};   // unexpected(error::division_by_zero)
     static_assert(!std::is_same_v<decltype(q), decltype(r)>);
 
     auto f = div(num{7}, some{3}, round_floor);  // 2: rounding named at the call
