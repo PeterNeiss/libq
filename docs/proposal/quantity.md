@@ -34,8 +34,8 @@ either.
 
 The paper has two purposes. It shows what quantities look like if the number knows its
 range. And it asks what `std::quantity` of [@P3045R10] would need to give such a number
-as a representation the same properties. We tried that with mp-units, and three rules
-stand in the way ([below](#as-a-representation-of-stdquantity)).
+as a representation the same properties. We tried that with mp-units. Four rules stood in
+the way, and with those changed it works ([below](#as-a-representation-of-stdquantity)).
 
 The [implementation](https://github.com/PeterNeiss/libq/tree/v0.16.0) is libq.
 
@@ -198,28 +198,53 @@ and return *another type*, with scaled bounds, and the paper shows a bounded num
 does so.
 
 We tried it with mp-units (commit b29bfd5 of December 2026, GCC 16) and the
-implementation's number, with the scaling operator written as the paper describes.
+implementation's number, with the scaling operator written as the paper describes. The
+operator gives the exact type: `[1..500] 1/1000` in kilometres becomes `[1000..500000]` in
+metres. But four rules of the library assume that the type of the number stays as it was:
 
-What works: the number is accepted as a representation. The operator gives the exact
-type, `[1..500] 1/1000` in kilometres becomes `[1000..500000]` in metres, and a speed
-from a quotient converts exactly to km/h.
-
-What does not:
-
-1. **A range that holds 0 is no representation.** The concept asks that `v * s / s` has a
-   common type with `T`. Here a division by a number that may be 0 gives a `std::expected`.
-2. **The overflow guard looks at the wrong type.** A conversion whose factor is past the
+1. **A scalar divides by itself.** The concept asks that `v * s / s` has a common type with
+   `T`. Here a division by a number that may be 0 gives a `std::expected`, so a range that
+   holds 0 is no representation.
+2. **The factor has to fit the type.** A conversion whose factor is past the
    representation's limits is rejected. For a number up to 500, km → m has the factor 1000. But
    the limits asked are those of the unscaled type, and the operator returns another one.
-3. **A sum is typed too early.** The number type of `a + b` is computed from the two
-   representations before their units are made equal. For 1 to 500 km plus 1 to 1000 m it
-   finds 1 + 1 to 500 + 1000, and calls that metres.
+3. **A sum has the type of the unscaled numbers.** The number type of `a + b` is computed from
+   the two representations before their units are made equal. For 1 to 500 km plus 1 to 1000 m
+   it finds 1 + 1 to 500 + 1000, and calls that metres.
+4. **The offset of an origin is an `int`.** From °C to kelvins, 273.15 K is added as a value
+   that could be any `int`. The library knows it at compile time, but the number is not told.
 
-None of this follows from the model. For a representation that scales itself, the concept
-could ask for less, the guard could be left to the operator, and the sum could be typed
-from the scaled operands. With these three changes most of this paper's motivation could be
-met without a second class. A range would still not follow an origin, and a store into a
-quantity would have two sets of rules, the library's and the number's.
+None of this follows from the model. A
+[fork of mp-units](https://github.com/PeterNeiss/mp-units/blob/b4b0cd920446b41933081b9852da6ff915a847cc/LIBQ.md)
+changes the four rules, for a representation that opts in with a trait. The trait has one
+member, which gives an integer constant as a number of the same family. For such a type the
+concept asks for a product only, the overflow guard is left to the type, each operand is
+scaled in a type of its own before the operator runs, and the offset arrives as a constant.
+With `quantity` of the fork:
+
+```cpp
+quantity trip = qty<"[0..500] 1/1000">{12.5} * km;
+quantity walk = qty<"[0..1000]">{800} * m;
+
+trip.in(m)    // 12500 m, in [0..500000]
+trip + walk   // 13300 m, in [0..501000]
+quantity<m, qty<"[0..1000]">> q = trip;   // does not compile: it might not fit
+```
+
+A point takes its range along: a body temperature of 30 to 45 °C is 303.15 to 318.15 K. The
+results are exact, compared with integer arithmetic for each of the 500 001 lengths and for
+143 000 pairs of a length in kilometres and one in metres. The conversion from kilometres to
+metres compiles to one `mov`, as in the design above. All tests of mp-units still pass.
+
+So most of this paper's motivation can be met without a second class. What remains different:
+
+- A value that might not fit is refused by the number's rules, and a unit that does not match
+  by the library's. A reader has to know both.
+- The library's own `floor`, `round` and `abs` return the type they were given. In the fork
+  they do not take such a number.
+- A factor of π has no exact result. [Here](#sums-run-in-the-common-unit) `value_cast` rounds
+  into a type that the caller names. The fork does not have that conversion.
+- The limits of an origin and the range of the number exist side by side.
 
 ## Sums run in the common unit
 
@@ -413,10 +438,10 @@ libraries over a generic representation.
 # Open questions
 
 1. **One quantities library or two?** Either `std::quantity` takes a number with a range as
-   a representation, with the [three changes](#as-a-representation-of-stdquantity), or a
+   a representation, with the [four changes](#as-a-representation-of-stdquantity), or a
    number with a range has units of its own, as here. The first keeps one library for all
-   numbers. The second has one set of rules and one readable type. We would like the first to
-   be examined seriously before the second is pursued.
+   numbers, and the fork shows that it works. The second has one set of rules and one readable
+   type. We would like the first to be examined seriously before the second is pursued.
 2. **Ranges.** Do ranges belong to the type of a value, to an origin as in
    [@P4412R0], or to both?
 3. **Lookup.** Is it acceptable that a type's text reads the members of a namespace? If
