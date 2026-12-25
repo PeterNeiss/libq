@@ -94,6 +94,29 @@ def ddDecide (o : Out) (inRange : Bool) (lo hi margin c bound tHi tLo : α) : Op
       let d := b.rnd (u - ⌊u⌋)
       if bt < d ∧ bt < b.rnd (1 - d) then some (o.mode.fromFloor (j₁ + ⌊u⌋)) else none
 
+/-- What a quick kernel gives (`quick_parts`): the value `p + (a·e + r)`, `p` a double near it and the rest far smaller. -/
+structure _root_.Libq.QuickParts (α : Type) where
+  p : α
+  a : α
+  e : α
+  r : α
+
+/-- `dd_decide_parts`, up to the index, for the notch's factor `s`: the multiple of 2^11 nearest `p·s`, and what the last
+product and the rest leave beside it, against `limit`. (The code reads the nearest integer off a sum with 1.5·2^52, for which
+|u| has to be below 2^51: a kernel's low part is at most 8.5·10^-5 of its largest value, so u is below 2^50. `Check.lean`
+asks it of every result.) -/
+def partsDecide (o : Out) (inRange : Bool) (s limit : α) (v : QuickParts α) : Option ℤ :=
+  let t := b.rnd (v.p * s)
+  if inRange = false ∧ ¬|t| ≤ 5188146770730811392 then none
+  else
+    let j₁ : ℤ := 2048 * b.nint (t / 2048)
+    let u := b.rnd (b.rnd (v.a * s) * v.e + b.rnd (b.rnd (t - j₁) + b.prod 110 v.r s))
+    if o.mode.isNearest then
+      let j₂ := b.nint u
+      if |b.rnd (u - j₂)| < limit then some (j₁ + j₂) else none
+    else
+      if |b.rnd (b.rnd (u - ⌊u⌋) - 1 / 2)| < limit then some (o.mode.fromFloor (j₁ + ⌊u⌋)) else none
+
 end Machine
 
 namespace Build
@@ -484,6 +507,160 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
     have e := abs_le.1 (b.rnd_err (u - ⌊u⌋))
     rw [abs_of_nonneg (by linarith)] at e
     refine (round_inside hm' ?_ ?_).symm <;> push_cast <;> rw [U_val] at * <;> linarith [e.1, e.2]
+
+/-- A double less the nearest multiple of 2^11 is a double. -/
+theorem _root_.Libq.IsDouble.sub_2048 {t : ℝ} (h : IsDouble t) {n : ℤ} (hn : |t - 2048 * n| ≤ 1024) : IsDouble (t - 2048 * n) := by
+  -- the difference is no larger than t
+  have small : |t - 2048 * n| ≤ |t| := by
+    rcases eq_or_ne n 0 with rfl | n₀
+    · simp
+    have n₁ : (1 : ℝ) ≤ |(n : ℝ)| := by exact_mod_cast Int.one_le_abs n₀
+    have a₁ := abs_sub_abs_le_abs_sub (2048 * (n : ℝ)) t
+    rw [abs_sub_comm, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2048)] at a₁
+    linarith
+  obtain ⟨m, e, hm, he, rfl⟩ := h
+  rcases le_or_gt 11 e with e₁ | e₁
+  · obtain ⟨k, rfl⟩ : ∃ k : ℕ, e = 11 + k := ⟨(e - 11).toNat, by omega⟩
+    have e₂ : (m : ℝ) * 2 ^ (11 + (k : ℤ)) - 2048 * n = ((2048 * (m * 2 ^ k - n) : ℤ) : ℝ) := by
+      rw [zpow_add₀ (by norm_num), zpow_natCast]; push_cast; norm_num; ring
+    rw [e₂] at hn ⊢
+    have : |2048 * (m * 2 ^ k - n)| ≤ 1024 := by exact_mod_cast hn
+    have z : m * 2 ^ k - n = 0 := by
+      rw [abs_le] at this; omega
+    rw [z]; simpa using isDouble_zero
+  · obtain ⟨k, hk⟩ : ∃ k : ℕ, (k : ℤ) = 11 - e := ⟨(11 - e).toNat, by omega⟩
+    have p₀ : (0 : ℝ) < 2 ^ e := by positivity
+    have e₂ : (m : ℝ) * 2 ^ e - 2048 * n = ((m - n * 2 ^ k : ℤ) : ℝ) * 2 ^ e := by
+      have : (2048 : ℝ) = 2 ^ k * 2 ^ e := by
+        rw [← zpow_natCast, hk, ← zpow_add₀ (by norm_num)]; norm_num
+      rw [this]; push_cast; ring
+    rw [e₂] at small ⊢
+    rw [abs_mul, abs_mul, abs_of_pos p₀] at small
+    have := le_of_mul_le_mul_right small p₀
+    have : |m - n * 2 ^ k| ≤ |m| := by exact_mod_cast this
+    exact ⟨_, e, by omega, he, rfl⟩
+
+/-- What `dd_decide_parts` needs, for a dyadic notch of factor `f`: the parts' sum and the roundings at the size of the
+rest within `B`, and a limit that leaves `B` and 2^-41 to the half notch. -/
+structure PartsInput (o : Out) (f limit : ℝ) (v : QuickParts ℝ) (B y : ℝ) : Prop where
+  pow : ∃ k : ℤ, f = 2 ^ k
+  p_double : IsDouble v.p
+  a_double : IsDouble v.a
+  r_double : IsDouble v.r
+  close : |(v.p + (v.a * v.e + v.r)) * f - o.index y| + U * (|v.r * f| + |(v.a * v.e + v.r) * f|) ≤ B
+  e_le : |v.e| ≤ 2
+  B_le : B ≤ 1
+  limit_le : limit ≤ 1 / 2 - 1.0001 * B - 1 / 2 ^ 41
+
+/-- **`dd_decide_parts` is sound** in every build. -/
+theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : QuickParts ℝ} (h : PartsInput o f limit v B y) {j : ℤ}
+    (hj : b.partsDecide o inRange f limit v = some j) : j = round o.mode (o.index y) := by
+  obtain ⟨⟨k, hk⟩, dp, da, dr, hy, he, hB, hl⟩ := h
+  have hU := U_val
+  have hη := η_pos
+  have hη' : η ≤ 1e-30 := by
+    have := Build.η_le
+    have e : (2 : ℝ) ^ (-564 : ℤ) ≤ 2 ^ (-100 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    have t : (2 : ℝ) ^ (-100 : ℤ) ≤ 1e-30 := by norm_num
+    have η₁ : η ≤ 1000 * η := by linarith
+    exact ((η₁.trans this).trans e).trans t
+  -- the scaled parts are exact, but below the normal range
+  have t₁ : |b.rnd (v.p * f) - v.p * f| ≤ η := by rw [hk]; exact b.rnd_mul_zpow dp k
+  have a₁ : |b.rnd (v.a * f) - v.a * f| ≤ η := by rw [hk]; exact b.rnd_mul_zpow da k
+  have dt := b.rnd_double (v.p * f)
+  simp only [partsDecide] at hj
+  split at hj
+  · cases hj
+  set t := b.rnd (v.p * f)
+  set A := b.rnd (v.a * f)
+  set n := b.nint (t / 2048)
+  have near : |t - 2048 * n| ≤ 1024 := by
+    have := b.nint_near (t / 2048)
+    rw [show t - 2048 * (n : ℝ) = 2048 * (t / 2048 - n) by ring, abs_mul, abs_of_pos (by norm_num)]; linarith
+  have cast : ((2048 * n : ℤ) : ℝ) = 2048 * n := by push_cast; ring
+  rw [cast, b.rnd_eq (dt.sub_2048 near)] at hj
+  set h := t - 2048 * (n : ℝ)
+  -- the rest, scaled
+  have r₁ : |b.prod 110 v.r f - v.r * f| ≤ η := by
+    unfold Machine.prod
+    split_ifs
+    · rw [sub_self, abs_zero]; exact hη.le
+    · rw [hk]; exact b.rnd_mul_zpow dr k
+  set R := b.prod 110 v.r f
+  have g₁ := b.rnd_err (h + R)
+  have g₂ := abs_add_le h R
+  have R₁ := abs_sub_abs_le_abs_sub R (v.r * f)
+  set g := b.rnd (h + R)
+  have ae : |A * v.e - v.a * f * v.e| ≤ 2 * η := by
+    rw [← sub_mul, abs_mul]
+    calc _ ≤ η * 2 := by gcongr
+      _ = _ := by ring
+  have u₁ := b.rnd_err (A * v.e + g)
+  have u₂ := b.rnd_double (A * v.e + g)
+  set u := b.rnd (A * v.e + g)
+  -- u against the exact rest
+  set W := (v.a * v.e + v.r) * f with hW
+  have near_g : |A * v.e + g - (h + W)| ≤ U * (1024 + |v.r * f| + η) + 4 * η := by
+    have e : A * v.e + g - (h + W) = (A * v.e - v.a * f * v.e) + (g - (h + R)) + (R - v.r * f) := by rw [hW]; ring
+    rw [e]
+    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+    have : U * |h + R| ≤ U * (1024 + |v.r * f| + η) := by
+      have := U_pos; gcongr; linarith
+    linarith
+  have F₀ := abs_nonneg (v.r * f)
+  have W₀ := abs_nonneg W
+  have X₀ := abs_nonneg ((v.p + (v.a * v.e + v.r)) * f - o.index y)
+  have sizes : U * |v.r * f| ≤ 1 ∧ U * |W| ≤ 1 := by
+    have U₀ := U_pos
+    have h₁ : 0 ≤ U * |v.r * f| := by positivity
+    have h₂ : 0 ≤ U * |W| := by positivity
+    rw [mul_add] at hy
+    constructor <;> linarith
+  -- j₁ + u against the true index
+  have total : |((2048 * n : ℤ) : ℝ) + u - o.index y| ≤ 1.0001 * B + 1 / 2 ^ 41 - 4 * U := by
+    have big : |A * v.e + g| ≤ 1024 + |W| + |A * v.e + g - (h + W)| := by
+      calc |A * v.e + g| = |(A * v.e + g - (h + W)) + h + W| := by congr 1; ring
+        _ ≤ _ := (abs_add_le _ _).trans (by linarith [abs_add_le (A * v.e + g - (h + W)) h])
+    have e : ((2048 * n : ℤ) : ℝ) + u - o.index y = (t - v.p * f) + (u - (A * v.e + g)) + (A * v.e + g - (h + W))
+        + ((v.p + (v.a * v.e + v.r)) * f - o.index y) := by rw [cast, hW]; ring
+    rw [e]
+    refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    have m : U * |A * v.e + g| ≤ U * (1024 + |W| + |A * v.e + g - (h + W)|) := by have := U_pos; gcongr
+    obtain ⟨z₁, z₂⟩ := sizes
+    rw [mul_add] at hy
+    generalize |A * v.e + g - (h + W)| = Z at *
+    generalize |v.r * f| = F at *
+    generalize |W| = G at *
+    generalize |(v.p + (v.a * v.e + v.r)) * f - o.index y| = X at *
+    rw [hU] at *; linarith
+  obtain ⟨y₁, y₂⟩ := abs_le.1 total
+  by_cases hm : o.mode.isNearest = true
+  · simp only [hm, ite_true] at hj
+    rw [b.rnd_eq (u₂.sub_int (b.nint_near u))] at hj
+    split_ifs at hj with ht
+    rw [Option.some.injEq] at hj
+    rw [← hj]
+    obtain ⟨c₁, c₂⟩ := abs_lt.1 ht
+    refine (round_near hm ?_).symm
+    rw [Int.cast_add, abs_lt]
+    rw [hU] at *; constructor <;> linarith
+  · have hm' : o.mode.isNearest = false := by simpa using hm
+    simp only [hm', Bool.false_eq_true, ite_false] at hj
+    split_ifs at hj with ht
+    rw [Option.some.injEq] at hj
+    rw [← hj]
+    have l₁ := Int.floor_le u
+    have l₂ := Int.lt_floor_add_one u
+    have e₁ := b.rnd_err (u - ⌊u⌋)
+    rw [abs_of_nonneg (by linarith : 0 ≤ u - ⌊u⌋)] at e₁
+    set q := b.rnd (u - ⌊u⌋)
+    have e₂ := b.rnd_err (q - 1 / 2)
+    obtain ⟨e₃, e₄⟩ := abs_le.1 e₁
+    have q₂ : |q - 1 / 2| ≤ 1 := by rw [abs_le]; rw [hU] at *; constructor <;> linarith
+    have e₅ : U * |q - 1 / 2| ≤ U := by have := U_pos; nlinarith
+    obtain ⟨e₆, e₇⟩ := abs_le.1 e₂
+    obtain ⟨c₁, c₂⟩ := abs_lt.1 ht
+    refine (round_inside hm' ?_ ?_).symm <;> rw [Int.cast_add] <;> rw [hU] at * <;> linarith
 
 end Build
 end Libq

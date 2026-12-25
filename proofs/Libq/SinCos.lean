@@ -157,7 +157,8 @@ The double tier takes the call where `dbl` says so: then the output's notch is o
 exactly or as an index on a 64-bit notch. The double-double tier takes it where `dd` does: then the notch has at most 256
 bits, the indices at most 95, and `W` resolves the notch with 8 bits to spare (`start_bits`). Whatever the two builds fuse,
 however they round ties, whichever tiers run, and whether the result comes from a compile-time table, they store the same.
-On that tier the quick kernel takes the call where `qk` does: then x is a double, and `qBound` a constant that holds for it.
+On that tier the quick kernel takes the call where `qk` does, or its parts where `pk` does: then x is a double, and `qBound` or
+`limit` a constant that holds for it. `inside` says that this tier skips the range check, `inRange` that the double one does.
 `fast` is the answer of the tiers before the integer path.
 
 `Mag`, `E` and `W` are the core's magnitude bits, its limbs and the start precision (at least 16 in the code). -/
@@ -171,13 +172,17 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     {qk : Bool} {qMargin qBound : ℝ}
     (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ)
       ∧ 6e-20 + 3.1e-21 * max 1 |(x : ℝ)| ≤ qBound)
+    {pk : Bool} {limit : ℝ} (hpk : pk = true → dd = true ∧ IsDouble (x : ℝ)
+      ∧ limit ≤ 1 / 2 - 1.0002 * ((7.7e-20 + 3.1e-21 * max 1 |(x : ℝ)|) * o.factor) - 1.01 / 2 ^ 41)
+    {inside : Bool} (hin : inside = true → o.Holds (trigCall cosine x Mag E W quick).y)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (trigCall cosine x Mag E W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (trigValue b size cosine x rd) (trigAttemptBound b size cosine x rd)).bind
           (o.finish inRange) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inRange lo hi margin (ddTrigValue b cosine x ddRd full)
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddTrigValue b cosine x ddRd full)
           (ddTrigAttemptBound b ddSize x ddRd full) = some s)
-      ∨ (qk = true ∧ b.ddAnswer o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound = some s))
+      ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound = some s)
+      ∨ (pk = true ∧ b.partsAnswer o inside limit (b.quickTrigParts cosine (x : ℝ)) = some s))
     (b₁ b₂ : Build) :
     (trigCall cosine x Mag E W quick).result o fast b₁ = (trigCall cosine x Mag E W quick).result o fast b₂ := by
   -- the double kernel, in every build
@@ -233,11 +238,14 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
       _ ≤ _ := by rw [U_val]; norm_num
   refine every_tier_and holdsOut (fun r h => ?_) (fun s h j hj => ?_) (dbl := dbl) (fun h => (hdbl h).1)
     (value := fun b => trigValue b size cosine x rd) (bound := fun b => trigAttemptBound b size cosine x rd)
-    (pole := fun _ => False) (fun hb b j _ hj => ⟨?_, fun hz => .inl ?_⟩) (dd := dd) (lo := lo) (hi := hi) (margin := margin)
-    (fun h => (hdd h).1) (ddv := fun b => ddTrigValue b cosine x ddRd) (ddb := fun b => ddTrigAttemptBound b ddSize x ddRd)
-    (far := fun _ _ => False) (fun hb b full _ => ⟨?_, narrow hb⟩)
-    (more := fun b s => qk = true ∧ b.ddAnswer o inRange lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound
-      = some s) (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
+    (pole := fun _ => False) (fun hb b j _ hj => ⟨?_, fun hz => .inl ?_⟩) (dd := false) (lo := lo) (hi := hi) (margin := margin)
+    (by simp) (ddv := fun b => ddTrigValue b cosine x ddRd) (ddb := fun b => ddTrigAttemptBound b ddSize x ddRd)
+    (far := fun _ _ => False) (by simp)
+    (more := fun b s => (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddTrigValue b cosine x ddRd full)
+          (ddTrigAttemptBound b ddSize x ddRd full) = some s)
+      ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickTrig cosine (x : ℝ))) qBound = some s)
+      ∨ (pk = true ∧ b.partsAnswer o inside limit (b.quickTrigParts cosine (x : ℝ)) = some s))
+    (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
   · -- x = 0
     unfold trigCall at h ⊢
     dsimp only at h ⊢
@@ -261,21 +269,26 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
         rw [← e] at h₅
         generalize (2 : ℝ) ^ (-122 : ℤ) = t at *
         linarith
-  · rw [trigCall_y]; exact ddTrig_result b ddSize cosine hx (hdd hb).2.1 full
-  · -- the quick kernel
-    obtain ⟨hb, hs⟩ := h
-    obtain ⟨h₀, hc, h₁, h₃⟩ := hqk hb
-    obtain ⟨k₁, k₂, k₃, k₄⟩ := quickTrig_err b cosine h₁ hx
-    have t : ((turn cosine : ℤ) : ℝ) = if cosine then 1 else 0 := by cases cosine <;> simp [turn]
+  · have t : ((turn cosine : ℤ) : ℝ) = if cosine then 1 else 0 := by cases cosine <;> simp [turn]
     have M := le_max_left 1 |(x : ℝ)|
-    refine quick_answer holdsOut (narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
-    · have : 5 * U * |(b.quickTrig cosine (x : ℝ)).lo| ≤ 5 * U * 7.6e-5 := by have := U_pos; gcongr
-      rw [U_val] at *; linarith
-    rw [trigCall_y, t]; linarith
+    rcases h with ⟨h₀, full, hs⟩ | ⟨hb, hs⟩ | ⟨hb, hs⟩
+    · -- the lean and the full kernel
+      exact dd_answer hin (hdd h₀).1 (by rw [trigCall_y]; exact ddTrig_result b ddSize cosine hx (hdd h₀).2.1 full) (narrow h₀) hs
+    · -- the quick one as a pair
+      obtain ⟨h₀, hc, h₁, h₃⟩ := hqk hb
+      obtain ⟨k₁, k₂, k₃, k₄⟩ := quickTrig_err b cosine h₁ hx
+      refine quick_answer hin (narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
+      · have : 5 * U * |(b.quickTrig cosine (x : ℝ)).lo| ≤ 5 * U * 7.6e-5 := by have := U_pos; gcongr
+        rw [U_val] at *; linarith
+      rw [trigCall_y, t]; linarith
+    · -- and in parts
+      obtain ⟨h₀, h₁, h₃⟩ := hpk hb
+      obtain ⟨k₁, k₂, k₃, k₄, k₅⟩ := quickTrigParts_err b cosine h₁ hx
+      exact parts_answer hin (narrow h₀) b k₁ k₂ k₃ k₄ (by rw [trigCall_y, t]; exact k₅) h₃ hs
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
     · exact .inl h
     · exact .inr (.inl ⟨hb, id, h⟩)
-    · exact .inr (.inr (.inl ⟨hb, full, id, h⟩))
-    · exact .inr (.inr (.inr h))
+    · exact .inr (.inr (.inr (.inl ⟨hb, full, h⟩)))
+    · exact .inr (.inr (.inr (.inr h)))
 
 end Libq

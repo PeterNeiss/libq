@@ -231,6 +231,74 @@ namespace q::math::detail::dd
     }(std::make_integer_sequence<int, 65>{});
   }
 
+  // The points c next to which quick_atan expands, with atan c: 0 for |x| < 2^-7; the middle of each 32nd of an octave
+  // from 2^-7 to 2^7; and 128 for all beyond. So |atan x − atan c| ≤ 1/128 with a single division.
+  inline constexpr int quick_atan_steps = 14 * 32;
+  struct quick_atan_entry
+  {
+    double C, Hi, Lo;
+  };
+  constexpr double quick_atan_point_of(int i) noexcept
+  {
+    return i == 0                    ? 0.0
+         : i == quick_atan_steps + 1 ? 128.0
+                                     : std::bit_cast<double>((static_cast<std::uint64_t>(i - 1 + 32 * (1023 - 7)) << 47)
+                                                             | std::uint64_t{1} << 46);
+  }
+  // atan c at scale S: 0; then sums of atan c' − atan c = atan((c' − c)/(1 + c·c')), outward from atan 1 = π/4, whose
+  // neighbours are 65/64 and 127/128; each a short series at scale S + 16 (a unit lost per term).
+  // c = a·2^e, a = 65 + 2m, e = o − 13 for the m-th 32nd of the octave o; 128 = 128·2^0 is the last.
+  template <int S>
+  constexpr std::array<quick_atan_entry, quick_atan_steps + 2> quick_atan_table() noexcept
+  {
+    constexpr int W{S + 16};
+    auto at = [](int i) // the i-th point, 1/2^13 as its unit
+    {
+      return i == quick_atan_steps + 1 ? std::int64_t{128} << 13
+                                       : std::int64_t{65 + 2 * ((i - 1) % 32)} << ((i - 1) / 32);
+    };
+    // atan((d − c)/(1 + c·d)) of two points c < d in units of 2^-13
+    auto between = [](std::int64_t c, std::int64_t d)
+    {
+      const std::uint64_t q{(std::uint64_t{1} << 26) + static_cast<std::uint64_t>(c * d)};
+      const fixed         t{engine::div_small(fixed{d - c} << (S + 16 + 13), q)};
+      const fixed         z{(t * t) >> (S + 16)};
+      fixed               sum{t}, p{t};
+      for (std::uint64_t k = 3; !p.is_zero(); k += 2)
+      {
+        p = (p * z) >> (S + 16);
+        const fixed term{engine::div_small(p, k)};
+        sum = (k & 2) != 0 ? sum - term : sum + term;
+      }
+      return sum;
+    };
+    std::array<quick_atan_entry, quick_atan_steps + 2> r{};
+    const auto put = [&](int i, const fixed& v)
+    {
+      const dd h{of_fixed(v, W)};
+      r[static_cast<std::size_t>(i)] = {quick_atan_point_of(i), h.Hi, h.Lo};
+    };
+    const fixed one{static_cast<fixed>(engine::pi_q<S + 14>)}; // π/4 at scale S + 16
+    constexpr int past{7 * 32 + 1};                            // the first point above 1
+    fixed         v{one};
+    std::int64_t  c{1 << 13};
+    for (int i = past; i < quick_atan_steps + 2; ++i)
+    {
+      v = v + between(c, at(i));
+      c = at(i);
+      put(i, v);
+    }
+    v = one;
+    c = 1 << 13;
+    for (int i = past - 1; i > 0; --i)
+    {
+      v = v - between(at(i), c);
+      c = at(i);
+      put(i, v);
+    }
+    return r;
+  }
+
   // ln(j/128), j = 96 … 192: sums of ln(i/(i − 1)) = 2·atanh(1/(2i − 1)) outward from j = 128,
   // each a short series at scale S + 16 (a unit lost per term).
   template <int S>
@@ -318,6 +386,7 @@ namespace q::math::detail::dd
     static constexpr std::array<std::uint8_t, 92> AsinStep = asin_steps(Sin);
     static constexpr D                     PiStep     = scale(Pi, -7); // π/128
     static constexpr std::array<D, 4 * 65> Angle      = angle_table<S>();
+    static constexpr std::array<quick_atan_entry, quick_atan_steps + 2> QuickAtan = quick_atan_table<S>();
     static constexpr std::array<D, 97>     Log        = log_table<S>();
     static constexpr std::array<double, 128> CbrtPoint = cbrt_points();
     static constexpr std::array<D, 128>      Cbrt      = cbrt_table<S>();
@@ -1012,20 +1081,30 @@ namespace q::math::detail::dd
     static constexpr double Per = up(3.1e-21);
   };
 
-  [[gnu::always_inline]] inline dd quick_rotate(dd a, dd b, double rh, double ts, double cm) noexcept
+  // What a quick kernel gives: the value P + (A·E + Rest), P a double near it and the rest far smaller. The decision
+  // (dd_decide_parts) takes P's index off before the last product, which so ends the longest chain of operations;
+  // value() is the pair P and the rest rounded.
+  struct quick_parts
+  {
+    double P, A, E, Rest;
+    dd     value() const noexcept { return {P, __builtin_fma(A, E, Rest)}; }
+  };
+
+  [[gnu::always_inline]] inline quick_parts quick_rotate(dd a, dd b, double rh, double ts, double cm) noexcept
   {
     const dd     p {two_prod(b.Hi, rh)};
     const dd     s {fast_two_sum(a.Hi, p.Hi)};
     const double lo{__builtin_fma(b.Lo, rh, a.Lo + p.Lo)};
-    return {s.Hi, __builtin_fma(a.Hi, cm, __builtin_fma(b.Hi, ts, s.Lo + lo))};
+    return {s.Hi, a.Hi, cm, __builtin_fma(b.Hi, ts, s.Lo + lo)};
   }
 
   template <bool Cos, dd_type D>
-  [[gnu::always_inline]] inline D quick_sincos(double x) noexcept
+  [[gnu::always_inline]] inline quick_parts quick_sincos(double k, double scale) noexcept
   {
     using C = consts<D>;
+    const double        x {k * scale};
     constexpr double    c2{C::PiBy128[2] + C::PiBy128[3]};
-    const double        nm{__builtin_fma(x, inv_pi_by_128, 0x1.8p52)};
+    const double        nm{__builtin_fma(k, inv_pi_by_128 * scale, 0x1.8p52)};
     const double        n {nm - 0x1.8p52};
     const std::uint64_t j {std::bit_cast<std::uint64_t>(nm)};
     const double        t {__builtin_fma(-n, C::PiBy128[0], x)};
@@ -1073,11 +1152,12 @@ namespace q::math::detail::dd
     static constexpr double Rel = up(6e-20);
   };
   template <dd_type D>
-  [[gnu::always_inline]] inline D quick_exp_value(double x) noexcept
+  [[gnu::always_inline]] inline quick_parts quick_exp_value(double i0, double scale) noexcept
   {
     using C = consts<D>;
+    const double        x {i0 * scale};
     constexpr double    c1{C::Ln2By4096[1] + C::Ln2By4096[2]};
-    const double        nm{__builtin_fma(x, inv_ln2_by_4096, 0x1.8p52)};
+    const double        nm{__builtin_fma(i0, inv_ln2_by_4096 * scale, 0x1.8p52)};
     const double        k {nm - 0x1.8p52};
     const std::uint64_t i {std::bit_cast<std::uint64_t>(nm)};
     const double        r {__builtin_fma(-k, c1, __builtin_fma(-k, C::Ln2By4096[0], x))};
@@ -1088,7 +1168,7 @@ namespace q::math::detail::dd
     const double        q {std::bit_cast<double>(((i >> 12) + 1023) << 52)};
     const double        ah{a.Hi * q}, al{a.Lo * q};
     const D             p {two_prod(ah, b.Hi)};
-    return {p.Hi, __builtin_fma(p.Hi, e, __builtin_fma(ah, b.Lo, __builtin_fma(al, b.Hi, p.Lo)))};
+    return {p.Hi, p.Hi, e, __builtin_fma(ah, b.Lo, __builtin_fma(al, b.Hi, p.Lo))};
   }
 
   // 2·atanh s = 2s + 2s·z·P(z), P = 1/3 + z/5 + z²/7.
@@ -1134,41 +1214,38 @@ namespace q::math::detail::dd
   inline constexpr fpk::poly<4> quick_atan_c =
     fpk::series<4>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 2.0 * k + 3}; });
 
-  // atan x of a double x: a = |x| against 1 as n/d, n ≤ d, so one of them is 1.
-  // c = j/64 nearest n/d, and atan(n/d) = atan c + atan t with t = u/v, u = n − c·d, v = d + c·n.
-  // u is a double exactly, and takes the side: a > 1 has |atan x| = π/2 − atan(n/d). v = vh + vl. t = th + tl,
-  // tl the residual u − th·vh − th·vl times 1/vh.
-  //   |atan x| = s + lo,  s = B.Hi + th error-free (B the table's angle), lo = s's error + B.Lo + (tl − th·z·P(z)),
-  // z = th², in double. The sum stays as it is: |lo| ≤ 1.6·10^-7 (dd_decide's Loose).
-  // quickAtan_err (proofs/Libq/QuickAtan.lean) proves the kernel within Abs:
-  // tl·th² (1.8·10^-22), the tail's roundings (0.7·10^-22), two at the size of lo, and the table's.
+  // atan x of a double x, with c from its first bits: atan |x| = atan c + atan t, t = u/v, u = |x| − c exactly,
+  // v = 1 + c·|x| = vh + vl, and w = 1/vh. th = u·w, and R = u − th·vh − th·vl what it leaves, so t = th + R·w.
+  //   |atan x| = P + (R·w + Rest),  P = atan c's high part + th, error-free (|th| ≤ 1/128, 0 or below that part),
+  //   Rest = P's error + atan c's low part − th·z·Q(z),  z = th².
+  // All of it is odd, so the sign goes to u and to the table's parts.
+  // For |x| ≤ 2^45: a far larger one loses the 1 in v. quickAtan_err (proofs/Libq/QuickAtan.lean) proves it within Abs.
   struct quick_atan
   {
     static constexpr double Abs = up(3.2e-22);
   };
   template <dd_type D>
-  [[gnu::always_inline]] inline D quick_atan_value(double x) noexcept
+  [[gnu::always_inline]] inline quick_parts quick_atan_value(double k, double scale) noexcept
   {
-    using C = consts<D>;
-    // n = min(a, 1) and d = max(a, 1), as integers: of doubles GCC makes a branch, which goes either way at random.
-    constexpr std::uint64_t one{std::bit_cast<std::uint64_t>(1.0)};
-    const double            a  {__builtin_fabs(x)};
-    const std::uint64_t     ab {std::bit_cast<std::uint64_t>(a)};
-    const double            n  {std::bit_cast<double>(std::min(ab, one))}, d{std::bit_cast<double>(std::max(ab, one))};
-    const double        side{__builtin_copysign(1.0, 1 - a)}, sign{__builtin_copysign(1.0, x)};
-    const double        cm{n / d + 0x1.8p46}; // the last bits hold j
-    const double        c {cm - 0x1.8p46};
-    const double        u {__builtin_fma(-c, d, n) * side};
-    const double        vh{__builtin_fma(c, n, d)}, vl{__builtin_fma(c, n, d - vh)};
-    const double        w {1 / vh};
-    const double        th{u * w};
-    const double        tl{__builtin_fma(-th, vl, __builtin_fma(-th, vh, u)) * w};
-    const double        z {th * th};
-    const double        T {__builtin_fma(-(th * z), fpk::horner(z, quick_atan_c.C), tl)};
-    const std::uint64_t swap{std::bit_cast<std::uint64_t>(side) >> 63};
-    const D&            base{C::Angle[static_cast<std::size_t>((std::bit_cast<std::uint64_t>(cm) & 127) + 65 * swap)]};
-    const D             s {fast_two_sum(base.Hi, th)};
-    return {s.Hi * sign, (T + (s.Lo + base.Lo)) * sign};
+    // The first bits of a number, as an integer: its exponent and the 32nd of its octave.
+    // Those of |x| are those of |k|, but for the scale's exponent.
+    const auto          bits = [](double y) { return std::bit_cast<std::uint64_t>(y); };
+    const auto          step = [&](std::uint64_t b) { return static_cast<std::int64_t>(b >> 47); };
+    const std::uint64_t sign {bits(k) & std::uint64_t{1} << 63};
+    const auto          odd  = [&](double y) { return std::bit_cast<double>(bits(y) ^ sign); };
+    const std::int64_t  first{32 * (2 * 1023 - 7) - 1 - step(bits(scale))};
+    const std::int64_t  i    {std::clamp<std::int64_t>(step(bits(k) ^ sign) - first, 0, quick_atan_steps + 1)};
+    const quick_atan_entry& c   {consts<D>::QuickAtan[static_cast<std::size_t>(i)]};
+    const double            x   {k * scale};
+    const double            a   {__builtin_fabs(x)};
+    const double            u   {odd(a - c.C)};
+    const double            vh  {__builtin_fma(a, c.C, 1.0)}, vl{__builtin_fma(a, c.C, 1.0 - vh)};
+    const double            w   {1 / vh};
+    const double            th  {u * w};
+    const double            z   {th * th};
+    const double            R   {__builtin_fma(-th, vl, __builtin_fma(-th, vh, u))};
+    const dd                s   {fast_two_sum(odd(c.Hi), th)};
+    return {s.Hi, R, w, __builtin_fma(-(th * z), fpk::horner(z, quick_atan_c.C), s.Lo + odd(c.Lo))};
   }
 
   // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.

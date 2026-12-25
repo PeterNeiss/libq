@@ -47,6 +47,17 @@ def quickRotate (x y : DD α) (rh ts cm : α) : DD α :=
   let l := b.rnd (y.lo * rh + b.rnd (x.lo + p.lo))
   ⟨s.hi, b.rnd (x.hi * cm + b.rnd (y.hi * ts + b.rnd (s.lo + l)))⟩
 
+/-- The same in parts, before the last product (`quick_rotate`). -/
+def quickRotateParts (x y : DD α) (rh ts cm : α) : QuickParts α :=
+  let p := b.twoProd y.hi rh
+  let s := b.fastTwoSum x.hi p.hi
+  let l := b.rnd (y.lo * rh + b.rnd (x.lo + p.lo))
+  ⟨s.hi, x.hi, cm, b.rnd (y.hi * ts + b.rnd (s.lo + l))⟩
+def quickTrigParts (cosine : Bool) (x : α) : QuickParts α :=
+  let r := b.quickRest x
+  let t := b.trigTable cosine (b.quickSteps x)
+  b.quickRotateParts t.1 t.2 r.hi (b.quickSin r) (b.quickCos r)
+
 /-- `quick_sincos`. -/
 def quickTrig (cosine : Bool) (x : α) : DD α :=
   let r := b.quickRest x
@@ -455,12 +466,13 @@ theorem quickCos_err (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r
 
 /-! ## The kernel -/
 
-theorem quickRotate_err (b : Build) {x y : DD ℝ} {A B rh ts cm : ℝ} (hx : x.Near A (1.0001 / 2 ^ 105))
+theorem quickRotate_all (b : Build) {x y : DD ℝ} {A B rh ts cm : ℝ} (hx : x.Near A (1.0001 / 2 ^ 105))
     (hy : y.Near B (1.0001 / 2 ^ 105)) (hA : |A| ≤ 1) (hB : |B| ≤ 1) (hz : x = ⟨0, 0⟩ ∨ 0.0245 ≤ |A|) (d₁ : IsDouble rh)
     (h₁ : |rh| ≤ 0.01229) (h₂ : |ts| ≤ 3.1e-7) (h₃ : |cm| ≤ 7.553e-5) :
     IsDouble (b.quickRotate x y rh ts cm).hi ∧ IsDouble (b.quickRotate x y rh ts cm).lo
       ∧ |(b.quickRotate x y rh ts cm).lo| ≤ 7.6e-5
-      ∧ |(b.quickRotate x y rh ts cm).val - (A * (1 + cm) + B * (rh + ts))| ≤ 1.53e-4 * U := by
+      ∧ |(b.quickRotate x y rh ts cm).val - (A * (1 + cm) + B * (rh + ts))| ≤ 1.53e-4 * U
+      ∧ |(b.quickRotateParts x y rh ts cm).r| ≤ 3.101e-7 ∧ |x.hi| ≤ 1.00001 := by
   have hU := U_val
   have hη := η_pos
   have hη' := Build.η_le_U
@@ -470,7 +482,7 @@ theorem quickRotate_err (b : Build) {x y : DD ℝ} {A B rh ts cm : ℝ} (hx : x.
   have y₂ : |y.lo| ≤ 1.00001 * U := by have := hy.ok.small; rw [hU] at *; linarith
   obtain ⟨p₁, p₂, p₃, p₄, p₅⟩ := b.twoProd_spec hy.ok.hi d₁
   have yr := abs_mul_le y₁ h₁
-  unfold Machine.quickRotate
+  unfold Machine.quickRotate Machine.quickRotateParts
   dsimp only
   set p := b.twoProd y.hi rh with hp
   have p₆ := abs_sub_abs_le_abs_sub p.hi (y.hi * rh)
@@ -501,7 +513,7 @@ theorem quickRotate_err (b : Build) {x y : DD ℝ} {A B rh ts cm : ℝ} (hx : x.
   set a₄ := b.rnd (y.hi * ts + a₃)
   have e₄ : |a₄| ≤ 3.101e-7 := e₄.trans (by rw [hU] at *; linarith)
   obtain ⟨c₅, e₅⟩ := step_err b (abs_mul_le x₁ h₃) e₄
-  refine ⟨s₁.hi, b.rnd_double _, e₅.trans (by rw [hU] at *; linarith), ?_⟩
+  refine ⟨s₁.hi, b.rnd_double _, e₅.trans (by rw [hU] at *; linarith), ?_, e₄, x₁⟩
   have m₁ := abs_mul_le x₂ h₃
   have m₂ := abs_mul_le y₂ h₂
   have m₃ : |(x.val - A) * (1 + cm)| ≤ 1.0001 / 2 ^ 105 * 1.0001 := by
@@ -539,7 +551,7 @@ theorem quickTrig_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) (h
   set a := b.quickSteps x * (π / 128) + (if cosine then 1 else 0) * (π / 2) with ha
   obtain ⟨p₁, p₂⟩ := quickSin_err b r₂ r₅
   obtain ⟨q₁, q₂⟩ := quickCos_err b r₂ r₅
-  obtain ⟨o₁, o₂, o₃, o₄⟩ := quickRotate_err b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
+  obtain ⟨o₁, o₂, o₃, o₄, -⟩ := quickRotate_all b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
   refine ⟨o₁, o₂, o₃, ?_⟩
   have e : x + (if cosine then 1 else 0) * (π / 2) = a + (x - b.quickSteps x * (π / 128)) := by rw [ha]; ring
   rw [e]
@@ -557,5 +569,38 @@ theorem quickTrig_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) (h
     rw [U_val] at *; linarith
   refine (trig_shift main r₄).trans ?_
   linarith
+
+/-- **In parts**: what `dd_decide_parts` asks of the kernel, the roundings at the size of its rest included. -/
+theorem quickTrigParts_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20) :
+    let v := b.quickTrigParts cosine x
+    IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2
+      ∧ |v.p + (v.a * v.e + v.r) - sin (x + (if cosine then 1 else 0) * (π / 2))| + U * (|v.r| + |v.a * v.e + v.r|)
+        ≤ 7.7e-20 + 3.1e-21 * max 1 |x| := by
+  intro v
+  obtain ⟨k₁, -, -, k₄⟩ := quickTrig_err b cosine hx hx'
+  obtain ⟨r₁, r₂, r₃, r₄⟩ := quickRest_err b hx hx'
+  have m : max 1 |x| ≤ 2 ^ 20 := max_le (by norm_num) hx'
+  have r₅ : |(b.quickRest x).lo| ≤ 1e-10 := by
+    have : max 1 |x| ≤ 1048576 := m.trans (by norm_num)
+    linarith
+  obtain ⟨t₁, t₂, t₃⟩ := trigTable_near b cosine (b.quickSteps x)
+  obtain ⟨-, p₂⟩ := quickSin_err b r₂ r₅
+  obtain ⟨-, q₂⟩ := quickCos_err b r₂ r₅
+  obtain ⟨-, -, -, -, o₅, o₆⟩ := quickRotate_all b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
+  change |v.r| ≤ _ at o₅
+  change |v.a| ≤ _ at o₆
+  change |v.e| ≤ _ at q₂
+  have pair : (b.quickTrig cosine x).val = v.p + b.rnd (v.a * v.e + v.r) := rfl
+  rw [pair] at k₄
+  have ae := abs_mul_le o₆ q₂
+  have w := abs_add_le (v.a * v.e) v.r
+  have l := b.rnd_err (v.a * v.e + v.r)
+  have hη' := Build.η_le_U
+  refine ⟨k₁, t₁.ok.hi, b.rnd_double _, by linarith, ?_⟩
+  set y := sin (x + (if cosine then 1 else 0) * (π / 2))
+  have e : v.p + (v.a * v.e + v.r) - y = (v.p + b.rnd (v.a * v.e + v.r) - y) - (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r)) := by ring
+  rw [e]
+  have := abs_sub (v.p + b.rnd (v.a * v.e + v.r) - y) (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r))
+  rw [U_val] at *; linarith
 
 end Libq

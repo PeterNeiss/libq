@@ -32,6 +32,7 @@ def machine : Machine ℚ := ⟨toDouble, toEven, fun _ => false, rootDouble⟩
 /-- `ddExpTable` with its entries computed once. -/
 def expTable₁ : Array (DD ℚ) := (Array.range 64).map machine.expTable
 def expTable₂ : Array (DD ℚ) := (Array.range 64).map machine.expTable'
+def quickAtanTable : Array (DD ℚ) := (Array.range 450).map machine.quickAtanTable
 def expTables (k : ℤ) : DD ℚ := machine.ddMul expTable₁[(k / 64 % 64).toNat]! expTable₂[(k % 64).toNat]!
 
 def parseInt (s : String) : ℤ := Id.run do
@@ -178,6 +179,7 @@ def check (f : Array String) : Bool := Id.run do
       | "ln2" => machine.ddLn2 | "inv" => machine.ddInv i | "exp" => expTable₁[i]! | "exp'" => expTable₂[i]!
       | "sin" => machine.sinTable i | "log" => machine.logTable i | "cbrt" => machine.cbrtTable i
       | "cbrt2" => machine.cbrtTable2 i | "cbrt_point" => some ⟨cbrtNum i / 2 ^ 11, 0⟩
+      | "quick_atan" => quickAtanTable[i]? | "quick_atan_point" => some ⟨atanPoint i, 0⟩
       | "angle" => machine.angleTable (i / 65) (i % 65) | "pi_step" => some machine.ddPiStep
       | _ => none
     return v.map (fun v => (v.hi, v.lo)) = some (d 3, d 4)
@@ -198,34 +200,47 @@ def check (f : Array String) : Bool := Id.run do
       ∧ (if full then 183 / 2 ^ 106 else 412 / 10 ^ 24) ≤ d 7 ∧ 302 / 100 / 2 ^ 106 ≤ d 8 -- what the proofs ask for
   | "quick" => -- the quick kernels, and what their theorems ask of the bounds
     let fn := z 1
-    let v := if fn = 2 then machine.quickExpWith (expTable₁[·]!) (expTable₂[·]!) (d 2)
-      else if fn = 3 then machine.quickAtan (d 2) else machine.quickTrig (fn = 1) (d 2)
-    return v.hi = d 3 ∧ v.lo = d 4 ∧ (if fn = 3 then 3 / 10 ^ 22 else 6 / 10 ^ 20) ≤ d 5 ∧ (fn < 2 → 31 / 10 ^ 22 ≤ d 6)
+    let v := if fn = 2 then machine.quickExpPartsWith (expTable₁[·]!) (expTable₂[·]!) (d 2)
+      else if fn = 3 then machine.quickAtanPartsWith (quickAtanTable[·]!) (d 2) else machine.quickTrigParts (fn = 1) (d 2)
+    return v.p = d 3 ∧ v.a = d 4 ∧ v.e = d 5 ∧ v.r = d 6 ∧ d 7 = v.p ∧ d 8 = machine.rnd (v.a * v.e + v.r)
+      ∧ (if fn = 3 then 3 / 10 ^ 22 else 6 / 10 ^ 20) ≤ d 9 ∧ (fn < 2 → 31 / 10 ^ 22 ≤ d 10)
+  | "parts" =>
+    let some o := parseOut f | return false
+    return slot o (machine.partsDecide o false (o.q / o.p) (d 7) ⟨d 8, d 9, d 10, d 11⟩) = opt 12
   | "quick_try" =>
     let some o := parseOut f | return false
     let fn := z 7; let inRange := z 8 = 1
     let x := d 16
-    let slot (margin bound : ℚ) (v : DD ℚ) : Option ℤ :=
-      match machine.ddAnswer o inRange (d 9) (d 10) margin v bound with
+    let stored (s : Option Stored) : Option ℤ := match s with
       | some (.slot j) => some j
       | _ => none
     let X : DD ℚ := ⟨x, 0⟩
-    let (v, bound, w, boundW) : DD ℚ × ℚ × DD ℚ × ℚ :=
+    let (v, bound, w, boundW) : QuickParts ℚ × (ℚ → ℚ) × DD ℚ × ℚ :=
       if fn = 2 then
-        let v := machine.quickExpWith (expTable₁[·]!) (expTable₂[·]!) x
         let w := machine.expOf machine.fullExpCore expTables X
-        (v, machine.ddExpBound (d 13) 0 x v.hi, w, machine.ddExpBound (d 14) (d 15) x w.hi)
-      else if fn = 3 then (machine.quickAtan x, d 13, machine.ddAtan true X, d 14)
-      else (machine.quickTrig (fn = 1) x, d 13, machine.fullTrig (fn = 1) X, machine.ddTrigBound (d 14) (d 15) x)
+        (machine.quickExpPartsWith (expTable₁[·]!) (expTable₂[·]!) x, machine.ddExpBound (d 13) 0 x, w,
+          machine.ddExpBound (d 14) (d 15) x w.hi)
+      else if fn = 3 then (machine.quickAtanPartsWith (quickAtanTable[·]!) x, fun _ => d 13, machine.ddAtan true X, d 14)
+      else (machine.quickTrigParts (fn = 1) x, fun _ => d 13, machine.fullTrig (fn = 1) X, machine.ddTrigBound (d 14) (d 15) x)
+    let pair : DD ℚ := ⟨v.p, machine.rnd (v.a * v.e + v.r)⟩
     let W := (z 17).toNat; let KMax := (z 18).toNat
-    let most : ℚ := if fn = 3 then 2 else 1
-    return (slot (d 12) bound (machine.quickPair o v) <|> slot (d 11) boundW w) = opt 19
+    let parts := z 19 = 1
+    let limit := if fn = 2 then machine.expPartsLimit (d 20) v.p else d 20
+    let quick := stored (machine.ddAnswer o inRange (d 9) (d 10) (d 12) (machine.quickPair o pair) (bound pair.hi))
+    let F : ℚ := o.q / o.p
+    let i := (w.hi + w.lo) * F
+    return ((if parts then stored (machine.partsAnswer o inRange limit v) <|> (if inRange then none else quick) else quick)
+        <|> stored (machine.ddAnswer o inRange (d 9) (d 10) (d 11) w boundW)) = opt 21
       ∧ ddConsts o (d 9) (d 10) (d 11) W -- and what the theorems ask of the quick kernels:
       ∧ (if o.Dyadic then 99 / 100 * (4 * u) ≤ d 12 else ddConsts o (d 9) (d 10) (d 12) W)
       ∧ (if fn = 2 then 6 / 10 ^ 20 ≤ d 13 else if fn = 3 then 3 / 10 ^ 22 ≤ d 13
         else 6 / 10 ^ 20 + 31 / 10 ^ 22 * max 1 |x| ≤ d 13)
-      ∧ (inRange → o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)
-      ∧ (fn = 2 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
+      ∧ (parts → (o.Dyadic : Prop) ∧ if fn = 2 then F ≤ 2 ^ 128 ∧ 899 / 10 ^ 22 * F ≤ d 20
+        else limit ≤ 1 / 2 - 10002 / 10000 * ((if fn = 3 then 31 / 10 ^ 23 else 77 / 10 ^ 21 + 31 / 10 ^ 22 * max 1 |x|) * F)
+          - 101 / 100 / 2 ^ 41)
+      ∧ (parts → |d 9| ≤ 5 / 4 * 2 ^ 62 ∧ |d 10| ≤ 5 / 4 * 2 ^ 62 ∧ |(v.a * v.e + v.r) * F| ≤ 2 ^ 50 ∨ 5 / 4 * 2 ^ 62 < |v.p * F|)
+      ∧ (inRange → o.first - boundW * F ≤ i ∧ i ≤ o.last + boundW * F)
+      ∧ (fn = 3 → |x| ≤ 2 ^ 45) ∧ (fn = 2 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
   | "P" =>
     let full := z 1 = 1
     let x : DD ℚ := ⟨d 2, d 3⟩

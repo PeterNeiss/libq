@@ -283,8 +283,15 @@ The other functions are built from these. `sin`, `cos`, `exp` and `atan` of a `d
 have a third, quick kernel (`quick_sincos`, `quick_exp_value`, `quick_atan_value`), at half
 the lean one's time. It is within 2⁻⁶³·⁸ for the first three and 2⁻⁷¹·⁵ for `atan`, and goes
 first where that is at most about 1/16 of a notch. It rounds only where a rounding stays
-below its bound, and leaves its sum unnormalized. Onto a 2⁻⁵² grid the first three leave
-about one result in 800 to the full kernel.
+below its bound. Onto a 2⁻⁵² grid the first three leave about one result in 800 to the
+full kernel.
+
+A quick kernel does not finish its sum. It returns P, a `double` near the value, and the
+far smaller rest as A·E + R. On a dyadic notch `dd_decide_parts` takes the index of P off
+first and adds the last product to what remains. Rounding the sum, scaling it and taking it
+apart again would be one long chain of dependent operations, and such a chain, not the
+number of operations, is what a short function costs. `atan` finds its point next to |x|
+in a table of 450 by the first bits of x, so it divides once.
 
 Elsewhere a lean kernel goes first where its bound decides 3 results in 4, up to 65 bits
 for `atan` and 74 for `exp`. Onto a 2⁻⁵² grid it leaves about one result in 60 000 to the

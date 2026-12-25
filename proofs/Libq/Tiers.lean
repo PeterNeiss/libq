@@ -155,6 +155,55 @@ theorem quick_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
       obtain ⟨ε, W, i⟩ := input near
       exact b.ddDecide_sound i h₁
 
+/-- `dd_decide_parts` on a dyadic notch, and what follows its index. -/
+def Machine.partsAnswer {α : Type} [Field α] [LinearOrder α] [FloorRing α] (b : Machine α) (o : Out) (inRange : Bool) (limit : α)
+    (v : QuickParts α) : Option Stored :=
+  if o.Dyadic then (b.partsDecide o inRange (o.q / o.p) limit v).bind (o.finish inRange) else none
+
+theorem partsDecide_pos {b : Build} {o : Out} {inRange : Bool} {f limit : ℝ} {v : QuickParts ℝ} {j : ℤ}
+    (h : b.partsDecide o inRange f limit v = some j) : 0 < limit := by
+  unfold Machine.partsDecide at h
+  dsimp only at h
+  split_ifs at h <;> exact lt_of_le_of_lt (abs_nonneg _) (by assumption)
+
+/-- The answer of an attempt on a kernel's parts: `E` is the kernel's error with the roundings at the size of its rest. -/
+theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y) (narrow : c.exact = none → c.Narrow o)
+    (b : Build) {limit E : ℝ} {v : QuickParts ℝ} (dp : IsDouble v.p) (da : IsDouble v.a) (dr : IsDouble v.r) (he : |v.e| ≤ 2)
+    (hy : |v.p + (v.a * v.e + v.r) - c.y| + U * (|v.r| + |v.a * v.e + v.r|) ≤ E)
+    (hl : limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored} (hs : b.partsAnswer o inRange limit v = some s) :
+    ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
+      ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
+  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  unfold Machine.partsAnswer at hs
+  split_ifs at hs with hd
+  change (b.partsDecide o inRange o.factor limit v).bind _ = _ at hs
+  obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 hs
+  have l₀ := partsDecide_pos h₁
+  have hU := U_val
+  have E₀ : 0 ≤ E * o.factor := mul_nonneg (le_trans (by have := U_pos; positivity) hy) f₀.le
+  -- for a true value next to it too: the integer path's interval
+  have input : ∀ {y' : ℝ}, |o.index y' - o.index c.y| ≤ U / 2 → Build.PartsInput o o.factor limit v (E * o.factor + U / 2) y' :=
+    fun {y'} near => by
+    refine ⟨?_, dp, da, dr, ?_, he, by rw [hU]; linarith, by rw [hU]; linarith⟩
+    · obtain ⟨hp, hq⟩ := hd
+      refine ⟨(o.q.log2 : ℤ) - o.p.log2, ?_⟩
+      rw [Out.factor, zpow_sub₀ (by norm_num), zpow_natCast, zpow_natCast]
+      congr 1 <;> exact_mod_cast (by assumption)
+    · have e₁ : (v.p + (v.a * v.e + v.r)) * o.factor - o.index y'
+          = (v.p + (v.a * v.e + v.r) - c.y) * o.factor - (o.index y' - o.index c.y) := by rw [o.index_eq c.y]; ring
+      have m := mul_le_mul_of_nonneg_right hy f₀.le
+      rw [e₁, abs_mul v.r, abs_mul (v.a * v.e + v.r), abs_of_pos f₀]
+      have := abs_sub ((v.p + (v.a * v.e + v.r) - c.y) * o.factor) (o.index y' - o.index c.y)
+      rw [abs_mul, abs_of_pos f₀] at this
+      linarith
+  refine ⟨.parts inRange o.factor limit v, ⟨hr, _, input (by rw [sub_self, abs_zero]; have := U_pos; positivity)⟩, fun hz => ?_,
+    j, h₁, h₂⟩
+  obtain ⟨s, hs, hf, hd⟩ := narrow hz
+  refine .inl ⟨s, hs, settles hf ?_⟩
+  rcases hd with h | ⟨h₃, h₄, h₅⟩
+  · exact h
+  · exact decide_of_near (j := j) (fun y' near => b.partsDecide_sound (input near) h₁) h₃ h₄ h₅
+
 /-- **Determinism on every tier.** `dbl` and `dd` say which of the tiers take the output, and `full` which of the two
 kernels answered. The code leaves the calls where `pole` or `far` holds to the next path, so the kernels' facts are
 asked elsewhere alone, and the double one's for a result that decides. The tiers may skip the range check (`inRange`)

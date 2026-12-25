@@ -43,10 +43,10 @@
 
   [How close to native speed](docs/advanced/native-speed.md) has the whole comparison, and
   the hard reasons why some of it cannot be free.
-- `math::sin`, `cos`, `exp` and `atan` onto fine notches take half the time for an input that
-  is a `double` exactly, with the same results: onto 2⁻⁵², `sin` 24 cycles (was 49), `exp` 24
-  (50) and `atan` 38 (75). It holds down to about 2⁻⁵⁸, for `atan` 2⁻⁶⁵. Lean proofs cover the
-  new kernels.
+- `math::sin`, `cos`, `exp` and `atan` onto fine notches take a third to half the time for an
+  input that is a `double` exactly, with the same results: onto 2⁻⁵², `sin` 23 cycles (was 49),
+  `exp` 19 (50) and `atan` 26 (75). It holds down to about 2⁻⁵⁸, for `atan` 2⁻⁶⁵. Lean proofs
+  cover the new kernels.
 - A math function that clamps (`math::sin<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">>(x)`)
   decides a result far past an end at once, on notches finer than about 2⁻⁴⁶: 24 cycles on
   average (was 592).
