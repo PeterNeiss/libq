@@ -702,6 +702,8 @@ void count_quotients() {
     });
 }
 
+template <int Bits>
+constexpr grid_number power{bd::grid_int{1} << Bits};
 using wave50 = id<"[-2..2] 0x1p-50">;
 using q16_16 = id<"[-32768..32768) 1/65536">;
 
@@ -719,6 +721,44 @@ TEST(FastPathTest, products_of_wide_counts_match_the_exact_store) {
     count_products<id<"[0..0x1p36] 0x1p-4">, id<"[0..262144] 0x1p-14">, id<"[0..262144] 0x1p-14">>();
     count_products<id<"[-10..10] 1/3">, id<"[1/7..50/7] 1/14">, wave50>();
     count_products<q16_16, q16_16, q16_16>();
+    count_products<id<"[-60000..60000] 0x1p-36">, id<"[-30000..30000] 1/10000">, wave50>(); // Den = 5^4·2^18
+}
+// The product of two counts of up to 64 bits, exact in two limbs and in more: its signs and its ends.
+template <class A, class B>
+void exact_products() {
+    for (const A& x : samples<A>(40))
+        for (const B& y : samples<B>(40))
+            EXPECT_EQ(bd::exact_of(x * y), bd::exact_of(x) * bd::exact_of(y))
+                << bd::exact_to_string(bd::exact_of(x)) << ' ' << bd::exact_to_string(bd::exact_of(y));
+}
+TEST(FastPathTest, wide_products_are_exact) {
+    using all  = id<"[-9223372036854775808..9223372036854775807]">;
+    using upto = id<"[0..18446744073709551615]">; // past int64
+    exact_products<all, all>();
+    exact_products<all, upto>();
+    exact_products<upto, upto>();
+    exact_products<wave50, wave50>();
+    exact_products<all, id<"[1/7..50/7] 1/14">>();
+    exact_products<id<"[-0x1p100..0x1p100] 1/1000">, all>(); // four limbs
+}
+// Numerators past 64 bits whose divisor is odd·2^s, with s large enough for 64 bits past the shift and just too small,
+// and divisors past 64 bits themselves: a product of two.
+template <int Bits, int Twos>
+using odd_and_twos = id<key{grid{{-power<Bits>, power<Bits>}, bd::rational{1, 625} * grid_number{1} / power<Twos>}}>;
+TEST(FastPathTest, constant_divisors_with_twos_match_the_exact_store) {
+    using coarse = id<"[-1000..1000] 1/16">;
+    [&]<int... D>(std::integer_sequence<int, D...>) {
+        (count_stores<coarse, odd_and_twos<12, 28 + 4 * D>>(), ...);
+        (count_stores<id<"[-60000..60000] 0x1p-36">, odd_and_twos<13 + D, 54>>(), ...);
+    }(std::make_integer_sequence<int, 6>{});
+}
+template <int Twos>
+using past_64_bits = id<key{grid{{grid_number{-2}, grid_number{2}},
+                                 grid_number{1} / (grid_number{81} * grid_number{298023223876953125} * power<Twos>)}}>;
+TEST(FastPathTest, constant_divisors_past_64_bits_match_the_exact_store) {
+    count_stores<id<"[-1..1] 0x1p-50">, past_64_bits<43>>();
+    count_stores<id<"[-1..1] 0x1p-20">, past_64_bits<10>>();
+    count_stores<id<"[-1..1] 1/1000">, past_64_bits<3>>();
 }
 TEST(FastPathTest, quotients_of_wide_counts_match_the_exact_store) {
     count_quotients<q16_16, q16_16, q16_16>();
@@ -726,6 +766,10 @@ TEST(FastPathTest, quotients_of_wide_counts_match_the_exact_store) {
     count_quotients<id<"[-10..10] 1/3">, wave50, id<"[-1..1] 1/1000">>();
     count_quotients<id<"[-9e18..9e18]">, id<"[-9e18..9e18]">, id<"[-1000..1000] 1/8">>();
     count_quotients<id<"[-100..100] 1/7">, id<"[1/7..50/7] 1/14">, id<"[-9/2..11/2]">>();
+    // periods of 2^k: a mask folds them
+    count_quotients<id<"[-0x1p20..0x1p20) 1/4096">, q16_16, q16_16>();
+    count_quotients<id<"[-3..4]">, id<"[-1e9..1e9] 1/4">, id<"[-1000..1000] 1/8">>();
+    count_quotients<id<"[0..0x1p40) 1/1024">, id<"[-1e9..1e9] 1/4">, id<"[-1000..1000] 1/8">>();
 }
 // Small counts, every value of both grids: the 32-bit lanes, and the quotients through a double.
 TEST(FastPathTest, small_counts_match_the_exact_store) {
@@ -784,8 +828,6 @@ TEST(FastPathTest, stores_into_an_error_set_match_the_checked_store) {
 }
 // Counts whose numerators end just below and just above 31, 63 and 127 bits, where the work type changes.
 template <int Bits>
-constexpr grid_number power{bd::grid_int{1} << Bits};
-template <int Bits>
 using about = id<key{grid{{-power<Bits>, power<Bits>}, bd::rational{1, 5}}}>;
 template <int Bits>
 void bordering_counts() {
@@ -825,6 +867,35 @@ TEST(FastPathTest, doubles_next_to_ties_match_the_exact_store) {
         ties_of_doubles<id<"[-9e18..9e18]">, F>();
         ties_of_doubles<id<"[-64..64] 4">, F>();     // past a notch of 1 the least doubles have no quotient
         ties_of_doubles<id<"[-600..600] 60">, F>();
+    });
+}
+// Notches past 2^-51: v·K in 128 bits.
+template <class L, policy_flag F>
+void fine_doubles() {
+#if LIBQ_HAS_INT128
+    static_assert(bd::fine_double_lattice<L>);
+#endif
+    std::mt19937_64 gen{5};
+    ties_of_doubles<L, F>();
+    const double lo = bd::point_v<lower_of<L>>.template to<double>(), hi = bd::point_v<upper_of<L>>.template to<double>();
+    for (const double at : {lo, hi, 0.0, 1.0, 0.1, 5e-324, 0x1p-1022, 0x1p-120, 0x1p-74, 0x1p-60}) {
+        expect_same<L, F>(at, "end");
+        expect_same<L, F>(-at, "end");
+        expect_same<L, F>(std::nextafter(at, 1e300), "end");
+        expect_same<L, F>(std::nextafter(at, -1e300), "end");
+    }
+    for (int i = 0; i < 300; ++i) {
+        const double v = std::ldexp(static_cast<double>(static_cast<std::int64_t>(gen())), -63 - static_cast<int>(gen() % 70));
+        expect_same<L, F>(v * hi, "random");
+        expect_same<L, F>(v, "random");
+    }
+}
+TEST(FastPathTest, doubles_onto_fine_notches_match_the_exact_store) {
+    under_every_policy([]<policy_flag F>() {
+        fine_doubles<id<"[-50..50] 1e-17">, F>(); // the slot passes int64
+        fine_doubles<id<"[0..1) 1e-18">, F>();
+        fine_doubles<id<"[0..200] 1/30000000000000001">, F>();
+        fine_doubles<id<"[-5e8..5e8] 1e-10">, F>();
     });
 }
 // Comparisons whose common units pass 64 bits, of two nums and of a num and a scalar: against the exact values.

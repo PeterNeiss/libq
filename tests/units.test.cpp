@@ -17,6 +17,7 @@
 #include <concepts>
 #include <cstdint>
 #include <format>
+#include <random>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -1451,6 +1452,43 @@ void trig_sweep() {
         EXPECT_EQ((ud::pi_trig<Out, false>(q).raw()), (ud::pi_trig_exact<Out, false>(q).raw())) << to_string(v);
         EXPECT_EQ((ud::pi_trig<Out, true>(q).raw()), (ud::pi_trig_exact<Out, true>(q).raw())) << to_string(v);
     }
+}
+// The double-double tier: outputs past the double's, on every value of a grid or on random ones.
+template <class Q, class Out>
+void fine_trig(const Q& q) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(ud::pi_trig_dd<Out, Q::reference, typename Q::rep>, "the double-double tier applies");
+#endif
+    const auto v = ud::value_of(q);
+    EXPECT_EQ((ud::pi_trig<Out, false>(q).raw()), (ud::pi_trig_exact<Out, false>(q).raw())) << to_string(v);
+    EXPECT_EQ((ud::pi_trig<Out, true>(q).raw()), (ud::pi_trig_exact<Out, true>(q).raw())) << to_string(v);
+}
+template <class Q, class Out>
+void fine_trig_sweep(auto unit) {
+    for (const auto v : values<typename Q::rep>)
+        fine_trig<Q, Out>(Q{v, unit});
+}
+template <class Q, class Out>
+void fine_trig_random(auto unit) {
+    using V = typename Q::rep;
+    std::mt19937_64 gen{3};
+    const auto      steps = static_cast<std::uint64_t>(ud::max_index_of<V>);
+    for (int i = 0; i < 3000; ++i) { // spread over the grid, and close to its ends
+        const std::uint64_t k = gen() % (steps + 1) >> (i % 3 == 0 ? gen() % 50 : 0);
+        const V v = V::from_raw(ud::raw_from_offset<V>(i % 2 ? k : steps - k), unsafe);
+        fine_trig<Q, Out>(Q{v, unit});
+    }
+}
+TEST(PiTierTest, fine_sines_of_degrees_and_turns_match_the_exact_engine) {
+    using deg   = id<"[0..360] 1/8 [deg]">;
+    using tenth = id<"[-90..90] 1/10 [deg]">;
+    fine_trig_sweep<deg, id<"[-1..1] 0x1p-50 round_half_away">>(si::degree);
+    fine_trig_sweep<deg, id<"[-1..1] 0x1p-60 round_floor">>(si::degree);
+    fine_trig_sweep<tenth, id<"[-1..1] 1e-18 round_half_even">>(si::degree);
+    fine_trig_sweep<tenth, id<"[-1..1] 1e-24 round_ceil">>(si::degree);
+    fine_trig_random<id<"[0..1) 0x1p-50 [tr] wrap">, id<"[-1..1] 0x1p-50 round_half_away">>(turn);
+    fine_trig_random<id<"[0..1) 0x1p-50 [tr] wrap">, id<"[-0.5..0.5] 0x1p-55 clamp|round_toward_zero">>(turn);
+    fine_trig_random<id<"[-400..400] 1e-9 [gon]">, id<"[-1..1] 0x1p-80 round_floor">>(gon);
 }
 TEST(PiTierTest, sin_and_cos_of_degrees_match_the_exact_engine) {
     using deg   = id<"[0..360] 1/64 [deg]">;

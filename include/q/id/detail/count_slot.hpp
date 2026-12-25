@@ -69,13 +69,6 @@ namespace q::detail
 
   // The narrowest signed work type for values of Bits bits: a 32-bit lane where they fit, then int64,
   // then a native 128-bit integer (Native128) or limbs.
-#if LIBQ_HAS_INT128
-  __extension__ typedef __int128 native_int128;
-  inline constexpr bool has_native_int128 = true;
-#else
-  using native_int128 = wide_sint<2>;
-  inline constexpr bool has_native_int128 = false;
-#endif
   template <int Bits, bool Native128>
   using count_work_t =
     std::conditional_t<(Bits <= 31), std::int32_t,
@@ -100,7 +93,7 @@ namespace q::detail
 
   // The value n·U, n an integer in [Lo, Hi], as L's raw: ⌊(n·Mul + Add + bias)/Den⌋ in one work type, where the bias
   // is the rounding: 0 rounds down, Den − 1 up, half of Den to the nearest. No remainder is looked at, but for a tie
-  // to even. ok when the numerator fits four limbs and Den is a divisor of floor_divmod_constant.
+  // to even. ok when the numerator fits four limbs and Den is a divisor of floor_divmod_constant or a product of two.
   template <num_like L, grid_number U, grid_int Lo, grid_int Hi>
   struct count_onto
   {
@@ -121,10 +114,45 @@ namespace q::detail
       pow2 || !least.negative() ? grid_int{0} : (-least + den - grid_int{1}) / den;
     static constexpr int bits =
       signed_value_bits({Lo, Hi, mul, add, den, Lo * mul, Hi * mul, least, most, most + lift * den});
+    // Den = Odd·2^Twos: ⌊t/Den⌋ = ⌊⌊t/2^Twos⌋/Odd⌋. Past the shift 64 bits may do for a numerator of up to 127.
+    struct shifted_divisor
+    {
+      grid_int Odd;
+      int      Twos;
+      bool     Ok;
+    };
+    static constexpr shifted_divisor shifted = []
+    {
+      shifted_divisor r{den, 0, false};
+      if (!has_native_int128 || pow2 || bits <= 63 || bits > 127)
+        return r;
+      for (grid_int half{r.Odd / grid_int{2}}; half * grid_int{2} == r.Odd; half = r.Odd / grid_int{2})
+      {
+        r.Odd = half;
+        ++r.Twos;
+      }
+      r.Ok = ((most + lift * den) / (grid_int{1} << r.Twos)).bit_width() <= 64;
+      return r;
+    }();
+
+    // A Den past 64 bits as a product of two divisors: ⌊t/(a·b)⌋ = ⌊⌊t/a⌋/b⌋. Decimal steps and units give small primes.
+    static constexpr std::pair<grid_int, grid_int> factors = []
+    {
+      std::pair<grid_int, grid_int> r{grid_int{1}, den};
+      if (!constant_divisor<den> && bits < 256)
+        for (const grid_int p : {grid_int{2}, grid_int{3}, grid_int{5}, grid_int{7}})
+          for (grid_int n{r.second / p};
+               r.second.bit_width() > 64 && n * p == r.second && (r.first * p).bit_width() <= 64; n = r.second / p)
+          {
+            r.first  = r.first * p;
+            r.second = n;
+          }
+      return r;
+    }();
 
   public:
-    static constexpr bool ok = bits < 256 && constant_divisor<den>;
-    using W                  = count_work_t<ok ? bits : 0, pow2>;
+    static constexpr bool ok = bits < 256 && constant_divisor<factors.second>;
+    using W                  = count_work_t<ok ? bits : 0, pow2 || shifted.Ok>;
 
   private:
     static constexpr grid_int raw_least = floor_quotient(grid_number{least}, grid_number{den});
@@ -149,12 +177,29 @@ namespace q::detail
         const W       q{static_cast<W>(t >> s)};
         return {static_cast<Q>(q), !Remainder || static_cast<W>(q << s) == t};
       }
+      else if constexpr (shifted.Ok)
+      {
+        constexpr std::uint64_t d{static_cast<std::uint64_t>(shifted.Odd)};
+        constexpr std::uint64_t up{(lift * shifted.Odd).template truncate_to<std::uint64_t>()};
+        const W                 h{static_cast<W>(t >> shifted.Twos)};
+        const std::uint64_t     u{static_cast<std::uint64_t>(h) + up}, q{u / d};
+        return {static_cast<Q>(q) - static_cast<Q>(lift),
+                !Remainder || (q * d == u && static_cast<W>(h << shifted.Twos) == t)};
+      }
       else if constexpr (native_work<W>)
       {
         using D = std::make_unsigned_t<W>;
         constexpr D d{static_cast<D>(den)}, up{static_cast<D>(lift * den)};
         const D     u{static_cast<D>(static_cast<D>(t) + up)}, q{static_cast<D>(u / d)};
         return {static_cast<Q>(q) - static_cast<Q>(lift), !Remainder || q * d == u};
+      }
+      else if constexpr (factors.first != grid_int{1})
+      {
+        const auto f{floor_divmod_constant<factors.first>(t)};
+        const auto g{floor_divmod_constant<factors.second>(f.Quot)};
+        return {static_cast<Q>(g.Quot), !Remainder
+                                          || (f.Remainder == decltype(f.Remainder){0}
+                                              && g.Remainder == decltype(g.Remainder){0})};
       }
       else
       {
@@ -422,7 +467,10 @@ namespace q::detail
       requires ok
     {
       using W = typename onto::W;
-      return onto::template store<P, true>(count_of<W, unit_of<A>>(a) * count_of<W, unit_of<B>>(b));
+      if constexpr (is_wide_int_v<W>)
+        return onto::template store<P, true>(product_in_units<W, unit_of<A>, unit_of<B>>(a, b));
+      else
+        return onto::template store<P, true>(count_of<W, unit_of<A>>(a) * count_of<W, unit_of<B>>(b));
     }
   };
 
@@ -507,6 +555,19 @@ namespace q::detail
       return static_cast<V>(v < 0 ? V{0} - static_cast<V>(v) : static_cast<V>(v));
     }
     static constexpr bool may_be_negative = lower_of<A> < 0 || lower_of<B> < 0;
+    // −q or q, without a branch, which a sign that changes at random would mispredict.
+    [[gnu::always_inline]] static constexpr W signed_quotient(bool neg, W q) noexcept
+    {
+      if constexpr (!may_be_negative)
+        return q;
+      else if constexpr (std::integral<W>)
+      {
+        const W s{static_cast<W>(-static_cast<W>(neg))};
+        return static_cast<W>((q ^ s) - s);
+      }
+      else
+        return neg ? W{0} - q : q;
+    }
     // No quotient passes an end of L: none is larger than the dividend's count, rounded up.
     static constexpr bool quotients_fit =
       !may_be_negative && raw_lo_exact<L> == grid_int{0} && lower_of<L> == 0 && !(raw_hi_exact<L> < dividend);
@@ -537,7 +598,7 @@ namespace q::detail
       // (The value index is the raw, or the raw and the base of an index.)
       constexpr W base{index_storage<L> ? static_cast<W>(slot_base<L>) : W{0}};
       constexpr W lo{static_cast<W>(raw_lo_exact<L>)}, hi{static_cast<W>(raw_hi_exact<L>)};
-      const W     raw{(may_be_negative && neg ? W{0} - q : q) - base};
+      const W     raw{signed_quotient(neg, q) - base};
       if constexpr (has_flag(P, clamp) || quotients_fit)
       {
         const W r1{may_be_negative && raw < lo ? lo : raw};
@@ -545,6 +606,13 @@ namespace q::detail
       }
       else if constexpr (!is_checked(P) && !has_flag(P, wrap))
         return {static_cast<raw_t<L>>(raw), lattice_status::ok};
+      else if constexpr (std::integral<W> && has_flag(P, wrap) && is_pow2(steps_of<L>() + grid_int{1}))
+      {
+        using U = std::make_unsigned_t<W>;
+        constexpr U mask{static_cast<U>(steps_of<L>())}, first{static_cast<U>(lo)}; // 2^k − 1
+        return {static_cast<raw_t<L>>(static_cast<U>(((static_cast<U>(raw) - first) & mask) + first)),
+                lattice_status::ok};
+      }
       else
       {
         if (!(raw < lo) && !(hi < raw)) [[likely]]

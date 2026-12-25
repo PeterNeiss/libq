@@ -412,6 +412,35 @@ namespace q
       return engine::fp_decide<Out>(v, K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny, out);
     }
 
+    // The double-double tier: the same exact reduction, and r = rem·(π/(2B)) as a pair, within 2^-100·|r| of the reduced
+    // angle, which moves sin and cos by at most as much. The radian kernels take r (dd.hpp's lean and full sets).
+    template <num_like Out, reference R, class V>
+    inline constexpr bool pi_trig_dd = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
+                                    && q::math::detail::engine::fp_tier_available
+                                    && q::math::detail::engine::dd_output<Out>;
+    template <num_like Out, bool Cos, reference R, class V>
+    inline bool pi_trig_pair(const V& x, Out& out) noexcept
+    {
+      namespace engine = q::math::detail::engine;
+      namespace ddk    = q::math::detail::dd;
+      using S = pi_scaled<magnitude_of(R.unit()).Ratio, V>;
+      constexpr ddk::dd  c2{ddk::div(ddk::consts<ddk::dd>::Pi, ddk::dd{2.0 * static_cast<double>(S::b), 0})};
+      std::int64_t       rem;
+      const std::int64_t k{S::reduce(x, rem)};
+      const ddk::dd      r{ddk::mul(c2, static_cast<double>(rem))};
+      const unsigned     qd{(static_cast<unsigned>(k) + (Cos ? 1u : 0u)) & 3u};
+      return engine::dd_attempts<Out, engine::lean_first<Out, engine::fp_sin>,
+                                 engine::most_in_range<Out, engine::fp_sin>>(
+        [r, qd]<class Set>(double& bound)
+        {
+          const ddk::dd v{(qd & 1u) != 0 ? engine::fp_cos::template dd_value<Set>(r, bound)
+                                         : engine::fp_sin::template dd_value<Set>(r, bound)};
+          bound += 0x1p-100 * __builtin_fabs(r.Hi);
+          return (qd & 2u) != 0 ? ddk::neg(v) : v;
+        },
+        out);
+    }
+
     // The double tier for tan of a π-scaled angle: the same exact reduction (k quarter turns, |r| ≤ π/4),
     // then tan = s/c for an even k and −c/s for an odd one from the radian tan's polynomials, whose TanRel
     // bounds both relative errors and the division's. r is within 3·2^-53·|r| of the reduced angle (as above),
@@ -485,16 +514,13 @@ namespace q
       q::math::detail::entry::require_rounding<Out>();
 #ifndef LIBQ_MATH_NO_FP
       using V = typename QR::rep;
-      if constexpr (pi_trig_fp<Out, Cos, R, V>)
-        if !consteval
-        {
-          Out out;
-          if (pi_trig_double<Out, Cos, R, V>(q::detail::value_of(q), out)) [[likely]]
-            return out;
-          return q::math::detail::engine::cold_call([q] { return pi_trig_exact<Out, Cos>(q); });
-        }
-#endif
+      return q::math::detail::entry::tiers<Out, pi_trig_fp<Out, Cos, R, V>, pi_trig_dd<Out, R, V>>(
+        [q](auto& r) -> bool { return pi_trig_double<Out, Cos, R, V>(q::detail::value_of(q), r); },
+        [q](auto& r) -> bool { return pi_trig_pair<Out, Cos, R, V>(q::detail::value_of(q), r); },
+        [q] { return pi_trig_exact<Out, Cos>(q); });
+#else
       return pi_trig_exact<Out, Cos>(q);
+#endif
     }
 
     // A named output of asin, acos, atan and atan2 in an angle unit with a factor of π.

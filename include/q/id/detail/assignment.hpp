@@ -550,6 +550,16 @@ namespace q::detail
           store_slot(static_cast<std::uint64_t>(j - lo));
           return;
         }
+        // On a finer lattice yet: v·K in 128 bits.
+        if constexpr (std::floating_point<R> && !wide_float<R> && fine_double_lattice<L>)
+        {
+          const auto s{fine_double_slot<L, rounding_for<L, P>>(static_cast<double>(rhs))};
+          if constexpr (!has_round_flag)
+            if (!s.Exact && policy.checks_rounding()) [[unlikely]]
+              return report_failure(lhs, policy, action, error::rounding_error);
+          store_slot(static_cast<std::uint64_t>(s.Slot));
+          return;
+        }
         bool           exact{true};
         const rational rv{source_of(rhs, exact)};
         if constexpr (std::floating_point<R>)

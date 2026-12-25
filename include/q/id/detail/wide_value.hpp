@@ -763,9 +763,22 @@ namespace q::detail
       constexpr grid_int scale{exact_quotient(notch_of<X>, Unit)};
       if constexpr (scale == grid_int{1})
         return value_index<W>(x);
+      else if constexpr (is_wide_int_v<W> && value_indices_fit_int64<X> && scale.bit_width() <= 63)
+        return product_of_int64<W>(value_index<std::int64_t>(x), static_cast<std::int64_t>(scale));
       else
         return value_index<W>(x) * scale.truncate_to<W>();
     }
+  }
+
+  // x·y, x counted in Ux and y in Uy: a count of Ux·Uy in W.
+  template <typename W, grid_number Ux, grid_number Uy, num_like X, num_like Y>
+  constexpr W product_in_units(const X& x, const Y& y) noexcept
+  {
+    if constexpr (is_wide_int_v<W>
+                  && signed_value_bits({units_lo<X, Ux>, units_hi<X, Ux>, units_lo<Y, Uy>, units_hi<Y, Uy>}) <= 63)
+      return product_of_int64<W>(value_in_units<std::int64_t, Ux>(x), value_in_units<std::int64_t, Uy>(y));
+    else
+      return value_in_units<W, Ux>(x) * value_in_units<W, Uy>(y);
   }
 
   // The Result whose value index is j (taken modulo 2^bits).

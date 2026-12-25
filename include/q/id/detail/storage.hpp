@@ -773,6 +773,58 @@ namespace q::detail
     }
   }
 
+  // A double onto an anchored lattice of 1/K past double_lattice's reach, its value indices within int64.
+  template <num_like L>
+  inline constexpr bool fine_double_lattice = []
+  {
+    if constexpr (!has_native_int128 || double_lattice<L> || !anchored<L> || !integer_storage<L>
+                  || wide_index_storage<L>)
+      return false;
+    else
+      return value_indices_fit_int64<L> && grid_numerator(notch_of<L>) == grid_int{1}
+          && grid_denominator(notch_of<L>).bit_width() <= 63;
+  }();
+
+  // The slot of an in-range v = ±m·2^e, rounded by M: |v|·K = m·K·2^e, m·K exact in 128 bits.
+  template <num_like L, round_mode M>
+  [[nodiscard]] constexpr double_slot_t fine_double_slot(double v) noexcept
+    requires fine_double_lattice<L>
+  {
+    using wide = conversion_word_t<native_int128>;
+    constexpr wide          K    {static_cast<std::uint64_t>(grid_denominator(notch_of<L>))};
+    constexpr std::uint64_t first{lower_index_wide<L>.template truncate_to<std::uint64_t>()};
+    const std::uint64_t b   {std::bit_cast<std::uint64_t>(v)};
+    const int           exp {static_cast<int>((b >> 52) & 0x7ff)};
+    const std::uint64_t frac{b & ((std::uint64_t{1} << 52) - 1)};
+    const wide          p   {static_cast<wide>(exp == 0 ? frac : frac | std::uint64_t{1} << 52) * K};
+    const int           s   {1075 - (exp == 0 ? 1 : exp)}; // v = ±m·2^-s
+    std::uint64_t       j;                                 // ⌊|v|·K⌋
+    remainder_class     r;
+    if (s <= 0) // an integer
+    {
+      j = static_cast<std::uint64_t>(p << -s);
+      r = remainder_class::zero;
+    }
+    else if (s > 126) // p is below 2^115
+    {
+      j = 0;
+      r = p == 0 ? remainder_class::zero : remainder_class::below_half;
+    }
+    else
+    {
+      const wide rest{p & ((static_cast<wide>(1) << s) - 1)}, half{static_cast<wide>(1) << (s - 1)};
+      j = static_cast<std::uint64_t>(p >> s);
+      r = rest == 0      ? remainder_class::zero
+          : rest < half  ? remainder_class::below_half
+          : rest == half ? remainder_class::half
+                         : remainder_class::above_half;
+    }
+    const bool neg{v < 0};
+    j += rounds_away(M, neg, r, (j & 1) != 0);
+    // (The slot can pass int64: its bits are those of the unsigned one.)
+    return {static_cast<std::int64_t>((neg ? std::uint64_t{0} - j : j) - first), r == remainder_class::zero};
+  }
+
   // One rounding step onto L's lattice by rounding_for<L, P>: the exact lattice offset q (v/Notch when anchored, else
   // (v − Lower)/Notch) as a base index, and whether to step up from it. A rational index never wraps, however large.
   struct lattice_step

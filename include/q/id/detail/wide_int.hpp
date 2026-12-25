@@ -339,10 +339,39 @@ namespace q::detail
     return r;
   }
 
+  // The native 128-bit integer, or two limbs where the target has none.
+#if LIBQ_HAS_INT128
+  __extension__ typedef __int128 native_int128;
+  inline constexpr bool has_native_int128 = true;
+#else
+  using native_int128 = wide_sint<2>;
+  inline constexpr bool has_native_int128 = false;
+#endif
+
   template <typename T>
   inline constexpr bool is_wide_int_v = false;
   template <std::size_t N, bool S, std::unsigned_integral L>
   inline constexpr bool is_wide_int_v<wide_int<N, S, L>> = true;
+
+  // a·b in W, exactly where W holds it. In limbs it is one signed 64×64-bit product:
+  // the product of the two factors sign-extended to W is three, and the corrections of their signs.
+  template <typename W>
+  [[gnu::always_inline]] constexpr W product_of_int64(std::int64_t a, std::int64_t b) noexcept
+  {
+    if constexpr (is_wide_int_v<W> && has_native_int128 && sizeof(W) >= 2 * sizeof(std::uint64_t))
+    {
+      const native_int128 p{static_cast<native_int128>(a) * b};
+      const std::int64_t  hi{static_cast<std::int64_t>(p >> 64)};
+      W                   r;
+      r.Word[0] = static_cast<std::uint64_t>(p);
+      r.Word[1] = static_cast<std::uint64_t>(hi);
+      for (std::size_t i = 2; i < sizeof(W) / sizeof(std::uint64_t); ++i)
+        r.Word[i] = static_cast<std::uint64_t>(hi >> 63);
+      return r;
+    }
+    else
+      return static_cast<W>(a) * static_cast<W>(b);
+  }
 
   // A wide_int of any width and signedness.
   template <typename T>
