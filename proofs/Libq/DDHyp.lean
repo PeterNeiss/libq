@@ -575,8 +575,8 @@ theorem ddHyp_far (b : Build) (size : DdExpSize) (full cosine : Bool) {x : DD �
   linarith
 
 /-- A value past 2^370 lies past the output, which the tier then leaves. -/
-theorem ddTry_far (b : Build) {o : Out} {lo hi margin : ℝ} (h : DdConsts o lo hi margin) {v : DD ℝ} (hv : v.Ok) {bound : ℝ}
-    (far : 2 ^ (370 : ℤ) ≤ |v.hi|) : b.ddTry o false lo hi margin v bound = none := by
+theorem ddAnswer_far (b : Build) {o : Out} {lo hi margin : ℝ} (h : DdConsts o lo hi margin) {v : DD ℝ} (hv : v.Ok) {bound : ℝ}
+    (far : 2 ^ (370 : ℤ) ≤ |v.hi|) : b.ddAnswer o false lo hi margin v bound = none := by
   obtain ⟨p₁, q₁, l₁, l₂, l₃, -⟩ := h
   obtain ⟨s₁, s₂, s₃, s₄, s₅⟩ := ddFactor_spec b p₁ q₁
   have η₀ := η_pos
@@ -597,8 +597,8 @@ theorem ddTry_far (b : Build) {o : Out} {lo hi margin : ℝ} (h : DdConsts o lo 
     calc _ = (2 : ℝ) ^ (370 : ℤ) * (0.999 * 2 ^ (-256 : ℤ)) := by
           rw [show (114 : ℤ) = 370 + -256 by norm_num, zpow_add₀ (by norm_num)]; ring
       _ ≤ _ := by gcongr
-  have index : 2 ^ (100 : ℤ) ≤ |(b.ddValueIndex o v).hi| := by
-    have P : (2 : ℝ) ^ (100 : ℤ) ≤ 0.99 * (0.999 * 2 ^ (114 : ℤ)) - 1 := by norm_num
+  have index : 2 ^ (102 : ℤ) ≤ |(b.ddValueIndex o v).hi| := by
+    have P : (2 : ℝ) ^ (102 : ℤ) ≤ 0.99 * (0.999 * 2 ^ (114 : ℤ)) - 1 := by norm_num
     refine P.trans ?_
     unfold Machine.ddValueIndex
     dsimp only
@@ -613,17 +613,29 @@ theorem ddTry_far (b : Build) {o : Out} {lo hi margin : ℝ} (h : DdConsts o lo 
     · have r := (ddMul_hi b hv s₁).2
       generalize (2 : ℝ) ^ (114 : ℤ) = t at *
       linarith
-  change b.ddDecide o false lo hi margin _ bound (b.ddValueIndex o v).hi (b.ddValueIndex o v).lo = none
-  set t := (b.ddValueIndex o v).hi
-  unfold Machine.ddDecide
-  dsimp only
-  refine ite_eq_left ⟨rfl, fun ⟨j₁, j₂⟩ => ?_⟩
-  have n := b.nint_near t
+  obtain ⟨δ, -, -, low, -⟩ := ddValueIndex_near b p₁ q₁ (.inl hv) le_rfl
+  have n := b.nint_near (b.ddValueIndex o v).hi
+  set t := b.ddValueIndex o v
   have m₁ : -lo ≤ Machine.ddMost lo hi := le_max_left _ _
   have m₂ : hi ≤ Machine.ddMost lo hi := le_max_right _ _
-  have ja : |(b.nint t : ℝ)| ≤ 2 ^ 95 := by rw [abs_le]; constructor <;> linarith
-  have := abs_sub_abs_le_abs_sub t (b.nint t : ℝ)
-  norm_num at index ja; linarith
+  have out : ¬(lo ≤ (b.nint t.hi : ℝ) ∧ (b.nint t.hi : ℝ) ≤ hi) := fun ⟨j₁, j₂⟩ => by
+    have ja : |(b.nint t.hi : ℝ)| ≤ 2 ^ 95 := by rw [abs_le]; constructor <;> linarith
+    have := abs_sub_abs_le_abs_sub t.hi (b.nint t.hi : ℝ)
+    norm_num at index ja; linarith
+  unfold Machine.ddAnswer
+  dsimp only
+  rw [ite_eq_left ⟨rfl, out⟩]
+  unfold Machine.ddPast
+  dsimp only
+  refine ite_eq_right fun ⟨_, _, h, _⟩ => ?_
+  change |b.rnd (t.hi + t.lo)| ≤ 2 ^ 100 at h
+  have r := b.rnd_err (t.hi + t.lo)
+  have r₁ := abs_sub_abs_le_abs_sub (t.hi + t.lo) (b.rnd (t.hi + t.lo))
+  have r₂ := abs_sub_abs_le_abs_sub t.hi (-t.lo)
+  rw [abs_sub_comm] at r₁
+  rw [sub_neg_eq_add, abs_neg] at r₂
+  rw [U_val] at *
+  norm_num at index h; linarith
 
 /-! ## tanh -/
 

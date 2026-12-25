@@ -115,12 +115,12 @@ To round sin *x*, one must know on which side of a midpoint it lies, and the tru
 be very close to one. So the function computes extra bits, tests whether they decide, and
 starts again with more if not. The C library promises no last digit and stops earlier.
 
-| | Cycles |
-|---|---|
-| `std::sin`, the last digit not promised | 20 |
-| [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a `double` correctly rounded | 20–23, by version |
-| `math::sin` onto 2⁻²⁰, every result correctly rounded | 17 |
-| `math::sin` onto 2⁻⁵², the same | 24 |
+| | `sin` | `exp` | `atan` |
+|---|---|---|---|
+| `std::`, the last digit not promised | 20 | 12 | 17 |
+| [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a `double` correctly rounded | 20–23, by version | 13 | 17 |
+| `math::` onto 2⁻²⁰, every result correctly rounded | 17 | 22 | 22 |
+| `math::` onto 2⁻⁵², the same | 24 | 24 | 38 |
 
 The test itself is cheap, as CORE-MATH shows for the one format whose closest cases have
 been searched. Two costs remain:
@@ -169,13 +169,17 @@ second. Inlined, or in a loop over an `error_set`, most of it disappears.
 
 ## What is left
 
-Every pair of careful code and libq above is within a tenth of each other, with two
+Every pair of careful code and libq above is within a tenth of each other, with these
 exceptions:
 
 | | Careful | libq | |
 |---|---|---|---|
 | a call that may fail | 4.0 | 5.0 | a `std::expected` carries an error code, not a `bool` |
 | `c = a + b` on [0, 200], into an `error_set` | 0.6 | 0.9 | the sum needs nine bits, and GCC compares it in 32 |
+| `exp` onto 2⁻⁵² | 13 ² | 24 | the kernel, and a decision for any notch and rounding mode |
+| `atan` onto 2⁻⁵² | 17 ² | 38 | the same, and two divisions |
+
+² CORE-MATH, onto a `double`, to the nearest.
 
 The figures hold where these conditions do:
 

@@ -206,10 +206,20 @@ KERNEL void fraction_careful(const u16* RESTRICT a, const u16* RESTRICT b, reduc
 }
 KERNEL void fraction_libq(const part* RESTRICT a, const part* RESTRICT b, fraction* RESTRICT c) { EACH(i) c[i] = a[i] / b[i]; }
 
-// sin, onto 2^-20 and 2^-52
+// sin, exp and atan, onto 2^-20 and 2^-52
 using angle = id<"[-4..4] 0x1p-20">;
 constexpr auto sin20 = [](angle x) { return math::sin<per<(1 << 20)>>(x, round_half_away); };
 constexpr auto sin52 = [](angle x) { return math::sin<per<(std::int64_t{1} << 52)>>(x, round_half_away); };
+constexpr auto exp20 = [](angle x) { return math::exp<per<(1 << 20)>>(x, round_half_away); };
+constexpr auto exp52 = [](angle x) { return math::exp<per<(std::int64_t{1} << 52)>>(x, round_half_away); };
+constexpr auto atan20 = [](angle x) { return math::atan<per<(1 << 20)>>(x, round_half_away); };
+constexpr auto atan52 = [](angle x) { return math::atan<per<(std::int64_t{1} << 52)>>(x, round_half_away); };
+KERNEL void exp_native(const double* RESTRICT a, double* RESTRICT c) { EACH(i) c[i] = std::exp(a[i]); }
+KERNEL void exp20_libq(const angle* RESTRICT a, decltype(exp20(angle{}))* RESTRICT c) { EACH(i) c[i] = exp20(a[i]); }
+KERNEL void exp52_libq(const angle* RESTRICT a, decltype(exp52(angle{}))* RESTRICT c) { EACH(i) c[i] = exp52(a[i]); }
+KERNEL void atan_native(const double* RESTRICT a, double* RESTRICT c) { EACH(i) c[i] = std::atan(a[i]); }
+KERNEL void atan20_libq(const angle* RESTRICT a, decltype(atan20(angle{}))* RESTRICT c) { EACH(i) c[i] = atan20(a[i]); }
+KERNEL void atan52_libq(const angle* RESTRICT a, decltype(atan52(angle{}))* RESTRICT c) { EACH(i) c[i] = atan52(a[i]); }
 KERNEL void sin_native(const double* RESTRICT a, double* RESTRICT c) { EACH(i) c[i] = std::sin(a[i]); }
 KERNEL void sin20_libq(const angle* RESTRICT a, decltype(sin20(angle{}))* RESTRICT c) { EACH(i) c[i] = sin20(a[i]); }
 KERNEL void sin52_libq(const angle* RESTRICT a, decltype(sin52(angle{}))* RESTRICT c) { EACH(i) c[i] = sin52(a[i]); }
@@ -387,6 +397,8 @@ int main(int argc, char** argv) {
         std::vector<double> d;
         for (const angle v : x)
             d.push_back(v.to<double>());
+        MAP1(exp_native, d, double) MAP1(exp20_libq, x, decltype(exp20(angle{}))) MAP1(exp52_libq, x, decltype(exp52(angle{})))
+        MAP1(atan_native, d, double) MAP1(atan20_libq, x, decltype(atan20(angle{}))) MAP1(atan52_libq, x, decltype(atan52(angle{})))
         MAP1(sin_native, d, double) MAP1(sin20_libq, x, decltype(sin20(angle{}))) MAP1(sin52_libq, x, decltype(sin52(angle{})))
     }
     {

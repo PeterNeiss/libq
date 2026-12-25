@@ -283,8 +283,7 @@ theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (cbrtCall x bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (cbrtFpValue b size x rd) (cbrtFpBound b size x rd)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, (b.ddTry o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full)).bind
-          (o.finish false) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) : (cbrtCall x bits W quick).result o fast b₁ = (cbrtCall x bits W quick).result o fast b₂ := by
   have exact_eq : ∀ r, (cbrtCall x bits W quick).exact = some r → (cbrtCall x bits W quick).y = r := fun r h => cbrtExact_spec h
   have core : ∀ V, (cbrtCore x V).Holds (cbrt x) ∧ (cbrtCore x V).error = 1 ∧ (cbrtCore x V).scale = (V + 2 : ℕ) :=

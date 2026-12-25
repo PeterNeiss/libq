@@ -95,10 +95,11 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/DDReduce.lean` | `ddReduce_err` | `reduce` |
 | `Libq/DDTrig.lean`, `DDTrigFull.lean` | `leanTrig_err`, `fullTrig_err` | `trig_reduce`, `lean::sincos`, `full::sincos` |
 | `Libq/QuickTrig.lean` | `quickTrig_err`: the kernel that leaves its sum as it is | `quick_sincos`, `quick_rotate`, `quick_trig` |
+| `Libq/QuickExp.lean`, `QuickAtan.lean` | `quickExp_err`, `quickAtan_err` | `quick_exp_value`, `quick_atan_value` |
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
-| `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does; `quickTry_input`: a low part past the last place | `dd_of`, `dd_read`, `dd_decide` |
-| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share; `quick_answer` | `fp_attempt`, `dd_attempt`, `tiers` |
+| `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does; `quickTry_input`: a low part past the last place; `ddPast_sound`: a value past an end | `dd_of`, `dd_read`, `dd_decide` |
+| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share; `quick_answer`, `past_answer` | `fp_attempt`, `dd_attempt`, `tiers` |
 | `Libq/Exp2.lean` | `exp2_determinism` | `exp_k::exp2`, `kernels::exp2`, `exp2_core` |
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |

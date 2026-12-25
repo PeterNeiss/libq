@@ -277,13 +277,18 @@ double-double. The full ones carry every term but the last few:
 | `asin`, `acos` (absolute) | 2^-100.5 | 2^-69.5 |
 | `cbrt` (relative) | 2^-102.8 | 2^-68.0 |
 
-The other functions are built from these. `sin` and `cos` of a `double` have a third,
-quick kernel for notches down to about 2⁻⁵⁸ (`quick_sincos`, within 2⁻⁶³·⁸ for |x| up to
-4). It carries one product exactly and leaves its two parts unnormalized. It leaves about
-one result in 800 to the full kernel onto a 2⁻⁵² grid, at half the lean kernel's time.
+The other functions are built from these. `sin`, `cos`, `exp` and `atan` of a `double`
+have a third, quick kernel (`quick_sincos`, `quick_exp_value`, `quick_atan_value`), at half
+the lean one's time. It is within 2⁻⁶³·⁸ for the first three and 2⁻⁷¹·⁵ for `atan`, and goes
+first where that is at most about 1/16 of a notch. It rounds only where a rounding stays
+below its bound, and leaves its sum unnormalized. Onto a 2⁻⁵² grid the first three leave
+about one result in 800 to the full kernel.
+
 Elsewhere a lean kernel goes first where its bound decides 3 results in 4, up to 65 bits
 for `atan` and 74 for `exp`. Onto a 2⁻⁵² grid it leaves about one result in 60 000 to the
-full kernel. The full ones decide nearly every result up to 2⁹⁴ notches from 0.
+full kernel. The full ones decide nearly every result up to 2⁹⁴ notches from 0. A result
+past an end of the output by more than its error bound is that end under a clamp,
+without any rounding.
 
 Tests check every kernel against its bound, and that the tiers agree slot for slot.
 The [Lean proofs](../proofs/README.md) prove the bounds.

@@ -561,9 +561,9 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
     · obtain ⟨c, hrd, -⟩ := t.hdd hdd
       obtain ⟨r₁, r₂, r₃, -⟩ := ddRead_hi b hrd hx (by norm_num)
       obtain ⟨v₁, v₂⟩ := ddHyp_far b ddSize.exp full cosine r₁ (by linarith) (by linarith)
-      have z := ddTry_far b c v₁ (bound := ddHypAttemptBound b ddSize cosine x t.ddRd full)
+      have z := ddAnswer_far b c v₁ (bound := ddHypAttemptBound b ddSize cosine x t.ddRd full)
         (le_trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num)) v₂)
-      change (b.ddTry o false t.lo t.hi t.margin (b.ddHyp (b.ddExpK full) cosine (b.ddRead x t.ddRd)) _).bind _ = _ at h
+      change b.ddAnswer o false t.lo t.hi t.margin (b.ddHyp (b.ddExpK full) cosine (b.ddRead x t.ddRd)) _ = _ at h
       rw [z] at h
       cases h
   have kernel : t.dbl = true → ∀ b, KernelResult (hypValue b size cosine (t.rd.double b x)) (hypAttemptBound b size cosine x t.rd)

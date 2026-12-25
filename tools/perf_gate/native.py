@@ -43,7 +43,7 @@ def main():
         hashes = {}
         print(f"{'kernel':18s} {'cycles':>8s} {'instr.':>8s}")
         for kernel in kernels:
-            low, high = (20, 120) if re.match("sin|fraction|full", kernel) else (200, 1700)
+            low, high = (20, 120) if re.match("sin|exp|atan|fraction|full", kernel) else (200, 1700)
             first = [run(kernel, low)[0] for _ in range(5)]
             second = [run(kernel, high)[0] for _ in range(5)]
             per = [(min(v[i] for v in second) - min(v[i] for v in first)) / ((high - low) * COUNT) for i in (0, 1)]

@@ -86,7 +86,7 @@ def parseReading (f : Array String) (i : ℕ) : DdReading × ℚ :=
 def ddConsts (o : Out) (lo hi margin : ℚ) (W : ℕ) : Bool :=
   let most := Machine.ddMost lo hi
   let ε : ℚ := if o.Dyadic then 0 else most / 2 ^ 100
-  o.p < 2 ^ 256 ∧ o.q < 2 ^ 256 ∧ lo ≤ o.first ∧ o.last ≤ hi ∧ most ≤ 2 ^ 95
+  o.p < 2 ^ 256 ∧ o.q < 2 ^ 256 ∧ lo + 256 ≤ o.first ∧ o.last + 256 ≤ hi ∧ most ≤ 2 ^ 95
     ∧ 99 / 100 * (ε + (most * u + 2) * (2 * u)) ≤ margin ∧ o.q * 2 ^ 9 ≤ 2 ^ W * o.p
 
 /-- The constants of the hyperbolics' double-double bounds: 36·U² and 1 + 2^-40. -/
@@ -122,7 +122,7 @@ value and a bound where the set answers; and its constants in fields 12 to 18 ag
 def powDd (o : Out) (f : Array String) (one : Bool → Option (DD ℚ × ℚ)) : Option ℤ × Bool :=
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let j (full : Bool) : Option ℤ := match one full with
-    | some (v, bound) => match (machine.ddTry o false (d 9) (d 10) (d 11) v bound).bind (o.finish false) with
+    | some (v, bound) => match machine.ddAnswer o false (d 9) (d 10) (d 11) v bound with
       | some (.slot j) => some j
       | _ => none
     | none => none
@@ -196,24 +196,36 @@ def check (f : Array String) : Bool := Id.run do
     let v := if full then machine.fullTrig cosine x else machine.leanTrig cosine x
     return v.hi = d 5 ∧ v.lo = d 6 ∧ machine.ddTrigBound (d 7) (d 8) x.hi = d 9
       ∧ (if full then 183 / 2 ^ 106 else 412 / 10 ^ 24) ≤ d 7 ∧ 302 / 100 / 2 ^ 106 ≤ d 8 -- what the proofs ask for
-  | "quick_trig" =>
-    let v := machine.quickTrig (z 1 = 1) (d 2)
-    return v.hi = d 3 ∧ v.lo = d 4 ∧ 6 / 10 ^ 20 ≤ d 5 ∧ 31 / 10 ^ 22 ≤ d 6 ∧ 76 / 10 ^ 6 ≤ d 7 ∧ |v.lo| ≤ d 7
+  | "quick" => -- the quick kernels, and what their theorems ask of the bounds
+    let fn := z 1
+    let v := if fn = 2 then machine.quickExpWith (expTable₁[·]!) (expTable₂[·]!) (d 2)
+      else if fn = 3 then machine.quickAtan (d 2) else machine.quickTrig (fn = 1) (d 2)
+    return v.hi = d 3 ∧ v.lo = d 4 ∧ (if fn = 3 then 3 / 10 ^ 22 else 6 / 10 ^ 20) ≤ d 5 ∧ (fn < 2 → 31 / 10 ^ 22 ≤ d 6)
   | "quick_try" =>
     let some o := parseOut f | return false
-    let cosine := z 7 = 1; let inRange := z 8 = 1
-    let x := d 17
+    let fn := z 7; let inRange := z 8 = 1
+    let x := d 16
     let slot (margin bound : ℚ) (v : DD ℚ) : Option ℤ :=
-      match (machine.ddTry o inRange (d 9) (d 10) margin v bound).bind (o.finish inRange) with
+      match machine.ddAnswer o inRange (d 9) (d 10) margin v bound with
       | some (.slot j) => some j
       | _ => none
     let X : DD ℚ := ⟨x, 0⟩
-    let j := slot (d 12) (d 14) (machine.quickPair o (machine.quickTrig cosine x))
-      <|> slot (d 11) (machine.ddTrigBound (d 15) (d 16) x) (machine.fullTrig cosine X)
-    return j = opt 19 ∧ ddConsts o (d 9) (d 10) (d 11) (z 18).toNat -- and what `trig_determinism` asks of the quick kernel:
-      ∧ (if o.Dyadic then 99 / 100 * ((d 13 * (o.q / o.p) + 2) * (2 * u)) ≤ d 12 else d 11 ≤ d 12)
-      ∧ 6 / 10 ^ 20 + 31 / 10 ^ 22 * max 1 |x| ≤ d 14
-      ∧ (inRange → o.first * o.p ≤ -(o.q : ℤ) ∧ (o.q : ℤ) ≤ o.last * o.p)
+    let (v, bound, w, boundW) : DD ℚ × ℚ × DD ℚ × ℚ :=
+      if fn = 2 then
+        let v := machine.quickExpWith (expTable₁[·]!) (expTable₂[·]!) x
+        let w := machine.expOf machine.fullExpCore expTables X
+        (v, machine.ddExpBound (d 13) 0 x v.hi, w, machine.ddExpBound (d 14) (d 15) x w.hi)
+      else if fn = 3 then (machine.quickAtan x, d 13, machine.ddAtan true X, d 14)
+      else (machine.quickTrig (fn = 1) x, d 13, machine.fullTrig (fn = 1) X, machine.ddTrigBound (d 14) (d 15) x)
+    let W := (z 17).toNat; let KMax := (z 18).toNat
+    let most : ℚ := if fn = 3 then 2 else 1
+    return (slot (d 12) bound (machine.quickPair o v) <|> slot (d 11) boundW w) = opt 19
+      ∧ ddConsts o (d 9) (d 10) (d 11) W -- and what the theorems ask of the quick kernels:
+      ∧ (if o.Dyadic then 99 / 100 * (4 * u) ≤ d 12 else ddConsts o (d 9) (d 10) (d 12) W)
+      ∧ (if fn = 2 then 6 / 10 ^ 20 ≤ d 13 else if fn = 3 then 3 / 10 ^ 22 ≤ d 13
+        else 6 / 10 ^ 20 + 31 / 10 ^ 22 * max 1 |x| ≤ d 13)
+      ∧ (inRange → o.first * o.p ≤ -most * o.q ∧ most * o.q ≤ o.last * o.p)
+      ∧ (fn = 2 → (o.last + 1) * o.p ≤ 2 ^ KMax * o.q ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
   | "P" =>
     let full := z 1 = 1
     let x : DD ℚ := ⟨d 2, d 3⟩
@@ -262,7 +274,7 @@ def check (f : Array String) : Bool := Id.run do
             machine.rnd ((if fn = 6 then 1 else 3 / 2) / |X.hi|))
       machine.ddInputBound rd base X.hi slope
     let one (full : Bool) : Option ℤ :=
-      match (machine.ddTry o inRange (d 10) (d 11) (d 12) (value full) (bound full)).bind (o.finish inRange) with
+      match machine.ddAnswer o inRange (d 10) (d 11) (d 12) (value full) (bound full) with
       | some (.slot j) => some j
       | _ => none
     let j := (if z 9 = 1 then one false else none) <|> one true
@@ -346,7 +358,12 @@ def check (f : Array String) : Bool := Id.run do
   | "D" =>
     let some o := parseOut f | return false
     let ε : ℚ := if o.Dyadic then 0 else Machine.ddMost (d 7) (d 8) / 2 ^ 100
-    return slot o (machine.ddDecide o false (d 7) (d 8) (d 9) (d 10) (d 11) (d 12) (d 13)) = opt 14
+    let v : DD ℚ := ⟨d 15, d 16⟩
+    let t := machine.ddValueIndex o v
+    let j : Option ℤ := match machine.ddAnswer o false (d 7) (d 8) (d 9) v (d 11) with
+      | some (.slot j) => some j
+      | _ => none
+    return j = opt 14 ∧ machine.rnd (3 / 2 * (machine.ddFactor o).hi) = d 10 ∧ t.hi = d 12 ∧ t.lo = d 13
       ∧ 99 / 100 * (ε + (Machine.ddMost (d 7) (d 8) * u + 2) * (2 * u)) ≤ d 9 -- DdInput.margin_ge
   | "T" =>
     let NS := (z 1).toNat; let NC := (z 2).toNat
@@ -449,7 +466,7 @@ def check (f : Array String) : Bool := Id.run do
     let far (full : Bool) : Bool := (machine.ddSinCos full true X).hi = 0 ∨ 1 / 2 ^ 32 < machine.ddTanReach (T full) (v full).hi
     let bound (full : Bool) : ℚ := machine.ddInputBound rd (machine.ddTanBound (T full) (v full).hi) X.hi (machine.tanSlope 50 (v full).hi)
     let one (full : Bool) : Option ℤ := if far full then none
-      else match (machine.ddTry o false (d 8) (d 9) (d 10) (v full) (bound full)).bind (o.finish false) with
+      else match machine.ddAnswer o false (d 8) (d 9) (d 10) (v full) (bound full) with
         | some (.slot j) => some j
         | _ => none
     let j := (if z 7 = 1 then one false else none) <|> one true
@@ -589,7 +606,7 @@ def check (f : Array String) : Bool := Id.run do
     let bound (full : Bool) : ℚ := machine.ddInputBound rd (machine.ddRootBound (if full then d 13 else d 12) |(v full).hi|) X.hi
       |if X.hi = 0 then 0 else machine.rnd ((v full).hi / X.hi)|
     let one (full : Bool) : Option ℤ :=
-      match (machine.ddTry o false (d 9) (d 10) (d 11) (v full) (bound full)).bind (o.finish false) with
+      match machine.ddAnswer o false (d 9) (d 10) (d 11) (v full) (bound full) with
       | some (.slot j) => some j
       | _ => none
     return (if z 14 = 2 then 7 / 2 ^ 106 else 212 / 10 ^ 7 * u) ≤ d 12 ∧ 7 / 2 ^ 106 ≤ d 13
@@ -601,7 +618,7 @@ def check (f : Array String) : Bool := Id.run do
     let X := machine.ddRead x rx; let Y := machine.ddRead y ry
     let v := machine.ddHypot X Y
     let bound := machine.ddHypotBound (d 13) rx.rel ry.rel X.hi Y.hi v.hi
-    let j := match (machine.ddTry o false (d 9) (d 10) (d 11) v bound).bind (o.finish false) with
+    let j := match machine.ddAnswer o false (d 9) (d 10) (d 11) v bound with
       | some (.slot j) => some j
       | _ => none
     return 13 / 2 ^ 106 ≤ d 13 ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ v.hi = d 24 ∧ v.lo = d 25 ∧ bound = d 26 ∧ j = opt 27
@@ -672,7 +689,7 @@ def check (f : Array String) : Bool := Id.run do
           fun full => machine.ddInputBound rd (machine.ddAtanhBound (A full) (P full) (d 21) (d 22) (d 23) (machine.ddAtanh full X).hi)
             X.hi (machine.atanhSlope X.hi))
     let one (full : Bool) : Option ℤ := if far then none
-      else match (machine.ddTry o false (d 9) (d 10) (d 11) (v full) (bound full)).bind (o.finish false) with
+      else match machine.ddAnswer o false (d 9) (d 10) (d 11) (v full) (bound full) with
         | some (.slot j) => some j
         | _ => none
     let same (full : Bool) (i : ℕ) : Bool := if far then 2 ^ 1023 ≤ |d i| else bound full = d i
@@ -740,7 +757,7 @@ def check (f : Array String) : Bool := Id.run do
         (fun full => machine.ddAtan full X, fun full => machine.ddInputBound rx (A full) X.hi 1)
       else (fun full => machine.ddAtan2 full Y X, fun full => machine.rnd (A full + (ry.rel + rx.rel)))
     let one (full : Bool) : Option ℤ :=
-      match (machine.ddTry o inRange (d 9) (d 10) (d 11) (v full) (bound full)).bind (o.finish inRange) with
+      match machine.ddAnswer o inRange (d 9) (d 10) (d 11) (v full) (bound full) with
       | some (.slot j) => some j
       | _ => none
     let most : ℚ := if z 14 = 0 then 2 else 4
@@ -796,7 +813,7 @@ def check (f : Array String) : Bool := Id.run do
     -- where the reading's high part leaves (−1, 1), or reaches ±1 inexactly, the code's slope is infinite or no number
     let far : Bool := !(|X.hi| < 1 ∨ (|X.hi| = 1 ∧ rx.rel = 0))
     let one (full : Bool) : Option ℤ :=
-      match (machine.ddTry o inRange (d 9) (d 10) (d 11) (machine.ddArc full acos X) (bound full)).bind (o.finish inRange) with
+      match machine.ddAnswer o inRange (d 9) (d 10) (d 11) (machine.ddArc full acos X) (bound full) with
       | some (.slot j) => some j
       | _ => none
     let most : ℚ := if acos then 4 else 2

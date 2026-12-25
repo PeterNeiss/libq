@@ -109,18 +109,22 @@ theorem Call.tableEntry_eq (c : Call) (o : Out) {n : ℕ} {s : Stored} (h : c.ta
     simp only [Out.escalate, this, Option.getD_some]
 
 /-- A kernel's result as a fast tier hands it to its decision: `fp_decide`'s value and bound, or `dd_decide`'s constants,
-bound and value index (`FpDecide.lean`); and whether the caller promises that every value lies in range. -/
+bound and value index (`FpDecide.lean`); and whether the caller promises that every value lies in range. `past` is a value
+so far past an end that its rounded index `j` lies there too. -/
 inductive Attempt
   | double (inRange : Bool) (v bound : ℝ)
   | dd (inRange : Bool) (lo hi margin c bound tHi tLo : ℝ)
+  | past (j : ℤ)
 
 def Attempt.inRange : Attempt → Bool
   | .double r _ _ => r
   | .dd r _ _ _ _ _ _ _ => r
+  | .past _ => false
 
 noncomputable def Attempt.index (b : Build) (o : Out) : Attempt → Option ℤ
   | .double _ v bound => b.fpDecide o v bound
   | .dd r lo hi margin c bound tHi tLo => b.ddDecide o r lo hi margin c bound tHi tLo
+  | .past j => some j
 
 /-- What the proof of a kernel has to show of its result for the true value `y`. -/
 def Attempt.Proved (o : Out) (y : ℝ) (a : Attempt) : Prop :=
@@ -129,6 +133,7 @@ def Attempt.Proved (o : Out) (y : ℝ) (a : Attempt) : Prop :=
   | .double _ v bound =>
     o.Small ∧ IsDouble v ∧ 2 ^ (-500 : ℤ) ≤ bound ∧ U * |v| ≤ bound ∧ |v - y| ≤ 5 / 4 * bound
   | .dd _ _ _ margin c bound tHi tLo => ∃ ε W, DdInput o margin c bound tHi tLo ε W y
+  | .past j => j = round o.mode (o.index y)
 
 /-- A fast tier never guesses: where it decides, the index is the rounded true value. -/
 theorem Attempt.sound {b : Build} {o : Out} {y : ℝ} {a : Attempt} (h : a.Proved o y) {j : ℤ}
@@ -140,6 +145,7 @@ theorem Attempt.sound {b : Build} {o : Out} {y : ℝ} {a : Attempt} (h : a.Prove
   | dd r lo hi margin c bound tHi tLo =>
     obtain ⟨-, ε, W, h⟩ := h
     exact b.ddDecide_sound h hj
+  | past j' => exact (Option.some.inj hj).symm.trans h.2
 
 /-- The hypotheses of `determinism`, for one call onto `o`. In the build `b` the fast tiers try `attempts b`, in any
 order and with any reason to skip one, and answer `fast b`; `none` leaves the call to the integer path. -/
