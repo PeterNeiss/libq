@@ -141,10 +141,11 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/AsinRes.lean` | `ddArc_result`; `arcsin_read_move`: the reading's move next to ±1 | `kernels::asin`, `acos`, `dd_attempt` |
 | `Libq/AsinCall.lean` | `arc_determinism` | `asin_fn`, `acos_fn` |
 | `Libq/PiCore.lean` | `trigSeries_holds`, `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
-| `Libq/PiCall.lean` | `pi_frame`, `pi_last`; `piCast_kernel`, `piCast_determinism` | `value_cast` across π, its double tier |
+| `Libq/PiPair.lean` | `ddPi_err`, `ddOverPi_rel`: π and D/(N·π) as pairs; `ddScaled_result`, `piCastPair_result` | `consts::Pi`, `pi_arc_scale`, `pi_arc_pair`, `value_cast`'s double-double tier |
+| `Libq/PiCall.lean` | `pi_frame`, `pi_last`, `pi_narrow`; `piCast_kernel`, `piCast_determinism` | `value_cast` across π |
 | `Libq/PiTrig.lean` | `piTrig_kernel`, `piTrigPairR_err`, `piTrigPair_result`, `piTrigExact_spec`, `sin_pi_rat`, `piTrig_determinism` | `pi_scaled::reduce`, `pi_trig_double`, `pi_trig_pair`, `pi_trig_core::exact` |
-| `Libq/PiTan.lean` | `piTan_kernel`, `piTanExact_spec`, `piTan_far`, `piTan_last`, `piTan_determinism` | `pi_tan_double`, `pi_tan_core::exact`, `pi_tan_facts` |
-| `Libq/PiArc.lean` | `piArc_kernel`, the radian cores as `ArcRun`, Niven's values, `piArc_gap`, `piArc_frame`; `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | `pi_arc_double`, `pi_arc_core::half_turns`, `pi_arc_facts`, `pi_arc` |
+| `Libq/PiTan.lean` | `piTan_kernel`, `piTanExact_spec`, `piTan_far`, `piTan_last`; `piTanPair_result`, `piTan_narrow`; `piTan_determinism` | `pi_tan_double`, `pi_tan_pair`, `pi_tan_core::exact`, `pi_tan_facts` |
+| `Libq/PiArc.lean` | `piArc_kernel`, `piArcPair_result`, the radian cores as `ArcRun`, Niven's values, `piArc_gap`, `piArc_frame`; `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | `pi_arc_double`, `pi_arc_core::half_turns`, `pi_arc_facts`, `pi_arc` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
 
 ## Notes on the functions
@@ -153,12 +154,13 @@ These are the places where a proof needs more than the kernel's error bound.
 
 **Angles across π.** An angle x·(n/d)·π is t = ±x·n/d half turns, reduced exactly by k = round(2t) quarter turns: the
 fast tiers in int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approximated (`piReduce_spec`,
-`piTrigR_err`). The double-double tier takes r as a pair, within 2⁻¹⁰⁰·|r| (`piTrigPairR_err`), into the radian kernels. `exact()` gives Niven's values, ±½ and ±1 where 6t is an integer (`piTrigExact_spec`); any other sin or
-cos that is not 0 is at least 1/den from it (`sin_pi_rat`, Jordan's inequality), which the deep step of 2·near − 16 bits
-resolves.
+`piTrigR_err`). The double-double tier takes r as a pair, within 2⁻¹⁰⁰·|r| (`piTrigPairR_err`), into the radian
+kernels. `exact()` gives Niven's values, ±½ and ±1 where 6t is an integer (`piTrigExact_spec`); any other sin or cos that
+is not 0 is at least 1/den from it (`sin_pi_rat`, Jordan's inequality), which the deep step of 2·near − 16 bits resolves.
 
 **`value_cast` across π.** Its core is within 2 units at W + 2, an interval of 2^-W; its double bound of 2⁻⁵⁰·|y| leaves
-room for that (`piCast_last`). At 0 its bound is 0, and its answer is the exact one.
+room for that (`piCast_last`). At 0 its bound is 0, and its answer is the exact one. The double-double tier multiplies by
+the constant as a pair, within 2⁻¹⁰⁰·|y| (`piCastPair_result`).
 
 **`tan` across π.** It reads the radian tan's polynomials at the same r; the reduction's rounding moves it by at most
 4.77·U of itself, which the bound's 2⁻⁵⁰·|t| covers (`piTan_kernel`). No grid holds a pole, and the lattice keeps
@@ -166,10 +168,14 @@ room for that (`piCast_last`). At 0 its bound is 0, and its answer is the exact 
 stand-in. Its error grows as tan², which past 1 the 2⁻⁵⁰·|t| leaves room for; below 1 a value that is not 0 is at least
 |sin| ≥ 2/den from it, which the deep step of near bits resolves (`piTan_last`). `exact()` gives 0 and ±1 where 4t is an
 integer (`piTanExact_spec`).
+The double-double tier divides the radian kernels' pairs, and cot has tan's bound with sin and cos exchanged
+(`ddTan_of`). It knows a large tan to about 2⁻¹⁰⁰ of itself. For the integer path to resolve as much onto a coarse notch,
+the deep step has at least 128 bits (`piTan_narrow`).
 
 **Arcs into degrees or turns.** Those into a unit (n/d)·π scale the radian full kernel's value and bound by c =
 fl(d/(n·π)), within 2.37·U of its value; the bound's factor 1 + 2⁻⁵⁰ and its 2⁻⁵¹·|y| cover c's and y's roundings
-(`piArc_kernel`). Their integer path scales the radian core's value at Amp + Down + 4 more bits (`piArcCore_spec`).
+(`piArc_kernel`). The double-double tier scales the radian pair by the constant as a pair, within 27·U² of its value
+(`ddOverPi_rel`, `ddScaled_result`). Their integer path scales the radian core's value at Amp + Down + 4 more bits (`piArcCore_spec`).
 `exact()` gives the angles that are rational multiples of π, where Niven's theorem allows them (`arcHalf_spec`,
 `atanHalf_spec`, `atan2Half_spec`); any other is the radian gap times d/(n·π) ≥ 2^-(Down+3) from 0, which the Down bits
 of the core keep (`piArc_gap`).

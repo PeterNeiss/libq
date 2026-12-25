@@ -9,7 +9,8 @@ public import Libq.AtanCall
 
 `pi_arc`: the radian functions straight into a unit (n/d)·π (°, a turn). The double tier takes the radian full kernel's
 value v and bound, and scales both by c = fl(d/(n·π)): y = v·c within `bound·c·(1 + 2^-50) + 2^-51·|y| + tiny`, which
-leaves room for c's and y's roundings (`piArc_kernel`). The integer path is `pi_arc_core` over the radian core,
+leaves room for c's and y's roundings (`piArc_kernel`). The double-double tier does the same with a kernel's pair and the
+constant as a pair (`piArcPair_result`). The integer path is `pi_arc_core` over the radian core,
 exact where Niven's theorem allows (`half_turns`). Any other value is at least the radian gap times d/(n·π) ≥ 2^-(Down+3)
 from 0, which `Down` more bits keep as far from 0 as the angle is.
 -/
@@ -344,6 +345,32 @@ noncomputable def piArcFpValue (b : Build) (v : ℝ) (N D : ℕ) : ℝ := b.piAr
 noncomputable def piArcFpBound (b : Build) (v bound : ℝ) (N D : ℕ) : ℝ :=
   b.piArcBound bound (b.piArcConst N D) (piArcFpValue b v N D)
 
+/-- `pi_arc_pair`: a kernel's pair and its bound in the unit. -/
+noncomputable def piArcPairValue (b : Build) (v : DD ℝ) (N D : ℕ) : DD ℝ := b.ddMul v (b.ddOverPi (D : ℝ) N)
+noncomputable def piArcPairBound (b : Build) (v : DD ℝ) (bound : ℝ) (N D : ℕ) : ℝ :=
+  b.ddScaledBound bound (b.ddOverPi (D : ℝ) N).hi (piArcPairValue b v N D).hi
+
+/-- What the unit asks of a double-double kernel: a normalized pair within a bound that is not next to 0. -/
+structure PairResult (v : DD ℝ) (bound θ : ℝ) : Prop where
+  ok : v.Ok
+  least : 1 / 2 ^ 130 ≤ bound
+  close : |v.val - θ| ≤ 1.2 * bound
+
+theorem ddInputBound_low (b : Build) (rd : DdReading) {B x s : ℝ} (hs : 0 ≤ s) (hB : 1 / 2 ^ 120 ≤ B) :
+    1 / 2 ^ 130 ≤ b.ddInputBound rd B x s := by
+  have hη := η_le_200; have η₀ := η_pos
+  have B₀ : 0 ≤ B := le_trans (by positivity) hB
+  unfold Machine.ddInputBound
+  split_ifs with h
+  · exact le_trans (by norm_num) hB
+  · have r₀ : (0 : ℝ) ≤ ((rd.rel : ℚ) : ℝ) * |x| := by
+      rcases rd.rel_cases with h | h
+      · rw [h]; simp
+      · rw [h]; positivity
+    have p := prod_nonneg b 33 (mul_nonneg (b.rnd_nonneg r₀) hs)
+    have g := rnd_ge b (add_nonneg B₀ p)
+    rw [U_val] at g; norm_num at g hB hη ⊢; linarith
+
 /-- The unit's factor n/d and the bits `pi_arc_facts` gives it: d < n·2^Amp, d·2^Down < n·2^(Amp+1), n < d·2^(Down+1). -/
 structure ArcUnit (Amp Down N D : ℕ) : Prop where
   n₀ : 0 < N
@@ -354,21 +381,40 @@ structure ArcUnit (Amp Down N D : ℕ) : Prop where
   up : N < D * 2 ^ (Down + 1)
   amp₁ : Amp ≤ 40
 
+/-- **The double-double kernel in the unit** keeps its bound. -/
+theorem piArcPair_result (b : Build) {v : DD ℝ} {bound θ : ℝ} (K : PairResult v bound θ) {N D : ℕ} (hN : 0 < N) (hD : 0 < D)
+    (hN' : N < 2 ^ 53) (hD' : D < 2 ^ 53) : DdResult (piArcPairValue b v N D) (piArcPairBound b v bound N D) (θ * D / (N * π)) := by
+  have N₁ : (N : ℝ) ≤ 2 ^ 53 := by exact_mod_cast hN'.le
+  have N₀ : (0 : ℝ) < N := by exact_mod_cast hN
+  have D₀ : (1 : ℝ) ≤ D := by exact_mod_cast hD
+  have := pi_lt_d2; have := pi_pos
+  rw [mul_div_assoc]
+  refine ddScaled_result b K.ok K.least K.close (ddOverPi_rel b hD hD' hN hN') ?_
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
+  calc 1 * (N * π) ≤ 1 * (2 ^ 53 * 3.15) := by gcongr
+    _ ≤ 1 * 2 ^ 60 := by norm_num
+    _ ≤ _ := by gcongr
+
 theorem mem_precisions_cap {W bits V : ℕ} (h : V ∈ precisions W bits) : V ≤ 4 * W ∨ V ≤ W + bits := by
   unfold precisions at h; split_ifs at h <;> simp at h <;> omega
 
-/-- **The frame of the arcs into a unit with a factor of π**: a radian core and kernel, Niven's values, and the radian
-gap. -/
+/-- **The frame of the arcs into a unit with a factor of π**: a radian core and the kernels of both tiers, Niven's values, and
+the radian gap. The tiers leave the calls where `pole` or `far` holds. -/
 theorem piArc_frame {o : Out} {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {half : Option ℚ}
     (hh : ∀ h, half = some h → θ = h * π) {Amp Down N D bits W : ℕ} (hu : ArcUnit Amp Down N D) (hb : bits ≤ 2048)
     (hW : 16 ≤ W) (hcap : 4 * W + Amp + Down + 4 ≤ 4096 ∧ W + bits + Amp + Down + 4 ≤ 4096)
     (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (gap : half = none → 1 / 2 ^ (bits + 2) ≤ |θ|)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (ho : dbl = true → o.Small) {v bound : Build → ℝ}
-    (K : dbl = true → ∀ b, KernelResult (v b) (bound b) θ) {fast : Build → Option Stored}
+    {dbl : Bool} (ho : dbl = true → o.Small) {v bound : Build → ℝ} {pole : Build → Prop}
+    (K : dbl = true → ∀ b, ¬pole b → KernelResult (v b) (bound b) θ)
+    {dd : Bool} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ D < 2 ^ 53) {w : Build → Bool → DD ℝ}
+    {wb : Build → Bool → ℝ} {far : Build → Prop} (K' : dd = true → ∀ b full, ¬far b → PairResult (w b full) (wb b full) θ)
+    {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (piArcCall run θ half Amp Down N D bits W quick).tableEntry o n = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (piArcFpValue b (v b) N D) (piArcFpBound b (v b) (bound b) N D)).bind
-          (o.finish false) = some s))
+      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (piArcFpValue b (v b) N D) (piArcFpBound b (v b) (bound b) N D)).bind
+          (o.finish false) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬far b ∧ b.ddAnswer o false lo hi margin (piArcPairValue b (w b full) N D)
+          (piArcPairBound b (w b full) (wb b full) N D) = some s))
     (b₁ b₂ : Build) :
     (piArcCall run θ half Amp Down N D bits W quick).result o fast b₁
       = (piArcCall run θ half Amp Down N D bits W quick).result o fast b₂ := by
@@ -379,8 +425,10 @@ theorem piArc_frame {o : Out} {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run 
   refine pi_frame (c := piArcCall run θ half Amp Down N D bits W quick) (inRange := false) rfl
     (fun V hV => (core V hV).holds) (fun r h => ?_) hq (dbl := dbl) ho
     (value := fun b => piArcFpValue b (v b) N D) (bound := fun b => piArcFpBound b (v b) (bound b) N D)
-    (pole := fun _ => False) (fun h b j _ _ => piArc_kernel b (K h b) hu.n₀ hu.d₀ hu.n₁)
-    (fun h hz b j _ hj => ?_) (fun b s h => ?_) (by simp) b₁ b₂
+    (pole := pole) (fun h b j np _ => piArc_kernel b (K h b np) hu.n₀ hu.d₀ hu.n₁)
+    (fun h hz b j np hj => ?_) (fun h => (hdd h).1) (ddv := fun b full => piArcPairValue b (w b full) N D)
+    (ddb := fun b full => piArcPairBound b (w b full) (wb b full) N D) (far := fun b _ => far b)
+    (fun h b full np => ⟨piArcPair_result b (K' h b full np) hu.n₀ hu.d₀ hu.n₁ (hdd h).2, fun _ => ?_⟩) hf (by simp) b₁ b₂
   · simp only [piArcCall, Option.map_eq_some_iff] at h
     obtain ⟨a, ha, rfl⟩ := h
     change θ * D / (N * π) = ((a * D / N : ℚ) : ℝ)
@@ -388,78 +436,134 @@ theorem piArc_frame {o : Out} {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run 
     rw [hh a ha]; push_cast; field_simp
   · have hz' : half = none := by simpa [piArcCall] using hz
     exact pi_last (sh := Down) hW hb hf' core (piArc_gap hu.n₀ hu.d₀ hu.up (by omega) (gap hz')) b (ho h)
-      (piArc_kernel b (K h b) hu.n₀ hu.d₀ hu.n₁) hj
-  · rcases hf b s h with h | ⟨hb, h⟩
-    · exact .inl h
-    · exact .inr ⟨hb, not_false, h⟩
+      (piArc_kernel b (K h b np) hu.n₀ hu.d₀ hu.n₁) hj
+  · obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hb
+    have cs := core V hV
+    exact pi_narrow rfl hV (by omega) hf' cs.holds cs.error
+      (cs.width.trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by omega))))
 
 /-! ## The four functions -/
+
+/-- Tiers that leave no call. -/
+theorem everywhere {A B C D : Prop} {F : Bool → Prop} (h : A ∨ (B ∧ C) ∨ (D ∧ ∃ full, F full)) :
+    A ∨ (B ∧ ¬False ∧ C) ∨ (D ∧ ∃ full, ¬False ∧ F full) := by
+  rcases h with h | ⟨h₁, h₂⟩ | ⟨h₁, full, h₂⟩
+  · exact .inl h
+  · exact .inr (.inl ⟨h₁, not_false, h₂⟩)
+  · exact .inr (.inr ⟨h₁, full, not_false, h₂⟩)
 
 theorem arcHalf_none (acos : Bool) {x : ℚ} (h : arcHalf acos x = none) : x ≠ 0 ∧ x ≠ 1 := by
   unfold arcHalf at h
   constructor <;> intro e <;> subst e <;> norm_num at h
 
+/-- `ddArc_result` as the unit asks for it. -/
+theorem ddArc_pair (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 1)
+    {rd : DdReading} (hrd : rd.Fits x) (far : ¬ddAsinFar b x rd) (full : Bool) :
+    PairResult (ddArcValue b acos x rd full) (ddArcBound b size x rd full) (arcFn acos x) := by
+  have res := ddArc_result b size acos x₀ x₁ hrd far full
+  obtain ⟨o, nX, -, -⟩ := ddRead_spec b hrd
+  unfold ddAsinFar at far
+  rw [not_not] at far
+  have h₁ : |(b.ddRead (x : ℝ) rd).hi| < 1 ∨ (|(b.ddRead (x : ℝ) rd).hi| = 1 ∧ (b.ddRead (x : ℝ) rd).lo = 0) := by
+    refine far.imp id (fun ⟨h, rel⟩ => ⟨h, ?_⟩)
+    have ex : rd = .exact := by cases rd <;> simp_all [DdReading.rel]
+    rw [ex]; rfl
+  have X₁ : |(b.ddRead (x : ℝ) rd).hi| ≤ 1 := by rcases h₁ with h | ⟨h, -⟩ <;> linarith
+  exact ⟨(ddArc_err b full acos o nX h₁ ((ddRead_range b hrd x₀ (x₁.trans (one_le_pow₀ (by norm_num)))).imp id (fun h => h.1))).1,
+    ddInputBound_low b rd (asinSlope_facts b o.hi X₁).1 (le_trans (by norm_num) (size.ge full).2.2), res.close⟩
+
+theorem ddAtan_pair (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 380)
+    {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
+    PairResult (ddAtanValue b x rd full) (ddAtanBound b size x rd full) (arctan x) :=
+  ⟨(ddAtan_err b full (ddRead_near b hrd).1 (ddRead_range b hrd x₀ x₁)).1,
+    ddInputBound_low b rd zero_le_one (size.ge full).2.1, (ddAtan_result b size x₀ x₁ hrd full).close⟩
+
+theorem ddAtan2_pair (b : Build) (size : DdAtanSize) {y x : ℚ} (y₀ : y = 0 ∨ 1 / 2 ^ 256 ≤ |(y : ℝ)|)
+    (y₁ : |(y : ℝ)| ≤ 2 ^ 380) (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 380) {ry rx : DdReading}
+    (hy : ry.Fits y) (hx : rx.Fits x) (full : Bool) :
+    PairResult (ddAtan2Value b y x ry rx full) (ddAtan2Bound b size ry rx full) (atan2R y x) := by
+  refine ⟨(ddAtan2_err b full (ddRead_near b hy).1 (ddRead_near b hx).1 (ddRead_range b hy y₀ y₁) (ddRead_range b hx x₀ x₁)).1, ?_,
+    (ddAtan2_result b size y₀ y₁ x₀ x₁ hy hx full).close⟩
+  have rel : ∀ rd : DdReading, 0 ≤ ((rd.rel : ℚ) : ℝ) := fun rd => by rcases rd.rel_cases with h | h <;> rw [h] <;> positivity
+  have g := (size.ge full).2.1
+  have ry₀ := rel ry; have rx₀ := rel rx
+  have h₀ : 0 ≤ size.Angle full + ((ry.rel + rx.rel : ℚ) : ℝ) := by push_cast; have : (0 : ℝ) < 1 / 2 ^ 120 := by positivity
+                                                                    linarith
+  have r := rnd_ge b h₀
+  have hη := η_le_200
+  unfold ddAtan2Bound
+  push_cast at r h₀ ⊢
+  rw [U_val] at r; norm_num at r g hη ⊢; linarith
+
 /-- **asin (acos false) and acos (true) into a unit with a factor of π store the same result in every build**, for x in
 [−1, 1] with x.den ≤ 2^bits (`input_bits`), the unit's n/d as `pi_arc_facts` takes it, and an output that holds every
-angle (`fits`, where the double tier runs; it reads x as a double exactly). -/
+angle (`fits`, where the fast tiers run, with the readings of the radian functions). -/
 theorem piArcsin_determinism (acos : Bool) {o : Out} {x : ℚ} (x₁ : |(x : ℝ)| ≤ 1) {Amp Down N D bits W : ℕ}
     (hu : ArcUnit Amp Down N D) (hb : bits ≤ 2048) (hd : x.den ≤ 2 ^ bits) (hW : 16 ≤ W)
     (hcap : 4 * W + Amp + Down + 4 ≤ 4096 ∧ W + bits + Amp + Down + 4 ≤ 4096) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (size : AsinSize) (hdbl : dbl = true → o.Small ∧ IsDouble (x : ℝ)) {fast : Build → Option Stored}
+    {dbl : Bool} (size : AsinSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
+    {dd : Bool} (ddSize : DdAsinSize) {ddRd : DdReading} {lo hi margin : ℝ}
+    (hdd : dd = true → DdConsts o lo hi margin ∧ D < 2 ^ 53 ∧ ddRd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|))
+    {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s
       → (∃ n, (piArcCall (arcsinCore acos x) (arcFn acos x) (arcHalf acos x) Amp Down N D bits W quick).tableEntry o n
           = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o
-          (piArcFpValue b (if acos then acosFpValue b size x .exact else asinFpValue b size x .exact) N D)
-          (piArcFpBound b (if acos then acosFpValue b size x .exact else asinFpValue b size x .exact)
-            (if acos then acosAttemptBound b size x .exact else asinAttemptBound b size x .exact) N D)).bind
-          (o.finish false) = some s))
+      ∨ (dbl = true ∧ ¬asinPole rd (rd.double b x) ∧ (b.fpDecide o
+          (piArcFpValue b (if acos then acosFpValue b size x rd else asinFpValue b size x rd) N D)
+          (piArcFpBound b (if acos then acosFpValue b size x rd else asinFpValue b size x rd)
+            (if acos then acosAttemptBound b size x rd else asinAttemptBound b size x rd) N D)).bind
+          (o.finish false) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬ddAsinFar b x ddRd
+        ∧ b.ddAnswer o false lo hi margin (piArcPairValue b (ddArcValue b acos x ddRd full) N D)
+          (piArcPairBound b (ddArcValue b acos x ddRd full) (ddArcBound b ddSize x ddRd full) N D) = some s))
     (b₁ b₂ : Build) :
     (piArcCall (arcsinCore acos x) (arcFn acos x) (arcHalf acos x) Amp Down N D bits W quick).result o fast b₁
       = (piArcCall (arcsinCore acos x) (arcFn acos x) (arcHalf acos x) Amp Down N D bits W quick).result o fast b₂ := by
   refine piArc_frame (arcRun_arcsin acos x₁) (fun h e => arcHalf_spec acos e) hu hb hW hcap hf' (fun hz => ?_) hq
-    (fun h => (hdbl h).1) (fun h b => ?_) hf b₁ b₂
+    (fun h => (hdbl h).1) (pole := fun b => asinPole rd (rd.double b x)) (fun h b np => ?_)
+    (fun h => ⟨(hdd h).1, (hdd h).2.1⟩) (far := fun b => ddAsinFar b x ddRd)
+    (fun h b full far => ddArc_pair b ddSize acos (hdd h).2.2.2 x₁ (hdd h).2.2.1 far full) hf b₁ b₂
   · obtain ⟨n₀, n₁⟩ := arcHalf_none acos hz
     unfold arcFn
     cases acos
     · exact arcsin_gap n₀ x₁ hd
     · exact arccos_gap n₁ x₁ hd
-  · have np : ¬asinPole .exact (Reading.double b x .exact) := by
-      unfold asinPole; rw [not_not]
-      change |(x : ℝ)| < 1 ∨ (|(x : ℝ)| = 1 ∧ Reading.exact = Reading.exact)
-      rcases x₁.lt_or_eq with e | e
-      · exact .inl e
-      · exact .inr ⟨e, rfl⟩
-    unfold arcFn
+  · unfold arcFn
     cases acos
-    · simpa using asin_result b size (rd := .exact) (hdbl h).2 x₁ np
-    · simpa using acos_result b size (rd := .exact) (hdbl h).2 x₁ np
+    · simpa using asin_result b size (hdbl h).2 x₁ np
+    · simpa using acos_result b size (hdbl h).2 x₁ np
 
 /-- **atan into a unit with a factor of π stores the same result in every build**, for x held as n/d with
-x.den ≤ 2^bits; the double tier reads x as a double exactly. -/
+x.den ≤ 2^bits, on the tiers of the radian function (`atan_determinism`). -/
 theorem piAtan_determinism {o : Out} {x : ℚ} {n d : ℤ} (hx : (x : ℝ) = n / d) (d₀ : 0 < d) {Amp Down N D bits W : ℕ}
     (hu : ArcUnit Amp Down N D) (hb : bits ≤ 2048) (hd : x.den ≤ 2 ^ bits) (hW : 16 ≤ W)
     (hcap : 4 * W + Amp + Down + 4 ≤ 4096 ∧ W + bits + Amp + Down + 4 ≤ 4096) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (size : AtanSize) (hdbl : dbl = true → o.Small ∧ IsDouble (x : ℝ)) {fast : Build → Option Stored}
+    {dbl : Bool} (size : AtanSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
+    {dd : Bool} (ddSize : DdAtanSize) {ddRd : DdReading} {lo hi margin : ℝ}
+    (hdd : dd = true → DdConsts o lo hi margin ∧ D < 2 ^ 53 ∧ ddRd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+      ∧ |(x : ℝ)| ≤ 2 ^ 380) {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s
       → (∃ n', (piArcCall (atanCore n d) (arctan x) (atanHalf x) Amp Down N D bits W quick).tableEntry o n' = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (piArcFpValue b (atanFpValue b size x .exact) N D)
-          (piArcFpBound b (atanFpValue b size x .exact) (atanFpBound b size x .exact) N D)).bind (o.finish false)
-          = some s))
+      ∨ (dbl = true ∧ (b.fpDecide o (piArcFpValue b (atanFpValue b size x rd) N D)
+          (piArcFpBound b (atanFpValue b size x rd) (atanFpBound b size x rd) N D)).bind (o.finish false) = some s)
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (piArcPairValue b (ddAtanValue b x ddRd full) N D)
+          (piArcPairBound b (ddAtanValue b x ddRd full) (ddAtanBound b ddSize x ddRd full) N D) = some s))
     (b₁ b₂ : Build) :
     (piArcCall (atanCore n d) (arctan x) (atanHalf x) Amp Down N D bits W quick).result o fast b₁
       = (piArcCall (atanCore n d) (arctan x) (atanHalf x) Amp Down N D bits W quick).result o fast b₂ := by
   have R : ArcRun (atanCore n d) (arctan x) := by rw [hx]; exact arcRun_atan d₀
   refine piArc_frame R (fun h e => atanHalf_spec e) hu hb hW hcap hf' (fun hz => ?_) hq
-    (fun h => (hdbl h).1) (fun h b => atan_result b size (rd := .exact) (hdbl h).2) hf b₁ b₂
+    (fun h => (hdbl h).1) (pole := fun _ => False) (fun h b _ => atan_result b size (hdbl h).2)
+    (fun h => ⟨(hdd h).1, (hdd h).2.1⟩) (far := fun _ => False)
+    (fun h b full _ => ddAtan_pair b ddSize (hdd h).2.2.2.1 (hdd h).2.2.2.2 (hdd h).2.2.1 full)
+    (fun b s h => everywhere (hf b s h)) b₁ b₂
   refine arctan_gap (fun e => ?_) hd
   subst e; simp [atanHalf] at hz
 
 /-- **atan2 into a unit with a factor of π stores the same result in every build**, for y and x held as yn/yd and
-xn/xd with y.den ≤ 2^by and |x| ≤ 2^bx (by + bx: the deep step's bits); the double tier reads an x that is 0 or past
-2^-64. -/
+xn/xd with y.den ≤ 2^by and |x| ≤ 2^bx (by + bx: the deep step's bits), on the tiers of `atan2_determinism`. -/
 theorem piAtan2_determinism {o : Out} {y x : ℚ} {yn yd xn xd : ℤ} (hy : (y : ℝ) = yn / yd) (hx : (x : ℝ) = xn / xd)
     (yd₀ : 0 < yd) (xd₀ : 0 < xd) {by' bx Amp Down N D bits W : ℕ} (hbits : by' + bx = bits)
     (hu : ArcUnit Amp Down N D) (hb : bits ≤ 2048) (hd : y.den ≤ 2 ^ by') (hm : |(x : ℝ)| ≤ 2 ^ bx) (hW : 16 ≤ W)
@@ -467,19 +571,29 @@ theorem piAtan2_determinism {o : Out} {y x : ℚ} {yn yd xn xd : ℤ} (hy : (y :
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AtanSize) {ry rx : Reading}
     (hdbl : dbl = true → o.Small ∧ ry.Fits y ∧ rx.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|))
+    {dd : Bool} (ddSize : DdAtanSize) {dy dx : DdReading} {lo hi margin : ℝ}
+    (hdd : dd = true → DdConsts o lo hi margin ∧ D < 2 ^ 53 ∧ dy.Fits y ∧ dx.Fits x ∧ (y = 0 ∨ 1 / 2 ^ 256 ≤ |(y : ℝ)|)
+      ∧ |(y : ℝ)| ≤ 2 ^ 380 ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) ∧ |(x : ℝ)| ≤ 2 ^ 380)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s
       → (∃ n', (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).tableEntry o n'
           = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (piArcFpValue b (atan2FpValue b size y x ry rx) N D)
           (piArcFpBound b (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx) N D)).bind (o.finish false)
-          = some s))
+          = some s)
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (piArcPairValue b (ddAtan2Value b y x dy dx full) N D)
+          (piArcPairBound b (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full) N D) = some s))
     (b₁ b₂ : Build) :
     (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).result o fast b₁
       = (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).result o fast b₂ := by
   have R : ArcRun (atan2Core yn yd xn xd) (atan2R y x) := by rw [hy, hx]; exact arcRun_atan2 yd₀ xd₀
   refine piArc_frame R (fun h e => atan2Half_spec e) hu hb hW hcap hf' (fun hz => ?_) hq
-    (fun h => (hdbl h).1) (fun h b => atan2_result b size (hdbl h).2.1 (hdbl h).2.2.1 (hdbl h).2.2.2) hf b₁ b₂
+    (fun h => (hdbl h).1) (pole := fun _ => False)
+    (fun h b _ => atan2_result b size (hdbl h).2.1 (hdbl h).2.2.1 (hdbl h).2.2.2)
+    (fun h => ⟨(hdd h).1, (hdd h).2.1⟩) (far := fun _ => False)
+    (fun h b full _ => by
+      obtain ⟨-, -, f₁, f₂, f₃, f₄, f₅, f₆⟩ := hdd h
+      exact ddAtan2_pair b ddSize f₃ f₄ f₅ f₆ f₁ f₂ full) (fun b s h => everywhere (hf b s h)) b₁ b₂
   rw [← hbits]
   refine atan2_gap (fun ⟨e, _⟩ => ?_) hd hm
   subst e; simp [atan2Half] at hz

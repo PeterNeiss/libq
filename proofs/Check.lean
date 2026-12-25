@@ -913,6 +913,60 @@ def check (f : Array String) : Bool := Id.run do
       | _ => none
     return tanSizes NS NC (d 9) (d 10) ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52
       ∧ (if pole then opt 15 = none else v = d 13 ∧ bound = d 14 ∧ j = opt 15)
+  | "pi_tan_dd" =>
+    let some o := parseOut f | return false
+    let ja := z 15; let B := (z 16).toNat; let near := z 17
+    let k := (piQuarter ja B).1; let rem := (piQuarter ja B).2
+    let Abs (full : Bool) : ℚ := if full then d 13 else d 12
+    let v (full : Bool) : DD ℚ := machine.piTanPair full k rem (B : ℚ)
+    let bound (full : Bool) : ℚ := machine.piTanPairBound (Abs full) (d 14) rem (B : ℚ) (v full).hi
+    let r := machine.piTrigPairR rem (B : ℚ)
+    let far (full : Bool) : Bool := (machine.ddSinCos full (k % 2 ≠ 1) r).hi = 0 -- piTanPairFar
+      ∨ 1 / 2 ^ 32 < machine.ddTanReach (machine.ddTrigBound (Abs full) (d 14) r.hi) (v full).hi
+    let slot (full : Bool) : Option ℤ :=
+      if far full then none else match machine.ddAnswer o false (d 9) (d 10) (d 11) (v full) (bound full) with
+        | some (.slot j) => some j
+        | _ => none
+    let same (full : Bool) (i : ℕ) : Bool := if far full then f[i]! = "-" else (v full).hi = d i ∧ (v full).lo = d (i + 1)
+      ∧ bound full = d (i + 2)
+    return same false 18 ∧ same true 21 ∧ ((if z 7 = 1 then slot false else none) <|> slot true) = opt 24
+      ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52 ∧ 128 ≤ near ∧ near ≤ 2048 ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat
+      ∧ 412 / 10 ^ 24 ≤ d 12 ∧ 183 / 2 ^ 106 ≤ d 13 ∧ 302 / 100 / 2 ^ 106 ≤ d 14
+  | "pi_cast_dd" =>
+    let some o := parseOut f | return false
+    let up := z 14 = 1; let ja := z 15; let B := (z 16).toNat
+    let v := machine.piCastPair up (ja : ℚ) (B : ℚ)
+    let bound := machine.piCastPairBound v.hi
+    let j := match machine.ddAnswer o false (d 9) (d 10) (d 11) v bound with
+      | some (.slot j) => some j
+      | _ => none
+    return 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 53 ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat
+      ∧ v.hi = d 17 ∧ v.lo = d 18 ∧ bound = d 19 ∧ j = opt 20
+  | "pi_arc_dd" =>
+    let some o := parseOut f | return false
+    let fn := z 14; let N := (z 15).toNat; let D := (z 16).toNat
+    let (ry, y) := parseReading f 17; let (rx, x) := parseReading f 22
+    let Y := machine.ddRead y ry; let X := machine.ddRead x rx
+    let A (full : Bool) : ℚ := if full then d 13 else d 12
+    let far : Bool := fn ≤ 1 ∧ !(|X.hi| < 1 ∨ (|X.hi| = 1 ∧ rx.rel = 0)) -- ddAsinFar
+    let kernel (full : Bool) : DD ℚ × ℚ :=
+      if fn ≤ 1 then (machine.ddArc full (fn = 1) X, machine.ddInputBound rx (A full) X.hi (machine.asinSlope X.hi))
+      else if fn = 2 then (machine.ddAtan full X, machine.ddInputBound rx (A full) X.hi 1)
+      else (machine.ddAtan2 full Y X, machine.rnd (A full + (ry.rel + rx.rel)))
+    let c := machine.ddOverPi (D : ℚ) (N : ℚ)
+    let v (full : Bool) : DD ℚ := machine.ddMul (kernel full).1 c
+    let bound (full : Bool) : ℚ := machine.ddScaledBound (kernel full).2 c.hi (v full).hi
+    let slot (full : Bool) : Option ℤ := match machine.ddAnswer o false (d 9) (d 10) (d 11) (v full) (bound full) with
+      | some (.slot j) => some j
+      | _ => none
+    let same (full : Bool) (i : ℕ) : Bool := (v full).hi = d i ∧ (v full).lo = d (i + 1) ∧ bound full = d (i + 2)
+    let range (w : ℚ) : Bool := (w = 0 ∨ 1 / 2 ^ 256 ≤ |w|) ∧ |w| ≤ 2 ^ 380
+    let sizes : Bool := if fn ≤ 1 then 535 / 100 / 10 ^ 22 ≤ d 12 ∧ 36 / 2 ^ 106 ≤ d 13
+      else 1736 / 1000 / 10 ^ 22 ≤ d 12 ∧ 278 / 10 / 2 ^ 106 ≤ d 13
+    return 0 < N ∧ N < 2 ^ 53 ∧ 0 < D ∧ D < 2 ^ 53 ∧ sizes ∧ range x ∧ range y ∧ (fn ≤ 1 → |x| ≤ 1)
+      ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat
+      ∧ (if far then opt 33 = none
+         else same false 27 ∧ same true 30 ∧ ((if z 7 = 1 then slot false else none) <|> slot true) = opt 33)
   | "pi_arc_core" =>
     let fn := z 1; let yn := z 2; let yd := z 3; let xn := z 4; let xd := z 5
     let N := (z 6).toNat; let D := (z 7).toNat; let Amp := (z 8).toNat; let Down := (z 9).toNat
@@ -941,22 +995,24 @@ def check (f : Array String) : Bool := Id.run do
     let fn := z 7; let K := (z 8).toNat; let N := (z 13).toNat; let D := (z 14).toNat
     let (Y, ry) := fpRead (parseReading f 15); let (X, rx) := fpRead (parseReading f 20)
     let x := (parseReading f 20).2
-    let (v, bound) : ℚ × ℚ :=
+    let pole : Bool := fn ≤ 1 ∧ !(|X| < 1 ∨ (|X| = 1 ∧ rx = 0)) -- asinPole
+    let (v, bound₀) : ℚ × ℚ :=
       if fn = 0 then (machine.asinValue K X, machine.relBound 92 (d 9) (machine.asinAbs K |X|))
       else if fn = 1 then (machine.acosValue K X, machine.relBound 93 (d 10) (machine.acosValue K X))
       else if fn = 2 then (machine.atanValue K X, machine.logAbsBound (d 9) (d 10) |machine.atanValue K X|)
       else (machine.atan2Value K Y X, machine.rnd (machine.logAbsBound (d 11) (d 12) |machine.atan2Value K Y X| + (ry + rx)))
+    let bound := if fn = 3 ∨ rx = 0 then bound₀
+      else machine.rnd (bound₀ + machine.prod 12 (machine.rnd (1 / 2 ^ 50 * |X|)) (if fn = 2 then 1 else machine.asinSlope X))
     let c := machine.piArcConst (N : ℚ) (D : ℚ)
     let yv := machine.piArcDouble v c
     let j := match (machine.fpDecide o yv (machine.piArcBound bound c yv)).bind (o.finish false) with
       | some (.slot j) => some j
       | _ => none
     let sizes : Bool := if fn ≤ 1 then asinSizes K (d 9) (d 10) else atanSizes K (d 9) (d 10) (d 11) (d 12)
-    -- the theorems' inputs: a double exactly for asin, acos and atan (in [-1, 1] for the first two), an x of atan2 that
-    -- is 0 or past 2^-64; n and d below 2^53
+    -- the theorems' inputs: in [-1, 1] for asin and acos, an x of atan2 that is 0 or past 2^-64; n and d below 2^53
     let held : Bool := 0 < N ∧ N < 2 ^ 53 ∧ 0 < D ∧ D < 2 ^ 53
-      ∧ (if fn = 3 then x = 0 ∨ 1 / 2 ^ 64 ≤ |x| else rx = 0 ∧ (fn = 2 ∨ |x| ≤ 1))
-    return sizes ∧ held ∧ v = d 25 ∧ bound = d 26 ∧ j = opt 27
+      ∧ (if fn = 3 then x = 0 ∨ 1 / 2 ^ 64 ≤ |x| else fn = 2 ∨ |x| ≤ 1)
+    return sizes ∧ held ∧ (if pole then opt 27 = none else v = d 25 ∧ bound = d 26 ∧ j = opt 27)
   | "pi_cast_fp" =>
     let some o := parseOut f | return false
     let up := z 7 = 1; let ja := z 8; let B := (z 9).toNat
