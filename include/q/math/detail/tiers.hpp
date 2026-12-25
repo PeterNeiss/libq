@@ -142,6 +142,18 @@ namespace q::math::detail::engine
       return as_double(x);
   }
 
+  // An exact input as k·2^-j, k a double: a kernel that starts with k saves the wait for the product.
+  struct unscaled
+  {
+    double Value, Scale;
+  };
+  template <num_like In>
+  [[gnu::always_inline]] inline unscaled unscaled_double(const In& x) noexcept
+  {
+    static_assert(fp_exact_input<In>);
+    return {static_cast<double>(value_index<std::int64_t>(x)), notch_p<In> / notch_q<In>};
+  }
+
   // The relative rounding of an input's double: 0 when exact.
   template <num_like In>
   inline constexpr double input_rel = fp_exact_input<In> ? 0.0 : 0x1p-50;
@@ -442,6 +454,51 @@ namespace q::math::detail::engine
     return true;
   }
 
+  // The same for a quick kernel's parts (dd.hpp) on a dyadic notch, with an index within int64: P's index is taken off
+  // before the kernel's last product, so nothing waits for the sum to be rounded, scaled and taken apart again.
+  //   t = P·s,  j1 the multiple of 2^11 nearest t,  u = A·s·E + ((t − j1) + Rest·s),  J = j1 + the integer nearest u.
+  // t, j1 and t − j1 are exact. u rounds twice, at the size of the kernel's low part, which is far below the bound's
+  // (5·2^-53 of it), and of 2^10, which the margin holds. j1 and the integer are read off sums with 1.5·2^63 and
+  // 1.5·2^52, and tell a value past the range too. (NaN fails the tests.) The second sum asks for |u| < 2^51: a kernel's
+  // low part is at most 2^-13 of its largest value (|lo| of quickExp_err and the others), so |u| < 2^50.
+  // An index past ±1.125·2^62 is left to dd_decide.
+  template <num_like Out>
+  inline constexpr bool decides_parts = dyadic_notch<Out> && dd_index64<Out>;
+  template <num_like Out, bool InRange>
+  [[gnu::always_inline]] inline bool dd_decide_parts(const ddk::quick_parts& v, double limit, Out& out) noexcept
+  {
+    constexpr round_mode   M     {out_rounding<Out>};
+    constexpr double       s     {ddk::div(notch_q_dd<Out>, notch_p_dd<Out>).Hi};
+    constexpr double       first {0x1.8p63}, second{0x1.8p52};
+    constexpr std::int64_t least {static_cast<std::int64_t>(slot_base<Out>)};
+    constexpr std::int64_t most  {static_cast<std::int64_t>(slot_base<Out> + grid_of<Out>.step_count())};
+    const double t{v.P * s};
+    if (!InRange && !(__builtin_fabs(t) <= 0x1.2p62))
+      return false;
+    const double sum1{LIBQ_FP_BARRIER(t + first)};
+    const double u   {__builtin_fma(v.A * s, v.E, (t - (sum1 - first)) + v.Rest * s)};
+    const auto   bits = [](double x) { return std::bit_cast<std::uint64_t>(x); };
+    std::int64_t j{static_cast<std::int64_t>((bits(sum1) - bits(first)) << 11)};
+    if constexpr (M == round_mode::nearest || M == round_mode::half_even)
+    {
+      const double sum2{LIBQ_FP_BARRIER(u + second)};
+      if (!(__builtin_fabs(u - (sum2 - second)) < limit))
+        return false;
+      j += static_cast<std::int64_t>(bits(sum2) - bits(second));
+    }
+    else
+    {
+      const double f{__builtin_floor(u)};
+      if (!(__builtin_fabs(u - f - 0.5) < limit))
+        return false;
+      j = from_floor<M>(j + static_cast<std::int64_t>(f));
+    }
+    if (!InRange && (j < least || j > most))
+      return decided_past_end(j < least, out);
+    out = from_value_index<Out>(j);
+    return true;
+  }
+
   // The double kernels' bounds hold for IEEE arithmetic in the default rounding mode, with or without FMA contraction;
   // fp_decide adds a 1.5 margin for the roundings of the bound arithmetic.
   // The bits a kernel's full-size bound e < 1 resolves: 2^-n ≤ e < 2^-(n−1) gives n − 4, where the bound spans at most
@@ -707,8 +764,13 @@ namespace q::math::detail::engine
     }
   }
 
-  // The quick kernels of a double (dd.hpp): the value, its bound where it is v.Hi, and the most of that bound for
-  // |x| ≤ Max, relative to the largest value.
+  // How far from an integer (from the middle between two, for a directed mode) dd_decide_parts lets u lie:
+  // half a notch less 1.5 times the kernel's bound, and the margin.
+  inline constexpr double parts_margin = 0x1p-40;
+  constexpr double        parts_limit(double bound, double s) { return 0.5 - (bound * (1.5 * s) + parts_margin); }
+
+  // The quick kernels of a double (dd.hpp), |x| ≤ Reach: the value, its bound where it is v.Hi, the most of that bound
+  // for |x| ≤ Max, relative to the largest value, and what it leaves dd_decide_parts on a notch of 1/s.
   template <typename K>
   struct quick_kernel
   {
@@ -717,12 +779,15 @@ namespace q::math::detail::engine
   template <bool Cos>
   struct quick_trig_kernel
   {
-    static constexpr bool Exists = true;
+    static constexpr bool   Exists = true;
+    static constexpr double Reach  = 0x1p20;
     template <double Max>
     static constexpr double Most = ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * std::max(1.0, Max));
-    static ddk::dd          value(double x) { return ddk::quick_sincos<Cos, ddk::dd>(x); }
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_sincos<Cos, ddk::dd>(k, scale); }
     template <double Max>
     static double bound(double) { return Most<Max>; }
+    template <double Max>
+    static double limit(double, double s) { return parts_limit(Most<Max>, s); }
   };
   template <>
   struct quick_kernel<fp_sin> : quick_trig_kernel<false>
@@ -735,22 +800,31 @@ namespace q::math::detail::engine
   template <>
   struct quick_kernel<fp_exp>
   {
-    static constexpr bool Exists = true;
+    static constexpr bool   Exists = true;
+    static constexpr double Reach  = 700;
     template <double>
     static constexpr double Most = ddk::quick_exp::Rel;
-    static ddk::dd          value(double x) { return ddk::quick_exp_value<ddk::dd>(x); }
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp_value<ddk::dd>(k, scale); }
     template <double>
     static double bound(double v) { return ddk::quick_exp::Rel * v + fpk::tiny; }
+    template <double>
+    static double limit(double v, double s)
+    {
+      return __builtin_fma(v, -(1.5 * ddk::quick_exp::Rel) * s, 0.5 - parts_margin);
+    }
   };
   template <>
   struct quick_kernel<fp_atan>
   {
-    static constexpr bool Exists = true;
+    static constexpr bool   Exists = true;
+    static constexpr double Reach  = 0x1p45;
     template <double>
     static constexpr double Most = ddk::quick_atan::Abs;
-    static ddk::dd          value(double x) { return ddk::quick_atan_value<ddk::dd>(x); }
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_atan_value<ddk::dd>(k, scale); }
     template <double>
     static double bound(double) { return ddk::quick_atan::Abs; }
+    template <double>
+    static double limit(double, double s) { return parts_limit(ddk::quick_atan::Abs, s); }
   };
 
   // Whether K's quick kernel goes first: x is a double, and the bound at most 1/16 of a notch or so.
@@ -758,27 +832,47 @@ namespace q::math::detail::engine
   inline constexpr bool quick_first = []
   {
     if constexpr (quick_kernel<K>::Exists && fp_exact_input<In>)
-      return fp_bits<Out, K::Mag> <= fp_limit(quick_kernel<K>::template Most<in_max<In>>) - 1;
+      return in_max<In> <= quick_kernel<K>::Reach
+          && fp_bits<Out, K::Mag> <= fp_limit(quick_kernel<K>::template Most<in_max<In>>) - 1;
     else
       return false;
   }();
 
   // A one-input kernel K: its value, and the input's rounding times its slope.
   // Where the quick kernel leaves a result open, the full one follows: the lean one would save little there.
-  template <num_like Out, typename K, num_like In>
+  // Inside: every value of K over In lies in Out's range (inside_v in entry.hpp).
+  template <num_like Out, typename K, bool Inside, num_like In>
   inline bool dd_attempt(const In& in, Out& out)
   {
     if constexpr (quick_first<Out, K, In>)
     {
-      constexpr bool inside{most_in_range<Out, K>};
-      const double   x{input_double(in)};
-      const ddk::dd  v{quick_kernel<K>::value(x)};
-      if (dd_decide<Out, inside, true>(v, quick_kernel<K>::template bound<in_max<In>>(v.Hi), out)) [[likely]]
+      using quick = quick_kernel<K>;
+      constexpr bool inside{Inside};
+      const auto     i{unscaled_double(in)};
+      const auto     v{quick::value(i.Value, i.Scale)};
+      if constexpr (decides_parts<Out>)
+      {
+        constexpr double s{notch_q<Out> / notch_p<Out>};
+        if (dd_decide_parts<Out, inside>(v, quick::template limit<in_max<In>>(v.P, s), out)) [[likely]]
+          return true;
+      }
+      else if (dd_decide<Out, inside, true>(v.value(), quick::template bound<in_max<In>>(v.P), out)) [[likely]]
         return true;
+      const double x{i.Value * i.Scale};
       const auto r{cold_call(
         [x]
         {
           dd_result<Out> f{};
+          // (Far past an end, dd_decide knows that end from the same kernel.)
+          if constexpr (decides_parts<Out> && !inside)
+          {
+            const ddk::dd w{quick::value(x, 1).value()};
+            if (dd_decide<Out, inside, true>(w, quick::template bound<in_max<In>>(w.Hi), f.Value))
+            {
+              f.Ok = true;
+              return f;
+            }
+          }
           f.Ok = dd_attempts<Out, false, inside>(
             [x]<class Set>(double& bound) { return K::template dd_value<Set>(ddk::dd{x, 0}, bound); }, f.Value);
           return f;

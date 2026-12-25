@@ -142,8 +142,8 @@ The **output's** notch decides the cost:
 | 2⁻²⁰ | 4.2 ns | 5.0 ns | 5.4 ns | `double` |
 | 2⁻⁴⁰ | 5.0 ns | 6.2 ns | 6.5 ns | `double` |
 | 2⁻⁴⁶ | 5.4 ns | 7.4 ns | 9.5 ns | mostly `double` |
-| 2⁻⁵² | 5.9 ns | 5.9 ns | 10 ns | pairs of `double`s |
-| 2⁻⁶⁰ | 11 ns | 12 ns | 10 ns | pairs of `double`s |
+| 2⁻⁵² | 5.6 ns | 4.7 ns | 6.5 ns | pairs of `double`s |
+| 2⁻⁶⁰ | 11 ns | 12 ns | 6.5 ns | pairs of `double`s |
 | 2⁻⁶⁴ | 17 ns | 17 ns | 17 ns | pairs of `double`s |
 | 2⁻⁸⁰ | 34 ns | 27 ns | 42 ns | pairs of `double`s |
 | 2⁻⁹⁶ | 120 ns | 110 ns | 150 ns | wide integers |

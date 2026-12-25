@@ -121,7 +121,7 @@ starts again with more if not. The C library promises no last digit and stops ea
 | `std::`, the last digit not promised | 20 | 12 | 17 |
 | [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a `double` correctly rounded | 20–23, by version | 13 | 17 |
 | `math::` onto 2⁻²⁰, every result correctly rounded | 17 | 22 | 22 |
-| `math::` onto 2⁻⁵², the same | 24 | 24 | 38 |
+| `math::` onto 2⁻⁵², the same | 23 | 19 | 26 |
 
 An angle in turns or degrees is reduced exactly: its sine onto 2⁻⁵⁰ takes 62.
 
@@ -183,8 +183,8 @@ exceptions:
 | a call that may fail | 4.0 | 5.0 | a `std::expected` carries an error code, not a `bool` |
 | `c = a + b` on [0, 200], into an `error_set` | 0.6 | 0.9 | the sum needs nine bits, and GCC compares it in 32 |
 | a product of 1/10000 steps and 2⁻⁵⁰ ones, onto 2⁻³⁶ | 3.0 | 4.0 | the clamp, and an offset for the sign |
-| `exp` onto 2⁻⁵² | 13 ² | 24 | the kernel, and a decision for any notch and rounding mode |
-| `atan` onto 2⁻⁵² | 17 ² | 38 | the same, and two divisions |
+| `exp` onto 2⁻⁵² | 13 ² | 19 | a kernel that carries more digits, for every notch down to 2⁻⁵⁸ |
+| `atan` onto 2⁻⁵² | 17 ² | 26 | the same, down to 2⁻⁶⁵ |
 
 ² CORE-MATH, onto a `double`, to the nearest.
 

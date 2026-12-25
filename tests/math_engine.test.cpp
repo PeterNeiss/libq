@@ -1481,6 +1481,66 @@ TEST(MathAdaptiveTest, dd_decisions_past_64_bits_are_sound) {
     wide_decisions_are_sound<id<"[-5..5] 1e-20 round_toward_zero">>();
 }
 
+// dd_decide_parts takes the index of P + (A·E + Rest) off P before the last product: where it decides, the exact
+// rounding of every value in the bound agrees, whether Out stores it or has no slot for it.
+namespace {
+template <class Out>
+void part_decisions_are_sound() {
+    static_assert(engine::decides_parts<Out>);
+    using R = wide_rational<16>;
+    const auto fixed = [](double v) { // exactly, at scale 2^-400
+        int          e;
+        const double f = std::frexp(v, &e);
+        return wide_sint<16>{static_cast<std::int64_t>(std::ldexp(f, 53))} << (e + 347);
+    };
+    const double s = engine::notch_q<Out> / engine::notch_p<Out>, notch = 1 / s;
+    const double first = static_cast<double>(lower_of<Out>) * s, last = static_cast<double>(upper_of<Out>) * s;
+    std::mt19937_64                        g{6};
+    std::uniform_real_distribution<double> unit{-1, 1};
+    int                                    decided = 0, past = 0;
+    for (int i = 0; i < 20000; ++i) {
+        const double b  = std::ldexp(1.0, -static_cast<int>(g() % 30) - 4); // the bound, in notches
+        const double j  = i % 5 == 0 // about an end, or anywhere
+                            ? last + (static_cast<double>(g() % 9) - 4) * std::ceil(last * 0x1p-52)
+                            : std::nearbyint((first + last) / 2 + (last - first) / 2 * unit(g));
+        const double at = i % 3 == 0 ? 0.0 : i % 3 == 1 ? 0.5 : unit(g); // on a grid point, a tie, or between
+        // A·E is a double, and the rest far smaller than P, but it may be many notches.
+        const double a = std::nearbyint(unit(g) * 0x1p20), e = std::nearbyint(unit(g) * 0x1p20) * 0x1p-30;
+        const ddk::quick_parts v{j * notch, a * notch, e, (at - a * e + 2.5 * b * unit(g)) * notch};
+        Out  out{};
+        bool ok = engine::dd_decide_parts<Out, false>(v, engine::parts_limit(b * notch, s), out);
+        if (!ok)
+            continue;
+        ++decided;
+        for (const double side : {-1.0, 1.0}) {
+            const R x{fixed(v.P) + fixed(v.A * v.E) + fixed(v.Rest) + fixed(side * b * notch), wide_sint<16>{1} << 400};
+            const auto k    = detail::exact_index<Out, engine::out_rounding<Out>>(x).Index;
+            const auto lo   = decltype(k){0}, hi = decltype(k){static_cast<std::int64_t>(grid_of<Out>.step_count())};
+            past += k < lo || k > hi;
+            const auto held = k < lo ? lo : k > hi ? hi : k; // (every Out here clamps)
+            ASSERT_EQ(out.raw(), (Out::from_raw(detail::raw_of_slot<Out>(held), unsafe).raw())) << i;
+        }
+    }
+    EXPECT_GT(decided, 10000);
+    EXPECT_GT(past, 100);
+    // What is no number, or past the indices it reads, is not decided.
+    using limits = std::numeric_limits<double>;
+    for (const double p : {limits::quiet_NaN(), limits::infinity(), 0x1.3p62 * notch}) {
+        Out out{};
+        EXPECT_FALSE((engine::dd_decide_parts<Out, false>({p, 0, 0, 0}, 0.4, out)));
+    }
+}
+} // namespace
+
+TEST(MathAdaptiveTest, decisions_on_a_kernels_parts_are_sound) {
+    part_decisions_are_sound<id<"[-4..4] 0x1p-52 round_half_away|clamp">>();
+    part_decisions_are_sound<id<"[-4..4] 0x1p-58 round_half_even|clamp">>();
+    part_decisions_are_sound<id<"[1/2..2] 0x1p-55 round_floor|clamp">>();
+    part_decisions_are_sound<id<"[-2..-1/2] 0x1p-52 round_ceil|clamp">>();
+    part_decisions_are_sound<id<"[-3..5] 0x1p-54 round_toward_zero|clamp">>();
+    part_decisions_are_sound<id<"[-1024..1024] 4 round_half_away|clamp">>();
+}
+
 // The lean kernels decide nearly every result of a 2^-52 grid by
 // themselves: their bounds are below 2^-70.
 TEST(MathAdaptiveTest, lean_dd_kernels_decide_double_fine_outputs) {

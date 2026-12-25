@@ -254,13 +254,14 @@ namespace q::math::detail::entry
 #endif
 
   // The tiers of a one-input kernel fn, where ok holds.
-#define LIBQ_ENGINE_KERNEL_TIERS(Out, In, fn, x, ok, ...)                  \
-  LIBQ_ENGINE_TIERS(Out,                                                   \
-                      (engine::fp_tier<Out, engine::fp_##fn, In> && (ok)), \
-                      (engine::dd_tier<Out, In> && (ok)),                  \
-                      (engine::fp_attempt<Out, engine::fp_##fn>(x, r)),    \
-                      (engine::dd_attempt<Out, engine::fp_##fn>(x, r)),    \
-                      __VA_ARGS__)
+#define LIBQ_ENGINE_KERNEL_TIERS(Out, In, fn, x, ok, ...)                                                              \
+  LIBQ_ENGINE_TIERS(Out,                                                                                               \
+                    (engine::fp_tier<Out, engine::fp_##fn, In> && (ok)),                                               \
+                    (engine::dd_tier<Out, In> && (ok)),                                                                \
+                    (engine::fp_attempt<Out, engine::fp_##fn>(x, r)),                                                  \
+                    (engine::dd_attempt<Out, engine::fp_##fn,                                                          \
+                                        results::inside_v<results::fn, Out, engine::fp_##fn, In>>(x, r)),              \
+                    __VA_ARGS__)
 
   // The table tier's lookup, inside an eval: In has few slots and every result lies in Out's range.
 #define LIBQ_ENGINE_TABLE(Out, In, x)                                                      \
@@ -431,6 +432,24 @@ namespace q::math::detail::entry
     // tan is increasing on its branch (tan_domain).
     template <grid_number N, num_like In>
     using tan = engine::increasing_t<In, N, cores::tan<In, tan_kmax<In>>>;
+
+    // Whether Out holds every value of a function over In, so that a fast tier need not look: [-Most, Most], or the
+    // deduced output on Out's notch, as Out itself is without a name. (Asked for the quick kernels only.)
+    template <template <grid_number, num_like> class Result, num_like Out, typename K, num_like In>
+    inline constexpr bool inside_v = []
+    {
+#ifndef LIBQ_MATH_NO_FP
+      if constexpr (engine::most_in_range<Out, K>)
+        return true;
+      else if constexpr (engine::quick_first<Out, K, In>)
+      {
+        using all = Result<notch_of<Out>, In>;
+        return lower_of<Out> <= lower_of<all> && upper_of<all> <= upper_of<Out>;
+      }
+      else
+#endif
+        return false;
+    }();
 
     // cosh is even: its least value is 1 when In spans 0, else at the end nearer 0.
     template <num_like In>

@@ -288,6 +288,20 @@ TEST(MathInstrumentTest, the_quick_kernel_gives_the_integer_paths_results) {
     EXPECT_EQ(read().Guesses, before.Guesses);
 }
 
+#ifndef LIBQ_MATH_NO_FP
+// Which outputs hold every result, so that their range is not checked: the deduced one and wider ones.
+namespace results = q::math::detail::entry::results;
+static_assert(results::inside_v<results::exp, id<"[0..60] 0x1p-52">, engine::fp_exp, id<"[-4..4] 0x1p-20">>);
+static_assert(!results::inside_v<results::exp, id<"[0..54] 0x1p-52">, engine::fp_exp, id<"[-4..4] 0x1p-20">>);
+static_assert(!results::inside_v<results::exp, id<"[1/8..60] 0x1p-52">, engine::fp_exp, id<"[-4..4] 0x1p-20">>);
+static_assert(results::inside_v<results::sin, id<"[-1..1] 0x1p-52">, engine::fp_sin, id<"[-4..4] 0x1p-20">>);
+static_assert(!results::inside_v<results::sin, id<"[-1/2..1/2] 0x1p-52">, engine::fp_sin, id<"[-1/2..1/2] 0x1p-20">>);
+static_assert(!results::inside_v<results::atan, id<"[-1/4..1] 0x1p-52">, engine::fp_atan, id<"[-4..4] 0x1p-20">>);
+// The decision on a kernel's parts takes dyadic notches with indices of 64 bits.
+static_assert(engine::decides_parts<id<"[-1..1] 0x1p-52">> && !engine::decides_parts<id<"[-1..1] 1e-15">>);
+static_assert(!engine::decides_parts<id<"[-1..1] 0x1p-70">>);
+#endif
+
 // The same of exp, whose bound grows with the result, and of atan, on both sides of 1.
 TEST(MathInstrumentTest, the_quick_kernels_of_exp_and_atan) {
     const counts before = read();
@@ -312,12 +326,22 @@ TEST(MathInstrumentTest, the_quick_kernels_of_exp_and_atan) {
     exps.operator()<id<"[0..1] 0x1p-57 round_half_away">, id<"[-700..0] 0x1p-20">>("down to e^-700");
     exps.operator()<id<"[1/2..2] 0x1p-52 round_toward_zero|clamp">, near>("clamped on both sides");
     exps.operator()<id<"[0..5] 1e-15 round_half_away|clamp">, id<"[-10..10] 0x1p-30">>("clamped");
+    // An output that holds every result, though not every value of exp, is not range-checked.
+    exps.operator()<id<"[1/2..2] 0x1p-55 round_ceil">, id<"[-1/2..1/2] 0x1p-40">>("the range of the input's results");
+    // Results past an end by more notches than an index of 64 bits counts.
+    exps.operator()<id<"[0..5] 0x1p-52 round_half_away|clamp">, id<"[-12..11] 0x1p-20">>("far past an end");
     exps.operator()<id<"[0..60] 0x1p-60 round_half_away">, near, false>("2^-60");
     atans.operator()<id<"[-2..2] 0x1p-52 round_half_away">, near>("2^-52");
     atans.operator()<id<"[-2..2] 0x1p-60 round_half_even">, far>("2^-60, large arguments");
     atans.operator()<id<"[-2..2] 0x1p-64 round_floor">, fine>("2^-64, floor");
     atans.operator()<id<"[-1000..1000] 1e-15 round_ceil">, near>("10^-15, ceil");
     atans.operator()<id<"[-1/4..1] 0x1p-55 round_toward_zero|clamp">, near>("clamped");
+    // Next to the points of its table, whose steps are 1/32 of an octave from 2^-7 to 2^7; and up to 2^45, no further.
+    atans.operator()<id<"[-2..2] 0x1p-60 round_half_away">, id<"[-1/8..1/8] 0x1p-12">>("the table's steps below 1/8");
+    atans.operator()<id<"[-2..2] 0x1p-60 round_half_away">, id<"[-256..256] 1/2">>("the table's steps to 128");
+    atans.operator()<id<"[-2..2] 0x1p-52 round_half_even">, id<"[-1/128..1/128] 0x1p-50">>("below the first point");
+    atans.operator()<id<"[-2..2] 0x1p-60 round_half_away">, id<"[-0x1p45..0x1p45] 1/8">>("2^45");
+    atans.operator()<id<"[-2..2] 0x1p-60 round_half_away">, id<"[-0x1p46..0x1p46] 1/8">, false>("2^46");
     atans.operator()<id<"[-2..2] 0x1p-70 round_half_away">, near, false>("2^-70");
     EXPECT_EQ(read().Guesses, before.Guesses);
 }
