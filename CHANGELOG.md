@@ -1,6 +1,31 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 — 2026-12-26
+
+As fast as careful code: stores, products and quotients cost what a hand-written version with
+the same checks and the same rounding costs. Math functions onto fine notches take a third to
+half the time they took, of an angle in degrees or turns down to a tenth. The results are the
+same, and the Lean proofs cover the new paths.
+
+A signed Q format's raw is its two's complement word now, so an existing buffer of Q15 samples
+can be viewed as it is.
+
+### Upgrading from 0.15.0
+
+Look at code that reads `raw()` or calls `from_raw` on a type with values below 0 and a notch
+other than 1, such as `id<"[-1..1) 1/32768">`:
+
+| Before: an index from the lower limit | Now: value/notch |
+|---|---|
+| `x.raw()` of −1 is 0, of 0 is 32768 | `x.raw()` of −1 is −32768, of 0 is 0 |
+| `std::uint16_t` | `std::int16_t` |
+
+`step()` and `from_step(i)` still count from the lower limit, and are what code wants that needs
+an index. Raws that 0.15.0 wrote are read back by `from_step`.
+
+A `mul<Out>`, `div<Out>` or `x.to<T>(mode)` whose every rounded result fits returns the value
+itself, no longer a `std::expected`: drop the `*` or `.value()` after it, which does not
+compile.
 
 ### Added
 
@@ -50,6 +75,8 @@
 - A math function that clamps (`math::sin<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">>(x)`)
   decides a result far past an end at once, on notches finer than about 2⁻⁴⁶: 24 cycles on
   average (was 592).
+- For these kernels, a program with many `math::` functions takes about 15 % more compiler
+  instructions than with 0.15.0. Other programs compile as before.
 - Integers past 64 bits stay integers, of up to 256 bits, and no longer become fractions: a
   16.16 quotient takes 24 instructions (was 857), a store of 1/10000 steps times 2⁻⁵⁰ ones
   20 (1015), and a `double` that wraps around 78 (1961). A quotient restores its sign without
