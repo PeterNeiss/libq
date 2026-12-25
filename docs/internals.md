@@ -234,7 +234,9 @@ there is still one rounding. `quantity_action_ref` wraps a num's `policy_ref`, a
 t = x·r half turns and k = round(2t) quarter turns are exact, and only
 π·(t − k/2), at most π/4, is approximated. `exact()` gives Niven's rational values.
 The fast tiers do the same reduction in int64, and hand the rest to the radian kernels as
-a `double` or as a pair.
+a `double` or as a pair. `tan` divides their sine and cosine. An arc into such a unit is the
+radian kernel's result times d/(n·π), and `value_cast` across π one such product, each in
+both tiers.
 
 **Constraints.** Every operator is constrained on the number operation it runs, and
 each reason that it can be wrong is a deleted overload with a message, so `requires`

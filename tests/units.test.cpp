@@ -1457,7 +1457,7 @@ void trig_sweep() {
 template <class Q, class Out>
 void fine_trig(const Q& q) {
 #ifndef LIBQ_MATH_NO_FP
-    static_assert(ud::pi_trig_dd<Out, Q::reference, typename Q::rep>, "the double-double tier applies");
+    static_assert(ud::pi_dd<Out, Q::reference, typename Q::rep>, "the double-double tier applies");
 #endif
     const auto v = ud::value_of(q);
     EXPECT_EQ((ud::pi_trig<Out, false>(q).raw()), (ud::pi_trig_exact<Out, false>(q).raw())) << to_string(v);
@@ -1468,16 +1468,25 @@ void fine_trig_sweep(auto unit) {
     for (const auto v : values<typename Q::rep>)
         fine_trig<Q, Out>(Q{v, unit});
 }
-template <class Q, class Out>
-void fine_trig_random(auto unit) {
-    using V = typename Q::rep;
+// Values of V: spread over the grid, and close to its ends and to 0.
+template <class V>
+std::vector<V> spread_values(int n) {
     std::mt19937_64 gen{3};
     const auto      steps = static_cast<std::uint64_t>(ud::max_index_of<V>);
-    for (int i = 0; i < 3000; ++i) { // spread over the grid, and close to its ends
-        const std::uint64_t k = gen() % (steps + 1) >> (i % 3 == 0 ? gen() % 50 : 0);
-        const V v = V::from_raw(ud::raw_from_offset<V>(i % 2 ? k : steps - k), unsafe);
-        fine_trig<Q, Out>(Q{v, unit});
+    const auto      zero  = static_cast<std::uint64_t>(-static_cast<std::int64_t>(ud::slot_base<V>));
+    std::vector<V>  r;
+    for (int i = 0; i < n; ++i) {
+        std::uint64_t k = gen() % (steps + 1) >> (i % 3 == 0 ? gen() % 50 : 0);
+        if (i % 6 == 0 && zero < steps)
+            k = i % 4 == 0 ? zero + k % (steps - zero) : zero - k % (zero + 1);
+        r.push_back(V::from_raw(ud::raw_from_offset<V>(i % 2 ? k : steps - k), unsafe));
     }
+    return r;
+}
+template <class Q, class Out>
+void fine_trig_random(auto unit) {
+    for (const auto v : spread_values<typename Q::rep>(3000))
+        fine_trig<Q, Out>(Q{v, unit});
 }
 TEST(PiTierTest, fine_sines_of_degrees_and_turns_match_the_exact_engine) {
     using deg   = id<"[0..360] 1/8 [deg]">;
@@ -1521,6 +1530,33 @@ TEST(PiTierTest, value_cast_across_pi_matches_the_exact_engine) {
     cast_sweep<si::radian, id<"[-8..8] 1/1073741824 round_floor">, deg>(si::degree);
     cast_sweep<si::degree, id<"[-402..402] 1/100 round_half_even">, rad>(si::radian);
     cast_sweep<si::degree, id<"[-402..402] 1/65536 round_toward_zero">, rad>(si::radian);
+}
+
+// The double-double tier of value_cast, on both sides of π.
+template <auto U, class Out, class Q>
+void fine_cast(auto unit) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(q::math::detail::engine::dd_output<Out>, "the double-double tier applies");
+#endif
+    for (const auto v : spread_values<typename Q::rep>(3000)) {
+        const Q q{v, unit};
+        EXPECT_EQ((value_cast<U, Out>(q).numerical_value_in(U).raw()),
+                  (ud::pi_cast_exact<ud::conversion_factor<Q::reference.unit(), decltype(U)::value>, Out>(q).raw()))
+            << to_string(v);
+    }
+}
+TEST(PiTierTest, fine_value_casts_across_pi_match_the_exact_engine) {
+    using deg   = id<"[-360..360] 0x1p-30 [deg]">;
+    using tenth = id<"[-360..360] 1e-9 [deg]">;
+    using rad   = id<"[-7..7] 0x1p-45 [rad]">;
+    fine_cast<si::radian, id<"[-8..8] 0x1p-52 round_half_away">, deg>(si::degree);
+    fine_cast<si::radian, id<"[-8..8] 0x1p-80 round_floor">, deg>(si::degree);
+    fine_cast<si::radian, id<"[-8..8] 1e-24 round_half_even">, tenth>(si::degree);
+    fine_cast<si::radian, id<"[-1..2] 0x1p-55 round_ceil|clamp">, tenth>(si::degree);
+    fine_cast<si::degree, id<"[-402..402] 0x1p-46 round_toward_zero">, rad>(si::radian);
+    fine_cast<si::degree, id<"[-402..402] 1e-18 round_half_away">, rad>(si::radian);
+    fine_cast<si::degree, id<"[-402..402] 0x1p-85 round_half_away">, rad>(si::radian); // (the finest)
+    fine_cast<si::radian, id<"[-8..8] 0x1p-90 round_half_away">, deg>(si::degree);
 }
 
 // asin, acos, atan and atan2 straight into degrees: rounded once (against a long double reference, within half a
@@ -1575,6 +1611,52 @@ TEST(PiTierTest, arcs_into_degrees_round_once) {
     static_assert(ud::is_expected_v<decltype(math::atan2<narrow>(len{}, len{}))>);
     EXPECT_EQ(math::atan2<narrow>(len{1, si::metre}, len{-1, si::metre}).error(), error::overflow);
     EXPECT_TRUE((*math::atan2<narrow>(len{1, si::metre}, len{2, si::metre}) == 26.6_q * si::degree));
+}
+
+// The fast tiers of the arcs against the exact engine: outputs past the double's, inputs that are no doubles, units of
+// any size.
+template <class C, class In>
+void arcs_match(auto... units) {
+    namespace entry = q::math::detail::entry;
+    namespace e     = q::math::detail::engine;
+    int        bad  = 0;
+    const auto xs   = spread_values<In>(1500);
+    for (std::size_t i = 0; i < xs.size(); ++i) {
+        const auto x = xs[i], y = xs[(i * 7 + 1) % xs.size()];
+        bad += !(ud::pi_arc<entry::atan_fn, C>(x).numerical_value_in(units...).raw() ==
+                 ud::pi_arc_exact<entry::atan_fn, C>(x).raw());
+        bad += !(ud::pi_arc<entry::atan2_fn, C>(y, x).numerical_value_in(units...).raw() ==
+                 ud::pi_arc_exact<entry::atan2_fn, C>(y, x).raw());
+        if constexpr (upper_of<In> <= 1 && lower_of<In> >= -1) {
+            bad += !(ud::pi_arc<entry::asin_fn, C>(x).numerical_value_in(units...).raw() ==
+                     ud::pi_arc_exact<entry::asin_fn, C>(x).raw());
+            bad += !(ud::pi_arc<entry::acos_fn, C>(x).numerical_value_in(units...).raw() ==
+                     ud::pi_arc_exact<entry::acos_fn, C>(x).raw());
+        }
+    }
+    EXPECT_EQ(bad, 0);
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(e::dd_tier<typename C::rep, In> || e::fp_output<typename C::rep>, "a fast tier applies");
+#endif
+}
+TEST(PiTierTest, arcs_into_degrees_and_turns_match_the_exact_engine) {
+    using fine  = id<"[-1..1] 0x1p-50">;       // (no double by its bits)
+    using tenth = id<"[-1..1] 1e-17">;
+    using wide  = id<"[-1000000..1000000] 1e-12">;
+    arcs_match<id<"[-180..180] 0x1p-20 [deg] round_half_away">, fine>(si::degree);
+    arcs_match<id<"[-180..180] 1/1000 [deg] round_floor">, tenth>(si::degree);
+    arcs_match<id<"[-180..180] 0x1p-46 [deg] round_half_even">, fine>(si::degree);
+    arcs_match<id<"[-180..180] 1e-15 [deg] round_ceil">, tenth>(si::degree);
+    arcs_match<id<"[-180..180] 0x1p-54 [deg] round_toward_zero">, wide>(si::degree);
+    arcs_match<id<"[-180..180] 0x1p-80 [deg] round_half_away">, wide>(si::degree);
+    arcs_match<id<"[-1/2..1/2] 0x1p-60 [tr] round_half_away">, fine>(turn);
+    arcs_match<id<"[-1/2..1/2] 0x1p-84 [tr] round_floor">, wide>(turn);
+    arcs_match<id<"[-1..1] 0x1p-61 [Gtr] round_half_away">, tenth>(gturn);
+    // The finest notches of the lean kernels and of the full ones, where a wrong bound shows.
+    arcs_match<id<"[-180..180] 0x1p-59 [deg] round_half_away">, fine>(si::degree);
+    arcs_match<id<"[-180..180] 0x1p-60 [deg] round_half_away">, fine>(si::degree);
+    arcs_match<id<"[-180..180] 0x1p-86 [deg] round_half_away">, fine>(si::degree);
+    arcs_match<id<"[-180..180] 0x1p-86 [deg] round_floor">, tenth>(si::degree);
 }
 
 // A unit of many turns makes the angle of a small argument far smaller than the argument: the integer path had
@@ -1658,6 +1740,50 @@ TEST(PiTierTest, tan_of_degrees_rounds_once) {
     static_assert(ud::is_expected_v<decltype(math::tan<small>(deg{}))>);
     EXPECT_EQ(math::tan<small>(deg{89.5, si::degree}).error(), error::overflow);
     EXPECT_TRUE((*math::tan<small>(deg{30, si::degree}) == 0.577_q));
+}
+
+// tan's double-double tier: outputs past the double's, also next to a pole, where cot of the reduced angle is large.
+template <class Q, class Out>
+void fine_tan(auto unit) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(ud::pi_dd<Out, Q::reference, typename Q::rep>, "the double-double tier applies");
+#endif
+    for (const auto v : spread_values<typename Q::rep>(3000)) {
+        const Q q{v, unit};
+        EXPECT_TRUE((ud::pi_tan<Out>(q) == ud::pi_tan_exact<Out>(q))) << to_string(v);
+    }
+}
+// The integer path resolves a large tan as far as the double-double tier does: 128 bits more, however few the angle
+// has.
+static_assert(ud::pi_tan_facts<grid_number{1} / 180, id<"[-89..89] 1/8">>::near == 128);
+static_assert(ud::pi_tan_facts<grid_number{1} / 180, id<"[-89..89] 0x1p-120">>::near > 128);
+#ifndef LIBQ_MATH_NO_FP
+template <class Out>
+inline constexpr bool lean_first_tan = q::math::detail::engine::lean_first<Out, q::math::detail::engine::fp_tan>;
+#endif
+TEST(PiTierTest, fine_tan_matches_the_exact_engine) {
+    using deg   = id<"[-80..80] 0x1p-40 [deg]">;
+    using steep = id<"[-89.999..89.999] 1/1000 [deg]">;
+    using wide  = id<"[-700.25..700.25] 1/2 [deg]">;
+    using gons  = id<"[-99.99999..99.99999] 0.00001 [gon]">;
+    fine_tan<deg, id<"[-32..32] 0x1p-52 round_half_away">>(si::degree);
+    fine_tan<deg, id<"[-32..32] 0x1p-57 round_half_even">>(si::degree);
+    fine_tan<deg, id<"[-32..32] 0x1p-80 round_floor">>(si::degree);
+    fine_tan<steep, id<"[-100000..100000] 1e-14 round_ceil">>(si::degree);
+    fine_tan<steep, id<"[-100000..100000] 1e-20 round_half_away">>(si::degree);
+    fine_tan<wide, id<"[-512..512] 0x1p-50 round_toward_zero">>(si::degree);
+    fine_tan<wide, id<"[-4..4] 0x1p-50 round_half_away">>(si::degree);     // (an expected)
+    fine_tan<wide, id<"[-4..4] 0x1p-55 round_floor|clamp">>(si::degree);
+    fine_tan<gons, id<"[-10000000..10000000] 0x1p-38 round_half_away">>(gon);
+    // The finest notches of the lean kernels and of the full ones, where a wrong bound shows.
+    using flat = id<"[-60..60] 0x1p-40 [deg]">;
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(lean_first_tan<id<"[-2..2] 0x1p-66 round_half_away">>);
+    static_assert(!lean_first_tan<id<"[-2..2] 0x1p-67 round_half_away">>);
+#endif
+    fine_tan<flat, id<"[-2..2] 0x1p-66 round_half_away">>(si::degree);
+    fine_tan<flat, id<"[-2..2] 0x1p-92 round_half_away">>(si::degree);
+    fine_tan<flat, id<"[-2..2] 0x1p-92 round_floor">>(si::degree);
 }
 
 // tan's double tier decides only what the exact engine decides: every angle of degree, turn and gon grids
