@@ -538,7 +538,7 @@ namespace q
     template <num_like Out, bool Cos, quantity_like QR>
     constexpr Out pi_trig(const QR& q)
     {
-      constexpr q::reference R{QR::reference};
+      static constexpr q::reference R{QR::reference}; // (static: the lambdas below name it)
       q::math::detail::entry::require_rounding<Out>();
 #ifndef LIBQ_MATH_NO_FP
       using V = typename QR::rep;
@@ -629,6 +629,7 @@ namespace q
           }
           else
           {
+            static_cast<void>(b); // (Clang: a capture that is not used)
             v = K::template dd_value<Set>(a, bound);
             if constexpr (engine::dd_input_rel<In> != 0)
               bound += engine::dd_input_rel<In> * __builtin_fabs(a.Hi) * K::slope(a.Hi, v.Hi);
@@ -821,7 +822,7 @@ namespace q
     {
       q::math::detail::entry::require_rounding<Out>();
 #ifndef LIBQ_MATH_NO_FP
-      constexpr q::reference R{QR::reference};
+      static constexpr q::reference R{QR::reference}; // (static: the lambdas below name it)
       using V = typename QR::rep;
       return q::math::detail::entry::tiers<Out, pi_tan_fp<Out, R, V>, pi_dd<Out, R, V>>(
         [q](auto& r) -> bool { return pi_tan_double<Out, R, V>(q::detail::value_of(q), r); },
