@@ -88,6 +88,7 @@ notch such as 1/1000 has no bits to drop: it takes a multiplication.
 | 2⁻¹⁵, rounded down and kept in range | 0.6 | 0.5 |
 | 2⁻¹⁵, to the nearest | 0.8 | 0.8 |
 | 1/1000, to the nearest | 1.3 | 1.3 |
+| 1/10000 times 2⁻⁵⁰ onto 2⁻³⁶, past 64 bits | 3.0 | 4.0 |
 
 The shift alone, with no check, takes 0.4.
 
@@ -121,6 +122,11 @@ starts again with more if not. The C library promises no last digit and stops ea
 | [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a `double` correctly rounded | 20–23, by version | 13 | 17 |
 | `math::` onto 2⁻²⁰, every result correctly rounded | 17 | 22 | 22 |
 | `math::` onto 2⁻⁵², the same | 24 | 24 | 38 |
+
+An angle in turns or degrees is reduced exactly: its sine onto 2⁻⁵⁰ takes 62.
+
+Without `-mfma` (or `-march=x86-64-v3`, or `-march=native`) every fused multiply-add is a
+call into the C library, and a sine onto 2⁻⁵² takes 137. The results are the same.
 
 The test itself is cheap, as CORE-MATH shows for the one format whose closest cases have
 been searched. Two costs remain:
@@ -176,6 +182,7 @@ exceptions:
 |---|---|---|---|
 | a call that may fail | 4.0 | 5.0 | a `std::expected` carries an error code, not a `bool` |
 | `c = a + b` on [0, 200], into an `error_set` | 0.6 | 0.9 | the sum needs nine bits, and GCC compares it in 32 |
+| a product of 1/10000 steps and 2⁻⁵⁰ ones, onto 2⁻³⁶ | 3.0 | 4.0 | the clamp, and an offset for the sign |
 | `exp` onto 2⁻⁵² | 13 ² | 24 | the kernel, and a decision for any notch and rounding mode |
 | `atan` onto 2⁻⁵² | 17 ² | 38 | the same, and two divisions |
 

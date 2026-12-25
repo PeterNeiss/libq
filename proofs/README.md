@@ -57,7 +57,7 @@ set of products into the sums after them (`-ffp-contract=fast`). The theorems ho
 | `sqrt`, `cbrt`, `hypot` | `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism` | 0 and from 2⁻²⁵⁶ to 2⁴⁰⁰, every input of 64 bits |
 | `atan`, `atan2` | `atan_determinism`, `atan2_determinism` | any on the double tier (an x of `atan2` 0 or from 2⁻⁶⁴); 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier |
 | `asin`, `acos` | `arc_determinism` | all of [−1, 1] on the double tier; 0 or from 2⁻²⁵⁶ on the double-double tier |
-| `sin`, `cos` across π; `tan`; `value_cast` | `piTrig_determinism`; `piTan_determinism`; `piCast_determinism` | t = x·n/d half turns with a denominator of at most 2¹⁰³² (2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole); on the double tier every input that reduces in int64 |
+| `sin`, `cos` across π; `tan`; `value_cast` | `piTrig_determinism`; `piTan_determinism`; `piCast_determinism` | t = x·n/d half turns with a denominator of at most 2¹⁰³² (2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole); on the fast tiers every input that reduces in int64 |
 | `asin`, `acos`, `atan`, `atan2` into (n/d)·π | `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | as in radians, for n and d below 2⁵³ and d/n below 2⁴⁰, with up to 4096 bits on the integer path |
 
 That is as far as the fast tiers go.
@@ -142,7 +142,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/AsinCall.lean` | `arc_determinism` | `asin_fn`, `acos_fn` |
 | `Libq/PiCore.lean` | `trigSeries_holds`, `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
 | `Libq/PiCall.lean` | `pi_frame`, `pi_last`; `piCast_kernel`, `piCast_determinism` | `value_cast` across π, its double tier |
-| `Libq/PiTrig.lean` | `piTrig_kernel`, `piTrigExact_spec`, `sin_pi_rat`, `piTrig_determinism` | `pi_scaled::reduce`, `pi_trig_double`, `pi_trig_core::exact` |
+| `Libq/PiTrig.lean` | `piTrig_kernel`, `piTrigPairR_err`, `piTrigPair_result`, `piTrigExact_spec`, `sin_pi_rat`, `piTrig_determinism` | `pi_scaled::reduce`, `pi_trig_double`, `pi_trig_pair`, `pi_trig_core::exact` |
 | `Libq/PiTan.lean` | `piTan_kernel`, `piTanExact_spec`, `piTan_far`, `piTan_last`, `piTan_determinism` | `pi_tan_double`, `pi_tan_core::exact`, `pi_tan_facts` |
 | `Libq/PiArc.lean` | `piArc_kernel`, the radian cores as `ArcRun`, Niven's values, `piArc_gap`, `piArc_frame`; `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | `pi_arc_double`, `pi_arc_core::half_turns`, `pi_arc_facts`, `pi_arc` |
 | `Libq/LogB.lean` | `logB_determinism` | `ln10_q`, `log_k::log2`, `log10`, `logb_bound`, `exact_log`, `logb_core` |
@@ -152,8 +152,8 @@ A call that no tier answers takes the integer path in every build, so there is n
 These are the places where a proof needs more than the kernel's error bound.
 
 **Angles across π.** An angle x·(n/d)·π is t = ±x·n/d half turns, reduced exactly by k = round(2t) quarter turns: the
-double tier in int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approximated (`piReduce_spec`,
-`piTrigR_err`). `exact()` gives Niven's values, ±½ and ±1 where 6t is an integer (`piTrigExact_spec`); any other sin or
+fast tiers in int64, the integer path in wide integers, so only r = π·(2t − k)/2 is approximated (`piReduce_spec`,
+`piTrigR_err`). The double-double tier takes r as a pair, within 2⁻¹⁰⁰·|r| (`piTrigPairR_err`), into the radian kernels. `exact()` gives Niven's values, ±½ and ±1 where 6t is an integer (`piTrigExact_spec`); any other sin or
 cos that is not 0 is at least 1/den from it (`sin_pi_rat`, Jordan's inequality), which the deep step of 2·near − 16 bits
 resolves.
 

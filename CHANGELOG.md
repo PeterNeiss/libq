@@ -9,6 +9,7 @@
   has the same hash as with GCC.
 - `value_cast<Q>(q)` takes a quantity type across a factor of π too: degrees into
   `id<"[-7..7] 0x1p-40 [rad] round_half_away">`.
+- A page on [converting older software](docs/advanced/porting.md): what five ports taught.
 - `parse<T>(text)` of a `std::string_view` or `std::string` needs only `<q/id.hpp>`, and
   `abs(x)` without its namespace says where the function is.
 
@@ -50,8 +51,15 @@
   decides a result far past an end at once, on notches finer than about 2⁻⁴⁶: 24 cycles on
   average (was 592).
 - Integers past 64 bits stay integers, of up to 256 bits, and no longer become fractions: a
-  16.16 quotient takes 30 instructions (was 857), a store of 1/10000 steps times 2⁻⁵⁰ ones
-  101 (1015), and a `double` that wraps around 78 (1961).
+  16.16 quotient takes 24 instructions (was 857), a store of 1/10000 steps times 2⁻⁵⁰ ones
+  20 (1015), and a `double` that wraps around 78 (1961). A quotient restores its sign without
+  a branch, so signs at random cost nothing. A sum `a + r * t` with decimal constants, whose
+  lattice misses 0, takes a multiplication where it took a loop of divisions, and `+=` onto an
+  `unsafe` 64-bit type stays in 64 bits.
+- `math::sin` and `cos` of an angle in turns or degrees, onto notches past a `double`'s, have
+  the fast path that radians had: onto 2⁻⁵⁰, 62 cycles (was 470).
+- A `double` onto a decimal grid finer than about 2⁻⁵¹ takes 15 cycles (was 690):
+  `[-50..50] 1e-17`.
 
 ### Fixed
 

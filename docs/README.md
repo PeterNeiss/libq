@@ -33,6 +33,7 @@ details.
 | [The math engine](advanced/math-engine.md) | how results are rounded correctly, what is guaranteed, every function's domain, angles over many turns |
 | [Constants](advanced/constants.md) | the mathematical and physical constants |
 | [For fixed-point users](advanced/fixed-point.md) | Qm.n formats as grids, and with units |
+| [Converting older software](advanced/porting.md) | moving the arithmetic of a C or C++ program to libq: the order of work, old idioms, steps, traps |
 | [mdspan](advanced/mdspan.md) | nums as indices of `std::mdspan`, views of raw buffers, exact sums and matrix products, quantities |
 | [How close to native speed](advanced/native-speed.md) | when libq cannot be as fast as native code, and why; where it could be faster |
 | [Determinism](advanced/determinism.md) | which results are bit-identical across platforms, and the build rules |

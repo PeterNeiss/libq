@@ -2,6 +2,7 @@
 
 If you think in Qm.n, libq will feel familiar: it is fixed point, with the scale
 and the range in the type, so that the compiler tracks them.
+[Converting older software](porting.md) says how to move a program over.
 
 | In Q formats | In libq |
 |---|---|

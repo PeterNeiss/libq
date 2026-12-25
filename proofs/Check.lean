@@ -883,6 +883,23 @@ def check (f : Array String) : Bool := Id.run do
       | _ => none
     return 3 ≤ NS ∧ NS ≤ 9 ∧ 3 ≤ NC ∧ NC ≤ 10 ∧ trigRel NS NC ≤ 1001 / 1000 * d 10 -- what `TrigSize` asks
       ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52 ∧ v = d 13 ∧ bound = d 14 ∧ j = opt 15
+  | "pi_trig_dd" =>
+    let some o := parseOut f | return false
+    let cosine := z 7 = 1; let inRange := z 9 = 1
+    let ja := z 16; let B := (z 17).toNat
+    let k := (piQuarter ja B).1; let rem := (piQuarter ja B).2
+    let v (full : Bool) : DD ℚ := machine.piTrigPair full cosine k rem (B : ℚ)
+    let bound (full : Bool) : ℚ := machine.piTrigPairBound (if full then d 14 else d 13) (d 15) rem (B : ℚ)
+    let slot (full : Bool) : Option ℤ := match machine.ddAnswer o inRange (d 10) (d 11) (d 12) (v full) (bound full) with
+      | some (.slot j) => some j
+      | _ => none
+    return (v false).hi = d 18 ∧ (v false).lo = d 19 ∧ bound false = d 20
+      ∧ (v true).hi = d 21 ∧ (v true).lo = d 22 ∧ bound true = d 23
+      ∧ ((if z 8 = 1 then slot false else none) <|> slot true) = opt 25
+      -- what `piTrig_determinism` asks of the reduction, the sizes and the output
+      ∧ 0 < B ∧ B < 2 ^ 52 ∧ |ja| < 2 ^ 52 ∧ ddConsts o (d 10) (d 11) (d 12) (z 24).toNat
+      ∧ 412 / 10 ^ 24 ≤ d 13 ∧ 183 / 2 ^ 106 ≤ d 14 ∧ 302 / 100 / 2 ^ 106 ≤ d 15
+      ∧ (inRange → o.first * o.p ≤ -o.q ∧ (o.q : ℤ) ≤ o.last * o.p)
   | "pi_tan_fp" =>
     let some o := parseOut f | return false
     let NS := (z 7).toNat; let NC := (z 8).toNat

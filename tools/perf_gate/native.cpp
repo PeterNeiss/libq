@@ -7,6 +7,8 @@
 // The last line of a run is a hash of the results: _careful and _libq must agree.
 #include <q/id.hpp>
 #include <q/math.hpp>
+#include <q/units.hpp>
+#include <q/units/math.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -18,6 +20,10 @@
 #include <random>
 #include <string_view>
 #include <vector>
+
+namespace q::units { // (where a unit's text finds it)
+inline constexpr auto full_turn = unit<"tr", 2_q * pi * si::radian>;
+}
 
 using namespace q;
 using i16  = std::int16_t;
@@ -188,15 +194,15 @@ KERNEL void saturate_careful(const i16* RESTRICT a, const i16* RESTRICT b, i16* 
 KERNEL void saturate_libq(const s16* RESTRICT a, const s16* RESTRICT b, s16* RESTRICT c) { EACH(i) c[i] = a[i] + b[i]; }
 
 // quotient: onto 1/1024, rounded down; fraction: exactly
-using part      = id<"[1..60000]">;
+using share      = id<"[1..60000]">;
 using ratio     = id<"[0..60000] 1/1024 round_floor">;
-using fraction  = decltype(part{1} / part{1});
+using fraction  = decltype(share{1} / share{1});
 KERNEL void quotient_native(const double* RESTRICT a, const double* RESTRICT b, double* RESTRICT c) { EACH(i) c[i] = a[i] / b[i]; }
 KERNEL void quotient_careful(const u16* RESTRICT a, const u16* RESTRICT b, u32* RESTRICT c) {
     // (Exact: a dividend below 2^53 has no quotient that the double's rounding lifts to the next integer.)
     EACH(i) c[i] = static_cast<u32>(static_cast<i32>(static_cast<double>(a[i] * 1024) / static_cast<double>(b[i])));
 }
-KERNEL void quotient_libq(const part* RESTRICT a, const part* RESTRICT b, ratio* RESTRICT c) { EACH(i) c[i] = div<ratio>(a[i], b[i]); }
+KERNEL void quotient_libq(const share* RESTRICT a, const share* RESTRICT b, ratio* RESTRICT c) { EACH(i) c[i] = div<ratio>(a[i], b[i]); }
 struct reduced { u16 Num, Den; };
 KERNEL void fraction_careful(const u16* RESTRICT a, const u16* RESTRICT b, reduced* RESTRICT c) {
     EACH(i) {
@@ -204,7 +210,7 @@ KERNEL void fraction_careful(const u16* RESTRICT a, const u16* RESTRICT b, reduc
         c[i] = {static_cast<u16>(a[i] / g), static_cast<u16>(b[i] / g)};
     }
 }
-KERNEL void fraction_libq(const part* RESTRICT a, const part* RESTRICT b, fraction* RESTRICT c) { EACH(i) c[i] = a[i] / b[i]; }
+KERNEL void fraction_libq(const share* RESTRICT a, const share* RESTRICT b, fraction* RESTRICT c) { EACH(i) c[i] = a[i] / b[i]; }
 
 // sin, exp and atan, onto 2^-20 and 2^-52
 using angle = id<"[-4..4] 0x1p-20">;
@@ -223,6 +229,29 @@ KERNEL void atan52_libq(const angle* RESTRICT a, decltype(atan52(angle{}))* REST
 KERNEL void sin_native(const double* RESTRICT a, double* RESTRICT c) { EACH(i) c[i] = std::sin(a[i]); }
 KERNEL void sin20_libq(const angle* RESTRICT a, decltype(sin20(angle{}))* RESTRICT c) { EACH(i) c[i] = sin20(a[i]); }
 KERNEL void sin52_libq(const angle* RESTRICT a, decltype(sin52(angle{}))* RESTRICT c) { EACH(i) c[i] = sin52(a[i]); }
+
+// amplitude: a product in steps of 1/10000 · 2^-50, rounded onto 2^-36
+using amplitude = id<"[-30000..30000] 1/10000">;
+using arcs      = id<"[-60000..60000] 0x1p-36 clamp|round_half_away">;
+KERNEL void amplitude_careful(const i32* RESTRICT a, const i64* RESTRICT b, i64* RESTRICT c) {
+    constexpr i128 half = i128{5000} << 14; // of 10000·2^14
+    EACH(i) {
+        const i128 p = static_cast<i128>(a[i]) * b[i];
+        const u64  m = static_cast<u64>((p < 0 ? half - p : p + half) >> 18) / 625;
+        c[i] = p < 0 ? -static_cast<i64>(m) : static_cast<i64>(m);
+    }
+}
+KERNEL void amplitude_libq(const amplitude* RESTRICT a, const w50* RESTRICT b, arcs* RESTRICT c) { EACH(i) c[i] = mul<arcs>(a[i], b[i]); }
+
+// fine: a double onto 1e-17, to the nearest by its exact value
+using fine = id<"[-50..50] 1e-17 clamp|round_half_away">;
+KERNEL void fine_libq(const double* RESTRICT a, fine* RESTRICT c) { EACH(i) c[i] = fine::try_make(a[i]).value_or(fine{}); }
+
+// phase: the sine of an angle in turns
+using phase = id<"[0..1) 0x1p-50 [tr] wrap">;
+constexpr auto phase50 = [](phase x) { return math::sin<per<(std::int64_t{1} << 50)>>(x, round_half_away); };
+KERNEL void phase_native(const double* RESTRICT a, double* RESTRICT c) { EACH(i) c[i] = std::sin(6.283185307179586 * a[i]); }
+KERNEL void phase50_libq(const phase* RESTRICT a, decltype(phase50(phase{}))* RESTRICT c) { EACH(i) c[i] = phase50(a[i]); }
 
 // tens: a − a mod 10, which the reader sees stays in range, and the intervals do not
 using small = id<"[0..200]">;
@@ -387,7 +416,7 @@ int main(int argc, char** argv) {
     }
     {
         const auto a = integers<u16>(1, 60000), b = integers<u16>(1, 60000);
-        const auto x = nums<part>(a), y = nums<part>(b);
+        const auto x = nums<share>(a), y = nums<share>(b);
         const std::vector<double> d(a.begin(), a.end()), e(b.begin(), b.end());
         MAP(quotient_native, d, e, double) MAP(quotient_careful, a, b, u32) MAP(quotient_libq, x, y, ratio)
         MAP(fraction_careful, a, b, reduced) MAP(fraction_libq, x, y, fraction)
@@ -415,6 +444,22 @@ int main(int argc, char** argv) {
         for (double& v : d)
             v = static_cast<double>(random_bits() >> 11) * 0x1p-53 * 2000 - 1000;
         MAP1(in_native, d, i32) MAP1(in_careful, d, i32) MAP1(in_libq, d, cent_clamp)
+    }
+    {
+        constexpr i64 most = i64{1} << 51;
+        const auto    d = integers<i32>(-300000000, 300000000);
+        const auto    e = integers<i64>(-most, most);
+        const auto    u = nums<amplitude>(d);
+        const auto    v = nums<w50>(e);
+        MAP(amplitude_careful, d, e, i64) MAP(amplitude_libq, u, v, arcs)
+        std::vector<double> f(count), g(count);
+        std::vector<phase>  p;
+        for (std::size_t i = 0; i < f.size(); ++i) {
+            g[i] = static_cast<double>(random_bits() >> 14) * 0x1p-50;
+            f[i] = g[i] * 100 - 50;
+            p.push_back(phase{phase::rep::try_make(g[i]).value(), units::full_turn});
+        }
+        MAP1(fine_libq, f, fine) MAP1(phase_native, g, double) MAP1(phase50_libq, p, decltype(phase50(phase{})))
     }
     if (!known)
         return 1;

@@ -2703,6 +2703,53 @@ void pi_trig_attempts(int n)
     put(v), put(bound), put(decided, out), std::cout << '\n';
   }
 }
+// pi_trig_dd  pi_trig_pair onto Out of sin (Fn 0) or cos (1) of a QR (a π unit): whether the lean kernel goes first and
+//             every value is in range, dd_decide's constants, the two kernels' Abs and their Red, j·A and B, the value
+//             and the bound of the lean kernel and of the full one, the start precision, the index.
+template <bool Cos, class Out, class QR>
+void pi_trig_pairs(int n)
+{
+  constexpr q::reference R{QR::reference};
+  using V = typename QR::rep;
+  using S = q::detail::pi_scaled<q::magnitude_of(R.unit()).Ratio, V>;
+  using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
+  static_assert(q::detail::pi_trig_dd<Out, R, V>);
+  constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
+  constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+  constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
+  constexpr double margin{(engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52};
+  while (n-- > 0)
+  {
+    const V             x{random_num<V>()};
+    constexpr ddk::dd   c2{ddk::div(ddk::consts<ddk::dd>::Pi, ddk::dd{2.0 * static_cast<double>(S::b), 0})};
+    std::int64_t        rem;
+    const std::int64_t  k{S::reduce(x, rem)};
+    const ddk::dd       r{ddk::mul(c2, static_cast<double>(rem))};
+    const unsigned      qd{(static_cast<unsigned>(k) + (Cos ? 1u : 0u)) & 3u};
+    Out                 out{};
+    const bool          decided{q::detail::pi_trig_pair<Out, Cos, R, V>(x, out)};
+    output<Out>("pi_trig_dd");
+    put(std::int64_t{Cos}), put(std::int64_t{engine::lean_first<Out, engine::fp_sin>});
+    put(std::int64_t{engine::most_in_range<Out, engine::fp_sin>});
+    for (const double d : {lo, hi, margin, ddk::lean_trig::Abs, ddk::full_trig::Abs, ddk::trig_reduce_err})
+      put(d);
+    put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
+    const auto one = [&]<class Set>(Set)
+    {
+      double        bound;
+      const ddk::dd v{(qd & 1u) != 0 ? Set::cos(r, bound) : Set::sin(r, bound)};
+      const ddk::dd w{(qd & 2u) != 0 ? ddk::neg(v) : v};
+      put(w.Hi), put(w.Lo), put(bound + 0x1p-100 * __builtin_fabs(r.Hi));
+    };
+    one(ddk::lean{}), one(ddk::full{});
+    put(std::int64_t{engine::start_bits<Out>});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(out)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
 // pi_tan_fp   pi_tan_double onto Out of a QR (a π unit): trig_k's sizes, TanRel and AbsX, j·A and B, the value, the bound,
 //             the slot ("-" where it stops at a pole of its quotient).
 template <class Out, class QR>
@@ -2948,6 +2995,10 @@ void pi_functions()
   pi_trig_attempts<false, id<"[-1..1] 1/1048576 round_half_even|clamp">, id<"[-1000..1000] 1/4 [deg]">>(300);
   pi_trig_attempts<true, id<"[-1..1] 1/1099511627776 round_floor|clamp">, id<"[-1000..1000] 1/100 [deg]">>(300);
   pi_trig_attempts<true, id<"[-1..1] 1/1024 round_ceil|clamp">, id<"[-360..360] [deg]">>(200);
+  pi_trig_pairs<false, id<"[-1..1] 0x1p-50 round_half_away|clamp">, id<"[0..1) 0x1p-50 [tr]">>(120);
+  pi_trig_pairs<true, id<"[-1..1] 0x1p-60 round_floor|clamp">, id<"[-1000..1000] 1/1000 [deg]">>(120);
+  pi_trig_pairs<false, id<"[-1/2..1/2] 0x1p-52 round_toward_zero|clamp">, id<"[-1000..1000] 1/4 [deg]">>(120);
+  pi_trig_pairs<true, id<"[-1..1] 1/1000000000000000000000000 round_half_even|clamp">, id<"[-400..400] 1/1000000000 [gon]">>(120);
   pi_tan_paths<id<"[-512..512] 1/4096 round_half_away|clamp">, id<"[-89.75..89.75] 1/4 [deg]">, true>(150);
   pi_tan_paths<id<"[-8..8] 1/1048576 round_half_even|clamp">, id<"[-80..80] 1/64 [deg]">, true>(150);
   pi_tan_paths<id<"[-512..512] 1/65536 round_floor|clamp">, id<"[-3..3] 1/1002 [tr]">>(150);

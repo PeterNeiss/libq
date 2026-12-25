@@ -44,8 +44,7 @@ namespace q::detail
         static_assert(integer_storage<L> && integer_storage<R>);
         constexpr grid_number U{unit_of<L> * unit_of<R>};
         using W = index_work_t<result, L, unit_of<L>, R, unit_of<R>, U>;
-        return from_value_in_units<result, U>(value_in_units<W, unit_of<L>>(lhs)
-                                              * value_in_units<W, unit_of<R>>(rhs));
+        return from_value_in_units<result, U>(product_in_units<W, unit_of<L>, unit_of<R>>(lhs, rhs));
       }
     }
   };
