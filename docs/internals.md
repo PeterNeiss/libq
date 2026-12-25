@@ -233,6 +233,8 @@ there is still one rounding. `quantity_action_ref` wraps a num's `policy_ref`, a
 **Trigonometry of degrees.** `engine::pi_trig_core` takes x in a unit of r·π. Then
 t = x·r half turns and k = round(2t) quarter turns are exact, and only
 π·(t − k/2), at most π/4, is approximated. `exact()` gives Niven's rational values.
+The fast tiers do the same reduction in int64, and hand the rest to the radian kernels as
+a `double` or as a pair.
 
 **Constraints.** Every operator is constrained on the number operation it runs, and
 each reason that it can be wrong is a deleted overload with a message, so `requires`

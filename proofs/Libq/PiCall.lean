@@ -6,8 +6,8 @@ public import Libq.PiCore
 # The functions across π store the same result in every build
 
 `units/math.hpp`: sin, cos and tan of angles with a factor of π, arcs into such units, and `value_cast` across π.
-Each has a double tier and the integer path; no double-double tier. The frame is `every_tier` with that tier left out,
-and each function says how the integer path decides wherever its double tier does.
+Each has a double tier and the integer path; sin and cos have a double-double tier too (`PiTrig.lean`). The frame here is
+`every_tier` with that tier left out, and each function says how the integer path decides wherever its double tier does.
 -/
 
 @[expose] public section

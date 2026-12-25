@@ -409,7 +409,8 @@ namespace q
       const unsigned qd{(static_cast<unsigned>(k) + (Cos ? 1u : 0u)) & 3u};
       const double   p {(qd & 1u) != 0 ? fpk::cos_poly<K::NC>(r) : fpk::sin_poly<K::NS>(r)};
       const double   v {(qd & 2u) != 0 ? -p : p};
-      return engine::fp_decide<Out>(v, K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny, out);
+      return engine::fp_decide<Out, engine::most_in_range<Out, engine::fp_sin>>(
+        v, K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny, out);
     }
 
     // The double-double tier: the same exact reduction, and r = rem·(π/(2B)) as a pair, within 2^-100·|r| of the reduced
