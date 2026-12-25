@@ -135,7 +135,8 @@ namespace q::detail
       return r;
     }();
 
-    // A Den past 64 bits as a product of two divisors: ⌊t/(a·b)⌋ = ⌊⌊t/a⌋/b⌋. Decimal steps and units give small primes.
+    // A Den past 64 bits as a product of two divisors: ⌊t/(a·b)⌋ = ⌊⌊t/a⌋/b⌋.
+    // Decimal steps and units give small primes.
     static constexpr std::pair<grid_int, grid_int> factors = []
     {
       std::pair<grid_int, grid_int> r{grid_int{1}, den};

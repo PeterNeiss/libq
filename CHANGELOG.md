@@ -9,6 +9,7 @@
   has the same hash as with GCC.
 - `value_cast<Q>(q)` takes a quantity type across a factor of π too: degrees into
   `id<"[-7..7] 0x1p-40 [rad] round_half_away">`.
+- A page on [converting older software](docs/advanced/porting.md): what five ports taught.
 - `parse<T>(text)` of a `std::string_view` or `std::string` needs only `<q/id.hpp>`, and
   `abs(x)` without its namespace says where the function is.
 

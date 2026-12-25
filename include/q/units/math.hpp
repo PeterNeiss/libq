@@ -413,8 +413,9 @@ namespace q
         v, K::Rel * __builtin_fabs(v) + 0x1p-50 * __builtin_fabs(r) + fpk::tiny, out);
     }
 
-    // The double-double tier: the same exact reduction, and r = rem·(π/(2B)) as a pair, within 2^-100·|r| of the reduced
-    // angle, which moves sin and cos by at most as much. The radian kernels take r (dd.hpp's lean and full sets).
+    // The double-double tier: the same exact reduction, and r = rem·(π/(2B)) as a pair, within 2^-100·|r| of
+    // the reduced angle, which moves sin and cos by at most as much.
+    // The radian kernels take r (dd.hpp's lean and full sets).
     template <num_like Out, reference R, class V>
     inline constexpr bool pi_trig_dd = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
                                     && q::math::detail::engine::fp_tier_available
