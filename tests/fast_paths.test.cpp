@@ -722,6 +722,7 @@ TEST(FastPathTest, products_of_wide_counts_match_the_exact_store) {
     count_products<id<"[-10..10] 1/3">, id<"[1/7..50/7] 1/14">, wave50>();
     count_products<q16_16, q16_16, q16_16>();
     count_products<id<"[-60000..60000] 0x1p-36">, id<"[-30000..30000] 1/10000">, wave50>(); // Den = 5^4·2^18
+    count_products<id<"[-1000..1000] 1/3486784401">, id<"[-9e18..9e18]">, id<"[-9e18..9e18]">>(); // three limbs
 }
 // The product of two counts of up to 64 bits, exact in two limbs and in more: its signs and its ends.
 template <class A, class B>
@@ -752,6 +753,21 @@ TEST(FastPathTest, constant_divisors_with_twos_match_the_exact_store) {
         (count_stores<id<"[-60000..60000] 0x1p-36">, odd_and_twos<13 + D, 54>>(), ...);
     }(std::make_integer_sequence<int, 6>{});
 }
+// R's values at every half notch of L around 0, and up to three of R's own steps beside it.
+template <class L, class R>
+void next_to_ties() {
+    using W = bd::wide_sint<4>;
+    const W zero = static_cast<W>(bd::exact_quotient(-lower_of<R>, notch_of<R>));
+    const W half = static_cast<W>(bd::exact_quotient(notch_of<L>, notch_of<R> * grid_number{2}));
+    under_every_policy([&]<policy_flag F>() {
+        if constexpr (bd::may_store<L, R, F>)
+            for (int k = -7; k <= 7; ++k)
+                for (int d = -3; d <= 3; ++d) {
+                    const R x = R::from_raw(bd::raw_of_slot<R>(zero + W{k} * half + W{d}), unsafe);
+                    same_result<L, F>(fast_store<L, F>(x), exact_store<L, F>(x), x);
+                }
+    });
+}
 template <int Twos>
 using past_64_bits = id<key{grid{{grid_number{-2}, grid_number{2}},
                                  grid_number{1} / (grid_number{81} * grid_number{298023223876953125} * power<Twos>)}}>;
@@ -759,6 +775,9 @@ TEST(FastPathTest, constant_divisors_past_64_bits_match_the_exact_store) {
     count_stores<id<"[-1..1] 0x1p-50">, past_64_bits<43>>();
     count_stores<id<"[-1..1] 0x1p-20">, past_64_bits<10>>();
     count_stores<id<"[-1..1] 1/1000">, past_64_bits<3>>();
+    next_to_ties<id<"[-1..1] 0x1p-40">, past_64_bits<43>>();
+    next_to_ties<id<"[-1..1] 0x1p-8">, past_64_bits<10>>();
+    next_to_ties<id<"[-60000..60000] 0x1p-36">, odd_and_twos<13, 54>>(); // and one of 64 bits past a shift
 }
 TEST(FastPathTest, quotients_of_wide_counts_match_the_exact_store) {
     count_quotients<q16_16, q16_16, q16_16>();
