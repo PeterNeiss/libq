@@ -123,7 +123,8 @@ starts again with more if not. The C library promises no last digit and stops ea
 | `math::` onto 2⁻²⁰, every result correctly rounded | 17 | 22 | 22 |
 | `math::` onto 2⁻⁵², the same | 23 | 19 | 26 |
 
-An angle in turns or degrees is reduced exactly: its sine onto 2⁻⁵⁰ takes 62.
+An angle in turns or degrees is reduced exactly: its sine onto 2⁻⁵⁰ takes 62, its tangent
+onto 2⁻⁵² 138. An arcsine into degrees takes 130 there, an arctangent 102.
 
 Without `-mfma` (or `-march=x86-64-v3`, or `-march=native`) every fused multiply-add is a
 call into the C library, and a sine onto 2⁻⁵² takes 137. The results are the same.

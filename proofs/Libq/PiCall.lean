@@ -1,13 +1,13 @@
 module
 
-public import Libq.PiCore
+public import Libq.PiPair
 
 /-!
 # The functions across π store the same result in every build
 
 `units/math.hpp`: sin, cos and tan of angles with a factor of π, arcs into such units, and `value_cast` across π.
-Each has a double tier and the integer path; sin and cos have a double-double tier too (`PiTrig.lean`). The frame here is
-`every_tier` with that tier left out, and each function says how the integer path decides wherever its double tier does.
+Each has a double tier, a double-double one and the integer path. The frame here is `every_tier`, and each function says how
+the integer path decides wherever its fast tiers do.
 -/
 
 @[expose] public section
@@ -17,8 +17,8 @@ open Real
 
 /-! ## The frame -/
 
-/-- **The frame of the π functions**: the double tier and the integer path; `last` says that some precision of the
-integer path decides wherever the double tier does. -/
+/-- **The frame of the π functions**: `last` says that some precision of the integer path decides wherever the double tier
+does, and `narrow` the same for the double-double one. -/
 theorem pi_frame {c : Call} {o : Out} {run : ℕ → Approx} {Ws : List ℕ} {quick : ℕ → Quick}
     (hs : c.steps = steps run quick Ws) (holds : ∀ V ∈ Ws, (run V).Holds c.y)
     (exact_eq : ∀ r, c.exact = some r → c.y = r)
@@ -28,14 +28,17 @@ theorem pi_frame {c : Call} {o : Out} {run : ℕ → Approx} {Ws : List ℕ} {qu
       KernelResult (value b) (bound b) c.y)
     (last : dbl = true → c.exact = none → ∀ b j, ¬pole b → b.fpDecide o (value b) (bound b) = some j →
       ∃ V ∈ Ws, (o.decide (run V)).isSome)
+    {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
+    {ddb : Build → Bool → ℝ} {far : Build → Bool → Prop}
+    (ddk : dd = true → ∀ b full, ¬far b full → DdResult (ddv b full) (ddb b full) c.y ∧ (c.exact = none → c.Narrow o))
     {fast : Build → Option Stored} {inRange : Bool}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
-      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s))
+      ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ b.ddAnswer o inRange lo hi margin (ddv b full) (ddb b full) = some s))
     (hr : inRange = true → o.Holds c.y) (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   refine every_tier (inRange := inRange) hr exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound)
-    (pole := pole) (fun hb b j np hj => ⟨double hb b j np hj, fun hz => ?_⟩) (dd := false) (lo := 0) (hi := 0)
-    (margin := 0) (by simp) (ddv := fun _ _ => ⟨0, 0⟩) (ddb := fun _ _ => 0) (far := fun _ _ => True) (by simp)
-    (fun b s h => ?_) b₁ b₂
+    (pole := pole) (fun hb b j np hj => ⟨double hb b j np hj, fun hz => ?_⟩) hd (ddv := ddv) (ddb := ddb) (far := far) ddk hf
+    b₁ b₂
   · rw [hs] at h
     simp only [steps, List.mem_map] at h
     obtain ⟨V, hV, rfl⟩ := h
@@ -43,9 +46,17 @@ theorem pi_frame {c : Call} {o : Out} {run : ℕ → Approx} {Ws : List ℕ} {qu
     exact hq V
   · obtain ⟨V, hV, hd⟩ := last hb hz b j np hj
     exact .inl ⟨_, by rw [hs]; exact List.mem_map.2 ⟨V, hV, rfl⟩, rfl, hd⟩
-  · rcases hf b s h with h | h
-    · exact .inl h
-    · exact .inr (.inl h)
+
+/-- A precision past 4·W narrows its interval far below the part of a notch that the double-double tier's margin leaves. -/
+theorem pi_narrow {c : Call} {o : Out} {run : ℕ → Approx} {Ws : List ℕ} {quick : ℕ → Quick} (hs : c.steps = steps run quick Ws)
+    {V W : ℕ} (hV : V ∈ Ws) (h : W + 48 ≤ V) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (holds : (run V).Holds c.y)
+    (ne : (run V).error ≠ 2 ^ 64 - 1) (w : 2 * ((run V).error : ℝ) * 2 ^ (-(run V).scale) ≤ 1 / 2 ^ V) : c.Narrow o := by
+  refine ⟨_, by rw [hs]; exact List.mem_map.2 ⟨V, hV, rfl⟩, rfl, .inr ⟨holds, ne, ?_⟩⟩
+  have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+  calc _ ≤ 1 / 2 ^ V * 2 ^ ((W : ℤ) - 9) := mul_le_mul w hf' f₀ (by positivity)
+    _ = 2 ^ (-(V : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num), zpow_neg, zpow_natCast, one_div]
+    _ ≤ 2 ^ (-57 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
+    _ ≤ _ := by rw [U_val]; norm_num
 
 theorem exists_last {W bits : ℕ} (hb : bits ≤ 2048) : ∃ V ∈ precisions W bits, 4 * W ≤ V ∧ W + bits ≤ V := by
   unfold precisions
@@ -264,18 +275,19 @@ theorem piScale_gap (up : Bool) {num : ℤ} {den near : ℕ} (hn : num ≠ 0) (h
 
 set_option maxHeartbeats 1000000 in
 /-- **value_cast across π stores the same result in every build**, for t = num/den with |t| ≤ 2^Bits and den ≤ 2^near
-(`input_bits` of the input and the factor's bits: the deep step). The double tier reads t as j·A/B, j·A an integer below
+(`input_bits` of the input and the factor's bits: the deep step). The fast tiers read t as j·A/B, j·A an integer below
 2^53 and B below 2^52 (`pi_scaled::ints`). -/
 theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0 < den) {Bits near W : ℕ}
     (hB : |(num / den : ℝ)| ≤ 2 ^ Bits) (hden : den ≤ 2 ^ near) (hnb : near ≤ 2048) (hW : 16 ≤ W)
     (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} {ja : ℤ} {B : ℕ}
-    (hdbl : dbl = true → o.Small ∧ (ja : ℝ) / B = num / den ∧ |ja| < 2 ^ 53 ∧ 0 < B ∧ B < 2 ^ 52)
+    {dbl dd : Bool} {ja : ℤ} {B : ℕ} (hints : dbl = true ∨ dd = true → (ja : ℝ) / B = num / den ∧ |ja| < 2 ^ 53 ∧ 0 < B ∧ B < 2 ^ 52)
+    (hdbl : dbl = true → o.Small) {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (piCastCall up Bits num den near W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.piCastDouble up ja B) (b.piCastBound (b.piCastDouble up ja B))).bind
-          (o.finish false) = some s))
+          (o.finish false) = some s)
+      ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (b.piCastPair up ja B) (b.piCastPairBound (b.piCastPair up ja B).hi) = some s))
     (b₁ b₂ : Build) :
     (piCastCall up Bits num den near W quick).result o fast b₁ = (piCastCall up Bits num den near W quick).result o fast b₂ := by
   have exact_eq : ∀ r, (piCastCall up Bits num den near W quick).exact = some r
@@ -283,15 +295,26 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
     unfold piCastCall at h ⊢; dsimp only at h ⊢; split_ifs at h with h0; cases h; simp [h0, piScaleValue]
   have holds : ∀ V ∈ precisions W near, (piScaleCore up Bits num den V).Holds (piCastCall up Bits num den near W quick).y :=
     fun V _ => (piScaleCore_spec up hd hB V).1
+  -- the double-double tier
+  have pairs : dd = true → ∀ (b : Build) (_ : Bool), ¬False → DdResult (b.piCastPair up ja B)
+      (b.piCastPairBound (b.piCastPair up ja B).hi) (piCastCall up Bits num den near W quick).y
+        ∧ ((piCastCall up Bits num den near W quick).exact = none → (piCastCall up Bits num den near W quick).Narrow o) :=
+    fun h b _ _ => by
+    obtain ⟨hr, h53, hB0, hB52⟩ := hints (.inr h)
+    have k := piCastPair_result b up h53 hB0 hB52
+    rw [hr] at k
+    obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hnb
+    obtain ⟨s₁, s₂, s₃⟩ := piScaleCore_spec up hd hB V
+    exact ⟨k, fun _ => pi_narrow rfl hV (by omega) hf' s₁ s₂ s₃.le⟩
   rcases eq_or_ne num 0 with rfl | hn
   · -- at 0 the double tier's answer is the exact one
     refine pi_frame (c := piCastCall up Bits 0 den near W quick) (inRange := false) rfl holds exact_eq hq (dbl := false) (by simp)
-      (value := fun _ => 0) (bound := fun _ => 0) (pole := fun _ => False) (by simp) (by simp) (fun b s h => ?_) (by simp)
-      b₁ b₂
-    rcases hf b s h with h | ⟨hb, h⟩
+      (value := fun _ => 0) (bound := fun _ => 0) (pole := fun _ => False) (by simp) (by simp) hdd (far := fun _ _ => False) pairs
+      (fun b s h => ?_) (by simp) b₁ b₂
+    rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
     · exact .inl h
     · left
-      obtain ⟨-, hr, -, hB0, -⟩ := hdbl hb
+      obtain ⟨hr, -, hB0, -⟩ := hints (.inl hb)
       have j0 : ja = 0 := by
         have : (ja : ℝ) / B = 0 := by rw [hr]; simp
         have B₀ : (B : ℝ) ≠ 0 := by exact_mod_cast hB0.ne'
@@ -316,8 +339,9 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
       rw [y0] at fin
       simp only [Rat.cast_zero]
       exact congrArg some fin.symm
+    · exact .inr (.inr ⟨hb, true, not_false, h⟩)
   have jn : dbl = true → ja ≠ 0 := fun h hj => by
-    obtain ⟨-, hr, -, hB0, -⟩ := hdbl h
+    obtain ⟨hr, -, hB0, -⟩ := hints (.inl h)
     have d₀ : (den : ℝ) ≠ 0 := by exact_mod_cast hd.ne'
     have : (num / den : ℝ) = 0 := by rw [← hr, hj]; simp
     rw [div_eq_zero_iff] at this
@@ -325,17 +349,19 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
   have kern : dbl = true → ∀ b : Build, KernelResult (b.piCastDouble up ja B) (b.piCastBound (b.piCastDouble up ja B))
       (piCastCall up Bits num den near W quick).y ∧ |b.piCastDouble up ja B - (piCastCall up Bits num den near W quick).y|
         + 1 / 2 ^ 55 * |b.piCastDouble up ja B| ≤ 5 / 4 * b.piCastBound (b.piCastDouble up ja B) := fun h b => by
-    obtain ⟨-, hr, h53, hB0, hB52⟩ := hdbl h
+    obtain ⟨hr, h53, hB0, hB52⟩ := hints (.inl h)
     have k := piCast_kernel b up (jn h) h53 hB0 hB52
     change KernelResult _ _ (piScaleValue up (num / den)) ∧ |_ - piScaleValue up (num / den)| + _ ≤ _
     rw [← hr]; exact k
-  refine pi_frame (c := piCastCall up Bits num den near W quick) (inRange := false) rfl holds exact_eq hq (dbl := dbl) (fun h => (hdbl h).1)
+  refine pi_frame (c := piCastCall up Bits num den near W quick) (inRange := false) rfl holds exact_eq hq (dbl := dbl) hdbl
     (value := fun b => b.piCastDouble up ja B) (bound := fun b => b.piCastBound (b.piCastDouble up ja B))
-    (pole := fun _ => False) (fun h b j _ _ => (kern h b).1) (fun h _ b j _ hj => ?_) (fun b s h => ?_) (by simp) b₁ b₂
-  · refine piCast_last hW hnb hf' (fun V => piScaleCore_spec up hd hB V) ?_ b (hdbl h).1 (kern h b).1 (kern h b).2 hj
+    (pole := fun _ => False) (fun h b j _ _ => (kern h b).1) (fun h _ b j _ hj => ?_) hdd (far := fun _ _ => False) pairs
+    (fun b s h => ?_) (by simp) b₁ b₂
+  · refine piCast_last hW hnb hf' (fun V => piScaleCore_spec up hd hB V) ?_ b (hdbl h) (kern h b).1 (kern h b).2 hj
     refine le_trans (pow_le_pow' (by omega)) (piScale_gap up hn hd hden)
-  · rcases hf b s h with h | ⟨hb, h⟩
+  · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
     · exact .inl h
-    · exact .inr ⟨hb, not_false, h⟩
+    · exact .inr (.inl ⟨hb, not_false, h⟩)
+    · exact .inr (.inr ⟨hb, true, not_false, h⟩)
 
 end Libq

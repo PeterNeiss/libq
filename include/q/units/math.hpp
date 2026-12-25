@@ -417,7 +417,7 @@ namespace q
     // the reduced angle, which moves sin and cos by at most as much.
     // The radian kernels take r (dd.hpp's lean and full sets).
     template <num_like Out, reference R, class V>
-    inline constexpr bool pi_trig_dd = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
+    inline constexpr bool pi_dd = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
                                     && q::math::detail::engine::fp_tier_available
                                     && q::math::detail::engine::dd_output<Out>;
     template <num_like Out, bool Cos, reference R, class V>
@@ -473,6 +473,32 @@ namespace q
         t = sr / cr;
       return engine::fp_decide<Out>(t, (K::TanRel + 0x1p-50) * __builtin_fabs(t) + fpk::tiny, out);
     }
+
+    // The double-double tier for it: r as for sin and cos, and the quotient of the radian kernels' pairs. cot = c/s has
+    // tan's bound, as s and c trade places in it, and r's error moves either by 1 + t² times as much.
+    template <num_like Out, reference R, class V>
+    inline bool pi_tan_pair(const V& x, Out& out) noexcept
+    {
+      namespace engine = q::math::detail::engine;
+      namespace ddk    = q::math::detail::dd;
+      using S = pi_scaled<magnitude_of(R.unit()).Ratio, V>;
+      constexpr ddk::dd  c2{ddk::div(ddk::consts<ddk::dd>::Pi, ddk::dd{2.0 * static_cast<double>(S::b), 0})};
+      std::int64_t       rem;
+      const std::int64_t k{S::reduce(x, rem)};
+      const bool         odd{(k & 1) != 0};
+      if (odd && rem == 0) // a pole, which the grid does not hold
+        return false;
+      const ddk::dd r{ddk::mul(c2, static_cast<double>(rem))};
+      return engine::dd_attempts<Out, engine::lean_first<Out, engine::fp_tan>, false>(
+        [r, odd]<class Set>(double& bound)
+        {
+          const auto    sc{Set::sincos(r)};
+          const ddk::dd t {odd ? ddk::div(ddk::neg(sc.Cos), sc.Sin) : ddk::div(sc.Sin, sc.Cos)};
+          bound = Set::tan_bound(r.Hi, t.Hi) + 0x1p-100 * __builtin_fabs(r.Hi) * (1 + t.Hi * t.Hi);
+          return t;
+        },
+        out);
+    }
 #endif
 
     // A π unit's rational factor Ratio = ±n/d as the π cores take it: its sign,
@@ -512,11 +538,11 @@ namespace q
     template <num_like Out, bool Cos, quantity_like QR>
     constexpr Out pi_trig(const QR& q)
     {
-      constexpr q::reference R{QR::reference};
+      static constexpr q::reference R{QR::reference}; // (static: the lambdas below name it)
       q::math::detail::entry::require_rounding<Out>();
 #ifndef LIBQ_MATH_NO_FP
       using V = typename QR::rep;
-      return q::math::detail::entry::tiers<Out, pi_trig_fp<Out, Cos, R, V>, pi_trig_dd<Out, R, V>>(
+      return q::math::detail::entry::tiers<Out, pi_trig_fp<Out, Cos, R, V>, pi_dd<Out, R, V>>(
         [q](auto& r) -> bool { return pi_trig_double<Out, Cos, R, V>(q::detail::value_of(q), r); },
         [q](auto& r) -> bool { return pi_trig_pair<Out, Cos, R, V>(q::detail::value_of(q), r); },
         [q] { return pi_trig_exact<Out, Cos>(q); });
@@ -534,27 +560,86 @@ namespace q
       && q::detail::fits_rational(magnitude_of(C::reference.unit()).Ratio);
 
 #ifndef LIBQ_MATH_NO_FP
-    // The double tier of pi_arc: the radian kernel's value v within its bound, times c = fl(d/(n·π)) (within 3·2^-53
-    // of its value, the product within 2^-53 more), so v·c is within bound·c + 2^-51·|v·c| of the angle in C's unit.
-    template <q::math::detail::engine::arc_fn Fn, num_like Out, class... In>
-    inline bool pi_arc_double(double c, Out& out, const In&... x) noexcept
+    template <q::math::detail::engine::arc_fn Fn>
+    using pi_arc_kernel = std::conditional_t<
+      Fn == q::math::detail::engine::arc_fn::atan2, q::math::detail::engine::fp_atan2,
+      std::conditional_t<Fn == q::math::detail::engine::arc_fn::atan, q::math::detail::engine::fp_atan,
+                         std::conditional_t<Fn == q::math::detail::engine::arc_fn::asin,
+                                            q::math::detail::engine::fp_asin, q::math::detail::engine::fp_acos>>>;
+
+    // The double tier of pi_arc: the radian kernel's value v within its bound, the input's rounding in it, times
+    // c = fl(d/(n·π)) (within 3·2^-53 of its value, the product within 2^-53 more), so v·c is within
+    // bound·c + 2^-51·|v·c| of the angle in C's unit.
+    template <q::math::detail::engine::arc_fn Fn, num_like Out, class In, class... InX>
+    inline bool pi_arc_double(double c, Out& out, const In& a, const InX&... a2) noexcept
     {
       namespace engine = q::math::detail::engine;
       namespace fpk    = q::math::detail::fp;
-      double bound{0}, v{0};
+      const double x{engine::input_double(a)};
+      double       bound{0}, v{0};
       if constexpr (Fn == engine::arc_fn::atan2)
       {
-        v = fpk::atan_k<fpk::full_bits>::atan2(engine::input_double(x...[0]), engine::input_double(x...[1]), bound);
-        bound += engine::input_rel<In...[0]> + engine::input_rel<In...[1]>;
+        v = fpk::atan_k<fpk::full_bits>::atan2(x, engine::input_double(a2...), bound);
+        bound += (engine::input_rel<In> + ... + engine::input_rel<InX>);
       }
-      else if constexpr (Fn == engine::arc_fn::atan)
-        v = fpk::atan_k<fpk::full_bits>::atan(engine::input_double(x...[0]), bound);
-      else if constexpr (Fn == engine::arc_fn::asin)
-        v = fpk::asin_k<fpk::full_bits>::asin(engine::input_double(x...[0]), bound);
       else
-        v = fpk::asin_k<fpk::full_bits>::acos(engine::input_double(x...[0]), bound);
+      {
+        using K = pi_arc_kernel<Fn>;
+        v = K::template value<fpk::full_bits>(x, bound);
+        if constexpr (!engine::fp_exact_input<In>)
+          bound += engine::input_rel<In> * __builtin_fabs(x) * K::slope(x, v);
+      }
       const double y{v * c};
       return engine::fp_decide<Out>(y, bound * c * (1 + 0x1p-50) + 0x1p-51 * __builtin_fabs(y) + fpk::tiny, out);
+    }
+
+    // The double-double tier: the radian kernel's pair within its bound, the input's rounding in it, times c as a pair,
+    // so that v·c is within bound·c + 2^-100·|v·c| of the angle. The lean kernel goes first where it does in radians:
+    // Mag, the bits of the largest angle, counts C's unit.
+    template <class K, int Scale>
+    struct pi_arc_bits
+    {
+      static constexpr int Mag       = K::Mag + Scale;
+      static constexpr int LeanLimit = K::LeanLimit;
+    };
+    template <std::uint64_t N, std::uint64_t D>
+    inline constexpr q::math::detail::dd::dd pi_arc_scale{q::math::detail::dd::div(
+      q::math::detail::dd::dd{static_cast<double>(D), 0},
+      q::math::detail::dd::mul(q::math::detail::dd::consts<q::math::detail::dd::dd>::Pi, static_cast<double>(N)))};
+    template <q::math::detail::engine::arc_fn Fn, std::uint64_t N, std::uint64_t D, num_like Out, class In,
+              class... InX>
+    inline bool pi_arc_pair(Out& out, const In& x, const InX&... x2) noexcept
+    {
+      namespace engine = q::math::detail::engine;
+      namespace ddk    = q::math::detail::dd;
+      using K          = pi_arc_kernel<Fn>;
+      using unit       = pi_arc_bits<K, std::bit_width(D) - std::bit_width(N)>;
+      const ddk::dd a{engine::dd_read(x)};
+      ddk::dd       b{};
+      if constexpr (Fn == engine::arc_fn::atan2)
+        b = engine::dd_read(x2...);
+      return engine::dd_attempts<Out, engine::lean_first<Out, unit>, false>(
+        [a, b]<class Set>(double& bound)
+        {
+          ddk::dd v;
+          if constexpr (Fn == engine::arc_fn::atan2)
+          {
+            v = Set::atan2(a, b, bound);
+            bound += (engine::dd_input_rel<In> + ... + engine::dd_input_rel<InX>);
+          }
+          else
+          {
+            static_cast<void>(b); // (Clang: a capture that is not used)
+            v = K::template dd_value<Set>(a, bound);
+            if constexpr (engine::dd_input_rel<In> != 0)
+              bound += engine::dd_input_rel<In> * __builtin_fabs(a.Hi) * K::slope(a.Hi, v.Hi);
+          }
+          constexpr ddk::dd c{pi_arc_scale<N, D>};
+          const ddk::dd     y{ddk::mul(v, c)};
+          bound = bound * c.Hi * (1 + 0x1p-50) + 0x1p-100 * __builtin_fabs(y.Hi);
+          return y;
+        },
+        out);
     }
 #endif
 
@@ -626,22 +711,25 @@ namespace q
                                                                                                 : top / grid_number{2}};
       constexpr bool fits{stores_any_value<NO> || (lower_of<NO> <= lo && hi <= upper_of<NO>)};
 #ifndef LIBQ_MATH_NO_FP
-      // The double tier where C holds every angle and the inputs read as doubles (asin, acos, atan: exactly).
-      if constexpr (fits && engine::fp_output<NO>
-                    && (P::fn == engine::arc_fn::atan2 ? ((engine::in_max<In> <= 0x1p500) && ...)
-                                                       : (engine::fp_exact_input<In> && ...)))
-        if !consteval
-        {
-          namespace fpk = q::math::detail::fp;
-          constexpr double c{static_cast<double>(P::d) / (static_cast<double>(P::n) * fpk::pi_double)};
-          NO               out;
-          if (!engine::integer_only() && pi_arc_double<P::fn>(c, out, x...)) [[likely]]
-            return quantity_access::make<C>(out);
-          return quantity_access::make<C>(engine::cold_call([x...] { return pi_arc_exact<F, C>(x...); }));
-        }
-#endif
+      // The fast tiers where C holds every angle.
+      if constexpr (fits)
+      {
+        namespace fpk = q::math::detail::fp;
+        constexpr double c {static_cast<double>(P::d) / (static_cast<double>(P::n) * fpk::pi_double)};
+        constexpr bool   fp{engine::fp_output<NO>
+                          && (P::fn == engine::arc_fn::atan2 ? ((engine::in_max<In> <= 0x1p500) && ...)
+                                                             : (!q::detail::wide_valued<In> && ...))};
+        constexpr bool   dd{engine::dd_tier<NO, In...> && P::n < (std::uint64_t{1} << 53)
+                          && P::d < (std::uint64_t{1} << 53)};
+        return quantity_access::make<C>(entry::tiers<NO, fp, dd>(
+          [=](auto& r) -> bool { return pi_arc_double<P::fn>(c, r, x...); },
+          [=](auto& r) -> bool { return pi_arc_pair<P::fn, P::n, P::d>(r, x...); },
+          [=] { return pi_arc_exact<F, C>(x...); }));
+      }
+#else
       if constexpr (fits)
         return quantity_access::make<C>(pi_arc_exact<F, C>(x...));
+#endif
       else
         return q::math::detail::entry::anchoring::evaluate_checked<NO>(pi_arc_core_of<F, C>(x...))
           .transform([](const NO& v) { return quantity_access::make<C>(v); });
@@ -701,6 +789,12 @@ namespace q
         pole ? 0
              : q::detail::grid_numerator(q::detail::grid_round<q::detail::round_mode::ceil>(bound)).bit_width()
                  + 2};
+      // The deep step's bits: those of x·r, for a result next to 0 or ±1, and at least 128. Onto a coarse notch a large
+      // tan is known to 2^-100 of itself on the double-double tier, and the integer path has to resolve it as far.
+      static constexpr int near{std::max(
+        q::math::detail::engine::input_bits<V> + static_cast<int>(q::detail::grid_numerator(Ratio).bit_width())
+          + static_cast<int>(q::detail::grid_denominator(Ratio).bit_width()),
+        128)};
     };
 
     // tan of an angle with a factor of π, rounded once onto Out: Out where its range holds every value tan takes over
@@ -715,8 +809,7 @@ namespace q
       using T = pi_tan_facts<f, V>;
       static_assert(!T::pole, "units: tan of an angle whose grid holds a pole (an odd multiple of 90°)");
       constexpr grid_int n{q::detail::grid_numerator(f)}, d{q::detail::grid_denominator(f)};
-      constexpr int near{engine::input_bits<V> + n.bit_width() + d.bit_width()};
-      const engine::pi_tan_core<engine::input_limbs<V>, T::kmax, near> core{
+      const engine::pi_tan_core<engine::input_limbs<V>, T::kmax, T::near> core{
         engine::exact_input(q::detail::value_of(q)), static_cast<std::uint64_t>(n), static_cast<std::uint64_t>(d),
         false};
       if constexpr (stores_any_value<Out> || (lower_of<Out> <= -T::bound && T::bound <= upper_of<Out>))
@@ -729,20 +822,42 @@ namespace q
     {
       q::math::detail::entry::require_rounding<Out>();
 #ifndef LIBQ_MATH_NO_FP
-      constexpr q::reference R{QR::reference};
+      static constexpr q::reference R{QR::reference}; // (static: the lambdas below name it)
       using V = typename QR::rep;
-      if constexpr (pi_tan_fp<Out, R, V>)
-        if !consteval
-        {
-          Out out;
-          if (!q::math::detail::engine::integer_only()
-              && pi_tan_double<Out, R, V>(q::detail::value_of(q), out)) [[likely]]
-            return decltype(pi_tan_exact<Out>(q)){out};
-          return q::math::detail::engine::cold_call([q] { return pi_tan_exact<Out>(q); });
-        }
-#endif
+      return q::math::detail::entry::tiers<Out, pi_tan_fp<Out, R, V>, pi_dd<Out, R, V>>(
+        [q](auto& r) -> bool { return pi_tan_double<Out, R, V>(q::detail::value_of(q), r); },
+        [q](auto& r) -> bool { return pi_tan_pair<Out, R, V>(q::detail::value_of(q), r); },
+        [q] { return pi_tan_exact<Out>(q); });
+#else
       return pi_tan_exact<Out>(q);
+#endif
     }
+
+#ifndef LIBQ_MATH_NO_FP
+    // The fast tiers of value_cast across π: x·(n/d)·π^±1 = (j·A)·c with c = π/B or 1/(π·B) (pi_scaled), and j·A a
+    // double exactly. In double c is within 3·2^-53 of its value and the product within 2^-53 more, so y is within
+    // 2^-50·|y|; with both as pairs it is within 2^-100·|y|.
+    template <magnitude F, class V, num_like Out>
+    inline bool pi_cast_double(const V& x, Out& out) noexcept
+    {
+      using S = pi_scaled<F.Ratio, V>;
+      constexpr double b {static_cast<double>(S::b)}, pi{q::math::detail::fp::pi_double};
+      constexpr double c {F.Pi == 1 ? pi / b : 1.0 / (pi * b)};
+      const double     y {static_cast<double>(S::units(x) * S::a) * c};
+      return q::math::detail::engine::fp_decide<Out>(y, 0x1p-50 * __builtin_fabs(y), out);
+    }
+    template <magnitude F, class V, num_like Out>
+    inline bool pi_cast_pair(const V& x, Out& out) noexcept
+    {
+      namespace ddk = q::math::detail::dd;
+      using S = pi_scaled<F.Ratio, V>;
+      constexpr double  b {static_cast<double>(S::b)};
+      constexpr ddk::dd pi{ddk::consts<ddk::dd>::Pi};
+      constexpr ddk::dd c {F.Pi == 1 ? ddk::div(pi, ddk::dd{b, 0}) : ddk::div(ddk::dd{1, 0}, ddk::mul(pi, b))};
+      const ddk::dd     y {ddk::mul(c, static_cast<double>(S::units(x) * S::a))};
+      return q::math::detail::engine::dd_decide<Out>(y, 0x1p-100 * __builtin_fabs(y.Hi), out);
+    }
+#endif
 
     // x·(n/d)·π^±1 rounded once onto Out, exactly (the engine).
     template <magnitude F, num_like Out, quantity_like QR>
@@ -772,25 +887,18 @@ namespace q
     q::math::detail::entry::require_rounding<Out>();
     constexpr reference to{R.kind(), R.kind_of(), R.derived(), u};
 #ifndef LIBQ_MATH_NO_FP
-    // The double tier: x·(n/d)·π^±1 = (j·A)·c with c = fl(π/B) or fl(1/(π·B)) (pi_scaled): j·A is a double exactly,
-    // c within 3·2^-53 of its value and the product within 2^-53 more, so y is within 2^-50·|y|.
-    namespace engine = q::math::detail::engine;
-    using V          = typename QR::rep;
-    using S          = detail::pi_scaled<f.Ratio, V>;
-    if constexpr (S::ints && engine::fp_output<Out>)
-      if !consteval
-      {
-        constexpr double pi{q::math::detail::fp::pi_double};
-        constexpr double c {f.Pi == 1 ? pi / static_cast<double>(S::b) : 1.0 / (pi * static_cast<double>(S::b))};
-        const double     y {static_cast<double>(S::units(q::detail::value_of(q)) * S::a) * c};
-        Out              out;
-        if (engine::fp_decide<Out>(y, 0x1p-50 * __builtin_fabs(y), out)) [[likely]]
-          return detail::quantity_access::make<id<quantity_key<to, Out>>>(out);
-        return detail::quantity_access::make<id<quantity_key<to, Out>>>(
-          engine::cold_call([q] { return detail::pi_cast_exact<f, Out>(q); }));
-      }
-#endif
+    using V             = typename QR::rep;
+    constexpr bool ints = detail::pi_scaled<f.Ratio, V>::ints;
+    return detail::quantity_access::make<id<quantity_key<to, Out>>>(
+      q::math::detail::entry::tiers<Out, ints && q::math::detail::engine::fp_output<Out>,
+                                    ints && q::math::detail::engine::fp_tier_available
+                                      && q::math::detail::engine::dd_output<Out>>(
+        [q](auto& r) -> bool { return detail::pi_cast_double<f>(q::detail::value_of(q), r); },
+        [q](auto& r) -> bool { return detail::pi_cast_pair<f>(q::detail::value_of(q), r); },
+        [q] { return detail::pi_cast_exact<f, Out>(q); }));
+#else
     return detail::quantity_access::make<id<quantity_key<to, Out>>>(detail::pi_cast_exact<f, Out>(q));
+#endif
   }
 
   // With flags for the rounding or the range: value_cast<si::radian, Out>(q, round_floor).

@@ -51,7 +51,6 @@ def piTrigDouble (NS NC : ℕ) (cosine : Bool) (k rem : ℤ) (B : α) : α :=
 def piTrigBound (Rel v r : α) : α := b.rnd (b.rnd (b.prod 10 Rel |v| + b.prod 11 (1 / 2 ^ 50) |r|) + 1 / 2 ^ 500)
 
 /-- The double-double tier: r = rem·(π/(2B)) as a pair, the radian kernel at r, and its bound with 2^-100·|r| for r. -/
-def ddPi : DD α := b.ofFixed (piQ 136) 136
 def piTrigPairR (rem : ℤ) (B : α) : DD α := b.ddMulOne (b.ddDiv b.ddPi ⟨2 * B, 0⟩) rem
 def piTrigPair (full cosine : Bool) (k rem : ℤ) (B : α) : DD α :=
   let r := b.piTrigPairR rem B
@@ -373,40 +372,9 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
   have B₁ : (B : ℝ) ≤ 2 ^ 52 := by exact_mod_cast hB'.le
   have rB : 2 * |(rem : ℝ)| ≤ B := by exact_mod_cast hr
   have R₀ := abs_nonneg (rem : ℝ)
-  -- π as a pair
-  obtain ⟨p₁, p₂⟩ := ofFixed_err b (piQ 136) (S := 136) (by norm_num)
-  have pq : |(piQ 136 : ℝ) / 2 ^ 136 - π| ≤ 1 / 2 ^ 136 := by
-    have h := piQ_err 136
-    have e : (piQ 136 : ℝ) / 2 ^ 136 - π = ((piQ 136 : ℝ) - π * 2 ^ 136) / 2 ^ 136 := by field_simp
-    rw [e, abs_div, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ 136)]
-    gcongr
-  change b.ddPi.Ok at p₁
-  change |b.ddPi.val - _| ≤ _ at p₂
+  obtain ⟨p₁, P₁, Ph₁, Ph₂⟩ := ddPi_err b
+  have Ph : |b.ddPi.hi| ≤ 3.16 ∧ 3.13 ≤ |b.ddPi.hi| := ⟨Ph₂, Ph₁⟩
   set P := b.ddPi
-  have q₁ : |(piQ 136 : ℝ) / 2 ^ 136| ≤ 3.15 := by
-    have := abs_sub_abs_le_abs_sub ((piQ 136 : ℝ) / 2 ^ 136) π
-    rw [abs_of_pos pi_pos] at this
-    have : (1 : ℝ) / 2 ^ 136 ≤ 1 / 2 ^ 20 := by norm_num
-    linarith
-  have P₁ : |P.val - π| ≤ 6.4 / 2 ^ 106 := by
-    have t : |P.val - π| ≤ |P.val - (piQ 136 : ℝ) / 2 ^ 136| + |(piQ 136 : ℝ) / 2 ^ 136 - π| := by
-      calc _ = |(P.val - (piQ 136 : ℝ) / 2 ^ 136) + ((piQ 136 : ℝ) / 2 ^ 136 - π)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    have : (1 : ℝ) / 2 ^ 105 * |(piQ 136 : ℝ) / 2 ^ 136| ≤ 1 / 2 ^ 105 * 3.15 := by gcongr
-    norm_num at *; linarith
-  have Pv : |P.val| ≤ 3.15 ∧ 3.14 ≤ |P.val| := by
-    have h₁ := abs_sub_abs_le_abs_sub P.val π
-    have h₂ := abs_sub_abs_le_abs_sub π P.val
-    rw [abs_sub_comm π] at h₂
-    rw [abs_of_pos pi_pos] at h₁ h₂
-    have : (6.4 : ℝ) / 2 ^ 106 ≤ 1 / 2 ^ 20 := by norm_num
-    constructor <;> linarith
-  have Ph : |P.hi| ≤ 3.16 ∧ 3.13 ≤ |P.hi| := by
-    have h₁ := p₁.hi_le
-    have h₂ := p₁.val_le
-    rw [hU] at h₁ h₂; obtain ⟨h₃, h₄⟩ := Pv
-    have := abs_nonneg P.hi
-    constructor <;> [skip; skip] <;> norm_num at h₁ h₂ ⊢ <;> linarith
   -- π/(2B)
   have B2 : IsDouble (2 * (B : ℝ)) := isDouble_two_mul_nat hB'
   have yo : (⟨2 * (B : ℝ), 0⟩ : DD ℝ).Ok := .of B2
@@ -431,7 +399,7 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
     have t : |c.val * (2 * B) - π| ≤ |c.val * (2 * B) - P.val| + |P.val - π| := by
       calc _ = |(c.val * (2 * B) - P.val) + (P.val - π)| := by congr 1; ring
         _ ≤ _ := abs_add_le _ _
-    have : 21.5 * (1 / 2 ^ 53 * (1 / 2 ^ 53)) * |P.hi| ≤ 21.5 * (1 / 2 ^ 53 * (1 / 2 ^ 53)) * 3.16 := by gcongr; exact Ph.1
+    have : 21.5 * (1 / 2 ^ 53 * (1 / 2 ^ 53)) * |P.hi| ≤ 21.5 * (1 / 2 ^ 53 * (1 / 2 ^ 53)) * 3.16 := by gcongr
     norm_num at *; linarith
   have ch : |c.hi| * (2 * B) ≤ 3.2 := by
     have h₁ := c₁.hi_le

@@ -2696,7 +2696,7 @@ void pi_tan_paths(int n)
   constexpr std::int64_t N{static_cast<std::int64_t>(q::detail::grid_numerator(f))};
   constexpr std::int64_t D{static_cast<std::int64_t>(q::detail::grid_denominator(f))};
   constexpr int          W{engine::start_bits<Out>};
-  constexpr int near{engine::input_bits<V> + std::bit_width(std::uint64_t{N}) + std::bit_width(std::uint64_t{D})};
+  constexpr int near{T::near};
   using core = engine::pi_tan_core<engine::input_limbs<V>, T::kmax, near>;
   using J    = wide_sint<engine::input_limbs<V> + 2>;
   const auto one = [&](const V& v)
@@ -2762,7 +2762,7 @@ void pi_trig_pairs(int n)
   using V = typename QR::rep;
   using S = q::detail::pi_scaled<q::magnitude_of(R.unit()).Ratio, V>;
   using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
-  static_assert(q::detail::pi_trig_dd<Out, R, V>);
+  static_assert(q::detail::pi_dd<Out, R, V>);
   constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
   constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
   constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
@@ -2829,6 +2829,78 @@ void pi_tan_attempts(int n)
     put(t), put(bound), put(decided, out), std::cout << '\n';
   }
 }
+// pi_tan_dd   pi_tan_pair onto Out of a QR (a π unit), as Z with the sets' Abs, then their Red, j·A and B, the bits of
+//             the deep step, the value and the bound of each set ("- - -" where it has none), the slot.
+template <class Out, class QR>
+void pi_tan_pairs(int n)
+{
+  constexpr q::reference R{QR::reference};
+  using V = typename QR::rep;
+  using S = q::detail::pi_scaled<q::magnitude_of(R.unit()).Ratio, V>;
+  static_assert(q::detail::pi_dd<Out, R, V>);
+  while (n-- > 0)
+  {
+    const V            x{random_num<V>()};
+    constexpr ddk::dd  c2{ddk::div(ddk::consts<ddk::dd>::Pi, ddk::dd{2.0 * static_cast<double>(S::b), 0})};
+    std::int64_t       rem;
+    const std::int64_t k{S::reduce(x, rem)};
+    const ddk::dd      r{ddk::mul(c2, static_cast<double>(rem))};
+    Out                out{};
+    const bool         decided{q::detail::pi_tan_pair<Out, R, V>(x, out)};
+    output<Out>("pi_tan_dd");
+    root_frame<Out>(engine::lean_first<Out, engine::fp_tan>, ddk::lean_trig::Abs, ddk::full_trig::Abs);
+    put(ddk::trig_reduce_err);
+    put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
+    put(std::int64_t{q::detail::pi_tan_facts<q::magnitude_of(R.unit()).Ratio, V>::near});
+    const auto one = [&]<class Set>(Set)
+    {
+      const auto    sc{Set::sincos(r)};
+      const ddk::dd t{(k & 1) != 0 ? ddk::div(ddk::neg(sc.Cos), sc.Sin) : ddk::div(sc.Sin, sc.Cos)};
+      const double  bound{Set::tan_bound(r.Hi, t.Hi) + 0x1p-100 * __builtin_fabs(r.Hi) * (1 + t.Hi * t.Hi)};
+      if (bound < 1e300) // (no NaN either)
+        put(t.Hi), put(t.Lo), put(bound);
+      else
+        std::cout << " - - -";
+    };
+    one(ddk::lean{}), one(ddk::full{});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(out)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+// pi_cast_dd  value_cast's double-double tier, as Z without sets: up, j·A, B, the value, the bound, the slot.
+template <class Out, class QR, auto U>
+void pi_cast_pairs(int n)
+{
+  constexpr q::reference  R{QR::reference};
+  constexpr q::unit_value u{decltype(U)::value};
+  constexpr q::magnitude  f{q::detail::conversion_factor<R.unit(), u>};
+  using V = typename QR::rep;
+  using S = q::detail::pi_scaled<f.Ratio, V>;
+  static_assert(S::ints && engine::dd_output<Out>);
+  while (n-- > 0)
+  {
+    const V           x{random_num<V>()};
+    constexpr double  b{static_cast<double>(S::b)};
+    constexpr ddk::dd pi{ddk::consts<ddk::dd>::Pi};
+    constexpr ddk::dd c{f.Pi == 1 ? ddk::div(pi, ddk::dd{b, 0}) : ddk::div(ddk::dd{1, 0}, ddk::mul(pi, b))};
+    const ddk::dd     y{ddk::mul(c, static_cast<double>(S::units(x) * S::a))};
+    const double      bound{0x1p-100 * __builtin_fabs(y.Hi)};
+    Out               out{};
+    const bool        decided{q::detail::pi_cast_pair<f>(x, out)};
+    output<Out>("pi_cast_dd");
+    root_frame<Out>(false, 0, 0);
+    put(std::int64_t{f.Pi == 1}), put(static_cast<std::int64_t>(S::units(x) * S::a));
+    put(static_cast<std::int64_t>(S::b)), put(y.Hi), put(y.Lo), put(bound);
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(out)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
 template <class Out, class QR, auto U>
 void pi_cast_attempts(int n)
 {
@@ -2847,7 +2919,7 @@ void pi_cast_attempts(int n)
     const double     y{static_cast<double>(S::units(x) * S::a) * c};
     const double     bound{0x1p-50 * __builtin_fabs(y)};
     Out              out{};
-    const bool       decided{engine::fp_decide<Out>(y, bound, out)};
+    const bool       decided{q::detail::pi_cast_double<f>(x, out)};
     output<Out>("pi_cast_fp");
     put(std::int64_t{f.Pi == 1}), put(static_cast<std::int64_t>(S::units(x) * S::a)), put(static_cast<std::int64_t>(S::b));
     put(y), put(bound), put(decided, out), std::cout << '\n';
@@ -2952,6 +3024,72 @@ void pi_arc_paths(int n, std::initializer_list<std::pair<InY, InX>> special = {}
     one(random_num<InY>(), random_num<InX>());
 }
 
+// pi_arc_dd   pi_arc_pair of the same, as Z with the sets' errors: Fn, N, D, both readings, the value and the bound of
+//             each set in the unit ("- - -" where it has no bound), the slot.
+template <int Fn, class C, class InY, class InX>
+void pi_arc_pairs(int n)
+{
+  using NO = typename C::rep;
+  using P  = q::detail::pi_arc_facts<arc_entry<Fn>, C>;
+  while (n-- > 0)
+  {
+    constexpr auto F{static_cast<engine::arc_fn>(Fn)};
+    using K    = q::detail::pi_arc_kernel<F>;
+    using unit = q::detail::pi_arc_bits<K, std::bit_width(P::d) - std::bit_width(P::n)>;
+    const InY     yi{random_num<InY>()};
+    const InX     xi{random_num<InX>()};
+    const ddk::dd y{engine::dd_read(yi)}, x{engine::dd_read(xi)};
+    NO            out{};
+    bool          decided;
+    if constexpr (Fn == 3)
+      decided = q::detail::pi_arc_pair<F, P::n, P::d>(out, yi, xi);
+    else
+      decided = q::detail::pi_arc_pair<F, P::n, P::d>(out, xi);
+    output<NO>("pi_arc_dd");
+    if constexpr (Fn <= 1)
+      root_frame<NO>(engine::lean_first<NO, unit>, ddk::kernels<ddk::lean>::asin_err(),
+                     ddk::kernels<ddk::full>::asin_err());
+    else
+      root_frame<NO>(engine::lean_first<NO, unit>, ddk::kernels<ddk::lean>::atan_err(),
+                     ddk::kernels<ddk::full>::atan_err());
+    put(std::int64_t{Fn}), put(static_cast<std::int64_t>(P::n)), put(static_cast<std::int64_t>(P::d));
+    if constexpr (Fn == 3)
+      reading(yi);
+    else
+      reading(xi);
+    reading(xi);
+    const auto one = [&]<class Set>(Set)
+    {
+      double  bound;
+      ddk::dd v;
+      if constexpr (Fn == 3)
+      {
+        v = Set::atan2(y, x, bound);
+        bound += engine::dd_input_rel<InY> + engine::dd_input_rel<InX>;
+      }
+      else
+      {
+        v = K::template dd_value<Set>(x, bound);
+        if constexpr (engine::dd_input_rel<InX> != 0)
+          bound += engine::dd_input_rel<InX> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
+      }
+      constexpr ddk::dd c{q::detail::pi_arc_scale<P::n, P::d>};
+      const ddk::dd     w{ddk::mul(v, c)};
+      bound = bound * c.Hi * (1 + 0x1p-50) + 0x1p-100 * __builtin_fabs(w.Hi);
+      if (bound < 1e300) // (no NaN either)
+        put(w.Hi), put(w.Lo), put(bound);
+      else
+        std::cout << " - - -";
+    };
+    one(ddk::lean{}), one(ddk::full{});
+    if (decided)
+      put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(out)));
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  }
+}
+
 // pi_arc_fp    pi_arc_double onto C's number of asin (Fn 0), acos (1), atan (2) or atan2 (3): the full kernel's size and
 //              constants (asin_k: Rel, AcosRel, 0, 0; atan_k: Rel, Abs, Atan2Rel, Atan2Abs), N, D, the readings of y and
 //              x (x twice but for atan2), the radian value and bound, the slot.
@@ -2982,6 +3120,9 @@ void pi_arc_attempts(int n, std::initializer_list<std::pair<InY, InX>> special =
         v = A::acos(x, bound);
       else
         v = A::atan(x, bound);
+      if constexpr (!engine::fp_exact_input<InX>)
+        bound += engine::input_rel<InX> * __builtin_fabs(x)
+                   * q::detail::pi_arc_kernel<static_cast<engine::arc_fn>(Fn)>::slope(x, v);
       decided = q::detail::pi_arc_double<static_cast<engine::arc_fn>(Fn)>(c, out, xi);
     }
     output<NO>("pi_arc_fp");
@@ -3030,6 +3171,22 @@ void pi_arcs()
   pi_arc_attempts<0, tr_s, unit_x, unit_x>(40, niven), pi_arc_attempts<1, gon_c, fine_x, fine_x>(200);
   pi_arc_attempts<2, tr_s, wide_x, wide_x>(200), pi_arc_attempts<2, gtr_s, wide_x, wide_x>(200);
   pi_arc_attempts<3, deg_2, wide_x, wide_x>(300), pi_arc_attempts<3, deg_2, unit_x, unit_x>(60, niven);
+  // Inputs that are no doubles, and outputs past the double's.
+  using third_x = id<"[-1..1] 1/3000">;
+  using deci_x  = id<"[-1000..1000] 1/1000000000000000">;
+  using pico_x  = id<"[-1000..1000] 1/1000000000000">; // (the double tier's: an index below 2^53)
+  using bits_x  = id<"[-1..1] 1/1152921504606846976">;
+  pi_arc_attempts<0, deg_s, third_x, third_x>(150), pi_arc_attempts<1, gon_c, third_x, third_x>(150);
+  pi_arc_attempts<2, tr_s, pico_x, pico_x>(150), pi_arc_attempts<3, deg_2, pico_x, third_x>(150);
+  using deg_s46 = id<"[-90..90] 1/70368744177664 [deg] round_half_even|clamp">;
+  using deg_c15 = id<"[0..180] 1/1000000000000000 [deg] round_floor|clamp">;
+  using deg_280 = id<"[-180..180] 1/1208925819614629174706176 [deg] round_ceil|clamp">;
+  using tr_s60  = id<"[-0.25..0.25] 1/1152921504606846976 [tr] round_half_away|clamp">;
+  using gon_c20 = id<"[0..200] 1/100000000000000000000 [gon] round_half_even|clamp">;
+  pi_arc_pairs<0, deg_s46, fine_x, fine_x>(150), pi_arc_pairs<1, deg_c15, bits_x, bits_x>(150);
+  pi_arc_pairs<0, tr_s60, bits_x, bits_x>(150), pi_arc_pairs<1, gon_c20, third_x, third_x>(150);
+  pi_arc_pairs<2, tr_s60, wide_x, wide_x>(150), pi_arc_pairs<2, deg_s46, deci_x, deci_x>(150);
+  pi_arc_pairs<3, deg_280, wide_x, wide_x>(150), pi_arc_pairs<3, deg_280, deci_x, third_x>(150);
 }
 
 void pi_functions()
@@ -3063,6 +3220,19 @@ void pi_functions()
   pi_tan_attempts<id<"[-4..4] 1/8796093022208 round_half_even|clamp">, id<"[-75..75] 1/64 [deg]">>(1000);
   pi_cast_attempts<id<"[-8..8] 1/1048576 round_half_even|clamp">, id<"[-360..360] 1/4 [deg]">, si::radian>(300);
   pi_cast_attempts<id<"[-1000..1000] 1/1024 round_floor|clamp">, id<"[-8..8] 1/4096 [rad]">, si::degree>(300);
+  pi_tan_pairs<id<"[-512..512] 1/4503599627370496 round_half_even|clamp">, id<"[-89.75..89.75] 1/4 [deg]">>(200);
+  pi_tan_pairs<id<"[-8..8] 1/1152921504606846976 round_ceil|clamp">, id<"[-80..80] 1/1048576 [deg]">>(200);
+  pi_tan_pairs<id<"[-100000..100000] 1/1000000000000000000 round_floor|clamp">,
+               id<"[-89.999..89.999] 1/1000 [deg]">>(200);
+  pi_tan_pairs<id<"[-4..4] 1/1208925819614629174706176 round_half_away|clamp">, id<"[-3..3] 1/1002 [tr]">>(200);
+  pi_tan_pairs<id<"[-1000000000000..1000000000000] 1/16 round_half_even|clamp">,
+               id<"[-99.99999..99.99999] 1/100000 [gon]">>(200);
+  pi_cast_pairs<id<"[-8..8] 1/4503599627370496 round_half_even|clamp">,
+                id<"[-360..360] 1/1048576 [deg]">, si::radian>(200);
+  pi_cast_pairs<id<"[-8..8] 1/1000000000000000000000000 round_ceil|clamp">,
+                id<"[-360..360] 1/1000 [deg]">, si::radian>(200);
+  pi_cast_pairs<id<"[-1000..1000] 1/1152921504606846976 round_floor|clamp">,
+                id<"[-8..8] 1/1099511627776 [rad]">, si::degree>(200);
 }
 
 void arcsines()

@@ -57,12 +57,19 @@
   lattice misses 0, takes a multiplication where it took a loop of divisions, and `+=` onto an
   `unsafe` 64-bit type stays in 64 bits.
 - `math::sin` and `cos` of an angle in turns or degrees, onto notches past a `double`'s, have
-  the fast path that radians had: onto 2⁻⁵⁰, 62 cycles (was 470).
+  the fast path that radians had: onto 2⁻⁵⁰, 62 cycles (was 470). So have `math::tan`,
+  `asin`, `acos`, `atan` and `atan2` into turns or degrees, and `value_cast` across π. Onto
+  2⁻⁵²: `tan` 138 cycles (was 1078), `asin` 130 (1737), `atan` 102 (987), degrees to radians
+  33 (221). The arcs into coarse notches are fast too where the argument is no `double`
+  exactly: `atan` onto 2⁻²⁰ degrees 52 (629). Lean proofs cover all of it.
 - A `double` onto a decimal grid finer than about 2⁻⁵¹ takes 15 cycles (was 690):
   `[-50..50] 1e-17`.
 
 ### Fixed
 
+- `math::tan` of degrees or turns: the integer path, which runs without an FPU and at compile
+  time, could take its best guess for a large result on a coarse notch next to a midpoint. Its
+  last step now goes as deep as the fast path decides.
 - `values<T>` of whole numbers below 0 (`[-5..6]`) compiles.
 - `mul<Q>` and `div<Q>` of an angle and a number: a number times an angle is an angle.
 - `libq::libq` passes its compiler options to C++ files only, so a target may have C files too.

@@ -1,14 +1,14 @@
 module
 
 public import Libq.PiTrig
-public import Libq.TanDouble
+public import Libq.TanDD
 
 /-!
 # tan of an angle with a factor of π
 
 `pi_tan`: the double tier reduces t = j·A/B half turns exactly as `pi_trig` does (k quarter turns, r within 3·U·|r| of the
 reduced angle), then takes s/c for an even k and −c/s for an odd one from the radian tan's polynomials; its bound adds
-2^-50·|t| for the reduction. The integer path is `pi_tan_core`, exact where Niven's theorem allows: 0 and ±1. Over the
+2^-50·|t| for the reduction. The double-double tier takes the same quotient from the radian kernels' pairs. The integer path is `pi_tan_core`, exact where Niven's theorem allows: 0 and ±1. Over the
 angle's grid the lattice keeps 2^-KMax from every pole (`pi_tan_facts`), so |tan| ≤ 2^(KMax-1) and cos is resolved.
 -/
 
@@ -509,6 +509,103 @@ theorem piTan_last {o : Out} {KMax : ℕ} {num : ℤ} {den near W : ℕ} (hd : 0
         _ < 2 / 2 ^ near := by rw [pow_add]; field_simp; norm_num
         _ ≤ _ := gap
 
+/-! ## The double-double tier -/
+
+namespace Machine
+variable {α : Type} [Field α] [LinearOrder α] (b : Machine α)
+
+/-- `pi_tan_pair`: tan of the reduced angle's pair, or −cot by a set's sin and cos, and its bound. -/
+def piTanPair (full : Bool) (k rem : ℤ) (B : α) : DD α :=
+  let r := b.piTrigPairR rem B
+  if k % 2 = 1 then b.ddDiv (ddNeg (b.ddSinCos full true r)) (b.ddSinCos full false r)
+  else b.ddDiv (b.ddSinCos full false r) (b.ddSinCos full true r)
+def piTanPairBound (Abs Red : α) (rem : ℤ) (B t : α) : α :=
+  let r := b.piTrigPairR rem B
+  b.ddInputBound (.ratio 0 1) (b.ddTanBound (b.ddTrigBound Abs Red r.hi) t) r.hi (b.tanSlope 50 t)
+/-- Where the code has no bound: at a pole of the quotient, or past 2^-32 (`ddTanFar`). -/
+def piTanPairFar (full : Bool) (Abs Red : α) (k rem : ℤ) (B : α) : Prop :=
+  let r := b.piTrigPairR rem B
+  (b.ddSinCos full (k % 2 ≠ 1) r).hi = 0
+    ∨ 1 / 2 ^ 32 < b.ddTanReach (b.ddTrigBound Abs Red r.hi) (b.piTanPair full k rem B).hi
+
+end Machine
+
+/-- **The tier's result keeps its bound** wherever the code has one. -/
+theorem piTanPair_result (b : Build) (size : DdTrigSize) (ja : ℤ) {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52) (full : Bool)
+    (near : ¬b.piTanPairFar full (size.Abs full) size.Red (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ)) :
+    DdResult (b.piTanPair full (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
+        (b.piTanPairBound (size.Abs full) size.Red (piQuarter ja B).2 (B : ℝ)
+          (b.piTanPair full (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ)).hi) (tan (π * (ja / B)))
+      ∧ cos (π * (ja / B)) ≠ 0 ∧ 1 + |tan (π * (ja / B))| ≤ 2 ^ 67 := by
+  obtain ⟨e2, rb⟩ := piQuarter_spec ja hB
+  obtain ⟨r₁, r₂, r₃⟩ := piTrigPairR_err b hB hB' rb
+  set k := (piQuarter ja B).1
+  set rem := (piQuarter ja B).2
+  have B₀ : (0 : ℝ) < B := by exact_mod_cast hB
+  have angle : π * (ja / B) = π * rem / (2 * B) + k * (π / 2) := by
+    have h2 : (2 * ja : ℝ) = k * B + rem := by exact_mod_cast e2
+    have : (ja : ℝ) = (k * B + rem) / 2 := by linarith
+    rw [this]; field_simp; ring
+  unfold Machine.piTanPairFar at near
+  unfold Machine.piTanPairBound
+  unfold Machine.piTanPair at near ⊢
+  dsimp only at near ⊢
+  push Not at near
+  obtain ⟨c₀, reach⟩ := near
+  set r := b.piTrigPairR rem (B : ℝ)
+  set ρ := π * rem / (2 * B)
+  have rel : ((DdReading.rel (.ratio 0 1) : ℚ) : ℝ) = 1 / 2 ^ 100 := by norm_num [DdReading.rel]
+  have X₁ : |r.hi| ≤ 2 ^ 20 + 1 := by linarith
+  obtain ⟨s₁, s₂⟩ := ddSinCos_err b full false r₁ X₁
+  obtain ⟨k₁, k₂⟩ := ddSinCos_err b full true r₁ X₁
+  simp only [Bool.false_eq_true, ite_false, ite_true, zero_mul, add_zero, one_mul, sin_add_pi_div_two] at s₂ k₂
+  rw [angle]
+  by_cases h : k % 2 = 1
+  · -- an odd number of quarter turns: tan(y + π/2) = −cot y
+    simp only [h, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at c₀ reach ⊢
+    obtain ⟨m, hm⟩ : ∃ m : ℤ, k = 2 * m - 1 := ⟨(k + 1) / 2, by omega⟩
+    have shift : ρ + k * (π / 2) = ρ - π / 2 + m * π := by rw [hm]; push_cast; ring
+    have nv : (Machine.ddNeg (b.ddSinCos full true r)).val = -(b.ddSinCos full true r).val := by unfold DD.val Machine.ddNeg; ring
+    have res := ddTan_of b size (X := r) (y := r.val - π / 2) (z := ρ - π / 2) full X₁ k₁.neg s₁
+      (by rw [nv, sin_sub_pi_div_two, show ∀ a c : ℝ, -a - -c = -(a - c) from fun a c => by ring, abs_neg]; exact k₂)
+      (by rw [cos_sub_pi_div_two]; exact s₂) c₀ reach (rd := .ratio 0 1)
+      (by rw [rel, show r.val - π / 2 - (ρ - π / 2) = r.val - ρ by ring]; exact r₂)
+    rw [shift, tan_add_int_mul_pi, cos_add_int_mul_pi]
+    refine ⟨res.1, mul_ne_zero (zpow_ne_zero _ (by norm_num)) res.2.1, res.2.2⟩
+  · simp only [h, ↓reduceIte, ne_eq, not_false_eq_true, decide_true] at c₀ reach ⊢
+    obtain ⟨m, hm⟩ : ∃ m : ℤ, k = 2 * m := ⟨k / 2, by omega⟩
+    have shift : ρ + k * (π / 2) = ρ + m * π := by rw [hm]; push_cast; ring
+    have res := ddTan_of b size (X := r) (y := r.val) (z := ρ) full X₁ s₁ k₁ s₂ k₂ c₀ reach (rd := .ratio 0 1)
+      (by rw [rel]; exact r₂)
+    rw [shift, tan_add_int_mul_pi, cos_add_int_mul_pi]
+    refine ⟨res.1, mul_ne_zero (zpow_ne_zero _ (by norm_num)) res.2.1, res.2.2⟩
+
+/-- The last precision resolves what the double-double tier decides, where the deep step adds 128 bits. -/
+theorem piTan_narrow {o : Out} {KMax : ℕ} {num : ℤ} {den near W : ℕ} (hd : 0 < den) (hnb : near ≤ 2048) (hn : 128 ≤ near)
+    (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (hp : ∀ m : ℤ, 1 / 2 ^ KMax ≤ |(num / den : ℝ) - (m + 1 / 2)|)
+    (small : 1 + |tan (π * (num / den))| ≤ 2 ^ 67) : ∃ V ∈ precisions W near,
+      (piTanCore KMax num den V).Holds (tan (π * (num / den))) ∧ (piTanCore KMax num den V).error ≠ 2 ^ 64 - 1
+        ∧ 2 * ((piTanCore KMax num den V).error : ℝ) * 2 ^ (-(piTanCore KMax num den V).scale) * o.factor ≤ U / 2 := by
+  have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+  obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hnb
+  obtain ⟨hh, ne, w⟩ := piTan_spec hd hp (W := V) (by omega)
+  obtain ⟨-, t₁⟩ := piTan_far hp
+  refine ⟨V, hV, hh, ne, ?_⟩
+  set y := tan (π * (num / den : ℝ))
+  have y₀ := abs_nonneg y
+  have P₁ : (1 : ℝ) ≤ 2 ^ KMax := one_le_pow₀ (by norm_num)
+  -- (1 + |t|)² ≤ 2^67·2^(KMax + 1), as |t| ≤ 2^(KMax − 1)
+  have sq : (1 + |y|) ^ 2 ≤ 2 ^ 67 * (2 * 2 ^ KMax) := by
+    rw [sq]; exact mul_le_mul small (by linarith) (by linarith) (by positivity)
+  have e : (2 : ℝ) ^ KMax * 2 ^ (-((V + KMax + 14 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) ≤ 2 ^ (-151 : ℤ) := by
+    rw [← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]
+    exact zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
+  calc _ ≤ 51 * (1 + |y|) ^ 2 * 2 ^ (-((V + KMax + 14 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := mul_le_mul w hf' f₀ (by positivity)
+    _ ≤ 51 * (2 ^ 67 * (2 * 2 ^ KMax)) * 2 ^ (-((V + KMax + 14 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
+    _ = 102 * 2 ^ 67 * (2 ^ KMax * 2 ^ (-((V + KMax + 14 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9)) := by ring
+    _ ≤ 102 * 2 ^ 67 * 2 ^ (-151 : ℤ) := by gcongr
+    _ ≤ _ := by rw [U_val]; norm_num
+
 /-! ## The call -/
 
 /-- The call tan of t = num/den half turns (the input as held times the unit's factor). -/
@@ -523,34 +620,50 @@ noncomputable def piTanFpBound (b : Build) (size : TanSize) (ja : ℤ) (B : ℕ)
   b.piTanBound size.Rel (piTanFpValue b size ja B)
 
 /-- **tan of an angle with a factor of π stores the same result in every build**, for t = num/den with den ≤ 2^near
-(`input_bits` and the factor's bits: the deep step) at least 2^-KMax from every pole (`pi_tan_facts::kmax`). The double
-tier reads t as j·A/B with 0 < B < 2^52 and |j·A| < 2^52 (`pi_scaled::ints`); it leaves a pole of its quotient to the
-integer path. -/
+(`input_bits` and the factor's bits, and at least 128: the deep step) at least 2^-KMax from every pole (`pi_tan_facts::kmax`).
+The fast tiers read t as j·A/B with 0 < B < 2^52 and |j·A| < 2^52 (`pi_scaled::ints`); they leave a pole of their quotient
+to the integer path, and the double-double one a call where its bound is infinite. -/
 theorem piTan_determinism {o : Out} {num : ℤ} {den : ℕ} (hd : 0 < den) {near KMax W : ℕ} (hden : den ≤ 2 ^ near)
     (hnb : near ≤ 2048) (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     (hp : ∀ m : ℤ, 1 / 2 ^ KMax ≤ |(num / den : ℝ) - (m + 1 / 2)|)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (size : TanSize) {ja : ℤ} {B : ℕ}
-    (hdbl : dbl = true → o.Small ∧ (ja : ℝ) / B = num / den ∧ |ja| < 2 ^ 52 ∧ 0 < B ∧ B < 2 ^ 52)
+    {dbl dd : Bool} (size : TanSize) (ddSize : DdTrigSize) {ja : ℤ} {B : ℕ}
+    (hints : dbl = true ∨ dd = true → (ja : ℝ) / B = num / den ∧ |ja| < 2 ^ 52 ∧ 0 < B ∧ B < 2 ^ 52)
+    (hdbl : dbl = true → o.Small) {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ 128 ≤ near)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (piTanCall KMax num den near W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬b.piTanPole size.NS (piQuarter ja B).1 (piQuarter ja B).2 B
-        ∧ (b.fpDecide o (piTanFpValue b size ja B) (piTanFpBound b size ja B)).bind (o.finish false) = some s))
+        ∧ (b.fpDecide o (piTanFpValue b size ja B) (piTanFpBound b size ja B)).bind (o.finish false) = some s)
+      ∨ (dd = true ∧ ∃ full, ¬b.piTanPairFar full (ddSize.Abs full) ddSize.Red (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ)
+        ∧ b.ddAnswer o false lo hi margin (b.piTanPair full (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
+          (b.piTanPairBound (ddSize.Abs full) ddSize.Red (piQuarter ja B).2 (B : ℝ)
+            (b.piTanPair full (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ)).hi) = some s))
     (b₁ b₂ : Build) :
     (piTanCall KMax num den near W quick).result o fast b₁ = (piTanCall KMax num den near W quick).result o fast b₂ := by
   have kern : dbl = true → ∀ b : Build, ¬b.piTanPole size.NS (piQuarter ja B).1 (piQuarter ja B).2 B →
       KernelResult (piTanFpValue b size ja B) (piTanFpBound b size ja B) (tan (π * (num / den)))
         ∧ |tan (π * (num / den))| ≤ 2 ^ 51 * piTanFpBound b size ja B := fun h b np => by
-    obtain ⟨-, hr, -, hB, hB'⟩ := hdbl h
+    obtain ⟨hr, -, hB, hB'⟩ := hints (.inl h)
     obtain ⟨-, k, w⟩ := piTan_kernel b size ja hB hB' np
     rw [← hr]; exact ⟨k, w⟩
   refine pi_frame (c := piTanCall KMax num den near W quick) (inRange := false) rfl
     (fun V hV => (piTan_spec hd hp (mem_precisions hW hV)).1) (fun r h => piTanExact_spec hd h) hq (dbl := dbl)
-    (fun h => (hdbl h).1) (value := fun b => piTanFpValue b size ja B) (bound := fun b => piTanFpBound b size ja B)
+    hdbl (value := fun b => piTanFpValue b size ja B) (bound := fun b => piTanFpBound b size ja B)
     (pole := fun b => b.piTanPole size.NS (piQuarter ja B).1 (piQuarter ja B).2 B)
-    (fun h b j np _ => (kern h b np).1) (fun h hz b j np hj => ?_) hf (by simp) b₁ b₂
+    (fun h b j np _ => (kern h b np).1) (fun h hz b j np hj => ?_) (fun h => (hdd h).1)
+    (ddv := fun b full => b.piTanPair full (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
+    (ddb := fun b full => b.piTanPairBound (ddSize.Abs full) ddSize.Red (piQuarter ja B).2 (B : ℝ)
+      (b.piTanPair full (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ)).hi)
+    (far := fun b full => b.piTanPairFar full (ddSize.Abs full) ddSize.Red (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
+    (fun h b full np => ?_) hf (by simp) b₁ b₂
+  rotate_left
+  · obtain ⟨hr, -, hB, hB'⟩ := hints (.inr h)
+    obtain ⟨k, -, small⟩ := piTanPair_result b ddSize ja hB hB' full np
+    rw [hr] at k small
+    obtain ⟨V, hV, h₁, h₂, h₃⟩ := piTan_narrow hd hnb (hdd h).2 hW hf' hp small
+    exact ⟨k, fun _ => ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, .inr ⟨h₁, h₂, h₃⟩⟩⟩
   have c₀ : cos (π * (num / den : ℝ)) ≠ 0 := abs_pos.1 (lt_of_lt_of_le (by positivity) (piTan_far hp).1)
   obtain ⟨k, w⟩ := kern h b np
-  exact piTan_last hd hden hnb hW hf' hp (piTan_nz hd c₀ hz) b (hdbl h).1 k w hj
+  exact piTan_last hd hden hnb hW hf' hp (piTan_nz hd c₀ hz) b (hdbl h) k w hj
 
 end Libq
