@@ -223,10 +223,40 @@ theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   rw [hU] at *
   constructor <;> linarith
 
+/-- `quick_kernel<fp_exp>::limit`: half a notch less the bound of a value with the high part v, and the margin. -/
+def Machine.expPartsLimit {α : Type} [Field α] [LinearOrder α] (b : Machine α) (qc v : α) : α :=
+  b.rnd (v * -qc + (1 / 2 - 1 / 2 ^ 40))
+
+/-- It leaves the bound that `parts_answer` asks for. -/
+theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (h : 8.99e-20 * f ≤ qc) :
+    b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((8.1e-20 * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
+  have hU := U_val
+  have hη := η_pos
+  have ηs : η ≤ 1 / 2 ^ 200 := by
+    have : (1 : ℝ) / 2 ^ 500 ≤ 1 / 2 ^ 200 := one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
+    have := tiny_η.trans this
+    linarith
+  have ηf : η * f ≤ 1 / 10 ^ 20 := by
+    calc η * f ≤ 1 / 2 ^ 200 * 2 ^ 128 := by gcongr
+      _ ≤ _ := by norm_num
+  have vq := mul_le_mul_of_nonneg_left h v₀
+  have vf : 0 ≤ v * f := by positivity
+  have r := (abs_le.1 (b.rnd_err (v * -qc + (1 / 2 - 1 / 2 ^ 40)))).2
+  have a := abs_add_le (v * -qc) (1 / 2 - 1 / 2 ^ 40)
+  have q₀ : 0 ≤ v * qc := by linarith
+  rw [mul_neg, abs_neg, abs_of_nonneg q₀, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2 - 1 / 2 ^ 40)] at a
+  unfold Machine.expPartsLimit
+  rw [mul_neg] at r ⊢
+  rw [hU] at r
+  norm_num at r a ηs ηf ⊢
+  linarith
+
 set_option maxHeartbeats 1000000 in
 /-- **exp stores the same result in every build**, for `|x| ≤ 700`: every output whose first point past its end is at most
 `2^KMax` (or that wraps, where `2^KMax` is past every result), on the tiers as in `trig_determinism`: `dbl` for the double
-one, `dd` for the double-double one, and there `qk` for the quick kernel of a double, with its relative bound `qRel`. -/
+one, `dd` for the double-double one, and there `qk` for the quick kernel of a double, with its relative bound `qRel`, or `pk`
+for its parts, where the code takes the limit from a product of e^x's high part and a constant `qc` (`expPartsLimit`).
+`inside` says that this tier skips the range check. -/
 theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KMax W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag)
     (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : o.policy = .wrap → exp x < 2 ^ KMax)
     (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
@@ -236,14 +266,17 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ o.factor ≤ 2 ^ ((W : ℤ) - 9) ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
     {qk : Bool} {qMargin qRel : ℝ}
     (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ 6e-20 ≤ qRel)
+    {pk : Bool} {qc : ℝ} (hpk : pk = true → dd = true ∧ IsDouble (x : ℝ) ∧ o.factor ≤ 2 ^ 128 ∧ 8.99e-20 * o.factor ≤ qc)
+    {inside : Bool} (hin : inside = true → o.Holds (exp x))
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (expCall x Mag E KMax W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.expValue size.N (rd.double b x)) (expAttemptBound b size x rd)).bind
           (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddExpValue b x ddRd full)
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddExpValue b x ddRd full)
           (ddExpAttemptBound b ddSize x ddRd full) = some s)
-      ∨ (qk = true ∧ b.ddAnswer o false lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
-          (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s))
+      ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
+          (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s)
+      ∨ (pk = true ∧ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExpParts (x : ℝ)).p) (b.quickExpParts (x : ℝ)) = some s))
     (b₁ b₂ : Build) :
     (expCall x Mag E KMax W quick).result o fast b₁ = (expCall x Mag E KMax W quick).result o fast b₂ := by
   have kernel : dbl = true → ∀ b : Build,
@@ -340,12 +373,15 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       _ ≤ _ := by rw [exps, U_val]; norm_num
   refine one_input (inRange := false) (by simp) (dbl := dbl) (fun h => (hdbl h).1)
     (value := fun b => b.expValue size.N (rd.double b x)) (bound := fun b => expAttemptBound b size x rd) kernel
-    (dd := dd) (lo := lo) (hi := hi) (margin := margin) (fun h => (hdd h).1)
-    (ddv := fun b => ddExpValue b x ddRd) (ddb := fun b => ddExpAttemptBound b ddSize x ddRd)
-    (fun hb b full => ddExp_result b ddSize hx (hdd hb).2.1 full) (fun r h => ?_) (fun s h j hj => ?_)
-    (fun hb _ b j hj => ?_) (fun hb _ => narrow hb)
-    (more := fun b s => qk = true ∧ b.ddAnswer o false lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
-      (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s) (fun b s h => ?_) hf b₁ b₂
+    (dd := false) (lo := lo) (hi := hi) (margin := margin) (by simp)
+    (ddv := fun b => ddExpValue b x ddRd) (ddb := fun b => ddExpAttemptBound b ddSize x ddRd) (by simp) (fun r h => ?_) (fun s h j hj => ?_)
+    (fun hb _ b j hj => ?_) (by simp)
+    (more := fun b s => (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddExpValue b x ddRd full)
+          (ddExpAttemptBound b ddSize x ddRd full) = some s)
+      ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
+          (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s)
+      ∨ (pk = true ∧ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExpParts (x : ℝ)).p) (b.quickExpParts (x : ℝ)) = some s))
+    (fun b s h => ?_) (fun b s h => (hf b s h).imp id (.imp id .inr)) b₁ b₂
   · unfold expCall at h ⊢
     dsimp only at h ⊢
     split_ifs at h with h₀
@@ -391,11 +427,21 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       _ ≤ _ := by
         have : 1.5 * (1 / 2 ^ 138) * (1 / U + 1.2) ≤ 0.05 := by rw [U_val]; norm_num
         nlinarith
-  · -- the quick kernel
-    obtain ⟨hb, hs⟩ := h
-    obtain ⟨h₀, hc, h₁, h₂⟩ := hqk hb
-    obtain ⟨k₁, k₂, -⟩ := quickExp_err b h₁ hx
-    obtain ⟨k₃, k₄⟩ := quickExp_bound b h₁ hx h₂
-    exact quick_answer (by simp) (fun _ => narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ k₃ k₄ hs
+  · rcases h with ⟨h₀, full, hs⟩ | ⟨hb, hs⟩ | ⟨hb, hs⟩
+    · -- the lean and the full kernel
+      exact dd_answer (c := expCall x Mag E KMax W quick) hin (hdd h₀).1 (ddExp_result b ddSize hx (hdd h₀).2.1 full)
+        (fun _ => narrow h₀) hs
+    · -- the quick one as a pair
+      obtain ⟨h₀, hc, h₁, h₂⟩ := hqk hb
+      obtain ⟨k₁, k₂, -⟩ := quickExp_err b h₁ hx
+      obtain ⟨k₃, k₄⟩ := quickExp_bound b h₁ hx h₂
+      exact quick_answer (c := expCall x Mag E KMax W quick) hin (fun _ => narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge
+        k₁ k₂ k₃ k₄ hs
+    · -- and in parts
+      obtain ⟨h₀, h₁, h₂, h₃⟩ := hpk hb
+      obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆⟩ := quickExpParts_err b h₁ hx
+      have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+      exact parts_answer (c := expCall x Mag E KMax W quick) hin (fun _ => narrow h₀) b k₁ k₂ k₃ k₄ k₆
+        (expPartsLimit_le b (le_trans (by positivity) k₅) f₀ h₂ h₃) hs
 
 end Libq

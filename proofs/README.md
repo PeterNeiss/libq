@@ -75,7 +75,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/Round.lean` | the five rounding modes and where each is constant; `roundedDiv_eq` | `rounds_away`, `classify_remainder`, `rounded_div` |
 | `Libq/Decide.lean` | `decide_sound`, `decideFast_sound`, `fastIndex_eq_exactIndex` | `decide`, `decide_fast`, `fast_index`, `exact_index`, `store` |
 | `Libq/Float.lean` | doubles, the rounding error, what a build may change (`Build`), and that such a build exists | the build rules of [determinism.md](../docs/advanced/determinism.md) |
-| `Libq/FpDecide.lean` | `fpDecide_sound`, `ddDecide_sound` | `fp_decide`, `dd_decide`, `decided_past_end` |
+| `Libq/FpDecide.lean` | `fpDecide_sound`, `ddDecide_sound`, `partsDecide_sound` | `fp_decide`, `dd_decide`, `dd_decide_parts`, `decided_past_end` |
 | `Libq/Determinism.lean` | `escalate_correct`, `determinism` | `escalate`, `evaluate`, `slot_of`, `tiers` |
 | `Libq/Taylor.lean` | the error of the Taylor sums of sin and cos; π/2 to 2⁻¹⁰⁹ | `sin_trunc`, `cos_trunc`, `half_pi_res` |
 | `Libq/Horner.lean` | `horner_err` | `horner`, `horner_error` |
@@ -94,12 +94,13 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/DDTables.lean` | every table entry within 2⁻¹⁰⁴ of its value | `of_fixed`, `consts` |
 | `Libq/DDReduce.lean` | `ddReduce_err` | `reduce` |
 | `Libq/DDTrig.lean`, `DDTrigFull.lean` | `leanTrig_err`, `fullTrig_err` | `trig_reduce`, `lean::sincos`, `full::sincos` |
-| `Libq/QuickTrig.lean` | `quickTrig_err`: the kernel that leaves its sum as it is | `quick_sincos`, `quick_rotate`, `quick_trig` |
-| `Libq/QuickExp.lean`, `QuickAtan.lean` | `quickExp_err`, `quickAtan_err` | `quick_exp_value`, `quick_atan_value` |
+| `Libq/QuickTrig.lean` | `quickTrigParts_err`, `quickTrig_err`: the kernel that leaves its sum in parts, and as a pair | `quick_sincos`, `quick_rotate`, `quick_trig` |
+| `Libq/QuickExp.lean` | `quickExpParts_err`, `quickExp_err` | `quick_exp_value` |
+| `Libq/QuickAtan.lean` | `quickAtanTable_near`, `quickAtanIndex_near`: the points and their choice; `quickAtanParts_err`, `quickAtan_err` | `quick_atan_table`, `quick_atan_value` |
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
 | `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does; `quickTry_input`: a low part past the last place; `ddPast_sound`: a value past an end | `dd_of`, `dd_read`, `dd_decide` |
-| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share; `quick_answer`, `past_answer` | `fp_attempt`, `dd_attempt`, `tiers` |
+| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share; `quick_answer`, `parts_answer`, `past_answer` | `fp_attempt`, `dd_attempt`, `tiers` |
 | `Libq/Exp2.lean` | `exp2_determinism` | `exp_k::exp2`, `kernels::exp2`, `exp2_core` |
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |

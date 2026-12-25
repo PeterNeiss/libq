@@ -199,6 +199,37 @@ void double_doubles(int n)
   }
 }
 
+// parts  dd_decide_parts onto Out, with a low part of at most 2^-14 of the value, as a kernel's:
+//        the limit, the parts, whether it answers, and the slot.
+template <class Out>
+void parts_decisions(int n)
+{
+  static_assert(engine::decides_parts<Out>);
+  constexpr double s{ddk::div(engine::notch_q_dd<Out>, engine::notch_p_dd<Out>).Hi};
+  while (n-- > 0)
+  {
+    ddk::quick_parts v{value<Out>(), 0, (2 * unit01() - 1) * std::ldexp(1.0, -14 - below(12)), 0};
+    if (rng() % 8 == 0) // past an end, or past the indices it reads
+      v.P *= std::ldexp(1.0, below(70));
+    v.A    = v.P * std::ldexp(2 * unit01() - 1, -below(8));
+    v.Rest = v.P * std::ldexp(2 * unit01() - 1, -40 - below(20));
+    if (rng() % 2) // next to a boundary, by about the limit's distance
+    {
+      const double notch{1 / s}, side{std::nearbyint(v.P / notch * 2) * notch / 2};
+      v = {side, 0x1p-20 * side, (2 * unit01() - 1) * 0x1p-20, 0};
+      v.Rest = -v.A * v.E + (2 * unit01() - 1) * std::ldexp(notch, -30 - below(16));
+    }
+    const double limit{0.5 - std::ldexp(1 + unit01(), -2 - below(40))};
+    Out          r{};
+    const bool   decided{engine::dd_decide_parts<Out, false>(v, limit, r)};
+    output<Out>("parts");
+    for (const double d : {limit, v.P, v.A, v.E, v.Rest})
+      put(d);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+
 template <policy_flag M>
 void decisions(int n)
 {
@@ -212,6 +243,8 @@ void decisions(int n)
   integers<A, 1>(n), integers<B, 2>(n), integers<C, 1>(n), integers<D, 3>(n), integers<E, 2>(n);
   doubles<A>(n), doubles<B>(n), doubles<C>(n), doubles<D>(n), doubles<E>(n);
   double_doubles<E>(n), double_doubles<F>(n), double_doubles<G>(n);
+  parts_decisions<E>(n), parts_decisions<F>(n), parts_decisions<id<key{grid{{-1000, 8}, 2}, M | clamp}>>(n);
+  parts_decisions<id<key{grid{{-4, 4}, per<(std::int64_t{1} << 60)>}, M | wrap}>>(n);
 }
 
 // T: the double tier's sin (shift 0) and cos (1) at the target T, with its sizes, constants and bound.
@@ -616,6 +649,12 @@ void tables()
     entry("sin", static_cast<std::int64_t>(j), C::Sin[j]);
   for (std::size_t j = 0; j < C::Log.size(); ++j)
     entry("log", static_cast<std::int64_t>(j) + 96, C::Log[j]);
+  for (std::size_t i = 0; i < C::QuickAtan.size(); ++i)
+  {
+    const auto& e{C::QuickAtan[i]};
+    entry("quick_atan", static_cast<std::int64_t>(i), ddk::dd{e.Hi, e.Lo});
+    entry("quick_atan_point", static_cast<std::int64_t>(i), ddk::dd{e.C, 0});
+  }
 }
 
 // A: the double-double operations on operands of any size.
@@ -673,30 +712,31 @@ void dd_trig(std::int64_t set, double abs, int n)
   }
 }
 
-// quick  the quick kernels of a double: sin (0), cos (1), exp (2) and atan (3): x, the two parts, and the bound's constants.
+// quick  the quick kernels of a double: sin (0), cos (1), exp (2) and atan (3): x, the parts, their pair, and the
+// bound's constants. The code takes x as k·2^-j.
 void quick_kernels(int n)
 {
   while (n-- > 0)
   {
     const int fn{below(4)};
-    double    x{(2 * unit01() - 1) * std::ldexp(1.0, (fn == 3 ? 40 : fn == 2 ? 9 : 20) - below(60))};
+    double    x{(2 * unit01() - 1) * std::ldexp(1.0, (fn == 3 ? 45 : fn == 2 ? 9 : 20) - below(60))};
     if (rng() % 4 == 0) // next to a step of the reduction
       x = fn == 2 ? std::nearbyint(x * 5909) * (fpk::ln2_full / 4096)
-        : fn == 3 ? std::nearbyint(unit01() * 128) / 128 * (1 + 0x1p-52 * below(3))
+        : fn == 3 ? std::ldexp(32 + below(32), below(16) - 13) * (1 + 0x1p-52 * (below(3) - 1))
                   : std::nearbyint(x) * (fpk::pi_double / 128);
-    if (fn == 3 && rng() % 4 == 0 && x != 0)
-      x = 1 / x;
     if (n % 100 == 0)
-      x = n % 200 == 0 ? 0.0 : fn == 2 ? -700 : fn == 3 ? -1.0 : 0x1p20;
-    if (!(std::fabs(x) <= (fn == 2 ? 700 : fn == 3 ? 0x1p60 : 0x1p20)))
+      x = n % 200 == 0 ? 0.0 : fn == 2 ? -700 : fn == 3 ? -0x1p45 : 0x1p20;
+    if (!(std::fabs(x) <= (fn == 2 ? 700 : fn == 3 ? 0x1p45 : 0x1p20)))
       continue;
-    const ddk::dd v{fn == 0   ? ddk::quick_sincos<false, ddk::dd>(x)
-                    : fn == 1 ? ddk::quick_sincos<true, ddk::dd>(x)
-                    : fn == 2 ? ddk::quick_exp_value<ddk::dd>(x)
-                              : ddk::quick_atan_value<ddk::dd>(x)};
+    const double           scale{std::ldexp(1.0, -below(60))}, k{x / scale};
+    const ddk::quick_parts v{fn == 0   ? ddk::quick_sincos<false, ddk::dd>(k, scale)
+                             : fn == 1 ? ddk::quick_sincos<true, ddk::dd>(k, scale)
+                             : fn == 2 ? ddk::quick_exp_value<ddk::dd>(k, scale)
+                                       : ddk::quick_atan_value<ddk::dd>(k, scale)};
     std::cout << "quick";
     put(std::int64_t{fn});
-    for (const double d : {x, v.Hi, v.Lo, fn < 2 ? ddk::quick_trig::Abs : fn == 2 ? ddk::quick_exp::Rel : ddk::quick_atan::Abs,
+    for (const double d : {x, v.P, v.A, v.E, v.Rest, v.value().Hi, v.value().Lo,
+                           fn < 2 ? ddk::quick_trig::Abs : fn == 2 ? ddk::quick_exp::Rel : ddk::quick_atan::Abs,
                            fn < 2 ? ddk::quick_trig::Per : 0.0})
       put(d);
     std::cout << '\n';
@@ -837,14 +877,22 @@ void dd_inputs(int n)
   }
 }
 
-// quick_try  dd_attempt of sin (Fn 0), cos (1), exp (2) or atan (3) onto Out where the quick kernel goes first: dd_decide's
-// constants for the full kernel and for it, its bound's constant and the full kernel's two, the input, the start precision,
-// exp's KMax, and the index.
+// quick_try  dd_attempt of sin (Fn 0), cos (1), exp (2) or atan (3) onto Out where the quick kernel goes first: whether
+// the range check is skipped, dd_decide's constants for the full kernel and for it, its bound's constant and the full
+// kernel's two, the input, the start precision, exp's KMax, whether dd_decide_parts goes first and its limit (for exp
+// the constant of it), and the index.
 template <int Fn, class K, class Out, class In>
 void quick_attempts(int n)
 {
   using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
   using Q = engine::quick_kernel<K>;
+  namespace results = q::math::detail::entry::results;
+  constexpr bool inside{Fn == 0   ? results::inside_v<results::sin, Out, K, In>
+                        : Fn == 1 ? results::inside_v<results::cos, Out, K, In>
+                        : Fn == 2 ? results::inside_v<results::exp, Out, K, In>
+                                  : results::inside_v<results::atan, Out, K, In>};
+  constexpr double s{engine::notch_q<Out> / engine::notch_p<Out>};
+  const double     limit{Fn == 2 ? (1.5 * ddk::quick_exp::Rel) * s : Q::template limit<engine::in_max<In>>(1, s)};
   constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
   constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
   constexpr double lo{static_cast<double>(first) - slack}, hi{static_cast<double>(last) + slack}, most{std::max(-lo, hi)};
@@ -858,9 +906,9 @@ void quick_attempts(int n)
   {
     const In   in{random_num<In>()};
     Out        r{};
-    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    const bool decided{engine::dd_attempt<Out, K, inside>(in, r)};
     output<Out>("quick_try");
-    put(std::int64_t{Fn}), put(std::int64_t{engine::most_in_range<Out, K>});
+    put(std::int64_t{Fn}), put(std::int64_t{inside});
     for (const double d : {lo, hi, margin, quick, Q::template Most<engine::in_max<In>>, full[0], full[1], engine::input_double(in)})
       put(d);
     put(std::int64_t{engine::start_bits<Out>});
@@ -868,6 +916,7 @@ void quick_attempts(int n)
       put(std::int64_t{engine::exp_out_kmax<Out, In>});
     else
       put(std::int64_t{0});
+    put(std::int64_t{engine::decides_parts<Out>}), put(limit);
     if (decided)
       put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
     else
@@ -915,7 +964,7 @@ void dd_attempts(int n)
       return bound;
     };
     Out        r{};
-    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    const bool decided{engine::dd_attempt<Out, K, engine::most_in_range<Out, K>>(in, r)};
     output<Out>('Z');
     for (const std::int64_t i : {std::int64_t{Fn}, std::int64_t{engine::most_in_range<Out, K>},
                                  std::int64_t{engine::lean_first<Out, K>}})
@@ -1665,7 +1714,7 @@ void root_dd_attempts(int n)
       return bound;
     };
     Out        r{};
-    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    const bool decided{engine::dd_attempt<Out, K, engine::most_in_range<Out, K>>(in, r)};
     output<Out>("root_dd");
     root_frame<Out>(engine::lean_first<Out, K>, N == 2 ? ddk::sqrt_err * (1 + 0x1p-30) : ddk::lean::CbrtRel,
                     N == 2 ? ddk::sqrt_err * (1 + 0x1p-30) : ddk::full::CbrtRel);
@@ -1917,7 +1966,7 @@ void ahyp_dd_attempts(int n)
       return bound;
     };
     Out        r{};
-    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    const bool decided{engine::dd_attempt<Out, K, engine::most_in_range<Out, K>>(in, r)};
     output<Out>("ahyp_dd");
     root_frame<Out>(engine::lean_first<Out, K>, 0, 0);
     put(std::int64_t{Fn});
@@ -2243,7 +2292,7 @@ void atan_dd_attempts(int n)
       return bound;
     };
     Out        r{};
-    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    const bool decided{engine::dd_attempt<Out, K, engine::most_in_range<Out, K>>(in, r)};
     output<Out>("atan_dd_try");
     root_frame<Out>(engine::lean_first<Out, K>, ddk::kernels<ddk::lean>::atan_err(), ddk::kernels<ddk::full>::atan_err());
     put(std::int64_t{0}), put(std::int64_t{engine::most_in_range<Out, K>});
@@ -2479,7 +2528,7 @@ void asin_dd_attempts(int n)
       return bound;
     };
     Out        r{};
-    const bool decided{engine::dd_attempt<Out, K>(in, r)};
+    const bool decided{engine::dd_attempt<Out, K, engine::most_in_range<Out, K>>(in, r)};
     output<Out>("asin_dd_try");
     root_frame<Out>(engine::lean_first<Out, K>, ddk::kernels<ddk::lean>::asin_err(), ddk::kernels<ddk::full>::asin_err());
     put(std::int64_t{Fn}), put(std::int64_t{engine::most_in_range<Out, K>});
@@ -3109,6 +3158,10 @@ int main(int argc, char** argv)
   dd_attempts<2, fp_exp, id<"[1/2..2] 1/4503599627370496 round_floor|clamp">, id<"[-4..4] 1/1048576">>(200);
   dd_attempts<2, fp_exp, id<"[0..5] 1/1000000000000000 round_ceil|clamp">, id<"[-300..300] 1/1024">>(200);
   dd_attempts<0, fp_sin, id<"[-1/2..1/4] 1/4503599627370496 round_half_away|clamp">, id<"[-4..4] 1/1048576">>(200);
+  // Outputs that hold every value of the input's range: no range check.
+  dd_attempts<2, fp_exp, id<"[0..60] 1/4503599627370496 round_half_away">, id<"[-4..4] 1/1125899906842624">>(200);
+  dd_attempts<2, fp_exp, id<"[1..8] 1/1125899906842624 round_floor">, id<"[0..2] 1/1048576">>(200);
+  dd_attempts<2, fp_exp, id<"[0..1000000] 1/1099511627776 round_half_even|clamp">, id<"[-700..700] 1/1024">>(200);
   // Next to asin(1/2), where the kernel's high part passes the end and its low part does not.
   dd_attempts<0, fp_sin, id<"[-1/2..1/2] 1/4503599627370496 round_half_even|clamp">, id<"[1072/2048..1073/2048] 1/1073741824">>(300);
   dd_attempts<1, fp_cos, id<"[1/4..1/2] 1/1208925819614629174706176 round_toward_zero|clamp">, id<"[-4..4] 1/1000">>(100);
@@ -3116,6 +3169,9 @@ int main(int argc, char** argv)
   atan_dd_attempts<id<"[-2..2] 1/4503599627370496 round_half_even">, id<"[-4..4] 1/1048576">>(200);
   atan_dd_attempts<id<"[-1..1/2] 1/1152921504606846976 round_floor|clamp">, id<"[-1000..1000] 1/1048576">>(200);
   atan_dd_attempts<id<"[-2..2] 1/1000000000000000 round_ceil">, id<"[-1..1] 1/1125899906842624">>(200);
+  atan_dd_attempts<id<"[-2..2] 1/18014398509481984 round_half_away">,
+                   id<"[-1099511627776..1099511627776] 1/4096">>(200);
+  atan_dd_attempts<id<"[-2..2] 1/4503599627370496 round_half_even">, id<"[-1/64..1/64] 1/1152921504606846976">>(200);
   dd_attempts<2, fp_exp, id<"[0..1000] 1/10000000000000 round_ceil">>(20);
   dd_attempts<2, fp_exp, id<"[0..1000000] 1/1000000000000000000 round_floor|clamp">>(20);
   dd_attempts<3, fp_log, id<"[-50..50] 1/1099511627776 round_half_even">>(20);
