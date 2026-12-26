@@ -275,11 +275,11 @@ namespace q::math::detail::entry
   // A rounding function's body after the table: the tiers, with the fast attempts as expressions in r
   // (nothing of them without an FPU). FP and DD in parentheses.
 #ifndef LIBQ_MATH_NO_FP
-  #define LIBQ_ENGINE_TIERS(Out, FP, DD, known_call, fp_call, dd_call, ...)                         \
-    return ::q::math::detail::entry::tiers<Out, FP, DD>([=](auto& r) -> bool { return known_call; }, \
-                                                          [=](auto& r) -> bool { return fp_call; }, \
-                                                          [=](auto& r) -> bool { return dd_call; }, \
-                                                          [=] { return __VA_ARGS__; });
+  #define LIBQ_ENGINE_TIERS(Out, FP, DD, known_call, fp_call, dd_call, ...)                 \
+    return ::q::math::detail::entry::tiers<Out, FP, DD>(                                    \
+      [=]([[maybe_unused]] auto& r) -> bool { return known_call; }, /* `false` for some */  \
+      [=](auto& r) -> bool { return fp_call; }, [=](auto& r) -> bool { return dd_call; },   \
+      [=] { return __VA_ARGS__; });
 #else
   #define LIBQ_ENGINE_TIERS(Out, FP, DD, known_call, fp_call, dd_call, ...)           \
     ::q::math::detail::engine::note<::q::math::detail::engine::probe::integer_run>(); \
@@ -646,6 +646,7 @@ namespace q::math::detail::entry
                       (engine::near_pole_ok<Out, In>), cores::ahyp<In, engine::ahyp::atanh>)
 #undef LIBQ_ENGINE_UNARY
 
+#ifndef LIBQ_MATH_NO_FP
   template <num_like Out, num_like In>
   [[gnu::always_inline]] inline bool sqrt_known(const In& x, Out& out) noexcept
   {
@@ -662,6 +663,7 @@ namespace q::math::detail::entry
     else
       return engine::dd_attempt<Out, engine::fp_sqrt, results::inside_v<results::sqrt, Out, engine::fp_sqrt, In>>(x, out);
   }
+#endif
 
   // sqrt: a grid that reaches below 0 is rejected.
   struct sqrt_fn : rounding_fn<1>
