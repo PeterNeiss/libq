@@ -1,0 +1,3 @@
+libq, https://github.com/PeterNeiss/libq
+SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+The licence: https://github.com/PeterNeiss/libq/blob/main/LICENSE
