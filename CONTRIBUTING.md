@@ -124,6 +124,7 @@ printers](docs/advanced/diagnostics.md#values-in-gdb). With `LIBQ_BUILD_TOOLS=ON
 | `docs/accuracy.md` | `libq.accuracy` | `cmake --build <dir> --target libq.accuracy_report` (`LIBQ_BUILD_TOOLS=ON`) |
 | `docs/certified.md` | `libq.certify` | `cmake --build <dir> --target libq.certify_report` (an optimized build) |
 | `include/q/math/detail/minimax.hpp` | Sollya 8.0 | `python3 tools/minimax/gen.py` (about a minute) |
+| `include/q/math/detail/tables.hpp` | the integer path's series (`tests/dd_tables.hpp`) | build and run `tools/dd_tables.cpp`, as its first lines say |
 
 The certify test compares every result hash with `docs/certified.md`, so a
 change to a math result shows up there;

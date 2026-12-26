@@ -61,6 +61,7 @@ target_sources(
                 math/detail/fp.hpp
                 math/detail/functions.hpp
                 math/detail/minimax.hpp
+                math/detail/tables.hpp
                 math/detail/tiers.hpp
                 units.hpp
                 units/constants.hpp

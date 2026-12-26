@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `<q/math.hpp>` takes less than half the compiler instructions, 5.9 billion (0.16.0: 13.6), and a program with
+  many `math::` functions is back at what it took with 0.15.0. Since 0.16.0 each program that includes the header
+  computed the kernels' tables, used or not. The largest ones are written out now, so `atan` and `asin` also take a
+  fifth less than with 0.15.0.
+
 ## 0.16.0 — 2026-12-26
 
 As fast as careful code: stores, products and quotients cost what a hand-written version with
