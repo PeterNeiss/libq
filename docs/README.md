@@ -47,6 +47,7 @@ details.
 | Page | Covers |
 |---|---|
 | [Internals](internals.md) | how the library works inside, for contributors |
+| [What may change](stability.md) | what a release may change, what it does not, and code that an upgrade does not disturb |
 | [Roadmap](roadmap.md) | what is not implemented, and why |
 | [Resources](resources.md) | prior art, a feature comparison, talks |
 | [Adopting safe numbers](adoption.md) | why safer number types are hard to adopt |

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- A page on [what may change between releases](docs/stability.md), and how to write code that an upgrade does not
+  disturb.
+
 ### Changed
 
 - A math function under a directed mode (`round_floor`, `round_ceil`, `round_toward_zero`) returns
