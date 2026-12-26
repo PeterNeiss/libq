@@ -800,7 +800,8 @@ namespace q::detail
   {
     if constexpr (is_wide_int_v<W> && has_native_int128 && sizeof(W) == 2 * sizeof(std::uint64_t))
     {
-      using wide = conversion_word_t<native_int128>;
+      // (Named through W: without an __int128 it is 64 bits, and GCC would check the shifts below all the same.)
+      using wide = std::conditional_t<(sizeof(W) > sizeof(std::uint64_t)), conversion_word_t<native_int128>, W>;
       using U    = std::conditional_t<(sizeof(Raw) > sizeof(std::uint64_t)), wide, std::uint64_t>;
       constexpr int twos = []
       {
