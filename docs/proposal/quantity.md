@@ -1,5 +1,5 @@
 ---
-title: "Quantities on nums: units whose conversions are exact"
+title: "Quantities on qty: a unit in the type of a number that knows its range"
 document: DxxxxR0
 date: today
 audience:
@@ -12,505 +12,452 @@ toc: true
 toc-depth: 2
 ---
 
+<!-- Draft. The text was written with the help of a generative AI tool. Before it is submitted, the author rewrites it
+     in his own words and checks every claim (N5049, item 2; P3702). It contains no proposed wording. -->
+
 # Abstract
 
-We propose `std::units::quantity<reference, num>`: physical quantities whose
-number is always a `num`, the bounded number with an exact rational step
-proposed in the companion paper [*Nums: numbers whose range and step size
-are part of the
-type*](https://github.com/PeterNeiss/libq/blob/v0.10.0/docs/proposal/inside.md)
-(*the number paper* below). The model is that of mp-units, proposed as
-[@P3045R10]{.title}:
-dimensions, units with exact magnitudes, the ISQ tree of quantity kinds, and
-quantity points with origins.
+[*qty: a number whose range and step are part of its
+type*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/num.md) (*the
+number paper*) proposes `std::qty`. This paper adds a unit to the same template:
 
-What changes is that the number is a grid. A unit conversion rescales the
-grid, its interval and its notch, and keeps the stored integer, so it is exact,
-it cannot fail, and at run time it is a copy. A sum of two units runs in their
-common unit, exactly, and cannot overflow. A conversion with a factor of π
-(degree to radian) has no exact rescale; it is ill-formed until it is rounded
-once onto a declared grid, which the third companion paper, [*Correctly
-rounded math for nums and
-quantities*](https://github.com/PeterNeiss/libq/blob/v0.10.0/docs/proposal/math.md),
-provides.
+```cpp
+std::qty<"[0..300] [km/h] clamp"> speed;             // a quantity
+std::qty<"[30..45] 1/10 [deg_C] @ice_point"> body;   // a point on a scale
+```
 
-This paper depends on the number paper. The reference implementation is
-[libq v0.10.0](https://github.com/PeterNeiss/libq/tree/v0.10.0).
+The model of dimensions, units, quantity kinds and points is that of mp-units and
+[@P3045R10]. New is that the number has a range and a step. A conversion to another
+unit then scales the range together with the unit. It is exact, cannot overflow, and
+needs no multiplication at run time. A sum of metres and kilometres cannot overflow
+either.
+
+The paper has two purposes. It shows what quantities look like if the number knows its
+range. And it asks what `std::quantity` of [@P3045R10] would need to give such a number
+as a representation the same properties. We tried that with mp-units. Four rules stood in
+the way, and with those changed it works ([below](#as-a-representation-of-stdquantity)).
+
+The [implementation](https://github.com/PeterNeiss/libq/tree/v0.16.0) is libq.
+
+# Revision history {- .unlisted}
+
+R0: first revision.
 
 # Motivation
 
-A unit error can be as costly as an overflow: the Mars Climate Orbiter was lost
-to pound-force seconds read as newton seconds. Units libraries catch that error
-at compile time, by carrying the dimension and the unit in the type.
+A units library that stores an `int` has to multiply it to convert kilometres to
+millimetres, and the product may overflow. No library can rule that out for a type
+whose range it does not know. The overflow chapter of [@P3045R10] collects the partial
+answers: a limit on the conversion factor, functions that test a value first, or a
+checked representation such as `safe_int`, which detects the overflow at run time.
 
-They do not carry the range or the step of the number, so a conversion
-multiplies a number whose range the type does not know. With an `int`
-representation, km → mm multiplies by 10⁶ and can overflow, and ft → m (×
-0.3048) has no integer result; with a `double` it rounds. Libraries guard the
-conversions they can judge from the representation type alone: mp-units makes
-a value-truncating conversion explicit, and Au rejects an integer conversion
-that would overflow for small values. Neither can know that *this* quantity
-holds at most 500 km, to the metre. A sum of two units must first convert one
-side, so it inherits the same problems.
-
-With a `num` as the number, the type knows the range and the step. A
-conversion computes the converted grid at compile time and keeps the stored
-integer: 12.5 km to the metre is 12 500 m to the metre, on a grid 1000 times
-wider with a notch 1000 times larger, from the same bits. Nothing is
-multiplied at run time, so nothing can overflow or round. A sum runs in the
-common unit, whose grid holds every result, by the number paper's widening
-arithmetic.
+The missing fact is the range. If the type says that a trip has at most 500 km, to the
+metre, then the same trip in metres has at most 500 000, and the compiler knows that.
+It can do better still. 12.5 km to the metre and 12 500 m to the metre are *the same
+count of metres*. Only the scale differs, and the scale is in the type. So a number that
+knows its grid needs no multiplication, and what does not run cannot overflow.
 
 # A tour
 
-The listings use the reference implementation's namespace `q`, which
-holds the number and the quantities (this paper's `std::units`). Each one is
-a region of a program that compiles and checks its own results.
+The listings are regions of programs that the implementation compiles and runs as
+tests. There, `qty` is an alias of the library's own name, `q::id`.
 
-**A conversion rescales the grid and keeps the raw; a mixed-unit sum is
-exact.**
+**A conversion scales the grid. A sum of two units is exact.**
 
 <!-- listing: rescale -->
 ```cpp
 constexpr auto km = si::kilo(si::metre);
-id<"[0..500] 1/1000 [km]"> trip{12.5, km};                     // 12.5 km, to the metre
-auto m = trip.in(si::metre);                                   // 12500 m: the same raw, grid × 1000
+qty<"[0..500] 1/1000 [km]"> trip{12.5, km};  // 12.5 km, to the metre
+auto m = trip.in(si::metre);                 // 12500 m: the same raw, grid × 1000
 static_assert(grid_of<decltype(m)::rep> == grid{0, 500'000});
 
-auto total = trip + 800_q * si::metre;                     // 13300 m: the sum runs in metres
-auto speed = total / id<"[1..600] [min]">{20, si::minute};
-auto kmh   = speed.in(km / si::hour);                          // 39.9 km/h, exactly
-id<"[0..1000] round_half_away|clamp"> laps = trip / (400_q * si::metre); // 31: km / m is a number
-static_assert(!addable<decltype(trip), decltype(1_q * si::second)>); // another dimension
+auto total = trip + 800_q * si::metre;  // 13300 m: the sum runs in metres
+auto speed = total / qty<"[1..600] [min]">{20, si::minute};
+auto kmh   = speed.in(km / si::hour);                                      // 39.9 km/h, exactly
+qty<"[0..1000] round_half_away|clamp"> laps = trip / (400_q * si::metre);  // 31: km / m is a number
+static_assert(!addable<decltype(trip), decltype(1_q * si::second)>);       // another dimension
 ```
 
-**Quantity kinds separate quantities of one dimension.**
+**A range follows its unit and its origin.**
 
-<!-- listing: kinds -->
+<!-- listing: bounds -->
 ```cpp
-id<"[0..1000] [Hz]">     f{50, si::hertz};
-id<"[0..1000] [Bq]"> a{50, si::becquerel};
-static_assert(!addable<decltype(f), decltype(a)>);        // both 1/s, but not one kind
+using body = qty<"[30..45] 1/10 [deg_C] @ice_point">;  // a clinical thermometer
+body t{36.6_q, si::degree_Celsius};
 
-id<"[1..10] [m]{width}">  w{3, isq::width[si::metre]};
-id<"[1..10] [m]{height}"> h{4, isq::height[si::metre]};
-id<"[1..100] [m^2]{area}"> area = w * h; // width · height
-auto around = w + h;                                      // 7 m, a length: the common kind
-auto tall   = kind_cast<isq::height>(w);              // a width read as a height, explicitly
+auto k = t.point_in(si::kelvin);                        // 309.75 K: the range moved with the origin
+static_assert(lower_of<decltype(k)>.quantity_from_zero() == 303.15_q * si::kelvin);
+auto f = t.point_in(international::degree_Fahrenheit);  // 97.88 ℉, on [86, 113]
+
+using bearing = qty<"[0..360) [deg] wrap">;
+bearing b{350, si::degree};
+b += 20_q * si::degree;                                                      // 10°
+auto rad = value_cast<si::radian, qty<"[0..7] 1/1000 round_half_away">>(b);  // 0.175 rad
 ```
 
-**Points count from an origin, and change origin exactly.**
+**Points and differences are different types.**
 
 <!-- listing: points -->
 ```cpp
-auto room = point<si::degree_Celsius>(id<"[-50..50] 1/10">{20});
-auto k    = room.point_in(si::kelvin);      // 293.15 K, exactly
-auto f    = room.point_in(international::degree_Fahrenheit);       // 68 ℉, exactly
-auto warm = room + 5_q * si::kelvin;                               // 25 ℃: a point plus a difference
-auto rise = warm - room;                                           // 5 ℃, a quantity: a difference
-static_assert(!addable<decltype(room), decltype(room)>);           // points do not add
+auto room = point<si::degree_Celsius>(qty<"[-50..50] 1/10">{20});
+auto k    = room.point_in(si::kelvin);                        // 293.15 K, exactly
+auto f    = room.point_in(international::degree_Fahrenheit);  // 68 ℉, exactly
+auto warm = room + 5_q * si::kelvin;                          // 25 ℃: a point plus a difference
+auto rise = warm - room;                                      // 5 ℃, a quantity: a difference
+static_assert(!addable<decltype(room), decltype(room)>);      // points do not add
 ```
 
-**A base dimension, a kind and units of your own.**
+**Two quantities of one dimension can be of different kinds.**
+
+<!-- listing: kinds -->
+```cpp
+qty<"[0..1000] [Hz]">     f{50, si::hertz};
+qty<"[0..1000] [Bq]"> a{50, si::becquerel};
+static_assert(!addable<decltype(f), decltype(a)>);  // both 1/s, but not one kind
+
+qty<"[1..10] [m]{width}">  w{3, isq::width[si::metre]};
+qty<"[1..10] [m]{height}"> h{4, isq::height[si::metre]};
+qty<"[1..100] [m^2]{area}"> area = w * h;  // width · height
+auto around = w + h;                       // 7 m, a length: the common kind
+auto tall   = kind_cast<isq::height>(w);   // a width read as a height, explicitly
+```
+
+**A unit, a kind or a dimension of your own is one declaration.**
 
 <!-- listing: own -->
 ```cpp
-namespace q::units // units of your own live here, where a quantity's text reads them
+namespace q::units  // units of your own live here, where a quantity's text reads them
 {
   inline constexpr auto euro = base_unit<"EUR", "currency">;
   inline constexpr auto cent = unit<"ct", 0.01_q * euro>;
 }
 
-using price = id<"[0..100] 1/100 [EUR/kg]">;
-using mass  = id<"[0..10] 1/1000 [kg]">;
+using price = qty<"[0..100] 1/100 [EUR/kg]">;
+using mass  = qty<"[0..10] 1/1000 [kg]">;
 
-constexpr auto cost  = price{3.49_q, euro / si::kilogram} * mass{1.25_q, si::kilogram};     // 4.3625 EUR, exactly
-constexpr auto cents = cost.in(cent);                                                       // 436.25 ct: the same raw
-static_assert(!addable<decltype(cost), mass>);                                              // money never adds to a mass
+constexpr auto cost  = price{3.49_q, euro / si::kilogram} * mass{1.25_q, si::kilogram};
+constexpr auto cents = cost.in(cent);
+static_assert(cost == 4.3625_q * euro && cents.numerical_value_in(cent) == 436.25_q);  // exactly
+static_assert(!addable<decltype(cost), mass>);  // money never adds to a mass
 ```
 
 # Design
 
-## The model
+## The key names the unit
 
-`quantity<R, Rep>` is a number `Rep`, always a `num`, of a *reference*
-`R`: a unit, optionally with a quantity kind (`isq::height[si::metre]`). As in
-mp-units [@P3045R10]:
+A key has three more parts, after the step:
 
-- a *dimension* is a product of powers of base dimensions: the seven ISQ
-  ones and any a program declares, all declared alike;
-- a *unit* is a product of named units to integer powers, with prefixes and an
-  exact *magnitude*;
-- a *kind* is a node in the tree of quantity kinds (height under length, area
-  as length²), and a kind marked distinct never mixes with its siblings
-  (frequency and activity are both s⁻¹);
-- a *quantity point* is a quantity counted from an *origin*.
+| Text | Means |
+|---|---|
+| `[km/h]`, `[kg*m^2/s^2]` | the unit, by symbols and powers |
+| `{height}` | the quantity kind, if it is not the unit's own |
+| `@ice_point` | the origin: the type is a point; without it, a quantity |
 
-## A conversion rescales the grid
+The canonical text is ASCII. Generic code uses values instead:
+`qty<quantity_key<si::metre, Rep>>` is a quantity with the number type `Rep`, and
+`point_key<R, O, Rep>` a point.
 
-`q.in(u)` multiplies the interval and the notch of `Rep`'s grid by the
-conversion factor, and keeps the stored integer. km to m is a grid 1000 times
-wider and finer, holding the same raw. A conversion is therefore exact and
-total, and at run time it is a copy; the reference implementation compiles it
-to one `mov`. A conversion to a unit of another dimension is ill-formed.
+One template for numbers, quantities and points means one set of rules. The policy,
+the stores, `try_make`, the hooks, `mul<Out>`, `numeric_limits` and `hash` of the
+number paper work on quantities as they are. The limits of a quantity type are
+quantities.
 
-A conversion into a quantity of a given `Rep` (`quantity<m, num<…>>{q}`) is
-the conversion followed by a store, which `Rep`'s policy checks, clamps, wraps
-or rounds as in the number paper. It exists when the source's kind converts to
-the target's by an exact factor (otherwise `kind_cast` or `value_cast` names
-the step), and it is implicit when the converted number converts implicitly
-into `Rep`.
+## A conversion is a change of type
 
-## A sum runs in the common unit
+`q.in(u)` multiplies the interval and the notch by the conversion factor, an exact
+rational. The count of notches stays the same. So a conversion
 
-`a + b`, `a - b`, `a % b` and `a <=> b` convert both sides to their *common
-unit*, the unit whose magnitude is the gcd of the two magnitudes, and then use
-the number paper's operation. Both conversions are exact, and the sum's grid
-holds every result, so a valid mixed-unit sum cannot overflow. 12.5 km + 800 m
-is 13 300 m, computed in metres; its number lies on `[800, 500 800]` in steps
-of 1, the sum of `[0, 500 000]` and the point 800.
+- is exact, also between feet and metres (× 0.3048);
+- has no failure to report;
+- multiplies nothing at run time. In the usual case it is a copy.
 
-`*` and `/` multiply and divide the units and the kinds, and the numbers take
-the number paper's result grids, including `std::expected` for a divisor whose
-grid holds 0. A quotient of dimension one (km / m) is a number: it converts to
-a `num`, implicitly when that conversion is implicit.
+A conversion into a named type is that, followed by a store under the type's policy.
+If the types prove the store, the conversion is implicit.
 
-## Kinds
+## The unit belongs to the range
 
-Quantities of one dimension are not always interchangeable. A height is a
-length, so a height and a width add to a length, and width · height is an area.
-But hertz and becquerel are both s⁻¹ and do not add, because frequency and
-activity are kinds of their own. `kind_cast<S>(q)` reads a quantity as
-another kind of its dimension, explicitly; it never crosses a distinct kind's boundary.
+[@P4412R0] argues against ranges in the representation of a quantity point. The
+representation does not see the unit, so a bound of 360 means something else in radians.
+It can be taught to scale its bounds, but it never sees a change of origin.
 
-## Points and origins
+That is right for a number that is wrapped by a quantity. It does not hold where one type
+has all of it. The key above says 30 to 45 *in degrees Celsius from the ice point*. In
+kelvin the type says 303.15 to 318.15, computed by the same rule that converts the value:
+the exact distance of the two origins is added to both ends.
 
-A temperature is a point, counted from an origin, while a temperature
-difference is a quantity. `point<si::degree_Celsius>(v)` is counted from the
-ice point, and `point_for(si::absolute_zero)` counts the same point from
-absolute zero: an exact shift of the grid, so 20 ℃ is exactly 293.15 K.
-`point ± quantity` is a point, `point − point` a quantity, and two points do not
-add. An origin is either absolute or at an exact offset from another.
+The two designs still answer different questions. In [@P4412R0] a range belongs to an
+origin, once for all points that count from it, whatever their representation. Here it
+belongs to a type, and each result has a range of its own. A latitude's ±90° is a fact
+about latitudes; that *this* sensor reads 0 to 60 is a fact about a variable.
 
-## π is never approximated
+## As a representation of `std::quantity`
 
-A magnitude is an exact rational times a power of π. A conversion whose factor
-contains π (degree to radian) has no exact rescale, so `q.in(si::radian)` on a
-quantity in degrees is ill-formed, and the diagnostic names the fix: a
-conversion that rounds once onto a declared grid. That conversion belongs to
-the math paper (`value_cast<si::radian, Out>(q)`). Its trigonometric functions
-also reduce an angle in degrees or turns exactly, so `cos` of 120° is exactly
-−1/2.
+The design above is one class. The other way is `std::quantity<si::metre, qty<"[0..500]">>`.
+[@P3045R10] is prepared for it: a representation may provide `operator*(T, unit_magnitude)`
+and return *another type*, with scaled bounds, and the paper shows a bounded number that
+does so.
 
-## No bare scalars
+We tried it with mp-units (commit b29bfd5 of December 2026, GCC 16) and the
+implementation's number, with the scaling operator written as the paper describes. The
+operator gives the exact type: `[1..500] 1/1000` in kilometres becomes `[1000..500000]` in
+metres. But four rules of the library assume that the type of the number stays as it was:
 
-`42 * si::metre` and `q * 2` are ill-formed, as `a + 1` is in the number paper:
-`42` has no grid. A number never becomes a quantity, or a quantity a number,
-without its unit named where it happens. A quantity is made from a number and
-its unit, `quantity<si::metre, num<{0, 100}>>{42, si::metre}`, or from a
-`num` times a unit, `42_q * si::metre`; its number is read in a unit,
-`q.numerical_value_in(si::metre)`. `quantity<R, Rep>{42}` and
-`q.numerical_value()` are ill-formed. That is [@P3045R10]'s rule, without its
-exception for a dimensionless quantity in unit one: `{42, one}` names the unit
-too. A number in another unit of the same quantity is scaled
-(`minutes{120, si::second}` is 2 min): a `num` converts exactly first, and
-a plain number is stored once onto `Q`'s grid in the unit named, by the rules
-of every store.
+1. **A scalar divides by itself.** The concept asks that `v * s / s` has a common type with
+   `T`. Here a division by a number that may be 0 gives a `std::expected`, so a range that
+   holds 0 is no representation.
+2. **The factor has to fit the type.** A conversion whose factor is past the
+   representation's limits is rejected. For a number up to 500, km → m has the factor 1000. But
+   the limits asked are those of the unscaled type, and the operator returns another one.
+3. **A sum has the type of the unscaled numbers.** The number type of `a + b` is computed from
+   the two representations before their units are made equal. For 1 to 500 km plus 1 to 1000 m
+   it finds 1 + 1 to 500 + 1000, and calls that metres.
+4. **The offset of an origin is an `int`.** From °C to kelvins, 273.15 K is added as a value
+   that could be any `int`. The library knows it at compile time, but the number is not told.
 
-## Structural values
+None of this follows from the model. A
+[fork of mp-units](https://github.com/PeterNeiss/mp-units/blob/b4b0cd920446b41933081b9852da6ff915a847cc/LIBQ.md)
+changes the four rules, for a representation that opts in with a trait. The trait has one
+member, which gives an integer constant as a number of the same family. For such a type the
+concept asks for a product only, the overflow guard is left to the type, each operand is
+scaled in a type of its own before the operator runs, and the offset arrives as a constant.
+With `quantity` of the fork:
 
-Dimensions, magnitudes, units, kinds and references are structural
-values, combined by `consteval` functions. They are not type lists that the
-compiler must sort, so m·s and s·m are one unit. The names a program writes
-(`si::metre`, `isq::height`) are empty tag objects whose type carries the
-value. An entry is identified by its content, not by its address.
+```cpp
+quantity trip = qty<"[0..500] 1/1000">{12.5} * km;
+quantity walk = qty<"[0..1000]">{800} * m;
 
-## Your own
+trip.in(m)    // 12500 m, in [0..500000]
+trip + walk   // 13300 m, in [0..501000]
+quantity<m, qty<"[0..1000]">> q = trip;   // does not compile: it might not fit
+```
 
-A program defines its own units, kinds, origins and base dimensions
-(currency, information, pixels), each in one declaration whose name is a
-template argument: `unit<"ftm", 1.8288_q * si::metre>`. A unit is defined by
-the quantity it equals. They are declared in `namespace q::units`, where the
-catalog is and where a quantity's text names its unit, kind and origin.
-From then on they behave like the catalog's: prefixes
-apply to a named unit, a kind under length is a length, and money never adds
-to a mass.
+A point takes its range along: a body temperature of 30 to 45 °C is 303.15 to 318.15 K. The
+results are exact, compared with integer arithmetic for each of the 500 001 lengths and for
+143 000 pairs of a length in kilometres and one in metres. The conversion from kilometres to
+metres compiles to one `mov`, as in the design above. All tests of mp-units still pass.
 
-## Diagnostics
+So most of this paper's motivation can be met without a second class. What remains different:
 
-A unit operation that cannot happen is a constraint failure, so
-`requires { a + b; }` is false for a length and a duration. A call written
-anyway names its reason as a deleted overload, for example `units: adding or
-comparing quantities of different kinds`.
+- A value that might not fit is refused by the number's rules, and a unit that does not match
+  by the library's. A reader has to know both.
+- The library's own `floor`, `round` and `abs` return the type they were given. In the fork
+  they do not take such a number.
+- A factor of π has no exact result. [Here](#sums-run-in-the-common-unit) `value_cast` rounds
+  into a type that the caller names. The fork does not have that conversion.
+- The limits of an origin and the range of the number exist side by side.
 
-## The policy of the number
+## Sums run in the common unit
 
-A quantity's stores are its number's stores: `++q`, `q += r` and the
-construction from a number and its unit apply `Rep`'s policy, and
-`q.on_wrap(f)`, `q.on_clamp(f)` and `q.on_error(f)` attach the number paper's
-actions. `q.with<F>()` and `q.on_error(ec)` store under `Rep`'s policy plus
-`F`. `Q::try_make(v, u)`, the flag constructors `Q{q, clamp}` and
-`Q{v, u, clamp}` (a flag or `make_policy<F>(ec)` for one store, `q` a quantity
-converted exactly), `exact_cast<Q>(q)` and `value_cast` convert into a
-quantity type, each returning `std::expected` exactly where the grids do not
-prove the store, and `conversion_overflows<Q>(v, u)` and its
-siblings answer for a number `v` in unit `u`. `min`, `max` and `midpoint` run in the common unit,
-as `+` does, and the free arithmetic takes a per-call policy as in the number
-paper (`div(d, t, round_floor)`). Every function of the number paper has a
-quantity form.
+`a + b`, `a - b`, `a % b` and the comparisons convert both sides to the unit whose
+magnitude is the gcd of the two, which is exact, and then compute as numbers. 12.5 km +
+800 m is 13 300 m. `*` and `/` multiply units, kinds and numbers. A quotient of
+dimension one, km over m, converts to a number.
+
+A conversion with a factor of π has no exact result, so `in` does not offer it.
+`value_cast<si::radian, Out>(q)` rounds once into a type that the caller names. The
+trigonometric functions of the math paper take degrees and turns directly.
+
+## Kinds, points and origins
+
+These follow [@P3045R10]. A height is a length; a length becomes a height only through
+`kind_cast`. A frequency and an activity are both 1/s and never add. A point counts from
+an origin, a difference of two points is a quantity, and two points do not add. An
+origin lies at an exact distance from another, or is absolute.
+
+The rules for kinds are simpler here than in [@P3045R10]. A product of kinds converts to
+a named kind if its recipe matches factor by factor; anything else needs `kind_cast`.
+
+[@P4185R3] adds a third abstraction, the absolute quantity, for amounts such as a mass
+that count from a natural zero. The implementation has no such thing: a mass on
+`[0..100]` cannot be negative, and that has been enough. [@P4411R1] marks
+quantities that cannot be negative; here the lower limit says it. Whether a range
+replaces these two ideas or only overlaps with them is worth discussing.
+
+## No bare numbers
+
+`42 * si::metre` is ill-formed because `42` has no range, and `42_q * si::metre` is a
+quantity. A plain number enters with its unit, `T{42, si::metre}`, and leaves with it,
+`q.numerical_value_in(si::metre)`. A number without a unit does not become a quantity,
+and a quantity does not become a number, except in dimension one.
+
+## Units are values
+
+A dimension, a unit, a kind and an origin are structural values, combined by
+`consteval` functions. A name such as `si::metre` is an empty object whose type holds
+the value. m·s and s·m are the same unit, and no list of types has to be sorted. A
+definition is known by its content, so the same declaration in two places is one unit.
+
+## How a text finds a unit
+
+The text `[EUR/kg]` has to find `euro`. The implementation reads the members of one
+namespace, where the catalog and the units of a program live, with static reflection
+[@P2996R13]. This has three consequences:
+
+- A program declares its units in that namespace. For the standard library this needs
+  a permission, as a program may not add declarations to `namespace std`, or a
+  namespace of another name.
+- A unit has to be declared before the first text that names it.
+- Two units with one symbol leave it unread within a translation unit. In two
+  translation units they make the program ill-formed, no diagnostic required.
+
+`quantity_key<R, Rep>` names the unit as a value and needs no lookup, so a design
+without it would still be complete.
 
 # Proposed interface
 
-The names are the reference implementation's, except for the few types it
-keeps internal, which this paper names ([Implementation
-experience](#implementation-experience) lists them). Dimensions, units, kinds,
-origins and references are structural values; the names a program writes
-(`si::metre`, `isq::height`, `si::absolute_zero`) are empty tag objects
-(`unit_t`, `kind_t`, `origin_t`) whose type carries the value. `grid_number`,
-`policy_flag`, `checked`, `call_policy`, `policy_ref` and `num_like` are the
-number paper's.
+This is the shape, not wording. `qty`, `key`, `num_like` and the flags are the number
+paper's.
 
 ```cpp
 namespace std::units {
-  // names: a string held by value, so it is a template argument
-  struct symbol_text {                                        // at most 63 bytes of UTF-8
-    constexpr symbol_text() = default;
-    template<size_t N> consteval symbol_text(const char (&s)[N]);
-    constexpr string_view view() const;
-    constexpr bool empty() const;
-    friend constexpr bool operator==(const symbol_text&, const symbol_text&) = default;
-  };
+  // values
+  struct dimension;                                    // base dimensions to integer powers
+  struct unit_value;                                   // named units to integer powers, prefixes, and an exact
+                                                       // magnitude: a rational times a power of π
+  struct reference;                                    // a unit and a kind
+  template<$unit$ U>   struct unit_t;                  // the types of si::metre,
+  template<$kind$ K>   struct kind_t;                  // isq::height
+  template<$origin$ O> struct origin_t;                // and si::absolute_zero
 
-  // dimensions
-  struct dimension;                                           // base dimensions to integer powers
-  template<symbol_text Name> constexpr dimension base_dimension;  // "length", "currency"
+  // definitions
+  template<$symbol$ Text, auto Definition, unit_options = {}>
+    constexpr auto unit;                               // by the quantity it equals, a unit, or a kind
+  template<$symbol$ Text, $symbol$ Dimension, unit_options = {}>
+    constexpr auto base_unit;                          // a new dimension, its kind and its unit
+  template<$symbol$ Name, auto Parent, kind_options = {}> constexpr auto kind;
+  template<$symbol$ Name> constexpr dimension base_dimension;
+  template<$symbol$ Name, auto Where> constexpr auto origin;
+  constexpr auto pi;                                   // the number π as a unit
+  constexpr auto one;
+  // u * v, u / v; square(u), cubic(u); prefixes: si::kilo(u); a kind and a unit: isq::height[si::metre]
 
-  // units
-  struct unit_value;                                          // named units to integer powers, prefixes, and an
-                                                              // exact magnitude (a rational times a power of pi)
-  template<unit_value U> struct unit_t {                      // si::metre, si::kilo(si::metre) / si::hour
-    static constexpr unit_value value = U;
-  };
-  consteval dimension dimension_of(const unit_value&);
-  struct kind_ref;                                            // a named kind, or none
-  struct origin_ref;                                          // an origin, or none
-  struct unit_options {
-    symbol_text ascii;                                        // the ASCII symbol ("ohm" for the ohm)
-    kind_ref    kind;                                         // the kind it measures, else its definition's
-    origin_ref  origin;                                       // the default origin of its points
-    bool        space_before = true;                          // false for 90°
-  };
-  template<symbol_text Symbol, auto Definition, unit_options = {}>
-    constexpr auto unit;                                      // a unit_t: m, N, °C, by the quantity it equals
-                                                              // (1.8288_q * si::metre), a unit, or a kind
-  template<symbol_text Symbol, symbol_text Dimension, unit_options = {}>
-    constexpr auto base_unit;                                 // a unit_t: a new dimension, its kind, its unit
-  inline constexpr unit_t<unit_value{}> one;                  // the unit 1
-  inline constexpr auto pi;                                   // a unit_t: the number pi, exactly
-  template<unit_value A, unit_value B>
-    consteval auto operator*(unit_t<A>, unit_t<B>);           // also /; pow<N>(u), square(u), cubic(u), inverse(u)
-  template<int P> struct prefix_t {                           // si::kilo, si::milli: 10^P, once, on a named unit
-    template<unit_value U> consteval auto operator()(unit_t<U>) const;
-  };
-
-  // quantity kinds
-  struct kind_expr;                                           // kinds to integer powers: a recipe
-  struct kind_options {
-    bool      distinct = false;                               // never mixes with its siblings (frequency, activity)
-    kind_expr recipe;                                         // what it is made of (velocity: displacement / duration)
-  };
-  template<symbol_text Name, auto Parent, kind_options = {}>
-    constexpr auto kind;                                      // a kind_t: isq::length, isq::height; under a kind,
-                                                              // a product of kinds, or a dimension
-  template<kind_ref K> struct kind_t {                        // k * k, k / k: a kind_expr
-    template<unit_value U> consteval auto operator[](unit_t<U>) const;  // isq::height[si::metre]: a reference
-  };
-
-  // references and quantities
-  struct reference {                                          // structural: a unit, and its kind or recipe
-    unit_value U;
-    template<unit_value V> constexpr reference(unit_t<V>);    // the unit, of the kind it measures
-  };
-
-  template<reference R, num_like Rep>
-  class quantity {
-  public:
-    using rep = Rep;
-    static constexpr units::reference reference = R;
-    static constexpr unit_value       unit      = R.U;
-    static constexpr units::dimension dimension = dimension_of(R.U);
-    static constexpr auto             kind;                   // a named kind's kind_t, else its kind_expr
-
-    constexpr quantity() = default;
-    template<class V, class U> constexpr quantity(V&& number, U unit);  // number in unit U of R's quantity
-    template<class V, class U, class Pol> constexpr quantity(V&& number, U unit, Pol p);  // p: a flag or a
-                                                                                          // call_policy
-    template<class Q2, class Pol> constexpr quantity(const Q2& q, Pol p);  // q a quantity, converted exactly
-    template<reference R2, num_like V2>                      // R2's kind converts to R's, by an exact factor
-      constexpr explicit(!convertible_to<rescaled_t<R2, R, V2>, Rep>) quantity(const quantity<R2, V2>& q);
-    template<unit_value U> constexpr auto in(unit_t<U>) const;               // Rep's grid rescaled; same raw
-    template<unit_value U> constexpr auto numerical_value_in(unit_t<U>) const;  // the number in unit U
-    template<num_like T>                                     // dimension one, an exact factor to one
-      constexpr explicit(!convertible_to<rescaled_t<R, one, Rep>, T>) operator T() const;
-    template<class T, policy_flag Round = checked>
-      constexpr auto to() const;                              // dimension one: T, or expected<T, error>
-    template<policy_flag F = checked, class V, class U>
-      static constexpr auto try_make(const V& number, U unit);  // expected<quantity, error>
-
-    // a policy or an action for one store into the number
-    template<policy_flag F = checked>
-      constexpr quantity_policy_ref<quantity, policy_ref<Rep, call_policy<policy_of<Rep> | F>>> with() &;
-    template<policy_flag F = checked>
-      constexpr quantity_policy_ref<quantity,
-                                    policy_ref<Rep, call_policy<policy_of<Rep> | F, error_ref>>>
-        on_error(error& ec);
-    template<class F> constexpr auto on_clamp(F f);           // also on_wrap, on_error: a quantity_policy_ref
-    // ++, --, +=, -=, *=, /=: a store by Rep's policy
-  };
-  template<class Q, class Ref> struct quantity_policy_ref;    // the number paper's policy_ref on Q's number;
-                                                              // its stores take quantities
-  template<reference From, reference To, num_like V>         // V's number in To's unit: its grid rescaled
-    using rescaled_t = typename decltype(declval<const quantity<From, V>&>().template in<To.U>())::rep;
-
-  // quantity + - % <=> == quantity, min, max, midpoint: in the common unit
-  // quantity * / quantity, num_like * unit_t, num_like / unit_t, quantity * unit_t: units and kinds multiply
-  // quantity * / num_like: the number scales; pi * quantity, quantity / pi; pow<N>(q)
-  template<auto Kind, reference R, class V> constexpr auto kind_cast(const quantity<R, V>&);  // a named kind
-  template<num_like Rep2, reference R, class V>
-    constexpr auto value_cast(const quantity<R, V>&);         // quantity<R, Rep2>, or expected of it
-  template<auto U, num_like Rep2, reference R, class V>
-    constexpr auto value_cast(const quantity<R, V>&);         // in unit U (an exact factor), on Rep2
-  template<class Q, reference R, class V>
-    constexpr auto value_cast(const quantity<R, V>&);         // Q, or expected<Q, error>
-  template<class Q, class X> constexpr auto exact_cast(const X& q);  // q a quantity: Q, or expected<Q, error>
-  template<class Q, class A, class U>
-    constexpr bool conversion_overflows(A v, U unit) noexcept;  // v in unit; also conversion_rounds,
-                                                                // conversion_loses
-  template<reference A, class VA, reference B, class VB, class... Args>
-    constexpr auto divmod(const quantity<A, VA>&, const quantity<B, VB>&, Args&&...);  // in the common unit
-  // add, sub, mod (common unit), mul, div (units multiply; or a quantity and a number):
-  // the number paper's free arithmetic, Args a flag, a call_policy or an error&
-
-  // points
-  template<origin_ref O> struct origin_t {};                  // si::absolute_zero, si::ice_point
-  template<symbol_text Name, auto Where>
-    constexpr auto origin;                                    // an origin_t: absolute (a kind or a dimension),
-                                                              // or at a point of another:
-                                                              // si::absolute_zero + 273.15_q * si::kelvin
-  template<reference R, origin_ref O, num_like Rep>
-  class quantity_point {
-  public:
-    constexpr explicit quantity_point(const quantity<R, Rep>&);
-    constexpr const quantity<R, Rep>& quantity_from_origin() const noexcept;
-    template<origin_ref O2> constexpr auto quantity_from(origin_t<O2>) const;
-    constexpr auto quantity_from_zero() const;                // from the absolute origin
-    template<origin_ref O2> constexpr auto point_for(origin_t<O2>) const;  // the same point, another origin
-    template<unit_value U> constexpr auto in(unit_t<U>) const;        // keeps the origin
-    template<unit_value U> constexpr auto point_in(unit_t<U>) const;  // from U's origin
-    // += and -= a quantity: a store by Rep's policy
-  };
-  template<auto U, num_like V> constexpr auto point(const V&);  // a point from U's origin
-  template<auto U, num_like V> constexpr auto delta(const V&);  // a difference in U
-  // point ± quantity: a point; point − point: a quantity; origin + quantity: a point;
-  // value_cast<Rep2>(p), value_cast<U, Rep2>(p): as for quantities
-
-  // the catalog: namespaces isq, si (with the prefixes), international (contents in R1)
+  // keys from values
+  template<reference R, num_like Rep> constexpr key quantity_key;
+  template<reference R, $origin$ O, num_like Rep> constexpr key point_key;
 }
+
 namespace std {
-  template<units::reference R, class Rep> struct hash<units::quantity<R, Rep>>;           // the number's
-  template<units::reference R, class Rep> struct numeric_limits<units::quantity<R, Rep>>; // limits as quantities
+  template<key K> requires $has-unit$<K>
+  class qty<K> {                                       // a quantity
+  public:
+    using rep = $see below$;                           // the number, a qty without a unit
+    static constexpr units::reference reference;
+    static constexpr auto kind;
+
+    template<class V, class U, class... Flags> constexpr qty(V v, U unit, Flags...);  // v in that unit
+    template<quantity_like Q> constexpr explicit($see below$) qty(const Q& q);        // converted exactly, stored
+    template<quantity_like Q, class Flags> constexpr qty(const Q& q, Flags);
+    template<class V, class U, class... Flags>
+      static constexpr expected<qty, qty_error> try_make(const V& v, U unit, Flags...);
+
+    template<class U> constexpr auto in(U unit) const;                  // the same value, on a scaled grid
+    template<class U> constexpr auto numerical_value_in(U unit) const;  // a qty without a unit
+    // with, on_error, on_clamp, on_wrap, ++, --, +=, -=, *=, /=, %=, step, from_step: as in the number paper
+  };
+
+  template<key K> requires $has-origin$<K>
+  class qty<K> {                                       // a point
+  public:
+    using quantity_type = $see below$;
+    static constexpr auto origin;
+
+    template<class V, class U, class... Flags> constexpr qty(V v, U unit, Flags...);
+    template<point_like P, class... Flags> constexpr explicit($see below$) qty(const P& p, Flags...);
+    template<class U> constexpr auto point_in(U unit) const;            // from that unit's own origin
+    template<class O> constexpr auto point_for(O origin) const;         // the same point, another origin
+    template<class O> constexpr auto quantity_from(O origin) const;
+    constexpr auto quantity_from_origin() const;
+    constexpr auto quantity_from_zero() const;                          // from the absolute origin
+  };
+
+  template<class T> concept quantity_like = $see below$;
+  template<class T> concept point_like = $see below$;
+
+  // quantity ± quantity, %, ==, <=>: in the common unit; quantity * and / quantity or number; number * unit
+  // point ± quantity: a point; point − point: a quantity
+  template<auto Unit, num_like V> constexpr auto point(const V&);       // from the unit's origin
+  template<auto Unit, num_like V> constexpr auto delta(const V&);       // a difference
+  template<auto Kind, quantity_like Q> constexpr auto kind_cast(const Q&);
+  template<class T, class X, class... Flags> constexpr auto value_cast(const X&, Flags...);
+  template<auto Unit, num_like Rep, class X, class... Flags> constexpr auto value_cast(const X&, Flags...);
+  // div, mod, divmod, mul<Out>, div<Out>, exact_cast, conversion_overflows, conversion_rounds: as for numbers
 }
 ```
 
-## Semantics
-
 | Expression | Result | Notes |
 |---|---|---|
-| `quantity<R, Rep>{v, u}` | `v` stored in `Rep`, `v` in unit `u` | `u` R's unit, or another unit of its quantity: a num `v` converts exactly, a plain number is stored once onto `Rep`'s grid in unit `u`; `{v}` alone is ill-formed |
-| `n * u` (`n` a num) | `quantity<u, decltype(n)>` | `42 * u` is ill-formed |
-| `q.in(u)` | `q` in `u`: `Rep`'s interval and notch times the conversion factor | the same raw; ill-formed for another dimension or a factor of π |
-| `quantity<R2, Rep2>{q}` | `q` in `R2`'s unit, stored by `Rep2` | exists when `R`'s kind converts to `R2`'s by an exact factor; implicit when the rescaled number converts implicitly into `Rep2` |
-| `a + b`, `a - b`, `a % b`, `a <=> b` | in the common unit (the gcd of the magnitudes); kind: the nearest common ancestor | ill-formed for different dimensions or kinds |
-| `a * b`, `a / b` | units, kinds and numbers multiply or divide | `expected` iff `b`'s grid holds 0; a result of dimension one converts to its `num` |
-| `kind_cast<K>(q)` | the same number, kind `K` (a named kind) | down or sideways within one kind; never across a distinct kind's boundary |
-| `value_cast<Rep2>(q)`, `value_cast<u, Rep2>(q)`, `value_cast<Q>(q)` | the exact value, stored by `Rep2` (in unit `u`) | an `expected` where the grids do not prove the store; `u` by an exact factor |
-| `exact_cast<Q>(q)` | `q` in `Q`'s unit, stored exactly | `Q`, or `expected<Q, error>` where it can fail; a bare number is ill-formed |
-| `Q{q, clamp}`, `Q{v, u, wrap}` | `q` or `v` in `Q`'s unit, saturated or folded into `Q`'s number | `q` a quantity whose kind converts to `Q`'s by an exact factor, `v` a number in unit `u` |
-| `q.numerical_value_in(u)` | `q`'s number in unit `u` | exact; `q.numerical_value()` is ill-formed |
-| `Q::try_make<F>(v, u)`, `q.on_wrap(f) += r` etc. | as for `Q::rep` | the number paper's policies and actions |
-| `divmod(a, b, …)` | `{q, r}` in the common unit | as the number paper's `divmod` |
-| `point<u>(v)` | a point counted from `u`'s origin | |
-| `p.point_for(o)`, `p.quantity_from(o)` | the point or quantity from origin `o` | an exact shift of the grid |
-| `p - p`, `p ± q` | a quantity; a point | no difference between unrelated absolute origins; `p + p` is ill-formed |
-
-# Future work
-
-The reference implementation provides more than this paper proposes. Each item
-below is a candidate for a later paper or revision:
-
-1. **Text**: `to_string`, `std::formatter` and stream operators print the
-   number, then the unit symbol (`unit_symbol`: "kg m²/s²", "km/h"), in UTF-8 or
-   ASCII; `parse<Q>` reads a number in `Q`'s unit.
-2. **Algorithms on quantities**: `sum<Q>`, `add_all`, `mul_all`,
-   `mul<Out>` / `div<Out>` and `lerp`, as for `num`.
-3. **The catalog**: about 80 ISQ kinds, the SI units and prefixes (quecto …
-   quetta, exact past 64 bits), the international units, and `percent` and
-   `per_mille`.
-4. **Physical constants** as quantities of their kind: the SI 2019 defining
-   constants and what follows from them exactly, and the CODATA 2022 values.
-5. **Vectors as multivectors.** The reference implementation has geometric
-   algebra on quantities: basis vectors of your own (`basis_vector<"e1", 1>`),
-   sums of quantities on them, the geometric product and the exponential of a
-   multivector. It takes the place of mp-units' vector and tensor characters.
-6. **Logarithmic units**, which mp-units has and this layer does not; a level
-   such as the decibel is a dimensionless kind of your own.
+| `q.in(u)` | interval and notch times the factor from `q`'s unit to `u` | ill-formed for another dimension, or a factor with π |
+| `T{q}` | `q` in `T`'s unit, stored under `T`'s policy | `q`'s kind converts to `T`'s; implicit if the number is |
+| `a + b`, `a <=> b` | in the common unit; the kind is the nearest common ancestor | ill-formed for unrelated kinds |
+| `a * b`, `a / b` | units, kinds and numbers | `expected` iff `b`'s grid holds 0; dimension one converts to a number |
+| `p.point_in(u)`, `p.point_for(o)` | grid scaled, then shifted by the exact distance of the origins | ill-formed for unrelated origins |
+| `value_cast<U, Out>(q)` | `q` in unit `U`, stored into `Out` | the only conversion with a factor of π; rounds once |
 
 # Implementation experience
 
-The layer is `units.hpp` and the `units/` folder. Its machinery
-(`units/core.hpp` and `units/detail/`, without the multivector `exp` of
-`geoalg_exp.hpp`) is about 3500 lines, 2900 without blank lines and comments;
-the ISQ and SI catalog (`units/systems.hpp`) is about 290, and the text
-(`units/io.hpp`) about 240. A translation unit that includes `units.hpp` parses
-in 1.08 s with GCC 16, against 0.56 s for `num` alone, and units add about
-17 ms to each of 200 distinct quantity expressions (the repository's
-`docs/advanced/units-model.md`, "Compile time").
+libq implements all of this, with about 85 kinds of the ISQ, the SI with its prefixes,
+international units, and the physical constants (the SI's of 2019, and CODATA 2022). 43 of its 46
+example programs use quantities, from a kitchen scale and a PID controller to a flight
+to the Moon, and money in currencies of one's own.
 
-A unit conversion compiles to one `mov`. 36 of the repository's 44 examples use
-quantities, among them a clock whose seconds carry into minutes through
-`on_wrap`, a PID controller in kelvin and percent, sensor fusion of
-temperature points, a rocket's delta-v in km/s, and money and cryptocurrency
-amounts as base dimensions of their own.
+- **Speed.** A unit conversion compiles to one `mov`, and a sum in one unit to the
+  integer sum.
+- **Compile time.** The catalog adds about 0.5 s to a translation unit, and each
+  expression on a new grid about 20 ms more than one of numbers.
+- **Diagnostics.** An operation that makes no sense is a deleted overload with a
+  message, so a `requires` expression answers false and a call names the reason.
 
-# Prior art
+The implementation also has levels (dB, dBm, octaves), geometric algebra on quantities
+in place of vector and tensor characters, and text input and output. None of it is
+proposed here.
 
-- **mp-units** (Mateusz Pusz) and its proposal [@P3045R10]: the model of this
-  layer. References, the ISQ tree of quantity kinds, quantity points with
-  origins, magnitudes with powers of π and `consteval` unit arithmetic all
-  follow mp-units. This layer differs in that the representation is always a
-  `num`, which makes conversions and mixed-unit sums exact and gives every
-  result an inferred grid. It has no logarithmic units and no vector or
-  tensor characters.
-- **Au** (Aurora Innovation): a units library with a strong focus on safe
-  conversions of integer representations.
-- **Boost.Units** (Matthias Schabel, Steven Watanabe) and **nholthaus/units**
-  (Nic Holthaus): units libraries over a generic representation.
+In the implementation the names of `std::units` above are members of namespace `q`, a
+program's units go into `q::units`, and the class is `q::id`.
 
-The repository's `docs/resources.md` compares them.
+# Impact on the standard
+
+An addition on top of the number paper: a second header, whose size is mostly the
+catalog. Wording will follow if there is interest in the direction, and not before the
+relation to [@P3045R10] is clear.
+
+# Relation to other work
+
+| Paper | Relation |
+|---|---|
+| [@P3045R10] quantities and units | The model of this paper. A representation of any type there, a number with a range here. |
+| [@P4412R0] range-validated points | Ranges on origins, checked at run time ([above](#the-unit-belongs-to-the-range)). |
+| [@P4411R1] non-negative quantities | A property of the kind there; a lower limit here. |
+| [@P4185R3] absolute quantities | An abstraction between point and difference, which this design does not have. |
+| [@P4408R1] implicit conversions | Decides by the widths of integer types whether a conversion is implicit. Here the ranges decide. |
+
+**mp-units** (Mateusz Pusz) is the source of the model. **Au** (Aurora Innovation)
+rejects an integer conversion that would overflow for small values: without a range, that
+is the best a library can do. **Boost.Units** and **nholthaus/units** are earlier
+libraries over a generic representation.
 
 # Open questions
 
-1. **This layer and P3045.** There are two ways to standardize quantities on
-   `num`: (a) the `std::quantity` of [@P3045R10], with `num` as one more
-   representation, or (b) this quantity, whose representation is always a
-   `num`. Exact, free conversions need the conversion to compute a new
-   representation *type* (the rescaled grid), which a generic representation
-   cannot do; under (a) that would need a customization point in P3045.
-   Should the two papers be coordinated, and how?
-2. **π.** Should the rounding conversion across a factor of π
-   (`value_cast<si::radian, Out>(q)`) move into this paper, so that degrees and
-   radians meet without the math paper?
-3. **The catalog.** Which systems and how much of each belong in R1: the ISQ
-   tree and SI as in P3045, the international units, the physical constants?
-4. **Naming.** `std::units`, `quantity`, `quantity_point` and the catalog's
-   names follow mp-units, so a standard with both would need to choose.
+1. **One quantities library or two?** Either `std::quantity` takes a number with a range as
+   a representation, with the [four changes](#as-a-representation-of-stdquantity), or a
+   number with a range has units of its own, as here. The first keeps one library for all
+   numbers, and the fork shows that it works. The second has one set of rules and one readable
+   type. We would like the first to be examined seriously before the second is pursued.
+2. **Ranges.** Do ranges belong to the type of a value, to an origin as in
+   [@P4412R0], or to both?
+3. **Lookup.** Is it acceptable that a type's text reads the members of a namespace? If
+   it is not, `quantity_key<si::metre, Rep>` remains.
+4. **Factors of π.** Should the conversion from degrees to radians be here or in the
+   math paper, whose machinery it needs?
+
+# Proposed polls
+
+1. A quantities library should be able to use a number whose range is part of its type,
+   so that a unit conversion scales the range and cannot overflow.
+2. `std::quantity` should not reject such a number as a representation (open question 1).
+3. SG6 encourages more work on this paper.
+
+# Acknowledgements
+
+The design is built on mp-units and on [@P3045R10] by Mateusz Pusz, Dominik Berner, Johel
+Ernesto Guerrero Peña, Chip Hogg, Nicolas Holthaus, Roth Michaels and Vincent Reverdy.
+The library and the drafts of these papers were developed with the help of Claude Code.
