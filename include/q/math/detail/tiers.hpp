@@ -857,6 +857,7 @@ namespace q::math::detail::engine
 
   // The quick kernels of a double (dd.hpp), |x| ≤ Reach: the value, its bound where it is v.Hi, the most of that bound
   // for |x| ≤ Max, relative to the largest value, and what it leaves dd_decide_parts on a notch of 1/s.
+  // (value is a template so that only a call computes the kernel's tables: a plain function would at every include.)
   template <typename K>
   struct quick_kernel
   {
@@ -869,7 +870,8 @@ namespace q::math::detail::engine
     static constexpr double Reach  = 0x1p20;
     template <double Max>
     static constexpr double Most = ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * std::max(1.0, Max));
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_sincos<Cos, ddk::dd>(k, scale); }
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_sincos<Cos, D>(k, scale); }
     template <double Max>
     static double bound(double) { return Most<Max>; }
     template <double Max>
@@ -890,7 +892,8 @@ namespace q::math::detail::engine
     static constexpr double Reach  = 700;
     template <double>
     static constexpr double Most = ddk::quick_exp::Rel;
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp_value<ddk::dd>(k, scale); }
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp_value<D>(k, scale); }
     template <double>
     static double bound(double v) { return ddk::quick_exp::Rel * v + fpk::tiny; }
     template <double>
@@ -906,7 +909,8 @@ namespace q::math::detail::engine
     static constexpr double Reach  = 0x1p45;
     template <double>
     static constexpr double Most = ddk::quick_atan::Abs;
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_atan_value<ddk::dd>(k, scale); }
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_atan_value<D>(k, scale); }
     template <double>
     static double bound(double) { return ddk::quick_atan::Abs; }
     template <double>
