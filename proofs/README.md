@@ -4,8 +4,8 @@ Lean 4 proofs that the math engine gives the same result in every build, and tha
 
 They cover every function that rounds a number: the roots and `hypot`, the trigonometric, exponential and hyperbolic
 functions, the logarithms, the powers, and all their inverses. They also cover the functions of angles in degrees or
-turns, and `value_cast` across π. Not covered are the sums of levels and the functions of multivectors, whose integer
-path takes some error bounds from doubles.
+turns, `value_cast` across π, and the sum of two levels. Not covered are the functions of multivectors, whose bounds
+the code itself computes in doubles; random inputs against MPFR test those.
 
 | Claim | Proved |
 |---|---|
@@ -48,7 +48,7 @@ set of products into the sums after them (`-ffp-contract=fast`). The theorems ho
 
 | Function | Theorem | Arguments |
 |---|---|---|
-| `sin`, `cos`; `tan` | `trig_determinism`; `tan_determinism` | up to 2²⁰ |
+| `sin`, `cos`; `tan` | `trig_determinism`; `quickTan_determinism` | up to 2²⁰ |
 | `exp`; `exp2` | `exp_determinism`; `exp2_determinism` | up to 700; up to 1000 |
 | `log`; `log2`, `log10` | `log_determinism`; `logB_determinism` | from 2⁻⁶⁴ to 2⁶⁴, every input of 64 bits |
 | `pow`; `pow_base` | `pow_determinism`; `powBase_determinism` | a base from 2⁻⁶⁴ to 2⁶⁴ and an exponent up to 2⁶⁴, every input of 64 bits; an exponent up to 1000 |
@@ -61,7 +61,8 @@ set of products into the sums after them (`-ffp-contract=fast`). The theorems ho
 | `sin`, `cos` across π; `tan`; `value_cast` | `piTrig_determinism`; `piTan_determinism`; `piCast_determinism` | t = x·n/d half turns with a denominator of at most 2¹⁰³² (2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole); on the fast tiers every input that reduces in int64 |
 | `asin`, `acos`, `atan`, `atan2` into (n/d)·π | `piArcsin_determinism`, `piAtan_determinism`, `piAtan2_determinism` | as in radians, for n and d below 2⁵³ and d/n below 2⁴⁰, with up to 4096 bits on the integer path |
 
-That is as far as the fast tiers go.
+That is as far as the fast tiers go. `units::power_sum` has none, so there only the integer path is in question:
+`lgSumCore_holds` proves it within its error for levels up to 2900 dB apart.
 
 - **Outputs**: every grid through 0 that a fast tier takes, up to 94 bits for an index and 256 for the notch.
 - **Inputs**: what the tiers read: doubles, fractions of 64 bits, and indices of up to 126 bits on a notch of up to 256.
@@ -99,10 +100,12 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/QuickExp.lean` | `quickExpParts_err`, `quickExp_err` | `quick_exp_value` |
 | `Libq/QuickAtan.lean` | `quickAtanTable_near`, `quickAtanIndex_near`: the points and their choice; `quickAtanParts_err`, `quickAtan_err` | `quick_atan_table`, `quick_atan_value` |
 | `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err`, `quickLog_err` | `quick_log_table`, `quick_log_value` |
+| `Libq/QuickLogB.lean`, `Exp2Call.lean`, `QuickTan.lean` | the quick kernels of `log2` and `log10`, `exp2`, and `tan`, and the calls with them; `quickExp2_all` is in `QuickExp.lean` | `quick_logb_value`, `quick_exp2_value`, `quick_tan_value` |
+| `Libq/LgSum.lean` | `lgSumCore_holds` | `lg_sum_core` |
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
 | `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does; `quickTry_input`: a low part past the last place; `ddPast_sound`: a value past an end | `dd_of`, `dd_read`, `dd_decide` |
-| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share; `quick_answer`, `parts_answer`, `past_answer` | `fp_attempt`, `dd_attempt`, `tiers` |
+| `Libq/Tiers.lean`, `ExpLike.lean` | `every_tier`, `one_input`, `one_input_at`: all tiers of a function together, and what similar functions share; `one_input_quick`: with a quick kernel; `quick_answer`, `parts_answer`, `past_answer` | `fp_attempt`, `dd_attempt`, `tiers` |
 | `Libq/Exp2.lean` | `exp2_determinism` | `exp_k::exp2`, `kernels::exp2`, `exp2_core` |
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |

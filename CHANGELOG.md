@@ -10,12 +10,16 @@
 ### Changed
 
 - A math function under a directed mode (`round_floor`, `round_ceil`, `round_toward_zero`) returns
-  the results at 0 and 1 at once, such as `sin(0)`, `exp(0)` and `log(1)`: 2 to 30 cycles (was 140
-  to 480).
+  the usual exact results at once: at 0 and 1, such as `sin(0)`, `exp(0)` and `log(1)`, in 2 to 30
+  cycles (was 140 to 480); a power, such as `log2(8)`, `log10(100)` and `exp2(3)`, in 45 to 90 (was
+  700 to 760); and a multiple of 30° or 45°.
 - `math::sqrt` costs what `std::sqrt` costs, 6 cycles, also onto a step of 2⁻⁵¹ (was 22). It decides
   every input in integers, squares and midpoints too, which took 200 to 260.
-- `math::log` of a `double` onto 2⁻⁴⁸ takes 22 cycles (was 63): a kernel of its own, as `sin`, `exp` and `atan`
-  have. The Lean proofs cover both.
+- `math::log`, `log2`, `log10`, `exp2` and `tan` of a `double` have a quick kernel each, as `sin`, `exp` and `atan`
+  have, and the Lean proofs cover them. Onto steps of 2⁻⁴⁸ to 2⁻⁵⁰, in cycles: `log` 22 (was 63), `log2` 25 (84),
+  `log10` 25 (83), `exp2` 18 (65), `tan` 43 (89).
+- A type whose every value is a `double` is read as one. Types up to 3 bits below that limit were not, so
+  `math::log` of `id<"[1/1024..1024] 0x1p-40">` took the slower path.
 - `<q/math.hpp>` takes less than half the compiler instructions, 6.0 billion (0.16.0: 13.6), and a program with
   many `math::` functions is back at what it took with 0.15.0. Since 0.16.0 each program that includes the header
   computed the kernels' tables, used or not. The largest ones are written out now, so `atan` and `asin` also take a

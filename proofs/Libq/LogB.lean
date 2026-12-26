@@ -20,7 +20,9 @@ open Real
 /-- `ln10_q`. -/
 def ln10Q (W : ℕ) : ℤ := nearDiv (6 * atanhInv 3 (W + W.size + 6) + 2 * atanhInv 9 (W + W.size + 6)) (2 ^ (W.size + 6))
 
-theorem ln10Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 1 := by
+/-- Half a unit from the last rounding, and what the two series leave, for a `δ` that holds their terms. -/
+theorem ln10Q_within {W : ℕ} {δ : ℝ} (guard : 4 * ((W : ℝ) + W.size + 6 + 5) ≤ 2 ^ (W.size + 6) * δ) :
+    |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 1 / 2 + δ := by
   have h₃ := atanhInv_err (n := 3) le_rfl (W + W.size + 6)
   have h₉ := atanhInv_err (n := 9) (by norm_num) (W + W.size + 6)
   rw [show ((1 : ℝ) + 1 / (3 : ℕ)) / (1 - 1 / (3 : ℕ)) = 2 by norm_num] at h₃
@@ -35,16 +37,9 @@ theorem ln10Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| 
   generalize (atanhInv 9 (W + W.size + 6) : ℝ) = c at *
   set P : ℝ := 2 ^ (W.size + 6) with hP
   have P₀ : 0 < P := by positivity
-  have guard : 4 * ((W : ℝ) + W.size + 6 + 5) ≤ P / 2 := by
-    have s₁ : W + 1 ≤ 2 ^ W.size := W.lt_size_self
-    have s₂ : W.size + 1 ≤ 2 ^ W.size := Nat.lt_two_pow_self
-    have : 4 * (W + W.size + 11) ≤ 2 ^ W.size * 32 := by
-      omega
-    have : (4 * (W + W.size + 11) : ℝ) ≤ 2 ^ W.size * 32 := by exact_mod_cast this
-    rw [hP, pow_add]; norm_num; linarith
   have split : (2 : ℝ) ^ (W + W.size + 6) = 2 ^ W * P := by rw [hP, ← pow_add]; congr 1
   rw [split] at h₃ h₉
-  have scaled : |(6 * a + 2 * c) / P - log 10 * 2 ^ W| ≤ 1 / 2 := by
+  have scaled : |(6 * a + 2 * c) / P - log 10 * 2 ^ W| ≤ δ := by
     have e : (6 * a + 2 * c) / P - log 10 * 2 ^ W
         = (3 * (2 * a - log 2 * (2 ^ W * P)) + (2 * c - log (5 / 4) * (2 ^ W * P))) / P := by rw [ten]; field_simp; ring
     rw [e, abs_div, abs_of_pos P₀, div_le_iff₀ P₀]
@@ -54,6 +49,29 @@ theorem ln10Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| 
         congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ _ := by linarith
+
+theorem ln10Q_err {W : ℕ} (_ : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 1 := by
+  refine (ln10Q_within (δ := 1 / 2) ?_).trans (by norm_num)
+  have s₁ : W + 1 ≤ 2 ^ W.size := W.lt_size_self
+  have s₂ : W.size + 1 ≤ 2 ^ W.size := Nat.lt_two_pow_self
+  have : 4 * (W + W.size + 11) ≤ 2 ^ W.size * 32 := by omega
+  have : (4 * (W + W.size + 11) : ℝ) ≤ 2 ^ W.size * 32 := by exact_mod_cast this
+  rw [pow_add]; norm_num; linarith
+/-- From 32 bits on it is closer. -/
+theorem ln10Q_close {W : ℕ} (hW : 32 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 0.6 := by
+  refine (ln10Q_within (δ := 0.1) ?_).trans (by norm_num)
+  have s₁ : W + 1 ≤ 2 ^ W.size := W.lt_size_self
+  have s₂ : ∀ n : ℕ, 6 ≤ n → 40 * n + 400 ≤ 24 * 2 ^ n := fun n hn => by
+    induction n, hn using Nat.le_induction with
+    | base => norm_num
+    | succ n _ ih => rw [pow_succ]; omega
+  have s₃ := s₂ W.size (by
+    by_contra hc
+    have : 2 ^ W.size ≤ 2 ^ 5 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    omega)
+  have : 40 * (W + W.size + 11) ≤ 2 ^ W.size * 64 := by omega
+  have : (40 * (W + W.size + 11) : ℝ) ≤ 2 ^ W.size * 64 := by exact_mod_cast this
+  rw [pow_add]; norm_num; linarith
 
 /-- `log10e_q`. -/
 def log10eQ (S : ℕ) : ℤ := truncDiv (2 ^ (2 * S + 16)) (ln10Q (S + 16)).toNat

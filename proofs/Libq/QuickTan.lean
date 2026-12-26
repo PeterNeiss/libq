@@ -28,7 +28,7 @@ end Machine
 
 set_option maxHeartbeats 1000000 in
 /-- **The quotient**, for a sine and a cosine within `e` whose low parts are small, away from the poles. -/
-theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ} (sh : IsDouble s.hi) (sl : IsDouble s.lo) (ch : IsDouble c.hi) (cl : IsDouble c.lo)
+theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ}
     (s₁ : |s.lo| ≤ 7.6e-5) (c₁ : |c.lo| ≤ 7.6e-5) (es : |s.val - sin y| ≤ e) (ec : |c.val - cos y| ≤ e)
     (e₀ : 5e-20 ≤ e) (e₁ : e ≤ 1e-14) (c₀ : b.rnd (c.hi + c.lo) ≠ 0) (reach : e * (1 + |(b.quickTanOf s c).p|) ≤ 1e-9) :
     cos y ≠ 0 ∧ |Real.tan y| ≤ 1.001 * (1 + |(b.quickTanOf s c).p|)
@@ -277,15 +277,16 @@ theorem quickTanBound_ge (b : Build) {T t : ℝ} (hT : 1.2e-19 ≤ T) :
   have p₂ : 0.99999 * a ≤ b.rnd a := by rw [hU] at p₁; linarith
   have Ta : 1.2e-19 ≤ T * a := by nlinarith
   have aa : T * a ≤ T * a ^ 2 := by gcongr; nlinarith
-  have g₁ := rnd_ge b (by positivity : 0 ≤ T * b.rnd a)
+  have r₀ : 0 ≤ b.rnd a := by linarith
+  have g₁ := rnd_ge b (mul_nonneg T₀ r₀)
   have g₂ : T * (0.99999 * a) ≤ T * b.rnd a := by gcongr
   unfold Machine.quickTanBound Machine.ddTanReach
   rw [← ha]
   have g₃ : 0.99998 * (T * a) ≤ b.rnd (T * b.rnd a) := by rw [hU] at g₁; linarith
   refine ⟨by linarith, ?_⟩
   set g := b.rnd (T * b.rnd a)
-  have r₀ : 0 ≤ b.rnd a := by linarith
-  have h₁ := rnd_ge b (by positivity : 0 ≤ g * b.rnd a)
+  have g₀ : 0 ≤ g := by linarith
+  have h₁ := rnd_ge b (mul_nonneg g₀ r₀)
   have h₂ : 0.99998 * (T * a) * (0.99999 * a) ≤ g * b.rnd a := by gcongr
   have h₃ : 0.99998 * (T * a) * (0.99999 * a) = 0.99998 * 0.99999 * (T * a ^ 2) := by ring
   rw [hU] at h₁; linarith
@@ -293,14 +294,14 @@ theorem quickTanBound_ge (b : Build) {T t : ℝ} (hT : 1.2e-19 ≤ T) :
 theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20) (hT : 1.2e-19 + 3.2e-21 * max 1 |x| ≤ T)
     (near : ¬quickTanFar b T x) :
     let v := b.quickTanParts x
-    let E := 0.95 * (T * (1 + |v.p|) ^ 2)
+    let E := 0.98 * (T * (1 + |v.p|) ^ 2)
     cos x ≠ 0 ∧ 1 + |Real.tan x| ≤ 2 ^ 67 ∧ v.Near (Real.tan x) E (7.8e-5 * (1 + |v.p|)) := by
   intro v E
   unfold quickTanFar at near
   push Not at near
   obtain ⟨c₀, reach⟩ := near
-  obtain ⟨-, s₂, s₃, s₄⟩ := quickTrig_err b false hx hx'
-  obtain ⟨-, c₂, c₃, c₄⟩ := quickTrig_err b true hx hx'
+  obtain ⟨-, -, s₃, s₄⟩ := quickTrig_err b false hx hx'
+  obtain ⟨-, -, c₃, c₄⟩ := quickTrig_err b true hx hx'
   simp only [Bool.false_eq_true, ite_false, ite_true, zero_mul, add_zero, one_mul, sin_add_pi_div_two] at s₄ c₄
   have m : max 1 |x| ≤ 2 ^ 20 := max_le (by norm_num) hx'
   have m₁ := le_max_left 1 |x|
@@ -313,13 +314,13 @@ theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2
     have : (6e-20 + 3.1e-21 * M) * (1 + |v.p|) ≤ T * (1 + |v.p|) := by gcongr
     norm_num at reach g₁; linarith
   obtain ⟨h₁, h₂, h₃⟩ := quickTanOf_near b (s := b.quickTrig false x) (c := b.quickTrig true x) (y := x) (e := 6e-20 + 3.1e-21 * M)
-    s₂ c₂ s₃ c₃ s₄ c₄ (by linarith) (by norm_num at m ⊢; linarith) c₀ r
+    s₃ c₃ s₄ c₄ (by linarith) (by norm_num at m ⊢; linarith) c₀ r
   change |Real.tan x| ≤ 1.001 * (1 + |v.p|) at h₂
   refine ⟨h₁, ?_, ⟨h₃.p, h₃.a, h₃.r, h₃.e, h₃.rest, h₃.err.trans ?_⟩⟩
   · have : 6e-20 * (1 + |v.p|) ≤ 1e-9 := by
       refine le_trans ?_ r; gcongr; linarith
     norm_num at this ⊢; linarith
-  · change _ * (1 + |v.p|) ^ 2 ≤ 0.95 * (T * (1 + |v.p|) ^ 2)
+  · change _ * (1 + |v.p|) ^ 2 ≤ 0.98 * (T * (1 + |v.p|) ^ 2)
     rw [← mul_assoc]
     gcongr
     linarith
@@ -380,13 +381,13 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
   · have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
     have r := (abs_le.1 (b.rnd_err (G * -(3 / 2 * o.factor) + (1 / 2 - 1 / 2 ^ 40)))).2
     have n := abs_add_le (G * -(3 / 2 * o.factor)) (1 / 2 - 1 / 2 ^ 40)
-    have GF : 0 ≤ G * o.factor := by positivity
-    rw [show G * -(3 / 2 * o.factor) = -(3 / 2 * (G * o.factor)) by ring, abs_neg, abs_of_nonneg (by positivity),
+    have GF : 0 ≤ G * o.factor := mul_nonneg (by linarith) f₀.le
+    rw [show G * -(3 / 2 * o.factor) = -(3 / 2 * (G * o.factor)) by ring, abs_neg, abs_of_nonneg (mul_nonneg (by norm_num) GF),
       abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2 - 1 / 2 ^ 40)] at n
     change b.rnd (G * -(3 / 2 * o.factor) + (1 / 2 - 1 / 2 ^ 40)) ≤ _
     rw [show G * -(3 / 2 * o.factor) = -(3 / 2 * (G * o.factor)) by ring] at r ⊢
     have k : 0.9998 * (T * a ^ 2) * o.factor ≤ G * o.factor := by gcongr
-    have k' : 0.95 * (T * a ^ 2) * o.factor ≤ 0.95011 * (G * o.factor) := by linarith
+    have k' : 0.98 * (T * a ^ 2) * o.factor ≤ 0.9803 * (G * o.factor) := by linarith
     rw [hU] at r
     linarith
 
