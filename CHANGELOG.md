@@ -14,6 +14,8 @@
   to 480).
 - `math::sqrt` costs what `std::sqrt` costs, 6 cycles, also onto a step of 2⁻⁵¹ (was 22). It decides
   every input in integers, squares and midpoints too, which took 200 to 260.
+- `math::log` of a `double` onto 2⁻⁴⁸ takes 22 cycles (was 63): a kernel of its own, as `sin`, `exp` and `atan`
+  have. The Lean proofs cover both.
 - `<q/math.hpp>` takes less than half the compiler instructions, 5.9 billion (0.16.0: 13.6), and a program with
   many `math::` functions is back at what it took with 0.15.0. Since 0.16.0 each program that includes the header
   computed the kernels' tables, used or not. The largest ones are written out now, so `atan` and `asin` also take a

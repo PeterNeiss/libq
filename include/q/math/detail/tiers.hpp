@@ -917,6 +917,21 @@ namespace q::math::detail::engine
     static double limit(double, double s) { return parts_limit(ddk::quick_atan::Abs, s); }
   };
 
+  template <>
+  struct quick_kernel<fp_log>
+  {
+    static constexpr bool   Exists = true;
+    static constexpr double Reach  = 0x1p1000;
+    template <double>
+    static constexpr double Most = ddk::quick_log::Abs;
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_log_value<D>(k, scale); }
+    template <double>
+    static double bound(double) { return ddk::quick_log::Abs; }
+    template <double>
+    static double limit(double, double s) { return parts_limit(ddk::quick_log::Abs, s); }
+  };
+
   // Whether K's quick kernel goes first: x is a double, and the bound at most 1/16 of a notch or so.
   template <num_like Out, typename K, num_like In>
   inline constexpr bool quick_first = []

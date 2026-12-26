@@ -19,6 +19,37 @@
 #ifndef LIBQ_MATH_NO_FP
 namespace q::math::detail::dd
 {
+  // quick_log's entries: R = n/256, with −ln R = ln(256/n) as a multiple of 2^-42 and what is left. The sums of
+  // ln(i/(i − 1)) = 2·atanh(1/(2i − 1)) run outward from n = 256, each a short series at scale S + 16.
+  template <int S>
+  constexpr std::array<quick_log_entry, quick_log_steps> quick_log_table() noexcept
+  {
+    constexpr int W{S + 16};
+    auto          step = [](int i)
+    {
+      const fixed s{engine::inverse_series<engine::limbs_of<fixed>>(2 * i - 1, +1, S + 16)};
+      return s + s;
+    };
+    constexpr int                    least{180}, most{380};
+    std::array<fixed, most - least + 1> ln{}; // ln(n/256)
+    for (int n = 257; n <= most; ++n)
+      ln[static_cast<std::size_t>(n - least)] = ln[static_cast<std::size_t>(n - 1 - least)] + step(n);
+    for (int n = 255; n >= least; --n)
+      ln[static_cast<std::size_t>(n - least)] = ln[static_cast<std::size_t>(n + 1 - least)] - step(n + 1);
+    std::array<quick_log_entry, quick_log_steps> r{};
+    for (int i = 0; i < quick_log_steps; ++i)
+    {
+      const int   n    {quick_log_reciprocal(i)};
+      const fixed value{-ln[static_cast<std::size_t>(n - least)]};
+      const fixed unit {fixed{1} << (W - 42)};
+      const fixed count{(value + (unit >> 1)) >> (W - 42)};
+      const dd    rest {of_fixed(value - count * unit, W)};
+      r[static_cast<std::size_t>(i)] = {
+        n * 0x1p-8, static_cast<double>(static_cast<std::int64_t>(count)) * 0x1p-42, rest.Hi};
+    }
+    return r;
+  }
+
   // atan(j/64) at scale S, from the integer atan: one constant expression per entry,
   // so that each has the compiler's whole evaluation budget.
   template <int S, int J>

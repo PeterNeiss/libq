@@ -1405,11 +1405,15 @@ TEST(MathAdaptiveTest, dd_tables_are_the_computed_ones) {
             if constexpr (requires { x.C; })
                 if (bits(x.C) != bits(y.C))
                     return false;
+            if constexpr (requires { x.R; })
+                if (bits(x.R) != bits(y.R))
+                    return false;
             return bits(x.Hi) == bits(y.Hi) && bits(x.Lo) == bits(y.Lo);
         });
     };
     EXPECT_TRUE(same(C::Angle, ddk::angle_table<ddk::scale_bits>()));
     EXPECT_TRUE(same(C::QuickAtan, ddk::quick_atan_table<ddk::scale_bits>()));
+    EXPECT_TRUE(same(C::QuickLog, ddk::quick_log_table<ddk::scale_bits>()));
     EXPECT_TRUE(same(C::Log, ddk::log_table<ddk::scale_bits>()));
     EXPECT_TRUE(same(C::Cbrt, ddk::cbrt_table<ddk::scale_bits>()));
 }

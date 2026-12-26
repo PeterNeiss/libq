@@ -28,6 +28,7 @@ public import Libq.DDTrigFull
 public import Libq.QuickTrig
 public import Libq.QuickExp
 public import Libq.QuickAtan
+public import Libq.QuickLog
 public import Libq.DDExp
 public import Libq.DDLog
 public import Libq.DDRead
@@ -54,6 +55,7 @@ public import Libq.Roots
 public import Libq.RootCore
 public import Libq.Sqrt
 public import Libq.SqrtCall
+public import Libq.ExactSqrt
 public import Libq.CbrtDouble
 public import Libq.CbrtSeries
 public import Libq.CbrtDD
@@ -107,6 +109,10 @@ public import Libq.PiArc
 /-- info: 'Libq.log_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.log_determinism
+
+/-- info: 'Libq.exactSqrt_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.exactSqrt_determinism
 
 /-- info: 'Libq.exp2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

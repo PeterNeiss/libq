@@ -223,6 +223,16 @@ namespace q::math::detail::dd
                                      : std::bit_cast<double>((static_cast<std::uint64_t>(i - 1 + 32 * (1023 - 7)) << 47)
                                                              | std::uint64_t{1} << 46);
   }
+  // quick_log's R for step i, times 2^8: the multiple of 2^-8 (z < 1) or 2^-7 (z > 1) nearest 1/z at the step's middle.
+  constexpr int quick_log_reciprocal(int i) noexcept
+  {
+    // z = (352 + 2i + 1)/1024 · 2 below 1 (i < 160), and (256 + i − 160 + ½)/256 above
+    if (i < 160)
+      return (2 * 256 * 1024 / (704 + 2 * i + 1) + 1) / 2;
+    const int d{2 * (i + 96) + 1};
+    return 2 * ((2 * 128 * 512 / d + 1) / 2);
+  }
+
   // ∛'s table: c_i = cbrt_num(i)/2^11 is the 11-bit fraction nearest 1/m_i, m_i = 1 + (2i + 1)/256 the middle
   // of the i-th of 128 steps of [1, 2). ∛(1/c_i) and ∛(2^r) come from the integer cube root.
   constexpr int cbrt_num(int i) noexcept { return ((1 << 20) / (257 + 2 * i) + 1) / 2; }
@@ -275,6 +285,10 @@ namespace q::math::detail::dd
     static constexpr D                     PiStep     = scale(Pi, -7); // π/128
     static constexpr std::array<D, 4 * 65> Angle      = angle_points;
     static constexpr std::array<quick_atan_entry, quick_atan_steps + 2> QuickAtan = quick_atan_points;
+    static constexpr std::array<quick_log_entry, quick_log_steps> QuickLog = quick_log_points;
+    // ln 2 as a multiple of 2^-42 (so that a multiple of it below 2^11 is a double), and what is left
+    static constexpr double Ln2Hi = 0x1.62e42fefa38p-1;
+    static constexpr double Ln2Lo = 0x1.ef35793c7673p-45;
     static constexpr std::array<D, 97>     Log        = log_points;
     static constexpr std::array<double, 128> CbrtPoint = cbrt_points();
     static constexpr std::array<D, 128>      Cbrt      = cbrt_values;
@@ -1134,6 +1148,38 @@ namespace q::math::detail::dd
     const double            R   {__builtin_fma(-th, vl, __builtin_fma(-th, vh, u))};
     const dd                s   {fast_two_sum(odd(c.Hi), th)};
     return {s.Hi, R, w, __builtin_fma(-(th * z), fpk::horner(z, quick_atan_c.C), s.Lo + odd(c.Lo))};
+  }
+
+  // ln(1 + t) = t − t²/2 + t³·P(t), P = 1/3 − t/4 + t²/5 − … + t⁶/9.
+  inline constexpr fpk::poly<7> quick_log_c =
+    fpk::series<7>([](int k) { return fpk::term{k % 2 ? -1.0 : 1.0, 1.0 * k + 3}; });
+
+  // ln x of a normal double x > 0: x = 2^e·z with z in [11/16, 11/8), R near 1/z from the table, and t = z·R − 1, a
+  // double exactly with |t| ≤ 0.00666. So ln x = (e·ln 2 − ln R) + ln(1 + t).
+  //   P = the high parts' sum, a multiple of 2^-42 and exact, plus t, error-free: that sum is 0 or at least |t|.
+  //   −t²/2 = A·E is left to the decision, unrounded: it is the largest of the small terms.
+  //   Rest = P's error + the low parts + t³·P(t).
+  // quickLogParts_err (proofs/Libq/QuickLog.lean): the parts' sum lies within 1.3·10^-22 of ln x. Abs is the roundings
+  // at the size of t²/2 ≤ 2.22·10^-5 that dd_decide_parts and dd_decide's Loose add, 5·2^-53 of it.
+  struct quick_log
+  {
+    static constexpr double Abs = up(1.3e-20);
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_log_value(double k, double scale) noexcept
+  {
+    using C = consts<D>;
+    const auto             b   {std::bit_cast<std::uint64_t>(k * scale)};
+    const std::uint64_t    from{b - quick_log_first};
+    const quick_log_entry& r   {C::QuickLog[static_cast<std::size_t>(from >> 44 & 255)]};
+    const auto             e   {static_cast<double>(static_cast<std::int64_t>(from) >> 52)};
+    const double           z   {std::bit_cast<double>(b - (from & ~std::uint64_t{0} << 52))};
+    const double           t   {__builtin_fma(z, r.R, -1.0)};
+    const double           hi  {__builtin_fma(e, C::Ln2Hi, r.Hi)};
+    const dd               s   {fast_two_sum(hi, t)};
+    const double           t2  {t * t};
+    const double           lo  {__builtin_fma(e, C::Ln2Lo, r.Lo + s.Lo)};
+    return {s.Hi, -0.5 * t, t, __builtin_fma(t2 * t, fpk::horner(t, quick_log_c.C), lo)};
   }
 
   // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.

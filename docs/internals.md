@@ -281,19 +281,24 @@ double-double. The full ones carry every term but the last few:
 | `asin`, `acos` (absolute) | 2^-100.5 | 2^-69.5 |
 | `cbrt` (relative) | 2^-102.8 | 2^-68.0 |
 
-The other functions are built from these. `sin`, `cos`, `exp` and `atan` of a `double`
-have a third, quick kernel (`quick_sincos`, `quick_exp_value`, `quick_atan_value`), at half
-the lean one's time. It is within 2⁻⁶³·⁸ for the first three and 2⁻⁷¹·⁵ for `atan`, and goes
-first where that is at most about 1/16 of a notch. It rounds only where a rounding stays
-below its bound. Onto a 2⁻⁵² grid the first three leave about one result in 800 to the
-full kernel.
+The other functions are built from these. `sin`, `cos`, `exp`, `atan` and `log` of a `double`
+have a third, quick kernel (`quick_sincos`, `quick_exp_value`, `quick_atan_value`,
+`quick_log_value`), at half the lean one's time or less. It is within 2⁻⁶³·⁸ for the first
+three, 2⁻⁷¹·⁵ for `atan` and 2⁻⁶⁶ for `log`, and goes first where that is at most about 1/16
+of a notch. It rounds only where a rounding stays below its bound. Onto a 2⁻⁵² grid the first
+three leave about one result in 800 to the full kernel.
 
 A quick kernel does not finish its sum. It returns P, a `double` near the value, and the
 far smaller rest as A·E + R. On a dyadic notch `dd_decide_parts` takes the index of P off
 first and adds the last product to what remains. Rounding the sum, scaling it and taking it
 apart again would be one long chain of dependent operations, and such a chain, not the
 number of operations, is what a short function costs. `atan` finds its point next to |x|
-in a table of 450 by the first bits of x, so it divides once.
+in a table of 450 by the first bits of x, so it divides once. `log` does not divide: it finds
+a factor R near 1/x in a table of 256, and x·R − 1 is a `double`.
+
+`sqrt` needs no kernel where x is held in 53 bits and the result's index is below 2⁵²
+(`exact_sqrt`). The hardware's root is then at most one off the integer sought, and the
+remainder, in 64 bits, tells which way. So it decides squares and midpoints too.
 
 Elsewhere a lean kernel goes first where its bound decides 3 results in 4, up to 65 bits
 for `atan` and 74 for `exp`. Onto a 2⁻⁵² grid it leaves about one result in 60 000 to the

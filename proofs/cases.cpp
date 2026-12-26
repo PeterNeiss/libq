@@ -655,6 +655,13 @@ void tables()
     entry("quick_atan", static_cast<std::int64_t>(i), ddk::dd{e.Hi, e.Lo});
     entry("quick_atan_point", static_cast<std::int64_t>(i), ddk::dd{e.C, 0});
   }
+  for (std::size_t i = 0; i < C::QuickLog.size(); ++i)
+  {
+    const auto& e{C::QuickLog[i]};
+    entry("quick_log", static_cast<std::int64_t>(i), ddk::dd{e.Hi, e.Lo});
+    entry("quick_log_factor", static_cast<std::int64_t>(i), ddk::dd{e.R, 0});
+  }
+  entry("quick_log_ln2", 0, ddk::dd{C::Ln2Hi, C::Ln2Lo});
 }
 
 // A: the double-double operations on operands of any size.
@@ -712,31 +719,38 @@ void dd_trig(std::int64_t set, double abs, int n)
   }
 }
 
-// quick  the quick kernels of a double: sin (0), cos (1), exp (2) and atan (3): x, the parts, their pair, and the
+// quick  the quick kernels of a double: sin (0), cos (1), exp (2), atan (3) and log (4): x, the parts, their pair, and the
 // bound's constants. The code takes x as k·2^-j.
 void quick_kernels(int n)
 {
   while (n-- > 0)
   {
-    const int fn{below(4)};
+    const int fn{below(5)};
     double    x{(2 * unit01() - 1) * std::ldexp(1.0, (fn == 3 ? 45 : fn == 2 ? 9 : 20) - below(60))};
     if (rng() % 4 == 0) // next to a step of the reduction
       x = fn == 2 ? std::nearbyint(x * 5909) * (fpk::ln2_full / 4096)
         : fn == 3 ? std::ldexp(32 + below(32), below(16) - 13) * (1 + 0x1p-52 * (below(3) - 1))
+        : fn == 4 ? std::ldexp(352 + below(352), below(40) - 28) * (1 + 0x1p-52 * (below(3) - 1))
                   : std::nearbyint(x) * (fpk::pi_double / 128);
     if (n % 100 == 0)
-      x = n % 200 == 0 ? 0.0 : fn == 2 ? -700 : fn == 3 ? -0x1p45 : 0x1p20;
+      x = fn == 4 ? 1.0 : n % 200 == 0 ? 0.0 : fn == 2 ? -700 : fn == 3 ? -0x1p45 : 0x1p20;
+    if (fn == 4)
+      x = x == 0 ? 1.0 : std::fabs(x);
     if (!(std::fabs(x) <= (fn == 2 ? 700 : fn == 3 ? 0x1p45 : 0x1p20)))
       continue;
     const double           scale{std::ldexp(1.0, -below(60))}, k{x / scale};
     const ddk::quick_parts v{fn == 0   ? ddk::quick_sincos<false, ddk::dd>(k, scale)
                              : fn == 1 ? ddk::quick_sincos<true, ddk::dd>(k, scale)
                              : fn == 2 ? ddk::quick_exp_value<ddk::dd>(k, scale)
-                                       : ddk::quick_atan_value<ddk::dd>(k, scale)};
+                             : fn == 3 ? ddk::quick_atan_value<ddk::dd>(k, scale)
+                                       : ddk::quick_log_value<ddk::dd>(k, scale)};
     std::cout << "quick";
     put(std::int64_t{fn});
     for (const double d : {x, v.P, v.A, v.E, v.Rest, v.value().Hi, v.value().Lo,
-                           fn < 2 ? ddk::quick_trig::Abs : fn == 2 ? ddk::quick_exp::Rel : ddk::quick_atan::Abs,
+                           fn < 2    ? ddk::quick_trig::Abs
+                           : fn == 2 ? ddk::quick_exp::Rel
+                           : fn == 3 ? ddk::quick_atan::Abs
+                                     : ddk::quick_log::Abs,
                            fn < 2 ? ddk::quick_trig::Per : 0.0})
       put(d);
     std::cout << '\n';
@@ -877,7 +891,7 @@ void dd_inputs(int n)
   }
 }
 
-// quick_try  dd_attempt of sin (Fn 0), cos (1), exp (2) or atan (3) onto Out where the quick kernel goes first: whether
+// quick_try  dd_attempt of sin (Fn 0), cos (1), exp (2), atan (3) or log (4) onto Out where the quick kernel goes first: whether
 // the range check is skipped, dd_decide's constants for the full kernel and for it, its bound's constant and the full
 // kernel's two, the input, the start precision, exp's KMax, whether dd_decide_parts goes first and its limit (for exp
 // the constant of it), and the index.
@@ -890,7 +904,8 @@ void quick_attempts(int n)
   constexpr bool inside{Fn == 0   ? results::inside_v<results::sin, Out, K, In>
                         : Fn == 1 ? results::inside_v<results::cos, Out, K, In>
                         : Fn == 2 ? results::inside_v<results::exp, Out, K, In>
-                                  : results::inside_v<results::atan, Out, K, In>};
+                        : Fn == 3 ? results::inside_v<results::atan, Out, K, In>
+                                  : results::inside_v<results::log, Out, K, In>};
   constexpr double s{engine::notch_q<Out> / engine::notch_p<Out>};
   const double     limit{Fn == 2 ? (1.5 * ddk::quick_exp::Rel) * s : Q::template limit<engine::in_max<In>>(1, s)};
   constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
@@ -900,8 +915,12 @@ void quick_attempts(int n)
   constexpr double margin{part + (most * 0x1p-53 + 2) * 0x1p-52}, quick{engine::dyadic_notch<Out> ? 2 * 0x1p-52 : margin};
   constexpr double full[2]{Fn < 2    ? ddk::full_trig::Abs
                            : Fn == 2 ? ddk::full_exp::Rel
-                                     : ddk::kernels<ddk::full>::atan_err(),
-                           Fn < 2 ? ddk::trig_reduce_err : Fn == 2 ? ddk::full_exp::RelX : 0.0};
+                           : Fn == 3 ? ddk::kernels<ddk::full>::atan_err()
+                                     : ddk::full_log::Abs,
+                           Fn < 2    ? ddk::trig_reduce_err
+                           : Fn == 2 ? ddk::full_exp::RelX
+                           : Fn == 3 ? 0.0
+                                     : ddk::full_log::Per};
   while (n-- > 0)
   {
     const In   in{random_num<In>()};
@@ -932,7 +951,7 @@ void dd_attempts(int n)
 {
   static_assert(engine::dd_output<Out> && engine::dd_input<In>);
   if constexpr (engine::quick_first<Out, K, In>)
-    return quick_attempts<Fn, K, Out, In>(n);
+    return quick_attempts<Fn == 3 ? 4 : Fn, K, Out, In>(n);
   using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
   constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
   constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
@@ -1670,6 +1689,40 @@ void root_attempts(int n)
     std::cout << '\n';
   }
 }
+// root_int     exact_sqrt's answer: near, whether X = i·N/D is dyadic, i, N, D, the input as a fraction, and the index or -.
+template <class Out, class In>
+void root_integers(int n)
+{
+  using E = engine::exact_sqrt<Out, In>;
+  static_assert(E::exists);
+  constexpr std::int64_t most{static_cast<std::int64_t>(grid_of<In>.step_count())};
+  while (n-- > 0)
+  {
+    In x{random_num<In>()};
+    if (n % 3 == 0) // next to a square of the result's notch, or on it
+    {
+      const double c{static_cast<double>(E::scale)};
+      const double r{std::floor(std::sqrt(static_cast<double>(value_index<std::int64_t>(x)) * c))};
+      const double i{std::nearbyint(r * r / c) + below(3) - 1};
+      if (i >= 0 && i <= static_cast<double>(most))
+        x = from_value_index<In>(static_cast<std::int64_t>(i));
+    }
+    const auto v{engine::exact_input(x)};
+    Out        r{};
+    const bool decided{E::attempt(x, r)};
+    output<Out>("root_int");
+    put(std::int64_t{engine::input_bits<In>}), put(std::int64_t{E::Dyadic}), put(value_index<std::int64_t>(x));
+    put(static_cast<wide_sint<4>>(E::N)), put(static_cast<wide_sint<4>>(E::D)), put(v.Num), put(v.Den);
+    put(decided, r);
+    std::cout << '\n';
+  }
+}
+template <class Out>
+void root_integers_of(int n)
+{
+  root_integers<Out, id<"[0..10000] 1/64">>(n), root_integers<Out, id<"[0..4] 1/281474976710656">>(n);
+  root_integers<Out, id<"[0..1048576] 16">>(n), root_integers<Out, id<"[0..9] 1">>(n);
+}
 template <class Out, class InX, class InY>
 void hypot_attempts(int n)
 {
@@ -1783,6 +1836,13 @@ void roots()
   root_paths<id<"[-1..1] 1/16 round_floor|clamp">, 3, id<"[-1..1] 1/1000000">>(150);
   root_paths<id<"[-10..10] 1/8 round_ceil|clamp">, 3, id<"[-1000..1000] 1/1000000000">>(100);
   hypot_paths<id<"[0..300] 1/100 round_half_even|clamp">, id<"[-100..100] 1/10">, id<"[-200..200] 1/4">>(150);
+  root_integers_of<id<"[0..1024] 1/65536 round_half_away|clamp">>(100), root_integers_of<id<"[0..1024] 1/65536 round_half_even|clamp">>(100);
+  root_integers_of<id<"[0..1024] 1/65536 round_floor|clamp">>(100), root_integers_of<id<"[0..1024] 1/65536 round_ceil|clamp">>(100);
+  root_integers_of<id<"[0..1024] 1/65536 round_toward_zero|clamp">>(50), root_integers_of<id<"[1/2..60] 1/2 round_half_even|clamp">>(100);
+  root_integers_of<id<"[0..1024] 8 round_half_even">>(50), root_integers_of<id<"[2..50] 1/1048576 round_half_away">>(50);
+  root_integers<id<"[0..100] 1/1000 round_half_even|clamp">, id<"[0..10000] 1/1000">>(200);
+  root_integers<id<"[0..100] 1/1000 round_floor|clamp">, id<"[0..10000] 1/1000000">>(200);
+  root_integers<id<"[0..100] 1/1000 round_ceil|clamp">, id<"[0..10000] 1">>(200);
   root_attempts<id<"[0..100] 1/1000 round_floor|clamp">, 2, id<"[0..10000] 1/64">>(250);
   root_attempts<id<"[0..1000] 1/4294967296 round_half_even|clamp">, 2, id<"[0..1000000] 1/1000">>(400);
   root_attempts<id<"[0..1000] 1/1000 round_ceil|clamp">, 2, id<"[0..9] 1">>(60);

@@ -18,9 +18,11 @@ void write(const char* type, const char* name, const char* comment, const T& tab
     char text[96];
     if constexpr (requires { e.C; })
       std::snprintf(text, sizeof text, "{%a, %a, %a},", e.C, e.Hi, e.Lo);
+    else if constexpr (requires { e.R; })
+      std::snprintf(text, sizeof text, "{%a, %a, %a},", e.R, e.Hi, e.Lo);
     else
       std::snprintf(text, sizeof text, "{%a, %a},", e.Hi, e.Lo);
-    const bool full{requires { e.C; } || column == 1};
+    const bool full{requires { e.C; } || requires { e.R; } || column == 1};
     std::printf("%s%s%s", column == 0 ? "    " : " ", text, full ? "\n" : "");
     column = full ? 0 : 1;
   }
@@ -45,6 +47,7 @@ int main()
 #ifndef LIBQ_MATH_NO_FP
 
   #include <array>
+  #include <cstdint>
 
 namespace q::math::detail::dd
 {
@@ -57,9 +60,20 @@ namespace q::math::detail::dd
   {
     double C, Hi, Lo;
   };
+
+  // The steps of quick_log: z in [11/16, 11/8), in 256 parts of an octave of doubles, each with R near 1/z:
+  // a multiple of 2^-8 below 1 and of 2^-7 above, so that z·R − 1 is a double. R is 1 on both sides of z = 1.
+  inline constexpr int           quick_log_steps = 256;
+  inline constexpr std::uint64_t quick_log_first = std::uint64_t{0x3fe6} << 48; // the bits of 11/16
+  struct quick_log_entry
+  {
+    double R, Hi, Lo; // −ln R = Hi + Lo, Hi a multiple of 2^-42
+  };
 )");
   constexpr int S{dd::scale_bits};
   write("quick_atan_entry", "quick_atan_points", "c (quick_atan_point_of), and atan c", dd::quick_atan_table<S>());
+  std::puts("");
+  write("quick_log_entry", "quick_log_points", "R, and −ln R", dd::quick_log_table<S>());
   std::puts("");
   write("dd", "angle_points", "atan(j/64), π/2 − that, π − that and π/2 + that, j = 0 … 64 each", dd::angle_table<S>());
   std::puts("");
