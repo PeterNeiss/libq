@@ -23,7 +23,7 @@ list(
     FILTER LIBQ_TEST_SOURCES
     EXCLUDE
     REGEX
-        "/(accuracy|bench|certify|fuzz|perf_codegen|perf_workload|(freestanding|nofp)_smoke|fwd_only)\\.test\\.cpp$"
+        "/(accuracy|bench|certify|fuzz|mpfr|perf_codegen|perf_workload|(freestanding|nofp)_smoke|fwd_only)\\.test\\.cpp$"
 )
 # LIBQ_PART: these are "math" (with accuracy and certify below), every other
 # test is "tests", so a new test file runs in CI without being named here.
