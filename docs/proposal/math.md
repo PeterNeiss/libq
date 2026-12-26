@@ -20,8 +20,9 @@ toc-depth: 2
 We propose the functions of `<cmath>` for `std::qty`, the number with a range and a step
 of [*qty: a number whose range and step are part of its
 type*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/num.md) (*the number
-paper*), and for quantities as in [*Quantities on
-qty*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/quantity.md) (*the
+paper*). They also take a `std::quantity` [@P3045R10] that holds such a number, as proposed in [*A
+number that knows its range, in
+std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md) (*the
 quantity paper*).
 
 The step of a result is part of its type. So a function can round once, onto that step, and
@@ -122,7 +123,9 @@ auto           at_run_time     = math::exp(x_t{1.5});
 // at_compile_time == at_run_time, on every platform, with or without an FPU
 ```
 
-**Units follow the function. An angle in degrees is reduced exactly.**
+**Units follow the function. An angle in degrees is reduced exactly.** The next two listings use the
+quantities of the implementation, whose types name the unit in their text. What is
+`qty<"[0..100] [m^2]">` there would be `std::quantity<square(si::metre), qty<"[0..100]">>`.
 
 <!-- listing: math_quantity -->
 ```cpp
@@ -202,8 +205,11 @@ angle, `exp` takes a quantity of dimension one.
 
 A unit can have a factor of π. Then an angle is reduced by whole quarter turns *before* π is
 used, so nothing is lost for large angles, and cos 120° is exactly −1/2. `asin`, `acos`, `atan`
-and `atan2` can round once into degrees or turns, and `value_cast<si::radian, Out>(q)` converts
-between such units.
+and `atan2` can round once into degrees or turns. `value_cast<si::radian, Out>(q)` of [@P3045R10]
+converts between such units; for an `Out` with a step it rounds once.
+
+This part has been tried with the quantities of the implementation only. The fork of mp-units that the
+quantity paper reports on converts units and does not have these functions.
 
 ## Can an implementation always decide?
 
@@ -257,12 +263,10 @@ namespace std::math {
   gcd(a, b), lcm(a, b), factorial(n), binomial(n, k), falling_factorial(n, k), rising_factorial(n, k),
   multinomial(n...)
 }
-
-namespace std {
-  template<auto Unit, num_like Out, quantity_like Q, class... Flags>
-    constexpr auto value_cast(const Q&, Flags...);       // also across a factor of π, rounded once
-}
 ```
+
+An argument `x` is a `qty`, or a `std::quantity` whose representation is one. `value_cast` of
+[@P3045R10] takes a factor of π if the representation it names is a `qty` with a rounding mode.
 
 | Function | Ill-formed unless | Deduced output |
 |---|---|---|

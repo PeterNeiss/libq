@@ -32,9 +32,9 @@ not prove says what happens to a value that does not fit: it clamps, wraps,
 rounds, reports, or does not compile. Nothing throws, and nothing overflows
 silently.
 
-This is the first of three papers and stands alone. [*Quantities on
-qty*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/quantity.md)
-(*the quantity paper*) adds a unit to the type, `qty<"[0..300] [km/h]">`.
+This is the first of three papers and stands alone. [*A number that knows its range, in
+std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md)
+(*the quantity paper*) shows what `std::quantity` of [@P3045R10] gains from such a number.
 [*Correctly rounded math for
 qty*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/math.md)
 (*the math paper*) adds the functions of `<cmath>`. All of it is implemented in
@@ -277,8 +277,7 @@ argument and the same type.
 
 The implementation began with values as arguments,
 `num<{{0, 1}, per<1000>}, clamp | round_half_away>`. That was hard to read, a
-compiler printed it as nested structures of integers, and a unit (the quantity
-paper) would have needed more parameters.
+compiler printed it as nested structures of integers.
 
 With a text, a diagnostic shows a type as it is written: GCC prints `qty<key{"[0..200]"}>`.
 Generic code does not build strings: `key{grid{0, N - 1}, clamp}` makes the same
@@ -528,7 +527,7 @@ types for the usual formats.
 # Implementation experience
 
 **libq** is a header-only library for C++26. It needs static reflection, for
-`std::define_static_array` and, in the quantity paper, to look up units. It
+`std::define_static_array` and, for units of its own, to look them up. It
 compiles with GCC 16. All its tests also pass with an experimental Clang, a fork of
 the P2996 branch, and libc++.
 
@@ -574,7 +573,7 @@ Wording will follow if SG6 and LEWG want the direction.
 
 | Paper | Relation |
 |---|---|
-| [@P3045R10] quantities and units | Its representation is any number type. The quantity paper shows what changes if the number knows its range. |
+| [@P3045R10] quantities and units | Its representation is any number type. The quantity paper asks that it can be a `qty`. |
 | [@P4412R0] ranges on quantity points | A policy at the edge of a range, there on an origin of a point, here on the number. The quantity paper compares them. |
 | [@P2993R0] constrained numbers | A constraint on a built-in type, checked at run time. Here the constraint is computed for every result. |
 | [@P0543R3], [@P4052R0] saturation | `T{v, clamp}` saturates into any grid. |
