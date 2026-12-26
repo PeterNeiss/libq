@@ -18,9 +18,9 @@ jobs:
   # Release's own -O3, and adds what is too slow for every change: the full math sweeps and find_grids
   # (LIBQ_SLOW_TESTS), the certify test over every certified pair, TSan, the property fuzzer and the comparison with
   # MPFR, the developer tools, and the compile-fail tests in every configuration (pull requests run them in
-  # debug-werror). It also runs the library where CI does not otherwise: x86-64 without FMA (release-nofma), AArch64
-  # (aarch64-release) and 32-bit x86, which has no __int128 (the test-i686 job). Each one checks the certify hashes
-  # against docs/certified.md.
+  # debug-werror). It also runs the library where CI does not otherwise: x86-64 without FMA (release-nofma) and AArch64
+  # (aarch64-release), and the examples on 32-bit x86 and with Clang. Each one checks the certify hashes against
+  # docs/certified.md.
   test:
     name: ${{ matrix.part == 'all' && matrix.config || format('{0} / {1}', matrix.config, matrix.part) }}
     runs-on: ${{ matrix.config == 'aarch64-release' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -103,12 +103,21 @@ jobs:
           build/tests/libq.fuzz "$seed" 1000
           for part in 1 2 3 4 5; do build/tests/libq.mpfr.$part "$seed" 200000; done
 
-  # 32-bit x86, weekly: no unsigned __int128, so the 64-bit limb products and divisions take their portable split;
+  # Two more platforms. A pull request builds their tests in two parts, without optimization and without the examples:
+  # that is enough to see that the library compiles there and gives the same results. The weekly run builds all of it
+  # optimized.
+  #
+  # 32-bit x86: no unsigned __int128, so the 64-bit limb products and divisions take their portable split;
   # size_t, long and pointers are 32 bits. libq needs FLT_EVAL_METHOD 0, so the math runs on SSE2, not the x87.
   # gcc:16 has no 32-bit libraries: GCC 16 with them comes from the toolchain PPA on the runner itself.
   test-i686:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: ${{ matrix.part == 'all' && 'test-i686' || format('test-i686 / {0}', matrix.part) }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && '["all"]' || '["math", "tests"]') }}
     steps:
       - uses: actions/checkout@v5
       - name: Install GCC 16 with its 32-bit libraries, and Ninja
@@ -124,19 +133,26 @@ jobs:
           fi
       - name: Configure
         run: |
-          cmake -B build -G Ninja -DCMAKE_CXX_COMPILER=g++-16 -DCMAKE_CXX_STANDARD=26 -DCMAKE_BUILD_TYPE=Release \
-            -DLIBQ_WARNINGS_AS_ERRORS=ON -DLIBQ_SLOW_TESTS=ON "-DCMAKE_CXX_FLAGS=-m32 -msse2 -mfpmath=sse" \
+          args=(-DCMAKE_BUILD_TYPE=Release -DLIBQ_SLOW_TESTS=ON)
+          [ "${{ matrix.part }}" = all ] || args=(-DCMAKE_BUILD_TYPE=)
+          cmake -B build -G Ninja -DCMAKE_CXX_COMPILER=g++-16 -DCMAKE_CXX_STANDARD=26 "${args[@]}" \
+            -DLIBQ_PART=${{ matrix.part }} -DLIBQ_WARNINGS_AS_ERRORS=ON "-DCMAKE_CXX_FLAGS=-m32 -msse2 -mfpmath=sse" \
             -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER # (a GoogleTest on the runner is a 64-bit one)
       - name: Build
-        run: cmake --build build --target all all_verify_interface_header_sets -- -k 0
+        run: cmake --build build --target all ${{ matrix.part == 'all' && 'all_verify_interface_header_sets' || '' }} -- -k 0
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+        run: ctest --test-dir build --output-on-failure -j "$(nproc)" ${{ matrix.part == 'all' && '' || '-LE compile-fail' }}
 
-  # The experimental Clang with reflection (docs/advanced/clang.md), weekly: a second compiler and standard library,
+  # The experimental Clang with reflection (docs/advanced/clang.md): a second compiler and standard library,
   # with the same tests and certify hashes. The compiler is prebuilt: building it here would outlast the tests by far.
   clang:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: ${{ matrix.part == 'all' && 'clang' || format('clang / {0}', matrix.part) }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && '["all"]' || '["math", "tests"]') }}
     env:
       CLANG_URL: https://github.com/PeterNeiss/clang-p2996/releases/download/libq-20261224/clang-p2996-libq-20261224-x86_64-linux.tar.zst
       CLANG_SHA256: "1a939cb2bf88da3fa7c510ab2948ca75b025585c103b9811bad419df3c0c0d93"
@@ -154,13 +170,14 @@ jobs:
         run: |
           lib="$RUNNER_TEMP/clang/lib/x86_64-unknown-linux-gnu"
           cmake -B build -G Ninja -DCMAKE_CXX_COMPILER="$RUNNER_TEMP/clang/bin/clang++" -DCMAKE_CXX_STANDARD=26 \
-            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_BUILD_TYPE=Release -DLIBQ_WARNINGS_AS_ERRORS=ON \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_BUILD_TYPE=${{ matrix.part == 'all' && 'Release' || '' }} \
+            -DLIBQ_PART=${{ matrix.part }} -DLIBQ_WARNINGS_AS_ERRORS=ON \
             -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS="-L$lib -Wl,-rpath,$lib" \
             -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER
       - name: Build
-        run: cmake --build build --target all all_verify_interface_header_sets -- -k 0
+        run: cmake --build build --target all ${{ matrix.part == 'all' && 'all_verify_interface_header_sets' || '' }} -- -k 0
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+        run: ctest --test-dir build --output-on-failure -j "$(nproc)" ${{ matrix.part == 'all' && '' || '-LE compile-fail' }}
 
   # The weekly regression gate: compile time and the perf workload's Ir against the committed baseline
   # (tools/perf_gate/baseline, a commit), both built here with the same compiler.

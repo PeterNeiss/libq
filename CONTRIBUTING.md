@@ -73,10 +73,11 @@ math functions.
    under *Unreleased* in [CHANGELOG.md](CHANGELOG.md), and the pages that
    describe it change with it ([below](#documentation)).
 
-A weekly CI run adds what takes longer: the slow tests, the developer tools, the full
-certify run, TSan, the fuzzer, the [regression
-gate](#comparing-two-versions-of-the-headers), and builds without FMA, on AArch64 and
-on 32-bit x86.
+CI also builds the tests for 32-bit x86 and with [Clang](docs/advanced/clang.md), without
+optimization. A weekly run adds what takes longer: the slow tests, the developer tools, the
+full certify run, TSan, the fuzzer, the [regression
+gate](#comparing-two-versions-of-the-headers), builds without FMA and on AArch64, and the
+optimized ones for 32-bit x86 and with Clang.
 
 ### Style
 
