@@ -1,6 +1,6 @@
 module
 
-public import Libq.LogCore
+public import Libq.QuickLog
 public import Libq.Tiers
 
 /-!
@@ -295,7 +295,8 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
 set_option maxHeartbeats 1000000 in
 /-- **log stores the same result in every build**, for every input from 2^-64 to 2^64, where the start precision `W`
 resolves the notch with 8 bits to spare (`start_bits`), on the tiers as in `trig_determinism`: `dbl` for the double one,
-where the input's denominator has 64 bits, and `dd` for the double-double one. -/
+where the input's denominator has 64 bits, and `dd` for the double-double one; there a double x goes to the quick kernel
+first, as a pair where `qk` holds, and in parts where `pk` does. -/
 theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 ≤ bits) (hb' : bits ≤ 1024)
     (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
@@ -303,12 +304,17 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
     {dbl : Bool} (size : LogSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x ∧ x.den < 2 ^ 64)
     {dd : Bool} (ddSize : DdLogSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
+    {qk : Bool} {qMargin qBound : ℝ} (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ 1.3e-20 ≤ qBound)
+    {pk : Bool} {limit : ℝ} (hpk : pk = true → dd = true ∧ IsDouble (x : ℝ)
+      ∧ limit ≤ 1 / 2 - 1.0002 * (2.6e-21 * o.factor) - 1.01 / 2 ^ 41)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (logCall x bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.logValue size.N (rd.double b x)) (logAttemptBound b size x rd)).bind
           (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddLogValue b x ddRd full)
-          (ddLogAttemptBound b ddSize x ddRd full) = some s))
+          (ddLogAttemptBound b ddSize x ddRd full) = some s)
+      ∨ (qk = true ∧ b.ddAnswer o false lo hi qMargin (b.quickPair o (b.quickLog (x : ℝ))) qBound = some s)
+      ∨ (pk = true ∧ b.partsAnswer o false limit (b.quickLogParts (x : ℝ)) = some s))
     (b₁ b₂ : Build) :
     (logCall x bits W quick).result o fast b₁ = (logCall x bits W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) < x := by exact_mod_cast hx
@@ -378,12 +384,19 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
   have ne : a.error ≠ 2 ^ 64 - 1 := by omega
   have capStep : (⟨a, (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
       ∈ (logCall x bits W quick).steps := List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩
+  -- after the double-double tier the cap decides
+  have narrow : (logCall x bits W quick).Narrow o := by
+    refine ⟨_, capStep, rfl, .inr ⟨hh, ne, ?_⟩⟩
+    refine (le_of_eq ?_).trans (g₂.trans (by rw [U_val]; norm_num))
+    rw [hg]
   refine one_input (inRange := false) (by simp) (dbl := dbl) (fun h => (hdbl h).1)
     (value := fun b => b.logValue size.N (rd.double b x)) (bound := fun b => logAttemptBound b size x rd) kernel
     (dd := dd) (lo := lo) (hi := hi) (margin := margin) (fun h => (hdd h).1)
     (ddv := fun b => ddLogValue b x ddRd) (ddb := fun b => ddLogAttemptBound b ddSize x ddRd)
     (fun hb b full => ddLog_result b ddSize x₃ x₄ (hdd hb).2 full) (fun r h => ?_) (fun s h j hj => ?_)
-    (fun hb hz b j hj => ?_) (fun _ _ => ?_) (more := fun _ _ => False) (fun _ _ h => h.elim) (fun b s h => no_more (hf b s h)) b₁ b₂
+    (fun hb hz b j hj => ?_) (fun _ _ => narrow)
+    (more := fun b s => (qk = true ∧ b.ddAnswer o false lo hi qMargin (b.quickPair o (b.quickLog (x : ℝ))) qBound = some s)
+      ∨ (pk = true ∧ b.partsAnswer o false limit (b.quickLogParts (x : ℝ)) = some s)) (fun b s h => ?_) hf b₁ b₂
   · unfold logCall at h ⊢
     dsimp only at h ⊢
     split_ifs at h with h₀
@@ -454,9 +467,19 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       unfold Out.decide
       rw [lo, hi]
       split_ifs <;> simp_all
-  · -- and after the double-double one
-    refine ⟨_, capStep, rfl, .inr ⟨hh, ne, ?_⟩⟩
-    refine (le_of_eq ?_).trans (g₂.trans (by rw [U_val]; norm_num))
-    rw [hg]
+  · -- the quick kernel
+    have near₀ : 1 / 2 ^ 1000 ≤ (x : ℝ) := le_trans (by gcongr <;> norm_num) x₃
+    have near₁ : (x : ℝ) ≤ 2 ^ 1000 := x₄.trans (by gcongr <;> norm_num)
+    rcases h with ⟨hb, hs⟩ | ⟨hb, hs⟩
+    · obtain ⟨h₀, hc, h₁, h₃⟩ := hqk hb
+      obtain ⟨k₁, k₂, k₃, k₄⟩ := quickLog_err b h₁ near₀ near₁
+      refine quick_answer (c := logCall x bits W quick) (inRange := false) (by simp) (fun _ => narrow) b hc (hdd h₀).1.lo_le
+        (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
+      · have : 5 * U * |(b.quickLog (x : ℝ)).lo| ≤ 5 * U * 2.25e-5 := by have := U_pos; gcongr
+        rw [U_val] at *; linarith
+      · change |(b.quickLog (x : ℝ)).val - log x| ≤ _; linarith
+    · obtain ⟨h₀, h₁, h₃⟩ := hpk hb
+      obtain ⟨k₁, k₂, k₃, k₄, -, k₅⟩ := quickLogParts_err b h₁ near₀ near₁
+      exact parts_answer (c := logCall x bits W quick) (inRange := false) (by simp) (fun _ => narrow) b k₁ k₂ k₃ k₄ k₅ h₃ hs
 
 end Libq

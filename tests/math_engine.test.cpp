@@ -32,6 +32,7 @@
 #include <utility>
 #include <vector>
 
+#include "dd_tables.hpp"
 #include "support.hpp"
 
 // The adaptive math engine: fixed-point helpers, constants at any precision,
@@ -1393,6 +1394,28 @@ TEST(MathAdaptiveTest, dd_table_steps_reduce_as_far_as_proved) {
             const double m = std::clamp((static_cast<double>(k) + side) / 128, 0.0, 0.7071067811865477);
             EXPECT_LE(std::fabs(std::asin(m) - C::AsinStep[k] * fpk_pi / 128), ddk::lean_asin::R) << k;
         }
+}
+
+// The tables written out (math/detail/tables.hpp) are those that the series give, bit for bit.
+TEST(MathAdaptiveTest, dd_tables_are_the_computed_ones) {
+    using C         = ddk::consts<ddk::dd>;
+    const auto same = [](const auto& a, const auto& b) {
+        return std::ranges::equal(a, b, [](const auto& x, const auto& y) {
+            const auto bits = [](double v) { return std::bit_cast<std::uint64_t>(v); };
+            if constexpr (requires { x.C; })
+                if (bits(x.C) != bits(y.C))
+                    return false;
+            if constexpr (requires { x.R; })
+                if (bits(x.R) != bits(y.R))
+                    return false;
+            return bits(x.Hi) == bits(y.Hi) && bits(x.Lo) == bits(y.Lo);
+        });
+    };
+    EXPECT_TRUE(same(C::Angle, ddk::angle_table<ddk::scale_bits>()));
+    EXPECT_TRUE(same(C::QuickAtan, ddk::quick_atan_table<ddk::scale_bits>()));
+    EXPECT_TRUE(same(C::QuickLog, ddk::quick_log_table<ddk::scale_bits>()));
+    EXPECT_TRUE(same(C::Log, ddk::log_table<ddk::scale_bits>()));
+    EXPECT_TRUE(same(C::Cbrt, ddk::cbrt_table<ddk::scale_bits>()));
 }
 
 // The full kernels' bounds, which the tier takes to 2^94 notches: 2^-97 or less at |x| ≤ 1.

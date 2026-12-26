@@ -543,6 +543,11 @@ namespace q
 #ifndef LIBQ_MATH_NO_FP
       using V = typename QR::rep;
       return q::math::detail::entry::tiers<Out, pi_trig_fp<Out, Cos, R, V>, pi_dd<Out, R, V>>(
+        [q](auto& r) -> bool
+        {
+          namespace entry = q::math::detail::entry;
+          return entry::known_attempt<Out, Cos ? entry::one_at_zero : entry::zero_at_zero>(q::detail::value_of(q), r);
+        },
         [q](auto& r) -> bool { return pi_trig_double<Out, Cos, R, V>(q::detail::value_of(q), r); },
         [q](auto& r) -> bool { return pi_trig_pair<Out, Cos, R, V>(q::detail::value_of(q), r); },
         [q] { return pi_trig_exact<Out, Cos>(q); });
@@ -722,6 +727,7 @@ namespace q
         constexpr bool   dd{engine::dd_tier<NO, In...> && P::n < (std::uint64_t{1} << 53)
                           && P::d < (std::uint64_t{1} << 53)};
         return quantity_access::make<C>(entry::tiers<NO, fp, dd>(
+          [](auto&) { return false; },
           [=](auto& r) -> bool { return pi_arc_double<P::fn>(c, r, x...); },
           [=](auto& r) -> bool { return pi_arc_pair<P::fn, P::n, P::d>(r, x...); },
           [=] { return pi_arc_exact<F, C>(x...); }));
@@ -825,6 +831,11 @@ namespace q
       static constexpr q::reference R{QR::reference}; // (static: the lambdas below name it)
       using V = typename QR::rep;
       return q::math::detail::entry::tiers<Out, pi_tan_fp<Out, R, V>, pi_dd<Out, R, V>>(
+        [q](auto& r) -> bool
+        {
+          namespace entry = q::math::detail::entry;
+          return entry::known_attempt<Out, entry::zero_at_zero>(q::detail::value_of(q), r);
+        },
         [q](auto& r) -> bool { return pi_tan_double<Out, R, V>(q::detail::value_of(q), r); },
         [q](auto& r) -> bool { return pi_tan_pair<Out, R, V>(q::detail::value_of(q), r); },
         [q] { return pi_tan_exact<Out>(q); });
@@ -893,6 +904,11 @@ namespace q
       q::math::detail::entry::tiers<Out, ints && q::math::detail::engine::fp_output<Out>,
                                     ints && q::math::detail::engine::fp_tier_available
                                       && q::math::detail::engine::dd_output<Out>>(
+        [q](auto& r) -> bool
+        {
+          namespace entry = q::math::detail::entry;
+          return entry::known_attempt<Out, entry::zero_at_zero>(q::detail::value_of(q), r);
+        },
         [q](auto& r) -> bool { return detail::pi_cast_double<f>(q::detail::value_of(q), r); },
         [q](auto& r) -> bool { return detail::pi_cast_pair<f>(q::detail::value_of(q), r); },
         [q] { return detail::pi_cast_exact<f, Out>(q); }));

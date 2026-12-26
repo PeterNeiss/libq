@@ -197,8 +197,11 @@ The figures hold where these conditions do:
   value the *types* allow. Careful code may know more, and use half the width.
 - **Past 64 bits a loop is scalar**, and past 128 the arithmetic runs in limbs. There is no
   careful version of that to compare with in this page.
-- **A result that is exactly on a grid point or a midpoint** takes the integer path of a
-  math function, which costs a few hundred cycles. `sin(0)` is one.
+- **A result on the boundary that decides the rounding** takes the integer path of a math
+  function, which costs a few hundred cycles. Under `round_floor`, `round_ceil` and
+  `round_toward_zero` that is a result exactly on a grid point, such as `log2(8)`, and under a
+  mode to the nearest one exactly between two, which is rare. The results at 0 and 1, such as
+  `sin(0)` and `log(1)`, are known and cost nothing.
 
 **Checks are no reason to expect slow code.** Of the hard reasons, only the first is about
 safety, and it costs a fraction of a cycle. The others are about exactness, and native code

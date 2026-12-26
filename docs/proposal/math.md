@@ -208,8 +208,8 @@ used, so nothing is lost for large angles, and cos 120° is exactly −1/2. `asi
 and `atan2` can round once into degrees or turns. `value_cast<si::radian, Out>(q)` of [@P3045R10]
 converts between such units; for an `Out` with a step it rounds once.
 
-This part has been tried with the quantities of the implementation only. The fork of mp-units that the
-quantity paper reports on converts units and does not have these functions.
+This part has been tried with the quantities of the implementation, and `sin`, `cos`, `tan`, their inverses and the
+conversion across π also with `quantity` itself, in the fork of mp-units that the quantity paper reports on.
 
 ## Can an implementation always decide?
 
@@ -300,9 +300,8 @@ input that its bound does not decide. So the fast paths change the time and neve
 | `qty`, a step of 2⁻²⁰ | 17 | 22 | 22 |
 | `qty`, a step of 2⁻⁵² | 23 | 19 | 26 |
 
-`log` onto 2⁻⁴⁸ takes 63 cycles, about 5.5 times `std::log`, and `sqrt` onto 2⁻⁵¹ 21, about 3.5 times
-`std::sqrt`; these have had less work. Inputs that need more than the fast paths take the integer path, some hundred to a
-few thousand cycles. Without an FPU every call does.
+`log` onto 2⁻⁴⁸ takes 22 cycles, about twice `std::log`, and `sqrt` onto 2⁻⁵¹ 6, as `std::sqrt` does. Inputs that need
+more than the fast paths take the integer path, some hundred to a few thousand cycles. Without an FPU every call does.
 
 **How we know that it is right.**
 

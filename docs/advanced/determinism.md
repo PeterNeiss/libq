@@ -47,10 +47,11 @@ no rewrites that change values:
   computes. A path that uses `double` returns a point only where its error bound
   proves it is that one. So an x86 host, a soft-float core and constant evaluation
   agree.
-- **Tables are computed, not copied.** Constants and series coefficients come from
-  exact integer series while compiling. The one generated file, the minimax
-  polynomials in `math/detail/minimax.hpp`, only helps to decide when a result is
-  safe to return early.
+- **Constants are computed, not copied.** They come from exact integer series while
+  compiling. Two files hold generated numbers: the minimax polynomials in
+  `math/detail/minimax.hpp`, and the large tables of `atan`, `log` and `cbrt` in
+  `math/detail/tables.hpp`, which a test compares bit for bit with the series. Both
+  only help to decide when a result is safe to return early.
 - **Random draws have a recipe of their own.** `uniform<T>` does not use
   `std::uniform_int_distribution`, whose algorithm each standard library chooses.
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A page on [what may change between releases](docs/stability.md), and how to write code that an upgrade does not
+  disturb.
+
+### Changed
+
+- A math function under a directed mode (`round_floor`, `round_ceil`, `round_toward_zero`) returns
+  the results at 0 and 1 at once, such as `sin(0)`, `exp(0)` and `log(1)`: 2 to 30 cycles (was 140
+  to 480).
+- `math::sqrt` costs what `std::sqrt` costs, 6 cycles, also onto a step of 2⁻⁵¹ (was 22). It decides
+  every input in integers, squares and midpoints too, which took 200 to 260.
+- `math::log` of a `double` onto 2⁻⁴⁸ takes 22 cycles (was 63): a kernel of its own, as `sin`, `exp` and `atan`
+  have. The Lean proofs cover both.
+- `<q/math.hpp>` takes less than half the compiler instructions, 6.0 billion (0.16.0: 13.6), and a program with
+  many `math::` functions is back at what it took with 0.15.0. Since 0.16.0 each program that includes the header
+  computed the kernels' tables, used or not. The largest ones are written out now, so `atan` and `asin` also take a
+  fifth less than with 0.15.0.
+
 ## 0.16.0 — 2026-12-26
 
 As fast as careful code: stores, products and quotients cost what a hand-written version with

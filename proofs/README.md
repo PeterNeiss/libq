@@ -24,9 +24,9 @@ proofs/check.sh
 
 It checks the proofs, and then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16. The first run downloads about 2.5 GB
-into `proofs/.lake`, which git ignores; after that it takes about three minutes, or six when all proofs are built
-again. `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's
-three standard ones fails it.
+into `proofs/.lake`, which git ignores; after that it takes about three minutes, or a quarter of an hour on six cores
+when all proofs are built again. `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or
+an axiom besides Lean's three standard ones fails it.
 
 **The definitions and the C++.** The Lean definitions are written by hand, so a test connects them with the code.
 `cases.cpp` prints what the library's own functions give on random inputs, and `Check.lean` computes each result
@@ -55,6 +55,7 @@ set of products into the sums after them (`-ffp-contract=fast`). The theorems ho
 | `sinh`, `cosh`; `tanh` | `hyp_determinism`; `tanh_determinism` | up to 700; up to 300 |
 | `asinh`; `acosh`; `atanh` | `asinh_determinism`; `acosh_determinism`; `atanh_determinism` | up to 2⁶⁴; up to 2⁶⁴; all of (−1, 1) |
 | `sqrt`, `cbrt`, `hypot` | `sqrt_determinism`, `cbrt_determinism`, `hypot_determinism` | 0 and from 2⁻²⁵⁶ to 2⁴⁰⁰, every input of 64 bits |
+| `sqrt` in integers | `exactSqrt_determinism` | wherever the code takes that path |
 | `atan`, `atan2` | `atan_determinism`, `atan2_determinism` | any on the double tier (an x of `atan2` 0 or from 2⁻⁶⁴); 0 or from 2⁻²⁵⁶ to 2³⁸⁰ on the double-double tier |
 | `asin`, `acos` | `arc_determinism` | all of [−1, 1] on the double tier; 0 or from 2⁻²⁵⁶ on the double-double tier |
 | `sin`, `cos` across π; `tan`; `value_cast` | `piTrig_determinism`; `piTan_determinism`; `piCast_determinism` | t = x·n/d half turns with a denominator of at most 2¹⁰³² (2²⁰⁴⁸ for `tan`, of an angle at least 2^-KMax from every pole); on the fast tiers every input that reduces in int64 |
@@ -97,6 +98,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/QuickTrig.lean` | `quickTrigParts_err`, `quickTrig_err`: the kernel that leaves its sum in parts, and as a pair | `quick_sincos`, `quick_rotate`, `quick_trig` |
 | `Libq/QuickExp.lean` | `quickExpParts_err`, `quickExp_err` | `quick_exp_value` |
 | `Libq/QuickAtan.lean` | `quickAtanTable_near`, `quickAtanIndex_near`: the points and their choice; `quickAtanParts_err`, `quickAtan_err` | `quick_atan_table`, `quick_atan_value` |
+| `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err`, `quickLog_err` | `quick_log_table`, `quick_log_value` |
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
 | `Libq/DDRead.lean`, `DDDecide.lean` | `ddRead_near`; `decide_of_dd`: the integer path decides where `dd_decide` does; `quickTry_input`: a low part past the last place; `ddPast_sound`: a value past an end | `dd_of`, `dd_read`, `dd_decide` |
@@ -118,6 +120,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/RootCore.lean` | `sqrtCore_holds`, `cbrtCore_holds`; `rootLike_determinism`, their frame | `sqrt_core`, `cbrt_core`, `sqrt_exact_q` |
 | `Libq/Sqrt.lean` | `sqrt_kernel`, `hypot_kernel`, `ddSqrt_err`, `ddHypot_result` | `fp_sqrt`, `fp_hypot`, `dd::sqrt`, `dd::hypot`, their attempts |
 | `Libq/SqrtCall.lean` | `sqrt_determinism`, `hypot_determinism` | `sqrt_fn`, `hypot_fn` |
+| `Libq/ExactSqrt.lean` | `exactSqrtRoot_eq`: the rounded root is at most one off; `exactSqrtIndex_eq`, `exactSqrt_determinism` | `exact_sqrt` |
 | `Libq/CbrtDouble.lean` | `cbrt_kernel` | `pow_k::cbrt` |
 | `Libq/CbrtSeries.lean`, `CbrtDD.lean` | `cbrt_series`: ∛(1 + u) to u⁸; `leanCbrt_err` | `lean_cbrt_c`, `cbrt_table`, `lean::cbrt_value` |
 | `Libq/CbrtNewton.lean` | `fullCbrt_err`; `ddAdd_hi_cancel`: a sum that cancels | `full::cbrt_value` |

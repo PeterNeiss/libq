@@ -195,12 +195,41 @@ namespace q::math::detail::entry
     inline constexpr bool unanchored_call = !anchored<Out> || (!anchored<Ins> || ...);
   } // namespace anchoring
 
+  // Where a function has a rational result for a simple reason: f(At) = Value. Under a directed mode such a result lies on
+  // the boundary that the fast tiers look at, so they do not decide it, and the exact path costs a few hundred cycles.
+  // (Under a mode to the nearest it is half a notch from the next boundary, and decided like any other.)
+  struct known_result
+  {
+    int At, Value;
+  };
+  inline constexpr known_result zero_at_zero{0, 0}, one_at_zero{0, 1}, zero_at_one{1, 0};
+
+  // Whether x is At and Out holds Value: a constant then, on the way to the slower tiers.
+  template <num_like Out, known_result Known, num_like In>
+  [[gnu::always_inline]] inline bool known_attempt([[maybe_unused]] const In& x, [[maybe_unused]] Out& out) noexcept
+  {
+    constexpr round_mode M{engine::out_rounding<Out>};
+    if constexpr (M != round_mode::nearest && M != round_mode::half_even && engine::notched<In>
+                  && grid_of<In>.representable(Known.At) && grid_of<Out>.representable(Known.Value))
+    {
+      constexpr In  at    {std::cw<Known.At>};
+      constexpr Out result{std::cw<Known.Value>};
+      if (!(x.raw() == at.raw()))
+        return false;
+      out = Out::from_raw(result.raw(), unsafe);
+      return true;
+    }
+    else
+      return false;
+  }
+
   // The tiers at run time: the double kernel (when FP), the double-double kernel (when DD), the integer path.
   // A fast tier stores a decided result and returns true; what runs after the first is cold.
   // Constant evaluation and math::driver.IntegerOnly take the integer path.
-  template <num_like Out, bool FP, bool DD, typename F, typename D, typename I>
+  template <num_like Out, bool FP, bool DD, typename N, typename F, typename D, typename I>
   [[gnu::always_inline]] constexpr auto
-  tiers([[maybe_unused]] const F& fp, [[maybe_unused]] const D& dd, const I& integer_path) -> decltype(integer_path())
+  tiers([[maybe_unused]] const N& known, [[maybe_unused]] const F& fp, [[maybe_unused]] const D& dd,
+        const I& integer_path) -> decltype(integer_path())
   {
 #if LIBQ_MATH_INSTRUMENT
     const auto integer = [&]
@@ -223,6 +252,8 @@ namespace q::math::detail::entry
             return engine::cold_call(
               [=]() -> decltype(integer())
               {
+                if (Out r; known(r))
+                  return r;
                 if constexpr (DD)
                   if (Out r; dd(r))
                     return r;
@@ -231,7 +262,8 @@ namespace q::math::detail::entry
           }
           else
           {
-            if (Out r; dd(r))
+            // (known first: a compare beside kernels of 20 to 90 cycles, and it saves the full kernel's try.)
+            if (Out r; known(r) || dd(r))
               return r;
             return engine::cold_call(integer);
           }
@@ -243,21 +275,23 @@ namespace q::math::detail::entry
   // A rounding function's body after the table: the tiers, with the fast attempts as expressions in r
   // (nothing of them without an FPU). FP and DD in parentheses.
 #ifndef LIBQ_MATH_NO_FP
-  #define LIBQ_ENGINE_TIERS(Out, FP, DD, fp_call, dd_call, ...)                                     \
-    return ::q::math::detail::entry::tiers<Out, FP, DD>([=](auto& r) -> bool { return fp_call; },   \
-                                                          [=](auto& r) -> bool { return dd_call; }, \
-                                                          [=] { return __VA_ARGS__; });
+  #define LIBQ_ENGINE_TIERS(Out, FP, DD, known_call, fp_call, dd_call, ...)                 \
+    return ::q::math::detail::entry::tiers<Out, FP, DD>(                                    \
+      [=]([[maybe_unused]] auto& r) -> bool { return known_call; }, /* `false` for some */  \
+      [=](auto& r) -> bool { return fp_call; }, [=](auto& r) -> bool { return dd_call; },   \
+      [=] { return __VA_ARGS__; });
 #else
-  #define LIBQ_ENGINE_TIERS(Out, FP, DD, fp_call, dd_call, ...)                       \
+  #define LIBQ_ENGINE_TIERS(Out, FP, DD, known_call, fp_call, dd_call, ...)           \
     ::q::math::detail::engine::note<::q::math::detail::engine::probe::integer_run>(); \
     return __VA_ARGS__;
 #endif
 
   // The tiers of a one-input kernel fn, where ok holds.
-#define LIBQ_ENGINE_KERNEL_TIERS(Out, In, fn, x, ok, ...)                                                              \
+#define LIBQ_ENGINE_KERNEL_TIERS(Out, In, fn, known, x, ok, ...)                                                        \
   LIBQ_ENGINE_TIERS(Out,                                                                                               \
                     (engine::fp_tier<Out, engine::fp_##fn, In> && (ok)),                                               \
                     (engine::dd_tier<Out, In> && (ok)),                                                                \
+                    (known_attempt<Out, known>(x, r)),                                                                 \
                     (engine::fp_attempt<Out, engine::fp_##fn>(x, r)),                                                  \
                     (engine::dd_attempt<Out, engine::fp_##fn,                                                          \
                                         results::inside_v<results::fn, Out, engine::fp_##fn, In>>(x, r)),              \
@@ -561,7 +595,7 @@ namespace q::math::detail::entry
 
   // One-input functions: the domain (`true` for none), the double kernel's argument range
   // (fp_ok), and the integer core.
-#define LIBQ_ENGINE_UNARY(fn, domain_v, msg, fp_ok, ...)                                                         \
+#define LIBQ_ENGINE_UNARY(fn, known, domain_v, msg, fp_ok, ...)                                                  \
   struct fn##_fn : rounding_fn<1>                                                                                \
   {                                                                                                              \
     template <class... In>                                                                                       \
@@ -583,34 +617,53 @@ namespace q::math::detail::entry
       {                                                                                                          \
         using core = __VA_ARGS__;                                                                                \
         LIBQ_ENGINE_TABLE(Out, In, x)                                                                            \
-        LIBQ_ENGINE_KERNEL_TIERS(Out, In, fn, x, (fp_ok),                                                        \
+        LIBQ_ENGINE_KERNEL_TIERS(Out, In, fn, known, x, (fp_ok),                                                 \
                                    engine::evaluate<Out, engine::start_bits<Out>>(core{engine::exact_input(x)})) \
       }                                                                                                          \
     }                                                                                                            \
   };
 
-  LIBQ_ENGINE_UNARY(exp, true, "", engine::in_max<In> <= 700, cores::exp<In, engine::exp_out_kmax<Out, In>>)
-  LIBQ_ENGINE_UNARY(exp2, true, "", engine::in_max<In> <= 1000, cores::exp2<In, engine::exp_out_kmax<Out, In>>)
-  LIBQ_ENGINE_UNARY(sin, true, "", engine::in_max<In> <= 0x1p20, cores::sin<In>)
-  LIBQ_ENGINE_UNARY(cos, true, "", engine::in_max<In> <= 0x1p20, cores::cos<In>)
-  LIBQ_ENGINE_UNARY(atan, true, "", true, cores::atan<In>)
-  LIBQ_ENGINE_UNARY(sinh, true, "", engine::in_max<In> <= 700, cores::sinh<In, engine::exp_out_kmax<Out, In>>)
-  LIBQ_ENGINE_UNARY(cosh, true, "", engine::in_max<In> <= 700, cores::cosh<In, engine::exp_out_kmax<Out, In>>)
-  LIBQ_ENGINE_UNARY(tanh, true, "", engine::in_max<In> <= 300, cores::tanh<In>)
-  LIBQ_ENGINE_UNARY(asinh, true, "", engine::in_max<In> <= 0x1p500, cores::ahyp<In, engine::ahyp::asinh>)
-  LIBQ_ENGINE_UNARY(cbrt, true, "", true, cores::cbrt<In>)
-  LIBQ_ENGINE_UNARY(log, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log<In>)
-  LIBQ_ENGINE_UNARY(log2, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log2<In>)
-  LIBQ_ENGINE_UNARY(log10, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log10<In>)
-  LIBQ_ENGINE_UNARY(asin, (lower_of<In0> >= -1 && upper_of<In0> <= 1), "input must be in [-1, 1]", true,
+  LIBQ_ENGINE_UNARY(exp, one_at_zero, true, "", engine::in_max<In> <= 700, cores::exp<In, engine::exp_out_kmax<Out, In>>)
+  LIBQ_ENGINE_UNARY(exp2, one_at_zero, true, "", engine::in_max<In> <= 1000, cores::exp2<In, engine::exp_out_kmax<Out, In>>)
+  LIBQ_ENGINE_UNARY(sin, zero_at_zero, true, "", engine::in_max<In> <= 0x1p20, cores::sin<In>)
+  LIBQ_ENGINE_UNARY(cos, one_at_zero, true, "", engine::in_max<In> <= 0x1p20, cores::cos<In>)
+  LIBQ_ENGINE_UNARY(atan, zero_at_zero, true, "", true, cores::atan<In>)
+  LIBQ_ENGINE_UNARY(sinh, zero_at_zero, true, "", engine::in_max<In> <= 700, cores::sinh<In, engine::exp_out_kmax<Out, In>>)
+  LIBQ_ENGINE_UNARY(cosh, one_at_zero, true, "", engine::in_max<In> <= 700, cores::cosh<In, engine::exp_out_kmax<Out, In>>)
+  LIBQ_ENGINE_UNARY(tanh, zero_at_zero, true, "", engine::in_max<In> <= 300, cores::tanh<In>)
+  LIBQ_ENGINE_UNARY(asinh, zero_at_zero, true, "", engine::in_max<In> <= 0x1p500, cores::ahyp<In, engine::ahyp::asinh>)
+  LIBQ_ENGINE_UNARY(cbrt, zero_at_zero, true, "", true, cores::cbrt<In>)
+  LIBQ_ENGINE_UNARY(log, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log<In>)
+  LIBQ_ENGINE_UNARY(log2, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log2<In>)
+  LIBQ_ENGINE_UNARY(log10, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log10<In>)
+  LIBQ_ENGINE_UNARY(asin, zero_at_zero, (lower_of<In0> >= -1 && upper_of<In0> <= 1), "input must be in [-1, 1]", true,
                       cores::asin<In>)
-  LIBQ_ENGINE_UNARY(acos, (lower_of<In0> >= -1 && upper_of<In0> <= 1), "input must be in [-1, 1]", true,
+  LIBQ_ENGINE_UNARY(acos, zero_at_one, (lower_of<In0> >= -1 && upper_of<In0> <= 1), "input must be in [-1, 1]", true,
                       cores::acos<In>)
-  LIBQ_ENGINE_UNARY(acosh, (lower_of<In0> >= 1), "input must be at least 1", engine::in_max<In> <= 0x1p500,
+  LIBQ_ENGINE_UNARY(acosh, zero_at_one, (lower_of<In0> >= 1), "input must be at least 1", engine::in_max<In> <= 0x1p500,
                       cores::ahyp<In, engine::ahyp::acosh>)
-  LIBQ_ENGINE_UNARY(atanh, (lower_of<In0> > -1 && upper_of<In0> < 1), "input must be in (-1, 1)",
+  LIBQ_ENGINE_UNARY(atanh, zero_at_zero, (lower_of<In0> > -1 && upper_of<In0> < 1), "input must be in (-1, 1)",
                       (engine::near_pole_ok<Out, In>), cores::ahyp<In, engine::ahyp::atanh>)
 #undef LIBQ_ENGINE_UNARY
+
+#ifndef LIBQ_MATH_NO_FP
+  template <num_like Out, num_like In>
+  [[gnu::always_inline]] inline bool sqrt_known(const In& x, Out& out) noexcept
+  {
+    if constexpr (engine::exact_sqrt<Out, In>::exists)
+      return engine::exact_sqrt<Out, In>::attempt(x, out);
+    else
+      return known_attempt<Out, zero_at_zero>(x, out);
+  }
+  template <num_like Out, num_like In>
+  [[gnu::always_inline]] inline bool sqrt_pair([[maybe_unused]] const In& x, [[maybe_unused]] Out& out)
+  {
+    if constexpr (engine::exact_sqrt<Out, In>::exists)
+      return false; // decided, or past Out's end
+    else
+      return engine::dd_attempt<Out, engine::fp_sqrt, results::inside_v<results::sqrt, Out, engine::fp_sqrt, In>>(x, out);
+  }
+#endif
 
   // sqrt: a grid that reaches below 0 is rejected.
   struct sqrt_fn : rounding_fn<1>
@@ -630,10 +683,14 @@ namespace q::math::detail::entry
         return anchoring::via_anchored<Out>([]<num_like O>(auto v) { return sqrt_fn::eval<O>(v); }, x);
       else
       {
-        LIBQ_ENGINE_KERNEL_TIERS(
-          Out, In, sqrt, x, true,
-          engine::evaluate<Out, engine::start_bits<Out>>(
-            cores::sqrt<In>{engine::exact_input(x)}))
+        // The integers decide every input, and cost no more than the double tier.
+        LIBQ_ENGINE_TIERS(Out,
+                            (engine::fp_tier<Out, engine::fp_sqrt, In> && !engine::exact_sqrt<Out, In>::exists),
+                            (engine::exact_sqrt<Out, In>::exists || engine::dd_tier<Out, In>),
+                            (sqrt_known<Out>(x, r)),
+                            (engine::fp_attempt<Out, engine::fp_sqrt>(x, r)),
+                            (sqrt_pair<Out>(x, r)),
+                            engine::evaluate<Out, engine::start_bits<Out>>(cores::sqrt<In>{engine::exact_input(x)}))
       }
     }
   };
@@ -664,6 +721,7 @@ namespace q::math::detail::entry
                             (engine::fp_tier<Out, engine::fp_tan, In> && engine::in_max<In> <= 0x1p20
                              && engine::near_pole_ok<Out, In>),
                             (engine::dd_tier<Out, In> && engine::in_max<In> <= 0x1p20),
+                            (known_attempt<Out, zero_at_zero>(x, r)),
                             (engine::fp_attempt_tan<Out>(x, r)),
                             (engine::dd_attempt_tan<Out>(x, r)),
                             engine::evaluate<Out, engine::start_bits<Out>>(core{engine::exact_input(x)}))
@@ -691,6 +749,7 @@ namespace q::math::detail::entry
                             (engine::fp_tier<Out, engine::fp_atan2, InY, InX> && engine::in_max<InY> <= 0x1p500
                              && engine::in_max<InX> <= 0x1p500),
                             (engine::dd_tier<Out, InY, InX>),
+                            false,
                             (engine::fp_attempt_atan2<Out>(y, x, r)),
                             (engine::dd_attempt_atan2<Out>(y, x, r)),
                             engine::evaluate<Out, engine::start_bits<Out>>(
@@ -719,6 +778,7 @@ namespace q::math::detail::entry
                             (engine::fp_tier<Out, engine::fp_hypot, InX, InY> && engine::in_max<InX> <= 0x1p500
                              && engine::in_max<InY> <= 0x1p500),
                             (engine::dd_tier<Out, InX, InY>),
+                            false,
                             (engine::fp_attempt_hypot<Out>(x, y, r)),
                             (engine::dd_attempt_hypot<Out>(x, y, r)),
                             engine::evaluate<Out, engine::start_bits<Out>>(
@@ -785,6 +845,7 @@ namespace q::math::detail::entry
                             (engine::fp_tier<Out, engine::fp_pow, InB, InE>
                              && (engine::fp_exact_input<InB> || engine::in_max<InE> <= 0x1p40)),
                             (engine::dd_tier<Out, InB, InE> && engine::in_max<InE> <= 0x1p62),
+                            false,
                             (engine::fp_attempt_pow<Out>(base, exp, r)),
                             (engine::dd_attempt_pow<Out>(base, exp, r)),
                             integer())
@@ -827,6 +888,7 @@ namespace q::math::detail::entry
           Out,
           (!grid_base<Base> && engine::fp_tier<Out, engine::fp_pow_base, In> && engine::in_max<In> <= 1000),
           (!grid_base<Base> && engine::dd_tier<Out, In> && engine::in_max<In> <= 700),
+          (known_attempt<Out, one_at_zero>(x, r)),
           (engine::fp_attempt_pow_base<Out, Base>(x, r)),
           (engine::dd_attempt_pow_base<Out, Base>(x, r)),
           engine::evaluate<Out, engine::start_bits<Out>>(core{engine::exact_base<Base>(), engine::exact_input(x)}))

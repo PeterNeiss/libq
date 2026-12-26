@@ -78,12 +78,13 @@ if(NOT LIBQ_PART MATCHES "^(all|math|tests|programs)$")
     message(FATAL_ERROR "LIBQ_PART is all, math, tests or programs, not '${LIBQ_PART}'")
 endif()
 
-# The property fuzzer (tests/fuzz.test.cpp): a minute to compile in each
-# build, so the weekly CI run builds it (and runs it, in an optimized build,
-# with a random seed); every other build leaves it out.
+# The property fuzzer (tests/fuzz.test.cpp), and random inputs against MPFR and
+# GMP where they are installed (tests/mpfr.test.cpp): minutes to compile in each
+# build, so the weekly CI run builds them (and runs them, in an optimized build,
+# with a random seed); every other build leaves them out.
 option(
     LIBQ_FUZZ
-    "Build and run the property fuzzer. Default: OFF. Values: { ON, OFF }."
+    "Build and run the property fuzzer and the comparison with MPFR. Default: OFF. Values: { ON, OFF }."
     OFF
 )
 

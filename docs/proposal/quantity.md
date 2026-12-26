@@ -33,7 +33,7 @@ overflow check for it, at compile time or at run time.
 [@P3045R10] is almost there: a representation may already scale itself and return
 another type. Four rules around that call still assume that the type of the number
 stays the same. We propose to change them for representations that opt in. A [fork of
-mp-units](https://github.com/PeterNeiss/mp-units/blob/b4b0cd920446b41933081b9852da6ff915a847cc/LIBQ.md)
+mp-units](https://github.com/PeterNeiss/mp-units/blob/2aa1aeda3d90f00780775bd1661dfbd01be7457a/LIBQ.md)
 has the change, and it works.
 
 This paper proposes no units, no quantity class and no change for any other
@@ -200,13 +200,16 @@ instead of a value is another proposal.
 
 Degrees to radians has an irrational factor, so an exact number has no result. `in(rad)` is
 ill-formed. Rounding needs a target, and the library has a place for it, `value_cast` with a
-representation. The fork does not have that yet.
+representation. The fork has it: `value_cast<rad, qty<"[0..7] 1/1000 round_half_away">>(angle)`
+rounds once, from the exact degrees.
 
 ## The library's own functions
 
 `floor<U>`, `ceil<U>` and `round<U>` count in steps of 1 and return the representation they were
-given. Neither fits a number whose step is part of its type. In the fork they do not take one, and
-neither does `abs`. The functions of the number work on the number.
+given. Neither fits a number whose step is part of its type, and `sin` of a quantity returns the
+representation too. So the fork has versions of its own for these numbers: `floor`, `ceil`, `round`
+and `abs`, whose result has the range that it needs, and `sin`, `cos`, `tan` and their inverses, which
+take the type of the result. 30° gives a sine of exactly 1/2, as the angle is reduced in degrees.
 
 ## Ranges on origins
 
@@ -230,7 +233,7 @@ checked exactly, in the unit of that range.
 # Implementation experience
 
 **The fork** starts from mp-units at commit b29bfd5 of December 2026. The change adds about 340 lines
-to nine headers, and the adapter for libq is 100 lines.
+to nine headers, and the adapter for libq is 100 lines, with 200 more for the functions.
 
 - **Exact.** Each of the 500 001 lengths of `[0..500] 1/1000` km converts to metres and back, and
   143 000 pairs in km and m are added, subtracted, multiplied, divided and compared. All results
@@ -269,9 +272,9 @@ Wording would be a change to that of [@P3045R10], and will follow if there is in
 1. **Opt-in or deduction.** Is a trait right, or should any representation whose scaling changes its type
    get these rules?
 2. **The name and place of the trait.** It could be part of `representation_values`.
-3. **The library's functions.** Should `floor<U>` and its relatives ask the representation how to round, so
-   that they work here too?
-4. **Factors of π.** Should `value_cast` with a representation round once into it?
+3. **The library's functions.** The fork overloads `floor<U>`, `sin` and their relatives for its number. Should
+   the library's own ask the representation instead, so that one version serves all?
+4. **Factors of π.** Should `value_cast` with a representation round once into it, as the fork does?
 
 # Proposed polls
 

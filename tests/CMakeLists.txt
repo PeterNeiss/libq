@@ -23,7 +23,7 @@ list(
     FILTER LIBQ_TEST_SOURCES
     EXCLUDE
     REGEX
-        "/(accuracy|bench|certify|fuzz|perf_codegen|perf_workload|(freestanding|nofp)_smoke|fwd_only)\\.test\\.cpp$"
+        "/(accuracy|bench|certify|fuzz|mpfr|perf_codegen|perf_workload|(freestanding|nofp)_smoke|fwd_only)\\.test\\.cpp$"
 )
 # LIBQ_PART: these are "math" (with accuracy and certify below), every other
 # test is "tests", so a new test file runs in CI without being named here.
@@ -150,6 +150,48 @@ if(LIBQ_FUZZ)
     if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
         add_test(NAME libq.tests.fuzz COMMAND libq.fuzz 1 300)
         set_tests_properties(libq.tests.fuzz PROPERTIES LABELS "fuzz")
+    endif()
+
+    # Random inputs against MPFR and GMP, where they are installed: five
+    # programs from one file, half a minute each to compile.
+    find_path(MPFR_INCLUDE_DIR mpfr.h)
+    find_library(MPFR_LIBRARY mpfr)
+    find_library(GMP_LIBRARY gmp)
+    if(MPFR_INCLUDE_DIR AND MPFR_LIBRARY AND GMP_LIBRARY)
+        foreach(part RANGE 1 5)
+            add_executable(libq.mpfr.${part} mpfr.test.cpp)
+            target_compile_definitions(
+                libq.mpfr.${part}
+                PRIVATE LIBQ_MPFR_PART=${part}
+            )
+            # (Each part leaves the others' functions unused.)
+            target_compile_options(libq.mpfr.${part} PRIVATE -Wno-unused)
+            target_include_directories(
+                libq.mpfr.${part}
+                SYSTEM
+                PRIVATE ${MPFR_INCLUDE_DIR}
+            )
+            target_link_libraries(
+                libq.mpfr.${part}
+                PRIVATE
+                    libq::libq
+                    libq.warnings
+                    ${MPFR_LIBRARY}
+                    ${GMP_LIBRARY}
+            )
+            if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
+                add_test(
+                    NAME libq.tests.mpfr.${part}
+                    COMMAND libq.mpfr.${part} 1 2000
+                )
+                set_tests_properties(
+                    libq.tests.mpfr.${part}
+                    PROPERTIES LABELS "fuzz"
+                )
+            endif()
+        endforeach()
+    else()
+        message(STATUS "MPFR not found: no comparison with it")
     endif()
 endif()
 
