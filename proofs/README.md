@@ -24,8 +24,8 @@ proofs/check.sh
 
 It checks the proofs, and then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16. The first run downloads about 2.5 GB
-into `proofs/.lake`, which git ignores; after that it takes about three minutes, or six when all proofs are built
-again. `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's
+into `proofs/.lake`, which git ignores; after that it takes about three minutes, or a quarter of an hour on six cores
+when all proofs are built again. `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or an axiom besides Lean's
 three standard ones fails it.
 
 **The definitions and the C++.** The Lean definitions are written by hand, so a test connects them with the code.
