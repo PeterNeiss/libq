@@ -46,6 +46,19 @@ theorem quickExp2_near (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   rw [hU] at *
   exact ⟨by linarith, k₇.trans (by linarith)⟩
 
+/-- At a whole number the first precision of the integer path has the exact power, so what the code recognises there
+(`known_powers`) is an answer from the table, as `exp2_determinism` asks. -/
+theorem exp2_known {o : Out} {x : ℚ} {k : ℤ} (hx : x = k) {Mag E KMax W : ℕ} (h₁ : k ≤ KMax) (h₂ : -((W + 8 + KMax + 2 : ℕ) : ℤ) ≤ k)
+    (quick : ℕ → Quick) : (exp2Call x Mag E KMax W quick).tableEntry o 1 = some (o.correct (exp (log 2 * x))) := by
+  have core : exp2Core KMax x W = ⟨1, -k, 0⟩ := by
+    unfold exp2Core
+    dsimp only
+    rw [hx, Int.floor_intCast, ite_eq_right (by omega), ite_eq_right (by push_cast at h₂ ⊢; omega), ite_eq_left (by simp)]
+  have y : exp (log 2 * (x : ℝ)) = ((1 : ℤ) : ℝ) * 2 ^ (-(-k)) := by
+    rw [hx, Rat.cast_intCast, mul_comm, exp_int_mul_log_two, neg_neg, Int.cast_one, one_mul]
+  unfold Call.tableEntry exp2Call Out.firstSlot steps precisions
+  simp [core, Out.settle, Out.decide, Out.correct, y, o.exactIndex_eq]
+
 /-- **exp2 stores the same result in every build**, for `|x| ≤ 1000`, under exp's conditions on the output;
 `qu` says that the quick kernel of a double goes first. -/
 theorem exp2_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 1000) {Mag E KMax W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag)
