@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A math function under a directed mode (`round_floor`, `round_ceil`, `round_toward_zero`) returns
+  the results at 0 and 1 at once, such as `sin(0)`, `exp(0)` and `log(1)`: 2 to 30 cycles (was 140
+  to 480).
+
 ## 0.16.0 — 2026-12-26
 
 As fast as careful code: stores, products and quotients cost what a hand-written version with
