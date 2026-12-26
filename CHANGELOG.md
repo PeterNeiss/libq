@@ -20,6 +20,7 @@
   `log10` 25 (83), `exp2` 18 (65), `tan` 43 (89).
 - A type whose every value is a `double` is read as one. Types up to 3 bits below that limit were not, so
   `math::log` of `id<"[1/1024..1024] 0x1p-40">` took the slower path.
+- The Lean proofs cover `units::power_sum`, the sum of two levels.
 - `<q/math.hpp>` takes less than half the compiler instructions, 6.0 billion (0.16.0: 13.6), and a program with
   many `math::` functions is back at what it took with 0.15.0. Since 0.16.0 each program that includes the header
   computed the kernels' tables, used or not. The largest ones are written out now, so `atan` and `asin` also take a
