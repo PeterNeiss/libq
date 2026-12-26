@@ -33,7 +33,7 @@ namespace q::math::detail::engine
   // The tiers count inputs and outputs in notches from 0, so a grid that does not pass through 0 ({{0.5, 10.5}, 1})
   // is no exact input, no dd input and no output of theirs.
 
-  // Every value of In is a double: a dyadic notch, and at most 53 significant bits.
+  // Every value of In is a double: a multiple of 1/q, q a power of two, by an integer of at most 2^53.
   template <num_like In>
   inline constexpr bool fp_exact_input = []
   {
@@ -41,8 +41,8 @@ namespace q::math::detail::engine
       return false;
     else
     {
-      const grid_int q{grid_denominator(notch_of<In>)}, p{grid_numerator(notch_of<In>)};
-      return is_pow2(q) && grid_magnitude_bits<In> + grid_bits(q) + grid_bits(p) <= 53;
+      const grid_int q{grid_denominator(notch_of<In>)};
+      return is_pow2(q) && std::max(-lower_of<In>, upper_of<In>) * grid_number{q} <= grid_number{grid_int{1} << 53};
     }
   }();
 
@@ -123,10 +123,7 @@ namespace q::math::detail::engine
 
   // Value indices of In below 2^53: exact as doubles.
   template <num_like In>
-  inline constexpr bool small_index =
-    !wide_valued<In> && notched<In> && anchored<In>
-    && grid_magnitude_bits<In> + grid_bits(grid_denominator(notch_of<In>)) - grid_bits(grid_numerator(notch_of<In>))
-         + 1 <= 53;
+  inline constexpr bool small_index = !wide_valued<In> && notched<In> && anchored<In> && index_bits<In> <= 53;
 
   // An input's value as a double: exactly (its value index times the dyadic notch) when fp_exact_input;
   // else its index times p over q, within 2^-51 (four roundings of 2^-53: p, q, the product and the quotient);
