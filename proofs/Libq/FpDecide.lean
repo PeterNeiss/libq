@@ -548,7 +548,7 @@ structure PartsInput (o : Out) (f limit : ℝ) (v : QuickParts ℝ) (B y : ℝ) 
   a_double : IsDouble v.a
   r_double : IsDouble v.r
   close : |(v.p + (v.a * v.e + v.r)) * f - o.index y| + U * (|v.r * f| + |(v.a * v.e + v.r) * f|) ≤ B
-  e_le : |v.e| ≤ 2
+  e_le : |v.e| ≤ 2 ^ 100
   B_le : B ≤ 1
   limit_le : limit ≤ 1 / 2 - 1.0001 * B - 1 / 2 ^ 41
 
@@ -591,16 +591,20 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
   have g₂ := abs_add_le h R
   have R₁ := abs_sub_abs_le_abs_sub R (v.r * f)
   set g := b.rnd (h + R)
-  have ae : |A * v.e - v.a * f * v.e| ≤ 2 * η := by
+  have ζ : η * 2 ^ 100 ≤ 1e-30 := by
+    have := Build.η_le
+    have e : (2 : ℝ) ^ (-564 : ℤ) ≤ 2 ^ (-200 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    generalize (2 : ℝ) ^ (-564 : ℤ) = z at *
+    norm_num at e ⊢; linarith
+  have ae : |A * v.e - v.a * f * v.e| ≤ η * 2 ^ 100 := by
     rw [← sub_mul, abs_mul]
-    calc _ ≤ η * 2 := by gcongr
-      _ = _ := by ring
+    gcongr
   have u₁ := b.rnd_err (A * v.e + g)
   have u₂ := b.rnd_double (A * v.e + g)
   set u := b.rnd (A * v.e + g)
   -- u against the exact rest
   set W := (v.a * v.e + v.r) * f with hW
-  have near_g : |A * v.e + g - (h + W)| ≤ U * (1024 + |v.r * f| + η) + 4 * η := by
+  have near_g : |A * v.e + g - (h + W)| ≤ U * (1024 + |v.r * f| + η) + 2 * η + η * 2 ^ 100 := by
     have e : A * v.e + g - (h + W) = (A * v.e - v.a * f * v.e) + (g - (h + R)) + (R - v.r * f) := by rw [hW]; ring
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)

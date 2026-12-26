@@ -161,7 +161,7 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
     · -- and in parts
       obtain ⟨h₀, h₁, h₂, h₃⟩ := hpk hb
       obtain ⟨k₁, k₂, k₃, k₄, -, k₅⟩ := quickAtanParts_err b h₁ h₂
-      exact parts_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b k₁ k₂ k₃ k₄ k₅ h₃ hs
+      exact parts_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b k₁ k₂ k₃ (k₄.trans (by norm_num)) k₅ h₃ hs
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
   · exact .inl h
   · exact .inr (.inl ⟨hb, id, h⟩)

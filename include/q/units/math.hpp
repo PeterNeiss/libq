@@ -392,6 +392,40 @@ namespace q
       }
     };
 #ifndef LIBQ_MATH_NO_FP
+    // Niven's values, where entry::known_attempt has the radians' 0: sin and cos at a multiple of 30°, tan of 45°, for an
+    // angle of x·Ratio half turns.
+    enum class pi_fn { sin, cos, tan };
+    template <num_like Out, pi_fn Fn, grid_number Ratio, num_like V>
+    inline bool pi_known([[maybe_unused]] const V& x, [[maybe_unused]] Out& out) noexcept
+    {
+      namespace engine = q::math::detail::engine;
+      namespace entry  = q::math::detail::entry;
+      if constexpr (entry::directed_mode<Out> && entry::int64_grid<Out> && entry::int64_grid<V>)
+      {
+        constexpr int         period{Fn == pi_fn::tan ? 4 : 12};
+        constexpr grid_number step  {grid_number{Fn == pi_fn::tan ? 4 : 6} * notch_of<V> * Ratio};
+        constexpr q::detail::grid_int a{q::detail::grid_numerator(step)}, b{q::detail::grid_denominator(step)};
+        if constexpr (a.bit_width() <= 62 && b.bit_width() <= 62)
+        {
+          constexpr std::int64_t each{static_cast<std::int64_t>(b)}, turn{static_cast<std::int64_t>(a) % period};
+          const std::int64_t     i   {engine::value_index<std::int64_t>(x)};
+          if (i % each != 0)
+            return false;
+          const auto m{static_cast<std::size_t>((i / each % period * turn % period + period) % period)};
+          if constexpr (Fn == pi_fn::tan)
+            return m != 2 && entry::store_point<Out>(m == 3 ? -1 : static_cast<std::int64_t>(m), 1, out);
+          else
+          {
+            // 2·sin(m·30°), 9 where it is irrational
+            constexpr std::array<std::int8_t, 12> twice{0, 1, 9, 2, 9, 1, 0, -1, 9, -2, 9, -1};
+            const std::int64_t v{twice[Fn == pi_fn::cos ? (m + 3) % 12 : m]};
+            return v != 9 && (v % 2 == 0 ? entry::store_point<Out>(v / 2, 1, out) : entry::store_point<Out>(v, 2, out));
+          }
+        }
+      }
+      return false;
+    }
+
     template <num_like Out, bool Cos, reference R, class V>
     inline constexpr bool pi_trig_fp = pi_scaled<magnitude_of(R.unit()).Ratio, V>::ints
                                     && q::math::detail::engine::fp_tier<Out, q::math::detail::engine::fp_sin, V>;
@@ -545,8 +579,7 @@ namespace q
       return q::math::detail::entry::tiers<Out, pi_trig_fp<Out, Cos, R, V>, pi_dd<Out, R, V>>(
         [q](auto& r) -> bool
         {
-          namespace entry = q::math::detail::entry;
-          return entry::known_attempt<Out, Cos ? entry::one_at_zero : entry::zero_at_zero>(q::detail::value_of(q), r);
+          return pi_known<Out, Cos ? pi_fn::cos : pi_fn::sin, magnitude_of(R.unit()).Ratio>(q::detail::value_of(q), r);
         },
         [q](auto& r) -> bool { return pi_trig_double<Out, Cos, R, V>(q::detail::value_of(q), r); },
         [q](auto& r) -> bool { return pi_trig_pair<Out, Cos, R, V>(q::detail::value_of(q), r); },
@@ -833,8 +866,7 @@ namespace q
       return q::math::detail::entry::tiers<Out, pi_tan_fp<Out, R, V>, pi_dd<Out, R, V>>(
         [q](auto& r) -> bool
         {
-          namespace entry = q::math::detail::entry;
-          return entry::known_attempt<Out, entry::zero_at_zero>(q::detail::value_of(q), r);
+          return pi_known<Out, pi_fn::tan, magnitude_of(R.unit()).Ratio>(q::detail::value_of(q), r);
         },
         [q](auto& r) -> bool { return pi_tan_double<Out, R, V>(q::detail::value_of(q), r); },
         [q](auto& r) -> bool { return pi_tan_pair<Out, R, V>(q::detail::value_of(q), r); },

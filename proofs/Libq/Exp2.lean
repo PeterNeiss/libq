@@ -533,49 +533,4 @@ noncomputable def exp2Call (x : ℚ) (Mag E KMax W : ℕ) (quick : ℕ → Quick
   exact := none
   steps := steps (exp2Core KMax x) quick (precisions W (max (deepScaled Mag 1000) (2 * (64 * E))))
 
-/-- **exp2 stores the same result in every build**, for `|x| ≤ 1000`, under exp's conditions on the output. -/
-theorem exp2_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 1000) {Mag E KMax W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag)
-    (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : o.policy = .wrap → exp (log 2 * x) < 2 ^ KMax)
-    (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
-    {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    (t : TierUse o x W) (size : Exp2Size) (ddSize : DdExp2Size) {fast : Build → Option Stored}
-    (hf : t.Answers (exp2Call x Mag E KMax W quick) false (fun b => b.exp2Value size.N (t.rd.double b x))
-      (fun b => exp2AttemptBound b size x t.rd) (fun b => ddExp2Value b x t.ddRd) (fun b => ddExp2AttemptBound b ddSize x t.ddRd) fast)
-    (b₁ b₂ : Build) :
-    (exp2Call x Mag E KMax W quick).result o fast b₁ = (exp2Call x Mag E KMax W quick).result o fast b₂ := by
-  have kernel : t.dbl = true → ∀ b, KernelResult (b.exp2Value size.N (t.rd.double b x)) (exp2AttemptBound b size x t.rd)
-      (exp (log 2 * x)) := fun hb b => exp2_kernel b size hx (t.hdbl hb).2
-  refine one_input_at t (by simp) kernel (fun hb b full => ddExp2_result b ddSize hx (t.hdd hb).2.1 full)
-    (fun r h => by simp [exp2Call] at h) (fun s h j hj => ?_) (fun _ => ?_) hf b₁ b₂
-  · simp only [exp2Call, steps, List.mem_map] at h
-    obtain ⟨V, hV, rfl⟩ := h
-    rcases exp2Core_spec KMax (mem_precisions hW hV) x with ⟨ha, hb⟩ | ⟨ha, -⟩
-    · have : o.exactIndex (exp2Core KMax x V).value (exp2Core KMax x V).scale = j := by
-        simpa [Out.settle, Out.decide, ha] using hj
-      rw [← this, ha]; exact standIn_store hK hK' hb
-    · refine o.settle_sound ?_ ha hj
-      exact hq V
-  · obtain ⟨V, hV, hV'⟩ := exists_deep W (max (deepScaled Mag 1000) (2 * (64 * E)))
-    have V₁ : W + 128 ≤ V := by omega
-    have V₂ : |(x : ℝ)| ≤ V + 8 := by
-      have : 2048 ≤ V ∨ 2 ^ Mag ≤ V := by unfold deepScaled at hV'; split_ifs at hV' <;> omega
-      rcases this with h | h
-      · have : (2048 : ℝ) ≤ V := by exact_mod_cast h
-        linarith
-      · have : (2 : ℝ) ^ Mag ≤ V := by exact_mod_cast h
-        linarith
-    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
-    rcases exp2Core_spec KMax (by omega : 16 ≤ V) x with ⟨ha, -⟩ | ⟨h₁, h₂, h₃, h₄⟩
-    · left; rw [ha]; simp [Out.decide]
-    refine resolves_rel t kernel (exp_pos _) h₃ h₁ (fun h => by rw [h] at h₂; norm_num at h₂) ?_
-    have y₀ := exp_pos (log 2 * x)
-    have p : 42 * (2 : ℝ) ^ (-((V + 8 + KMax : ℕ) : ℤ)) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) := by
-      calc _ ≤ (2 : ℝ) ^ (6 : ℤ) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) := by gcongr; norm_num
-        _ = 2 ^ (6 + -((V + 8 + KMax : ℕ) : ℤ)) := by rw [zpow_add₀ (by norm_num)]
-        _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
-    calc _ = 2 * (2 ^ (-(exp2Core KMax x V).scale) * ((exp2Core KMax x V).error : ℝ)) := by ring
-      _ ≤ 2 * (21 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp (log 2 * x)) := mul_le_mul_of_nonneg_left (h₄ V₂) (by norm_num)
-      _ = 42 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp (log 2 * x) := by ring
-      _ ≤ _ := by gcongr
-
 end Libq

@@ -204,13 +204,34 @@ namespace q::math::detail::entry
   };
   inline constexpr known_result zero_at_zero{0, 0}, one_at_zero{0, 1}, zero_at_one{1, 0};
 
+  // Base^k at a whole k, or, for the logarithm, k at Base^k.
+  struct known_powers
+  {
+    int  Base;
+    bool Log;
+  };
+
+  template <num_like Out>
+  inline constexpr bool directed_mode =
+    engine::out_rounding<Out> != round_mode::nearest && engine::out_rounding<Out> != round_mode::half_even;
+
+  // A grid whose value indices and notch p/q fit an int64, with a bit to spare.
+  template <num_like T>
+  inline constexpr bool int64_grid = []
+  {
+    if constexpr (engine::notched<T> && engine::anchored<T> && !wide_valued<T>)
+      return engine::index_bits<T> <= 62 && grid_numerator(notch_of<T>).bit_width() <= 62
+          && grid_denominator(notch_of<T>).bit_width() <= 62;
+    else
+      return false;
+  }();
+
   // Whether x is At and Out holds Value: a constant then, on the way to the slower tiers.
   template <num_like Out, known_result Known, num_like In>
   [[gnu::always_inline]] inline bool known_attempt([[maybe_unused]] const In& x, [[maybe_unused]] Out& out) noexcept
   {
-    constexpr round_mode M{engine::out_rounding<Out>};
-    if constexpr (M != round_mode::nearest && M != round_mode::half_even && engine::notched<In>
-                  && grid_of<In>.representable(Known.At) && grid_of<Out>.representable(Known.Value))
+    if constexpr (directed_mode<Out> && engine::notched<In> && grid_of<In>.representable(Known.At)
+                  && grid_of<Out>.representable(Known.Value))
     {
       constexpr In  at    {std::cw<Known.At>};
       constexpr Out result{std::cw<Known.Value>};
@@ -218,6 +239,78 @@ namespace q::math::detail::entry
         return false;
       out = Out::from_raw(result.raw(), unsafe);
       return true;
+    }
+    else
+      return false;
+  }
+
+  // k where u = Base^k, or -1.
+  template <int Base>
+  constexpr int exponent_of(std::uint64_t u) noexcept
+  {
+    if constexpr (Base == 2)
+      return std::has_single_bit(u) ? std::countr_zero(u) : -1;
+    else
+    {
+      int k{0};
+      for (; u % Base == 0; ++k)
+        u /= Base;
+      return u == 1 ? k : -1;
+    }
+  }
+  // Out at num/den, where that is a point of it.
+  template <num_like Out>
+  constexpr bool store_point(std::int64_t num, std::int64_t den, Out& out) noexcept
+  {
+    constexpr auto q{static_cast<std::int64_t>(grid_denominator(notch_of<Out>))};
+    constexpr auto p{static_cast<std::int64_t>(grid_numerator(notch_of<Out>))};
+    constexpr auto least{static_cast<std::int64_t>(engine::slot_base<Out>)};
+    constexpr auto most {static_cast<std::int64_t>(engine::slot_base<Out> + grid_of<Out>.step_count())};
+    std::int64_t   j;
+    if (q % den != 0 || __builtin_mul_overflow(num, q / den, &j) || j % p != 0 || j / p < least || j / p > most)
+      return false;
+    out = engine::from_value_index<Out>(j / p);
+    return true;
+  }
+
+  // The same for a power, x = i·p/q.
+  template <num_like Out, known_powers Known, num_like In>
+  [[gnu::always_inline]] inline bool known_attempt([[maybe_unused]] const In& x, [[maybe_unused]] Out& out) noexcept
+  {
+    if constexpr (directed_mode<Out> && int64_grid<Out> && int64_grid<In>)
+    {
+      constexpr auto     p{static_cast<std::uint64_t>(grid_numerator(notch_of<In>))};
+      constexpr auto     q{static_cast<std::uint64_t>(grid_denominator(notch_of<In>))};
+      const std::int64_t i{engine::value_index<std::int64_t>(x)};
+      if constexpr (!Known.Log)
+      {
+        static_assert(Known.Base == 2);
+        if (i % static_cast<std::int64_t>(q) != 0)
+          return false;
+        const std::int64_t k{i / static_cast<std::int64_t>(q)}, n{k < 0 ? -k : k};
+        if (n > 62 / static_cast<std::int64_t>(p))
+          return false;
+        const std::int64_t v{std::int64_t{1} << (static_cast<std::uint64_t>(n) * p)};
+        return k < 0 ? store_point<Out>(1, v, out) : store_point<Out>(v, 1, out);
+      }
+      else
+      {
+        std::uint64_t u;
+        if (__builtin_mul_overflow(static_cast<std::uint64_t>(i), p, &u))
+          return false;
+        if (u % q == 0) // a whole number
+        {
+          const int k{exponent_of<Known.Base>(u / q)};
+          return k >= 0 && store_point<Out>(k, 1, out);
+        }
+        if constexpr (q % Known.Base == 0)
+          if (u <= q / Known.Base && q % u == 0)
+          {
+            const int k{exponent_of<Known.Base>(q / u)};
+            return k >= 0 && store_point<Out>(-k, 1, out);
+          }
+        return false;
+      }
     }
     else
       return false;
@@ -624,7 +717,7 @@ namespace q::math::detail::entry
   };
 
   LIBQ_ENGINE_UNARY(exp, one_at_zero, true, "", engine::in_max<In> <= 700, cores::exp<In, engine::exp_out_kmax<Out, In>>)
-  LIBQ_ENGINE_UNARY(exp2, one_at_zero, true, "", engine::in_max<In> <= 1000, cores::exp2<In, engine::exp_out_kmax<Out, In>>)
+  LIBQ_ENGINE_UNARY(exp2, (known_powers{2, false}), true, "", engine::in_max<In> <= 1000, cores::exp2<In, engine::exp_out_kmax<Out, In>>)
   LIBQ_ENGINE_UNARY(sin, zero_at_zero, true, "", engine::in_max<In> <= 0x1p20, cores::sin<In>)
   LIBQ_ENGINE_UNARY(cos, one_at_zero, true, "", engine::in_max<In> <= 0x1p20, cores::cos<In>)
   LIBQ_ENGINE_UNARY(atan, zero_at_zero, true, "", true, cores::atan<In>)
@@ -634,8 +727,8 @@ namespace q::math::detail::entry
   LIBQ_ENGINE_UNARY(asinh, zero_at_zero, true, "", engine::in_max<In> <= 0x1p500, cores::ahyp<In, engine::ahyp::asinh>)
   LIBQ_ENGINE_UNARY(cbrt, zero_at_zero, true, "", true, cores::cbrt<In>)
   LIBQ_ENGINE_UNARY(log, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log<In>)
-  LIBQ_ENGINE_UNARY(log2, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log2<In>)
-  LIBQ_ENGINE_UNARY(log10, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log10<In>)
+  LIBQ_ENGINE_UNARY(log2, (known_powers{2, true}), (lower_of<In0> > 0), "input must be strictly positive", true, cores::log2<In>)
+  LIBQ_ENGINE_UNARY(log10, (known_powers{10, true}), (lower_of<In0> > 0), "input must be strictly positive", true, cores::log10<In>)
   LIBQ_ENGINE_UNARY(asin, zero_at_zero, (lower_of<In0> >= -1 && upper_of<In0> <= 1), "input must be in [-1, 1]", true,
                       cores::asin<In>)
   LIBQ_ENGINE_UNARY(acos, zero_at_one, (lower_of<In0> >= -1 && upper_of<In0> <= 1), "input must be in [-1, 1]", true,

@@ -688,6 +688,11 @@ namespace q::math::detail::engine
     static constexpr int Most      = 0;
     static constexpr int Limit     = fp_limit(fp_full_trig::TanRel);
     static constexpr int LeanLimit = fp_limit(ddk::lean_trig::Abs);
+    template <class Set, typename D>
+    static D dd_value(D x, double& bound)
+    {
+      return Set::tan(x, bound);
+    }
   };
   struct fp_atan2
   {
@@ -882,15 +887,11 @@ namespace q::math::detail::engine
   struct quick_kernel<fp_cos> : quick_trig_kernel<true>
   {
   };
-  template <>
-  struct quick_kernel<fp_exp>
+  struct quick_exp_kernel
   {
-    static constexpr bool   Exists = true;
-    static constexpr double Reach  = 700;
+    static constexpr bool Exists = true;
     template <double>
     static constexpr double Most = ddk::quick_exp::Rel;
-    template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp_value<D>(k, scale); }
     template <double>
     static double bound(double v) { return ddk::quick_exp::Rel * v + fpk::tiny; }
     template <double>
@@ -900,33 +901,87 @@ namespace q::math::detail::engine
     }
   };
   template <>
-  struct quick_kernel<fp_atan>
+  struct quick_kernel<fp_exp> : quick_exp_kernel
+  {
+    static constexpr double Reach = 700;
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp_value<D>(k, scale); }
+  };
+  template <>
+  struct quick_kernel<fp_exp2> : quick_exp_kernel
+  {
+    static constexpr double Reach = 1000;
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp2_value<D>(k, scale); }
+  };
+  // tan's bound grows by (1 + |t|)², and is one while Most·(1 + |t|) ≤ 2^-32, as tan_bound (dd.hpp). Past that, next to a
+  // pole, the full kernel follows.
+  template <>
+  struct quick_kernel<fp_tan>
   {
     static constexpr bool   Exists = true;
-    static constexpr double Reach  = 0x1p45;
+    static constexpr double Reach  = 0x1p20;
+    template <double Max>
+    static constexpr double Most = ddk::up(ddk::quick_tan::Abs + ddk::quick_tan::Per * std::max(1.0, Max));
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale) { return ddk::quick_tan_value<D>(k, scale); }
+    template <double Max>
+    static double bound(double t)
+    {
+      const double a{1 + __builtin_fabs(t)}, g{Most<Max> * a};
+      return g <= 0x1p-32 ? g * a : __builtin_inf();
+    }
+    template <double Max>
+    static double limit(double t, double s)
+    {
+      const double a{1 + __builtin_fabs(t)}, g{Most<Max> * a};
+      return g <= 0x1p-32 ? __builtin_fma(g * a, -(1.5 * s), 0.5 - parts_margin) : 0;
+    }
+  };
+  template <double Abs>
+  struct quick_abs_kernel
+  {
+    static constexpr bool Exists = true;
     template <double>
-    static constexpr double Most = ddk::quick_atan::Abs;
+    static constexpr double Most = Abs;
+    template <double>
+    static double bound(double) { return Abs; }
+    template <double>
+    static double limit(double, double s) { return parts_limit(Abs, s); }
+  };
+  template <>
+  struct quick_kernel<fp_atan> : quick_abs_kernel<ddk::quick_atan::Abs>
+  {
+    static constexpr double Reach = 0x1p45;
     template <ddk::dd_type D = ddk::dd>
     static ddk::quick_parts value(double k, double scale) { return ddk::quick_atan_value<D>(k, scale); }
-    template <double>
-    static double bound(double) { return ddk::quick_atan::Abs; }
-    template <double>
-    static double limit(double, double s) { return parts_limit(ddk::quick_atan::Abs, s); }
   };
-
   template <>
-  struct quick_kernel<fp_log>
+  struct quick_kernel<fp_log> : quick_abs_kernel<ddk::quick_log::Abs>
   {
-    static constexpr bool   Exists = true;
-    static constexpr double Reach  = 0x1p1000;
-    template <double>
-    static constexpr double Most = ddk::quick_log::Abs;
+    static constexpr double Reach = 0x1p1000;
     template <ddk::dd_type D = ddk::dd>
     static ddk::quick_parts value(double k, double scale) { return ddk::quick_log_value<D>(k, scale); }
-    template <double>
-    static double bound(double) { return ddk::quick_log::Abs; }
-    template <double>
-    static double limit(double, double s) { return parts_limit(ddk::quick_log::Abs, s); }
+  };
+  template <>
+  struct quick_kernel<fp_log2> : quick_abs_kernel<ddk::quick_logb::Abs2>
+  {
+    static constexpr double Reach = 0x1p1000;
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_logb_value<D>(k, scale, ddk::consts<D>::Log2e);
+    }
+  };
+  template <>
+  struct quick_kernel<fp_log10> : quick_abs_kernel<ddk::quick_logb::Abs10>
+  {
+    static constexpr double Reach = 0x1p1000;
+    template <ddk::dd_type D = ddk::dd>
+    static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_logb_value<D>(k, scale, ddk::consts<D>::Log10e);
+    }
   };
 
   // Whether K's quick kernel goes first: x is a double, and the bound at most 1/16 of a notch or so.
@@ -1026,6 +1081,8 @@ namespace q::math::detail::engine
   template <num_like Out, num_like In>
   inline bool dd_attempt_tan(const In& in, Out& out)
   {
+    if constexpr (quick_first<Out, fp_tan, In>)
+      return dd_attempt<Out, fp_tan, false>(in, out);
     const ddk::dd x{dd_read(in)};
     return dd_attempts<Out, lean_first<Out, fp_tan>, most_in_range<Out, fp_tan>>(
       [x]<class Set>(double& bound)

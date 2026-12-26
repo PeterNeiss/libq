@@ -229,7 +229,7 @@ def Machine.expPartsLimit {α : Type} [Field α] [LinearOrder α] (b : Machine �
 
 /-- It leaves the bound that `parts_answer` asks for. -/
 theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (h : 8.99e-20 * f ≤ qc) :
-    b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((8.1e-20 * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
+    b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((8.4e-20 * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
   have hU := U_val
   have hη := η_pos
   have ηs : η ≤ 1 / 2 ^ 200 := by
@@ -441,7 +441,7 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       obtain ⟨h₀, h₁, h₂, h₃⟩ := hpk hb
       obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆⟩ := quickExpParts_err b h₁ hx
       have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-      exact parts_answer (c := expCall x Mag E KMax W quick) hin (fun _ => narrow h₀) b k₁ k₂ k₃ k₄ k₆
+      exact parts_answer (c := expCall x Mag E KMax W quick) hin (fun _ => narrow h₀) b k₁ k₂ k₃ (k₄.trans (by norm_num)) k₆
         (expPartsLimit_le b (le_trans (by positivity) k₅) f₀ h₂ h₃) hs
 
 end Libq

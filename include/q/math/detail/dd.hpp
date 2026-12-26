@@ -1000,8 +1000,13 @@ namespace q::math::detail::dd
     return {s.Hi, a.Hi, cm, __builtin_fma(b.Hi, ts, s.Lo + lo)};
   }
 
-  template <bool Cos, dd_type D>
-  [[gnu::always_inline]] inline quick_parts quick_sincos(double k, double scale) noexcept
+  // Both of them: inlined, what a caller leaves unused costs nothing.
+  struct quick_both
+  {
+    quick_parts Sin, Cos;
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_both quick_sincos_both(double k, double scale) noexcept
   {
     using C = consts<D>;
     const double        x {k * scale};
@@ -1017,7 +1022,31 @@ namespace q::math::detail::dd
     const double        cm{__builtin_fma(z, fpk::horner(z, quick_cos_c.C), -(rh * rl))};
     const D&            sa{C::Sin[static_cast<std::size_t>(j & 255)]};
     const D&            ca{C::Sin[static_cast<std::size_t>((j + 64) & 255)]};
-    return Cos ? quick_rotate(ca, neg(sa), rh, ts, cm) : quick_rotate(sa, ca, rh, ts, cm);
+    return {quick_rotate(sa, ca, rh, ts, cm), quick_rotate(ca, neg(sa), rh, ts, cm)};
+  }
+  template <bool Cos, dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_sincos(double k, double scale) noexcept
+  {
+    const quick_both v{quick_sincos_both<D>(k, scale)};
+    return Cos ? v.Cos : v.Sin;
+  }
+
+  // tan of a double x = S/C, with S = s + sl and C = c + cl the two kernels' pairs: t = s·w next to it, w = 1/C rounded, and
+  //   S/C = t + (S − t·C)/C,  S − t·C = (s − t·c) + sl − t·cl, in double: it is at most 7.7·10^-5·(1 + |t|).
+  // quickTan_err (proofs/Libq/QuickTan.lean) proves the kernel within (Abs + Per·max(1, |x|))·(1 + |t|)².
+  struct quick_tan
+  {
+    static constexpr double Abs = up(1.2e-19);
+    static constexpr double Per = up(3.2e-21);
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_tan_value(double k, double scale) noexcept
+  {
+    const quick_both v{quick_sincos_both<D>(k, scale)};
+    const D          s{v.Sin.value()}, c{v.Cos.value()};
+    const double     w{1 / (c.Hi + c.Lo)};
+    const double     t{s.Hi * w};
+    return {t, w, __builtin_fma(-t, c.Lo, __builtin_fma(-t, c.Hi, s.Hi) + s.Lo), 0};
   }
 
   // e^r − 1 = r + r²·P(r), P = 1/2! + r/3! + r²/4! + r³/5!.
@@ -1053,16 +1082,12 @@ namespace q::math::detail::dd
   {
     static constexpr double Rel = up(6e-20);
   };
+  // From nm, whose last bits are k = 4096·m + 64·(i/64) + j, and the rest r of the argument.
   template <dd_type D>
-  [[gnu::always_inline]] inline quick_parts quick_exp_value(double i0, double scale) noexcept
+  [[gnu::always_inline]] inline quick_parts quick_exp_of(double nm, double r) noexcept
   {
     using C = consts<D>;
-    const double        x {i0 * scale};
-    constexpr double    c1{C::Ln2By4096[1] + C::Ln2By4096[2]};
-    const double        nm{__builtin_fma(i0, inv_ln2_by_4096 * scale, 0x1.8p52)};
-    const double        k {nm - 0x1.8p52};
     const std::uint64_t i {std::bit_cast<std::uint64_t>(nm)};
-    const double        r {__builtin_fma(-k, c1, __builtin_fma(-k, C::Ln2By4096[0], x))};
     const double        e {__builtin_fma(r * r, fpk::horner(r, quick_exp_c.C), r)};
     const D&            a {C::Exp2By64[static_cast<std::size_t>((i >> 6) & 63)]};
     const D&            b {C::Exp2By4096[static_cast<std::size_t>(i & 63)]};
@@ -1071,6 +1096,25 @@ namespace q::math::detail::dd
     const double        ah{a.Hi * q}, al{a.Lo * q};
     const D             p {two_prod(ah, b.Hi)};
     return {p.Hi, p.Hi, e, __builtin_fma(ah, b.Lo, __builtin_fma(al, b.Hi, p.Lo))};
+  }
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_exp_value(double i0, double scale) noexcept
+  {
+    using C = consts<D>;
+    const double     x {i0 * scale};
+    constexpr double c1{C::Ln2By4096[1] + C::Ln2By4096[2]};
+    const double     nm{__builtin_fma(i0, inv_ln2_by_4096 * scale, 0x1.8p52)};
+    const double     k {nm - 0x1.8p52};
+    return quick_exp_of<D>(nm, __builtin_fma(-k, c1, __builtin_fma(-k, C::Ln2By4096[0], x)));
+  }
+  // 2^x the same way: x − k/4096 is exact, so r rounds once, in its product with ln 2.
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_exp2_value(double i0, double scale) noexcept
+  {
+    const double x {i0 * scale};
+    const double nm{__builtin_fma(i0, 4096 * scale, 0x1.8p52)};
+    const double k {nm - 0x1.8p52};
+    return quick_exp_of<D>(nm, __builtin_fma(k, -0x1p-12, x) * consts<D>::Ln2.Hi);
   }
 
   // 2·atanh s = 2s + 2s·z·P(z), P = 1/3 + z/5 + z²/7.
@@ -1180,6 +1224,21 @@ namespace q::math::detail::dd
     const double           t2  {t * t};
     const double           lo  {__builtin_fma(e, C::Ln2Lo, r.Lo + s.Lo)};
     return {s.Hi, -0.5 * t, t, __builtin_fma(t2 * t, fpk::horner(t, quick_log_c.C), lo)};
+  }
+
+  // log2 x and log10 x: ln x's parts times c = 1/ln B. P·c.Hi is error-free, and A·E keeps its product for the decision.
+  // quickLogB_err (proofs/Libq/QuickLog.lean) proves the bounds, again 5·2^-53 of the largest A·E.
+  struct quick_logb
+  {
+    static constexpr double Abs2  = up(1.9e-20);
+    static constexpr double Abs10 = up(6e-21);
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_logb_value(double k, double scale, const D& c) noexcept
+  {
+    const quick_parts v{quick_log_value<D>(k, scale)};
+    const D           p{two_prod(v.P, c.Hi)};
+    return {p.Hi, v.A * c.Hi, v.E, __builtin_fma(v.Rest, c.Hi, __builtin_fma(v.P, c.Lo, p.Lo))};
   }
 
   // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152 + 63t⁴/2816.
