@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A page on [what may change between releases](docs/stability.md), and how to write code that an upgrade does not
+  disturb.
+
 ## 0.16.0 — 2026-12-26
 
 As fast as careful code: stores, products and quotients cost what a hand-written version with

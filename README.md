@@ -123,7 +123,8 @@ Then read the guides for everyday use:
 ## Status
 
 Under development: the API may change between versions, and the
-[changelog](CHANGELOG.md) lists each change with its replacement. Three draft
+[changelog](CHANGELOG.md) lists each change with its replacement.
+[What may change](docs/stability.md) has the details. Three draft
 papers for the C++ committee are in [docs/proposal](docs/proposal), not yet
 submitted. Developed with [Claude Code](https://claude.com/claude-code).
 
