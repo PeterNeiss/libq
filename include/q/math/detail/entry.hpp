@@ -646,6 +646,23 @@ namespace q::math::detail::entry
                       (engine::near_pole_ok<Out, In>), cores::ahyp<In, engine::ahyp::atanh>)
 #undef LIBQ_ENGINE_UNARY
 
+  template <num_like Out, num_like In>
+  [[gnu::always_inline]] inline bool sqrt_known(const In& x, Out& out) noexcept
+  {
+    if constexpr (engine::exact_sqrt<Out, In>::exists)
+      return engine::exact_sqrt<Out, In>::attempt(x, out);
+    else
+      return known_attempt<Out, zero_at_zero>(x, out);
+  }
+  template <num_like Out, num_like In>
+  [[gnu::always_inline]] inline bool sqrt_pair([[maybe_unused]] const In& x, [[maybe_unused]] Out& out)
+  {
+    if constexpr (engine::exact_sqrt<Out, In>::exists)
+      return false; // decided, or past Out's end
+    else
+      return engine::dd_attempt<Out, engine::fp_sqrt, results::inside_v<results::sqrt, Out, engine::fp_sqrt, In>>(x, out);
+  }
+
   // sqrt: a grid that reaches below 0 is rejected.
   struct sqrt_fn : rounding_fn<1>
   {
@@ -664,10 +681,14 @@ namespace q::math::detail::entry
         return anchoring::via_anchored<Out>([]<num_like O>(auto v) { return sqrt_fn::eval<O>(v); }, x);
       else
       {
-        LIBQ_ENGINE_KERNEL_TIERS(
-          Out, In, sqrt, zero_at_zero, x, true,
-          engine::evaluate<Out, engine::start_bits<Out>>(
-            cores::sqrt<In>{engine::exact_input(x)}))
+        // The integers decide every input, and cost no more than the double tier.
+        LIBQ_ENGINE_TIERS(Out,
+                            (engine::fp_tier<Out, engine::fp_sqrt, In> && !engine::exact_sqrt<Out, In>::exists),
+                            (engine::exact_sqrt<Out, In>::exists || engine::dd_tier<Out, In>),
+                            (sqrt_known<Out>(x, r)),
+                            (engine::fp_attempt<Out, engine::fp_sqrt>(x, r)),
+                            (sqrt_pair<Out>(x, r)),
+                            engine::evaluate<Out, engine::start_bits<Out>>(cores::sqrt<In>{engine::exact_input(x)}))
       }
     }
   };

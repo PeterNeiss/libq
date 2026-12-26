@@ -7,6 +7,8 @@
 - A math function under a directed mode (`round_floor`, `round_ceil`, `round_toward_zero`) returns
   the results at 0 and 1 at once, such as `sin(0)`, `exp(0)` and `log(1)`: 2 to 30 cycles (was 140
   to 480).
+- `math::sqrt` costs what `std::sqrt` costs, 6 cycles, also onto a step of 2⁻⁵¹ (was 22). It decides
+  every input in integers, squares and midpoints too, which took 200 to 260.
 
 ## 0.16.0 — 2026-12-26
 

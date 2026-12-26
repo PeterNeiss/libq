@@ -598,6 +598,92 @@ namespace q::math::detail::engine
     static double slope(double x, double v) { return x == 0 ? 0.0 : __builtin_fabs(v / x); }
   };
 
+  // sqrt decided in integers, for every input and mode. The result's index is the root of X = i·N/D: i the input's index,
+  // N/D its notch over the square of Out's, four times that for a mode to the nearest, whose index is (⌊√X⌋ + 1)/2.
+  //   Dyadic: X is a double exactly, and s = fp_sqrt(X) its root correctly rounded. An integer below 2^53 is a double,
+  //           so rounding never passes one: ⌊s⌋ is ⌊√X⌋, or the integer above it when s rounded up to that.
+  //   Else D = 1 and i·N rounds once, by 2^-53 of itself: s is within 2^-52 of √X, ⌊s⌋ within one below 2^52.
+  // The remainder X − ⌊s⌋² tells which. It is below 2^55 in magnitude, so 64 bits of the two squares do.
+  template <num_like Out, num_like In>
+  struct exact_sqrt
+  {
+    static constexpr round_mode M      {out_rounding<Out>};
+    static constexpr bool       Nearest{M == round_mode::nearest || M == round_mode::half_even};
+
+    static constexpr grid_number scale{[]
+    {
+      if constexpr (notched<In> && notched<Out>)
+        return grid_number{Nearest ? 4 : 1} * notch_of<In> / (notch_of<Out> * notch_of<Out>);
+      else
+        return grid_number{0};
+    }()};
+    static constexpr grid_int N{grid_numerator(scale)}, D{grid_denominator(scale)};
+    static constexpr bool     Dyadic{is_pow2(N) && is_pow2(D)};
+    static constexpr int      Shift{grid_bits(N) - grid_bits(D)}; // log2 of N/D when Dyadic
+
+    static constexpr bool exists = []
+    {
+      if constexpr (!fp_tier_available || !small_index<In> || wide_valued<Out> || !notched<Out> || !anchored<Out>)
+        return false;
+      else if constexpr (index_bits<Out> > 62)
+        return false;
+      else
+      {
+        // √X ≤ 2^53, or 2^52
+        const grid_number most{upper_of<In> / notch_of<In> * scale};
+        return Dyadic ? most <= grid_number{grid_int{1} << 106} && Shift > -64
+                      : D == 1 && most <= grid_number{grid_int{1} << 104} && N < (grid_int{1} << 53);
+      }
+    }();
+
+    [[gnu::always_inline]] static inline bool attempt(const In& in, Out& out) noexcept
+    {
+      constexpr double c{static_cast<double>(scale)};
+      const auto       i{static_cast<std::uint64_t>(value_index<std::int64_t>(in))};
+      const double     s{fpk::fp_sqrt(static_cast<double>(static_cast<std::int64_t>(i)) * c)};
+      std::int64_t     t{static_cast<std::int64_t>(s)};
+      std::uint64_t    x;           // ⌊X⌋ modulo 2^64
+      bool             whole{true}; // X is an integer
+      if constexpr (!Dyadic)
+        x = i * static_cast<std::uint64_t>(N);
+      else if constexpr (Shift >= 64)
+        x = 0;
+      else if constexpr (Shift >= 0)
+        x = i << Shift;
+      else
+      {
+        x     = i >> -Shift;
+        whole = x << -Shift == i;
+      }
+      std::int64_t r{static_cast<std::int64_t>(x - static_cast<std::uint64_t>(t) * static_cast<std::uint64_t>(t))};
+      const auto   over{static_cast<std::int64_t>(r < 0)};
+      t -= over;
+      r += (2 * t + 1) & -over;
+      if constexpr (!Dyadic)
+      {
+        const auto under{static_cast<std::int64_t>(r > 2 * t)};
+        r -= (2 * t + 1) & -under;
+        t += under;
+      }
+      std::int64_t j{t};
+      if constexpr (Nearest)
+        j = (t + 1) >> 1;
+      if constexpr (M == round_mode::half_even)
+        j -= static_cast<std::int64_t>(r == 0 && whole) & t & j; // a tie: t odd, and √X = t
+      if constexpr (M == round_mode::ceil)
+        j += static_cast<std::int64_t>(!(r == 0 && whole));
+      if constexpr (lower_of<Out> > 0 || upper_of<Out> * upper_of<Out> < upper_of<In>)
+      {
+        constexpr std::int64_t least{static_cast<std::int64_t>(slot_base<Out>)};
+        constexpr std::int64_t most {static_cast<std::int64_t>(slot_base<Out> + grid_of<Out>.step_count())};
+        if (j < least || j > most)
+          return decided_past_end(j < least, out);
+      }
+      out = from_value_index<Out>(j);
+      return true;
+    }
+  };
+
   // The two-input functions, tan, pow and Base^x: their bits and limits.
   struct fp_tan
   {
