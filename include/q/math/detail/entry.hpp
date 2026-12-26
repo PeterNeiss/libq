@@ -646,6 +646,7 @@ namespace q::math::detail::entry
                       (engine::near_pole_ok<Out, In>), cores::ahyp<In, engine::ahyp::atanh>)
 #undef LIBQ_ENGINE_UNARY
 
+#ifndef LIBQ_MATH_NO_FP
   template <num_like Out, num_like In>
   [[gnu::always_inline]] inline bool sqrt_known(const In& x, Out& out) noexcept
   {
@@ -662,6 +663,7 @@ namespace q::math::detail::entry
     else
       return engine::dd_attempt<Out, engine::fp_sqrt, results::inside_v<results::sqrt, Out, engine::fp_sqrt, In>>(x, out);
   }
+#endif
 
   // sqrt: a grid that reaches below 0 is rejected.
   struct sqrt_fn : rounding_fn<1>
