@@ -32,9 +32,9 @@ not prove says what happens to a value that does not fit: it clamps, wraps,
 rounds, reports, or does not compile. Nothing throws, and nothing overflows
 silently.
 
-This is the first of three papers and stands alone. [*Quantities on
-qty*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/quantity.md)
-(*the quantity paper*) adds a unit to the type, `qty<"[0..300] [km/h]">`.
+This is the first of three papers and stands alone. [*A number that knows its range, in
+std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md)
+(*the quantity paper*) shows what `std::quantity` of [@P3045R10] gains from such a number.
 [*Correctly rounded math for
 qty*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/math.md)
 (*the math paper*) adds the functions of `<cmath>`. All of it is implemented in
@@ -277,8 +277,7 @@ argument and the same type.
 
 The implementation began with values as arguments,
 `num<{{0, 1}, per<1000>}, clamp | round_half_away>`. That was hard to read, a
-compiler printed it as nested structures of integers, and a unit (the quantity
-paper) would have needed more parameters.
+compiler printed it as nested structures of integers.
 
 With a text, a diagnostic shows a type as it is written: GCC prints `qty<key{"[0..200]"}>`.
 Generic code does not build strings: `key{grid{0, N - 1}, clamp}` makes the same
@@ -528,7 +527,7 @@ types for the usual formats.
 # Implementation experience
 
 **libq** is a header-only library for C++26. It needs static reflection, for
-`std::define_static_array` and, in the quantity paper, to look up units. It
+`std::define_static_array` and, for units of its own, to look them up. It
 compiles with GCC 16. All its tests also pass with an experimental Clang, a fork of
 the P2996 branch, and libc++.
 
@@ -548,7 +547,7 @@ the P2996 branch, and libc++.
 
   The repository's `docs/advanced/native-speed.md` explains the cases where the
   promise itself costs time.
-- **Compile time.** The header adds about 0.6 s to a translation unit, most of it
+- **Compile time.** The header adds about 0.5 s to a translation unit, most of it
   the standard library's.
 - **Use.** The repository has 46 example programs. The arithmetic of five existing C
   and C++ programs was converted as an experiment, among them an audio resampler, a
@@ -574,13 +573,14 @@ Wording will follow if SG6 and LEWG want the direction.
 
 | Paper | Relation |
 |---|---|
-| [@P3045R10] quantities and units | Its representation is any number type. The quantity paper shows what changes if the number knows its range. |
+| [@P3045R10] quantities and units | Its representation is any number type. The quantity paper asks that it can be a `qty`. |
 | [@P4412R0] ranges on quantity points | A policy at the edge of a range, there on an origin of a point, here on the number. The quantity paper compares them. |
 | [@P2993R0] constrained numbers | A constraint on a built-in type, checked at run time. Here the constraint is computed for every result. |
 | [@P0543R3], [@P4052R0] saturation | `T{v, clamp}` saturates into any grid. |
 | [@P3724R4] integer division | Names the rounding of a quotient. `div(a, b, mode)` should use its names. |
 | [@P3161R6], [@P3018R0] overflow primitives | Useful to implement wide grids. |
 | [@P4444R1] `std::big_int` | A number of any size at run time. A `grid_number` exists only during compilation. |
+| [@P4421R0] numeric traits | Replaces `numeric_limits` by single traits. `qty` would specialize those too. Its limits are those of the grid. |
 | [@P0037R7], [@P0828R1], [@P1050R1] CNL | Fixed point, elastic integers and fractions. `qty` has all three as grids. |
 | [@P1438R1] rational numbers | A continuous grid holds a rational whose size the type bounds. |
 

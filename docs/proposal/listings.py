@@ -3,7 +3,7 @@
 
 A listing in a paper (any *.md here) is a ```cpp block preceded by
 `<!-- listing: NAME -->`; its body must equal the region of examples/NAME.cpp
-between `// [listing]` and `// [/listing]`, dedented.
+(or of a directory below) between `// [listing]` and `// [/listing]`, dedented.
 
     python3 listings.py check   # exit 1 and name each listing that differs
     python3 listings.py update  # rewrite the papers from the programs
@@ -20,8 +20,8 @@ BLOCK = re.compile(r"(<!-- listing: (\w+) -->\n```cpp\n)(.*?)(```)", re.S)
 
 
 def region(name):
-    path = HERE / "examples" / f"{name}.cpp"
-    if not path.exists():
+    path = next((HERE / "examples").rglob(f"{name}.cpp"), None)
+    if path is None:
         sys.exit(f"examples/{name}.cpp does not exist")
     match = re.search(r"// \[listing\]\n(.*?)\n[ \t]*// \[/listing\]", path.read_text(encoding="utf-8"), re.S)
     if not match:

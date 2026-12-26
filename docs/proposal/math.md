@@ -20,8 +20,9 @@ toc-depth: 2
 We propose the functions of `<cmath>` for `std::qty`, the number with a range and a step
 of [*qty: a number whose range and step are part of its
 type*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/num.md) (*the number
-paper*), and for quantities as in [*Quantities on
-qty*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/quantity.md) (*the
+paper*). They also take a `std::quantity` [@P3045R10] that holds such a number, as proposed in [*A
+number that knows its range, in
+std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md) (*the
 quantity paper*).
 
 The step of a result is part of its type. So a function can round once, onto that step, and
@@ -122,7 +123,9 @@ auto           at_run_time     = math::exp(x_t{1.5});
 // at_compile_time == at_run_time, on every platform, with or without an FPU
 ```
 
-**Units follow the function. An angle in degrees is reduced exactly.**
+**Units follow the function. An angle in degrees is reduced exactly.** The next two listings use the
+quantities of the implementation, whose types name the unit in their text. What is
+`qty<"[0..100] [m^2]">` there would be `std::quantity<square(si::metre), qty<"[0..100]">>`.
 
 <!-- listing: math_quantity -->
 ```cpp
@@ -202,8 +205,11 @@ angle, `exp` takes a quantity of dimension one.
 
 A unit can have a factor of π. Then an angle is reduced by whole quarter turns *before* π is
 used, so nothing is lost for large angles, and cos 120° is exactly −1/2. `asin`, `acos`, `atan`
-and `atan2` can round once into degrees or turns, and `value_cast<si::radian, Out>(q)` converts
-between such units.
+and `atan2` can round once into degrees or turns. `value_cast<si::radian, Out>(q)` of [@P3045R10]
+converts between such units; for an `Out` with a step it rounds once.
+
+This part has been tried with the quantities of the implementation only. The fork of mp-units that the
+quantity paper reports on converts units and does not have these functions.
 
 ## Can an implementation always decide?
 
@@ -257,12 +263,10 @@ namespace std::math {
   gcd(a, b), lcm(a, b), factorial(n), binomial(n, k), falling_factorial(n, k), rising_factorial(n, k),
   multinomial(n...)
 }
-
-namespace std {
-  template<auto Unit, num_like Out, quantity_like Q, class... Flags>
-    constexpr auto value_cast(const Q&, Flags...);       // also across a factor of π, rounded once
-}
 ```
+
+An argument `x` is a `qty`, or a `std::quantity` whose representation is one. `value_cast` of
+[@P3045R10] takes a factor of π if the representation it names is a `qty` with a rounding mode.
 
 | Function | Ill-formed unless | Deduced output |
 |---|---|---|
@@ -296,17 +300,18 @@ input that its bound does not decide. So the fast paths change the time and neve
 | `qty`, a step of 2⁻²⁰ | 17 | 22 | 22 |
 | `qty`, a step of 2⁻⁵² | 23 | 19 | 26 |
 
-`log` onto 2⁻⁴⁸ costs 6 times `std::log`, and `sqrt` onto 2⁻⁵¹ 4.5 times `std::sqrt`; these have
-had less work. Inputs that need more than the fast paths take the integer path, some hundred to a
+`log` onto 2⁻⁴⁸ takes 63 cycles, about 5.5 times `std::log`, and `sqrt` onto 2⁻⁵¹ 21, about 3.5 times
+`std::sqrt`; these have had less work. Inputs that need more than the fast paths take the integer path, some hundred to a
 few thousand cycles. Without an FPU every call does.
 
 **How we know that it is right.**
 
-- *Proofs.* 4800 modules in Lean 4 prove the error bounds of the fast paths of every scalar function,
-  that a fast path only returns what the exact path would, and that two builds return the same result
-  whatever the compiler fuses. The ranges they cover are stated in the repository. The definitions are compared with the C++ bit by bit on 135,000 results. While
-  proving the tangent of degrees we found a case where the integer path stopped too early, which no
-  test had shown.
+- *Proofs.* About 1150 theorems in Lean 4, in 46 000 lines on top of Mathlib, prove the error bounds of
+  the fast paths of every scalar function, that a fast path only returns what the exact path would, and
+  that two builds return the same result whatever the compiler fuses. The repository states the ranges
+  they cover. The proofs are about definitions in Lean, and these are compared with the C++ bit by bit on
+  135 000 results. While proving the tangent of degrees we found a case where the integer path stopped
+  too early, which no test had shown.
 - *Exhaustion.* For 59 pairs of input and output types every input is computed on every path, and
   the hash of the results is checked in CI.
 - *Measurement.* Against a `long double` reference no error is larger than half a step.
@@ -328,6 +333,9 @@ Wording will follow if SG6 and LEWG want the direction.
 | [@P4231R0], [@P2746R7] rounding modes | The mode as an argument of the operation, as here. The names should agree. |
 | [@P3375R3] reproducible results | Correct rounding makes a function reproducible by specification. |
 | [@P4188R1] extensible math functions, [@P4461R1] | Also `std::math`, as customization points for user-defined types. [@P4461R1] asks what such a function has to specify. For `qty` the answer is short: the correctly rounded value. |
+| [@P4213R1] Minimal SI | Has trigonometric functions for angles, which convert to radians and call `std::sin`. Here an angle in degrees is reduced before π is used, so sin 30° is exactly 1/2. |
+| [@P4447R0] `errno`-less math | A function here has no `errno`: its domain is in the type, or it returns a `std::expected`. |
+| [@P3605R1] `isqrt` | `sqrt(n, round_floor)` on whole numbers, with a deduced output, is that function. |
 | [@P3935R4] `<cmath>` on C23 | Brings the C23 functions. |
 
 **Outside the committee.** CRlibm and CORE-MATH give correctly rounded functions for the binary

@@ -51,7 +51,7 @@ details.
 | [Resources](resources.md) | prior art, a feature comparison, talks |
 | [Adopting safe numbers](adoption.md) | why safer number types are hard to adopt |
 | [*int considered harmful*](int-considered-harmful.tex) | the paper behind the library (LaTeX: `pdflatex int-considered-harmful.tex`) |
-| [Proposals](proposal/) | three draft WG21 papers for `std::qty`: the number, quantities, math |
+| [Proposals](proposal/) | three draft WG21 papers for `std::qty`: the number, as the number of `std::quantity`, math |
 
 Generated reports: [performance](performance.md), [math accuracy](accuracy.md)
 and the [certified math pairs](certified.md). The [Lean proofs](../proofs/README.md)
