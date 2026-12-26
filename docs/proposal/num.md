@@ -548,7 +548,7 @@ the P2996 branch, and libc++.
 
   The repository's `docs/advanced/native-speed.md` explains the cases where the
   promise itself costs time.
-- **Compile time.** The header adds about 0.6 s to a translation unit, most of it
+- **Compile time.** The header adds about 0.5 s to a translation unit, most of it
   the standard library's.
 - **Use.** The repository has 46 example programs. The arithmetic of five existing C
   and C++ programs was converted as an experiment, among them an audio resampler, a
@@ -581,6 +581,7 @@ Wording will follow if SG6 and LEWG want the direction.
 | [@P3724R4] integer division | Names the rounding of a quotient. `div(a, b, mode)` should use its names. |
 | [@P3161R6], [@P3018R0] overflow primitives | Useful to implement wide grids. |
 | [@P4444R1] `std::big_int` | A number of any size at run time. A `grid_number` exists only during compilation. |
+| [@P4421R0] numeric traits | Replaces `numeric_limits` by single traits. `qty` would specialize those too. Its limits are those of the grid. |
 | [@P0037R7], [@P0828R1], [@P1050R1] CNL | Fixed point, elastic integers and fractions. `qty` has all three as grids. |
 | [@P1438R1] rational numbers | A continuous grid holds a rational whose size the type bounds. |
 

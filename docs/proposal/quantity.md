@@ -425,6 +425,7 @@ relation to [@P3045R10] is clear.
 | Paper | Relation |
 |---|---|
 | [@P3045R10] quantities and units | The model of this paper. A representation of any type there, a number with a range here. |
+| [@P4213R1] minimal SI | The units, prefixes and kinds of the SI for [@P3045R10]. A catalog here should have the same names. |
 | [@P4412R0] range-validated points | Ranges on origins, checked at run time ([above](#the-unit-belongs-to-the-range)). |
 | [@P4411R1] non-negative quantities | A property of the kind there; a lower limit here. |
 | [@P4185R3] absolute quantities | An abstraction between point and difference, which this design does not have. |

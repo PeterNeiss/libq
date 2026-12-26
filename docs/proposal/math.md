@@ -296,17 +296,18 @@ input that its bound does not decide. So the fast paths change the time and neve
 | `qty`, a step of 2⁻²⁰ | 17 | 22 | 22 |
 | `qty`, a step of 2⁻⁵² | 23 | 19 | 26 |
 
-`log` onto 2⁻⁴⁸ costs 6 times `std::log`, and `sqrt` onto 2⁻⁵¹ 4.5 times `std::sqrt`; these have
-had less work. Inputs that need more than the fast paths take the integer path, some hundred to a
+`log` onto 2⁻⁴⁸ takes 63 cycles, about 5.5 times `std::log`, and `sqrt` onto 2⁻⁵¹ 21, about 3.5 times
+`std::sqrt`; these have had less work. Inputs that need more than the fast paths take the integer path, some hundred to a
 few thousand cycles. Without an FPU every call does.
 
 **How we know that it is right.**
 
-- *Proofs.* 4800 modules in Lean 4 prove the error bounds of the fast paths of every scalar function,
-  that a fast path only returns what the exact path would, and that two builds return the same result
-  whatever the compiler fuses. The ranges they cover are stated in the repository. The definitions are compared with the C++ bit by bit on 135,000 results. While
-  proving the tangent of degrees we found a case where the integer path stopped too early, which no
-  test had shown.
+- *Proofs.* About 1150 theorems in Lean 4, in 46 000 lines on top of Mathlib, prove the error bounds of
+  the fast paths of every scalar function, that a fast path only returns what the exact path would, and
+  that two builds return the same result whatever the compiler fuses. The repository states the ranges
+  they cover. The proofs are about definitions in Lean, and these are compared with the C++ bit by bit on
+  135 000 results. While proving the tangent of degrees we found a case where the integer path stopped
+  too early, which no test had shown.
 - *Exhaustion.* For 59 pairs of input and output types every input is computed on every path, and
   the hash of the results is checked in CI.
 - *Measurement.* Against a `long double` reference no error is larger than half a step.
@@ -328,6 +329,9 @@ Wording will follow if SG6 and LEWG want the direction.
 | [@P4231R0], [@P2746R7] rounding modes | The mode as an argument of the operation, as here. The names should agree. |
 | [@P3375R3] reproducible results | Correct rounding makes a function reproducible by specification. |
 | [@P4188R1] extensible math functions, [@P4461R1] | Also `std::math`, as customization points for user-defined types. [@P4461R1] asks what such a function has to specify. For `qty` the answer is short: the correctly rounded value. |
+| [@P4213R1] Minimal SI | Has trigonometric functions for angles, which convert to radians and call `std::sin`. Here an angle in degrees is reduced before π is used, so sin 30° is exactly 1/2. |
+| [@P4447R0] `errno`-less math | A function here has no `errno`: its domain is in the type, or it returns a `std::expected`. |
+| [@P3605R1] `isqrt` | `sqrt(n, round_floor)` on whole numbers, with a deduced output, is that function. |
 | [@P3935R4] `<cmath>` on C23 | Brings the C23 functions. |
 
 **Outside the committee.** CRlibm and CORE-MATH give correctly rounded functions for the binary
