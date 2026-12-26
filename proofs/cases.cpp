@@ -3482,6 +3482,16 @@ int main(int argc, char** argv)
   hyp_results<hyp::tanh, id<"[-1..1] 1/1000 round_half_even">, id<"[-3..3] 1/1000000">>(100);
   exact_logs(300);
   dd_attempts<3, fp_log, id<"[-60..60] 3/1000000000000000000000000 round_half_away">>(20);
+  // the quick kernels' calls: a power of two as the notch, another, and a range that a result can miss
+  using small  = id<"[1/64..8] 1/1048576">;
+  using around = id<"[-4..4] 1/1048576">;
+  dd_attempts<3, fp_log, id<"[-8..8] 0x1p-48 round_half_even">, small>(150), dd_attempts<3, fp_log, id<"[-1..1] 1/1000000000000000 round_floor|clamp">, small>(150);
+  dd_attempts<4, fp_exp2, id<"[0..16] 0x1p-48 round_half_even">, around>(150), dd_attempts<4, fp_exp2, id<"[1/2..2] 1/1000000000000000 round_ceil|clamp">, around>(150);
+  dd_attempts<4, fp_exp2, id<"[0..4] 0x1p-56 round_floor|clamp">, around>(150);
+  dd_attempts<5, fp_log2, id<"[-8..8] 0x1p-48 round_half_even">, small>(150), dd_attempts<5, fp_log2, id<"[-1..1] 1/1000000000000000 round_floor|clamp">, small>(150);
+  dd_attempts<6, fp_log10, id<"[-8..8] 0x1p-50 round_ceil">, small>(150), dd_attempts<6, fp_log10, id<"[-1/4..1/4] 1/1000000000000000 round_half_away|clamp">, small>(150);
+  tan_dd_attempts<id<"[-64..64] 0x1p-46 round_half_even|clamp">, id<"[-1.5..1.5] 1/1048576">>(200);
+  tan_dd_attempts<id<"[-2..2] 1/100000000000000 round_floor|clamp">, id<"[-1000..1000] 1/1048576">>(200);
   exp_results<id<"[0..60] 1/1000 round_floor|clamp">, id<"[-4..6] 1/1000">>(100);
   exp_results<id<"[0..1000000] 1/10 round_half_away">, id<"[-20..13] 1/64">>(100);
   tangents();
