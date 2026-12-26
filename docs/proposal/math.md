@@ -208,8 +208,8 @@ used, so nothing is lost for large angles, and cos 120° is exactly −1/2. `asi
 and `atan2` can round once into degrees or turns. `value_cast<si::radian, Out>(q)` of [@P3045R10]
 converts between such units; for an `Out` with a step it rounds once.
 
-This part has been tried with the quantities of the implementation only. The fork of mp-units that the
-quantity paper reports on converts units and does not have these functions.
+This part has been tried with the quantities of the implementation, and `sin`, `cos`, `tan`, their inverses and the
+conversion across π also with `quantity` itself, in the fork of mp-units that the quantity paper reports on.
 
 ## Can an implementation always decide?
 
