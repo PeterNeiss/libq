@@ -16,10 +16,11 @@ jobs:
   # Pull requests and pushes to main: the four main configurations, each in three parts built in parallel
   # (LIBQ_PART), the release ones at -O2. The weekly run (and workflow_dispatch) builds each configuration whole, at
   # Release's own -O3, and adds what is too slow for every change: the full math sweeps and find_grids
-  # (LIBQ_SLOW_TESTS), the certify test over every certified pair, TSan, the property fuzzer, the developer tools, and
-  # the compile-fail tests in every configuration (pull requests run them in debug-werror). It also runs the library
-  # where CI does not otherwise: x86-64 without FMA (release-nofma), AArch64 (aarch64-release) and 32-bit x86, which
-  # has no __int128 (the test-i686 job). Each one checks the certify hashes against docs/certified.md.
+  # (LIBQ_SLOW_TESTS), the certify test over every certified pair, TSan, the property fuzzer and the comparison with
+  # MPFR, the developer tools, and the compile-fail tests in every configuration (pull requests run them in
+  # debug-werror). It also runs the library where CI does not otherwise: x86-64 without FMA (release-nofma), AArch64
+  # (aarch64-release) and 32-bit x86, which has no __int128 (the test-i686 job). Each one checks the certify hashes
+  # against docs/certified.md.
   test:
     name: ${{ matrix.part == 'all' && matrix.config || format('{0} / {1}', matrix.config, matrix.part) }}
     runs-on: ${{ matrix.config == 'aarch64-release' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -45,7 +46,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ninja-build python3 python3-pip \
-            ${{ matrix.config == 'debug-werror' && contains(fromJSON('["all", "tests"]'), matrix.part) && 'gdb' || '' }}
+            ${{ matrix.config == 'debug-werror' && contains(fromJSON('["all", "tests"]'), matrix.part) && 'gdb' || '' }} \
+            ${{ matrix.config == 'release-fuzz' && 'libmpfr-dev libgmp-dev' || '' }}
           pip3 install --break-system-packages cmake
       - name: Configure
         shell: bash
@@ -92,6 +94,14 @@ jobs:
             args+=(-LE compile-fail)
           fi
           ctest --test-dir build --output-on-failure -j "$(nproc)" "${args[@]}"
+      # The ctests have a fixed seed. This is the week's own, printed for a second run.
+      - name: Fuzz with a new seed
+        if: matrix.config == 'release-fuzz'
+        shell: bash
+        run: |
+          seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
+          build/tests/libq.fuzz "$seed" 1000
+          for part in 1 2 3 4 5; do build/tests/libq.mpfr.$part "$seed" 200000; done
 
   # 32-bit x86, weekly: no unsigned __int128, so the 64-bit limb products and divisions take their portable split;
   # size_t, long and pointers are 32 bits. libq needs FLT_EVAL_METHOD 0, so the math runs on SSE2, not the x87.

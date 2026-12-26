@@ -34,7 +34,7 @@ ctest --test-dir build
 | `LIBQ_CERTIFY_FULL` | `OFF` | the certify test checks every pair of `docs/certified.md` (up to 2³² inputs, minutes), not only those up to 2²⁰ |
 | `LIBQ_SLOW_TESTS` | `OFF` | the slow tests: the math sweeps over every function on every grid family (two more minutes to compile), and in a Debug build `find_grids`, which reads the examples' math instantiations |
 | `LIBQ_PART` | `all` | build one third of the tests and examples, as CI does in parallel jobs: `math` (the math and geometric-algebra tests, accuracy, certify), `tests` (every other test) or `programs` (the examples and the papers' programs) |
-| `LIBQ_FUZZ` | `OFF` | the property fuzzer (`tests/fuzz.test.cpp`, a minute to compile), run as a test in an optimized build |
+| `LIBQ_FUZZ` | `OFF` | the property fuzzer (`tests/fuzz.test.cpp`, a minute to compile), and random inputs against MPFR and GMP (`tests/mpfr.test.cpp`, with `libmpfr-dev`), run as tests in an optimized build |
 | `LIBQ_PROOFS` | `OFF` | check the Lean proofs (`proofs/check.sh`) as a test; needs elan and a first download of about 2.5 GB ([proofs/README.md](proofs/README.md)) |
 | `LIBQ_WARNINGS_AS_ERRORS` | `OFF` | `-Werror` for the tests and examples |
 | `LIBQ_MATH_NO_FP` | `OFF` | build without hardware floating point: the math engine's integer path computes every result |
@@ -56,7 +56,7 @@ math functions.
 | `proposal` | the programs the papers in `docs/proposal/` quote, and that the papers quote them verbatim |
 | `paper` | the programs of *int considered harmful* (`docs/int-considered-harmful/`): the `b*` and `m*` ones run, `x01` and `x02` keep their diagnostics (the others only compile) |
 | `compile-fail` | `tests/fail/`: ill-formed uses that must keep their diagnostics; each case names the expected message on its first line (`// EXPECT: …`) |
-| `fuzz` | the property fuzzer (with `-DLIBQ_FUZZ=ON`, in an optimized build: `Release`, `RelWithDebInfo`, `MinSizeRel`; the weekly CI run's `release-fuzz`) |
+| `fuzz` | the property fuzzer and the comparison with MPFR (with `-DLIBQ_FUZZ=ON`, in an optimized build: `Release`, `RelWithDebInfo`, `MinSizeRel`; the weekly CI run's `release-fuzz`) |
 | `differential` | the differential oracle (`tests/differential`, when Python 3 is found), which recomputes arithmetic, stores and conversions exactly in Python |
 | `accuracy` | the math accuracy sweep |
 | `certify` | the certified math pairs of `docs/certified.md` |
