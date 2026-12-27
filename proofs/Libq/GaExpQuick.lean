@@ -333,7 +333,8 @@ theorem sqrtInv_near (b : Build) {z : DD ℝ} (o : z.Ok) (h₀ : 2 ^ (-600 : ℤ
       refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
       rw [h2, h2]; rw [hU] at *; linarith
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    refine (abs_add_le _ _).trans
+      ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     rw [h2, h2]; rw [hU] at *; linarith
   have h2 : ∀ x : ℝ, |x / 2| = |x| / 2 := fun x => by rw [abs_div, abs_two]
   have l₂ : |l| ≤ 1.502 * (U * S) := by
@@ -411,7 +412,8 @@ theorem sqrtInv_near (b : Build) {z : DD ℝ} (o : z.Ok) (h₀ : 2 ^ (-600 : ℤ
   have ρi : |ρ * i| ≤ 2.504 * U * i := by rw [abs_mul, abs_of_pos i₀]; gcongr
   have i₅ : 1 / y ≤ 1.0002 * i := by rw [hU] at ib; linarith [ib.1]
   have k₃ : |k| ≤ 2.505 * U * i := by rw [hU] at *; tri
-  obtain ⟨m₁, m₂, -⟩ := b.fastTwoSum_spec (b.rnd_double _ : IsDouble i) (b.rnd_double _ : IsDouble k) (Build.leads_of (by
+  have dk : IsDouble k := b.rnd_double _
+  obtain ⟨m₁, m₂, -⟩ := b.fastTwoSum_spec (b.rnd_double _ : IsDouble i) dk (Build.leads_of (by
     rw [abs_of_pos i₀]; have := Build.slack_pos; rw [hU] at k₃; linarith))
   refine ⟨k₁, m₁, T₀, by rw [k₂]; exact total', ?_⟩
   rw [m₂]
@@ -439,8 +441,8 @@ theorem sqrtInv_near (b : Build) {z : DD ℝ} (o : z.Ok) (h₀ : 2 ^ (-600 : ℤ
   have c₄ := abs_mul_le ρ₁ iT
   have c₅ := abs_mul_le ρ₂ c₂
   have whole : |(i + k) * T - 1| ≤ 24 * (U * U) := by
-    have e : (i + k) * T - 1 = (k - ρ * i) * T + (ρ - (1 - (y + l) * i)) * (i * T) - (1 - (y + l) * i) * (1 - (y + l) * i)
-      - (1 - (y + l) * i) * (i * (y + l - T)) - i * (y + l - T) := by ring
+    have e : (i + k) * T - 1 = (k - ρ * i) * T + (ρ - (1 - (y + l) * i)) * (i * T)
+      - (1 - (y + l) * i) * (1 - (y + l) * i) - (1 - (y + l) * i) * (i * (y + l - T)) - i * (y + l - T) := by ring
     rw [e]; rw [hU] at *; tri
   have e : i + k - 1 / T = ((i + k) * T - 1) * (1 / T) := by field_simp
   rw [e, abs_mul, abs_of_pos (by positivity : 0 < 1 / T)]
@@ -575,7 +577,8 @@ theorem quickSquares_near (b : Build) {y : List ℝ} (hy : ∀ x ∈ y, IsDouble
     rw [hU]; norm_num; linarith
   · have := o₁.val_le
     have v : |(b.fastTwoSum z.hi z.lo).val - s| ≤ 1e-20 * s := by rw [o₂]; exact a₂.trans (by rw [hU]; linarith)
-    have up : 0 ≤ (b.fastTwoSum z.hi z.lo).hi := by rw [o₃]; exact b.rnd_nonneg (by rw [hU] at a₁; linarith [(abs_le.1 a₁).1])
+    have up : 0 ≤ (b.fastTwoSum z.hi z.lo).hi := by
+      rw [o₃]; exact b.rnd_nonneg (by rw [hU] at a₁; linarith [(abs_le.1 a₁).1])
     rw [abs_of_nonneg up] at this
     rw [hU] at this; linarith [(abs_le.1 v).1, le_abs_self (b.fastTwoSum z.hi z.lo).val]
 
@@ -597,7 +600,8 @@ theorem sin_shift {θ δ : ℝ} (hδ : |δ| ≤ 1) : |sin (θ + δ) - sin θ - �
       rw [sin_neg, show -sin δ - -δ = -(sin δ - δ) by ring, abs_neg, neg_sq] at this
       exact this
   have e : sin (θ + δ) - sin θ - δ * cos θ = sin θ * (cos δ - 1) + cos θ * (sin δ - δ) := by rw [sin_add]; ring
-  have m₁ := abs_mul_le (abs_sin_le_one θ) (show |cos δ - 1| ≤ δ ^ 2 / 2 by rw [abs_le]; constructor <;> nlinarith [sq_nonneg δ])
+  have c₃ : |cos δ - 1| ≤ δ ^ 2 / 2 := by rw [abs_le]; constructor <;> nlinarith [sq_nonneg δ]
+  have m₁ := abs_mul_le (abs_sin_le_one θ) c₃
   have m₂ := abs_mul_le (abs_cos_le_one θ) s₁
   rw [e]
   refine (abs_add_le _ _).trans ?_
@@ -693,7 +697,8 @@ theorem quickSlope_near (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) 
     simpa using this
   · have := key false
     rw [ite_eq_right (by decide), zero_mul, add_zero] at this
-    rw [ite_eq_left rfl, ite_eq_left rfl, one_mul, cos_add_pi_div_two, show ∀ p q : ℝ, -p - -q = -(p - q) by intros; ring, abs_neg]
+    have neg : ∀ p q : ℝ, -p - -q = -(p - q) := by intros; ring
+    rw [ite_eq_left rfl, ite_eq_left rfl, one_mul, cos_add_pi_div_two, neg, abs_neg]
     exact this
 
 /-- sin and cos at a pair next to `t` ≤ M. -/

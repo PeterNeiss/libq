@@ -1211,7 +1211,9 @@ namespace q::detail::gaexp
   };
   // z is λ², which one blade does not read.
   template <bool HasA, std::size_t N, ddk::dd_type D>
-  [[gnu::always_inline]] inline quick_values quick_values_of(double a, const std::array<double, N>& y, ddk::dd z) noexcept
+  [[gnu::always_inline]] inline quick_values quick_values_of(double                       a,
+                                                             const std::array<double, N>& y,
+                                                             ddk::dd                      z) noexcept
   {
     quick_values v{{1, 0}, {}, {}, {1, 0}};
     if constexpr (N == 1)
@@ -1245,8 +1247,8 @@ namespace q::detail::gaexp
   // The bounds, relative to e^a (1 without a scalar part), for λ ≤ Lam ≤ 2^10. Low is the size of the kernels' low
   // parts, so what rounds there is within Low·U. gaQuick_near, gaQuick_scaled and gaQuick_one
   // (proofs/Libq/GaExpQuick.lean) prove the parts within 1.5 of them, and the parts' pairs within 1.2.
-  // - Trig: the kernel's own, Abs + Per·max(1, λ). With λ = λh + λl from the root (|λl| ≤ U·λ), sin λ = sin λh + λl·cos λh
-  //   within λl²/2, and λl times cos λh's high part leaves out Low·U·λ, and rounds once.
+  // - Trig: the kernel's own, Abs + Per·max(1, λ). With λ = λh + λl from the root (|λl| ≤ U·λ),
+  //   sin λ = sin λh + λl·cos λh within λl²/2, and λl times cos λh's high part leaves out Low·U·λ, and rounds once.
   // - Scalar: e^a·C: e^a's bound and Trig, and the roundings of both low parts and quick_times' three.
   // - Blade: (yⱼ/λ)·W, W = e^a·sin λ: W's bound as Scalar's, its low part's rounding, and the product left out by
   //   quick_times_tight, 3U times W's low part, of 2·Low with an e^a. One blade is e^a·sin y, Scalar's.
@@ -1260,15 +1262,15 @@ namespace q::detail::gaexp
     static constexpr double Blade  = N == 1 ? Scalar : ddk::up(Scalar + (HasA ? 8 : 4) * One);
   };
 
-  // Whether the quick pass goes first: every part that takes a value has a notch of which the bound, at the largest e^a,
-  // is at most 1/8 (as fp_limit's), and e^a's index stays below 2^62 (dd_decide_parts' second sum).
+  // Whether the quick pass goes first: every part that takes a value has a notch of which the bound,
+  // at the largest e^a, is at most 1/8 (as fp_limit's), and e^a's index stays below 2^62 (dd_decide_parts' second sum).
   // Not where the double tier takes every part.
   template <class F>
   struct quick_tier
   {
     static constexpr double lam    = F::lam_neg;
     using bounds                   = quick_bounds<F::has_scalar, F::N, lam>;
-    static constexpr bool domain   = eng::fp_tier_available && tier_facts<F>::exact_in && F::all_neg && tier_facts<F>::a_fp
+    static constexpr bool domain   = eng::fp_tier_available && tier_facts<F>::exact_in && tier_facts<F>::a_fp && F::all_neg
                                   && lam <= 0x1p10 && F::ea <= 0x1p100
                                   && []<std::size_t... J>(std::index_sequence<J...>)
     {
@@ -1287,8 +1289,8 @@ namespace q::detail::gaexp
     }();
     static constexpr bool ok = domain && []<std::size_t... P>(std::index_sequence<P...>)
     {
-      constexpr bool all_fp{((F::src[P].Kind == part_source::zero || part_fp<num_t<std::tuple_element_t<P, typename F::CP>>>)
-                             && ...)};
+      constexpr bool all_fp{
+        ((F::src[P].Kind == part_source::zero || part_fp<num_t<std::tuple_element_t<P, typename F::CP>>>) && ...)};
       return !(tier_facts<F>::fp_ok && all_fp)
           && ((F::src[P].Kind == part_source::zero || takes<num_t<std::tuple_element_t<P, typename F::CP>>>) && ...);
     }(std::make_index_sequence<F::NC>{});
@@ -1321,7 +1323,8 @@ namespace q::detail::gaexp
         st.Done[Q] = eng::dd_decide_parts<O, F::in_range[Q]>(
           val, eng::parts_limit(bound * v.E.Hi, eng::notch_q<O> / eng::notch_p<O>), std::get<Q>(st.Out));
       else
-        st.Done[Q] = eng::dd_decide<O, F::in_range[Q], true>(val.value(), bound * v.E.Hi + fpk::tiny, std::get<Q>(st.Out));
+        st.Done[Q] =
+          eng::dd_decide<O, F::in_range[Q], true>(val.value(), bound * v.E.Hi + fpk::tiny, std::get<Q>(st.Out));
     };
     ddk::dd w{0, 0};
     if constexpr (N > 1)

@@ -816,8 +816,8 @@ void quick_kernels(int n)
   }
 }
 
-// ga_quick  the quick pass of a multivector's exp, of N blades: N, whether there is a scalar part, a, three inputs, then
-// λ² (0 for one blade), e^a's high part, and the parts of the scalar and of every blade.
+// ga_quick  the quick pass of a multivector's exp, of N blades: N, whether there is a scalar part, a, three inputs,
+// then λ² (0 for one blade), e^a's high part, and the parts of the scalar and of every blade.
 template <bool HasA, std::size_t N>
 void ga_quick(int n)
 {
