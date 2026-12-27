@@ -6,8 +6,8 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 /-!
 # sinh, cosh and tanh of the integer path
 
-`hyp_core` (include/q/math/detail/cores.hpp) at any precision, for |x| ≤ 1024 (tanh: 512): its result is within the error
-that it states, and its stand-in past `2^KMax` only replaces values past it.
+`hyp_core` (include/q/math/detail/cores.hpp) at any precision, for |x| ≤ 1024 (tanh: 512): its result is within the
+error that it states, and its stand-in past `2^KMax` only replaces values past it.
 -/
 
 @[expose] public section
@@ -20,7 +20,8 @@ open Finset Real
 /-- `to_q` of |x|. -/
 def absQ (x : ℚ) (S : ℕ) : ℤ := nearDiv (|x.num| * 2 ^ S) x.den
 
-/-- `hyp_core::run<W>` for cosh or sinh. The series of `z = r²` have one sign, so they are the alternating ones of `-z`. -/
+/-- `hyp_core::run<W>` for cosh or sinh. The series of `z = r²` have one sign, so they are the alternating ones of `-z`.
+-/
 def hypCore (cosine : Bool) (KMax : ℕ) (x : ℚ) (W : ℕ) : Approx :=
   let S := W + KMax + 15
   let a := absQ x S
@@ -59,74 +60,36 @@ theorem absQ_err (x : ℚ) (S : ℕ) : |(absQ x S : ℝ) - |(x : ℝ)| * 2 ^ S| 
 
 /-- Each series is within 3.1 units for an argument of either sign within a unit of `y`, `|y| ≤ 0.1296`. -/
 theorem seriesQ_small_err {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.1296)
-    (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1) (n j : ℕ) :
-    |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 3.1 ∧ |altSum den y n j| ≤ 1.15 := by
-  have s₀ : (1024 : ℝ) ≤ 2 ^ S := by
-    calc (1024 : ℝ) = 2 ^ 10 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
-  have s₁ : (0 : ℝ) < 2 ^ S := by linarith
-  have one : ∀ j, |(1 : ℝ) / den j| ≤ 1 := fun j => by
-    have : (1 : ℝ) ≤ den j := by exact_mod_cast h₀ j
-    rw [abs_of_nonneg (by positivity)]
-    exact div_le_one_of_le₀ this (by positivity)
-  induction n generalizing j with
-  | zero =>
-    have h := coefQ_err (h₀ j) S
-    have e : (1 : ℝ) / den j * 2 ^ S = 2 ^ S / den j := by ring
-    rw [seriesQ, altSum, e]; exact ⟨by linarith, by linarith [one j]⟩
-  | succ n ih =>
-    have h := coefQ_err (h₀ j) S
-    obtain ⟨i, a⟩ := ih (j + 1)
-    have t := truncDiv_err (seriesQ den x S n (j + 1) * x) (d := 2 ^ S) (by positivity)
-    rw [seriesQ, altSum]
-    push_cast at t ⊢
-    generalize (seriesQ den x S n (j + 1) : ℝ) = p at *
-    generalize altSum den y n (j + 1) = A at *
-    generalize (truncDiv _ _ : ℝ) = c at *
-    have Ay := abs_mul_le a hy
-    have hx' : |(x : ℝ)| ≤ 0.1306 * 2 ^ S := by
-      have h₁ := abs_sub_abs_le_abs_sub (x : ℝ) (y * 2 ^ S)
-      rw [abs_mul, abs_of_pos s₁] at h₁
-      have : |y| * 2 ^ S ≤ 0.1296 * 2 ^ S := by gcongr
-      linarith
-    have m : |p * x / 2 ^ S - A * y * 2 ^ S| ≤ 1.56 := by
-      have e : p * x / 2 ^ S - A * y * 2 ^ S = ((p - A * 2 ^ S) * x + A * 2 ^ S * (x - y * 2 ^ S)) / 2 ^ S := by
-        field_simp; ring
-      rw [e, abs_div, abs_of_pos s₁, div_le_iff₀ s₁]
-      calc _ ≤ |(p - A * 2 ^ S) * x| + |A * 2 ^ S * (x - y * 2 ^ S)| := abs_add_le _ _
-        _ = |p - A * 2 ^ S| * |(x : ℝ)| + |A| * 2 ^ S * |(x : ℝ) - y * 2 ^ S| := by
-          rw [abs_mul, abs_mul, abs_mul, abs_of_pos s₁]
-        _ ≤ 3.1 * (0.1306 * 2 ^ S) + 1.15 * 2 ^ S * 1 := by gcongr
-        _ ≤ _ := by linarith
-    constructor
-    · have e : (coefQ (den j) S : ℝ) - c - (1 / den j - A * y) * 2 ^ S
-          = (coefQ (den j) S - 2 ^ S / den j) - (c - p * x / 2 ^ S) - (p * x / 2 ^ S - A * y * 2 ^ S) := by ring
-      rw [e]
-      refine ((abs_sub _ _).trans (add_le_add (abs_sub _ _) le_rfl)).trans ?_
-      linarith
-    · exact (abs_sub _ _).trans (by linarith [one j])
+    (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1) (n j : ℕ) : |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 3.1 :=
+  seriesQ_near h₀ hS hy hxy (altSum_abs_le h₀ hy (A := 1.15) (by norm_num) (by norm_num)) (by norm_num)
+    (by norm_num) n j
 
-theorem even_sum (R : ℝ) (n : ℕ) : ∑ m ∈ range (2 * n), R ^ m / m.factorial + ∑ m ∈ range (2 * n), (-R) ^ m / m.factorial
+theorem even_sum (R : ℝ) (n : ℕ) :
+    ∑ m ∈ range (2 * n), R ^ m / m.factorial + ∑ m ∈ range (2 * n), (-R) ^ m / m.factorial
     = 2 * ∑ i ∈ range n, R ^ (2 * i) / (2 * i).factorial := by
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring, sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ,
+    rw [show 2 * (n + 1)
+      = 2 * n + 1 + 1 by ring, sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ,
       mul_add, ← ih, Even.neg_pow ⟨n, by ring⟩, Odd.neg_pow ⟨n, rfl⟩]
     ring
 
-theorem odd_sum (R : ℝ) (n : ℕ) : ∑ m ∈ range (2 * n + 1), R ^ m / m.factorial - ∑ m ∈ range (2 * n + 1), (-R) ^ m / m.factorial
+theorem odd_sum (R : ℝ) (n : ℕ) :
+    ∑ m ∈ range (2 * n + 1), R ^ m / m.factorial - ∑ m ∈ range (2 * n + 1), (-R) ^ m / m.factorial
     = 2 * ∑ i ∈ range n, R ^ (2 * i + 1) / (2 * i + 1).factorial := by
   induction n with
   | zero => simp
   | succ n ih =>
     rw [show 2 * (n + 1) + 1 = 2 * n + 1 + 1 + 1 by ring, sum_range_succ, sum_range_succ, sum_range_succ _ n,
-      sum_range_succ _ (2 * n + 1 + 1), sum_range_succ _ (2 * n + 1), mul_add, ← ih, Odd.neg_pow ⟨n, rfl⟩, Even.neg_pow (n := 2 * n + 1 + 1) ⟨n + 1, by ring⟩]
+      sum_range_succ _ (2 * n + 1 + 1), sum_range_succ _ (2 * n + 1), mul_add, ← ih, Odd.neg_pow ⟨n, rfl⟩,
+        Even.neg_pow (n := 2 * n + 1 + 1) ⟨n + 1, by ring⟩]
     ring
 
 /-- What the series of cosh and sinh leave out: at most 1.5 times the next term. -/
 theorem cosh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
-    |cosh R - altSum (fun k => (2 * k).factorial) (-R ^ 2) n 0| ≤ 1.5 * (|R| ^ (2 * n + 2) / (2 * n + 2).factorial) := by
+    |cosh R - altSum (fun k => (2 * k).factorial) (-R ^ 2) n 0|
+      ≤ 1.5 * (|R| ^ (2 * n + 2) / (2 * n + 2).factorial) := by
   have b₁ := exp_bound (x := R) hR (n := 2 * n + 2) (by omega)
   have b₂ := exp_bound (x := -R) (by rwa [abs_neg]) (n := 2 * n + 2) (by omega)
   rw [abs_neg] at b₂
@@ -135,8 +98,8 @@ theorem cosh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
     rw [show 2 * n + 2 = 2 * (n + 1) by ring, even_sum, mul_div_cancel_left₀ _ (by norm_num : (2 : ℝ) ≠ 0), altSum_eq]
     refine sum_congr rfl fun i _ => ?_
     rw [zero_add, pow_mul, ← mul_pow]; ring
-  have r : ((2 * n + 2).succ : ℝ) / ((2 * n + 2).factorial * ((2 * n + 2 : ℕ) : ℝ)) ≤ 1.5 * (1 / (2 * n + 2).factorial) := by
-    have f₀ : (0 : ℝ) < (2 * n + 2).factorial := by exact_mod_cast Nat.factorial_pos _
+  have r : ((2 * n + 2).succ : ℝ) / ((2 * n + 2).factorial * ((2 * n + 2 : ℕ) : ℝ))
+    ≤ 1.5 * (1 / (2 * n + 2).factorial) := by
     rw [div_le_iff₀ (by positivity)]
     push_cast; field_simp; linarith [(Nat.cast_nonneg n : (0 : ℝ) ≤ n)]
   have r' : |R| ^ (2 * n + 2) * (((2 * n + 2).succ : ℝ) / ((2 * n + 2).factorial * ((2 * n + 2 : ℕ) : ℝ)))
@@ -144,26 +107,28 @@ theorem cosh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
     calc _ ≤ |R| ^ (2 * n + 2) * (1.5 * (1 / (2 * n + 2).factorial)) := by gcongr
       _ = _ := by ring
   rw [e, cosh_eq]
-  have s : (exp R + exp (-R)) / 2 - (∑ m ∈ range (2 * n + 2), R ^ m / m.factorial + ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial) / 2
-      = ((exp R - ∑ m ∈ range (2 * n + 2), R ^ m / m.factorial) + (exp (-R) - ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial)) / 2 := by
-    ring
+  have s : (exp R + exp (-R)) / 2
+    - (∑ m ∈ range (2 * n + 2), R ^ m / m.factorial + ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial) / 2
+      = ((exp R - ∑ m ∈ range (2 * n + 2), R ^ m / m.factorial)
+        + (exp (-R) - ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial)) / 2 := by tri
   rw [s, abs_div, abs_two, div_le_iff₀ (by norm_num)]
-  refine (abs_add_le _ _).trans ?_
-  linarith
+  tri
 
 theorem sinh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
-    |sinh R - altSum (fun k => (2 * k + 1).factorial) (-R ^ 2) n 0 * R| ≤ 1.5 * (|R| ^ (2 * n + 3) / (2 * n + 3).factorial) := by
+    |sinh R - altSum (fun k => (2 * k + 1).factorial) (-R ^ 2) n 0 * R|
+      ≤ 1.5 * (|R| ^ (2 * n + 3) / (2 * n + 3).factorial) := by
   have b₁ := exp_bound (x := R) hR (n := 2 * n + 3) (by omega)
   have b₂ := exp_bound (x := -R) (by rwa [abs_neg]) (n := 2 * n + 3) (by omega)
   rw [abs_neg] at b₂
   have e : altSum (fun k => (2 * k + 1).factorial) (-R ^ 2) n 0 * R
       = (∑ m ∈ range (2 * n + 3), R ^ m / m.factorial - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial) / 2 := by
-    rw [show 2 * n + 3 = 2 * (n + 1) + 1 by ring, odd_sum, mul_div_cancel_left₀ _ (by norm_num : (2 : ℝ) ≠ 0), altSum_eq, sum_mul]
+    rw [show 2 * n + 3
+      = 2 * (n + 1) + 1 by ring, odd_sum, mul_div_cancel_left₀ _ (by norm_num : (2 : ℝ) ≠ 0), altSum_eq, sum_mul]
     refine sum_congr rfl fun i _ => ?_
     have : (-1 : ℝ) ^ i * (-R ^ 2) ^ i = R ^ (2 * i) := by rw [pow_mul, ← mul_pow]; ring
     rw [zero_add, this, pow_succ _ (2 * i)]; ring
-  have r : ((2 * n + 3).succ : ℝ) / ((2 * n + 3).factorial * ((2 * n + 3 : ℕ) : ℝ)) ≤ 1.5 * (1 / (2 * n + 3).factorial) := by
-    have f₀ : (0 : ℝ) < (2 * n + 3).factorial := by exact_mod_cast Nat.factorial_pos _
+  have r : ((2 * n + 3).succ : ℝ) / ((2 * n + 3).factorial * ((2 * n + 3 : ℕ) : ℝ))
+    ≤ 1.5 * (1 / (2 * n + 3).factorial) := by
     rw [div_le_iff₀ (by positivity)]
     push_cast; field_simp; linarith [(Nat.cast_nonneg n : (0 : ℝ) ≤ n)]
   have r' : |R| ^ (2 * n + 3) * (((2 * n + 3).succ : ℝ) / ((2 * n + 3).factorial * ((2 * n + 3 : ℕ) : ℝ)))
@@ -171,12 +136,12 @@ theorem sinh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
     calc _ ≤ |R| ^ (2 * n + 3) * (1.5 * (1 / (2 * n + 3).factorial)) := by gcongr
       _ = _ := by ring
   rw [e, sinh_eq]
-  have s : (exp R - exp (-R)) / 2 - (∑ m ∈ range (2 * n + 3), R ^ m / m.factorial - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial) / 2
-      = ((exp R - ∑ m ∈ range (2 * n + 3), R ^ m / m.factorial) - (exp (-R) - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial)) / 2 := by
-    ring
+  have s : (exp R - exp (-R)) / 2
+    - (∑ m ∈ range (2 * n + 3), R ^ m / m.factorial - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial) / 2
+      = ((exp R - ∑ m ∈ range (2 * n + 3), R ^ m / m.factorial)
+        - (exp (-R) - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial)) / 2 := by tri
   rw [s, abs_div, abs_two, div_le_iff₀ (by norm_num)]
-  refine (abs_sub _ _).trans ?_
-  linarith
+  tri
 
 /-- **Both series, at a fixed-point argument** `t` within `dr` units of ρ: e^ρ and e^−ρ as their sum and difference. -/
 theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |ρ| ≤ 0.35) (ht : |(t : ℝ) - ρ * 2 ^ S| ≤ dr)
@@ -184,12 +149,12 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     let z := truncDiv (t * t) (2 ^ S)
     let ev := seriesQ (fun k => (2 * k).factorial) (-z) S (seriesTerms (9 / 25) 2 S) 0
     let od := truncDiv (seriesQ (fun k => (2 * k + 1).factorial) (-z) S (seriesTerms (9 / 25) 3 S) 0 * t) (2 ^ S)
-    |((ev + od : ℤ) : ℝ) - exp ρ * 2 ^ S| ≤ 1.43 * dr + 5.7 ∧ |((ev - od : ℤ) : ℝ) - exp (-ρ) * 2 ^ S| ≤ 1.43 * dr + 5.7 := by
+    |((ev + od : ℤ) : ℝ) - exp ρ * 2 ^ S| ≤ 1.43 * dr + 5.7
+      ∧ |((ev - od : ℤ) : ℝ) - exp (-ρ) * 2 ^ S| ≤ 1.43 * dr + 5.7 := by
   intro z ev od
   obtain ⟨r₂, r₃⟩ := abs_le.1 hρ
   set D : ℝ := 2 ^ S with hD
   have D₀ : 0 < D := by positivity
-  have dr₀ := (abs_nonneg _).trans ht
   have scaled : ∀ u : ℝ, |u| * D = |u * D| := fun u => by rw [abs_mul, abs_of_pos D₀]
   set R : ℝ := (t : ℝ) / D with hr
   have tD : (t : ℝ) = R * D := by rw [hr]; field_simp
@@ -201,9 +166,7 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     push Not at hc
     nlinarith
   have R₁ : |R| ≤ 0.36 := by
-    calc |R| = |(R - ρ) + ρ| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    tri
   have y₁ : |(-R ^ 2)| ≤ 0.1296 := by
     rw [abs_neg, abs_pow]
     calc _ ≤ (0.36 : ℝ) ^ 2 := by gcongr
@@ -216,42 +179,39 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
       push_cast; field_simp; ring
     rw [e, abs_neg]; exact h
   -- the terms left out, at scale S
-  have omitted : ∀ off n, lastTerm (9 / 25) off S n → 1.5 * (|R| ^ (2 * n + off) / (2 * n + off).factorial) * D ≤ 0.1875 := fun off n h => by
+  have omitted : ∀ off n, lastTerm (9 / 25) off S n
+    → 1.5 * (|R| ^ (2 * n + off) / (2 * n + off).factorial) * D ≤ 0.1875 := fun off n h => by
     have h' : ((9 / 25 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
-      have : (((9 / 25 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half h)
+      have : (((9 / 25 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
+        Rat.cast_lt.2 (of_half h)
       push_cast at this; exact this
     calc _ ≤ 1.5 * ((9 / 25 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial) * D := by gcongr; linarith
       _ ≤ 1.5 * (1 / 2 ^ (S + 3)) * D := by gcongr
       _ = 0.1875 := by rw [hD, pow_add]; field_simp; norm_num
   have c₁ : |(ev : ℝ) - cosh R * D| ≤ 3.29 := by
-    obtain ⟨h, -⟩ := seriesQ_small_err (den := fun k => (2 * k).factorial) (fun _ => Nat.factorial_pos _) (by omega) y₁ z₁
+    have h := seriesQ_small_err (den := fun k => (2 * k).factorial) (fun _ => Nat.factorial_pos _) (by omega) y₁ z₁
       (seriesTerms (9 / 25) 2 S) 0
     have o := omitted 2 _ (seriesTerms_spec (by norm_num) (by norm_num) le_rfl S)
     have g := cosh_trunc (by linarith : |R| ≤ 1) (seriesTerms (9 / 25) 2 S)
     have g' := (mul_le_mul_of_nonneg_right g D₀.le).trans o
     rw [scaled] at g'
-    change |(ev : ℝ) - _| ≤ _ at h
-    calc _ = |((ev : ℝ) - altSum (fun k => (2 * k).factorial) (-R ^ 2) (seriesTerms (9 / 25) 2 S) 0 * D)
-          - (cosh R - altSum (fun k => (2 * k).factorial) (-R ^ 2) (seriesTerms (9 / 25) 2 S) 0) * D| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by linarith
+    tri
   have c₂ : |(od : ℝ) - sinh R * D| ≤ 2.31 := by
-    obtain ⟨h, -⟩ := seriesQ_small_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _) (by omega) y₁ z₁
+    have h := seriesQ_small_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _) (by omega) y₁ z₁
       (seriesTerms (9 / 25) 3 S) 0
     have o := omitted 3 _ (seriesTerms_spec (by norm_num) (by norm_num) (by norm_num) S)
     have g := sinh_trunc (by linarith : |R| ≤ 1) (seriesTerms (9 / 25) 3 S)
     have g' := (mul_le_mul_of_nonneg_right g D₀.le).trans o
     rw [scaled] at g'
-    have q := truncDiv_err (seriesQ (fun k => (2 * k + 1).factorial) (-z) S (seriesTerms (9 / 25) 3 S) 0 * t) (d := 2 ^ S) (by positivity)
+    have q := truncDiv_err (seriesQ (fun k => (2 * k + 1).factorial) (-z) S (seriesTerms (9 / 25) 3 S) 0 * t)
+      (d := 2 ^ S) (by positivity)
     change |(od : ℝ) - _| ≤ _ at q
     push_cast at q
     set p : ℝ := ((seriesQ (fun k => (2 * k + 1).factorial) (-z) S (seriesTerms (9 / 25) 3 S) 0 : ℤ) : ℝ)
     set s := altSum (fun k => (2 * k + 1).factorial) (-R ^ 2) (seriesTerms (9 / 25) 3 S) 0
     rw [tD, show p * (R * D) / 2 ^ S = p * R by rw [← hD]; field_simp] at q
     have m := abs_mul_le h R₁
-    calc _ = |((od : ℝ) - p * R) + (p - s * D) * R - (sinh R - s * R) * D| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-      _ ≤ _ := by linarith
+    tri
   -- e^ρ from e^R
   have up : ∀ σ : ℝ, |σ| ≤ 0.35 → exp σ ≤ 1.42 := fun σ h => by
     have h₁ := abs_le.1 (exp_bound (x := 7 / 20) (by norm_num [abs_le]) (n := 8) (by norm_num))
@@ -266,17 +226,19 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     calc _ ≤ 1.42 * (1.001 * |R - ρ|) * D := by gcongr; exact up σ hσ
       _ = 1.42 * 1.001 * (|R - ρ| * D) := by ring
       _ ≤ 1.42 * 1.001 * dr := by gcongr
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
   have m₁ := move ρ R hρ rfl
   have m₂ := move (-ρ) (-R) (by rwa [abs_neg]) (by rw [← abs_neg]; congr 1; ring)
   rw [scaled] at m₁ m₂
   have ec := cosh_add_sinh R
   have es := cosh_sub_sinh R
   constructor
-  · calc _ = |((ev : ℝ) - cosh R * D) + (od - sinh R * D) + (exp R - exp ρ) * D| := by rw [← ec]; push_cast; congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+  · calc _ = |((ev : ℝ) - cosh R * D) + (od - sinh R * D) + (exp R - exp ρ) * D| := by
+           rw [← ec]; push_cast; congr 1; ring
+      _ ≤ _ := abs_add_three _ _ _
       _ ≤ _ := by linarith
-  · calc _ = |((ev : ℝ) - cosh R * D) - (od - sinh R * D) + (exp (-R) - exp (-ρ)) * D| := by rw [← es]; push_cast; congr 1; ring
+  · calc _ = |((ev : ℝ) - cosh R * D) - (od - sinh R * D) + (exp (-R) - exp (-ρ)) * D| := by
+           rw [← es]; push_cast; congr 1; ring
       _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_sub _ _) le_rfl)
       _ ≤ _ := by linarith
 
@@ -298,9 +260,7 @@ theorem hypError_le {e n k : ℕ} {τ : ℝ} (h₀ : 0 ≤ τ) (hτ : τ ≤ 0.7
   · rw [mul_zero, add_zero, ← hp, show (p + 1 + (p + 1)) / 2 = p + 1 by omega]
     push_cast; linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)]
   · generalize e / 2 ^ (n + 2 * k) = q
-    have q₁ : (4 : ℝ) ≤ 2 ^ (2 * k) := by
-      calc (4 : ℝ) = 2 ^ 2 := by norm_num
-        _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+    have q₁ : (4 : ℝ) ≤ 2 ^ (2 * k) := le_two_pow 2 (by omega)
     have t₂ : τ / 2 ^ (n + 2 * k) ≤ τ / 2 ^ n / 4 := by
       rw [pow_add, ← div_div]; gcongr
     have r : (p + 1 : ℝ) / 2 ≤ (((p + 1 + (q + 1)) / 2 : ℕ) : ℝ) := by
@@ -312,7 +272,6 @@ theorem hypError_le {e n k : ℕ} {τ : ℝ} (h₀ : 0 ≤ τ) (hτ : τ ≤ 0.7
 /-- cosh or sinh. -/
 noncomputable def hyp (cosine : Bool) (x : ℝ) : ℝ := if cosine then cosh x else sinh x
 
-set_option maxHeartbeats 1000000 in
 /-- **`hyp_core` for sinh and cosh**, at every precision of at least 16 bits: a stand-in only past `2^KMax`, and else a
 value within its stated error, of at most 200 units. -/
 theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 1024) :
@@ -322,17 +281,15 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
   unfold hypCore
   dsimp only
   set S := W + KMax + 15 with hS
-  obtain ⟨k₁, r₁, err, k₄⟩ := expSteps_spec (S := S) (by omega) (x := |(x : ℝ)|) (by rw [abs_abs]; linarith) (dt := 1) (by norm_num) ((absQ_err x S).trans (by norm_num))
+  obtain ⟨k₁, r₁, err, k₄⟩ := expSteps_spec (S := S) (by omega) (x := |(x : ℝ)|) (by rw [abs_abs]; linarith) (dt := 1)
+    (by norm_num) ((absQ_err x S).trans (by norm_num))
   set a := absQ x S
   set k := expSteps S a
   replace k₄ : |(k : ℝ)| ≤ 1478 := by rw [abs_abs] at k₄; linarith
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
   set L := log 2
-  have L₀ : 0 < L := by linarith
   have cL : 1 / L * L = 1 := by field_simp
-  have c₀ : 0 < 1 / L := by positivity
-  have X₀ := abs_nonneg (x : ℝ)
   obtain ⟨k₂, k₃⟩ := abs_le.1 k₁
   have k₀ : 0 ≤ k := by
     have : (-1 : ℝ) < k := by have : 0 ≤ |(x : ℝ)| * (1 / L) := by positivity
@@ -367,11 +324,9 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
     · rw [sinh_eq]; linarith
   · right
     rw [ite_eq_right h₁]
-    have h₁' : k ≤ KMax + 1 := not_lt.1 h₁
     obtain ⟨K, hK⟩ := Int.eq_ofNat_of_zero_le k₀
     have kK : (k : ℝ) = K := by rw [hK]; simp
     rw [show k.toNat = K by omega]
-    have K₁ : K ≤ KMax + 1 := by omega
     have K₂ : K ≤ 1478 := by
       rw [kK, abs_of_nonneg (Nat.cast_nonneg K : (0 : ℝ) ≤ K)] at k₄
       exact_mod_cast k₄
@@ -396,14 +351,13 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
     -- e^|x| and e^−|x| at scale 2^(W + 10)
     set τ : ℝ := 1.43 * (1 + K) + 5.7 with hτ
     have shift : ∀ (σ : ℝ) (i : ℤ) (N : ℕ), |(i : ℝ) - exp σ * 2 ^ S| ≤ τ → ∀ v : ℝ, v * B = exp σ * 2 ^ S / 2 ^ N →
-        ∀ q : ℤ, |(q : ℝ) - i / (2 ^ N : ℕ)| ≤ 1 / 2 → |(q : ℝ) - v * B| ≤ 1 / 2 + τ / 2 ^ N := fun σ i N h v hv q hq => by
+        ∀ q : ℤ, |(q : ℝ) - i / (2 ^ N : ℕ)| ≤ 1 / 2 → |(q : ℝ) - v * B| ≤ 1 / 2 + τ / 2 ^ N :=
+          fun σ i N h v hv q hq => by
       have N₀ : (0 : ℝ) < 2 ^ N := by positivity
       push_cast at hq
       have d : |(i : ℝ) / 2 ^ N - v * B| ≤ τ / 2 ^ N := by
         rw [hv, ← sub_div, abs_div, abs_of_pos N₀]; gcongr
-      calc _ = |((q : ℝ) - i / 2 ^ N) + (i / 2 ^ N - v * B)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := add_le_add hq d
+      exact (abs_of_add ((q : ℝ) - i / 2 ^ N) (i / 2 ^ N - v * B) (by ring)).trans (add_le_add hq d)
     have P₁ := shift ρ (ev + od) n s₁ (exp |(x : ℝ)|) (by
       have e : exp |(x : ℝ)| = exp ρ * 2 ^ K := by
         rw [← zpow_natCast, ← exp_int_mul_log_two, ← exp_add]; congr 1; rw [hρ]; push_cast; ring
@@ -426,7 +380,8 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
       have ch : |(((P + M) / 2 : ℤ) : ℝ) - cosh |(x : ℝ)| * B| ≤ N + 1 := by
         have h := half (P + M)
         rw [cosh_eq]
-        calc _ = |((((P + M) / 2 : ℤ) : ℝ) - ((P + M : ℤ) : ℝ) / 2) + ((P - exp |(x : ℝ)| * B) + (M - exp (-|(x : ℝ)|) * B)) / 2| := by
+        calc _ = |((((P + M) / 2 : ℤ) : ℝ) - ((P + M : ℤ) : ℝ) / 2)
+               + ((P - exp |(x : ℝ)| * B) + (M - exp (-|(x : ℝ)|) * B)) / 2| := by
               push_cast; congr 1; ring
           _ ≤ _ := abs_add_le _ _
           _ ≤ 1 / 2 + (|P - exp |(x : ℝ)| * B| + |M - exp (-|(x : ℝ)|) * B|) / 2 := by
@@ -435,7 +390,8 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
       have sh : |(((P - M) / 2 : ℤ) : ℝ) - sinh |(x : ℝ)| * B| ≤ N + 1 := by
         have h := half (P - M)
         rw [sinh_eq]
-        calc _ = |((((P - M) / 2 : ℤ) : ℝ) - ((P - M : ℤ) : ℝ) / 2) + ((P - exp |(x : ℝ)| * B) - (M - exp (-|(x : ℝ)|) * B)) / 2| := by
+        calc _ = |((((P - M) / 2 : ℤ) : ℝ) - ((P - M : ℤ) : ℝ) / 2)
+               + ((P - exp |(x : ℝ)| * B) - (M - exp (-|(x : ℝ)|) * B)) / 2| := by
               push_cast; congr 1; ring
           _ ≤ _ := abs_add_le _ _
           _ ≤ 1 / 2 + (|P - exp |(x : ℝ)| * B| + |M - exp (-|(x : ℝ)|) * B|) / 2 := by
@@ -464,10 +420,10 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
 /-! ## tanh -/
 
 /-- For a negative exponent the scale grows faster than the error. -/
-theorem expFixed_small {KMax S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) (x₀ : x ≤ 0) {t : ℤ} (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ 1) :
+theorem expFixed_small {KMax S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 1024) (x₀ : x ≤ 0) {t : ℤ}
+    (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ 1) :
     ∃ n : ℕ, (expFixed KMax S 1 t).scale = (S + n : ℕ) ∧ (expFixed KMax S 1 t).error ≤ 12 * 2 ^ n := by
   obtain ⟨k₁, -, -, -⟩ := expSteps_spec hS (hx.trans (by norm_num)) (dt := 1) (by norm_num) e₁
-  have l₁ := log_two_gt_d9
   unfold expFixed
   dsimp only
   set k := expSteps S t
@@ -485,9 +441,7 @@ theorem expFixed_small {KMax S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 10
     omega
 
 theorem tanh_eq_exp (x : ℝ) : tanh x = (1 - exp (-(2 * x))) / (1 + exp (-(2 * x))) := by
-  have p := exp_pos x
   have q : exp x * exp (-x) = 1 := by rw [← exp_add]; simp
-  have i := exp_pos (-x)
   rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, show -(2 * x) = -x + -x by ring, exp_add,
     div_div_div_cancel_right₀ (by norm_num), div_eq_div_iff (by positivity) (by positivity)]
   linear_combination (2 * exp (-x)) * q
@@ -498,26 +452,26 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
   unfold tanhCore
   dsimp only
   set A := W + 10 with hA
-  have X₀ := abs_nonneg (x : ℝ)
   set y := -(2 * |(x : ℝ)|) with hy
-  have y₀ : y ≤ 0 := by linarith
+  have y₀ : y ≤ 0 := by tri
   have y₁ : |y| ≤ 1024 := by rw [abs_of_nonpos y₀]; linarith
   have e₁ : |((-(2 * absQ x (A + 5)) : ℤ) : ℝ) - y * 2 ^ (A + 5)| ≤ 1 := by
     have h := absQ_err x (A + 5)
-    have e : ((-(2 * absQ x (A + 5)) : ℤ) : ℝ) - y * 2 ^ (A + 5) = -(2 * ((absQ x (A + 5) : ℝ) - |(x : ℝ)| * 2 ^ (A + 5))) := by
+    have e : ((-(2 * absQ x (A + 5)) : ℤ) : ℝ) - y * 2 ^ (A + 5)
+      = -(2 * ((absQ x (A + 5) : ℝ) - |(x : ℝ)| * 2 ^ (A + 5))) := by
       rw [hy]; push_cast; ring
     rw [e, abs_neg, abs_mul, abs_two]; linarith
   obtain ⟨n, g₁, g₂⟩ := expFixed_small (KMax := 1) (S := A + 5) (by omega) y₁ y₀ e₁
   have G₁ : exp y ≤ 1 := exp_le_one_iff.2 y₀
   have G₀ := exp_pos y
-  rcases expFixed_spec (KMax := 1) (S := A + 5) (dt := 1) (by omega) y₁ (by norm_num) (by rw [Nat.cast_one]; exact e₁) with ⟨-, h⟩ | ⟨h, -, -, -, -⟩
+  rcases expFixed_spec (KMax := 1) (S := A + 5) (dt := 1) (by omega) y₁ (by norm_num)
+    (by rw [Nat.cast_one]; exact e₁) with ⟨-, h⟩ | ⟨h, -, -, -, -⟩
   · norm_num at h; linarith
   set g := expFixed 1 (A + 5) 1 (-(2 * absQ x (A + 5)))
   have sh : (g.scale - (A : ℤ)).toNat = n + 5 := by rw [g₁]; push_cast; omega
   rw [sh]
   set B : ℝ := 2 ^ A with hB
   have B₁ : (1 : ℝ) ≤ B := one_le_pow₀ (by norm_num)
-  have B₀ : 0 < B := by linarith
   set G := exp y
   -- g at scale 2^A
   have v₁ := nearDiv_err g.value (d := 2 ^ (n + 5)) (by positivity)
@@ -535,9 +489,7 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
       have : (g.value : ℝ) / 2 ^ (n + 5) - G * B = -(G * B * 2 ^ (n + 5) - g.value) / 2 ^ (n + 5) := by field_simp; ring
       rw [this, abs_div, abs_neg, abs_of_pos T, div_le_iff₀ T]; linarith
     push_cast at v₁
-    calc _ = |((v : ℝ) - g.value / 2 ^ (n + 5)) + (g.value / 2 ^ (n + 5) - G * B)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add ((v : ℝ) - g.value / 2 ^ (n + 5)) (g.value / 2 ^ (n + 5) - G * B) (by ring)).trans (by linarith)
   have v₀ : 0 ≤ v := by
     have : (-1 : ℝ) < v := by have : 0 < G * B := by positivity
                               linarith [(abs_le.1 v₂).1]
@@ -553,17 +505,18 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
   push_cast at t₁
   rw [ve, ← hB] at t₁
   have quot : |(B - v) * B / (B + v) - (1 - G) / (1 + G) * B| ≤ 1.75 := by
-    have e : (B - v) * B / (B + v) - (1 - G) / (1 + G) * B = -(2 * B * (v - G * B)) / ((B + v) * (1 + G)) := by field_simp; ring
-    rw [e, abs_div, abs_neg, abs_mul, abs_of_pos (by positivity : 0 < 2 * B), abs_of_pos (by positivity : 0 < (B + v) * (1 + G)),
+    have e : (B - v) * B / (B + v) - (1 - G) / (1 + G) * B = -(2 * B * (v - G * B)) / ((B + v) * (1 + G)) := by
+      field_simp; ring
+    rw [e, abs_div, abs_neg, abs_mul, abs_of_pos (by positivity : 0 < 2 * B),
+      abs_of_pos (by positivity : 0 < (B + v) * (1 + G)),
       div_le_iff₀ (by positivity)]
     calc _ ≤ 2 * B * 0.875 := by gcongr
       _ = 1.75 * (B * 1) := by ring
       _ ≤ _ := by gcongr <;> linarith
   have main : |(t : ℝ) - tanh |(x : ℝ)| * B| ≤ 4 := by
     rw [tanh_eq_exp]
-    calc _ = |((t : ℝ) - (B - v) * B / (B + v)) + ((B - v) * B / (B + v) - (1 - G) / (1 + G) * B)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add ((t : ℝ) - (B - v) * B / (B + v)) ((B - v) * B / (B + v) - (1 - G) / (1 + G) * B) (by ring)).trans
+      (by linarith)
   have er : g.error / 2 ^ (n + 5) = 0 := by
     refine Nat.div_eq_of_lt (lt_of_le_of_lt g₂ ?_)
     rw [pow_add]; have : 0 < 2 ^ n := by positivity

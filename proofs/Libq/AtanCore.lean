@@ -107,51 +107,13 @@ theorem atanTerms_spec (S : ℕ) : atanLastTerm S (atanTerms S) := by
         rw [one_div_pow]; gcongr 1 / ?_; exact pow_lt_pow_right₀ (by norm_num) (by omega)
 
 /-- `seriesQ_err` for a small argument known within 3 units: within 5. -/
-theorem seriesQ_small {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {S : ℕ} (hS : 20 ≤ S) {x : ℤ} {y : ℝ}
-    (hx : 0 ≤ x) (hy : 0 ≤ y) (hy' : y ≤ 1 / 200) (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 3) (n j : ℕ) :
+theorem seriesQ_small {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y : ℝ}
+    (hy : 0 ≤ y) (hy' : y ≤ 1 / 200) (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 3) (n j : ℕ) :
     |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 5 := by
-  have s₀ : (1048576 : ℝ) ≤ 2 ^ S := by
-    calc (1048576 : ℝ) = 2 ^ 20 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
-  have s₁ : (0 : ℝ) < 2 ^ S := by linarith
-  have hx' : |(x : ℝ)| ≤ 0.0051 * 2 ^ S := by
-    have : (0 : ℝ) ≤ x := by exact_mod_cast hx
-    rw [abs_of_nonneg this]
-    have := (abs_le.1 hxy).2
-    have : y * 2 ^ S ≤ 1 / 200 * 2 ^ S := mul_le_mul_of_nonneg_right hy' s₁.le
-    linarith
-  induction n generalizing j with
-  | zero =>
-    have h := coefQ_err (h₀ j) S
-    have e : (1 : ℝ) / den j * 2 ^ S = 2 ^ S / den j := by ring
-    rw [seriesQ, altSum, e]; linarith
-  | succ n ih =>
-    have h := coefQ_err (h₀ j) S
-    have i := ih (j + 1)
-    obtain ⟨a, b⟩ := altSum_mem h₀ mono hy (by linarith : y ≤ 1) n (j + 1)
-    have b' : altSum den y n (j + 1) ≤ 1 := b.trans (by
-      have : (1 : ℝ) ≤ den (j + 1) := by exact_mod_cast h₀ (j + 1)
-      exact div_le_one_of_le₀ this (by positivity))
-    have t := truncDiv_err (seriesQ den x S n (j + 1) * x) (d := 2 ^ S) (by positivity)
-    rw [seriesQ, altSum]
-    push_cast at t ⊢
-    generalize (seriesQ den x S n (j + 1) : ℝ) = p at *
-    generalize altSum den y n (j + 1) = A at *
-    generalize (truncDiv _ _ : ℝ) = c at *
-    have m : |p * x / 2 ^ S - A * y * 2 ^ S| ≤ 3.03 := by
-      have e : p * x / 2 ^ S - A * y * 2 ^ S = ((p - A * 2 ^ S) * x + A * 2 ^ S * (x - y * 2 ^ S)) / 2 ^ S := by
-        field_simp; ring
-      rw [e, abs_div, abs_of_pos s₁, div_le_iff₀ s₁]
-      calc _ ≤ |(p - A * 2 ^ S) * x| + |A * 2 ^ S * (x - y * 2 ^ S)| := abs_add_le _ _
-        _ = |p - A * 2 ^ S| * |(x : ℝ)| + A * 2 ^ S * |(x : ℝ) - y * 2 ^ S| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg (by positivity : 0 ≤ A * 2 ^ S)]
-        _ ≤ 5 * (0.0051 * 2 ^ S) + 1 * 2 ^ S * 3 := by gcongr
-        _ ≤ _ := by linarith
-    have e : (coefQ (den j) S : ℝ) - c - (1 / den j - A * y) * 2 ^ S
-        = (coefQ (den j) S - 2 ^ S / den j) - (c - p * x / 2 ^ S) - (p * x / 2 ^ S - A * y * 2 ^ S) := by ring
-    rw [e]
-    refine ((abs_sub _ _).trans (add_le_add (abs_sub _ _) le_rfl)).trans ?_
-    linarith
+  refine seriesQ_near h₀ hS (A := 1) ((abs_of_nonneg hy).trans_le hy') hxy (fun n j => ?_) (by norm_num)
+    (by norm_num) n j
+  obtain ⟨a, b⟩ := altSum_mem h₀ mono hy (by linarith) n j
+  exact (abs_of_nonneg a).trans_le (b.trans (div_le_one_of_le₀ (by exact_mod_cast h₀ j) (by positivity)))
 
 theorem atanSum_neg (n : ℕ) (x : ℝ) : atanSum n (-x) = -atanSum n x := by
   unfold atanSum
@@ -183,9 +145,7 @@ theorem atan_altSum (U : ℝ) (N : ℕ) :
 /-- **`atan_series`** for |U| ≤ 0.0627 and an argument within `du ≤ 15` units: within `du + 2`. -/
 theorem atanSeries_err {S : ℕ} (hS : 20 ≤ S) {u : ℤ} {U du : ℝ} (hU : |U| ≤ 0.0627) (hdu : du ≤ 15)
     (hu : |(u : ℝ) - U * 2 ^ S| ≤ du) : |(atanSeries S u : ℝ) - arctan U * 2 ^ S| ≤ du + 2 := by
-  have s₀ : (1048576 : ℝ) ≤ 2 ^ S := by
-    calc (1048576 : ℝ) = 2 ^ 20 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+  have s₀ : (1048576 : ℝ) ≤ 2 ^ S := le_two_pow 20 hS
   have s₁ : (0 : ℝ) < 2 ^ S := by linarith
   have du₀ : 0 ≤ du := (abs_nonneg _).trans hu
   set N := atanTerms S
@@ -201,8 +161,7 @@ theorem atanSeries_err {S : ℕ} (hS : 20 ≤ S) {u : ℤ} {U du : ℝ} (hU : |U
     push_cast at t
     have uU : |(u : ℝ)| ≤ 0.0627 * 2 ^ S + du := by
       have : |(u : ℝ)| ≤ |U * 2 ^ S| + |(u : ℝ) - U * 2 ^ S| := by
-        calc |(u : ℝ)| = |U * 2 ^ S + ((u : ℝ) - U * 2 ^ S)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+        tri
       rw [abs_mul, abs_of_pos s₁] at this
       have : |U| * 2 ^ S ≤ 0.0627 * 2 ^ S := by gcongr
       linarith
@@ -218,13 +177,10 @@ theorem atanSeries_err {S : ℕ} (hS : 20 ≤ S) {u : ℤ} {U du : ℝ} (hU : |U
       calc _ ≤ du * (0.1254 * 2 ^ S + du) := by gcongr
         _ ≤ 15 * (0.1254 * 2 ^ S + 15) := by gcongr
         _ ≤ _ := by linarith
-    calc |(z : ℝ) - U ^ 2 * 2 ^ S| = |((z : ℝ) - u * u / 2 ^ S) + ((u : ℝ) * u / 2 ^ S - U ^ 2 * 2 ^ S)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ 1 + 1.99 := add_le_add t sq
-      _ ≤ 3 := by norm_num
+    tri
   have h₀ : ∀ k, 0 < 2 * k + 1 := fun k => by omega
   have mono : Monotone fun k => 2 * k + 1 := fun a b h => by dsimp only; omega
-  have P := seriesQ_small h₀ mono hS z₀ (sq_nonneg U) U₂ zU N 0
+  have P := seriesQ_small h₀ mono (by omega) (sq_nonneg U) U₂ zU N 0
   obtain ⟨A₀, A₁⟩ := altSum_mem h₀ mono (sq_nonneg U) (by linarith) N 0
   have A₁' : altSum (fun k => 2 * k + 1) (U ^ 2) N 0 ≤ 1 := by simpa using A₁
   have T := atan_altSum U N
@@ -250,8 +206,7 @@ theorem atanSeries_err {S : ℕ} (hS : 20 ≤ S) {u : ℤ} {U du : ℝ} (hU : |U
       field_simp; ring
     have uU : |(u : ℝ)| ≤ 0.0627 * 2 ^ S + du := by
       have : |(u : ℝ)| ≤ |U * 2 ^ S| + |(u : ℝ) - U * 2 ^ S| := by
-        calc |(u : ℝ)| = |U * 2 ^ S + ((u : ℝ) - U * 2 ^ S)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+        tri
       rw [abs_mul, abs_of_pos s₁] at this
       have : |U| * 2 ^ S ≤ 0.0627 * 2 ^ S := by gcongr
       linarith
@@ -264,11 +219,7 @@ theorem atanSeries_err {S : ℕ} (hS : 20 ≤ S) {u : ℤ} {U du : ℝ} (hU : |U
   have tail : |U * A * 2 ^ S - arctan U * 2 ^ S| ≤ 1 / 16 := by
     rw [← sub_mul, abs_mul, abs_of_pos s₁, abs_sub_comm]
     exact (mul_le_mul_of_nonneg_right T s₁.le).trans last'
-  calc _ = |((truncDiv (p * u) (2 ^ S) : ℝ) - p * u / 2 ^ S) + ((p : ℝ) * u / 2 ^ S - U * A * 2 ^ S)
-        + (U * A * 2 ^ S - arctan U * 2 ^ S)| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    _ ≤ 1 + (du + 0.32) + 1 / 16 := by linarith
-    _ ≤ du + 2 := by linarith
+  tri
 
 /-! ## The table of atan(j/8) -/
 
@@ -323,9 +274,7 @@ theorem halfStep_err {T t : ℕ} (hT : 40 ≤ T) {τ e : ℝ} (τ₀ : 0 ≤ τ)
       calc _ ≤ e * (2 * 2 ^ T + e) := by gcongr
         _ ≤ _ := by nlinarith
     have : |(m : ℝ) - t * t / 2 ^ T| ≤ 1 := by rw [abs_le]; constructor <;> linarith
-    calc _ = |((m : ℝ) - t * t / 2 ^ T) + ((t : ℝ) * t / 2 ^ T - τ ^ 2 * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add ((m : ℝ) - t * t / 2 ^ T) ((t : ℝ) * t / 2 ^ T - τ ^ 2 * 2 ^ T) (by ring)).trans (by linarith)
   -- s = ⌊√(a·B)⌋ with a = B + m
   set a : ℕ := 2 ^ T + m with ha
   have a₁ : (2 : ℝ) ^ T ≤ a := by rw [ha]; push_cast; linarith [(Nat.cast_nonneg m : (0 : ℝ) ≤ m)]
@@ -360,9 +309,7 @@ theorem halfStep_err {T t : ℕ} (hT : 40 ≤ T) {τ e : ℝ} (τ₀ : 0 ≤ τ)
   have dE : |(den : ℝ) - (2 ^ T + R)| ≤ e + 1.505 := by
     rw [hd]; push_cast
     have : |(s : ℝ) - √((a : ℝ) * 2 ^ T)| ≤ 1 := by rw [abs_le]; constructor <;> linarith
-    calc _ = |((s : ℝ) - √((a : ℝ) * 2 ^ T)) + (√((a : ℝ) * 2 ^ T) - R)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add ((s : ℝ) - √((a : ℝ) * 2 ^ T)) (√((a : ℝ) * 2 ^ T) - R) (by ring)).trans (by linarith)
   have d₁ : 1.99 * 2 ^ T ≤ (den : ℝ) := by
     have := (abs_le.1 dE).1
     linarith
@@ -376,14 +323,11 @@ theorem halfStep_err {T t : ℕ} (hT : 40 ≤ T) {τ e : ℝ} (τ₀ : 0 ≤ τ)
     unfold halfTan; rw [hR]; field_simp
   rw [ht]
   set D := (2 : ℝ) ^ T + R
-  have D₁ : 2 * 2 ^ T ≤ D := by linarith
   have k₁ : (2 : ℝ) ^ T / den ≤ 0.5026 := by
     rw [div_le_iff₀ (by linarith)]; linarith
   have k₂ : (2 : ℝ) ^ T * 2 ^ T / (den * D) ≤ 0.2513 := by
     rw [div_le_iff₀ (by positivity)]
-    have : 1.99 * 2 ^ T * (2 * 2 ^ T) ≤ (den : ℝ) * D := by gcongr
     nlinarith
-  have dne : (den : ℝ) ≠ 0 := by positivity
   have Dne : D ≠ 0 := by positivity
   have split : (t : ℝ) * 2 ^ T / den - τ * 2 ^ T * 2 ^ T / D
       = ((t : ℝ) - τ * 2 ^ T) * (2 ^ T / den) + τ * (D - den) * (2 ^ T * 2 ^ T / (den * D)) := by
@@ -452,10 +396,8 @@ theorem oddPow_err {T x x2 : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
   have Bp : (0 : ℝ) < 2 ^ T := by positivity
   have x2B : (x2 : ℝ) / 2 ^ T ≤ 0.0157 := by
     rw [div_le_iff₀ Bp]
-    have := (abs_le.1 h2).2
-    have : τ ^ 2 ≤ (1 / 8) ^ 2 := by gcongr
     have : τ ^ 2 * 2 ^ T ≤ (1 / 8) ^ 2 * 2 ^ T := by gcongr
-    linarith
+    tri
   induction k with
   | zero => simpa [oddPow] using hx
   | succ k ih =>
@@ -478,12 +420,9 @@ theorem oddPow_err {T x x2 : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
         exact mul_le_mul ε x2B (by positivity) (by norm_num)
       · rw [abs_mul, abs_of_nonneg τk₀]
         exact mul_le_mul τk h2 (abs_nonneg _) (by norm_num)
-    have : |((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T| ≤ 1 := by
-      rw [abs_le]; constructor <;> linarith
-    calc _ = |(((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T)
-          + ((oddPow T x x2 k : ℝ) * x2 / 2 ^ T - τ ^ (2 * (k + 1) + 1) * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ 1.5 := by linarith
+    have : |((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T| ≤ 1 := by tri
+    exact (abs_of_add (((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T) ((oddPow T x x2 k : ℝ)
+      * x2 / 2 ^ T - τ ^ (2 * (k + 1) + 1) * 2 ^ T) (by ring)).trans (by linarith)
 
 theorem geom_half (n : ℕ) : ∑ k ∈ range n, (1 / 2 : ℝ) ^ (k + 1) ≤ 1 := by
   have : ∑ k ∈ range n, (1 / 2 : ℝ) ^ (k + 1) = 1 - (1 / 2) ^ n := by
@@ -504,9 +443,8 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
     have hm := natDiv_near (x * x) (d := 2 ^ T) (by positivity)
     push_cast at hm
     have xB : |(x : ℝ) + τ * 2 ^ T| ≤ 0.25 * 2 ^ T + 6 := by
-      have : |(x : ℝ) + τ * 2 ^ T| ≤ |(x : ℝ) - τ * 2 ^ T| + |2 * (τ * 2 ^ T)| := by
-        calc _ = |((x : ℝ) - τ * 2 ^ T) + 2 * (τ * 2 ^ T)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |(x : ℝ) + τ * 2 ^ T| ≤ |(x : ℝ) - τ * 2 ^ T| + |2 * (τ * 2 ^ T)| :=
+        abs_of_add ((x : ℝ) - τ * 2 ^ T) (2 * (τ * 2 ^ T)) (by ring)
       rw [abs_mul, abs_two, abs_of_nonneg (by positivity : 0 ≤ τ * 2 ^ T)] at this
       have : τ * 2 ^ T ≤ 1 / 8 * 2 ^ T := by gcongr
       linarith
@@ -517,9 +455,7 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
       calc _ ≤ (6 : ℝ) * (0.25 * 2 ^ T + 6) := by gcongr
         _ ≤ _ := by linarith
     have : |(x2 : ℝ) - x * x / 2 ^ T| ≤ 1 := by rw [abs_le]; constructor <;> linarith
-    calc _ = |((x2 : ℝ) - x * x / 2 ^ T) + ((x : ℝ) * x / 2 ^ T - τ ^ 2 * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add ((x2 : ℝ) - x * x / 2 ^ T) ((x : ℝ) * x / 2 ^ T - τ ^ 2 * 2 ^ T) (by ring)).trans (by linarith)
   -- the powers vanish from K on
   set K := T / 5 + 1 with hK
   have small : 63 * x2 ≤ 2 ^ T := by
@@ -559,7 +495,6 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
     · rw [zero k hk, Nat.zero_div, Nat.cast_zero, zero_sub, abs_neg, ite_eq_right (by omega), ite_eq_right (by omega),
         abs_of_nonneg (by positivity)]
       -- τ^(2k+1)·2^T ≤ 2^T/8^(2k+1) ≤ 2^-(k+1), as 32^k ≥ 2^T
-      have p₁ : τ ^ (2 * k + 1) ≤ (1 / 8) ^ (2 * k + 1) := by gcongr
       have p₂ : (2 : ℝ) ^ T ≤ 32 ^ k := by
         have : 2 ^ T ≤ 32 ^ k := by
           calc 2 ^ T ≤ 2 ^ (5 * k) := Nat.pow_le_pow_right (by norm_num) (by omega)
@@ -586,15 +521,13 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
         · have : (1 : ℝ) ≤ k := by exact_mod_cast Nat.one_le_iff_ne_zero.2 h₀
           nlinarith
       have h₃ : (0 : ℝ) ≤ (1 / 2) ^ (k + 1) := by positivity
-      calc _ = |(((oddPow T x x2 k / (2 * k + 1) : ℕ) : ℝ) - oddPow T x x2 k / (2 * k + 1))
-            + ((oddPow T x x2 k : ℝ) / (2 * k + 1) - τ ^ (2 * k + 1) * 2 ^ T / (2 * k + 1))| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by split_ifs at q ⊢ <;> linarith
+      exact (abs_of_add (((oddPow T x x2 k / (2 * k + 1) : ℕ) : ℝ)
+        - oddPow T x x2 k / (2 * k + 1)) ((oddPow T x x2 k : ℝ) / (2 * k + 1) - τ ^
+          (2 * k + 1) * 2 ^ T / (2 * k + 1)) (by ring)).trans (by split_ifs at q ⊢ <;> linarith)
   -- the sum
   have tail := atan_sub_atanSum (T + 1) τ₀
   have tail' : |arctan τ - atanSum (T + 1) τ| * 2 ^ T ≤ 1 / 500 := by
     refine (mul_le_mul_of_nonneg_right tail Bp.le).trans ?_
-    have : τ ^ (2 * (T + 1) + 1) ≤ (1 / 8) ^ (2 * (T + 1) + 1) := by gcongr
     have p : (2 : ℝ) ^ T * (1 / 8) ^ (2 * (T + 1) + 1) ≤ (1 / 2) ^ 9 := by
       rw [show 2 * (T + 1) + 1 = 2 * T + 3 by ring, pow_add, pow_mul, ← mul_assoc, ← mul_pow]
       have : (2 * (1 / 8 : ℝ) ^ 2) ^ T ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
@@ -659,12 +592,7 @@ theorem atanEighths_err {S j : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) (hj : j �
   have T₁ : ((S + 16 : ℕ) : ℝ) ≤ 8208 := by exact_mod_cast (by omega : S + 16 ≤ 8208)
   have e : 8 * σ / 2 ^ 16 - arctan (j / 8) * 2 ^ S = 8 * (σ - arctan τ * 2 ^ (S + 16)) / 2 ^ 16 := by
     rw [← h₈, pow_add]; field_simp
-  have m : |8 * σ / 2 ^ 16 - arctan (j / 8) * 2 ^ S| ≤ 1 / 2 := by
-    rw [e, abs_div, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 8), abs_of_pos (by norm_num : (0 : ℝ) < 2 ^ 16),
-      div_le_iff₀ (by norm_num)]
-    have : 0.3 * ((S + 16 : ℕ) : ℝ) + 9 ≤ 0.3 * 8208 + 9 := by linarith
-    push_cast at o this
-    nlinarith
+  have m : |8 * σ / 2 ^ 16 - arctan (j / 8) * 2 ^ S| ≤ 1 / 2 := by tri
   calc _ = |((nearDiv (8 * oddSeries (S + 16) t (t * t / 2 ^ (S + 16)) (S + 16 + 1)) (2 ^ 16) : ℝ) - 8 * σ / 2 ^ 16)
         + (8 * σ / 2 ^ 16 - arctan (j / 8) * 2 ^ S)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
@@ -678,7 +606,6 @@ theorem roundedDiv_zero (m : Mode) (d : ℕ) : roundedDiv m 0 d = 0 := by
 
 theorem arctan_add_step {C U τ : ℝ} (hC : |C| ≤ 1) (hτC : 0 ≤ τ * C) (hU : U = (τ - C) / (1 + τ * C)) (hU' : |U| < 1) :
     arctan C + arctan U = arctan τ := by
-  have d₀ : 0 < 1 + τ * C := by linarith
   have cu : C * U < 1 := by
     have : |C * U| < 1 := by
       rw [abs_mul]
@@ -694,7 +621,6 @@ theorem arctan_add_step {C U τ : ℝ} (hC : |C| ≤ 1) (hτC : 0 ≤ τ * C) (h
   have e₂ : C + U = τ * (1 + C ^ 2) / (1 + τ * C) := by
     rw [eq_div_iff dne]; linear_combination hU2
   rw [e₁, e₂]
-  have : (1 + C ^ 2) ≠ 0 := by positivity
   field_simp
 
 /-- **`atan_fixed`** for |τ| ≤ 1 known within `dt ≤ 7` units: within `dt + 5`. -/
@@ -714,9 +640,8 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
     calc _ = |(j : ℝ) - t / 2 ^ (S - 3)| := by congr 1; field_simp
       _ ≤ _ := hj'
   have tB : |(t : ℝ)| ≤ 2 ^ S + dt := by
-    have : |(t : ℝ)| ≤ |τ * 2 ^ S| + |(t : ℝ) - τ * 2 ^ S| := by
-      calc |(t : ℝ)| = |τ * 2 ^ S + ((t : ℝ) - τ * 2 ^ S)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |(t : ℝ)| ≤ |τ * 2 ^ S| + |(t : ℝ) - τ * 2 ^ S| :=
+      abs_of_add (τ * 2 ^ S) ((t : ℝ) - τ * 2 ^ S) (by ring)
     rw [abs_mul, abs_of_pos Bp] at this
     have : |τ| * 2 ^ S ≤ 1 * 2 ^ S := by gcongr
     linarith
@@ -731,8 +656,6 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
   set C : ℝ := j / 8 with hC
   have C₁ : |C| ≤ 1 := by
     rw [hC, abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 8), div_le_one (by norm_num)]; exact_mod_cast j₈
-  have c_eq : ((j * 2 ^ (S - 3) : ℤ) : ℝ) = C * 2 ^ S := by
-    push_cast; rw [hC, ← e8]; ring
   -- t and c have one sign, and so have τ and C
   have tC : 0 ≤ (t : ℝ) * C := by
     rcases lt_trichotomy j 0 with h | h | h
@@ -759,9 +682,7 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
       rw [hC, show (t : ℝ) / 2 ^ S - j / 8 = -((j - 8 * t / 2 ^ S) / 8) by ring, abs_neg, abs_div,
         abs_of_pos (by norm_num : (0 : ℝ) < 8)]
       linarith
-    calc _ = |(τ - (t : ℝ) / 2 ^ S) + ((t : ℝ) / 2 ^ S - C)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (τ - (t : ℝ) / 2 ^ S) ((t : ℝ) / 2 ^ S - C) (by ring)).trans (by linarith)
   have small : dt / 2 ^ S ≤ 1 / 2000000 := by
     rw [div_le_iff₀ Bp]; linarith
   have τC : 0 ≤ τ * C := by
@@ -780,7 +701,6 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
       · rw [abs_of_nonpos hc] at this
         have := (abs_le.1 τC₀).2
         nlinarith
-  have d₀ : 1 ≤ 1 + τ * C := by linarith
   set U := (τ - C) / (1 + τ * C) with hU
   have U₁ : |U| ≤ 0.0627 := by
     rw [hU, abs_div, abs_of_pos (show (0 : ℝ) < 1 + τ * C by linarith),
@@ -804,9 +724,8 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
       rw [show (t : ℝ) * C * 2 ^ S / 2 ^ S - τ * C * 2 ^ S = C * ((t : ℝ) - τ * 2 ^ S) by field_simp, abs_mul]
       calc |C| * |(t : ℝ) - τ * 2 ^ S| ≤ 1 * dt := by gcongr
         _ = dt := one_mul dt
-    calc _ = |((m : ℝ) - t * C * 2 ^ S / 2 ^ S) + ((t : ℝ) * C * 2 ^ S / 2 ^ S - τ * C * 2 ^ S)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add ((m : ℝ) - t * C * 2 ^ S / 2 ^ S) ((t : ℝ) * C * 2 ^ S / 2 ^ S - τ * C * 2 ^ S) (by ring)).trans
+      (by linarith)
   set den := 2 ^ S + m with hden
   have den₁ : (2 : ℝ) ^ S ≤ den := by rw [hden]; push_cast; linarith [(by exact_mod_cast m₀ : (0 : ℝ) ≤ m)]
   have den₀ : 0 < den.toNat := by
@@ -831,8 +750,6 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
     have split : ((t : ℝ) - C * 2 ^ S) * 2 ^ S / den - U * 2 ^ S
         = ((t : ℝ) - τ * 2 ^ S) * (2 ^ S / den) + (τ - C) * (D - den) * (2 ^ S * 2 ^ S / (den * D)) := by
       have : (den : ℝ) ≠ 0 := by linarith
-      have : D ≠ 0 := by linarith
-      have : 1 + τ * C ≠ 0 := by linarith
       have : 1 + C * τ ≠ 0 := by rw [mul_comm]; linarith
       rw [hU, hD]; field_simp; ring
     have k₁ : (2 : ℝ) ^ S / den ≤ 1 := by rw [div_le_one (by linarith)]; exact den₁
@@ -860,7 +777,8 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
   have a := atanSeries_err (by omega) U₁ (by linarith) uU
   -- the table
   have tab := atanEighths_err hS hS' (j := j.natAbs) (by have := Int.abs_eq_natAbs j; omega)
-  have arcC : |((if j < 0 then -atanEighths S j.natAbs else atanEighths S j.natAbs : ℤ) : ℝ) - arctan C * 2 ^ S| ≤ 1 := by
+  have arcC : |((if j < 0 then -atanEighths S j.natAbs else atanEighths S j.natAbs : ℤ) : ℝ) - arctan C * 2 ^ S|
+    ≤ 1 := by
     split_ifs with h
     · have : ((j.natAbs : ℕ) : ℝ) = -j := by rw [Nat.cast_natAbs, Int.cast_abs, abs_of_neg (by exact_mod_cast h)]
       rw [this] at tab
@@ -894,8 +812,7 @@ theorem top_ratio {p q : ℕ} (hq : 0 < q) (hpq : p ≤ q) :
   have mono : p / 2 ^ sh ≤ q / 2 ^ sh := Nat.div_le_div_right hpq
   rcases Nat.eq_zero_or_pos sh with h | h
   · rw [h, pow_zero, Nat.div_one, Nat.div_one]
-    refine ⟨hq, hpq, ?_⟩
-    rw [sub_self, abs_zero]; positivity
+    tri
   · have big : 2 ^ (sh + 57) ≤ q := Nat.lt_size.1 (by omega)
     have Q₁ : 2 ^ 57 ≤ q / 2 ^ sh := by
       rw [Nat.le_div_iff_mul_le (by positivity), ← pow_add, add_comm]; exact big
@@ -922,19 +839,17 @@ theorem top_ratio {p q : ℕ} (hq : 0 < q) (hpq : p ≤ q) :
       rw [abs_div, abs_of_pos c₀]; gcongr; rw [abs_le]; constructor <;> linarith
     have r₂ : |P * (Q - c) / (c * Q)| ≤ 1 / c := by
       have P₀ : 0 ≤ P := by positivity
-      rw [abs_div, abs_mul, abs_of_nonneg P₀, abs_of_pos (by positivity : 0 < c * Q), div_le_div_iff₀ (by positivity) c₀]
+      rw [abs_div, abs_mul, abs_of_nonneg P₀, abs_of_pos (by positivity : 0 < c * Q),
+        div_le_div_iff₀ (by positivity) c₀]
       have : |Q - c| ≤ 1 := by rw [abs_le]; constructor <;> linarith
       calc P * |Q - c| * c ≤ Q * 1 * c := by gcongr
         _ = 1 * (c * Q) := by ring
     have : 1 / c ≤ 1 / 2 ^ 57 := by gcongr
-    calc _ ≤ |(a - P) / c| + |P * (Q - c) / (c * Q)| := abs_add_le _ _
-      _ ≤ 1 / 2 ^ 57 + 1 / 2 ^ 57 := by linarith
-      _ ≤ _ := by norm_num
+    tri
 
 /-- **`atan_exact`** of n/d, `d > 0`, at scales from 2^24 to 2^8192: within 5 units. -/
 theorem atanExact_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {n d : ℤ} (hd : 0 < d) :
     |(atanExact S n d : ℝ) - arctan ((n : ℝ) / d) * 2 ^ S| ≤ 5 := by
-  have Bp : (0 : ℝ) < 2 ^ S := by positivity
   set N := n.natAbs with hN
   set D := d.natAbs with hD
   have D₀ : 0 < D := by omega
@@ -950,11 +865,8 @@ theorem atanExact_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {n d : ℤ} (
   set ph := p / 2 ^ sh
   set qh := q / 2 ^ sh
   set j := (16 * ph + qh) / (2 * qh) with hj
-  have q₀' : (0 : ℝ) < q := by exact_mod_cast q₀
   have qh₀' : (0 : ℝ) < qh := by exact_mod_cast qh₀
   set ρ : ℝ := p / q with hρ
-  have ρ₀ : 0 ≤ ρ := by positivity
-  have ρ₁ : ρ ≤ 1 := by rw [hρ, div_le_one q₀']; exact_mod_cast pq
   -- j = round(8·ph/qh)
   have j₁ : 2 * qh * j ≤ 16 * ph + qh := by rw [hj, mul_comm]; exact Nat.div_mul_le_self _ _
   have j₂ : 16 * ph + qh < 2 * qh * (j + 1) := by
@@ -969,10 +881,10 @@ theorem atanExact_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {n d : ℤ} (
       field_simp; ring
     rw [abs_le]
     constructor
-    · have : -1 * (2 * (qh : ℝ)) < 2 * qh * j - (16 * ph + qh) := by linarith
-      have : -1 < (2 * (qh : ℝ) * j - (16 * ph + qh)) / (2 * qh) := by rw [lt_div_iff₀ (by positivity)]; linarith
+    · have : -1 < (2 * (qh : ℝ) * j - (16 * ph + qh)) / (2 * qh) := by rw [lt_div_iff₀ (by positivity)]; linarith
       linarith
-    · have : (2 * (qh : ℝ) * j - (16 * ph + qh)) / (2 * qh) ≤ 0 := div_nonpos_of_nonpos_of_nonneg (by linarith) (by positivity)
+    · have : (2 * (qh : ℝ) * j - (16 * ph + qh)) / (2 * qh) ≤ 0 :=
+        div_nonpos_of_nonpos_of_nonneg (by linarith) (by positivity)
       linarith
   have j₈ : j ≤ 8 := by
     have m' : (ph : ℝ) ≤ qh := by exact_mod_cast mono
@@ -985,26 +897,15 @@ theorem atanExact_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {n d : ℤ} (
   have C₀ : 0 ≤ C := by positivity
   have C₁ : |C| ≤ 1 := by
     rw [abs_of_nonneg C₀, hC, div_le_one (by norm_num)]; exact_mod_cast j₈
-  have ρC : |ρ - C| ≤ 1 / 16 + 1 / 2 ^ 55 := by
-    have h₁ : |(ph : ℝ) / qh - C| ≤ 1 / 16 := by
-      rw [hC, show (ph : ℝ) / qh - j / 8 = -(((j : ℝ) - 8 * ((ph : ℝ) / qh)) / 8) by ring, abs_neg, abs_div,
-        abs_of_pos (by norm_num : (0 : ℝ) < 8)]
-      linarith
-    have h₂ : |ρ - (ph : ℝ) / qh| ≤ 1 / 2 ^ 55 := by rw [abs_sub_comm]; exact top
-    calc |ρ - C| = |(ρ - (ph : ℝ) / qh) + ((ph : ℝ) / qh - C)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
   have ρC₀ : 0 ≤ ρ * C := by positivity
   set U := (ρ - C) / (1 + ρ * C) with hU
   have U₁ : |U| ≤ 0.0627 := by
     rw [hU, abs_div, abs_of_pos (show (0 : ℝ) < 1 + ρ * C by linarith),
       div_le_iff₀ (show (0 : ℝ) < 1 + ρ * C by linarith)]
-    have : (1 : ℝ) / 2 ^ 55 ≤ 0.0001 := by norm_num
-    nlinarith
+    tri
   -- u, the reduced argument
   set den := 8 * q + j * p with hden
   have den₀ : 0 < den := by omega
-  have den₀' : (0 : ℝ) < den := by exact_mod_cast den₀
   set u := nearDiv ((((8 * p : ℕ) : ℤ) - ((j * q : ℕ) : ℤ)) * 2 ^ S) den with hu
   have uE := nearDiv_err ((((8 * p : ℕ) : ℤ) - ((j * q : ℕ) : ℤ)) * 2 ^ S) den₀
   rw [← hu] at uE
@@ -1078,7 +979,8 @@ theorem coreSpec_atan {W : ℕ} {v : ℤ} {e : ℕ} {y : ℝ} (h : |(v : ℝ) - 
 /-- **`atan_core`** is within its error at every precision up to 2^8000, for n/d as the code holds it. -/
 theorem atanCore_spec {W : ℕ} (hW : 16 ≤ W) (hW' : W ≤ 8000) {n d : ℤ} (hd : 0 < d) :
     CoreSpec (atanCore n d W) (arctan ((n : ℝ) / d)) W :=
-  coreSpec_atan (by have := atanExact_err (S := W + 10) (by omega) (by omega) (n := n) hd; push_cast at this ⊢; linarith)
+  coreSpec_atan
+    (by have := atanExact_err (S := W + 10) (by omega) (by omega) (n := n) hd; push_cast at this ⊢; linarith)
     (by norm_num)
 
 theorem atanSeries_zero (S : ℕ) : atanSeries S 0 = 0 := by
@@ -1122,8 +1024,6 @@ theorem atan2R_swap (y x : ℝ) (hy : y ≠ 0) : atan2R y x = (if y < 0 then -(�
 
 theorem ratDiv_spec {an ad bn bd : ℤ} (ha : 0 < ad) (hb : 0 < bd) (hbn : bn ≠ 0) :
     0 < (ratDiv an ad bn bd).2 ∧ ((ratDiv an ad bn bd).1 : ℝ) / (ratDiv an ad bn bd).2 = (an / ad) / (bn / bd) := by
-  have ha' : (0 : ℝ) < ad := by exact_mod_cast ha
-  have hb' : (0 : ℝ) < bd := by exact_mod_cast hb
   have hbn' : (bn : ℝ) ≠ 0 := by exact_mod_cast hbn
   unfold ratDiv
   split_ifs with h
@@ -1135,8 +1035,6 @@ theorem ratDiv_spec {an ad bn bd : ℤ} (ha : 0 < ad) (hb : 0 < bd) (hbn : bn �
       · positivity
     · push_cast; field_simp
 
-theorem piQ_near (S : ℕ) : |(piQ S : ℝ) - π * 2 ^ S| ≤ 1 := piQ_err S
-
 /-- **`atan2_core`** is within its error at every precision up to 2^8000, for y = yn/yd and x = xn/xd as the code holds
 them. -/
 theorem atan2Core_spec {W : ℕ} (hW : 16 ≤ W) (hW' : W ≤ 8000) {yn yd xn xd : ℤ} (hy : 0 < yd) (hx : 0 < xd) :
@@ -1145,9 +1043,9 @@ theorem atan2Core_spec {W : ℕ} (hW : 16 ≤ W) (hW' : W ≤ 8000) {yn yd xn xd
   have hx' : (0 : ℝ) < xd := by exact_mod_cast hx
   have ex : ∀ a b : ℤ, 0 < b → |(atanExact (W + 10) a b : ℝ) - arctan ((a : ℝ) / b) * 2 ^ (W + 10)| ≤ 5 :=
     fun a b hb => atanExact_err (by omega) (by omega) hb
-  have pq := piQ_near (W + 10)
+  have pq := piQ_err (W + 10)
   have pq' : |(piQ (W + 9) : ℝ) - π / 2 * 2 ^ (W + 10)| ≤ 1 := by
-    have := piQ_near (W + 9)
+    have := piQ_err (W + 9)
     rwa [show (π : ℝ) * 2 ^ (W + 9) = π / 2 * 2 ^ (W + 10) by rw [pow_succ]; ring] at this
   unfold atan2Core
   dsimp only

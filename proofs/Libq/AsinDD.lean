@@ -73,7 +73,8 @@ def ddArcFull (acos : Bool) (x : DD α) : DD α :=
   if acos then b.ddAtan2 true w x else b.ddAtan2 true x w
 
 /-- `Set::arc_value` of either set. -/
-def ddArc [FloorSemiring α] (full acos : Bool) (x : DD α) : DD α := if full then b.ddArcFull acos x else b.ddArcLean acos x
+def ddArc [FloorSemiring α] (full acos : Bool) (x : DD α) : DD α :=
+  if full then b.ddArcFull acos x else b.ddArcLean acos x
 
 end Machine
 
@@ -85,11 +86,9 @@ def sinApprox (j : ℕ) : ℚ := sinSum 8 ((j : ℚ) * (355 / 113) / 128)
 theorem sinApprox_near {j : ℕ} (hj : j ≤ 64) : |(sinApprox j : ℝ) - sin (j * (π / 128))| ≤ 4.7e-7 := by
   have π₁ := pi_gt_d6; have π₂ := pi_lt_d6
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
-  have j₀ : (0 : ℝ) ≤ j := by positivity
   set x : ℚ := (j : ℚ) * (355 / 113) / 128 with hx
   have xv : (x : ℝ) = j * (355 / 113) / 128 := by rw [hx]; push_cast; ring
-  have x₁ : |(x : ℝ)| ≤ 1.6 := by
-    rw [xv, abs_of_nonneg (by positivity)]; nlinarith
+  have x₁ : |(x : ℝ)| ≤ 1.6 := by tri
   have s₁ := sin_sub_sinSum 7 (x : ℝ)
   have s₂ : |(x : ℝ)| ^ (2 * 7 + 3) / ((2 * 7 + 3).factorial : ℝ) ≤ 1e-9 := by
     calc _ ≤ (1.6 : ℝ) ^ (2 * 7 + 3) / ((2 * 7 + 3).factorial : ℝ) := by gcongr
@@ -103,10 +102,7 @@ theorem sinApprox_near {j : ℕ} (hj : j ≤ 64) : |(sinApprox j : ℝ) - sin (j
       _ ≤ _ := by norm_num
   unfold sinApprox
   rw [sinSum_cast, ← hx]
-  rw [abs_sub_comm] at s₁
-  calc _ = |(sinSum 8 (x : ℝ) - sin x) + (sin (x : ℝ) - sin (j * (π / 128)))| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 /-- The step's reach, and what an index k leaves for m: [(k − ½)/128, (k + ½)/128] with the rounding, up to √½. -/
 def stepDelta : ℚ := 171 / 10000
@@ -120,7 +116,8 @@ def stepOk (k : ℕ) : Bool :=
   let S := sinApprox j
   let C := sinApprox (64 - j)
   let δ := stepDelta
-  j ≤ 32 && 0 ≤ C - sinErr && stepHigh k ≤ min ((S - sinErr) * (1 - δ ^ 2 / 2)) (S - sinErr) + (C - sinErr) * (δ - δ ^ 3 / 6)
+  j ≤ 32 && 0 ≤ C - sinErr && stepHigh k
+    ≤ min ((S - sinErr) * (1 - δ ^ 2 / 2)) (S - sinErr) + (C - sinErr) * (δ - δ ^ 3 / 6)
     && (S + sinErr) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96) - (C - sinErr) * (δ - δ ^ 3 / 6) ≤ stepLow k
 
 set_option maxHeartbeats 4000000 in
@@ -132,7 +129,7 @@ theorem angle_of_ends {j : ℕ} (j₁ : j ≤ 32) {m δ : ℝ} (δ₀ : 0 < δ) 
       + ((sinApprox (64 - j) : ℝ) - 4.7e-7) * (δ - δ ^ 3 / 6))
     (dn : ((sinApprox j : ℝ) + 4.7e-7) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96)
       - ((sinApprox (64 - j) : ℝ) - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ m) : |arcsin m - j * (π / 128)| ≤ δ := by
-  have π₀ := pi_pos; have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
+  have π₁ := pi_gt_d4
   have j₁' : (j : ℝ) ≤ 32 := by exact_mod_cast j₁
   set θ := (j : ℝ) * (π / 128)
   have θ₀ : 0 ≤ θ := by positivity
@@ -202,7 +199,8 @@ theorem step_angle {k : ℕ} (hk : k < 92) {m : ℝ} (h₁ : (stepLow k : ℝ) �
       Rat.cast_ofNat] at this
     convert this using 3 <;> norm_num [stepDelta, sinErr]
   · have := (Rat.cast_le (K := ℝ)).2 dn
-    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat] at this
+    simp only
+      [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat] at this
     convert this using 3 <;> norm_num [stepDelta, sinErr]
 
 end Libq

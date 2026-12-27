@@ -5,9 +5,9 @@ public import Libq.Determinism
 /-!
 # A function of one input on the double tier
 
-What every such function shares: how the tier reads the input, the precisions of the integer path, and that the integer
-path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound. `Tiers.lean` adds the
-double-double tier.
+What every such function shares: how the tier reads the input, the precisions of the integer path,
+and that the integer path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound.
+`Tiers.lean` adds the double-double tier.
 -/
 
 @[expose] public section
@@ -24,7 +24,6 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
   have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 ^ 66 := by
     have : (1 : ℝ) / 2 ^ 66 = 2 ^ (-66 : ℤ) := by norm_num
     rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  have small : (1 : ℝ) / 2 ^ 66 ≤ 1 / 2 := by norm_num
   have hU := U_val
   have pos : ∀ j : ℤ, 0 < j → |b.inputDouble p q j - j * p / q| ≤ 4.01 * U * |b.inputDouble p q j| := fun j hj => by
     have j₁ : (1 : ℝ) ≤ j := by exact_mod_cast hj
@@ -34,7 +33,6 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
     obtain ⟨a₁, a₂⟩ := b.rnd_between (x := p) (by linarith)
     obtain ⟨c₁, c₂⟩ := b.rnd_between (x := q) (by linarith)
     have a₀ : 1 / 2 ≤ b.rnd p := by rw [hU] at a₁; linarith
-    have c₀ : 1 / 2 ≤ b.rnd q := by rw [hU] at c₁; linarith
     have m₀ : 1 / 2 ≤ j * b.rnd p := by nlinarith
     obtain ⟨m₁, m₂⟩ := b.rnd_between (x := j * b.rnd p) (by linarith)
     have hjp : (1 : ℝ) ≤ j * p := by nlinarith
@@ -48,7 +46,7 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
         _ ≤ j * (p * (1 + U)) * (1 + U) := by gcongr
         _ ≤ _ := by rw [hU]; linarith
     have q₀ : (0 : ℝ) < q := by linarith
-    have r₀ : 0 < b.rnd q := by linarith
+    have r₀ : 0 < b.rnd q := by tri
     set y : ℝ := j * p / q with hy
     have yq : y * q = j * p := by rw [hy]; field_simp
     have y₀ : 1 / 2 ^ 64 ≤ y := by
@@ -66,16 +64,11 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
         _ ≤ y * q * ((1 + 3.002 * U) * (1 - U)) := by rw [yq]; gcongr; rw [hU]; norm_num
         _ = y * (1 + 3.002 * U) * (q * (1 - U)) := by ring
         _ ≤ _ := by gcongr
-    have d₀ : (2 : ℝ) ^ (-1022 : ℤ) ≤ b.rnd (j * b.rnd p) / b.rnd q := by
-      refine tiny.trans (le_trans ?_ d₁)
-      rw [hU]; norm_num at y₀ ⊢; linarith
+    have d₀ : (2 : ℝ) ^ (-1022 : ℤ) ≤ b.rnd (j * b.rnd p) / b.rnd q := by tri
     obtain ⟨e₁, e₂⟩ := b.rnd_between d₀
     unfold Machine.inputDouble
     generalize b.rnd (j * b.rnd p) / b.rnd q = d at *
-    have x₀ : 0 < b.rnd d := by
-      have : 0 < d := lt_of_lt_of_le (by positivity) d₀
-      rw [hU] at e₁; linarith
-    have y₁ : 0 < y := lt_of_lt_of_le (by positivity) y₀
+    have x₀ : 0 < b.rnd d := by tri
     rw [abs_of_pos x₀, abs_le]
     rw [hU] at *
     norm_num at *
@@ -114,7 +107,8 @@ theorem round_err (m : Mode) (x : ℝ) : |x - round m x| ≤ 1 := by
 theorem fpDecide_bound (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
     (hr : U * |v| ≤ bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) : bound * o.factor ≤ 0.8 := by
   have b₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
-  have e₁ := b.fpDecide_sound h hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
+  have e₁ :=
+    b.fpDecide_sound h hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
   have e₂ := b.fpDecide_sound h hv hb hr (y := v + 5 / 4 * bound)
     (by rw [sub_add_cancel_left, abs_neg, abs_of_pos (by positivity)]) hj
   have r₁ := abs_le.1 (round_err o.mode (o.index (v - 5 / 4 * bound)))
@@ -124,7 +118,8 @@ theorem fpDecide_bound (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv :
   linarith [r₁.1, r₂.2]
 
 /-- A rounding to nearest, and a floor, stay within half an integer and one. -/
-theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : ℝ} (h : round m x = round m y) : |x - y| ≤ 1 := by
+theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : ℝ} (h : round m x = round m y) :
+    |x - y| ≤ 1 := by
   rcases hm with hm | rfl
   · have half : ∀ x : ℝ, |x - round m x| ≤ 1 / 2 := fun x => by
       have f₁ := Int.floor_le x; have f₂ := Int.lt_floor_add_one x
@@ -145,12 +140,14 @@ theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : �
     rw [abs_le]; constructor <;> linarith
 
 /-- More closely: the interval lies within one step of the index, where a directed mode decides as the floor does. -/
-theorem fpDecide_bound' (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
+theorem fpDecide_bound' (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v)
+    (hb : 2 ^ (-500 : ℤ) ≤ bound)
     (hr : U * |v| ≤ bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) : bound * o.factor ≤ 0.4 := by
   have b₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
   have key : ∀ o' : Out, o'.Small → o'.factor = o.factor → (o'.mode.isNearest = true ∨ o'.mode = .floor) →
       (∃ j, b.fpDecide o' v bound = some j) → bound * o.factor ≤ 0.4 := fun o' h' hf hm ⟨j, hj⟩ => by
-    have e₁ := b.fpDecide_sound h' hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
+    have e₁ :=
+      b.fpDecide_sound h' hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
     have e₂ := b.fpDecide_sound h' hv hb hr (y := v + 5 / 4 * bound)
       (by rw [sub_add_cancel_left, abs_neg, abs_of_pos (by positivity)]) hj
     have s := (abs_le.1 (round_same hm (e₁.symm.trans e₂))).1
@@ -185,6 +182,17 @@ noncomputable def Reading.double (b : Build) (x : ℚ) : Reading → ℝ
   | .exact => x
   | .index p q j => b.inputDouble p q j
 
+/-- The double read for `x`, and how near it is. -/
+theorem reading_near (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) :
+    IsDouble (rd.double b x) ∧ |rd.double b x - x| ≤ 1 / 2 ^ 50 * |rd.double b x| := by
+  cases rd with
+  | exact => exact ⟨h, by simp only [Reading.double, sub_self, abs_zero]; positivity⟩
+  | index p q j =>
+    obtain ⟨p₀, q₀, -, q₁, e⟩ := h
+    have near := inputDouble_err b p₀ q₀ q₁ j
+    rw [show (j * p / q : ℝ) = x by rw [e]; push_cast; rfl] at near
+    exact ⟨b.rnd_double _, near⟩
+
 /-- The precisions of `evaluate`: the start `W`, two doublings, and the deep step where it goes further. -/
 def precisions (W deepExtra : ℕ) : List ℕ :=
   [W, 2 * W, 4 * W] ++ if 4 * W < W + min deepExtra 2048 then [W + min deepExtra 2048] else []
@@ -216,21 +224,19 @@ theorem exists_deep (W extra : ℕ) : ∃ V ∈ precisions W extra, W + min extr
   · exact ⟨W + min extra 2048, by simp, le_rfl⟩
   · exact ⟨4 * W, by simp, by omega⟩
 
-/-- A kernel's result that decides leaves room around the true value, 5/4 of its bound from the kernel's, so an interval of
-the integer path that fits there decides as well. -/
+/-- A kernel's result that decides leaves room around the true value, 5/4 of its bound from the kernel's,
+so an interval of the integer path that fits there decides as well. -/
 theorem decide_of_fp' (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv : IsDouble v)
     (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) {j : ℤ}
     (hj : b.fpDecide o v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
     (hn : |v - y| + 2 * a.error * 2 ^ (-a.scale) ≤ 5 / 4 * bound) : (o.decide a).isSome := by
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   obtain ⟨l₁, l₂⟩ := ha.le
   -- both ends are values that the kernel's result decides too
-  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j := fun n h => by
+  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j :=
+    fun n h => by
     rw [o.exactIndex_eq]
     refine (b.fpDecide_sound ho hv hb hr ?_ hj).symm
-    calc |v - n * 2 ^ (-a.scale)| = |(v - y) - (n * 2 ^ (-a.scale) - y)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by linarith
+    tri
   have lo := ends (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
   have hi := ends (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
   unfold Out.decide

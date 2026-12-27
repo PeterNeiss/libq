@@ -5,8 +5,8 @@ public import Libq.Tan
 /-!
 # tan of the double tier
 
-`trig_k::tan` and `fp_attempt_tan` (include/q/math/detail/fp.hpp, tiers.hpp): the quotient of the sin and cos polynomials.
-Next to a pole its bound says nothing, but there no result decides.
+`trig_k::tan` and `fp_attempt_tan` (include/q/math/detail/fp.hpp, tiers.hpp): the quotient of the sin and cos
+polynomials. Next to a pole its bound says nothing, but there no result decides.
 -/
 
 @[expose] public section
@@ -41,9 +41,7 @@ theorem quot_err {n d N D α β h : ℝ} (hn : |n - N| ≤ α * |N| + h) (hd : |
     d ≠ 0 ∧ |n / d - N / D| ≤ 1.0102 * ((α + β) * |N / D| + h / |D|) := by
   have Dp := abs_pos.2 D₀
   have dD : 0.99 * |D| ≤ |d| := by
-    have : |D| ≤ |d| + |d - D| := by
-      calc |D| = |d - (d - D)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |D| ≤ |d| + |d - D| := by tri
     nlinarith
   have dp : 0 < |d| := by linarith
   have d₀ := abs_pos.1 dp
@@ -56,7 +54,6 @@ theorem quot_err {n d N D α β h : ℝ} (hn : |n - N| ≤ α * |N| + h) (hd : |
         rw [abs_mul, abs_mul]; gcongr
     _ = ((α + β) * |N / D| + h / |D|) * |D| * |D| := by rw [← q]; field_simp; ring
     _ ≤ 1.0102 * ((α + β) * |N / D| + h / |D|) * (|d| * |D|) := by
-      have p : 0 ≤ (α + β) * |N / D| + h / |D| := by positivity
       have : |D| ≤ 1.0102 * |d| := by linarith
       calc _ = ((α + β) * |N / D| + h / |D|) * |D| * |D| := rfl
         _ ≤ ((α + β) * |N / D| + h / |D|) * (1.0102 * |d|) * |D| := by gcongr
@@ -82,7 +79,8 @@ theorem rest_slope {r : ℝ} (hr : |r| ≤ rTrig) : |r| ≤ 1.5711 * (|sin r| * 
     have s : 0 ≤ sin r := sin_nonneg_of_nonneg_of_le_pi h (by rw [rTrig_val] at hr; linarith [pi_gt_three])
     rw [abs_of_nonneg s]; exact pos r h hr
   · rw [e] at hr ⊢
-    have s : 0 ≤ sin (-r) := sin_nonneg_of_nonneg_of_le_pi (by linarith) (by rw [rTrig_val] at hr; linarith [pi_gt_three])
+    have s : 0 ≤ sin (-r) :=
+      sin_nonneg_of_nonneg_of_le_pi (by linarith) (by rw [rTrig_val] at hr; linarith [pi_gt_three])
     have := pos (-r) (by linarith) hr
     rw [sin_neg] at s this; rw [cos_neg] at this
     rw [abs_of_nonpos (by linarith)]; exact this
@@ -124,23 +122,11 @@ theorem sinPoly_rel (b : Build) {N : ℕ} (h : 3 ≤ N ∧ N ≤ 9) {r : ℝ} (h
   generalize b.horner b.sinCoef (b.rnd (r * r)) N 0 = H at *
   have k₄ := b.rnd_err (r * H)
   set X := ((sinPolyErr N : ℚ) : ℝ) / (sinMin : ℚ) with hX
-  have X₀ : 0 ≤ X := by positivity
   have X₁ : X ≤ 0.0011 := by rw [hX, div_le_iff₀ (by linarith)]; linarith
   have k₅ : |r| * ((sinPolyErr N : ℚ) : ℝ) ≤ X * |sin r| := by
     calc |r| * ((sinPolyErr N : ℚ) : ℝ) = X * ((sinMin : ℚ) * |r|) := by rw [hX]; field_simp
       _ ≤ _ := by gcongr
-  have k₆ : |r * H| ≤ (1 + X) * |sin r| := by
-    calc |r * H| = |sin r + (r * H - sin r)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
-  have U₀ := U_pos
-  have k₇ : U * |r * H| ≤ U * ((1 + X) * |sin r|) := by gcongr
-  have k₈ : X * (U * |sin r|) ≤ 0.0011 * (U * |sin r|) := by gcongr
-  have k₉ : 0 ≤ X * |sin r| := by positivity
-  have k₁₀ : 0 ≤ U * |sin r| := by positivity
-  calc |b.rnd (r * H) - sin r| = |(b.rnd (r * H) - r * H) + (r * H - sin r)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 theorem cosPoly_rel (b : Build) {N : ℕ} (h : 3 ≤ N ∧ N ≤ 10) {r : ℝ} (hr : |r| ≤ rTrig) :
     |b.cosPoly N r - cos r| ≤ ((cosPolyErr N / cosMin : ℚ) : ℝ) * |cos r| ∧ 0.7 ≤ cos r := by
@@ -157,6 +143,132 @@ theorem cosPoly_rel (b : Build) {N : ℕ} (h : 3 ≤ N ∧ N ≤ 10) {r : ℝ} (
   push_cast
   calc ((cosPolyErr N : ℚ) : ℝ) = (cosPolyErr N : ℚ) / (cosMin : ℚ) * (cosMin : ℚ) := by field_simp
     _ ≤ _ := by gcongr
+
+/-- Both polynomials at a rest r: their relative errors, and how they add up to `tanRel`. -/
+theorem tanPoly_rel (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10) {r : ℝ} (r₁ : |r| ≤ rTrig) :
+    ∃ α β, 0 ≤ α ∧ α ≤ 0.0012 ∧ 0 ≤ β ∧ β ≤ 0.0014 ∧ 0.998 * (α + β) + 2.571 * U ≤ ((tanRel NS NC : ℚ) : ℝ)
+      ∧ |b.sinPoly NS r - sin r| ≤ α * |sin r| + η ∧ |b.cosPoly NC r - cos r| ≤ β * |cos r| ∧ 0.7 ≤ cos r
+      ∧ 0.69 ≤ |b.cosPoly NC r| := by
+  set α : ℝ := ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) * 1.002 with hα
+  set β : ℝ := ((cosPolyErr NC / cosMin : ℚ) : ℝ) with hβ
+  have sm : (0.89 : ℚ) ≤ sinMin ∧ (0.7 : ℚ) ≤ cosMin := by constructor <;> decide +kernel
+  have eS := sinPolyErr_le hS.1 hS.2
+  have eC := cosPolyErr_le hC.1 hC.2
+  have u₀ : (0 : ℚ) < u := by unfold u; norm_num
+  have α₀ : 0 ≤ α := by
+    have : (0 : ℚ) ≤ sinPolyErr NS / sinMin + u := by
+      have := div_nonneg eS.1 (by linarith [sm.1] : (0 : ℚ) ≤ sinMin); linarith
+    have : (0 : ℝ) ≤ ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) := by exact_mod_cast this
+    rw [hα]; linarith
+  have β₀ : 0 ≤ β := by
+    have : (0 : ℚ) ≤ cosPolyErr NC / cosMin := div_nonneg eC.1 (by linarith [sm.2])
+    rw [hβ]; exact_mod_cast this
+  have α₁ : α ≤ 0.0012 := by
+    have : sinPolyErr NS / sinMin + u ≤ 0.0011 := by
+      have : sinPolyErr NS / sinMin ≤ 0.0010999 := by rw [div_le_iff₀ (by linarith [sm.1])]; linarith [sm.1, eS.2]
+      have : u ≤ 0.0000001 := by unfold u; norm_num
+      linarith
+    have : ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) ≤ ((0.0011 : ℚ) : ℝ) := by exact_mod_cast this
+    rw [hα]; norm_num at this ⊢; linarith
+  have β₁ : β ≤ 0.0014 := by
+    have : cosPolyErr NC / cosMin ≤ 0.0014 := by rw [div_le_iff₀ (by linarith [sm.2])]; linarith [sm.2, eC.2]
+    have : ((cosPolyErr NC / cosMin : ℚ) : ℝ) ≤ ((0.0014 : ℚ) : ℝ) := by exact_mod_cast this
+    rw [hβ]; norm_num at this ⊢; exact this
+  have R : ((tanRel NS NC : ℚ) : ℝ) = α / 1.002 + β + 2.571 * U := by
+    rw [tanRel, hα, hβ]; push_cast; rw [u_cast]; ring
+  have s₁ := sinPoly_rel b hS r₁
+  obtain ⟨c₁, c₂⟩ := cosPoly_rel b hC r₁
+  rw [← hα] at s₁
+  rw [← hβ] at c₁
+  refine ⟨α, β, α₀, α₁, β₀, β₁, ?_, s₁, c₁, c₂, ?_⟩
+  · have : 0.998 * α ≤ α / 1.002 := by rw [le_div_iff₀ (by norm_num)]; linarith
+    linarith
+  · have h₂ : β * |cos r| ≤ 0.0014 * |cos r| := by gcongr
+    tri [le_abs_self (cos r)]
+
+/-- **The quotient of the polynomials** at a rest r, for k quadrants: its error against tan of the angle y that they
+give, relative by `P`, the errors of both polynomials. For an odd k, r is not next to a pole (`far`). -/
+theorem tan_quotient (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10) {r : ℝ} (r₁ : |r| ≤ rTrig)
+    {k : ℤ} (far : k % 2 = 1 → 1 / 2 ^ 120 ≤ |sin r|) {t : ℝ}
+    (tv : t = if k % 2 = 1 then b.rnd (-b.cosPoly NC r / b.sinPoly NS r) else b.rnd (b.sinPoly NS r / b.cosPoly NC r)) :
+    ∃ P, 0 ≤ P ∧ P ≤ 0.0026 ∧ 0.998 * P + 2.571 * U ≤ ((tanRel NS NC : ℚ) : ℝ) ∧ Real.cos (r + k * (π / 2)) ≠ 0
+      ∧ |r| * (1 + Real.tan (r + k * (π / 2)) ^ 2) ≤ 1.5711 * |Real.tan (r + k * (π / 2))|
+      ∧ |r| * |Real.tan (r + k * (π / 2))| ≤ 1.5711
+      ∧ |t - Real.tan (r + k * (π / 2))| ≤ 1.0103 * (P * |Real.tan (r + k * (π / 2))|)
+          + 1.003 * (U * |Real.tan (r + k * (π / 2))|) + 4 * η
+      ∧ |Real.tan (r + k * (π / 2))| ≤ 1.0027 * |t| + 5 * η := by
+  have hη := η_pos
+  have hU := U_val
+  obtain ⟨α, β, α₀, α₁, β₀, β₁, R, s₁, c₁, c₂, c₀⟩ := tanPoly_rel b hS hC r₁
+  have slope := rest_slope r₁
+  set y : ℝ := r + k * (π / 2)
+  obtain ⟨q₁, q₂⟩ := tan_quadrant r k
+  have value : Real.cos y ≠ 0 ∧ |r| * (1 + Real.tan y ^ 2) ≤ 1.5711 * |Real.tan y|
+      ∧ |t - Real.tan y| ≤ 1.0103 * ((α + β) * |Real.tan y|) + 1.003 * (U * |Real.tan y|) + 4 * η := by
+    set s := b.sinPoly NS r
+    set c := b.cosPoly NC r
+    have Cp : |cos r| = cos r := abs_of_pos (by linarith)
+    by_cases odd : k % 2 = 1
+    · -- −c/s: s is not near 0, as the quotient is not near the bound's limit
+      rw [ite_eq_left odd] at tv
+      obtain ⟨T₁, T₂⟩ := q₁ odd
+      have e := b.rnd_err (-c / s)
+      rw [← tv] at e
+      set q := -c / s
+      have Sp : 0 < |sin r| := lt_of_lt_of_le (by positivity) (far odd)
+      have S₀ := abs_pos.1 Sp
+      have s₂ : |s - sin r| ≤ (α + 1e-6 * U) * |sin r| := by
+        have : η ≤ 1e-6 * U * |sin r| := by
+          have h₁ := η_le_200; have h₂ := far odd; rw [hU]; norm_num at h₁ h₂ ⊢; linarith
+        linarith
+      obtain ⟨-, d⟩ :=
+        quot_err (n := -c) (N := -cos r) (h := 0) (by rw [add_zero, abs_neg, ← neg_sub', abs_neg]; exact c₁) s₂ S₀ β₀
+        (by have := U_pos; linarith) (by rw [hU]; norm_num; linarith) le_rfl
+      rw [← T₁, zero_div, add_zero] at d
+      set T := Real.tan y
+      refine ⟨T₂ S₀, ?_, ?_⟩
+      · have : 1 + T ^ 2 = 1 / |sin r| ^ 2 := by
+          rw [T₁, sq_abs]; field_simp; linarith [sin_sq_add_cos_sq r]
+        have Ta : |T| = cos r / |sin r| := by rw [T₁, abs_div, abs_neg, Cp]
+        rw [this, Ta]
+        calc |r| * (1 / |sin r| ^ 2) ≤ 1.5711 * (|sin r| * cos r) * (1 / |sin r| ^ 2) := by gcongr
+          _ = _ := by field_simp
+      · have T₀ := abs_nonneg T
+        have ab : (β + (α + 1e-6 * U)) * |T| ≤ 0.0027 * |T| := by gcongr; rw [hU]; norm_num; linarith
+        have qT : |q| ≤ 1.0029 * |T| := by
+          tri
+        tri
+    · rw [ite_eq_right odd] at tv
+      obtain ⟨T₁, T₂⟩ := q₂ odd
+      have C₀ : cos r ≠ 0 := by linarith
+      have e := b.rnd_err (s / c)
+      rw [← tv] at e
+      set q := s / c
+      obtain ⟨-, d⟩ := quot_err s₁ c₁ C₀ α₀ β₀ (by linarith) hη.le
+      rw [← T₁, Cp] at d
+      set T := Real.tan y
+      have ηC : η / cos r ≤ 1.43 * η := by rw [div_le_iff₀ (by linarith)]; nlinarith
+      refine ⟨T₂ C₀, ?_, ?_⟩
+      · have : 1 + T ^ 2 = 1 / cos r ^ 2 := by
+          rw [T₁]; field_simp; linarith [sin_sq_add_cos_sq r]
+        have Ta : |T| = |sin r| / cos r := by rw [T₁, abs_div, Cp]
+        rw [this, Ta]
+        calc |r| * (1 / cos r ^ 2) ≤ 1.5711 * (|sin r| * cos r) * (1 / cos r ^ 2) := by gcongr
+          _ = _ := by field_simp
+      · tri
+  obtain ⟨cy, v₁, v₂⟩ := value
+  set T := Real.tan y
+  have T₀ := abs_nonneg T
+  have rT : |r| * |T| ≤ 1.5711 := by
+    rcases T₀.eq_or_lt with h | h
+    · rw [← h]; norm_num
+    · have : |r| * |T| * |T| ≤ 1.5711 * |T| := by
+        have : |r| * T ^ 2 = |r| * |T| * |T| := by rw [← sq_abs T]; ring
+        linarith [abs_nonneg r]
+      exact le_of_mul_le_mul_right this h
+  refine ⟨α + β, by positivity, by linarith, R, cy, v₁, rT, v₂, ?_⟩
+  have abT : (α + β) * |T| ≤ 0.0026 * |T| := by gcongr; linarith
+  tri
 
 set_option maxHeartbeats 1000000 in
 /-- **The kernel**: within its bound of tan, away from a pole (`near`), which a decision guarantees. -/
@@ -185,175 +297,45 @@ theorem tan_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 �
       calc (2 : ℝ) ^ (-1075 + ((200 : ℕ) : ℤ)) ≤ 2 ^ (-109 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
         _ ≤ _ := by linarith [(by positivity : (0 : ℝ) < 2 ^ (-109 : ℤ))]
     exact h₁.trans A₁
-  -- the constants
-  set α : ℝ := ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) * 1.002 with hα
-  set β : ℝ := ((cosPolyErr NC / cosMin : ℚ) : ℝ) with hβ
-  have sm : (0.89 : ℚ) ≤ sinMin ∧ (0.7 : ℚ) ≤ cosMin := by constructor <;> decide +kernel
-  have eS := sinPolyErr_le hS.1 hS.2
-  have eC := cosPolyErr_le hC.1 hC.2
-  have u₀ : (0 : ℚ) < u := by unfold u; norm_num
-  have α₀ : 0 ≤ α := by
-    have : (0 : ℚ) ≤ sinPolyErr NS / sinMin + u := by have := div_nonneg eS.1 (by linarith [sm.1] : (0 : ℚ) ≤ sinMin); linarith
-    have : (0 : ℝ) ≤ ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) := by exact_mod_cast this
-    rw [hα]; linarith
-  have β₀ : 0 ≤ β := by
-    have : (0 : ℚ) ≤ cosPolyErr NC / cosMin := div_nonneg eC.1 (by linarith [sm.2])
-    rw [hβ]; exact_mod_cast this
-  have α₁ : α ≤ 0.0012 := by
-    have : sinPolyErr NS / sinMin + u ≤ 0.0011 := by
-      have : sinPolyErr NS / sinMin ≤ 0.0010999 := by rw [div_le_iff₀ (by linarith [sm.1])]; linarith [sm.1, eS.2]
-      have : u ≤ 0.0000001 := by unfold u; norm_num
-      linarith
-    have : ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) ≤ ((0.0011 : ℚ) : ℝ) := by exact_mod_cast this
-    rw [hα]; norm_num at this ⊢; linarith
-  have β₁ : β ≤ 0.0014 := by
-    have : cosPolyErr NC / cosMin ≤ 0.0014 := by rw [div_le_iff₀ (by linarith [sm.2])]; linarith [sm.2, eC.2]
-    have : ((cosPolyErr NC / cosMin : ℚ) : ℝ) ≤ ((0.0014 : ℚ) : ℝ) := by exact_mod_cast this
-    rw [hβ]; norm_num at this ⊢; exact this
-  have R : ((tanRel NS NC : ℚ) : ℝ) = α / 1.002 + β + 2.571 * U := by
-    rw [tanRel, hα, hβ]; push_cast; rw [u_cast]; ring
-  have s₁ := sinPoly_rel b hS r₁
-  obtain ⟨c₁, c₂⟩ := cosPoly_rel b hC r₁
-  rw [← hα] at s₁
-  rw [← hβ] at c₁
-  have slope := rest_slope r₁
+  set t := b.tan NS NC x with ht
+  have tv : t = if k % 2
+    = 1 then b.rnd (-b.cosPoly NC r / b.sinPoly NS r) else b.rnd (b.sinPoly NS r / b.cosPoly NC r) := rfl
+  -- −c/s: s is not near 0, as the quotient is not near the bound's limit
+  have far : k % 2 = 1 → 1 / 2 ^ 120 ≤ |sin r| := fun odd => by
+    obtain ⟨α, -, -, α₁, -, -, -, s₁, -, -, c₀⟩ := tanPoly_rel b hS hC r₁
+    have S₁ : α * |sin r| ≤ 0.0012 * |sin r| := by gcongr
+    have s₀ : b.sinPoly NS r ≠ 0 := fun h => np ⟨odd, h⟩
+    rw [ite_eq_left odd] at tv
+    set s := b.sinPoly NS r
+    set c := b.cosPoly NC r
+    have qs : |-c / s| * |s| = |c| := by rw [abs_div, abs_neg]; field_simp
+    have e := b.rnd_err (-c / s)
+    rw [← tv] at e
+    set q := -c / s
+    have qt : |q| ≤ 1.001 * |t| + 2 * η := by tri
+    have h₁ : A * |q| ≤ 0.001 := by
+      have : A * |q| ≤ A * (1.001 * |t| + 2 * η) := by gcongr
+      have : A * η ≤ 1 * η := by gcongr; exact A₂.trans (by norm_num)
+      have := η_tri; norm_num at this; linarith
+    have h₂ : 0.69 * A ≤ 0.001 * |s| := by
+      calc 0.69 * A ≤ |c| * A := by gcongr
+        _ = A * |q| * |s| := by rw [← qs]; ring
+        _ ≤ _ := by gcongr
+    norm_num at A₁ ⊢; tri
+  obtain ⟨P, P₀, P₁, PR, cy, v₁, rT, v₂, Tt⟩ := tan_quotient b hS hC r₁ far tv
   -- y is the argument whose tan the polynomials give
   set y : ℝ := r + k * (π / 2) with hy
   have xy : x - y = -(r - (x - k * (π / 2))) := by rw [hy]; ring
   have δ : |x - y| ≤ 1.0001 * U * |r| + A + 2 * η := by rw [xy, abs_neg]; exact r₃
-  obtain ⟨q₁, q₂⟩ := tan_quadrant r k
-  -- the value against tan y, and the argument's own rounding there
-  set t := b.tan NS NC x with ht
-  have value : Real.cos y ≠ 0 ∧ |r| * (1 + Real.tan y ^ 2) ≤ 1.5711 * |Real.tan y|
-      ∧ |t - Real.tan y| ≤ 1.0103 * ((α + β) * |Real.tan y|) + 1.003 * (U * |Real.tan y|) + 4 * η := by
-    have tv : t = if k % 2 = 1 then b.rnd (-b.cosPoly NC r / b.sinPoly NS r) else b.rnd (b.sinPoly NS r / b.cosPoly NC r) := rfl
-    have pole : ¬(k % 2 = 1 ∧ b.sinPoly NS r = 0) := np
-    set s := b.sinPoly NS r
-    set c := b.cosPoly NC r
-    have Cp : |cos r| = cos r := abs_of_pos (by linarith)
-    have c₀ : 0.69 ≤ |c| := by
-      have h₁ : |cos r| ≤ |c| + |c - cos r| := by
-        calc |cos r| = |c - (c - cos r)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      have h₂ : β * |cos r| ≤ 0.0014 * |cos r| := by gcongr
-      have h₃ := c₁
-      rw [Cp] at h₁ h₂ h₃; linarith
-    by_cases odd : k % 2 = 1
-    · -- −c/s: s is not near 0, as the quotient is not near the bound's limit
-      rw [ite_eq_left odd] at tv
-      obtain ⟨T₁, T₂⟩ := q₁ odd
-      have s₀ : s ≠ 0 := fun h => pole ⟨odd, h⟩
-      have qs : |-c / s| * |s| = |c| := by rw [abs_div, abs_neg]; field_simp
-      have e := b.rnd_err (-c / s)
-      rw [← tv] at e
-      set q := -c / s
-      have qt : |q| ≤ 1.001 * |t| + 2 * η := by
-        have : |q| ≤ |t| + |t - q| := by
-          calc |q| = |t - (t - q)| := by congr 1; ring
-            _ ≤ _ := abs_sub _ _
-        rw [hU] at e; linarith [abs_nonneg t]
-      have big : 600 * A ≤ |s| := by
-        have h₁ : A * |q| ≤ 0.001 := by
-          have : A * |q| ≤ A * (1.001 * |t| + 2 * η) := by gcongr
-          have : A * η ≤ 1 * η := by gcongr; exact A₂.trans (by norm_num)
-          have : η ≤ 1e-9 := by have := η_le_200; norm_num at this ⊢; linarith
-          linarith
-        have : 0.69 * A ≤ 0.001 * |s| := by
-          calc 0.69 * A ≤ |c| * A := by gcongr
-            _ = A * |q| * |s| := by rw [← qs]; ring
-            _ ≤ _ := by gcongr
-        linarith
-      have ηs : η * 2 ^ 200 ≤ |s| := ηA.trans (by linarith)
-      have S₁ : |s| ≤ 1.01 * |sin r| := by
-        have h₁ : |s| ≤ |sin r| + |s - sin r| := by
-          calc |s| = |sin r + (s - sin r)| := by congr 1; ring
-            _ ≤ _ := abs_add_le _ _
-        have : α * |sin r| ≤ 0.0012 * |sin r| := by gcongr
-        norm_num at ηs; linarith
-      have Sp : 0 < |sin r| := by have := abs_pos.2 s₀; linarith
-      have S₀ := abs_pos.1 Sp
-      have s₂ : |s - sin r| ≤ (α + 1e-6 * U) * |sin r| := by
-        have : η ≤ 1e-6 * U * |sin r| := by rw [hU]; norm_num at ηs ⊢; linarith
-        linarith
-      obtain ⟨-, d⟩ := quot_err (n := -c) (N := -cos r) (h := 0) (by rw [add_zero, abs_neg, ← neg_sub', abs_neg]; exact c₁) s₂ S₀ β₀
-        (by have := U_pos; linarith) (by rw [hU]; norm_num; linarith) le_rfl
-      rw [← T₁, zero_div, add_zero] at d
-      set T := Real.tan y
-      refine ⟨T₂ S₀, ?_, ?_⟩
-      · have : 1 + T ^ 2 = 1 / |sin r| ^ 2 := by
-          rw [T₁, sq_abs]; field_simp; linarith [sin_sq_add_cos_sq r]
-        have Ta : |T| = cos r / |sin r| := by rw [T₁, abs_div, abs_neg, Cp]
-        rw [this, Ta]
-        calc |r| * (1 / |sin r| ^ 2) ≤ 1.5711 * (|sin r| * cos r) * (1 / |sin r| ^ 2) := by gcongr
-          _ = _ := by field_simp
-      · have T₀ := abs_nonneg T
-        have ab : (β + (α + 1e-6 * U)) * |T| ≤ 0.0027 * |T| := by gcongr; rw [hU]; norm_num; linarith
-        have qT : |q| ≤ 1.0029 * |T| := by
-          calc |q| = |T + (q - T)| := by congr 1; ring
-            _ ≤ _ := abs_add_le _ _
-            _ ≤ _ := by linarith
-        have Uq : U * |q| ≤ U * (1.0029 * |T|) := by have := U_pos; gcongr
-        have UT : 0 ≤ U * |T| := mul_nonneg U_pos.le T₀
-        have p : 0 ≤ (α + β) * |T| := by positivity
-        calc |t - T| = |(t - q) + (q - T)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-          _ ≤ _ := by linarith
-    · rw [ite_eq_right odd] at tv
-      obtain ⟨T₁, T₂⟩ := q₂ odd
-      have C₀ : cos r ≠ 0 := by linarith
-      have e := b.rnd_err (s / c)
-      rw [← tv] at e
-      set q := s / c
-      obtain ⟨-, d⟩ := quot_err s₁ c₁ C₀ α₀ β₀ (by linarith) hη.le
-      rw [← T₁, Cp] at d
-      set T := Real.tan y
-      have ηC : η / cos r ≤ 1.43 * η := by rw [div_le_iff₀ (by linarith)]; nlinarith
-      refine ⟨T₂ C₀, ?_, ?_⟩
-      · have : 1 + T ^ 2 = 1 / cos r ^ 2 := by
-          rw [T₁]; field_simp; linarith [sin_sq_add_cos_sq r]
-        have Ta : |T| = |sin r| / cos r := by rw [T₁, abs_div, Cp]
-        rw [this, Ta]
-        calc |r| * (1 / cos r ^ 2) ≤ 1.5711 * (|sin r| * cos r) * (1 / cos r ^ 2) := by gcongr
-          _ = _ := by field_simp
-      · have T₀ := abs_nonneg T
-        have ab : (α + β) * |T| ≤ 0.0026 * |T| := by gcongr; linarith
-        have qT : |q| ≤ 1.0027 * |T| + 1.5 * η := by
-          calc |q| = |T + (q - T)| := by congr 1; ring
-            _ ≤ _ := abs_add_le _ _
-            _ ≤ _ := by linarith
-        have Uq : U * |q| ≤ U * (1.0027 * |T| + 1.5 * η) := by have := U_pos; gcongr
-        have UT : 0 ≤ U * |T| := mul_nonneg U_pos.le T₀
-        have Uη : U * η ≤ 0.001 * η := by gcongr; rw [hU]; norm_num
-        have p : 0 ≤ (α + β) * |T| := by positivity
-        calc |t - T| = |(t - q) + (q - T)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-          _ ≤ _ := by linarith
-  obtain ⟨cy, v₁, v₂⟩ := value
   set T := Real.tan y
   have T₀ := abs_nonneg T
   have t₀ := abs_nonneg t
-  have UT : 0 ≤ U * |T| := mul_nonneg U_pos.le T₀
-  have abT : (α + β) * |T| ≤ 0.0026 * |T| := by gcongr; linarith
-  have U₁ : U * |T| ≤ 0.00001 * |T| := by gcongr; rw [hU]; norm_num
-  have Tt : |T| ≤ 1.0027 * |t| + 5 * η := by
-    have : |T| ≤ |t| + |t - T| := by
-      calc |T| = |t - (t - T)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    linarith
-  -- the argument's error is small against the distance to a pole
-  have rT : |r| * |T| ≤ 1.5711 := by
-    rcases T₀.eq_or_lt with h | h
-    · rw [← h]; norm_num
-    · have : |r| * |T| * |T| ≤ 1.5711 * |T| := by
-        have : |r| * T ^ 2 = |r| * |T| * |T| := by rw [← sq_abs T]; ring
-        linarith [abs_nonneg r]
-      exact le_of_mul_le_mul_right this h
   have rr : |r| ≤ 0.79 := by rw [rTrig_val] at r₁; norm_num at r₁ ⊢; linarith
   have η₁ : η ≤ 1e-9 * A := by norm_num at ηA ⊢; linarith
   have AT : A * |T| ≤ 1.0028 / 4096 := by
     have h₁ : A * |T| ≤ A * (1.0027 * |t| + 5 * η) := by gcongr
-    have h₂ : A * η ≤ A * 1e-9 := by gcongr; exact η₁.trans (by have := A₂.trans (by norm_num : (1 : ℝ) / 2 ^ 80 ≤ 1); linarith)
-    have h₃ : A ≤ 1e-9 := A₂.trans (by norm_num)
+    have h₂ : A * η ≤ A * 1e-9 := by
+      gcongr; exact η₁.trans (by have := A₂.trans (by norm_num : (1 : ℝ) / 2 ^ 80 ≤ 1); linarith)
     have h₄ : A * |t| ≤ 1 / 4096 := near
     norm_num at *; linarith
   have small : |x - y| * (1 + |T|) ≤ 1 / 256 := by
@@ -361,9 +343,8 @@ theorem tan_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 �
     have h₂ : η * |T| ≤ 1e-9 * (A * |T|) := by
       calc η * |T| ≤ 1e-9 * A * |T| := by gcongr
         _ = _ := by ring
-    have h₃ : U * (|r| * |T|) ≤ U * 1.5711 := by have := U_pos; gcongr
-    have h₄ : U * |r| ≤ U * 0.79 := by have := U_pos; gcongr
-    have h₅ : A ≤ 1e-9 := A₂.trans (by norm_num)
+    have h₃ : U * (|r| * |T|) ≤ U * 1.5711 := by gcongr
+    have h₄ : U * |r| ≤ U * 0.79 := by gcongr
     rw [hU] at h₁ h₃ h₄
     norm_num at *; linarith
   obtain ⟨cx, m⟩ := tan_move (x := y) (y := x) cy small
@@ -372,12 +353,10 @@ theorem tan_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 �
   have T2 : 1 + T ^ 2 ≤ 1.0056 * (1 + t ^ 2) := by
     rw [← sq_abs T, ← sq_abs t]
     have h₁ : |T| ^ 2 ≤ (1.0027 * |t| + 5 * η) ^ 2 := by gcongr
-    have h₂ : η ≤ 1e-9 := η₁.trans (by have := A₂.trans (by norm_num : (1 : ℝ) / 2 ^ 80 ≤ 1); linarith)
     nlinarith
   have m₁ : |x - y| * (1 + T ^ 2) ≤ 1.0001 * 1.5711 * (U * |T|) + 1.001 * (A * (1 + T ^ 2)) := by
-    have p : 0 ≤ 1 + T ^ 2 := by positivity
     have h₁ : |x - y| * (1 + T ^ 2) ≤ (1.0001 * U * |r| + A + 2 * η) * (1 + T ^ 2) := by gcongr
-    have h₂ : U * (|r| * (1 + T ^ 2)) ≤ U * (1.5711 * |T|) := by have := U_pos; gcongr
+    have h₂ : U * (|r| * (1 + T ^ 2)) ≤ U * (1.5711 * |T|) := by gcongr
     have h₃ : η * (1 + T ^ 2) ≤ 1e-9 * A * (1 + T ^ 2) := by gcongr
     have h₄ : 0 ≤ A * (1 + T ^ 2) := by positivity
     linarith
@@ -385,72 +364,44 @@ theorem tan_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 �
     calc _ ≤ A * (1.0056 * (1 + t ^ 2)) := by gcongr
       _ = _ := by ring
   have At : A ≤ (1 + t ^ 2) * A := le_mul_of_one_le_left A₀.le (by nlinarith [sq_nonneg t])
-  have ab : (α + β) * |T| ≤ 1.0027 * ((α + β) * |t|) + η := by
-    calc (α + β) * |T| ≤ (α + β) * (1.0027 * |t| + 5 * η) := by gcongr
-      _ = 1.0027 * ((α + β) * |t|) + (α + β) * (5 * η) := by ring
-      _ ≤ 1.0027 * ((α + β) * |t|) + 0.0026 * (5 * η) := by gcongr; linarith
+  have ab : P * |T| ≤ 1.0027 * (P * |t|) + η := by
+    calc P * |T| ≤ P * (1.0027 * |t| + 5 * η) := by gcongr
+      _ = 1.0027 * (P * |t|) + P * (5 * η) := by ring
+      _ ≤ 1.0027 * (P * |t|) + 0.0026 * (5 * η) := by gcongr
       _ ≤ _ := by linarith
-  have Ut : U * |T| ≤ 1.0027 * (U * |t|) + η := by
-    calc U * |T| ≤ U * (1.0027 * |t| + 5 * η) := by have := U_pos; gcongr
-      _ = 1.0027 * (U * |t|) + U * (5 * η) := by ring
-      _ ≤ 1.0027 * (U * |t|) + 0.001 * (5 * η) := by gcongr; rw [hU]; norm_num
-      _ ≤ _ := by linarith
-  have split : 0.998 * (α * |t|) + β * |t| + 2.571 * (U * |t|) ≤ ((tanRel NS NC : ℚ) : ℝ) * |t| := by
-    have : 0.998 * α ≤ α / 1.002 := by rw [le_div_iff₀ (by norm_num)]; linarith
-    calc _ = (0.998 * α + β + 2.571 * U) * |t| := by ring
-      _ ≤ _ := by rw [R]; gcongr
-  have p₁ : 0 ≤ α * |t| := by positivity
-  have p₂ : 0 ≤ β * |t| := by positivity
+  have Ut : U * |T| ≤ 1.0027 * (U * |t|) + η := by tri
+  have split : 0.998 * (P * |t|) + 2.571 * (U * |t|) ≤ ((tanRel NS NC : ℚ) : ℝ) * |t| := by
+    calc _ = (0.998 * P + 2.571 * U) * |t| := by ring
+      _ ≤ _ := by gcongr
+  have p₁ : 0 ≤ P * |t| := by positivity
   have p₃ : 0 ≤ U * |t| := mul_nonneg U_pos.le t₀
-  calc |t - Real.tan x| = |(t - T) - (Real.tan x - T)| := by congr 1; ring
-    _ ≤ _ := abs_sub _ _
-    _ ≤ _ := by
-      have : (α + β) * |t| = α * |t| + β * |t| := by ring
-      rw [this] at ab
-      generalize ((tanRel NS NC : ℚ) : ℝ) * |t| = r' at *
-      generalize (α + β) * |T| = P at *
-      generalize U * |T| = V at *
-      generalize |x - y| * (1 + T ^ 2) = M at *
-      generalize A * (1 + T ^ 2) = W at *
-      generalize (1 + t ^ 2) * A = Q at *
-      generalize α * |t| = a at *
-      generalize β * |t| = c at *
-      generalize U * |t| = d at *
-      linarith only [v₂, m, m₁, m₂, At, ab, Ut, p₁, p₂, p₃, η₁, A₀, split]
+  have := abs_sub (t - T) (Real.tan x - T)
+  rw [sub_sub_sub_cancel_right] at this
+  linarith only [this, v₂, m, m₁, m₂, At, ab, Ut, p₁, p₃, η₁, A₀, split]
 
 /-! ## The double tier -/
 
 theorem tanSlope_bounds (b : Build) (n : ℕ) (t : ℝ) :
     0.9999 * (1 + t ^ 2) ≤ b.tanSlope n t ∧ b.tanSlope n t ≤ 1.0001 * (1 + t ^ 2) := by
-  have hU := U_val
-  have hη : η ≤ 1e-9 := by have := η_le_200; norm_num at this ⊢; linarith
   have tt : 0 ≤ t * t := mul_self_nonneg t
   have e := abs_le.1 (b.prod_err n t t)
   rw [abs_of_nonneg tt] at e
-  have p₀ : 0 ≤ b.prod n t t := by
-    unfold Machine.prod; split_ifs
-    · exact tt
-    · exact b.rnd_nonneg tt
+  have p₀ : 0 ≤ b.prod n t t := b.prod_nonneg _ tt
   have r := abs_le.1 (b.rnd_err (1 + b.prod n t t))
   rw [abs_of_nonneg (by linarith)] at r
   unfold Machine.tanSlope
-  rw [hU] at e r
-  norm_num at hη
-  constructor <;> nlinarith [e.1, e.2, r.1, r.2]
+  tri
 
 /-- The code's bound, as it is rounded, against its formula. -/
 theorem tanBound_ge (b : Build) {Rel AbsX t x : ℝ} (hR : 0 ≤ Rel) (hA : 2 ^ (-109 : ℤ) ≤ AbsX) :
     2 ^ (-500 : ℤ) ≤ b.tanBound Rel AbsX t x
       ∧ 0.99 * (Rel * |t| + (1 + t ^ 2) * (AbsX * max 1 |x|)) ≤ b.tanBound Rel AbsX t x := by
-  have hU := U_val
-  have hη := η_pos
-  have A₀ : 0 < AbsX := lt_of_lt_of_le (by positivity) hA
   have ηA : η ≤ 1e-9 * AbsX := by
     have h₁ := η_le_200
     have : (2 : ℝ) ^ (-109 : ℤ) = 1 / 2 ^ 109 := by norm_num
     rw [this] at hA
     norm_num at h₁ hA ⊢; linarith
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny_eq
   have m₁ : (1 : ℝ) ≤ max 1 |x| := le_max_left _ _
   obtain ⟨s₁, -⟩ := tanSlope_bounds b 46 t
   have T₁ : 1 ≤ 1 + t ^ 2 := by nlinarith [sq_nonneg t]
@@ -461,39 +412,31 @@ theorem tanBound_ge (b : Build) {Rel AbsX t x : ℝ} (hR : 0 ≤ Rel) (hA : 2 ^ 
   have q₂ : 0.9998 * ((1 + t ^ 2) * AbsX) ≤ q := by
     have h₁ : 0.9999 * (1 + t ^ 2) * AbsX ≤ b.tanSlope 46 t * AbsX := by gcongr
     have h₂ : 1 * AbsX ≤ (1 + t ^ 2) * AbsX := by gcongr
-    rw [hU] at q₁; norm_num at ηA; linarith
+    tri
   have q₀ : 0 ≤ q := b.rnd_nonneg (by positivity)
   have m₀ : 0 ≤ max 1 |x| := by linarith
   have p₂ := prod_ge b 45 q₀ m₀
   have p₃ : 0.9997 * ((1 + t ^ 2) * (AbsX * max 1 |x|)) ≤ b.prod 45 q (max 1 |x|) := by
     have h₁ : 0.9998 * ((1 + t ^ 2) * AbsX) * max 1 |x| ≤ q * max 1 |x| := by gcongr
     have h₂ : 1 * (AbsX * 1) ≤ (1 + t ^ 2) * (AbsX * max 1 |x|) := by gcongr
-    rw [hU] at p₂; norm_num at ηA; linarith
+    tri
   have R₀ : 0 ≤ Rel * |t| := by positivity
-  have P₀ : 0 ≤ (1 + t ^ 2) * (AbsX * max 1 |x|) := by positivity
-  have n₁ : 0 ≤ b.prod 44 Rel |t| := by
-    unfold Machine.prod; split_ifs
-    · exact R₀
-    · exact b.rnd_nonneg R₀
+  have n₁ : 0 ≤ b.prod 44 Rel |t| := b.prod_nonneg _ R₀
   change 2 ^ (-500 : ℤ) ≤ b.rnd (b.rnd (b.prod 44 Rel |t| + b.prod 45 q (max 1 |x|)) + 1 / 2 ^ 500) ∧ _
     ≤ b.rnd (b.rnd (b.prod 44 Rel |t| + b.prod 45 q (max 1 |x|)) + 1 / 2 ^ 500)
   rw [e]
   have h₂ : 1 * (AbsX * 1) ≤ (1 + t ^ 2) * (AbsX * max 1 |x|) := by gcongr
   generalize b.prod 44 Rel |t| = P at *
   generalize b.prod 45 q (max 1 |x|) = Q at *
-  have sum₀ : 0 ≤ P + Q := by linarith
+  have sum₀ : 0 ≤ P + Q := by tri
   have r₁ := rnd_ge b sum₀
   have r₀ := b.rnd_nonneg sum₀
   generalize b.rnd (P + Q) = S at *
   have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
   constructor
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
+  · exact b.zpow_le_rnd (by linarith)
   · have r₂ := rnd_ge b (by linarith : 0 ≤ S + 2 ^ (-500 : ℤ))
-    generalize (2 : ℝ) ^ (-500 : ℤ) = τ at *
-    generalize (1 + t ^ 2) * (AbsX * max 1 |x|) = X at *
-    generalize Rel * |t| = Y at *
-    rw [hU] at *; norm_num at ηA; linarith
+    tri
 
 /-- The polynomial sizes and the constants of `trig_k` at the output's target. -/
 structure TanSize where
@@ -507,7 +450,8 @@ structure TanSize where
   hAbsX : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX
 
 /-- `fp_attempt_tan`: the value and its bound. -/
-noncomputable def tanValue (b : Build) (size : TanSize) (x : ℚ) (rd : Reading) : ℝ := b.tan size.NS size.NC (rd.double b x)
+noncomputable def tanValue (b : Build) (size : TanSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.tan size.NS size.NC (rd.double b x)
 noncomputable def tanAttemptBound (b : Build) (size : TanSize) (x : ℚ) (rd : Reading) : ℝ :=
   let t := tanValue b size x rd
   b.fpInputBound rd (b.tanBound size.Rel size.AbsX t (rd.double b x)) (rd.double b x) (b.tanSlope 47 t)
@@ -516,9 +460,10 @@ theorem sq_sum_le (a c : ℝ) : (1 + (a + c)) ^ 2 ≤ 3 * (1 + a ^ 2 + c ^ 2) :=
   linarith only [sq_nonneg (1 - a), sq_nonneg (1 - c), sq_nonneg (a - c)]
 
 set_option maxHeartbeats 1000000 in
-/-- **The double tier's result keeps its bound where it decides.** An input that is no double exactly needs a notch of at
-most 1 (`near_pole_ok`). -/
-theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {rd : Reading}
+/-- **The double tier's result keeps its bound where it decides.** An input that is no double exactly needs a notch of
+at most 1 (`near_pole_ok`). -/
+theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20)
+    {rd : Reading}
     (hrd : rd.Fits x) (fine : rd = .exact ∨ o.p ≤ o.q) (np : ¬b.tanPole size.NS (rd.double b x)) {j : ℤ}
     (hj : b.fpDecide o (tanValue b size x rd) (tanAttemptBound b size x rd) = some j) :
     KernelResult (tanValue b size x rd) (tanAttemptBound b size x rd) (Real.tan x) ∧ Real.cos x ≠ 0
@@ -534,15 +479,11 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
       · change |(x : ℝ)| ≤ _; linarith
       · change |(x : ℝ) - x| ≤ _; rw [sub_self, abs_zero]; positivity
     | index p q j =>
-      obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-      have near := inputDouble_err b p₀ q₀ q₁ j
-      have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-      rw [← e'] at near
+      have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
       refine ⟨b.rnd_double _, ?_, near⟩
       change |b.inputDouble p q j| ≤ _
-      have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| := by
-        calc _ = |(x : ℝ) + (b.inputDouble p q j - x)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| :=
+        abs_of_add (x : ℝ) (b.inputDouble p q j - x) (by ring)
       linarith
   obtain ⟨X₁, X₂, X₃⟩ := read
   unfold tanAttemptBound at hj ⊢
@@ -551,7 +492,6 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
   set X := rd.double b x with hX
   set t := b.tan size.NS size.NC X with ht
   have td : IsDouble t := by rw [ht]; unfold Machine.tan; dsimp only; split_ifs <;> exact b.rnd_double _
-  have t₀ := abs_nonneg t
   have T₁ : 1 ≤ 1 + t ^ 2 := by nlinarith [sq_nonneg t]
   have relU : 2.5 * U ≤ size.Rel := by
     have h₁ : (2571 / 1000 * u : ℚ) ≤ tanRel size.NS size.NC := by
@@ -564,7 +504,7 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
     rw [Rat.cast_mul, u_cast] at h₂
     have := U_pos; have := size.hRel
     push_cast at h₂; linarith
-  have R₀ : 0 ≤ size.Rel := le_trans (by have := U_pos; positivity) relU
+  have R₀ : 0 ≤ size.Rel := le_trans (by positivity) relU
   have p₀ : (0 : ℝ) < 2 ^ (-109 : ℤ) := by positivity
   have hAbs := size.hAbsX
   obtain ⟨ε, hε⟩ : ∃ ε : ℝ, ε = 2 ^ (-109 : ℤ) := ⟨_, rfl⟩
@@ -587,7 +527,6 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
   have Rt : 0 ≤ size.Rel * |t| := by positivity
   have Ut : U * |t| ≤ B := by
     have : 2.5 * (U * |t|) ≤ size.Rel * |t| := by rw [← mul_assoc]; gcongr
-    have := mul_nonneg U_pos.le t₀
     linarith
   -- what the decision says
   have d := fpDecide_bound b ho td (b₁.trans up) (Ut.trans up) hj
@@ -628,9 +567,7 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
     have h₁ : ((tanRel size.NS size.NC : ℚ) : ℝ) * |t| ≤ 1.001 * size.Rel * |t| := by gcongr; exact size.hRel
     refine k.trans ?_
     linarith
-  have TX : |Real.tan X| ≤ |t| + 1.05 * B := by
-    calc _ = |t - (t - Real.tan X)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
+  have TX : |Real.tan X| ≤ |t| + 1.05 * B := (abs_of_sub t (t - Real.tan X) (by ring)).trans (by linarith)
   have ηT : 1e9 * (η * (1 + t ^ 2)) ≤ 1.02 * B := by
     have h₁ := η_le_200
     have h₃ : ε * (1 + t ^ 2) ≤ 1.02 * B := by
@@ -694,9 +631,7 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
   refine ⟨result, move.1, ?_⟩
   -- 1 + tan² against the bound
   obtain ⟨-, -, -, c⟩ := result
-  have Tx : |Real.tan x| ≤ |t| + 1.2 * B' := by
-    calc _ = |t - (t - Real.tan x)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
+  have Tx : |Real.tan x| ≤ |t| + 1.2 * B' := (abs_of_sub t (t - Real.tan x) (by ring)).trans (by linarith)
   have h₁ : (1 + |Real.tan x|) ^ 2 ≤ 3 * (1 + t ^ 2) + 4.5 * (B' * B') := by
     calc _ ≤ (1 + (|t| + 1.2 * B')) ^ 2 := by gcongr
       _ ≤ 3 * (1 + |t| ^ 2 + (1.2 * B') ^ 2) := sq_sum_le _ _

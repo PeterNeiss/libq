@@ -5,9 +5,9 @@ public import Libq.SqrtCall
 /-!
 # sqrt decided in integers
 
-`exact_sqrt` (include/q/math/detail/tiers.hpp): the result's index is the root of a fraction X = i·N/D, or half of it for a
-mode to the nearest. A rounded root is at most one off ⌊√X⌋, and the remainder X − ⌊√X⌋² tells which and whether the root is
-exact. So the answer is the correctly rounded one, and the same in every build.
+`exact_sqrt` (include/q/math/detail/tiers.hpp): the result's index is the root of a fraction X = i·N/D,
+or half of it for a mode to the nearest. A rounded root is at most one off ⌊√X⌋, and the remainder X − ⌊√X⌋² tells which
+and whether the root is exact. So the answer is the correctly rounded one, and the same in every build.
 -/
 
 @[expose] public section
@@ -48,7 +48,8 @@ def ExactSqrtFits (dyadic : Bool) (i N D : ℕ) : Prop :=
 /-! ## The root -/
 
 /-- From a guess at most one off, up only where the code looks for it. -/
-theorem exactSqrt_step {dyadic : Bool} {t n x : ℤ} (n₀ : 0 ≤ n) (n₁ : n ≤ 2 ^ 53) (lo : n * n ≤ x) (hi : x < (n + 1) * (n + 1))
+theorem exactSqrt_step {dyadic : Bool} {t n x : ℤ} (n₀ : 0 ≤ n) (n₁ : n ≤ 2 ^ 53) (lo : n * n ≤ x)
+    (hi : x < (n + 1) * (n + 1))
     (t₁ : t ≤ n + 1) (t₀ : if dyadic then n ≤ t else n - 1 ≤ t) (tp : 0 ≤ t) :
     let r := Int.bmod (x - t * t) (2 ^ 64)
     let v := if r < 0 then (t - 1, r + (2 * (t - 1) + 1)) else (t, r)
@@ -178,7 +179,6 @@ theorem exactSqrtRoot_eq (b : Build) {dyadic : Bool} {i N D : ℕ} (h : ExactSqr
       have : (n : ℝ) ≤ 2 ^ 53 := T₁.trans (T₃.trans (by norm_num))
       exact_mod_cast this
     have hU := U_val
-    have ηs : η ≤ 1 / 10 ^ 60 := by have := η_le_200; norm_num at this ⊢; linarith
     -- what is read, and its root
     have near : |√(b.rnd X) - √X| ≤ 0.2504 := by
       rcases Nat.eq_zero_or_pos x with z | p
@@ -187,19 +187,17 @@ theorem exactSqrtRoot_eq (b : Build) {dyadic : Bool} {i N D : ℕ} (h : ExactSqr
       have r : |b.rnd X - X| ≤ 1.0001 * U * X := by
         have := b.rnd_err X
         rw [abs_of_nonneg X₀] at this
-        rw [hU] at *; norm_num at *; linarith
+        tri
       refine (sqrt_near (by linarith) r (by rw [hU]; norm_num)).trans ?_
-      calc 0.5006 * (1.0001 * U) * √X ≤ 0.5006 * (1.0001 * U) * 2 ^ 52 := by have := U_pos; gcongr
+      calc 0.5006 * (1.0001 * U) * √X ≤ 0.5006 * (1.0001 * U) * 2 ^ 52 := by gcongr
         _ ≤ _ := by rw [hU]; norm_num
     have near' : |s - √(b.rnd X)| ≤ 0.5001 := by
       have r := b.rnd_err √(b.rnd X)
       rw [← es, abs_of_nonneg (sqrt_nonneg _)] at r
-      have := (abs_le.1 near).2
-      rw [hU] at r; norm_num at *; linarith
-    have ⟨a₁, a₂⟩ := abs_le.1 near
+      tri
     have ⟨a₃, a₄⟩ := abs_le.1 near'
-    refine fin n₁ ?_ (Int.le_floor.2 (by push_cast; linarith))
-    have : ⌊s⌋ < (n : ℤ) + 2 := Int.floor_lt.2 (by push_cast; linarith)
+    refine fin n₁ ?_ (Int.le_floor.2 (by push_cast; tri))
+    have : ⌊s⌋ < (n : ℤ) + 2 := Int.floor_lt.2 (by push_cast; tri)
     omega
 
 /-! ## The index -/
@@ -252,10 +250,11 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
   have ml := Nat.mod_lt (i * N) hD
   rw [← hx] at dm
   by_cases w : (x : ℤ) - (n : ℤ) * n = 0 ∧ D ∣ i * N
-  · have e : x = n * n := by have := w.1; exact_mod_cast (by linarith : (x : ℤ) = n * n)
+  · have e : x = n * n := by exact_mod_cast (by linarith : (x : ℤ) = n * n)
     have r : ((i * N : ℕ) : ℝ) / D = (n : ℝ) * n := by
       rw [div_eq_iff D₀.ne', ← dm, Nat.dvd_iff_mod_eq_zero.1 w.2, e]; push_cast; ring
-    rw [r, sqrt_mul_self (by positivity), show (n : ℝ) = ((n : ℤ) : ℝ) by push_cast; rfl, round_root_whole m (by positivity)]
+    rw [r, sqrt_mul_self (by positivity), show (n : ℝ)
+      = ((n : ℤ) : ℝ) by push_cast; rfl, round_root_whole m (by positivity)]
     simp only [w, and_self, decide_true]
   · have strict : ((n * n * D : ℕ) : ℝ) < ((i * N : ℕ) : ℝ) := by
       have : n * n * D < i * N := by
@@ -269,8 +268,7 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
     have below : ((i * N : ℕ) : ℝ) < (((n + 1) * (n + 1) * D : ℕ) : ℝ) := by
       have : i * N < (n + 1) * (n + 1) * D := by
         have := Nat.mul_le_mul_right D (Nat.succ_le_of_lt s₂)
-        rw [Nat.succ_mul] at this
-        rw [← dm, mul_comm D x]; omega
+        tri
       exact_mod_cast this
     push_cast at strict below
     have T₁ : ((n : ℤ) : ℝ) < √((i * N : ℕ) / D : ℝ) := by
@@ -284,8 +282,8 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
 
 /-- The core's interval decides where every value next to the true one rounds the same way. -/
 theorem decide_const {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1) {j : ℤ}
-    (h : ∀ y' : ℝ, |y' - y| ≤ 2 * (a.error : ℝ) * 2 ^ (-a.scale) → round o.mode (o.index y') = j) : (o.decide a).isSome := by
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
+    (h : ∀ y' : ℝ, |y' - y| ≤ 2 * (a.error : ℝ) * 2 ^ (-a.scale) → round o.mode (o.index y') = j) :
+    (o.decide a).isSome := by
   obtain ⟨l₁, l₂⟩ := hh.le
   have lo := h (((a.value - a.error : ℤ) : ℝ) * 2 ^ (-a.scale))
     (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
@@ -316,7 +314,7 @@ theorem sqrtExact_none {x r : ℚ} (h : sqrtExact x = none) : r * r ≠ x := fun
 theorem sqrt_index (o : Out) {x X : ℝ} (hx : 0 ≤ x) (hX : X = (if o.mode.isNearest then 4 else 1) * x * o.factor ^ 2) :
     √X = √x * ((if o.mode.isNearest then 2 else 1) * o.factor)
       ∧ ∀ y : ℝ, o.index y = rootArg o.mode (y * ((if o.mode.isNearest then 2 else 1) * o.factor)) := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   constructor
   · rw [hX]
     split_ifs
@@ -327,10 +325,11 @@ theorem sqrt_index (o : Out) {x X : ℝ} (hx : 0 ≤ x) (hX : X = (if o.mode.isN
     rw [o.index_eq]
     split_ifs <;> ring
 
-/-- **`exact_sqrt` stores the same result as the integer path**, for x held as the index i, where i·N/D is x·(q/p)², or four
-times that for a mode to the nearest. Some precision V of the integer path resolves a root that is no fraction: M is a bound
-of √X. -/
-theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x) (hr : inRange = true → o.Holds √(x : ℝ)) {near W : ℕ}
+/-- **`exact_sqrt` stores the same result as the integer path**, for x held as the index i, where i·N/D is x·(q/p)²,
+or four times that for a mode to the nearest. Some precision V of the integer path resolves a root that is no fraction:
+M is a bound of √X. -/
+theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x) (hr : inRange = true → o.Holds √(x : ℝ))
+    {near W : ℕ}
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dyadic : Bool} {i N D : ℕ} (fits : ExactSqrtFits dyadic i N D)
     (hX : ((i * N : ℕ) : ℝ) / D = (if o.mode.isNearest then 4 else 1) * x * o.factor ^ 2)
@@ -340,12 +339,13 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       ∨ o.finish inRange (b.exactSqrtIndex o.mode dyadic i N D) = some s)
     (b₁ b₂ : Build) : (sqrtCall x near W quick).result o fast b₁ = (sqrtCall x near W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) ≤ x := by exact_mod_cast hx
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨e₁, e₂⟩ := sqrt_index o x₀ hX
   have right : ∀ b : Build, b.exactSqrtIndex o.mode dyadic i N D = round o.mode (o.index √(x : ℝ)) := fun b => by
     rw [exactSqrtIndex_eq b o.mode fits, e₁, e₂]
   have D₀ : (0 : ℝ) < D := by exact_mod_cast fits.2.1
-  have resolves : (sqrtCall x near W quick).exact = none → o.Resolves (sqrtCall x near W quick).steps √(x : ℝ) := fun hz => by
+  have resolves : (sqrtCall x near W quick).exact = none → o.Resolves (sqrtCall x near W quick).steps √(x : ℝ) :=
+    fun hz => by
     refine .inl ⟨⟨sqrtCore x V, (quick V).quick, (quick V).K, (quick V).Q, (quick V).shift, false⟩,
       List.mem_map.2 ⟨V, hV, rfl⟩, settles rfl ?_⟩
     obtain ⟨hh, er, sc⟩ := sqrtCore_unit hx rfl V
@@ -359,13 +359,10 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       set k : ℚ := if o.mode.isNearest then 2 else 1 with hk
       have k₀ : 0 < k := by rw [hk]; split_ifs <;> norm_num
       have kc : ((k : ℚ) : ℝ) = if o.mode.isNearest then 2 else 1 := by rw [hk]; split_ifs <;> norm_num
-      have q₀ : (0 : ℚ) < o.q := by exact_mod_cast o.hq
-      have p₀ : (0 : ℚ) < o.p := by exact_mod_cast o.hp
       refine sqrtExact_none (x := x) (r := n * o.p / (k * o.q)) hz ?_
       have r : √(x : ℝ) = ((n * o.p / (k * o.q) : ℚ) : ℝ) := by
         have q₁ : (0 : ℝ) < o.q := by exact_mod_cast o.hq
         have p₁ : (0 : ℝ) < o.p := by exact_mod_cast o.hp
-        have k₁ : (0 : ℝ) < ((k : ℚ) : ℝ) := by exact_mod_cast k₀
         rw [h, ← kc] at e₁
         unfold Out.factor at e₁
         push_cast
@@ -375,7 +372,6 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       exact_mod_cast this
     obtain ⟨n, n₁, n₂⟩ : ∃ n : ℕ, (n : ℝ) < T ∧ T < n + 1 :=
       ⟨⌊T⌋₊, lt_of_le_of_ne (Nat.floor_le T₀) (no _).symm, Nat.lt_floor_add_one T⟩
-    have n₀ : (0 : ℝ) ≤ n := by positivity
     -- so it keeps a distance from both next to it
     have M₀ : 0 ≤ M := T₀.trans hM
     have unit : ∀ z : ℤ, 0 < (z : ℝ) / D → 1 / D ≤ (z : ℝ) / D := fun z h => by
@@ -386,17 +382,16 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       have e : X - n * n = ((i * N - n * n * D : ℤ) : ℝ) / D := by rw [eX]; push_cast; field_simp
       rw [e]; refine unit _ ?_; rw [← e]; nlinarith
     have up : 1 / D ≤ (n + 1) * (n + 1) - X := by
-      have e : (n + 1) * (n + 1) - X = (((n + 1) * (n + 1) * D - i * N : ℤ) : ℝ) / D := by rw [eX]; push_cast; field_simp
+      have e : (n + 1) * (n + 1) - X = (((n + 1) * (n + 1) * D - i * N : ℤ) : ℝ) / D := by
+        rw [eX]; push_cast; field_simp
       rw [e]; refine unit _ ?_; rw [← e]; nlinarith
     set δ : ℝ := 1 / (8 * D * (M + 1)) with hδ
-    have δ₀ : 0 < δ := by positivity
     have δD : δ * (8 * (M + 1)) = 1 / D := by rw [hδ]; field_simp
     have a₁ : n + δ < T := by nlinarith
     have a₂ : T + δ < n + 1 := by nlinarith
     refine decide_const hh (by rw [er]; norm_num) (j := rootIndex o.mode n false) fun y' h => ?_
     rw [e₂]
     set k : ℝ := if o.mode.isNearest then 2 else 1 with hk
-    have k₀ : 0 < k := by rw [hk]; split_ifs <;> norm_num
     have k₂ : k ≤ 2 := by rw [hk]; split_ifs <;> norm_num
     have move : |y' * (k * o.factor) - T| ≤ δ := by
       rw [e₁, ← sub_mul, abs_mul, abs_of_pos (by positivity : 0 < k * o.factor)]

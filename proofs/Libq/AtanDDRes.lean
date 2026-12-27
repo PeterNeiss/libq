@@ -37,13 +37,14 @@ theorem angleVal_bounds {oct j : ℕ} (hj : j ≤ 64) : 0 ≤ angleVal oct j ∧
 /-- What the kernel of a tier is within: the lean one 1.7701·10^-22, the full one 28.3·U². -/
 noncomputable def angleBound (full : Bool) : ℝ := if full then 28.3 / 2 ^ 106 else 1.7701e-22
 
-set_option maxHeartbeats 4000000 in
 /-- **One octant**: `Set::angle(atan_reduce(n, d, q0, oct))` for 0 ≤ n ≤ d, q0 within a rounding of n.hi/d.hi. -/
 theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : ℕ} (hn : n.Ok) (hd : d.Ok)
-    (n₀ : 0 ≤ n.hi) (nd : n.hi ≤ d.hi) (d₁ : 1 / 2 ^ 258 ≤ d.hi) (d₂ : d.hi ≤ 2 ^ 390) (nz : n.hi = 0 ∨ 1 / 2 ^ 260 ≤ n.hi)
+    (n₀ : 0 ≤ n.hi) (nd : n.hi ≤ d.hi) (d₁ : 1 / 2 ^ 258 ≤ d.hi) (d₂ : d.hi ≤ 2 ^ 390)
+    (nz : n.hi = 0 ∨ 1 / 2 ^ 260 ≤ n.hi)
     (q₀ : 0 ≤ q0) (q₁ : q0 ≤ 1) (hq : |q0 - n.hi / d.hi| ≤ U * (n.hi / d.hi) + η) (ho : oct ≤ 3) :
-    (b.ddOctant full n d q0 oct).Ok ∧ |(b.ddOctant full n d q0 oct).val - octVal oct (n.val / d.val)| ≤ angleBound full := by
-  have U₀ := U_pos; have hη := η_pos; have hU := U_val
+    (b.ddOctant full n d q0 oct).Ok
+      ∧ |(b.ddOctant full n d q0 oct).val - octVal oct (n.val / d.val)| ≤ angleBound full := by
+  have hU := U_val
   have η₁ : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
   have d₀ : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   unfold Machine.ddOctant; dsimp only
@@ -67,11 +68,12 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
     have e : (j : ℝ) / 64 - q0 = ((j : ℝ) - b.rnd (q0 * 64)) / 64 + (b.rnd (q0 * 64) - q0 * 64) / 64 := by ring
     rw [e]
     have k₁ : |((j : ℝ) - b.rnd (q0 * 64)) / 64| ≤ 1 / 128 := by
-      rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 64), div_le_iff₀ (by norm_num), abs_le, hj']; constructor <;> linarith
+      rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 64), div_le_iff₀ (by norm_num), abs_le, hj']; constructor
+        <;> linarith
     have k₂ : |(b.rnd (q0 * 64) - q0 * 64) / 64| ≤ U * q0 + η := by
       rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 64), div_le_iff₀ (by norm_num)]
       rw [abs_of_nonneg (by linarith : 0 ≤ q0 * 64)] at r₁
-      nlinarith
+      tri
     exact (abs_add_le _ _).trans (by linarith)
   -- n/d against n.hi/d.hi
   have nl := hn.small; rw [abs_of_nonneg n₀] at nl
@@ -89,8 +91,6 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
     have k : |n.lo * d.hi - d.lo * n.hi| ≤ 2 * U * (n.hi * d.hi) := by
       have := abs_sub (n.lo * d.hi) (d.lo * n.hi)
       rw [abs_mul, abs_mul, abs_of_pos d₀, abs_of_nonneg n₀] at this
-      have : |n.lo| * d.hi ≤ U * n.hi * d.hi := by gcongr
-      have : |d.lo| * n.hi ≤ U * d.hi * n.hi := by gcongr
       nlinarith
     have k₂ : 2 * U * (n.hi * d.hi) ≤ 2.0003 * U * (n.hi / d.hi) * (d.val * d.hi) := by
       have e : n.hi / d.hi * (d.val * d.hi) = n.hi * d.val := by field_simp
@@ -105,8 +105,6 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
     have := abs_sub_le (n.val / d.val) r₀ q0
     have := abs_sub_le (n.val / d.val) q0 ((j : ℝ) / 64)
     rw [abs_sub_comm] at jq hq
-    have : U * r₀ ≤ U := by nlinarith
-    have : U * q0 ≤ U := by nlinarith
     rw [hU] at *; linarith
   obtain ⟨tt₁, tE, tOk⟩ := atanT_err b hn hd j₀ j₁ n₀ nd d₁ d₂ nz small
   set t := b.ddAtanT n d j
@@ -129,7 +127,8 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
     rw [jc, ← hc]
     refine arctan_add_step c₁ (mul_nonneg (div_nonneg N₀ D₀.le) c₀) ?_ (by linarith [abs_nonneg tt])
     have h₁ : d.val + c * n.val ≠ 0 := by have : 0 ≤ c * n.val := mul_nonneg c₀ N₀; linarith
-    have h₂ : 1 + n.val / d.val * c ≠ 0 := by have : 0 ≤ n.val / d.val * c := mul_nonneg (div_nonneg N₀ D₀.le) c₀; linarith
+    have h₂ : 1 + n.val / d.val * c ≠ 0 := by
+      have : 0 ≤ n.val / d.val * c := mul_nonneg (div_nonneg N₀ D₀.le) c₀; linarith
     rw [htt, div_eq_div_iff h₁ h₂]
     field_simp
   rw [split]
@@ -146,15 +145,13 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   have Ut : |side * arctan t.val - side * arctan tt| ≤ 12 * (U * U) := by
     rw [← mul_sub, abs_mul, sa, one_mul]; exact (arctan_lip _ _).trans tE
-  have tv : |t.val| ≤ 0.0078127 := by
-    have := abs_sub_abs_le_abs_sub t.val tt; rw [UU] at tE; linarith
   cases full
   · -- the lean kernel
     have K : (b.leanAngle t (b.angleTable oct j.toNat) side).Ok ∧
         |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan t.val)| ≤ 1.77e-22 := by
       rcases tOk with tO | ⟨d₁', -, h₁, h₂, hj1⟩
       · have th := tO.hi_le
-        have th₁ : |t.hi| ≤ 0.007813 := by rw [hU] at th; nlinarith [abs_nonneg t.val]
+        have th₁ : |t.hi| ≤ 0.007813 := by tri [abs_nonneg t.val]
         have tl := tO.small
         have tl₁ : |t.lo| ≤ 8.7e-19 := by
           have : U * |t.hi| ≤ U * 0.007813 := by gcongr
@@ -166,10 +163,8 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
             _ ≤ _ := by rw [hU]; norm_num
         exact leanAngle_err b hs A.ok A.err B₀ B₁ (hB0.imp (fun h => ⟨h.1, tl⟩) id) tO.hi th₁ tl₁ tl₂
       · have hB : 0.0156 ≤ B := angleVal_ge ho jn (.inr (by omega))
-        have e : (1 : ℝ) / 2 ^ 135 ≤ 1e-40 := by norm_num
         refine leanAngle_err b hs A.ok A.err B₀ B₁ (.inr hB) d₁' (by linarith) (by linarith) ?_
-        have : |t.hi| + |t.lo| ≤ 1 := by linarith
-        calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 1e-40 * 1 ^ 2 := by gcongr; linarith
+        calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 1e-40 * 1 ^ 2 := by gcongr; tri
           _ ≤ _ := by norm_num
     refine ⟨K.1, ?_⟩
     change |(b.leanAngle t (b.angleTable oct j.toNat) side).val - (B + side * arctan tt)| ≤ 1.7701e-22
@@ -181,7 +176,7 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
   · -- the full kernel
     have K := fullAngle_err b (t := t) (base := b.angleTable oct j.toNat) hs A.ok A.err B₀ B₁ (by
       rcases tOk with tO | ⟨-, -, h₁, h₂, hj1⟩
-      · exact .inl ⟨tO, by linarith, hB0.imp (fun h => h.1) id⟩
+      · exact .inl ⟨tO, by tri, hB0.imp (fun h => h.1) id⟩
       · refine .inr ⟨h₁, h₂, ?_⟩
         exact angleVal_ge ho jn (.inr (by omega)))
     refine ⟨K.1, ?_⟩
@@ -200,7 +195,8 @@ structure DdAtanSize where
   hLean : 1.736e-22 ≤ Angle false
   hFull : 27.8 / 2 ^ 106 ≤ Angle true
 
-theorem DdAtanSize.ge (size : DdAtanSize) (full : Bool) : angleBound full ≤ 1.02 * size.Angle full ∧ 1 / 2 ^ 120 ≤ size.Angle full
+theorem DdAtanSize.ge (size : DdAtanSize) (full : Bool) :
+    angleBound full ≤ 1.02 * size.Angle full ∧ 1 / 2 ^ 120 ≤ size.Angle full
     ∧ 0 ≤ angleBound full := by
   have h₁ := size.hLean; have h₂ := size.hFull
   cases full
@@ -210,7 +206,8 @@ theorem DdAtanSize.ge (size : DdAtanSize) (full : Bool) : angleBound full ≤ 1.
 /-- A reading of 0, or of a value from 2^-256 to 2^380 in magnitude. -/
 theorem ddRead_range (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 2 ^ 380) :
-    b.ddRead (x : ℝ) rd = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |(b.ddRead (x : ℝ) rd).hi| ∧ |(b.ddRead (x : ℝ) rd).hi| ≤ 2 ^ 381) := by
+    b.ddRead (x : ℝ) rd = ⟨0, 0⟩
+      ∨ (1 / 2 ^ 257 ≤ |(b.ddRead (x : ℝ) rd).hi| ∧ |(b.ddRead (x : ℝ) rd).hi| ≤ 2 ^ 381) := by
   obtain ⟨o, -, r⟩ := ddRead_near b h
   rcases x₀ with rfl | x₀
   · left
@@ -223,12 +220,10 @@ theorem ddRead_range (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x�
   · right
     have v := o.val_le
     have v' := o.hi_le
-    have a : |(x : ℝ)| ≤ |(b.ddRead (x : ℝ) rd).val| + |(b.ddRead (x : ℝ) rd).val - x| := by
-      calc |(x : ℝ)| = |(b.ddRead (x : ℝ) rd).val - ((b.ddRead (x : ℝ) rd).val - x)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    have a' : |(b.ddRead (x : ℝ) rd).val| ≤ |(x : ℝ)| + |(b.ddRead (x : ℝ) rd).val - x| := by
-      calc _ = |(x : ℝ) + ((b.ddRead (x : ℝ) rd).val - x)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have a : |(x : ℝ)| ≤ |(b.ddRead (x : ℝ) rd).val| + |(b.ddRead (x : ℝ) rd).val - x| :=
+      abs_of_sub ((b.ddRead (x : ℝ) rd).val) ((b.ddRead (x : ℝ) rd).val - x) (by ring)
+    have a' : |(b.ddRead (x : ℝ) rd).val| ≤ |(x : ℝ)| + |(b.ddRead (x : ℝ) rd).val - x| :=
+      abs_of_add (x : ℝ) ((b.ddRead (x : ℝ) rd).val - x) (by ring)
     have e : (1 : ℝ) / 2 ^ 257 = 1 / 2 * (1 / 2 ^ 256) := half_pow 256
     have e' : (2 : ℝ) ^ 381 = 2 ^ 380 * 2 := pow_succ 2 380
     have w₀ : (0 : ℝ) ≤ 2 ^ 380 := by positivity
@@ -239,7 +234,8 @@ theorem ddRead_range (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x�
     · rw [e']; generalize (2 : ℝ) ^ 380 = w at *
       calc _ ≤ (1 + 2 * (1 / 9007199254740992)) * |(b.ddRead (x : ℝ) rd).val| := v'
         _ ≤ (1 + 2 * (1 / 9007199254740992)) * (w + 1e-30 * w) := by
-          gcongr; have := mul_le_mul_of_nonneg_left x₁ (show (0 : ℝ) ≤ 1e-30 by norm_num); linarith only [a', r, r', x₁, this]
+          gcongr; have :=
+            mul_le_mul_of_nonneg_left x₁ (show (0 : ℝ) ≤ 1e-30 by norm_num); linarith only [a', r, r', x₁, this]
         _ ≤ w * 2 := by nlinarith only [w₀]
 
 theorem timesSign_eq_signed (X : DD ℝ) : Machine.ddTimesSign X (if X.hi < 0 then -1 else 1) = Machine.ddSigned X X := by
@@ -258,11 +254,6 @@ theorem one_val : (⟨1, 0⟩ : DD ℝ).val = 1 := by simp [DD.val]
 
 theorem inv_pow_le_one (k : ℕ) : (1 : ℝ) / 2 ^ k ≤ 1 := by
   rw [div_le_one (by positivity)]; exact one_le_pow₀ (by norm_num)
-
-theorem sign_mul_abs {v : ℝ} : (if v < 0 then -1 else 1) * |v| = v := by
-  split_ifs with h
-  · rw [abs_of_neg h]; ring
-  · rw [abs_of_nonneg (not_lt.1 h)]; ring
 
 set_option maxHeartbeats 1000000 in
 /-- **`kernels::atan`** at a double-double 0 or from 2^-257 to 2^381 in magnitude. -/
@@ -333,7 +324,8 @@ noncomputable def ddAtanBound (b : Build) (size : DdAtanSize) (x : ℚ) (rd : Dd
   b.ddInputBound rd (size.Angle full) (b.ddRead (x : ℝ) rd).hi 1
 
 /-- **atan on the double-double tier**, for x 0 or from 2^-256 to 2^380 in magnitude. -/
-theorem ddAtan_result (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 380)
+theorem ddAtan_result (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (x₁ : |(x : ℝ)| ≤ 2 ^ 380)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddAtanValue b x rd full) (ddAtanBound b size x rd full) (arctan x) := by
   obtain ⟨o, -, -⟩ := ddRead_near b hrd
@@ -341,7 +333,6 @@ theorem ddAtan_result (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 �
   obtain ⟨g₁, g₂, g₃⟩ := size.ge full
   have hη : 500 * η * (1 + 1) ≤ size.Angle full := by
     have h₁ : η ≤ 1 / 2 ^ 130 := η_tiny.trans (pow_le_pow' (by norm_num))
-    have : (1000 : ℝ) * (1 / 2 ^ 130) ≤ 1 / 2 ^ 120 := by norm_num
     linarith
   refine dd_result b hrd (f := arctan) k₁ g₃ k₂ (by linarith) zero_le_one hη (fun h => ?_)
   refine (arctan_lip _ _).trans (h.trans ?_)
@@ -367,7 +358,8 @@ theorem atan2R_noswap {y x : ℝ} (hx : x ≠ 0) :
     by_cases hy : y < 0
     · rw [ite_eq_right (not_le.2 hy), ite_eq_left hy, abs_of_neg hy, show y / x = -y / -x by ring]; ring
     · push Not at hy
-      rw [ite_eq_left hy, ite_eq_right (not_lt.2 hy), abs_of_nonneg hy, show y / x = -(y / -x) by ring, arctan_neg]; ring
+      rw [ite_eq_left hy, ite_eq_right (not_lt.2 hy), abs_of_nonneg hy, show y / x
+        = -(y / -x) by ring, arctan_neg]; ring
   · have o : 2 * (if x < 0 then (1 : ℕ) else 0) + 0 = 0 := by simp [not_lt.2 h.le]
     rw [o]
     have v : octVal 0 (|y| / |x|) = arctan (|y| / |x|) := by simp [octVal]
@@ -392,21 +384,20 @@ theorem atan2R_swapOct {y x : ℝ} (hy : y ≠ 0) :
         arctan_neg]; ring
   · rw [ite_eq_right (by linarith), ite_eq_right (by linarith), abs_of_pos h]
     by_cases hx : x < 0
-    · rw [ite_eq_left hx, show 2 * 1 + 1 = 3 by rfl, v₃, abs_of_neg hx, show x / y = -(-x / y) by ring, arctan_neg]; ring
+    · rw [ite_eq_left hx, show 2 * 1 + 1
+        = 3 by rfl, v₃, abs_of_neg hx, show x / y = -(-x / y) by ring, arctan_neg]; ring
     · rw [ite_eq_right hx, show 2 * 0 + 1 = 1 by rfl, v₁, abs_of_nonneg (not_lt.1 hx)]; ring
 
 theorem DD.val_eq_zero {X : DD ℝ} (o : X.Ok) (h : X.hi = 0) : X.val = 0 := by
   have l := o.small; rw [h, abs_zero, mul_zero] at l
   unfold DD.val; rw [h, abs_nonpos_iff.1 l, add_zero]
 
-theorem DD.hi_ne_zero {X : DD ℝ} (o : X.Ok) (h : X.val ≠ 0) : X.hi ≠ 0 := fun h' => h (DD.val_eq_zero o h')
-
 set_option maxHeartbeats 2000000 in
 /-- **`kernels::atan2`** at double-doubles each 0 or from 2^-257 to 2^381 in magnitude. -/
 theorem ddAtan2_err (b : Build) (full : Bool) {Y X : DD ℝ} (oY : Y.Ok) (oX : X.Ok)
-    (hY : Y = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |Y.hi| ∧ |Y.hi| ≤ 2 ^ 381)) (hX : X = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |X.hi| ∧ |X.hi| ≤ 2 ^ 381)) :
+    (hY : Y = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |Y.hi| ∧ |Y.hi| ≤ 2 ^ 381))
+    (hX : X = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |X.hi| ∧ |X.hi| ≤ 2 ^ 381)) :
     (b.ddAtan2 full Y X).Ok ∧ |(b.ddAtan2 full Y X).val - atan2R Y.val X.val| ≤ angleBound full := by
-  have U₀ := U_pos; have hη := η_pos
   unfold Machine.ddAtan2; dsimp only
   rw [timesSign_eq_signed Y, timesSign_eq_signed X]
   obtain ⟨Ao, Av, Ah⟩ := ddSigned_abs oY
@@ -525,10 +516,10 @@ theorem ddAtan2_result (b : Build) (size : DdAtanSize) {y x : ℚ} (y₀ : y = 0
   change |(b.ddAtan2 full Y X).val - atan2R y x| ≤ 1.2 * b.rnd (size.Angle full + ((ry.rel + rx.rel : ℚ) : ℝ))
   calc _ = |((b.ddAtan2 full Y X).val - atan2R Y.val X.val) + (atan2R Y.val X.val - atan2R y x)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ angleBound full + 0.51 * (((ry.rel : ℚ) : ℝ) * (1 + 2 * U) + ((rx.rel : ℚ) : ℝ) * (1 + 2 * U)) := add_le_add k₂ m
+    _ ≤ angleBound full + 0.51 * (((ry.rel : ℚ) : ℝ) * (1 + 2 * U) + ((rx.rel : ℚ) : ℝ) * (1 + 2 * U)) :=
+      add_le_add k₂ m
     _ ≤ _ := by
       have h₁ : η ≤ 1 / 2 ^ 130 := η_tiny.trans (pow_le_pow' (by norm_num))
-      have : (1 / 2 ^ 130 : ℝ) ≤ 1e-3 * (1 / 2 ^ 120) := by norm_num
       push_cast at Bl ⊢
       rw [hU] at Bl ⊢
       linarith

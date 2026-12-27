@@ -55,7 +55,8 @@ def asinLoRel (N : ℕ) : ℚ := asinHornerErr N + dyadic (asinFit N).err + u
 def asinW (N : ℕ) : ℚ := asinHornerErr0 N + dyadic (asinFit N).err + 2 * u
 def asinHiRel (N : ℕ) : ℚ := 2 * asinW N + u + 111 / 100 * (u / 2) / (5235 / 10000)
 def asinAcosRel (N : ℕ) : ℚ :=
-  max (asinLoRel N / 2 + u + 111 / 100 * (u / 2) / (10471 / 10000)) (max (asinW N) (asinW N / 2 + u + 111 / 100 * u / (20943 / 10000)))
+  max (asinLoRel N / 2 + u + 111 / 100 * (u / 2) / (10471 / 10000))
+    (max (asinW N) (asinW N / 2 + u + 111 / 100 * u / (20943 / 10000)))
 
 /-! ## How arcsin moves -/
 
@@ -79,8 +80,10 @@ theorem arcsin_chord {X x : ℝ} (X₀ : 0 ≤ X) (X₁ : X < 1) (hx : X ≤ x) 
   -- the chord of sin from α to π/2 lies under it
   have ch : (β - α) / L * (1 - X) ≤ x - X := by
     have cc := strictConcaveOn_sin_Icc.concaveOn
-    have h := cc.2 (show α ∈ Set.Icc 0 π from ⟨α₀, by linarith⟩) (show π / 2 ∈ Set.Icc 0 π from ⟨by linarith, by linarith⟩)
-      (show 0 ≤ (π / 2 - β) / L from div_nonneg (by linarith) L₀.le) (show 0 ≤ (β - α) / L from div_nonneg (by linarith) L₀.le)
+    have h :=
+      cc.2 (show α ∈ Set.Icc 0 π from ⟨α₀, by linarith⟩) (show π / 2 ∈ Set.Icc 0 π from ⟨by linarith, by linarith⟩)
+      (show 0 ≤ (π / 2 - β) / L from div_nonneg (by linarith) L₀.le)
+        (show 0 ≤ (β - α) / L from div_nonneg (by linarith) L₀.le)
       (by field_simp; ring)
     simp only [smul_eq_mul] at h
     have e : (π / 2 - β) / L * α + (β - α) / L * (π / 2) = β := by field_simp; ring
@@ -101,11 +104,9 @@ theorem arcsin_chord {X x : ℝ} (X₀ : 0 ≤ X) (X₁ : X < 1) (hx : X ≤ x) 
     have cα' : cos α = sin (2 * H) := by rw [eα, cos_pi_div_two_sub]
     rw [← hα, sα, cα', sin_two_mul, cos_two_mul, cos_sq', show L = 2 * H by rw [hH]; ring]
     nlinarith
-  have X₁' : 0 < 1 - X := by linarith
   rw [← cα, le_div_iff₀ c₀]
   have h₁ : (β - α) * (1 - X) ≤ (x - X) * L := by
     have := ch; rw [div_mul_eq_mul_div, div_le_iff₀ L₀] at this; linarith
-  have h₂ : (β - α) * (cos α / 2 * L) ≤ (β - α) * (1 - X) := mul_le_mul_of_nonneg_left half (by linarith)
   nlinarith
 
 /-- Below the point, the slope at the point bounds the move (mean value theorem). -/
@@ -139,7 +140,6 @@ theorem arcsin_move {X x : ℝ} (X₁ : |X| < 1) (x₁ : |x| ≤ 1) (hd : |x - X
       exact k
   intro X x X₀ X₁ x₁ hd
   obtain ⟨d₁, d₂⟩ := abs_le.1 hd
-  have r₀ : 0 < √((1 - X) * (1 + X)) := sqrt_pos.2 (by nlinarith)
   rcases le_total X x with h | h
   · rw [abs_of_nonneg (show 0 ≤ x - X by linarith), abs_of_nonneg (sub_nonneg.2 (arcsin_le_arcsin h))]
     exact arcsin_chord X₀ X₁ h (abs_le.1 x₁).2
@@ -155,7 +155,8 @@ theorem asinConst_facts {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) :
       ∧ nonnegQ (addP (asinFit N).poly [-1 / 2]) 4 0 1 2 = true := by
   interval_cases N <;> decide +kernel
 
-theorem hornerBound_fst (a e : ℕ → ℚ) (Z D : ℚ) (n j : ℕ) : (hornerBound a e Z D n j).1 = (hornerBound a e Z 0 n j).1 := by
+theorem hornerBound_fst (a e : ℕ → ℚ) (Z D : ℚ) (n j : ℕ) :
+    (hornerBound a e Z D n j).1 = (hornerBound a e Z 0 n j).1 := by
   induction n generalizing j with
   | zero => rfl
   | succ n ih =>
@@ -169,7 +170,8 @@ theorem hornerBound_fst (a e : ℕ → ℚ) (Z D : ℚ) (n j : ℕ) : (hornerBou
 theorem asinPoly_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z z' : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 1 / 4) {D : ℚ}
     (D₀ : 0 ≤ D) (hz : |z' - z| ≤ D * (1 / 4)) :
     |evalP (asinFit N).poly z| ≤ (asinHornerMag N : ℝ)
-      ∧ |b.asinPoly N z' - evalP (asinFit N).poly z| ≤ ((hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 : ℝ) := by
+      ∧ |b.asinPoly N z' - evalP (asinFit N).poly z|
+        ≤ ((hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 : ℝ) := by
   have zz : |z| ≤ ((1 / 4 : ℚ) : ℝ) := by rw [abs_of_nonneg z₀]; push_cast; exact z₁
   have zz' : |z' - z| ≤ (D : ℝ) * ((1 / 4 : ℚ) : ℝ) := by push_cast; exact hz
   obtain ⟨m, e⟩ := horner_err b (c := fun k => (((asinFit N).at k : ℚ) : ℝ)) (a := (asinFit N).at) (e := fun _ => 0)
@@ -183,7 +185,8 @@ theorem asinPoly_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z
 
 /-- The fit is past 1/2 on [0, 1/4], and so is Horner's value. -/
 theorem asinPoly_pos (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z z' : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 1 / 4) {D : ℚ}
-    (D₀ : 0 ≤ D) (hz : |z' - z| ≤ D * (1 / 4)) (hD : (hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 ≤ 1 / 4) :
+    (D₀ : 0 ≤ D) (hz : |z' - z| ≤ D * (1 / 4))
+    (hD : (hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 ≤ 1 / 4) :
     1 / 4 ≤ b.asinPoly N z' := by
   have c := (asinConst_facts h₁ h₂).2.2.2.2.2.2.2.2
   obtain ⟨q₁, q₂⟩ := quarter z₀ z₁
@@ -194,29 +197,23 @@ theorem asinPoly_pos (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z
   have hD' : ((hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 : ℝ) ≤ 1 / 4 := by
     have := (Rat.cast_le (K := ℝ)).2 hD
     rwa [show ((1 / 4 : ℚ) : ℝ) = 1 / 4 by norm_num] at this
-  have := (abs_le.1 e).1
-  linarith
+  tri
 
 /-- **asin on |x| ≤ 1/2**: a·q(a²), the square rounded; and the product as the code takes it, within its rounding. -/
 theorem asinLo_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a : ℝ} (a₀ : 0 ≤ a) (a₁ : a ≤ 1 / 2) {p : ℝ}
     (hp : |p - a * b.asinPoly N (b.rnd (a * a))| ≤ U * |a * b.asinPoly N (b.rnd (a * a))| + η) :
     0 ≤ a * b.asinPoly N (b.rnd (a * a)) ∧ |p - arcsin a| ≤ 1.15 * (asinLoRel N : ℝ) * arcsin a + η := by
-  have hU := U_val; have hη := η_pos; have hη' := Build.η_le_U
   obtain ⟨f₁, f₂, -, -, f₅, -, -, -⟩ := asinConst_facts h₁ h₂
   have f₁' : (0 : ℝ) ≤ (asinHornerErr N : ℝ) := by exact_mod_cast f₁
   have f₂' : (asinHornerErr N : ℝ) ≤ 2 * U := by rw [← u_cast]; exact_mod_cast f₂
   have f₅' : (asinHornerMag N : ℝ) ≤ 1.048 := by
     have : ((asinHornerMag N : ℚ) : ℝ) ≤ ((1048 / 1000 : ℚ) : ℝ) := by exact_mod_cast f₅
     push_cast at this; linarith
-  have E₁ : ((dyadic (asinFit N).err : ℚ) : ℝ) ≤ 1 / 10000 := by
-    have : ((dyadic (asinFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast (asinFit_facts h₁ h₂).2.2.1
-    push_cast at this; linarith
   have aa : a * a ≤ 1 / 4 := by nlinarith
   have sqe : |b.rnd (a * a) - a * a| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * (1 / 4) := by
     have r := b.rnd_err (a * a)
     rw [abs_of_nonneg (by positivity : 0 ≤ a * a)] at r
-    have : U * (a * a) ≤ U * (1 / 4) := by gcongr
-    push_cast; rw [u_cast]; rw [hU] at *; linarith
+    push_cast; rw [u_cast]; tri
   have sqe' : |b.rnd (a * a) - a * a| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * (1 / 4) := sqe
   obtain ⟨m, e⟩ := asinPoly_err b h₁ h₂ (z := a * a) (z' := b.rnd (a * a)) (D := 10001 / 10000 * u) (by positivity) aa
     (by norm_num [u]) (by exact_mod_cast sqe)
@@ -232,27 +229,19 @@ theorem asinLo_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a :
   set E := ((dyadic (asinFit N).err : ℚ) : ℝ)
   have aA := le_arcsin_self a₀ (by linarith)
   have hQ : |h| ≤ 1.0481 := by
-    have : |h| ≤ |Q| + |h - Q| := by
-      calc |h| = |Q + (h - Q)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    rw [hU] at f₂'; linarith
+    tri
   have ah : |a * h| ≤ 1.0481 * A := by rw [abs_mul, abs_of_nonneg a₀]; nlinarith [abs_nonneg h]
   have aE : |a * h - a * Q| ≤ (asinHornerErr N : ℝ) * A := by
     rw [← mul_sub, abs_mul, abs_of_nonneg a₀]
     calc a * |h - Q| ≤ a * (asinHornerErr N : ℝ) := mul_le_mul_of_nonneg_left e a₀
       _ ≤ A * (asinHornerErr N : ℝ) := by gcongr
       _ = _ := by ring
-  have hp' : |p - a * h| ≤ U * (1.0481 * A) + η := hp.trans (by gcongr)
   have er : |p - A| ≤ (1.0481 * U + asinHornerErr N + 1.15 * E) * A + η := by
-    calc |p - A| = |(p - a * h) + (a * h - a * Q) + (a * Q - A)| := by congr 1; ring
-      _ ≤ |p - a * h| + |a * h - a * Q| + |a * Q - A| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
-      _ ≤ _ := by nlinarith
+    tri
   have hL : ((asinLoRel N : ℚ) : ℝ) = asinHornerErr N + E + U := by rw [asinLoRel]; push_cast; rw [u_cast]
   refine ⟨mul_nonneg a₀ (by linarith), er.trans ?_⟩
   rw [hL]
-  have k : 1.0481 * U + asinHornerErr N + 1.15 * E ≤ 1.15 * (asinHornerErr N + E + U) := by linarith [U_pos]
-  have := mul_le_mul_of_nonneg_right k (by linarith : 0 ≤ A)
-  linarith
+  tri
 
 /-- For a double a in [1/2, 1], 1 − a and its half are doubles, multiples of 2^-54. -/
 theorem half_exact (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : 1 / 2 ≤ a) (a₁ : a ≤ 1) :
@@ -281,8 +270,9 @@ theorem arcsin_le_sixth {s : ℝ} (s₀ : 0 ≤ s) (s₁ : s ≤ 1 / 2) : arcsin
 /-- **`asin_k::w`**: asin √u for u = (1 − a)/2, from the rounded root and the fit at u. -/
 theorem asinHalf_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a : ℝ} (ha : IsDouble a) (a₀ : 1 / 2 ≤ a)
     (a₁ : a ≤ 1) :
-    0 ≤ b.asinHalf N a ∧ |b.asinHalf N a - arcsin √((1 - a) / 2)| ≤ 1.15 * (asinW N : ℝ) * arcsin √((1 - a) / 2) + 3 * η := by
-  have hU := U_val; have hη := η_pos; have hη' := Build.η_le_U
+    0 ≤ b.asinHalf N a
+      ∧ |b.asinHalf N a - arcsin √((1 - a) / 2)| ≤ 1.15 * (asinW N : ℝ) * arcsin √((1 - a) / 2) + 3 * η := by
+  have hU := U_val; have hη := η_pos
   obtain ⟨-, -, f₃, f₄, f₅, -, -, -⟩ := asinConst_facts h₁ h₂
   have f₃' : (0 : ℝ) ≤ (asinHornerErr0 N : ℝ) := by exact_mod_cast f₃
   have f₄' : (asinHornerErr0 N : ℝ) ≤ 2 * U := by rw [← u_cast]; exact_mod_cast f₄
@@ -315,10 +305,7 @@ theorem asinHalf_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a
   set E := ((dyadic (asinFit N).err : ℚ) : ℝ)
   have sθ := le_arcsin_self s₀ (by linarith)
   have hQ : |h| ≤ 1.0481 := by
-    have : |h| ≤ |Q| + |h - Q| := by
-      calc |h| = |Q + (h - Q)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    rw [hU] at f₄'; linarith
+    tri
   have h₀ : 0 ≤ h := by linarith
   have rh : |b.root v * h| ≤ (1.0001 * s + η) * 1.0481 := by
     rw [abs_mul, abs_of_nonneg r₀]
@@ -330,21 +317,10 @@ theorem asinHalf_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a
     rw [← sub_mul, abs_mul]; exact mul_le_mul rs hQ (abs_nonneg _) (by positivity)
   have t₂ : |s * h - s * Q| ≤ s * (asinHornerErr0 N : ℝ) := by
     rw [← mul_sub, abs_mul, abs_of_nonneg s₀]; exact mul_le_mul_of_nonneg_left e s₀
-  have tot : |b.rnd (b.root v * h) - θ| ≤ U * ((1.0001 * s + η) * 1.0481) + η + (U * s + η) * 1.0481
-      + s * (asinHornerErr0 N : ℝ) + 1.15 * E * θ := by
-    calc _ = |(b.rnd (b.root v * h) - b.root v * h) + (b.root v * h - s * h) + (s * h - s * Q) + (s * Q - θ)| := by
-          congr 1; ring
-      _ ≤ |b.rnd (b.root v * h) - b.root v * h| + |b.root v * h - s * h| + |s * h - s * Q| + |s * Q - θ| :=
-          (abs_add_le _ _).trans (by gcongr; exact (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _))
-      _ ≤ _ := by
-        have : U * |b.root v * h| ≤ U * ((1.0001 * s + η) * 1.0481) := by gcongr
-        linarith
   have hW : ((asinW N : ℚ) : ℝ) = asinHornerErr0 N + E + 2 * U := by rw [asinW]; push_cast; rw [u_cast]
   rw [hW]
   have k₁ : s * (asinHornerErr0 N : ℝ) ≤ θ * (asinHornerErr0 N : ℝ) := by gcongr
-  have k₂ : U * s ≤ U * θ := by gcongr
-  have k₃ : U * η ≤ η := by have := U_pos; rw [hU] at *; nlinarith
-  nlinarith
+  tri
 
 /-- **asin past 1/2**: π/2 − 2w as one fma. -/
 theorem asinHi_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a : ℝ} (ha : IsDouble a) (a₀ : 1 / 2 ≤ a)
@@ -374,53 +350,28 @@ theorem asinHi_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a :
       linarith
     exact_mod_cast this
   set A := arcsin a
-  have A₁ : 0.52358 ≤ A := by rw [hA]; linarith
-  have d : |(-2 * w + (piHalfHi : ℝ)) - A| ≤ 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 0.552 * U := by
-    rw [hA]
-    calc _ = |-2 * (w - θ) + ((piHalfHi : ℝ) - π / 2)| := by congr 1; ring
-      _ ≤ |-2 * (w - θ)| + |((piHalfHi : ℚ) : ℝ) - π / 2| := abs_add_le _ _
-      _ ≤ _ := by rw [abs_mul]; norm_num; linarith
+  have d : |(-2 * w + (piHalfHi : ℝ)) - A| ≤ 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 0.552 * U := by tri
   have r := b.rnd_err (-2 * w + (piHalfHi : ℝ))
   have big : |-2 * w + (piHalfHi : ℝ)| ≤ 1.0002 * A := by
-    have : |-2 * w + (piHalfHi : ℝ)| ≤ |A| + |(-2 * w + (piHalfHi : ℝ)) - A| := by
-      calc _ = |A + ((-2 * w + (piHalfHi : ℝ)) - A)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |-2 * w + (piHalfHi : ℝ)| ≤ |A| + |(-2 * w + (piHalfHi : ℝ)) - A| := by tri
     rw [abs_of_nonneg (by linarith : 0 ≤ A)] at this
     have : 1.15 * (asinW N : ℝ) * θ ≤ 1.15 * (1 / 20000) * 0.5236 := by gcongr; linarith
     rw [hU] at *; linarith
   constructor
   · refine b.rnd_nonneg ?_
-    have := (abs_le.1 we).2
     have : 1.15 * (asinW N : ℝ) * θ ≤ 1.15 * (1 / 20000) * 0.5236 := by gcongr; linarith
-    have := (abs_le.1 ph).1
-    rw [hU] at *; linarith
+    tri
   · have hH : ((asinHiRel N : ℚ) : ℝ) = 2 * (asinW N : ℝ) + U + 1.11 * (U / 2) / 0.5235 := by
       rw [asinHiRel]; push_cast; rw [u_cast]; norm_num
     rw [hH]
     have k₁ : 2 * (1.15 * (asinW N : ℝ) * θ) ≤ 2.3 * (asinW N : ℝ) * A := by
-      have : θ ≤ A := by linarith
       nlinarith
-    have k₂ : 0.552 * U ≤ 1.0543 * U * A := by nlinarith [U_pos]
-    have k₃ : U * |-2 * w + (piHalfHi : ℝ)| ≤ U * (1.0002 * A) := by gcongr
-    have tot : |b.rnd (-2 * w + (piHalfHi : ℝ)) - A| ≤ |b.rnd (-2 * w + (piHalfHi : ℝ)) - (-2 * w + (piHalfHi : ℝ))|
-        + |(-2 * w + (piHalfHi : ℝ)) - A| := by
-      calc _ = |(b.rnd (-2 * w + (piHalfHi : ℝ)) - (-2 * w + (piHalfHi : ℝ))) + ((-2 * w + (piHalfHi : ℝ)) - A)| := by
-            congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    have UA := mul_nonneg U_pos.le (show 0 ≤ A by linarith)
-    calc _ ≤ _ := tot
-      _ ≤ (U * |-2 * w + (piHalfHi : ℝ)| + η) + (2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 0.552 * U) := add_le_add r d
-      _ ≤ (U * (1.0002 * A) + η) + (2.3 * (asinW N : ℝ) * A + 6 * η + 1.0543 * U * A) := by linarith
-      _ ≤ _ := by
-        have e : 1.15 * (2 * (asinW N : ℝ) + U + 1.11 * (U / 2) / 0.5235) * A
-            = 2.3 * (asinW N : ℝ) * A + (1.15 + 1.15 * 1.11 / 2 / 0.5235) * (U * A) := by ring
-        rw [e]; norm_num; nlinarith
+    tri
 
 /-- **asin of a = |x|**, with the code's `Rel` at least both paths' constants. -/
 theorem asinAbs_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a ≤ 1)
     {R : ℝ} (hL : (asinLoRel N : ℝ) ≤ R) (hH : (asinHiRel N : ℝ) ≤ R) :
     0 ≤ b.asinAbs N a ∧ |b.asinAbs N a - arcsin a| ≤ 1.15 * R * arcsin a + 8 * η := by
-  have hη := η_pos
   have A₀ := arcsin_nonneg.2 a₀
   unfold Machine.asinAbs
   split_ifs with h
@@ -428,23 +379,17 @@ theorem asinAbs_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a 
     obtain ⟨p₀, e⟩ := asinLo_err b h₁ h₂ a₀ h r
     refine ⟨b.rnd_nonneg p₀, e.trans ?_⟩
     have := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hL (by norm_num : (0 : ℝ) ≤ 1.15)) A₀
-    linarith
+    tri
   · obtain ⟨p₀, e⟩ := asinHi_err b h₁ h₂ ha (by linarith) a₁
     refine ⟨p₀, e.trans ?_⟩
     have := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hH (by norm_num : (0 : ℝ) ≤ 1.15)) A₀
     linarith
 
-theorem prod_nonneg (b : Build) (n : ℕ) {x y : ℝ} (h : 0 ≤ x * y) : 0 ≤ b.prod n x y := by
-  unfold Machine.prod; split_ifs
-  · exact h
-  · exact b.rnd_nonneg h
-
-set_option maxHeartbeats 1000000 in
 /-- **acos**: π/2 − asin x up to 1/2, 2w above, π − 2w below. -/
 theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1) {R : ℝ}
     (hR : (asinAcosRel N : ℝ) ≤ R) :
     0 ≤ b.acosValue N x ∧ |b.acosValue N x - arccos x| ≤ 1.15 * R * arccos x + 8 * η := by
-  have hU := U_val; have hη := η_pos; have hη' := Build.η_le_U; have U₀ := U_pos
+  have U₀ := U_pos
   have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
   obtain ⟨x₂, x₃⟩ := abs_le.1 x₁
   have hA : ((asinAcosRel N : ℚ) : ℝ) = max ((asinLoRel N : ℝ) / 2 + U + 1.11 * (U / 2) / 1.0471)
@@ -493,31 +438,26 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have u₁ : arcsin x ≤ arcsin a := arcsin_le_arcsin (le_abs_self x)
     have u₂ : arcsin (-a) ≤ arcsin x := arcsin_le_arcsin (neg_abs_le x)
     rw [arcsin_neg] at u₂
-    have C₁ : 1.0471 ≤ arccos x := by rw [As]; linarith
     set C := arccos x
     have sm : 1.15 * (asinLoRel N : ℝ) * arcsin a ≤ 0.0001 := by
       have := mul_le_mul L₁ sA sA₀ (by norm_num); linarith
     have ph := piHalfHi_near
     have d : |((piHalfHi : ℝ) - q) - C| ≤ 0.552 * U + (1.15 * (asinLoRel N : ℝ) * arcsin a + η) := by
       rw [As]
-      calc _ = |((piHalfHi : ℝ) - π / 2) - (q - arcsin x)| := by congr 1; ring
-        _ ≤ |((piHalfHi : ℚ) : ℝ) - π / 2| + |q - arcsin x| := abs_sub _ _
-        _ ≤ _ := by rw [se]; linarith
+      exact (abs_of_sub ((piHalfHi : ℝ) - π / 2) (q - arcsin x) (by ring)).trans (by rw [se]; linarith)
     have k₁ : 1.15 * (asinLoRel N : ℝ) * arcsin a ≤ 1.15 * ((asinLoRel N : ℝ) / 2) * C := by
       have : arcsin a ≤ C / 2 := by rw [As]; linarith
       have := mul_le_mul_of_nonneg_left this L₀
       linarith
     have big : |(piHalfHi : ℝ) - q| ≤ 1.0001 * C := by
-      have : |(piHalfHi : ℝ) - q| ≤ |C| + |((piHalfHi : ℝ) - q) - C| := by
-        calc _ = |C + (((piHalfHi : ℝ) - q) - C)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |(piHalfHi : ℝ) - q| ≤ |C| + |((piHalfHi : ℝ) - q) - C| :=
+        abs_of_add C (((piHalfHi : ℝ) - q) - C) (by ring)
       rw [abs_of_nonneg (by linarith : 0 ≤ C)] at this
-      rw [hU] at *; linarith
+      tri
     have r := b.rnd_err ((piHalfHi : ℝ) - q)
     have v₀ : 0 ≤ (piHalfHi : ℝ) - q := by
-      have := (abs_le.1 d).1; rw [hU] at *; linarith
+      have := (abs_le.1 d).1; tri
     refine ⟨b.rnd_nonneg v₀, ?_⟩
-    have CA := mul_nonneg U₀.le (show 0 ≤ C by linarith)
     have k₂ : 0.552 * U ≤ 0.5272 * (U * C) := by nlinarith
     have k₃ : 1.15 * ((asinLoRel N : ℝ) / 2) * C + (1.15 + 1.15 * 1.11 / 2 / 1.0471) * (U * C) ≤ 1.15 * R * C := by
       have := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left R₁ (by norm_num : (0 : ℝ) ≤ 1.15))
@@ -533,7 +473,7 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
         linarith
       _ ≤ _ := by
         have : U * (1.0001 * C) = 1.0001 * (U * C) := by ring
-        rw [this]; norm_num at k₃ ⊢; linarith
+        rw [this]; tri
   · -- 2w above 1/2
     have a₀ : 1 / 2 ≤ |x| := by linarith
     rw [abs_of_pos h'] at a₀ ⊢
@@ -550,7 +490,7 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have θ₀ : 0 ≤ θ := arcsin_nonneg.2 (sqrt_nonneg _)
     calc |2 * w - 2 * θ| = 2 * |w - θ| := by rw [← mul_sub, abs_mul, abs_two]
       _ ≤ 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) := by gcongr
-      _ ≤ _ := by have := mul_le_mul_of_nonneg_right R₂ θ₀; nlinarith
+      _ ≤ _ := by have := mul_le_mul_of_nonneg_right R₂ θ₀; tri
   · -- π − 2w below −1/2
     have hn : x < 0 := by
       by_contra c; push Not at c
@@ -573,69 +513,58 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have C₁ : 2.0943 ≤ arccos x := by rw [Ac]; linarith
     have d : |(-2 * w + (piDouble : ℝ)) - arccos x| ≤ 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U := by
       rw [Ac]
-      calc _ = |-2 * (w - θ) + ((piDouble : ℝ) - π)| := by congr 1; ring
-        _ ≤ |-2 * (w - θ)| + |((piDouble : ℚ) : ℝ) - π| := abs_add_le _ _
-        _ ≤ _ := by rw [abs_mul]; norm_num; linarith
+      exact (abs_of_add (-2 * (w - θ)) ((piDouble : ℝ) - π) (by ring)).trans (by rw [abs_mul]; norm_num; linarith)
     have small : 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U ≤ 0.0001 := by
       have : (asinW N : ℝ) * θ ≤ 1 / 20000 * 0.5236 := mul_le_mul W₁ (by linarith) θ₀ (by norm_num)
-      rw [hU] at *; linarith
+      tri
     have big : |-2 * w + (piDouble : ℝ)| ≤ 1.0001 * arccos x := by
-      have : |-2 * w + (piDouble : ℝ)| ≤ |arccos x| + |(-2 * w + (piDouble : ℝ)) - arccos x| := by
-        calc _ = |arccos x + ((-2 * w + (piDouble : ℝ)) - arccos x)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |-2 * w + (piDouble : ℝ)| ≤ |arccos x| + |(-2 * w + (piDouble : ℝ)) - arccos x| :=
+        abs_of_add (arccos x) ((-2 * w + (piDouble : ℝ)) - arccos x) (by ring)
       rw [abs_of_nonneg (by linarith : 0 ≤ arccos x)] at this
       linarith
     have r := b.rnd_err (-2 * w + (piDouble : ℝ))
     refine ⟨b.rnd_nonneg (by have := (abs_le.1 d).1; linarith), ?_⟩
-    have CA := mul_nonneg U₀.le (show 0 ≤ arccos x by linarith)
     have k₁ : 2 * (1.15 * (asinW N : ℝ) * θ) ≤ 1.15 * ((asinW N : ℝ) / 2) * arccos x := by
       have t : θ ≤ arccos x / 4 := by rw [Ac]; linarith only [θ₁]
       have := mul_le_mul_of_nonneg_left t W₀
       linarith only [this]
-    have k₂ : 1.104 * U ≤ 0.5272 * (U * arccos x) := by
-      have := mul_le_mul_of_nonneg_left C₁ U₀.le; linarith only [this, U₀]
     have k₃ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left R₃ (by norm_num : (0 : ℝ) ≤ 1.15))
       (show 0 ≤ arccos x by linarith)
     have tot : |b.rnd (-2 * w + (piDouble : ℝ)) - arccos x| ≤ (U * (1.0001 * arccos x) + η)
         + (2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U) := by
-      calc _ = |(b.rnd (-2 * w + (piDouble : ℝ)) - (-2 * w + (piDouble : ℝ))) + ((-2 * w + (piDouble : ℝ)) - arccos x)| := by
+      calc _ = |(b.rnd (-2 * w + (piDouble : ℝ)) - (-2 * w + (piDouble : ℝ)))
+             + ((-2 * w + (piDouble : ℝ)) - arccos x)| := by
             congr 1; ring
         _ ≤ _ := abs_add_le _ _
         _ ≤ _ := by
-          have : U * |-2 * w + (piDouble : ℝ)| ≤ U * (1.0001 * arccos x) := by gcongr
-          linarith
+          tri
     refine tot.trans ?_
     have k₄ : 1.15 * ((asinW N : ℝ) / 2) * arccos x + (1.15 + 1.15 * 1.11 / 2.0943) * (U * arccos x)
         ≤ 1.15 * R * arccos x := by
       calc _ = 1.15 * ((asinW N : ℝ) / 2 + U + 1.11 * U / 2.0943) * arccos x := by ring
         _ ≤ _ := k₃
     have : U * (1.0001 * arccos x) = 1.0001 * (U * arccos x) := by ring
-    rw [this]; norm_num at k₄ ⊢; linarith
+    rw [this]; tri
 
 /-! ## The attempts -/
 
 /-- `Rel·v + tiny` as the code rounds it, for v ≥ 0. -/
 theorem relBound_ge (b : Build) (n : ℕ) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
     2 ^ (-500 : ℤ) ≤ b.relBound n Rel v ∧ 0.99 * (Rel * v + 2 ^ (-500 : ℤ)) ≤ b.relBound n Rel v := by
-  have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have tiny := Build.η_le_500
+  have e := tiny_eq
   have h₁ : 0 ≤ Rel * v := by positivity
   have p₁ := (abs_le.1 (b.prod_err n Rel v)).1
-  have p₀ : 0 ≤ b.prod n Rel v := prod_nonneg b n h₁
+  have p₀ : 0 ≤ b.prod n Rel v := b.prod_nonneg n h₁
   unfold Machine.relBound
   rw [e]
   rw [abs_of_nonneg h₁] at p₁
   generalize b.prod n Rel v = P at *
-  have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
   constructor
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
+  · exact b.zpow_le_rnd (by linarith)
   · have s₂ := (abs_le.1 (b.rnd_err (P + 2 ^ (-500 : ℤ)))).1
-    rw [abs_of_nonneg (by linarith)] at s₂
-    generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
-    rw [U_val] at *
-    linarith
+    rw [abs_of_nonneg (by tri)] at s₂
+    tri
 
 theorem asinSlope_near (b : Build) {X : ℝ} (hX : IsDouble X) (h : |X| < 1) :
     Rel (b.asinSlope X) (1 / √((1 - X) * (1 + X))) 5 := by
@@ -643,9 +572,8 @@ theorem asinSlope_near (b : Build) {X : ℝ} (hX : IsDouble X) (h : |X| < 1) :
   have Xa := hX.abs.below_one h
   obtain ⟨a₁, a₂⟩ := abs_le.1 Xa
   have lu : (1 : ℝ) / 2 ^ 250 ≤ U * U := by rw [U_val]; norm_num
-  have uu : U * U ≤ U * 1 := by gcongr; rw [U_val]; norm_num
-  have p := (Rel.refl (by linarith : 0 < 1 - X)).rnd b (by norm_num) (low_900 (by linarith))
-  have q := (Rel.refl (by linarith : 0 < 1 + X)).rnd b (by norm_num) (low_900 (by linarith))
+  have p := (Rel.refl (by linarith : 0 < 1 - X)).rnd b (by norm_num) (low_900 (by tri))
+  have q := (Rel.refl (by linarith : 0 < 1 + X)).rnd b (by norm_num) (low_900 (by tri))
   have big : U * U ≤ (1 - X) * (1 + X) := by gcongr <;> linarith
   have r := ((p.mul q (by norm_num) (by norm_num)).rnd b (by norm_num) (low_900 (lu.trans big))).root b (by norm_num)
     (low_1800 (lu.trans big))
@@ -666,7 +594,6 @@ structure AsinSize where
   hTop : Rel ≤ 1 / 10000 ∧ AcosRel ≤ 1 / 10000
 
 theorem AsinSize.ge (size : AsinSize) : 3 * U ≤ size.Rel ∧ 1.99 * U ≤ size.AcosRel := by
-  have U₀ := U_pos
   have E₀ : (0 : ℝ) < (dyadic (asinFit size.N).err : ℚ) := by exact_mod_cast (asinFit_facts size.h₁ size.h₂).2.1
   have H₀ : (0 : ℝ) ≤ (asinHornerErr0 size.N : ℚ) := by exact_mod_cast (asinConst_facts size.h₁ size.h₂).2.2.1
   have hH := size.hHi; have hA := size.hAcos
@@ -677,21 +604,20 @@ theorem AsinSize.ge (size : AsinSize) : 3 * U ≤ size.Rel ∧ 1.99 * U ≤ size
     exact_mod_cast this
   have e₃ : ((asinW size.N : ℚ) : ℝ) = (asinHornerErr0 size.N : ℚ) + (dyadic (asinFit size.N).err : ℚ) + 2 * U := by
     rw [asinW]; push_cast; rw [u_cast]
-  have k₁ : 6 * U ≤ ((asinHiRel size.N : ℚ) : ℝ) := by
-    rw [e₁]; norm_num; linarith
-  have k₂ : 2 * U ≤ ((asinAcosRel size.N : ℚ) : ℝ) := by linarith
   constructor
-  · linarith
-  · linarith
+  · tri
+  · tri
 
 /-- Where the reading leaves [−1, 1], or reaches ±1 inexactly: the code's slope is no number or infinite there. -/
 def asinPole (rd : Reading) (X : ℝ) : Prop := ¬(|X| < 1 ∨ (|X| = 1 ∧ rd = .exact))
 
-noncomputable def asinFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ := b.asinValue size.N (rd.double b x)
+noncomputable def asinFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.asinValue size.N (rd.double b x)
 noncomputable def asinAttemptBound (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
   let X := rd.double b x
   b.fpInputBound rd (b.relBound 92 size.Rel (b.asinAbs size.N |X|)) X (b.asinSlope X)
-noncomputable def acosFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ := b.acosValue size.N (rd.double b x)
+noncomputable def acosFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.acosValue size.N (rd.double b x)
 noncomputable def acosAttemptBound (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
   let X := rd.double b x
   b.fpInputBound rd (b.relBound 93 size.AcosRel (acosFpValue b size x rd)) X (b.asinSlope X)
@@ -705,7 +631,7 @@ theorem acosValue_double (b : Build) (N : ℕ) (x : ℝ) : IsDouble (b.acosValue
 /-- The slope is not negative, and below 1.02·2^26.5 for |X| < 1: far from adding to the tiny part of a bound. -/
 theorem asinSlope_facts (b : Build) {X : ℝ} (hX : IsDouble X) (X₁ : |X| ≤ 1) :
     0 ≤ b.asinSlope X ∧ η * b.asinSlope X ≤ 0.001 * 2 ^ (-500 : ℤ) := by
-  have hη := η_pos; have U₀ := U_pos
+  have hη := η_pos
   obtain ⟨a₁, a₂⟩ := abs_le.1 X₁
   have nn : 0 ≤ b.asinSlope X := by
     unfold Machine.asinSlope
@@ -726,33 +652,61 @@ theorem asinSlope_facts (b : Build) {X : ℝ} (hX : IsDouble X) (X₁ : |X| ≤ 
     have r₁ : U ≤ (1 - X) * (1 + X) := by rw [pr]; nlinarith [abs_nonneg X]
     have r₂ : (1 / 2 ^ 27 : ℝ) ≤ √((1 - X) * (1 + X)) := le_sqrt_of_sq_le (by rw [U_val] at r₁; norm_num; linarith)
     have : 1 / √((1 - X) * (1 + X)) ≤ 2 ^ 27 := by
-      rw [div_le_iff₀ (by positivity)]; have : (2 : ℝ) ^ 27 * (1 / 2 ^ 27) = 1 := by norm_num
+      rw [div_le_iff₀ (by positivity)]
       nlinarith
     have s₁ : b.asinSlope X ≤ 2 ^ 28 := by linarith
     have s₂ : η * b.asinSlope X ≤ η * 2 ^ 28 := by gcongr
-    have e : (2 : ℝ) ^ 28 = 268435456 := by norm_num
-    rw [e] at s₂
-    have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-    generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
-    linarith
+    tri
   · have z : b.asinSlope X = 0 := by
       unfold Machine.asinSlope
       rcases abs_eq (zero_le_one' ℝ) |>.1 h with e | e <;> rw [e] <;> norm_num [b.root_eq, b.rnd_eq isDouble_zero]
     rw [z, mul_zero]; positivity
 
-set_option maxHeartbeats 1000000 in
+/-- **The input's part**: what the reading X of x moves the angle by, within 1.1 of the slope's bound. -/
+theorem asin_input (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₁ : |(x : ℝ)| ≤ 1)
+    (np : ¬asinPole rd (rd.double b x)) : |arcsin (rd.double b x) - arcsin x|
+      ≤ 1.1 * (1 / 2 ^ 50 * |rd.double b x| * b.asinSlope (rd.double b x)) := by
+  have hU := U_val
+  obtain ⟨Xd, -, -, -⟩ := reading_rel b hrd
+  have near := reading_near4 b hrd
+  unfold asinPole at np; rw [not_not] at np
+  set X := rd.double b x with hX
+  have X₁ : |X| ≤ 1 := by rcases np with h | ⟨h, -⟩ <;> linarith
+  obtain ⟨sl₀, -⟩ := asinSlope_facts b Xd X₁
+  by_cases ex : rd = .exact
+  · rw [show X = x by rw [hX, ex]; rfl, sub_self, abs_zero]
+    exact mul_nonneg (by norm_num) (mul_nonneg (by positivity) (by rwa [hX, ex] at sl₀))
+  have Xl : |X| < 1 := by rcases np with h | ⟨-, h⟩; exacts [h, absurd h ex]
+  have sl := asinSlope_near b Xd Xl
+  obtain ⟨l₁, -⟩ := sl.bounds (by norm_num)
+  have r₀ : 0 < √((1 - X) * (1 + X)) := sqrt_pos.2 (by
+    have := abs_mul_abs_self X; nlinarith [abs_nonneg X])
+  have d : |(x : ℝ) - X| ≤ |X| / 2 := by tri
+  have mv := arcsin_move Xl x₁ d
+  rw [abs_sub_comm] at mv
+  have i₀ : 0 ≤ 1 / √((1 - X) * (1 + X)) := by positivity
+  have k : 2 * |(x : ℝ) - X| / √((1 - X) * (1 + X)) ≤ 8.02 * U * |X| * (1 / √((1 - X) * (1 + X))) := by
+    rw [abs_sub_comm, div_eq_mul_one_div]
+    have : 2 * |X - (x : ℝ)| ≤ 8.02 * U * |X| := by linarith
+    exact mul_le_mul_of_nonneg_right this i₀
+  have k' : 8.02 * U * |X| * (1 / √((1 - X) * (1 + X))) ≤ 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) := by
+    have t : 1 / √((1 - X) * (1 + X)) ≤ 1.0000002 * b.asinSlope X := by linarith
+    have m₁ := mul_le_mul_of_nonneg_left t (by positivity : 0 ≤ 8.02 * U * |X|)
+    have e₁ : 8.02 * U * |X| * (1.0000002 * b.asinSlope X) = 8.02 * 1.0000002 * (U * (|X| * b.asinSlope X)) := by ring
+    have e₂ : 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) = 1.1 * 8 * (U * (|X| * b.asinSlope X)) := by rw [hU]; ring
+    rw [e₂]; rw [e₁] at m₁; linarith [mul_nonneg U_pos.le (mul_nonneg (abs_nonneg X) sl₀)]
+  linarith
+
 /-- **asin on the double tier**, for |x| ≤ 1. -/
 theorem asin_result (b : Build) (size : AsinSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₁ : |(x : ℝ)| ≤ 1)
     (np : ¬asinPole rd (rd.double b x)) :
     KernelResult (asinFpValue b size x rd) (asinAttemptBound b size x rd) (arcsin x) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have hη' := Build.η_le_U
-  obtain ⟨Xd, -, -, -⟩ := reading_near b hrd
-  have near := reading_near4 b hrd
-  unfold asinPole at np; rw [not_not] at np
+  have U₀ := U_pos; have hη := η_pos
+  obtain ⟨Xd, -, -, -⟩ := reading_rel b hrd
   unfold asinAttemptBound asinFpValue
   dsimp only
   set X := rd.double b x with hX
-  have X₁ : |X| ≤ 1 := by rcases np with h | ⟨h, -⟩ <;> linarith
+  have X₁ : |X| ≤ 1 := by unfold asinPole at np; rw [not_not] at np; rcases np with h | ⟨h, -⟩ <;> linarith
   obtain ⟨R₁, -⟩ := size.ge
   have hT := size.hTop.1
   obtain ⟨m₀, e⟩ := asinAbs_err b size.h₁ size.h₂ Xd.abs (abs_nonneg X) X₁ size.hLo size.hHi
@@ -769,67 +723,27 @@ theorem asin_result (b : Build) (size : AsinSize) {x : ℚ} {rd : Reading} (hrd 
   have close : |Machine.signed X m - arcsin X| ≤ 1.187 * B := by
     rw [se]
     refine e.trans ?_
-    have h₁ : 1.15 * (1.001 * size.Rel) * arcsin |X| ≤ 1.15 * (1.001 * size.Rel) * (1.0004 * m + 1.0004 * (8 * η)) :=
-      mul_le_mul_of_nonneg_left oa (by linarith)
-    have h₂ : size.Rel * η ≤ η := by nlinarith
-    have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-    have Rm : 0 ≤ size.Rel * m := mul_nonneg (by linarith) m₀
+    have tη := Build.η_le_500
     nlinarith
   have Um : U * |Machine.signed X m| ≤ B := by
     rw [sa, abs_of_nonneg m₀]
     have : 3 * (U * m) ≤ size.Rel * m := by nlinarith
     have : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-    have : 0 ≤ U * m := mul_nonneg U₀.le m₀
     linarith
   obtain ⟨sl₀, slη⟩ := asinSlope_facts b Xd X₁
   refine fp_result b (f := arcsin) hrd (signed_double (asinAbs_double b _ _)) Bd B₁ Um sl₀ (by linarith) close
-    (fun _ => ?_)
-  -- the input's part
-  change |arcsin X - arcsin x| ≤ 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) + 0.005 * B
-  have B₀ : 0 ≤ B := le_trans (by positivity) B₁
-  have s₀ := mul_nonneg (mul_nonneg (by positivity : (0 : ℝ) ≤ 1 / 2 ^ 50) (abs_nonneg X)) sl₀
-  by_cases ex : rd = .exact
-  · have : X = x := by rw [hX, ex]; rfl
-    rw [show arcsin X - arcsin x = 0 by rw [this]; ring, abs_zero]
-    linarith
-  have Xl : |X| < 1 := by rcases np with h | ⟨-, h⟩; exacts [h, absurd h ex]
-  have sl := asinSlope_near b Xd Xl
-  obtain ⟨l₁, -⟩ := sl.bounds (by norm_num)
-  have r₀ : 0 < √((1 - X) * (1 + X)) := sqrt_pos.2 (by
-    have := abs_mul_abs_self X; nlinarith [abs_nonneg X])
-  have d : |(x : ℝ) - X| ≤ |X| / 2 := by
-    rw [abs_sub_comm]; have : 4.01 * U * |X| ≤ |X| / 2 := by rw [hU]; nlinarith [abs_nonneg X]
-    linarith
-  have mv := arcsin_move Xl x₁ d
-  rw [abs_sub_comm] at mv
-  have i₀ : 0 ≤ 1 / √((1 - X) * (1 + X)) := by positivity
-  have k : 2 * |(x : ℝ) - X| / √((1 - X) * (1 + X)) ≤ 8.02 * U * |X| * (1 / √((1 - X) * (1 + X))) := by
-    rw [abs_sub_comm, div_eq_mul_one_div]
-    have : 2 * |X - (x : ℝ)| ≤ 8.02 * U * |X| := by linarith
-    exact mul_le_mul_of_nonneg_right this i₀
-  have k' : 8.02 * U * |X| * (1 / √((1 - X) * (1 + X))) ≤ 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) := by
-    have t : 1 / √((1 - X) * (1 + X)) ≤ 1.0000002 * b.asinSlope X := by linarith
-    have hX₀ := abs_nonneg X
-    have m₁ := mul_le_mul_of_nonneg_left t (by positivity : 0 ≤ 8.02 * U * |X|)
-    have e₁ : 8.02 * U * |X| * (1.0000002 * b.asinSlope X) = 8.02 * 1.0000002 * (U * (|X| * b.asinSlope X)) := by ring
-    have e₂ : 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) = 1.1 * 8 * (U * (|X| * b.asinSlope X)) := by rw [hU]; ring
-    have m₂ : 0 ≤ U * (|X| * b.asinSlope X) := by positivity
-    rw [e₂]; rw [e₁] at m₁; linarith
-  linarith
+    (fun _ => (asin_input b hrd x₁ np).trans (by linarith [(by positivity : (0 : ℝ) < 2 ^ (-500 : ℤ))]))
 
-set_option maxHeartbeats 1000000 in
 /-- **acos on the double tier**, for |x| ≤ 1. -/
 theorem acos_result (b : Build) (size : AsinSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₁ : |(x : ℝ)| ≤ 1)
     (np : ¬asinPole rd (rd.double b x)) :
     KernelResult (acosFpValue b size x rd) (acosAttemptBound b size x rd) (arccos x) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have hη' := Build.η_le_U
-  obtain ⟨Xd, -, -, -⟩ := reading_near b hrd
-  have near := reading_near4 b hrd
-  unfold asinPole at np; rw [not_not] at np
+  have U₀ := U_pos; have hη := η_pos
+  obtain ⟨Xd, -, -, -⟩ := reading_rel b hrd
   unfold acosAttemptBound acosFpValue
   dsimp only
   set X := rd.double b x with hX
-  have X₁ : |X| ≤ 1 := by rcases np with h | ⟨h, -⟩ <;> linarith
+  have X₁ : |X| ≤ 1 := by unfold asinPole at np; rw [not_not] at np; rcases np with h | ⟨h, -⟩ <;> linarith
   obtain ⟨-, R₁⟩ := size.ge
   have hT := size.hTop.2
   obtain ⟨m₀, e⟩ := acos_err b size.h₁ size.h₂ Xd X₁ size.hAcos
@@ -843,50 +757,16 @@ theorem acos_result (b : Build) (size : AsinSize) {x : ℚ} {rd : Reading} (hrd 
   rw [abs_of_nonneg m₀] at oa
   have close : |m - arccos X| ≤ 1.187 * B := by
     refine e.trans ?_
-    have h₁ : 1.15 * (1.001 * size.AcosRel) * arccos X ≤ 1.15 * (1.001 * size.AcosRel) * (1.0004 * m + 1.0004 * (8 * η)) :=
-      mul_le_mul_of_nonneg_left oa (by linarith)
-    have h₂ : size.AcosRel * η ≤ η := by nlinarith
-    have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-    have Rm : 0 ≤ size.AcosRel * m := mul_nonneg (by linarith) m₀
+    have tη := Build.η_le_500
     nlinarith
   have Um : U * |m| ≤ B := by
     rw [abs_of_nonneg m₀]
     have : 1.99 * (U * m) ≤ size.AcosRel * m := by nlinarith
     have : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-    have : 0 ≤ U * m := mul_nonneg U₀.le m₀
     linarith
   obtain ⟨sl₀, slη⟩ := asinSlope_facts b Xd X₁
   refine fp_result b (f := arccos) hrd (acosValue_double b _ _) Bd B₁ Um sl₀ (by linarith) close (fun _ => ?_)
-  change |arccos X - arccos x| ≤ 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) + 0.005 * B
-  have B₀ : 0 ≤ B := le_trans (by positivity) B₁
-  have s₀ := mul_nonneg (mul_nonneg (by positivity : (0 : ℝ) ≤ 1 / 2 ^ 50) (abs_nonneg X)) sl₀
-  by_cases ex : rd = .exact
-  · have : X = x := by rw [hX, ex]; rfl
-    rw [show arccos X - arccos x = 0 by rw [this]; ring, abs_zero]
-    linarith
-  have Xl : |X| < 1 := by rcases np with h | ⟨-, h⟩; exacts [h, absurd h ex]
-  have sl := asinSlope_near b Xd Xl
-  obtain ⟨l₁, -⟩ := sl.bounds (by norm_num)
-  have d : |(x : ℝ) - X| ≤ |X| / 2 := by
-    rw [abs_sub_comm]; have : 4.01 * U * |X| ≤ |X| / 2 := by rw [hU]; nlinarith [abs_nonneg X]
-    linarith
-  have mv := arcsin_move Xl x₁ d
-  have ac : |arccos X - arccos x| = |arcsin x - arcsin X| := by
-    rw [arccos_eq_pi_div_two_sub_arcsin, arccos_eq_pi_div_two_sub_arcsin]; congr 1; ring
-  rw [ac]
-  have i₀ : 0 ≤ 1 / √((1 - X) * (1 + X)) := by positivity
-  have k : 2 * |(x : ℝ) - X| / √((1 - X) * (1 + X)) ≤ 8.02 * U * |X| * (1 / √((1 - X) * (1 + X))) := by
-    rw [abs_sub_comm, div_eq_mul_one_div]
-    have : 2 * |X - (x : ℝ)| ≤ 8.02 * U * |X| := by linarith
-    exact mul_le_mul_of_nonneg_right this i₀
-  have k' : 8.02 * U * |X| * (1 / √((1 - X) * (1 + X))) ≤ 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) := by
-    have t : 1 / √((1 - X) * (1 + X)) ≤ 1.0000002 * b.asinSlope X := by linarith
-    have hX₀ := abs_nonneg X
-    have m₁ := mul_le_mul_of_nonneg_left t (by positivity : 0 ≤ 8.02 * U * |X|)
-    have e₁ : 8.02 * U * |X| * (1.0000002 * b.asinSlope X) = 8.02 * 1.0000002 * (U * (|X| * b.asinSlope X)) := by ring
-    have e₂ : 1.1 * (1 / 2 ^ 50 * |X| * b.asinSlope X) = 1.1 * 8 * (U * (|X| * b.asinSlope X)) := by rw [hU]; ring
-    have m₂ : 0 ≤ U * (|X| * b.asinSlope X) := by positivity
-    rw [e₂]; rw [e₁] at m₁; linarith
-  linarith
+  rw [abs_sub_comm, arccos_eq_pi_div_two_sub_arcsin, arccos_eq_pi_div_two_sub_arcsin, sub_sub_sub_cancel_left]
+  exact (asin_input b hrd x₁ np).trans (by linarith [(by positivity : (0 : ℝ) < 2 ^ (-500 : ℤ))])
 
 end Libq

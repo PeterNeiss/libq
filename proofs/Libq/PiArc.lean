@@ -8,11 +8,11 @@ public import Libq.AtanCall
 # asin, acos, atan and atan2 into a unit with a factor of π
 
 `pi_arc`: the radian functions straight into a unit (n/d)·π (°, a turn). The double tier takes the radian full kernel's
-value v and bound, and scales both by c = fl(d/(n·π)): y = v·c within `bound·c·(1 + 2^-50) + 2^-51·|y| + tiny`, which
-leaves room for c's and y's roundings (`piArc_kernel`). The double-double tier does the same with a kernel's pair and the
-constant as a pair (`piArcPair_result`). The integer path is `pi_arc_core` over the radian core,
-exact where Niven's theorem allows (`half_turns`). Any other value is at least the radian gap times d/(n·π) ≥ 2^-(Down+3)
-from 0, which `Down` more bits keep as far from 0 as the angle is.
+value v and bound, and scales both by c = fl(d/(n·π)): y = v·c within `bound·c·(1 + 2^-50) + 2^-51·|y| + tiny`,
+which leaves room for c's and y's roundings (`piArc_kernel`). The double-double tier does the same with a kernel's pair
+and the constant as a pair (`piArcPair_result`). The integer path is `pi_arc_core` over the radian core,
+exact where Niven's theorem allows (`half_turns`). Any other value is at least the radian gap times d/(n·π) ≥
+2^-(Down+3) from 0, which `Down` more bits keep as far from 0 as the angle is.
 -/
 
 @[expose] public section
@@ -65,9 +65,7 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     (hN' : N < 2 ^ 53) :
     KernelResult (b.piArcDouble v (b.piArcConst N D))
       (b.piArcBound bound (b.piArcConst N D) (b.piArcDouble v (b.piArcConst N D))) (θ * D / (N * π)) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
-  have ηs : η ≤ 1e-12 * (U * U) := η_le_UU
-  have UU : U * U ≤ 1e-31 := UU_le
+  have hU := U_val; have hη := η_pos
   obtain ⟨k₁, k₂, k₃, k₄⟩ := K
   have hc := piArcConst_rel b hN hD hN'
   set c := b.piArcConst N D
@@ -83,7 +81,6 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
   -- the atoms
   set vc := |v| * c with hvc
   set Bc := bound * c with hBc
-  have vc₀ : 0 ≤ vc := by positivity
   have Bc₀ : 0 < Bc := by positivity
   have Y : θ * D / (N * π) = θ * ct := by rw [hct]; ring
   rw [Y]
@@ -92,10 +89,7 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     rw [← sub_mul, abs_mul, abs_of_pos c₀, hBc]
     calc |v - θ| * c ≤ 1.2 * bound * c := by gcongr
       _ = _ := by ring
-  have θv : |θ| ≤ |v| + 1.2 * bound := by
-    calc |θ| = |v - (v - θ)| := by congr 1; ring
-      _ ≤ |v| + |v - θ| := abs_sub _ _
-      _ ≤ _ := by linarith
+  have θv : |θ| ≤ |v| + 1.2 * bound := by tri
   have t₂ : |θ * c - θ * ct| ≤ 2.3701 * U * (vc + 1.2 * Bc) := by
     rw [← mul_sub, abs_mul]
     have h₁ : |c - ct| ≤ 2.37 * U * ct := cE
@@ -105,67 +99,39 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
           exact h₁.trans (by gcongr)
       _ = 2.37 / 0.9999999 * U * (vc + 1.2 * Bc) := by rw [hvc, hBc]; ring
       _ ≤ _ := by gcongr; norm_num
-  have close : |y - θ * ct| ≤ 3.3702 * (U * vc) + 1.2 * Bc + 2.8442 * (U * Bc) + η := by
-    calc |y - θ * ct| = |(y - v * c) + (v * c - θ * c) + (θ * c - θ * ct)| := by congr 1; ring
-      _ ≤ |y - v * c| + |v * c - θ * c| + |θ * c - θ * ct| := abs_add_three _ _ _
-      _ ≤ (U * vc + η) + 1.2 * Bc + 2.3701 * U * (vc + 1.2 * Bc) := by
-          gcongr
-      _ ≤ _ := by
-          have : 0 ≤ U * vc := by positivity
-          have : 0 ≤ U * Bc := by positivity
-          linarith
   -- |y| against v·c
   have yv : vc ≤ 1.0000001 * |y| + 1.0000001 * η := by
     have : vc ≤ |y| + |y - v * c| := by
       calc vc = |v * c| := by rw [abs_mul, abs_of_pos c₀]
         _ = |y - (y - v * c)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
-    have : U * vc ≤ 1.2e-16 * vc := by gcongr; rw [hU]; norm_num
-    nlinarith
+    tri
   -- the code's bound from below
   have q₀ := b.rnd_nonneg Bc₀.le
   have q₁ := rnd_ge b Bc₀.le
   set q := b.rnd Bc
   have K₀ : (0 : ℝ) ≤ 1 + 1 / 2 ^ 50 := by norm_num
   have p₁ := prod_ge b 98 q₀ K₀
-  have p₁' : 0 ≤ b.prod 98 q (1 + 1 / 2 ^ 50) := prod_nonneg b 98 (mul_nonneg q₀ K₀)
+  have p₁' : 0 ≤ b.prod 98 q (1 + 1 / 2 ^ 50) := b.prod_nonneg 98 (mul_nonneg q₀ K₀)
   have y₀ := abs_nonneg y
   have p₂ := prod_ge b 99 (by norm_num : (0 : ℝ) ≤ 1 / 2 ^ 51) y₀
-  have p₂' : 0 ≤ b.prod 99 (1 / 2 ^ 51) |y| := prod_nonneg b 99 (by positivity)
+  have p₂' : 0 ≤ b.prod 99 (1 / 2 ^ 51) |y| := b.prod_nonneg 99 (by positivity)
   set P₁ := b.prod 98 q (1 + 1 / 2 ^ 50)
   set P₂ := b.prod 99 (1 / 2 ^ 51) |y|
   have s₀ := b.rnd_nonneg (add_nonneg p₁' p₂')
   have s₁ := rnd_ge b (add_nonneg p₁' p₂')
   set S := b.rnd (P₁ + P₂)
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
-  have τ₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have e := tiny_eq
+  have tiny := Build.η_le_500
   have f₁ := rnd_ge b (by linarith : 0 ≤ S + 2 ^ (-500 : ℤ))
   have bd : b.piArcBound bound c y = b.rnd (S + 2 ^ (-500 : ℤ)) := by
     unfold Machine.piArcBound; rw [e]
   rw [bd]
   set B' := b.rnd (S + 2 ^ (-500 : ℤ))
-  have low : Bc * (1 + 3.9 * U) + 3.99 * (U * |y|) + 0.99 * 2 ^ (-500 : ℤ) ≤ B' := by
-    have h₁ : (1 / 2 ^ 51 : ℝ) * |y| = 4 * (U * |y|) := by rw [hU]; ring
-    rw [h₁] at p₂
-    generalize (2 : ℝ) ^ (-500 : ℤ) = τ at *
-    generalize U * |y| = Uy at *
-    rw [hU] at *
-    norm_num at *
-    nlinarith
-  have UBc : 0 ≤ U * Bc := by positivity
-  have Uy₀ : 0 ≤ U * |y| := by positivity
   refine ⟨b.rnd_double _, ?_, ?_, ?_⟩
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
+  · exact b.zpow_le_rnd (by linarith)
   · nlinarith
-  · have : U * vc ≤ 1.0000001 * (U * |y|) + 1.0000001 * (U * η) := by
-      have := mul_le_mul_of_nonneg_left yv U₀.le
-      linarith
-    have : U * η ≤ η := by
-      have : U ≤ 1 := by rw [hU]; norm_num
-      nlinarith
-    nlinarith
+  · tri
 
 /-! ## The radian cores -/
 
@@ -178,19 +144,6 @@ theorem abs_arcFn_le (acos : Bool) (x : ℝ) : |arcFn acos x| ≤ π := by
   · simp only [ite_true]
     rw [abs_le]; constructor <;> linarith [arccos_nonneg x, arccos_le_pi x]
 
-theorem abs_atan2R_le (y x : ℝ) : |atan2R y x| ≤ π := by
-  have π₀ := pi_pos
-  have b₁ := neg_pi_div_two_lt_arctan (y / x); have b₂ := arctan_lt_pi_div_two (y / x)
-  unfold atan2R
-  split_ifs with h₁ h₂ h₃ h₄ h₅
-  · rw [abs_le]; constructor <;> linarith
-  · have : arctan (y / x) ≤ 0 := by
-      have := arctan_le_arctan_iff.2 (div_nonpos_of_nonneg_of_nonpos h₃ h₂.le); rwa [arctan_zero] at this
-    rw [abs_le]; constructor <;> linarith
-  · have : 0 ≤ arctan (y / x) := arctan_nonneg.2 (div_nonneg_of_nonpos (not_le.1 h₃).le h₂.le)
-    rw [abs_le]; constructor <;> linarith
-  all_goals rw [abs_le]; constructor <;> linarith
-
 theorem arcRun_arcsin (acos : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 1) : ArcRun (arcsinCore acos x) (arcFn acos x) where
   holds V h₁ h₂ := by have := (arcsinCore_spec h₁ h₂ hx acos).holds; unfold arcFn; exact this
   error V := by unfold arcsinCore; dsimp only; split_ifs <;> norm_num
@@ -202,7 +155,7 @@ theorem arcRun_atan {n d : ℤ} (hd : 0 < d) : ArcRun (atanCore n d) (arctan ((n
   error V := by unfold atanCore; norm_num
   scale V := by left; unfold atanCore; push_cast; rfl
   small := by
-    have := neg_pi_div_two_lt_arctan ((n : ℝ) / d); have := arctan_lt_pi_div_two ((n : ℝ) / d); have := pi_pos
+    have := neg_pi_div_two_lt_arctan ((n : ℝ) / d); have := arctan_lt_pi_div_two ((n : ℝ) / d)
     rw [abs_le]; constructor <;> linarith
 
 theorem arcRun_atan2 {yn yd xn xd : ℤ} (hy : 0 < yd) (hx : 0 < xd) :
@@ -210,7 +163,7 @@ theorem arcRun_atan2 {yn yd xn xd : ℤ} (hy : 0 < yd) (hx : 0 < xd) :
   holds V h₁ h₂ := (atan2Core_spec h₁ (by omega) (yn := yn) (xn := xn) hy hx).holds
   error V := by unfold atan2Core; dsimp only; split_ifs <;> norm_num
   scale V := by left; unfold atan2Core; dsimp only; split_ifs <;> push_cast <;> rfl
-  small := abs_atan2R_le _ _
+  small := atan2R_abs_le _ _
 
 /-! ## Niven's values -/
 
@@ -256,7 +209,6 @@ theorem atanHalf_spec {x h : ℚ} (e : atanHalf x = some h) : arctan x = h * π 
   · rw [arctan_neg, arctan_one]; ring
 
 theorem atan2Half_spec {y x h : ℚ} (e : atan2Half y x = some h) : atan2R y x = h * π := by
-  have π₀ := pi_pos
   unfold atan2Half at e
   by_cases hy : y = 0
   · simp only [hy, ite_true, Option.some.injEq] at e
@@ -313,8 +265,7 @@ theorem atan2Half_spec {y x h : ℚ} (e : atan2Half y x = some h) : atan2R y x =
 d/(n·π) ≥ 2^-(Down+3). -/
 theorem piArc_gap {θ : ℝ} {N D Down bits W : ℕ} (hN : 0 < N) (hD : 0 < D) (hDn : N < D * 2 ^ (Down + 1)) (hW : 3 ≤ W)
     (g : 1 / 2 ^ (bits + 2) ≤ |θ|) : 1 / 2 ^ (W + bits + Down + 2) ≤ |θ * D / (N * π)| := by
-  have π₁ := pi_lt_d2; have π₀ := pi_pos
-  have N₀ : (0 : ℝ) < N := by exact_mod_cast hN
+  have π₁ := pi_lt_d2
   have D₀ : (0 : ℝ) < D := by exact_mod_cast hD
   have Dn : (N : ℝ) ≤ D * 2 ^ (Down + 1) := by exact_mod_cast hDn.le
   rw [abs_div, abs_mul, abs_of_pos D₀, abs_of_pos (by positivity : (0 : ℝ) < N * π), le_div_iff₀ (by positivity)]
@@ -367,11 +318,12 @@ theorem ddInputBound_low (b : Build) (rd : DdReading) {B x s : ℝ} (hs : 0 ≤ 
       rcases rd.rel_cases with h | h
       · rw [h]; simp
       · rw [h]; positivity
-    have p := prod_nonneg b 33 (mul_nonneg (b.rnd_nonneg r₀) hs)
+    have p := b.prod_nonneg 33 (mul_nonneg (b.rnd_nonneg r₀) hs)
     have g := rnd_ge b (add_nonneg B₀ p)
     rw [U_val] at g; norm_num at g hB hη ⊢; linarith
 
-/-- The unit's factor n/d and the bits `pi_arc_facts` gives it: d < n·2^Amp, d·2^Down < n·2^(Amp+1), n < d·2^(Down+1). -/
+/-- The unit's factor n/d and the bits `pi_arc_facts` gives it: d < n·2^Amp, d·2^Down < n·2^(Amp+1), n < d·2^(Down+1).
+-/
 structure ArcUnit (Amp Down N D : ℕ) : Prop where
   n₀ : 0 < N
   d₀ : 0 < D
@@ -382,12 +334,13 @@ structure ArcUnit (Amp Down N D : ℕ) : Prop where
   amp₁ : Amp ≤ 40
 
 /-- **The double-double kernel in the unit** keeps its bound. -/
-theorem piArcPair_result (b : Build) {v : DD ℝ} {bound θ : ℝ} (K : PairResult v bound θ) {N D : ℕ} (hN : 0 < N) (hD : 0 < D)
-    (hN' : N < 2 ^ 53) (hD' : D < 2 ^ 53) : DdResult (piArcPairValue b v N D) (piArcPairBound b v bound N D) (θ * D / (N * π)) := by
+theorem piArcPair_result (b : Build) {v : DD ℝ} {bound θ : ℝ} (K : PairResult v bound θ) {N D : ℕ} (hN : 0 < N)
+    (hD : 0 < D)
+    (hN' : N < 2 ^ 53) (hD' : D < 2 ^ 53) :
+    DdResult (piArcPairValue b v N D) (piArcPairBound b v bound N D) (θ * D / (N * π)) := by
   have N₁ : (N : ℝ) ≤ 2 ^ 53 := by exact_mod_cast hN'.le
-  have N₀ : (0 : ℝ) < N := by exact_mod_cast hN
   have D₀ : (1 : ℝ) ≤ D := by exact_mod_cast hD
-  have := pi_lt_d2; have := pi_pos
+  have := pi_lt_d2
   rw [mul_div_assoc]
   refine ddScaled_result b K.ok K.least K.close (ddOverPi_rel b hD hD' hN hN') ?_
   rw [div_le_div_iff₀ (by positivity) (by positivity)]
@@ -398,8 +351,8 @@ theorem piArcPair_result (b : Build) {v : DD ℝ} {bound θ : ℝ} (K : PairResu
 theorem mem_precisions_cap {W bits V : ℕ} (h : V ∈ precisions W bits) : V ≤ 4 * W ∨ V ≤ W + bits := by
   unfold precisions at h; split_ifs at h <;> simp at h <;> omega
 
-/-- **The frame of the arcs into a unit with a factor of π**: a radian core and the kernels of both tiers, Niven's values, and
-the radian gap. The tiers leave the calls where `pole` or `far` holds. -/
+/-- **The frame of the arcs into a unit with a factor of π**: a radian core and the kernels of both tiers,
+Niven's values, and the radian gap. The tiers leave the calls where `pole` or `far` holds. -/
 theorem piArc_frame {o : Out} {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {half : Option ℚ}
     (hh : ∀ h, half = some h → θ = h * π) {Amp Down N D bits W : ℕ} (hu : ArcUnit Amp Down N D) (hb : bits ≤ 2048)
     (hW : 16 ≤ W) (hcap : 4 * W + Amp + Down + 4 ≤ 4096 ∧ W + bits + Amp + Down + 4 ≤ 4096)
@@ -408,7 +361,8 @@ theorem piArc_frame {o : Out} {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run 
     {dbl : Bool} (ho : dbl = true → o.Small) {v bound : Build → ℝ} {pole : Build → Prop}
     (K : dbl = true → ∀ b, ¬pole b → KernelResult (v b) (bound b) θ)
     {dd : Bool} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ D < 2 ^ 53) {w : Build → Bool → DD ℝ}
-    {wb : Build → Bool → ℝ} {far : Build → Prop} (K' : dd = true → ∀ b full, ¬far b → PairResult (w b full) (wb b full) θ)
+    {wb : Build → Bool → ℝ} {far : Build → Prop}
+    (K' : dd = true → ∀ b full, ¬far b → PairResult (w b full) (wb b full) θ)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (piArcCall run θ half Amp Down N D bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (piArcFpValue b (v b) N D) (piArcFpBound b (v b) (bound b) N D)).bind
@@ -428,7 +382,8 @@ theorem piArc_frame {o : Out} {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run 
     (pole := pole) (fun h b j np _ => piArc_kernel b (K h b np) hu.n₀ hu.d₀ hu.n₁)
     (fun h hz b j np hj => ?_) (fun h => (hdd h).1) (ddv := fun b full => piArcPairValue b (w b full) N D)
     (ddb := fun b full => piArcPairBound b (w b full) (wb b full) N D) (far := fun b _ => far b)
-    (fun h b full np => ⟨piArcPair_result b (K' h b full np) hu.n₀ hu.d₀ hu.n₁ (hdd h).2, fun _ => ?_⟩) hf (by simp) b₁ b₂
+    (fun h b full np => ⟨piArcPair_result b (K' h b full np) hu.n₀ hu.d₀ hu.n₁ (hdd h).2, fun _ => ?_⟩) hf
+      (by simp) b₁ b₂
   · simp only [piArcCall, Option.map_eq_some_iff] at h
     obtain ⟨a, ha, rfl⟩ := h
     change θ * D / (N * π) = ((a * D / N : ℚ) : ℝ)
@@ -457,7 +412,8 @@ theorem arcHalf_none (acos : Bool) {x : ℚ} (h : arcHalf acos x = none) : x ≠
   constructor <;> intro e <;> subst e <;> norm_num at h
 
 /-- `ddArc_result` as the unit asks for it. -/
-theorem ddArc_pair (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 1)
+theorem ddArc_pair (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (x₁ : |(x : ℝ)| ≤ 1)
     {rd : DdReading} (hrd : rd.Fits x) (far : ¬ddAsinFar b x rd) (full : Bool) :
     PairResult (ddArcValue b acos x rd full) (ddArcBound b size x rd full) (arcFn acos x) := by
   have res := ddArc_result b size acos x₀ x₁ hrd far full
@@ -469,10 +425,12 @@ theorem ddArc_pair (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x₀
     have ex : rd = .exact := by cases rd <;> simp_all [DdReading.rel]
     rw [ex]; rfl
   have X₁ : |(b.ddRead (x : ℝ) rd).hi| ≤ 1 := by rcases h₁ with h | ⟨h, -⟩ <;> linarith
-  exact ⟨(ddArc_err b full acos o nX h₁ ((ddRead_range b hrd x₀ (x₁.trans (one_le_pow₀ (by norm_num)))).imp id (fun h => h.1))).1,
+  exact ⟨(ddArc_err b full acos o nX h₁ ((ddRead_range b hrd x₀ (x₁.trans (one_le_pow₀ (by norm_num)))).imp id (fun h =>
+    h.1))).1,
     ddInputBound_low b rd (asinSlope_facts b o.hi X₁).1 (le_trans (by norm_num) (size.ge full).2.2), res.close⟩
 
-theorem ddAtan_pair (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 380)
+theorem ddAtan_pair (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (x₁ : |(x : ℝ)| ≤ 2 ^ 380)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     PairResult (ddAtanValue b x rd full) (ddAtanBound b size x rd full) (arctan x) :=
   ⟨(ddAtan_err b full (ddRead_near b hrd).1 (ddRead_range b hrd x₀ x₁)).1,
@@ -482,12 +440,14 @@ theorem ddAtan2_pair (b : Build) (size : DdAtanSize) {y x : ℚ} (y₀ : y = 0 �
     (y₁ : |(y : ℝ)| ≤ 2 ^ 380) (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 380) {ry rx : DdReading}
     (hy : ry.Fits y) (hx : rx.Fits x) (full : Bool) :
     PairResult (ddAtan2Value b y x ry rx full) (ddAtan2Bound b size ry rx full) (atan2R y x) := by
-  refine ⟨(ddAtan2_err b full (ddRead_near b hy).1 (ddRead_near b hx).1 (ddRead_range b hy y₀ y₁) (ddRead_range b hx x₀ x₁)).1, ?_,
+  refine ⟨(ddAtan2_err b full (ddRead_near b hy).1 (ddRead_near b hx).1 (ddRead_range b hy y₀ y₁)
+    (ddRead_range b hx x₀ x₁)).1, ?_,
     (ddAtan2_result b size y₀ y₁ x₀ x₁ hy hx full).close⟩
-  have rel : ∀ rd : DdReading, 0 ≤ ((rd.rel : ℚ) : ℝ) := fun rd => by rcases rd.rel_cases with h | h <;> rw [h] <;> positivity
+  have rel : ∀ rd : DdReading, 0 ≤ ((rd.rel : ℚ) : ℝ) := fun rd => by
+    rcases rd.rel_cases with h | h <;> rw [h] <;> positivity
   have g := (size.ge full).2.1
   have ry₀ := rel ry; have rx₀ := rel rx
-  have h₀ : 0 ≤ size.Angle full + ((ry.rel + rx.rel : ℚ) : ℝ) := by push_cast; have : (0 : ℝ) < 1 / 2 ^ 120 := by positivity
+  have h₀ : 0 ≤ size.Angle full + ((ry.rel + rx.rel : ℚ) : ℝ) := by push_cast
                                                                     linarith
   have r := rnd_ge b h₀
   have hη := η_le_200
@@ -576,7 +536,8 @@ theorem piAtan2_determinism {o : Out} {y x : ℚ} {yn yd xn xd : ℤ} (hy : (y :
       ∧ |(y : ℝ)| ≤ 2 ^ 380 ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) ∧ |(x : ℝ)| ≤ 2 ^ 380)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s
-      → (∃ n', (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).tableEntry o n'
+      → (∃ n', (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W
+          quick).tableEntry o n'
           = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (piArcFpValue b (atan2FpValue b size y x ry rx) N D)
           (piArcFpBound b (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx) N D)).bind (o.finish false)
@@ -585,7 +546,8 @@ theorem piAtan2_determinism {o : Out} {y x : ℚ} {yn yd xn xd : ℤ} (hy : (y :
           (piArcPairBound b (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full) N D) = some s))
     (b₁ b₂ : Build) :
     (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).result o fast b₁
-      = (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).result o fast b₂ := by
+      = (piArcCall (atan2Core yn yd xn xd) (atan2R y x) (atan2Half y x) Amp Down N D bits W quick).result
+        o fast b₂ := by
   have R : ArcRun (atan2Core yn yd xn xd) (atan2R y x) := by rw [hy, hx]; exact arcRun_atan2 yd₀ xd₀
   refine piArc_frame R (fun h e => atan2Half_spec e) hu hb hW hcap hf' (fun hz => ?_) hq
     (fun h => (hdbl h).1) (pole := fun _ => False)

@@ -124,7 +124,6 @@ theorem splitClass_eq (m : Mode) {r p T R : ℕ} (hT : 0 < T) (hr : r < p) (hR :
       ∨ (m.isNearest = true ∧ splitClass m r p (R / T % 2 = 1) (R % T ≠ 0) = .below
           ∧ classify m (r * (2 * T) + R) (p * (2 * T)) = .zero) := by
   obtain ⟨d, rfl⟩ : ∃ d, p = r + d := ⟨p - r, by omega⟩
-  have hd : 0 < d := by omega
   have hRT : R = T * (R / T) + R % T := (Nat.div_add_mod R T).symm
   have hlt : R % T < T := Nat.mod_lt _ hT
   have hq : R / T < 2 := by rw [Nat.div_lt_iff_lt_mul hT]; omega
@@ -276,7 +275,6 @@ theorem cell_bounds {lo hi p T : ℕ} (hT : 0 < T) (hp : 0 < p) (hle : lo ≤ hi
   have e₁ := Nat.div_add_mod lo T
   have e₂ := Nat.div_add_mod (lo / T) p
   have e₃ := Nat.lt_div_mul_add (a := hi) hT
-  have l₁ := Nat.mod_lt lo hT
   have l₂ := Nat.mod_lt (lo / T) hp
   have mono := Nat.div_le_div_right (c := T) hle
   generalize lo / T / p = B at *
@@ -287,8 +285,7 @@ theorem cell_bounds {lo hi p T : ℕ} (hT : 0 < T) (hp : 0 < p) (hle : lo ≤ hi
   constructor
   · have : T * hl = B * (p * T) + r * T := by rw [← e₂]; ring
     rcases Nat.eq_zero_or_pos r with hr | hr
-    · have : l ≠ 0 := fun h => h₂ ⟨hr, h⟩
-      omega
+    · omega
     · have : T ≤ r * T := Nat.le_mul_of_pos_left _ hr
       omega
   · have : hh + 1 ≤ (B + 1) * p := by
@@ -327,8 +324,6 @@ theorem Out.decideFast_sound (o : Out) {K Q shift : ℕ} (hQ : o.q = Q * 2 ^ shi
   have hS₀ : 0 < S := by omega
   have hSn : (a.scale - shift).toNat = S := by omega
   have hp := o.hp
-  have hp' : (0 : ℝ) < o.p := by exact_mod_cast hp
-  have hT : (0 : ℝ) < 2 ^ S := by positivity
   have hD : (0 : ℝ) < o.p * 2 ^ S := by positivity
   have hQ₀ : (0 : ℝ) ≤ Q := by positivity
   -- the index t, times D, is the scaled true value z times Q

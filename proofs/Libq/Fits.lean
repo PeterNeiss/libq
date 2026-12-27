@@ -5,9 +5,9 @@ public import Mathlib.Data.Rat.Defs
 /-!
 # The minimax fits
 
-The polynomials of include/q/math/detail/minimax.hpp that the tier uses, copied exactly: coefficient `m / 2^k` as `(m, k)`
-from the constant term up, and the bound of the relative error that Sollya gives. `Check.lean` compares kernels that use
-them with the C++ bit for bit.
+The polynomials of include/q/math/detail/minimax.hpp that the tier uses, copied exactly: coefficient `m / 2^k` as `(m,
+k)` from the constant term up, and the bound of the relative error that Sollya gives. `Check.lean` compares kernels that
+use them with the C++ bit for bit.
 -/
 
 @[expose] public section

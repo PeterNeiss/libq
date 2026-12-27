@@ -6,8 +6,9 @@ public import Libq.LogKernel
 /-!
 # log of the integer path
 
-`log_core` (include/q/math/detail/cores.hpp) with `log_exact`, `log_series` and `log_table` (adaptive.hpp): its result is
-within the error that it states. The table has 24 guard bits at every precision; this is proved up to 2^14 bits.
+`log_core` (include/q/math/detail/cores.hpp) with `log_exact`, `log_series` and `log_table` (adaptive.hpp):
+its result is within the error that it states. The table has 24 guard bits at every precision;
+this is proved up to 2^14 bits.
 -/
 
 @[expose] public section
@@ -69,22 +70,18 @@ theorem steps_err {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) (T : ℕ) :
     rw [e] at h
     rw [sum_Ico_succ_top hab, l]
     push_cast at ih h ⊢
-    rw [abs_le] at *
-    constructor <;> linarith [ih.1, ih.2, h.1, h.2]
+    tri
 
 /-- The table's ln(j/32) is within a unit. -/
 theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : j ≤ 46) :
     |(tableLog S j : ℝ) - log (j / 32) * 2 ^ S| ≤ 1 := by
-  have j₀ : (0 : ℝ) < j := by exact_mod_cast (by omega : 0 < j)
   have j₁ : (22 : ℝ) ≤ j := by exact_mod_cast h₁
   have j₂ : (j : ℝ) ≤ 46 := by exact_mod_cast h₂
   have S₁ : (S : ℝ) ≤ 16384 := by exact_mod_cast (by omega : S ≤ 16384)
-  have S₀ : (0 : ℝ) ≤ S := by positivity
   have sum : |2 * (halfLog (S + 24) j : ℝ) - log (j / 32) * 2 ^ (S + 24)| ≤ 229800 := by
     unfold halfLog
     split_ifs with h
     · have e := steps_err (a := 32) (by norm_num) h (S + 24)
-      have : (32 : ℝ) ≤ j := by exact_mod_cast h
       refine e.trans ?_
       push_cast
       calc ((j : ℝ) - 32) * (S + 24 + 5) ≤ 14 * (16384 + 24 + 5) := by gcongr; linarith
@@ -105,12 +102,9 @@ theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : 
   set r := nearDiv (2 * halfLog (S + 24) j) (2 ^ 24)
   rw [pow_add] at sum
   push_cast at near
-  norm_num at near sum
-  rw [abs_le] at *
-  constructor <;> linarith [near.1, near.2, sum.1, sum.2]
+  tri
 
 theorem tableInv_err {S j : ℕ} (h₁ : 22 ≤ j) : |(tableInv S j : ℝ) - 32 / j * 2 ^ S| ≤ 0.51 := by
-  have j₁ : (22 : ℝ) ≤ j := by exact_mod_cast h₁
   have a := truncDiv_err (32 * 2 ^ (S + 24)) (d := j) (by omega)
   have b := nearDiv_err (truncDiv (32 * 2 ^ (S + 24)) j) (d := 2 ^ 24) (by norm_num)
   unfold tableInv
@@ -118,10 +112,7 @@ theorem tableInv_err {S j : ℕ} (h₁ : 22 ≤ j) : |(tableInv S j : ℝ) - 32 
   set t := truncDiv (32 * 2 ^ (S + 24)) j
   push_cast at a b
   have e : (32 : ℝ) * 2 ^ (S + 24) / j = 32 / j * 2 ^ S * 16777216 := by rw [pow_add]; norm_num; ring
-  rw [e] at a
-  generalize (32 : ℝ) / j * 2 ^ S = X at *
-  norm_num at b
-  rw [abs_le] at *; constructor <;> linarith [a.1, a.2, b.1, b.2]
+  tri
 
 /-! ## The series -/
 
@@ -141,7 +132,6 @@ theorem logTerms_spec (S : ℕ) : logLastTerm S (logTerms S) ∧ logTerms S ≤ 
 /-- ln(1 + u)'s series in fixed point, for either sign of `u`. -/
 theorem seriesQ_log_err {S : ℕ} {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.025) (hx : (x : ℝ) = y * 2 ^ S) (n j : ℕ) :
     |(seriesQ (· + 1) x S n j : ℝ) - altSum (· + 1) y n j * 2 ^ S| ≤ 1.6 ∧ |altSum (· + 1) y n j| ≤ 1.03 := by
-  have s₁ : (0 : ℝ) < 2 ^ S := by positivity
   have one : ∀ j : ℕ, |(1 : ℝ) / ((j + 1 : ℕ) : ℝ)| ≤ 1 := fun j => by
     rw [abs_of_pos (by positivity)]
     exact div_le_one_of_le₀ (by exact_mod_cast (by omega : 1 ≤ j + 1)) (by positivity)
@@ -165,8 +155,7 @@ theorem seriesQ_log_err {S : ℕ} {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.025) (hx :
     · have m : |(p - A * 2 ^ S) * y| ≤ 1.6 * 0.025 := by rw [abs_mul]; gcongr
       have e : (coefQ (j + 1) S : ℝ) - c - (1 / ((j + 1 : ℕ) : ℝ) - A * y) * 2 ^ S
           = (coefQ (j + 1) S - 2 ^ S / ((j + 1 : ℕ) : ℝ)) - (c - p * y) - (p - A * 2 ^ S) * y := by ring
-      rw [e]
-      exact ((abs_sub _ _).trans (add_le_add (abs_sub _ _) le_rfl)).trans (by linarith)
+      tri
     · have m : |A * y| ≤ 1.03 * 0.025 := by rw [abs_mul]; gcongr
       exact (abs_sub _ _).trans (by linarith [one j])
 
@@ -185,7 +174,6 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
   set A := ∑ i ∈ range (n + 1), (-y) ^ (i + 1) / ((i : ℝ) + 1)
   set q := |y| ^ (n + 2) with hq
   have q₀ : 0 ≤ q := by positivity
-  have n₀ : (0 : ℝ) ≤ n := by positivity
   have t₁ : |(-y) ^ (n + 1 + 1) / (((n + 1 : ℕ) : ℝ) + 1)| ≤ q / (n + 2) := by
     have e : ((n + 1 : ℕ) : ℝ) + 1 = n + 2 := by push_cast; ring
     rw [e, abs_div, abs_pow, abs_neg, abs_of_pos (by positivity : (0 : ℝ) < n + 2)]
@@ -195,13 +183,13 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
     gcongr; linarith
   have t₃ : |y| ^ (n + 3 + 1) / (1 - |y|) ≤ q * 0.00065 := by
     rw [div_le_iff₀ (by linarith), show n + 3 + 1 = n + 2 + 2 by ring, pow_add]
-    have : |y| ^ 2 ≤ 0.025 ^ 2 := by gcongr
     calc _ ≤ q * 0.025 ^ 2 := by gcongr
       _ ≤ q * (0.00065 * (1 - |y|)) := by gcongr; linarith
       _ = _ := by ring
   have unit : q / (n + 2) * 2 ^ S ≤ 1 / 8 := by
     have l' : ((1 / 40 : ℝ)) ^ (n + 2) / ((n + 2 : ℕ) : ℝ) < 1 / 2 ^ (S + 3) := by
-      have : (((1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half last)
+      have : (((1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
+        Rat.cast_lt.2 (of_half last)
       push_cast at this ⊢; exact this
     push_cast at l'
     calc _ ≤ (1 / 40 : ℝ) ^ (n + 2) / (n + 2) * 2 ^ S := by rw [hq]; gcongr; linarith
@@ -211,27 +199,16 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
     have : (n : ℝ) ≤ 16388 := by exact_mod_cast (by omega : n ≤ 16388)
     rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
     nlinarith
-  have total : |-A - log (1 + y)| ≤ q / (n + 2) * 11.8 := by
-    set a := (-y) ^ (n + 1 + 1) / (((n + 1 : ℕ) : ℝ) + 1)
-    set c := (-y) ^ (n + 2 + 1) / (((n + 2 : ℕ) : ℝ) + 1)
-    have e : -A - log (1 + y) = -(A + a + c + log (1 + y)) + (a + c) := by ring
-    rw [e]
-    refine ((abs_add_le _ _).trans (add_le_add le_rfl (abs_add_le _ _))).trans ?_
-    rw [abs_neg]
-    have : 0 ≤ q / (n + 2) := by positivity
-    linarith
+  have total : |-A - log (1 + y)| ≤ q / (n + 2) * 11.8 := by tri
   calc _ ≤ q / (n + 2) * 11.8 * 2 ^ S := by gcongr
     _ = q / (n + 2) * 2 ^ S * 11.8 := by ring
     _ ≤ 1 / 8 * 11.8 := by gcongr
     _ ≤ _ := by norm_num
 
-set_option maxHeartbeats 1000000 in
 /-- **`log_series` is within 12 units**, for a mantissa within a unit. -/
 theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {M : ℝ} (h₁ : 0.7071 ≤ M) (h₂ : M ≤ 1.41422)
     (hm : |(m : ℝ) - M * 2 ^ S| ≤ 1) : |(logSeries S m : ℝ) - log M * 2 ^ S| ≤ 12 := by
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 hS
   have s₀ : (0 : ℝ) < 2 ^ S := by linarith
   -- the table's index
   have n₁ := nearDiv_err m (d := 2 ^ (S - 5)) (by positivity)
@@ -271,7 +248,6 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
   -- u against M·32/j − 1
   set w := M * (32 / j) - 1 with hw
   have inv₁ : 32 / (j : ℝ) ≤ 1.4546 := by rw [div_le_iff₀ (by linarith)]; linarith
-  have inv₀ : 0 < 32 / (j : ℝ) := by positivity
   have wj : w * j = 32 * M - j := by rw [hw]; field_simp
   have w₁ : |w| ≤ 0.02273 := by
     have : |w| * j ≤ 0.50001 := by
@@ -305,10 +281,7 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
     by_contra hc
     push Not at hc
     nlinarith
-  have y₁ : |y| ≤ 0.025 := by
-    calc |y| = |(y - w) + w| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have y₁ : |y| ≤ 0.025 := by tri
   obtain ⟨se, -⟩ := seriesQ_log_err y₁ uy (logTerms S) 0
   have cut := log_cut hS' y₁
   have tr := truncDiv_err (seriesQ (· + 1) u S (logTerms S) 0 * u) (d := 2 ^ S) (by positivity)
@@ -320,14 +293,12 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
   rw [show p * (y * 2 ^ S) / 2 ^ S = p * y by field_simp] at tr
   -- ln at u's two values
   have w₀ : 0.97 ≤ 1 + w := by linarith [(abs_le.1 w₁).1]
-  have y₀ : 0.97 ≤ 1 + y := by linarith [(abs_le.1 y₁).1]
   have mv : |log (1 + y) - log (1 + w)| * 2 ^ S ≤ 3.4 := by
     set δ := (y - w) / (1 + w) with hδ
     have d : |δ| * 0.97 ≤ |y - w| := by
       rw [hδ, abs_div, abs_of_pos (by linarith : 0 < 1 + w), div_mul_eq_mul_div, div_le_iff₀ (by linarith)]; gcongr
     have : log (1 + y) - log (1 + w) = log (1 + δ) := by
-      rw [← log_div (by linarith) (by linarith)]; congr 1; rw [hδ]
-      have : 1 + w ≠ 0 := by linarith
+      rw [← log_div (by tri) (by tri)]; congr 1; rw [hδ]
       field_simp; ring
     rw [this]
     have := abs_log_le (δ := δ) (by linarith)
@@ -363,9 +334,7 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
   unfold logCore logExact Approx.Holds
   dsimp only
   set S := W + 8 + bits.size
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 (by omega)
   have s₀ : (0 : ℝ) < 2 ^ S := by linarith
   have hx' : (0 : ℝ) < x := by exact_mod_cast hx
   have l₁ : ((2 : ℝ) ^ Int.log 2 x) ≤ x := by
@@ -389,11 +358,13 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
   have q₂ : 1.4142135 * 2 ^ S ≤ (q : ℝ) + 1 := by nlinarith [(Nat.cast_nonneg q : (0 : ℝ) ≤ q)]
   -- whichever exponent, the mantissa lies from √½ to √2
   have done : ∀ e : ℤ, 0.7071 ≤ (x : ℝ) / 2 ^ e → (x : ℝ) / 2 ^ e ≤ 1.41422 →
-      |log x * 2 ^ ((S : ℕ) : ℤ) - ((logSeries S (toScale x (S - e)) + e * ln2Q S : ℤ) : ℝ)| ≤ ((15 + e.natAbs + 1 : ℕ) : ℝ) :=
+      |log x * 2 ^ ((S : ℕ) : ℤ) - ((logSeries S (toScale x (S - e)) + e * ln2Q S : ℤ) : ℝ)|
+        ≤ ((15 + e.natAbs + 1 : ℕ) : ℝ) :=
     fun e a b => by
     have p : (0 : ℝ) < 2 ^ e := by positivity
     have t := toScale_err x (S - e)
-    have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e) = x / 2 ^ e * 2 ^ S := by rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
+    have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e) = x / 2 ^ e * 2 ^ S := by
+      rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
     rw [sc] at t
     have s := logSeries_err (by omega : 24 ≤ S) hS a b (t.trans (by norm_num))
     have l := ln2Q_err (W := S) (by omega)
@@ -411,7 +382,8 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
     linarith
   have t := abs_le.1 (toScale_err x (S - e₀))
   have p : (0 : ℝ) < 2 ^ e₀ := by positivity
-  have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e₀) = x / 2 ^ e₀ * 2 ^ S := by rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
+  have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e₀) = x / 2 ^ e₀ * 2 ^ S := by
+    rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
   rw [sc] at t
   have two : (2 : ℝ) ^ (e₀ + 1) = 2 ^ e₀ * 2 := by rw [zpow_add₀ (by norm_num)]; norm_num
   have M₁ : 1 ≤ (x : ℝ) / 2 ^ e₀ := by rw [le_div_iff₀ p]; linarith
@@ -442,7 +414,8 @@ theorem logExact_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {x : ℚ} (
   rw [e, zpow_natCast] at h
   rwa [abs_sub_comm]
 
-theorem logExact_error {bits : ℕ} {x : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (S : ℕ) :
+theorem logExact_error {bits : ℕ} {x : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ))
+    (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (S : ℕ) :
     (logExact S x).2 ≤ 17 + bits := by
   have l : Int.log 2 x ≤ bits := by
     have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)

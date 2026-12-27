@@ -20,7 +20,7 @@ open Real
 /-- 1 + z for z.hi in (−1, 0] with no ±1 nearer than z.hi: within 6.1·U², exact for z.hi ≤ −1/2. -/
 theorem oneSub_rel (b : Build) {z : DD ℝ} (o : z.Ok) (n : z.Ones) (h₀ : z.hi ≤ 0) (h₁ : -1 < z.hi) :
     RelDD (b.ddAddOne z 1) (1 + z.val) 6.1 := by
-  have hU := U_val; have U₀ := U_pos
+  have U₀ := U_pos
   have one := isDouble_one
   have nz : (Machine.ddNeg z).val = -z.val := by unfold DD.val Machine.ddNeg; ring
   obtain ⟨-, -, f⟩ := arcAbs_facts o.neg n.neg (by simp [Machine.ddNeg]; linarith)
@@ -36,19 +36,14 @@ theorem oneSub_rel (b : Build) {z : DD ℝ} (o : z.Ok) (n : z.Ones) (h₀ : z.hi
       (by rw [abs_one]; norm_num) (by rw [abs_of_nonneg (by linarith), abs_of_nonpos h₀]; linarith)
       (by rw [abs_of_nonneg (by linarith), abs_one]; linarith)
     refine ⟨c₁, p, ?_⟩
-    rw [c₂, show z.val + 1 - (1 + z.val) = 0 by ring, abs_zero]
-    positivity
+    tri
   · obtain ⟨c₁, c₂⟩ := b.ddAddOne_err o one (by
       rw [abs_of_nonpos h₀, abs_one, abs_of_nonneg (by linarith)]; linarith [Build.slack_pos])
     rw [abs_of_nonpos h₀, abs_one] at c₂
     refine ⟨c₁, p, ?_⟩
     have sm := (abs_le.1 o.small).1
     rw [abs_of_nonpos h₀] at sm
-    have v : 0.4999 ≤ 1 + z.val := by unfold DD.val; rw [hU] at sm; nlinarith
-    rw [show 1 + z.val = z.val + 1 by ring] at v ⊢
-    refine c₂.trans ?_
-    have : U * U * (-z.hi + 1) ≤ U * U * (3.05 * (z.val + 1)) := by gcongr; linarith
-    nlinarith [mul_pos U₀ U₀]
+    tri
 
 /-- 1 + z for z.hi ≥ 0: within 2.02·U². -/
 theorem onePlus_rel (b : Build) {z : DD ℝ} (o : z.Ok) (h₀ : 0 ≤ z.hi) : RelDD (b.ddAddOne z 1) (1 + z.val) 2.02 := by
@@ -58,14 +53,13 @@ theorem onePlus_rel (b : Build) {z : DD ℝ} (o : z.Ok) (h₀ : 0 ≤ z.hi) : Re
 /-- **The cofactor** √((1 − x)(1 + x)) within 13.41·U² of √(1 − x²), for |x.hi| < 1 and no ±1 nearer than x.hi. -/
 theorem cofactor_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi| < 1) :
     RelDD (b.asinCofactor X) (√(1 - X.val ^ 2)) 13.41 := by
-  have hU := U_val; have U₀ := U_pos
+  have hU := U_val
   have nz : (Machine.ddNeg X).val = -X.val := by unfold DD.val Machine.ddNeg; ring
   have nh : (Machine.ddNeg X).hi = -X.hi := rfl
   obtain ⟨a₁, a₂⟩ := abs_lt.1 h
   -- both factors, and the product of their values
   have M : RelDD (b.ddMul (b.ddAddOne (Machine.ddNeg X) 1) (b.ddAddOne X 1)) (1 - X.val ^ 2) 16.17 := by
     have big : ∀ {p q : ℝ}, 0.49 * U ≤ p → 1 ≤ q → 1 / 2 ^ 250 ≤ p * q := fun {p q} hp hq => by
-      have : (1 : ℝ) / 2 ^ 250 ≤ 0.49 * U := by rw [hU]; norm_num
       nlinarith
     have e : (1 + -X.val) * (1 + X.val) = 1 - X.val ^ 2 := by ring
     rcases le_total 0 X.hi with h₀ | h₀
@@ -93,19 +87,15 @@ theorem cofactor_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi
       have m := F₁.mul b F₂ (by norm_num) (by norm_num) (by rw [mul_comm]; exact big f' (by linarith))
       rw [e] at m; exact m.mono (by norm_num)
   have big : 1 / 2 ^ 250 ≤ 1 - X.val ^ 2 := by
-    have := M.pos
     rcases le_total 0 X.hi with h₀ | h₀
     · obtain ⟨-, -, f⟩ := arcAbs_facts o n h₀ (.inl a₂)
       have v₀ := DD.val_nonneg o h₀
       have f' : 0.49 * U ≤ 1 - X.val := by rcases f with ⟨h', -⟩ | h' <;> linarith
-      have : (1 : ℝ) / 2 ^ 250 ≤ 0.49 * U := by rw [hU]; norm_num
       nlinarith
-    · have nz' := nz
-      obtain ⟨-, -, f⟩ := arcAbs_facts o.neg n.neg (by rw [nh]; linarith) (.inl (by rw [nh]; linarith))
+    · obtain ⟨-, -, f⟩ := arcAbs_facts o.neg n.neg (by rw [nh]; linarith) (.inl (by rw [nh]; linarith))
       rw [nz] at f
       have v₀ : X.val ≤ 0 := DD.val_nonpos o h₀
       have f' : 0.49 * U ≤ 1 + X.val := by rcases f with ⟨h', -⟩ | h' <;> [(rw [nh] at h'; linarith); linarith]
-      have : (1 : ℝ) / 2 ^ 250 ≤ 0.49 * U := by rw [hU]; norm_num
       nlinarith
   exact (M.sqrt b (by norm_num) big).mono (by norm_num)
 
@@ -161,14 +151,13 @@ theorem atan2R_arccos {v : ℝ} (h : |v| ≤ 1) : atan2R √(1 - v ^ 2) v = arcc
 
 /-! ## The kernel -/
 
-set_option maxHeartbeats 2000000 in
 /-- **The full kernel** of asin and acos within 35.2·U² (`full::Arc` is 36.3·U²), for a reading's double-double with
 |x.hi| < 1, or ±1 exactly, that is 0 or past 2^-257 in magnitude. -/
 theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.Ones)
     (h₁ : |X.hi| < 1 ∨ (|X.hi| = 1 ∧ X.lo = 0)) (h₂ : X = ⟨0, 0⟩ ∨ 1 / 2 ^ 257 ≤ |X.hi|) :
     (b.ddArcFull acos X).Ok
       ∧ |(b.ddArcFull acos X).val - (if acos then arccos X.val else arcsin X.val)| ≤ 35.2 / 2 ^ 106 := by
-  have hU := U_val; have U₀ := U_pos
+  have U₀ := U_pos
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   -- |x| ≤ 1
   have X₁ : |X.val| ≤ 1 := by
@@ -194,7 +183,6 @@ theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
       replace w₂ : w.hi ≤ 1.0000002 * W := w₂
       have W₁ : W ≤ 1 := sqrt_le_one.2 (by nlinarith)
       have W₀ : 1 / 2 ^ 256 ≤ W := by
-        have p := R.pos
         rw [hW, show (1 : ℝ) / 2 ^ 256 = √((1 / 2 ^ 256) ^ 2) by rw [sqrt_sq (by positivity)]]
         refine sqrt_le_sqrt ?_
         -- 1 − x² ≥ 0.49·U
@@ -204,7 +192,6 @@ theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
             rcases f with ⟨h', -⟩ | h'
             · rw [abs_of_nonneg h₀] at h; linarith
             · linarith
-          have : ((1 : ℝ) / 2 ^ 256) ^ 2 ≤ 0.49 * U := by rw [hU]; norm_num
           nlinarith
         · obtain ⟨-, -, f⟩ := arcAbs_facts o.neg nX.neg (by simp [Machine.ddNeg]; linarith)
             (.inl (by simp [Machine.ddNeg]; rw [abs_of_nonpos h₀] at h; linarith))
@@ -215,28 +202,20 @@ theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
             rcases f with ⟨h', -⟩ | h'
             · simp [Machine.ddNeg] at h'; rw [abs_of_nonpos h₀] at h; linarith
             · linarith
-          have : ((1 : ℝ) / 2 ^ 256) ^ 2 ≤ 0.49 * U := by rw [hU]; norm_num
           nlinarith
       have wv : 0 < w.val := by have := R.pos; linarith
       refine ⟨R.ok, .inr ⟨?_, ?_⟩, ?_⟩
       · rw [abs_of_pos (by linarith), half_pow 256]
-        have : 0.9999998 * (1 / 2 ^ 256) ≤ 0.9999998 * W := by gcongr
-        have : (0 : ℝ) ≤ 1 / 2 ^ 256 := by positivity
         linarith
       · rw [abs_of_pos (by linarith)]
         have t : (1.0000002 : ℝ) ≤ 2 ^ 381 :=
           (by norm_num : (1.0000002 : ℝ) ≤ 2 ^ 1).trans (pow_le_pow_right₀ (by norm_num) (by norm_num))
-        have : 1.0000002 * W ≤ 1.0000002 * 1 := by gcongr
         exact w₂.trans (le_trans (by linarith) t)
       · rw [abs_of_pos wv]
         refine R.err.trans ?_
         have : 13.41 * (U * U) * W ≤ 13.41 * (U * U) * (w.val / 0.99999999) := by
           gcongr; rw [le_div_iff₀ (by norm_num)]; linarith
-        have q : 13.41 * (U * U) * (w.val / 0.99999999) ≤ 13.42 * (U * U) * w.val := by
-          rw [show 13.41 * (U * U) * (w.val / 0.99999999) = (13.41 / 0.99999999) * (U * U * w.val) by ring,
-            show 13.42 * (U * U) * w.val = 13.42 * (U * U * w.val) by ring]
-          gcongr; norm_num
-        linarith
+        tri
     · have e := cofactor_one b h l
       have X1 : X.val ^ 2 = 1 := by
         have : X.val = X.hi := by unfold DD.val; rw [l, add_zero]

@@ -6,8 +6,8 @@ public import Mathlib.Data.Int.Log
 /-!
 # log of the double tier
 
-`log_k::value` (include/q/math/detail/fp.hpp) for positive doubles, at every polynomial size that the tier uses: in every
-build the value lies within its bound of log.
+`log_k::value` (include/q/math/detail/fp.hpp) for positive doubles, at every polynomial size that the tier uses:
+in every build the value lies within its bound of log.
 -/
 
 @[expose] public section
@@ -76,7 +76,8 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
   have c₂ := nonnegOn_sound cert.2 (x := f ^ 2) (by simpa using z₀) z₁
   simp only [evalP_addP, evalP_scaleP] at c₁ c₂
   obtain ⟨g₁, g₂, g₃, -⟩ := atanhFit_facts h₁ h₂
-  have g₁' : ((5 / 4 * zLog ^ (2 * N + 4) : ℚ) : ℝ) ≤ ((5 / 1000 * dyadic (atanhFit N).err : ℚ) : ℝ) := by exact_mod_cast g₁
+  have g₁' : ((5 / 4 * zLog ^ (2 * N + 4) : ℚ) : ℝ) ≤ ((5 / 1000 * dyadic (atanhFit N).err : ℚ) : ℝ) := by
+    exact_mod_cast g₁
   have g₂' : (0 : ℝ) < (dyadic (atanhFit N).err : ℚ) := by exact_mod_cast g₂
   have g₃' : ((dyadic (atanhFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast g₃
   have eT : ∀ M, 2 * atanhSum M f = 2 * f * evalP (atanhTaylor M) (f ^ 2) := fun M => by
@@ -92,7 +93,6 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
     calc 2 * ((f ^ 2) ^ (2 * N + 4) * |f|) = 2 * |f| * (f ^ 2) ^ (2 * N + 4) := by ring
       _ ≤ 2 * |f| * (5 / 4 * ((zLog : ℚ) : ℝ) ^ (2 * N + 4) * (1 - |f|)) := by
         gcongr
-        have : 1 ≤ 5 / 4 * (1 - |f|) := by linarith
         nlinarith
       _ = _ := by ring
   push_cast at g₁' g₃' c₁ c₂ rem
@@ -104,7 +104,6 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
       rw [div_le_iff₀ (by linarith), ← sq_abs]
       have : |f| ^ 2 ≤ 0.1716 ^ 2 := by gcongr
       have h : |f| ^ 2 ≤ 0.0356 * (1 - |f|) := by linarith
-      have h₀ : 0 ≤ 2 * |f| * |f| ^ 2 := by positivity
       calc 2 * |f| ^ (2 * 2 + 1) = 2 * |f| * |f| ^ 2 * |f| ^ 2 := by ring
         _ ≤ 2 * |f| * |f| ^ 2 * (0.0356 * (1 - |f|)) := by gcongr
         _ = _ := by ring
@@ -117,24 +116,21 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
     have a₂ := abs_sub_abs_le_abs_sub (log ((1 + f) / (1 - f))) (2 * f * (1 + f ^ 2 / 3))
     rw [abs_sub_comm] at a₁
     rw [m] at a₁ a₂
-    have F₀ : 0 ≤ |f| * f ^ 2 := by positivity
     have F₁ : |f| * f ^ 2 ≤ |f| * 0.0295 := by gcongr
-    have := t₂.trans five
     constructor <;> nlinarith [abs_nonneg f]
   refine ⟨?_, range⟩
   set L := log ((1 + f) / (1 - f))
   set E := ((dyadic (atanhFit N).err : ℚ) : ℝ)
   set T := evalP (atanhTaylor (2 * N + 4)) (f ^ 2)
   set p := evalP (atanhFit N).poly (f ^ 2)
-  have tr : |L - 2 * f * T| ≤ 2 * |f| * (5 / 1000 * E) := t.trans (rem.trans (mul_le_mul_of_nonneg_left g₁' (by positivity)))
+  have tr : |L - 2 * f * T| ≤ 2 * |f| * (5 / 1000 * E) :=
+    t.trans (rem.trans (mul_le_mul_of_nonneg_left g₁' (by positivity)))
   have small : 2 * |f| * (5 / 1000 * E) ≤ |L| * (5 / 1000 * E) := mul_le_mul_of_nonneg_right range.1 (by positivity)
   have ET : 0 ≤ E * T := by linarith
   have T₀ : 0 ≤ T := nonneg_of_mul_nonneg_right ET g₂'
   have d : |p - T| ≤ 1.14 * E * T := by rw [abs_le]; constructor <;> linarith
   have fT : 2 * |f| * T ≤ |L| * 1.0001 := by
-    have : |2 * f * T| ≤ |L| + |L - 2 * f * T| := by
-      calc _ = |L - (L - 2 * f * T)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |2 * f * T| ≤ |L| + |L - 2 * f * T| := by tri
     rw [abs_mul, abs_mul, abs_two, abs_of_nonneg T₀] at this
     have : |L| * (5 / 1000 * E) ≤ |L| * 0.0001 := by gcongr; linarith
     linarith
@@ -198,7 +194,6 @@ theorem abs_log_le {δ : ℝ} (h : |δ| ≤ 1 / 1000) : |log (1 + δ)| ≤ 1.001
   refine this.trans ?_
   rw [div_le_iff₀ (by linarith)]; nlinarith [abs_nonneg δ]
 
-set_option maxHeartbeats 1000000 in
 /-- The rounded quotient `f` of m − 1 and m + 1 against the exact one, `g`, and ln m from that. -/
 theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 ≤ m) (m₂ : m ≤ 1.4142136) :
     let d := b.rnd (m + 1)
@@ -223,7 +218,8 @@ theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
     have c : 0 ≤ n := by exact_mod_cast this
     rw [abs_le]; constructor <;> omega
   -- the quotient, within 2U of itself
-  obtain ⟨d₁, d₂⟩ := b.rnd_between (x := m + 1) ((zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)).trans (by linarith))
+  obtain ⟨d₁, d₂⟩ :=
+    b.rnd_between (x := m + 1) ((zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)).trans (by linarith))
   set d := b.rnd (m + 1) with hd
   have d₀ : 1.7 ≤ d := by rw [hU] at d₁; linarith
   set g := (m - 1) / (m + 1) with hg
@@ -259,18 +255,14 @@ theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
         _ ≤ _ := by gcongr
     have r := b.rnd_err_normal big
     rw [fe]
-    have : |(m - 1) / d| ≤ |g| + |(m - 1) / d - g| := by
-      calc _ = |g + ((m - 1) / d - g)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |(m - 1) / d| ≤ |g| + |(m - 1) / d - g| := abs_left_le _ _
     calc _ = |(b.rnd ((m - 1) / d) - (m - 1) / d) + ((m - 1) / d - g)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by have := abs_nonneg g
                   rw [hU] at *; linarith
   have fF : |f| ≤ ((fMax : ℚ) : ℝ) := by
     rw [F]
-    calc |f| = |g + (f - g)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at f₁; linarith
+    exact (abs_of_add g (f - g) (by ring)).trans (by rw [hU] at f₁; linarith)
   have fF' := fF
   rw [F] at fF'
   have lm : log m = log ((1 + g) / (1 - g)) := by
@@ -281,7 +273,6 @@ theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
   · rw [abs_le]; constructor <;> linarith
   · rw [hU] at d₂; linarith
 
-set_option maxHeartbeats 1000000 in
 /-- ln m from the rounded quotient and polynomial, relatively. -/
 theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 ≤ m)
     (m₂ : m ≤ 1.4142136) :
@@ -290,7 +281,6 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
       ≤ |log m| * (1.001 * ((logHornerErr N : ℚ) : ℝ) + 1.151 * ((dyadic (atanhFit N).err : ℚ) : ℝ) + 3.07 * U) + η
       ∧ |log m| ≤ 0.347 := by
   intro f
-  have hη := η_pos
   have hU := U_val
   have F : ((fMax : ℚ) : ℝ) = 0.1716 := by norm_num [fMax]
   obtain ⟨ex, -, -, d₀, -, g₁, f₁, fF, lm⟩ := logFrac_err b hm m₁ m₂
@@ -304,31 +294,27 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   rw [← lm] at p₄ p₅
   set Lf := log ((1 + f) / (1 - f))
   have move : |Lf - log m| ≤ 2.066 * U * |log m| := by
-    have a := abs_le.1 fF'; have c := abs_le.1 g₁
     set δ := 2 * (f - g) / ((1 - f) * (1 + g)) with hδ
     have den : 0.97 ≤ (1 - f) * (1 + g) := by
       have e : (1 - f) * (1 + g) = 1 - (f - g) - g * g - (f - g) * g := by ring
       have : g * g ≤ 0.02944 := by rw [← abs_mul_abs_self]; nlinarith [abs_nonneg g]
       have s : |f - g| ≤ 0.0001 := by rw [hU] at f₁; linarith
       have t : |(f - g) * g| ≤ 0.0001 * 0.171574 := by rw [abs_mul]; gcongr
-      have := abs_le.1 s; have := abs_le.1 t
-      rw [e]; linarith [this.1, this.2]
+      have := abs_le.1 t
+      rw [e]; tri [this.1, this.2]
     have δ₁ : |δ| ≤ 4.1259 * U * |g| := by
       rw [hδ, abs_div, abs_mul, abs_two, abs_of_pos (by linarith : 0 < (1 - f) * (1 + g)), div_le_iff₀ (by linarith)]
-      have Ug : 0 ≤ U * |g| := mul_nonneg U_pos.le (abs_nonneg g)
-      calc 2 * |f - g| ≤ 4.1259 * U * |g| * 0.97 := by linarith
+      calc 2 * |f - g| ≤ 4.1259 * U * |g| * 0.97 := by tri
         _ ≤ _ := by gcongr
     have e : Lf - log m = log (1 + δ) := by
-      rw [lm, ← log_div (by have : 0 < (1 + f) / (1 - f) := div_pos (by linarith) (by linarith)
+      rw [lm, ← log_div (by have : 0 < (1 + f) / (1 - f) := div_pos (by tri) (by tri)
                             exact this.ne')
-        (by have : 0 < (1 + g) / (1 - g) := div_pos (by linarith) (by linarith)
+        (by have : 0 < (1 + g) / (1 - g) := div_pos (by tri) (by tri)
             exact this.ne')]
       congr 1
-      have : 1 - f ≠ 0 := by linarith
-      have : 1 - g ≠ 0 := by linarith
-      have : 1 + g ≠ 0 := by linarith
+      have : 1 - f ≠ 0 := by tri
+      have : 1 + g ≠ 0 := by tri
       rw [hδ]; field_simp; ring
-    have g₀ := abs_nonneg g
     rw [e]
     refine (abs_log_le (by rw [hU] at δ₁; linarith)).trans ?_
     rw [hU] at *; linarith
@@ -337,9 +323,8 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   have sq₁ : |f * f| ≤ ((zLog : ℚ) : ℝ) := by rw [abs_mul, zv, ← sq]; gcongr
   have sq₂ : |b.rnd (f * f) - f * f| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((zLog : ℚ) : ℝ) := by
     have r := b.rnd_err (f * f)
-    have := Build.η_le_U
     rw [Rat.cast_mul, u_cast]; push_cast
-    rw [zv] at sq₁ ⊢; rw [U_val] at *; linarith
+    rw [zv] at sq₁ ⊢; tri
   obtain ⟨-, ho⟩ := horner_err b (c := fun k => (((atanhFit N).at k : ℚ) : ℝ)) (a := (atanhFit N).at) (e := fun _ => 0)
     (by unfold zLog fMax; norm_num) (by unfold u; norm_num) (fun _ => le_rfl) sq₁ sq₂ N 0 (fun i _ => by simp)
   have eP := polyFrom_getD (atanhFit N).poly (f * f) 0
@@ -351,7 +336,8 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   have E₀ : (0 : ℝ) ≤ ((logHornerErr N : ℚ) : ℝ) := by exact_mod_cast (logRel_facts h₁ h₂).1
   have E₁ : ((logHornerErr N : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast (logRel_facts h₁ h₂).2.1
   have D₀ : (0 : ℝ) < (dyadic (atanhFit N).err : ℚ) := by exact_mod_cast (atanhFit_facts h₁ h₂).2.1
-  have D₁ : ((dyadic (atanhFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast (atanhFit_facts h₁ h₂).2.2.1
+  have D₁ : ((dyadic (atanhFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by
+    exact_mod_cast (atanhFit_facts h₁ h₂).2.2.1
   push_cast at E₁ D₁
   set h := b.horner (fun k => (((atanhFit N).at k : ℚ) : ℝ)) (b.rnd (f * f)) N 0
   set P := evalP (atanhFit N).poly (f ^ 2)
@@ -359,10 +345,7 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   set D := ((dyadic (atanhFit N).err : ℚ) : ℝ)
   set L := log m
   have L₀ := abs_nonneg L
-  have LfL : |Lf| ≤ |L| * 1.0001 := by
-    calc |Lf| = |L + (Lf - L)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at move; linarith
+  have LfL : |Lf| ≤ |L| * 1.0001 := by tri
   have w₁ : |2 * f * h - L| ≤ |L| * (1.0001 * E + 1.1502 * D + 2.066 * U) := by
     calc |2 * f * h - L| = |2 * f * (h - P) + (2 * f * P - Lf) + (Lf - L)| := by congr 1; ring
       _ ≤ |2 * f * (h - P)| + |2 * f * P - Lf| + |Lf - L| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
@@ -373,15 +356,13 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   have r := b.rnd_err (2 * f * h)
   have w₂ : |2 * f * h| ≤ |L| * 1.001 := by
     have : |L| * (1.0001 * E + 1.1502 * D + 2.066 * U) ≤ |L| * 0.001 := by gcongr; rw [hU]; linarith
-    calc |2 * f * h| = |L + (2 * f * h - L)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add L (2 * f * h - L) (by ring)).trans (by linarith)
   refine ⟨?_, by linarith⟩
   calc _ = |(b.rnd (2 * f * h) - 2 * f * h) + (2 * f * h - L)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ (U * (|L| * 1.001) + η) + |L| * (1.0001 * E + 1.1502 * D + 2.066 * U) := by
       refine add_le_add (r.trans ?_) w₁
-      have := U_pos; gcongr
+      gcongr
     _ ≤ _ := by nlinarith [mul_nonneg L₀ E₀, mul_nonneg L₀ D₀.le, mul_nonneg L₀ U_pos.le]
 
 /-- **The kernel against log** at the positive double that it is given. -/
@@ -390,7 +371,6 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
   obtain ⟨hm, m₁, m₂, e⟩ := logMant_spec h₀ hx
   obtain ⟨l, small⟩ := logm_err b h₁ h₂ hm m₁ m₂
   obtain ⟨E₀, -, R₁⟩ := logRel_facts h₁ h₂
-  have hη := η_pos
   have hU := U_val
   have hl := abs_le.1 log_two_near
   have hε : (2 : ℝ) ^ (-86 : ℤ) = 1 / 77371252455336267181195264 := by norm_num
@@ -406,11 +386,11 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     rw [logRel]
     have : ((logHornerErr N + dyadic (atanhFit N).err + u + 2 * u / (1 - zLog) + 2 * u + 3 / 2 ^ 86 : ℚ) : ℝ)
         = ((logHornerErr N : ℚ) : ℝ) + ((dyadic (atanhFit N).err : ℚ) : ℝ)
-          + ((u + 2 * u / (1 - zLog) + 2 * u : ℚ) : ℝ) + 3 * (1 / 77371252455336267181195264) := by push_cast; norm_num; ring
+          + ((u + 2 * u / (1 - zLog) + 2 * u : ℚ) : ℝ) + 3 * (1 / 77371252455336267181195264) := by
+            push_cast; norm_num; ring
     rw [this]
     rw [Rat.cast_mul, u_cast] at z'
-    push_cast at z' ⊢
-    linarith
+    tri
   push_cast at R₁'
   unfold Machine.logValue
   dsimp only at l ⊢
@@ -438,22 +418,16 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
       refine l.trans ?_
       gcongr; rw [hU] at *; linarith
     have c : |L| ≤ |y| * 1.001 + 2 * η := by
-      have : |L| ≤ |y| + |y - L| := by
-        calc |L| = |y - (y - L)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have : |L| ≤ |y| + |y - L| := by tri
       have : |L| * (1.152 * R) ≤ |L| * 0.0003 := by gcongr; linarith
-      linarith
+      tri
     have : |L| * (1.152 * R) ≤ (|y| * 1.001 + 2 * η) * (1.152 * R) := by gcongr
-    have : η * R ≤ η * 1 := by gcongr; linarith
-    have : 0 ≤ |y| * R := by positivity
-    linarith
+    have : η * R ≤ η * 1 := by gcongr; tri
+    tri
   · have k₁ : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk
-    have k₀ := abs_nonneg (k : ℝ)
     -- log x is past half of k·ln 2
     have big : 0.346 * |(k : ℝ)| ≤ |log x| := by
-      have : |(k : ℝ) * log 2| ≤ |log x| + |L| := by
-        calc _ = |log x - L| := by rw [ex]; congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have : |(k : ℝ) * log 2| ≤ |log x| + |L| := by tri
       rw [abs_mul, abs_of_pos (by linarith : 0 < log 2)] at this
       nlinarith
     have Lx : |L| ≤ 1.003 * |log x| := by linarith
@@ -464,8 +438,7 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     set v := b.rnd ((k : ℝ) * (ln2Lo : ℚ) + r)
     have kε : |(k : ℝ) * (log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ))| ≤ |X| * (2.9 * (1 / 77371252455336267181195264)) := by
       rw [abs_mul]
-      have : |log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ)| ≤ 1 / 77371252455336267181195264 := by
-        rw [abs_le]; constructor <;> linarith [hl.1, hl.2]
+      have : |log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ)| ≤ 1 / 77371252455336267181195264 := by tri
       calc _ ≤ |(k : ℝ)| * (1 / 77371252455336267181195264) := by gcongr
         _ ≤ _ := by linarith
     have kLo : |(k : ℝ) * (ln2Lo : ℚ)| ≤ |X| * 0.00001 := by
@@ -475,44 +448,26 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     have yL : |y - L| ≤ |X| * (1.1545 * (E + D) + 3.08 * U) + η := by
       refine l.trans ?_
       have : |L| * (1.001 * E + 1.151 * D + 3.07 * U) ≤ 1.003 * |X| * (1.001 * E + 1.151 * D + 3.07 * U) := by
-        have := U_pos; gcongr
+        gcongr
       have X₀ := abs_nonneg X
       nlinarith [mul_nonneg X₀ E₀', mul_nonneg X₀ D₀.le, mul_nonneg X₀ U_pos.le]
-    have X₀ := abs_nonneg X
     have t₁ : |(k : ℝ) * (ln2Hi : ℚ) + y| ≤ |X| * 1.001 + η := by
       have e : (k : ℝ) * (ln2Hi : ℚ) + y
           = X + (y - L) - (k * (log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ)) + k * (ln2Lo : ℚ)) := by rw [ex]; ring
       rw [e]
       have : |X| * (1.1545 * (E + D) + 3.08 * U) ≤ |X| * 0.0005 := by gcongr; rw [hU] at *; linarith
-      refine ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) (abs_add_le _ _))).trans ?_
-      linarith
-    have t₂ : |(k : ℝ) * (ln2Lo : ℚ) + r| ≤ |X| * 1.0012 + 3 * η := by
-      have : |r| ≤ |(k : ℝ) * (ln2Hi : ℚ) + y| + |r - ((k : ℝ) * (ln2Hi : ℚ) + y)| := by
-        calc |r| = |((k : ℝ) * (ln2Hi : ℚ) + y) + (r - ((k : ℝ) * (ln2Hi : ℚ) + y))| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-      refine (abs_add_le _ _).trans ?_
-      rw [hU] at s₁; linarith
+      tri
     have total : |v - X| ≤ |X| * (1.1545 * (E + D) + 5.083 * U + 2.9 * (1 / 77371252455336267181195264)) + 4 * η := by
-      have e : v - X = (v - ((k : ℝ) * (ln2Lo : ℚ) + r)) + (r - ((k : ℝ) * (ln2Hi : ℚ) + y)) + (y - L)
-          - k * (log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ)) := by rw [ex]; ring
-      rw [e]
-      refine ((abs_sub _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)).trans ?_
-      have u₁ : U * |(k : ℝ) * (ln2Hi : ℚ) + y| ≤ U * (|X| * 1.001 + η) := by have := U_pos; gcongr
-      have u₂ : U * |(k : ℝ) * (ln2Lo : ℚ) + r| ≤ U * (|X| * 1.0012 + 3 * η) := by have := U_pos; gcongr
-      have u₃ : U * η ≤ 0.1 * η := by gcongr; rw [hU]; norm_num
-      nlinarith [mul_nonneg X₀ U_pos.le]
+      tri
     have tR : |v - X| ≤ |X| * (1.155 * R) + 4 * η := by
       refine total.trans ?_
       gcongr; linarith [U_pos]
     have c : |X| ≤ |v| * 1.001 + 5 * η := by
-      have : |X| ≤ |v| + |v - X| := by
-        calc |X| = |v - (v - X)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have : |X| ≤ |v| + |v - X| := by tri
       have : |X| * (1.155 * R) ≤ |X| * 0.0003 := by gcongr; linarith
-      linarith
+      tri
     have : |X| * (1.155 * R) ≤ (|v| * 1.001 + 5 * η) * (1.155 * R) := by gcongr
-    have : η * R ≤ η * 0.001 := by gcongr; linarith
-    have : 0 ≤ |v| * R := by positivity
-    linarith
+    have : η * R ≤ η * 0.001 := by gcongr; tri
+    tri
 
 end Libq

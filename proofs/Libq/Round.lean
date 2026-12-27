@@ -172,7 +172,6 @@ theorem round_signed (m : Mode) (neg : Bool) (q : ℕ) (f : ℝ) (c : RemClass)
     (hh : c = .half → f = 1 / 2 ∧ m.isNearest = true) (ha : c = .above → 1 / 2 < f ∧ f < 1 ∧ m.isNearest = true) :
     round m (if neg then -((q : ℝ) + f) else q + f)
       = signed neg (if roundsAway m neg c (q % 2 = 1) then q + 1 else q) := by
-  have hq : (0 : ℝ) ≤ q := by positivity
   cases c with
   | zero =>
     rw [hz rfl]
@@ -232,10 +231,8 @@ theorem classify_spec (m : Mode) {r d : ℕ} (hr : r < d) :
   unfold classify
   split_ifs with h₀ hm h₂ h₃
   · simp [h₀]
-  · have : (0 : ℝ) < r := by exact_mod_cast Nat.pos_of_ne_zero h₀
-    simp [hm, h1]; positivity
-  · have : (0 : ℝ) < r := by exact_mod_cast Nat.pos_of_ne_zero h₀
-    have h2 : (r : ℝ) * 2 < d := by exact_mod_cast (by omega : r * 2 < d)
+  · simp [hm, h1]; positivity
+  · have h2 : (r : ℝ) * 2 < d := by exact_mod_cast (by omega : r * 2 < d)
     simp only [false_implies, true_and, and_true, true_implies]
     refine ⟨by positivity, h1, fun _ => ?_⟩
     rw [div_lt_div_iff₀ hd (by norm_num)]; linarith
@@ -250,7 +247,6 @@ theorem classify_spec (m : Mode) {r d : ℕ} (hr : r < d) :
 
 /-- **`rounded_div` rounds the exact quotient**, under every mode. -/
 theorem roundedDiv_eq (m : Mode) (n : ℤ) {d : ℕ} (hd : 0 < d) : roundedDiv m n d = round m ((n : ℝ) / d) := by
-  have hd' : (0 : ℝ) < d := by exact_mod_cast hd
   have hdiv : ((n.natAbs : ℕ) : ℝ) / d = (n.natAbs / d : ℕ) + (n.natAbs % d : ℕ) / d := by
     have := Nat.div_add_mod n.natAbs d
     have h : (n.natAbs : ℝ) = d * (n.natAbs / d : ℕ) + (n.natAbs % d : ℕ) := by exact_mod_cast this.symm

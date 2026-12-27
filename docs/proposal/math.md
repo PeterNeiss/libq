@@ -305,7 +305,7 @@ more than the fast paths take the integer path, some hundred to a few thousand c
 
 **How we know that it is right.**
 
-- *Proofs.* About 1200 theorems in Lean 4, in 47 000 lines on top of Mathlib, prove the error bounds of
+- *Proofs.* About 1300 theorems in Lean 4, in 46 000 lines on top of Mathlib, prove the error bounds of
   the fast paths of every scalar function, that a fast path only returns what the exact path would, and
   that two builds return the same result whatever the compiler fuses. The repository states the ranges
   they cover. The proofs are about definitions in Lean, and these are compared with the C++ bit by bit on

@@ -48,7 +48,6 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
   obtain ⟨a₁, a₂, a₃⟩ := expValue_err b h₁ h₂ hx (hx'.trans (by norm_num))
   change |e - exp x| ≤ 1.16 * ((expRel N : ℚ) : ℝ) * e + 4 * η at a₁
   change 0 ≤ e at a₂
-  have hη := η_pos
   have hU := U_val
   obtain ⟨-, f₁, f₂⟩ := expRel_facts h₁ h₂
   have f₁ := (Rat.cast_le (K := ℝ)).2 f₁
@@ -65,13 +64,13 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
   have E₁ := range x x₁
   have E₂ := range (-x) (by linarith)
   have small : 4 * η ≤ 0.004 * (U * 2 ^ (-1012 : ℤ)) := by
-    have e₁ : 4 * η = 2 ^ (-1073 : ℤ) := by unfold η; rw [show (4 : ℝ) = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
+    have e₁ : 4 * η = 2 ^ (-1073 : ℤ) := by
+      unfold η; rw [show (4 : ℝ) = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
     have e₂ : U * 2 ^ (-1012 : ℤ) = 2 ^ (-1065 : ℤ) := by unfold U; rw [← zpow_add₀ (by norm_num)]; norm_num
     have e₃ : (2 : ℝ) ^ (-1073 : ℤ) = 1 / 256 * 2 ^ (-1065 : ℤ) := by
       rw [show (1 / 256 : ℝ) = 2 ^ (-8 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
     rw [e₁, e₂, e₃]; gcongr; norm_num
   have E₀ := exp_pos x
-  have U₀ := U_pos
   have UE : U * 2 ^ (-1012 : ℤ) ≤ U * exp x := by gcongr
   have RE : 3 / 2 * U * exp x ≤ R * exp x := by gcongr
   have R₀ : 0 ≤ R := by linarith
@@ -84,7 +83,7 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     have : 1.16 * R * e ≤ 1.16 * R * (1.0004 * exp x) := by gcongr
     change _ ≤ 1.17 * R * exp x
     refine a₁.trans ?_
-    linarith
+    tri
   have ε₁ : 1.7 * U ≤ ε := by change 1.7 * U ≤ 1.17 * R; linarith
   have ε₂ : ε ≤ 0.00024 := by change 1.17 * R ≤ _; linarith
   have e₀ : 0.9997 * exp x ≤ e := by
@@ -100,8 +99,7 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     rw [div_le_iff₀ ep]
     calc _ ≤ ε * exp x := close
       _ ≤ 1.0004 * ε * (0.9997 * exp x) := by
-        have : 0 ≤ ε * exp x := by positivity
-        linarith
+        tri
       _ ≤ _ := by gcongr
   have E₃ := exp_pos (-x)
   have i₁ := abs_sub_abs_le_abs_sub (1 / e) (exp (-x))
@@ -111,13 +109,12 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     have : 1.0004 * ε * exp (-x) ≤ 1.0004 * 0.00024 * exp (-x) := by gcongr
     linarith
   have i₃ : (2 : ℝ) ^ (-1022 : ℤ) ≤ |1 / e| := by
-    have low := (abs_le.1 inv).1
     have : 1.0004 * ε * exp (-x) ≤ 1.0004 * 0.00024 * exp (-x) := by gcongr
     rw [abs_of_pos i₀]
     have : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 * 2 ^ (-1012 : ℤ) := by
       rw [show (1 / 2 : ℝ) = 2 ^ (-1 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
       exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    linarith
+    tri
   have r := b.rnd_err_normal i₃
   rw [abs_of_pos i₀] at r
   refine ⟨ep, close, ?_, ε₁, ε₂, E₁, E₂⟩
@@ -125,9 +122,7 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     _ ≤ _ := abs_add_le _ _
     _ ≤ U * (1.0003 * exp (-x)) + 1.0004 * ε * exp (-x) := add_le_add (r.trans (by gcongr)) inv
     _ ≤ _ := by
-      have : 0 ≤ ε * exp (-x) := mul_nonneg (by linarith) E₃.le
-      have : 0 ≤ U * exp (-x) := by positivity
-      linarith
+      tri
 
 /-- **cosh in double**, relatively: e^x's error and two roundings. -/
 theorem coshValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 701) :
@@ -139,10 +134,6 @@ theorem coshValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   set e := b.expValue N x
   set i := b.rnd (1 / e)
   set ε := 1.17 * ((expRel N : ℚ) : ℝ)
-  have hU := U_val
-  have U₀ := U_pos
-  have P := exp_pos x
-  have Q := exp_pos (-x)
   have ed : IsDouble e := b.rnd_double _
   have C : cosh x = (exp x + exp (-x)) / 2 := cosh_eq x
   have S : sinh x = (exp x - exp (-x)) / 2 := sinh_eq x
@@ -156,44 +147,38 @@ theorem coshValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   change |b.rnd (e + i) - (e + i)| ≤ U * |e + i| at s₁
   change |b.rnd (e - i) - (e - i)| ≤ U * |e - i| at s₂
   have both : |e - exp x| + |i - exp (-x)| ≤ (2.002 * ε + 2.002 * U) * cosh x := by
-    have : ε * exp x ≤ (1.001 * ε + 1.001 * U) * exp x := by gcongr; linarith
+    have : ε * exp x ≤ (1.001 * ε + 1.001 * U) * exp x := by gcongr; tri
     rw [C]; linarith
-  have UC : 0 ≤ U * cosh x := by positivity
-  have εC : 0 ≤ ε * cosh x := mul_nonneg (by linarith) Cp.le
-  have εU : U * ((2.002 * ε + 2.002 * U) * cosh x) ≤ 0.0005 * (U * cosh x) := by
-    have : 2.002 * ε + 2.002 * U ≤ 0.0005 := by rw [hU]; linarith
-    calc _ ≤ U * (0.0005 * cosh x) := by gcongr
-      _ = _ := by ring
   constructor
   · have h := half (e + i)
     have m : |e + i| ≤ 2 * cosh x + (|e - exp x| + |i - exp (-x)|) := by
       calc |e + i| = |2 * cosh x + ((e - exp x) + (i - exp (-x)))| := by rw [C]; congr 1; ring
         _ ≤ |2 * cosh x| + |(e - exp x) + (i - exp (-x))| := abs_add_le _ _
         _ ≤ _ := by rw [abs_of_pos (by positivity : 0 < 2 * cosh x)]; gcongr; exact abs_add_le _ _
-    have Um : U * |e + i| ≤ U * (2 * cosh x + (2.002 * ε + 2.002 * U) * cosh x) := by gcongr; linarith
     have split : b.rnd (b.rnd (e + i) * (1 / 2)) - cosh x = (b.rnd (b.rnd (e + i) * (1 / 2)) - b.rnd (e + i) * (1 / 2))
         + 1 / 2 * ((b.rnd (e + i) - (e + i)) + (e - exp x) + (i - exp (-x))) := by rw [C]; ring
     rw [split]
     refine (abs_add_le _ _).trans ?_
     rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
-    have := (abs_add_le ((b.rnd (e + i) - (e + i)) + (e - exp x)) (i - exp (-x))).trans (add_le_add (abs_add_le _ _) le_rfl)
-    linarith
+    have := (abs_add_le ((b.rnd (e + i) - (e + i)) + (e - exp x)) (i - exp (-x))).trans
+      (add_le_add (abs_add_le _ _) le_rfl)
+    tri
   · have h := half (e - i)
     have m : |e - i| ≤ 2 * |sinh x| + (|e - exp x| + |i - exp (-x)|) := by
       calc |e - i| = |2 * sinh x + ((e - exp x) - (i - exp (-x)))| := by rw [S]; congr 1; ring
         _ ≤ |2 * sinh x| + |(e - exp x) - (i - exp (-x))| := abs_add_le _ _
         _ ≤ _ := by rw [abs_mul, abs_two]; gcongr; exact abs_sub _ _
-    have Um : U * |e - i| ≤ U * (2 * |sinh x| + (2.002 * ε + 2.002 * U) * cosh x) := by gcongr; linarith
-    have US : 0 ≤ U * |sinh x| := by positivity
     have split : b.rnd (b.rnd (e - i) * (1 / 2)) - sinh x = (b.rnd (b.rnd (e - i) * (1 / 2)) - b.rnd (e - i) * (1 / 2))
         + 1 / 2 * ((b.rnd (e - i) - (e - i)) + (e - exp x) - (i - exp (-x))) := by rw [S]; ring
     rw [split]
     refine (abs_add_le _ _).trans ?_
     rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
-    have := (abs_sub ((b.rnd (e - i) - (e - i)) + (e - exp x)) (i - exp (-x))).trans (add_le_add (abs_add_le _ _) le_rfl)
-    linarith
+    have := (abs_sub ((b.rnd (e - i) - (e - i)) + (e - exp x)) (i - exp (-x))).trans
+      (add_le_add (abs_add_le _ _) le_rfl)
+    tri
 
-/-- **tanh in double**: e^2x's error moves it by at most half of that, absolutely; the two sums and the quotient round. -/
+/-- **tanh in double**: e^2x's error moves it by at most half of that, absolutely; the two sums and the quotient round.
+-/
 theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 350) :
     |b.tanhValue N x - tanh x| ≤ 0.501 * (1.17 * ((expRel N : ℚ) : ℝ)) + 3.01 * U * |b.tanhValue N x| + 2 * η
       ∧ |b.tanhValue N x| ≤ 1.001 := by
@@ -205,18 +190,16 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   dsimp only
   rw [b.rnd_eq dd]
   have hU := U_val
-  have hη := η_pos
-  have hη' := Build.η_le_U
   set e := b.expValue N (x + x)
   set ε := 1.17 * ((expRel N : ℚ) : ℝ)
   set E := exp (x + x) with hE
   have E₀ : 0 < E := exp_pos _
   have ed : IsDouble e := b.rnd_double _
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have T : tanh x = (E - 1) / (E + 1) := by
-    have p := exp_pos x
     have q : exp x * exp (-x) = 1 := by rw [← exp_add]; simp
-    rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, hE, exp_add, div_div_div_cancel_right₀ (by norm_num), div_eq_div_iff (by positivity) (by positivity)]
+    rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, hE, exp_add, div_div_div_cancel_right₀ (by norm_num),
+      div_eq_div_iff (by positivity) (by positivity)]
     linear_combination (-2 * exp x) * q
   -- the two sums and the quotient
   have n₁ := (b.sum_err ed one.neg).1
@@ -239,26 +222,18 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     rw [s, abs_div, abs_of_pos d0, div_le_iff₀ d0]
     have m := abs_mul_le (le_refl |w|) d₁
     rw [wn] at n₁
-    have Uw : 0 ≤ U * |w| := by have := U_pos; positivity
     calc _ ≤ |n - (e - 1)| + |w * (d - (e + 1))| := abs_sub _ _
       _ ≤ 2 * (U * |w|) * (e + 1) := by linarith
       _ ≤ 2.001 * U * |w| * (0.999999 * (e + 1)) := by
-        have : 0 ≤ U * |w| * (e + 1) := by positivity
-        linarith
+        tri
       _ ≤ _ := by gcongr
   have r := b.rnd_err (n / d)
   set v := b.rnd (n / d)
-  have q₂ := abs_sub_abs_le_abs_sub (n / d) w
-  have v₁ := abs_sub_abs_le_abs_sub v (n / d)
-  have v₂ : |v - w| ≤ 3.002 * U * |w| + η := by
-    calc |v - w| = |(v - n / d) + (n / d - w)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; linarith
+  have v₂ : |v - w| ≤ 3.002 * U * |w| + η := by tri
   have v₃ := abs_sub_abs_le_abs_sub w v
   rw [abs_sub_comm] at v₃
   -- e's error
   have m : |w - tanh x| ≤ 0.501 * ε := by
-    have E1 : 0 < E + 1 := by linarith
     have s : w - tanh x = 2 * (e - E) / ((e + 1) * (E + 1)) := by rw [hw, T]; field_simp; ring
     rw [s, abs_div, abs_mul, abs_two, abs_of_pos (by positivity : 0 < (e + 1) * (E + 1)), div_le_iff₀ (by positivity)]
     have low : 0.9997 * (E + 1) ≤ e + 1 := by
@@ -275,24 +250,24 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
         linarith
       _ ≤ _ := by gcongr
   constructor
-  · calc |v - tanh x| = |(v - w) + (w - tanh x)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; linarith
-  · rw [hU] at *; linarith
+  · exact (abs_of_add (v - w) (w - tanh x) (by ring)).trans (by tri)
+  · tri
 
 /-! ### The sharp sinh -/
 
 def sinhA (k : ℕ) : ℚ := 1 / (2 * k + 3).factorial
 /-- `z_sinh`. -/
 def zSinh : ℚ := 4805 / 10000
-def sinhHorner (NS : ℕ) : ℚ × ℚ := hornerBound sinhA (fun k => coefErr (2 * k + 3).factorial) zSinh (10001 / 10000 * u) NS 0
+def sinhHorner (NS : ℕ) : ℚ × ℚ :=
+  hornerBound sinhA (fun k => coefErr (2 * k + 3).factorial) zSinh (10001 / 10000 * u) NS 0
 /-- `sinh_poly_rel`, before `up`. -/
 def sinhPolyRel (NS : ℕ) : ℚ :=
   zSinh * (2 * u * (sinhHorner NS).1 + (sinhHorner NS).2) + zSinh ^ (NS + 1) / (2 * NS + 3).factorial * (101 / 100) + u
 
 /-- The targets that take the sharp form have 6 to 9 terms. -/
 theorem sinhHorner_facts {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) : 0 ≤ (sinhHorner NS).2 ∧ (sinhHorner NS).2 ≤ 1 / 10 ^ 15
-    ∧ 0 ≤ (sinhHorner NS).1 ∧ (sinhHorner NS).1 ≤ 18 / 100 ∧ zSinh ^ (NS + 1) / (2 * NS + 3).factorial ≤ 1 / 10 ^ 14 := by
+    ∧ 0 ≤ (sinhHorner NS).1 ∧ (sinhHorner NS).1 ≤ 18 / 100
+      ∧ zSinh ^ (NS + 1) / (2 * NS + 3).factorial ≤ 1 / 10 ^ 14 := by
   interval_cases NS <;> decide +kernel
 
 theorem sinhPolyRel_le {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) : sinhPolyRel NS ≤ 1 / 10 ^ 12 := by
@@ -312,11 +287,13 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   have f₁ := c f₁; have f₂ := c f₂; have f₃ := c f₃; have f₄ := c f₄; have f₅ := c f₅
   push_cast at f₁ f₂ f₃ f₄ f₅
   rw [zv] at f₅
-  obtain ⟨g₁, g₂⟩ := horner_err b (c := b.sinhCoef) (a := sinhA) (e := fun k => coefErr (2 * k + 3).factorial) (Z := zSinh)
+  obtain ⟨g₁, g₂⟩ :=
+    horner_err b (c := b.sinhCoef) (a := sinhA) (e := fun k => coefErr (2 * k + 3).factorial) (Z := zSinh)
     (Dz := 10001 / 10000 * u) (by unfold zSinh; norm_num) (by unfold u; norm_num) (fun k => coefErr_nonneg _)
     (z := a * a) (z' := b.rnd (a * a)) (by rw [zv]; linarith)
     (z₁.trans (by rw [zv]; push_cast; rw [u_cast]; rw [hU] at *; linarith)) NS 0 (fun i hi => by
-      have h := coef_err b 0 (Nat.factorial_pos (2 * i + 3)) (lt_of_le_of_lt (Nat.factorial_le (by omega : 2 * i + 3 ≤ 20)) (by decide +kernel))
+      have h := coef_err b 0 (Nat.factorial_pos (2 * i + 3))
+        (lt_of_le_of_lt (Nat.factorial_le (by omega : 2 * i + 3 ≤ 20)) (by decide +kernel))
       rw [pow_zero] at h
       rw [zero_add]; unfold sinhA Machine.sinhCoef; push_cast at h ⊢; exact h)
   change _ ≤ (((sinhHorner NS).1 : ℚ) : ℝ) at g₁
@@ -368,19 +345,17 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   have az : |a| = a := abs_of_nonneg a₀
   have z₂ : |z| ≤ 0.48047 := by have := abs_sub_abs_le_abs_sub z (a * a); rw [hU] at z₁ hη'; linarith
   have g₃ : |g| ≤ P + H := by have := abs_sub_abs_le_abs_sub g G; linarith
-  have g₄ : |g| ≤ 0.1801 := g₃.trans (by norm_num at f₂ f₄; linarith)
   have r₁ := b.rnd_err (a * z)
   have m₀ := abs_mul_le (by rw [az] : |a| ≤ a) z₂
   set k := b.rnd (a * z)
   have k₁ : |k - a * z| ≤ 0.48048 * U * a + η := by rw [hU] at *; linarith
-  have m₁ := abs_mul_le k₁ g₄
   have m₂ := abs_mul_le (abs_mul_le (by rw [az] : |a| ≤ a) (z₁.trans (by rw [hU] at *; linarith : _ ≤ 0.48047 * U))) g₃
   have m₃ := abs_mul_le (abs_mul_le (by rw [az] : |a| ≤ a) aa) g₂
   have m₄ := abs_mul_le k₁ g₃
   have q : |k * g - a * (a * a) * G| ≤ a * (0.4805 * (2.002 * U * (P + H) + H)) + η := by
     have e : k * g - a * (a * a) * G = (k - a * z) * g + a * (z - a * a) * g + a * (a * a) * (g - G) := by ring
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+    refine (abs_add_three _ _ _).trans ?_
     have : 0 ≤ U * a * (P + H) := by positivity
     have : 0 ≤ a * H := by positivity
     have : η * (P + H) ≤ η * 1 := by gcongr; norm_num at f₂ f₄; linarith
@@ -389,7 +364,6 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   set v := b.rnd (k * g + a)
   have S₀ : 0 ≤ sinh a := a₀.trans aS
   have τ₀ : 0 ≤ τ := by positivity
-  have τ₁ : τ ≤ 1 / 10 ^ 14 := f₅
   -- before the last rounding
   have near : |k * g + a - sinh a| ≤ a * (0.4805 * (2.002 * U * (P + H) + H) + 1.1 * τ) + η := by
     have e : k * g + a - sinh a = (k * g - a * (a * a) * G) - (sinh a - (a + a * (a * a) * G)) := by ring
@@ -397,32 +371,26 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   set ρ := 0.4805 * (2.002 * U * (P + H) + H) + 1.1 * τ with hρ
   have UH : U * H ≤ 0.001 * H := by gcongr; rw [hU]; norm_num
   have UP : 0 ≤ U * P := by positivity
-  have ρ₀ : 0 ≤ ρ := by positivity
   have ρ₁ : ρ ≤ 0.001 := by
-    have up : U * P ≤ 1e-15 := by
-      calc U * P ≤ U * 1 := by gcongr; norm_num at f₄; linarith
-        _ ≤ _ := by rw [hU]; norm_num
-    have h₃ : H ≤ 1e-15 := f₂.trans (by norm_num)
-    have t₃ : τ ≤ 1e-14 := τ₁.trans (by norm_num)
-    rw [hρ]; linarith
+    tri
   have aρ : a * ρ ≤ sinh a * ρ := by gcongr
   have size : |k * g + a| ≤ 1.001 * sinh a + η := by
     have := abs_sub_abs_le_abs_sub (k * g + a) (sinh a)
     rw [abs_of_nonneg S₀] at this
     have : sinh a * ρ ≤ sinh a * 0.001 := by gcongr
     linarith
-  have Us : U * |k * g + a| ≤ U * (1.001 * sinh a + η) := by gcongr
-  have Uη : U * η ≤ 0.001 * η := by gcongr; rw [hU]; norm_num
   calc |v - sinh a| = |(v - (k * g + a)) + (k * g + a - sinh a)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ sinh a * (ρ + 1.001 * U) + 3 * η := by linarith
+    _ ≤ sinh a * (ρ + 1.001 * U) + 3 * η := by tri
     _ ≤ sinh a * (1.1 * (0.4805 * (2 * U * P + H) + τ * (101 / 100) + U)) + 3 * η := by
       gcongr
       rw [hρ]; linarith
     _ = _ := by ring
 
-/-- The plain form from ln 2 on, relatively: cosh is at most 5/3 of sinh there. (`ln2_full` lies 2.3·10^-17 below ln 2.) -/
-theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {a : ℝ} (ha : IsDouble a) (a₁ : ((ln2Full : ℚ) : ℝ) ≤ a)
+/-- The plain form from ln 2 on, relatively: cosh is at most 5/3 of sinh there. (`ln2_full` lies 2.3·10^-17 below ln 2.)
+-/
+theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {a : ℝ} (ha : IsDouble a)
+    (a₁ : ((ln2Full : ℚ) : ℝ) ≤ a)
     (a₂ : a ≤ 701) : |b.sinhPlain N a - sinh a| ≤ (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * sinh a + η := by
   have c : ((ln2Full : ℚ) : ℝ) = 6243314768165359 / 9007199254740992 := by norm_num [ln2Full]
   rw [c] at a₁
@@ -435,7 +403,6 @@ theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   set i := b.rnd (1 / e)
   set ε := 1.17 * ((expRel N : ℚ) : ℝ)
   have hU := U_val
-  have U₀ := U_pos
   -- E = e^a is 2 at least, but for a hair
   set E := exp a with hE
   have E₂ : 1.99999999 ≤ E := by
@@ -460,32 +427,13 @@ theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     have := b.rnd_mul_zpow (b.rnd_double (e - i)) (-1)
     rwa [zpow_neg_one, show (2 : ℝ)⁻¹ = 1 / 2 by norm_num] at this
   have ε₀ : 0 ≤ ε := by linarith
-  have εE : 0 ≤ ε * E := by positivity
-  have UE : 0 ≤ U * E := by positivity
   have εI : ε * I ≤ ε * (0.250000003 * E) := by gcongr
-  have UI : U * I ≤ U * (0.250000003 * E) := by gcongr
-  have m : |e - i| ≤ 1.001 * E := by
-    have m₁ := abs_sub_abs_le_abs_sub (e - i) (E - I)
-    have : |(e - i) - (E - I)| ≤ |e - E| + |i - I| := by
-      calc _ = |(e - E) - (i - I)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    have : |E - I| ≤ E := by rw [abs_of_nonneg (by linarith)]; linarith
-    have : ε * E ≤ 0.00024 * E := by gcongr
-    have : U * E ≤ 1e-9 * E := by gcongr; rw [hU]; norm_num
-    linarith
-  have m' : |e - i| ≤ (E - I) + (ε * E + (1.001 * ε + 1.001 * U) * I) := by
-    have m₁ := abs_sub_abs_le_abs_sub (e - i) (E - I)
-    have : |(e - i) - (E - I)| ≤ |e - E| + |i - I| := by
-      calc _ = |(e - E) - (i - I)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    rw [abs_of_nonneg (by linarith : 0 ≤ E - I)] at m₁
-    linarith
+  have m' : |e - i| ≤ (E - I) + (ε * E + (1.001 * ε + 1.001 * U) * I) := by tri
   have Um : U * |e - i| ≤ U * ((E - I) + 0.0005 * E) := by
     gcongr
     refine m'.trans ?_
     have : ε * E ≤ 0.00024 * E := by gcongr
-    have : U * E ≤ 1e-9 * E := by gcongr; rw [hU]; norm_num
-    linarith
+    tri
   have split : b.rnd (b.rnd (e - i) * (1 / 2)) - sinh a = (b.rnd (b.rnd (e - i) * (1 / 2)) - b.rnd (e - i) * (1 / 2))
       + 1 / 2 * ((b.rnd (e - i) - (e - i)) + (e - E) - (i - I)) := by rw [S]; ring
   rw [split]
@@ -493,23 +441,25 @@ theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
   have := (abs_sub ((b.rnd (e - i) - (e - i)) + (e - E)) (i - I)).trans (add_le_add (abs_add_le _ _) le_rfl)
   rw [S]
-  linarith
+  tri
 
 /-- **The sharp sinh in double**, relatively. -/
-theorem sinhSharp_err (b : Build) {N NS : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) (h₃ : 6 ≤ NS) (h₄ : NS ≤ 9) {x : ℝ} (hx : IsDouble x)
+theorem sinhSharp_err (b : Build) {N NS : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) (h₃ : 6 ≤ NS) (h₄ : NS ≤ 9) {x : ℝ}
+    (hx : IsDouble x)
     (hx' : |x| ≤ 701) : |b.sinhSharp N NS x - sinh x|
-      ≤ max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * |sinh x| + 3 * η := by
-  have hη := η_pos
+      ≤ max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * |sinh x|
+        + 3 * η := by
   set K := max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U)
   have c : ((ln2Full : ℚ) : ℝ) ≤ 0.69315 := by norm_num [ln2Full]
-  have S₀ : 0 ≤ sinh |x| := sinh_nonneg_iff.2 (abs_nonneg x)
-  have main : |(if |x| < ((ln2Full : ℚ) : ℝ) then b.sinhSeries NS |x| else b.sinhPlain N |x|) - sinh (|x|)| ≤ K * sinh |x| + 3 * η := by
+  have main : |(if |x| < ((ln2Full : ℚ) : ℝ) then b.sinhSeries NS |x| else b.sinhPlain N |x|) - sinh (|x|)|
+    ≤ K * sinh |x| + 3 * η := by
     split_ifs with h
     · refine (sinhSeries_err b h₃ h₄ (abs_nonneg x) (h.le.trans c)).trans ?_
       gcongr; exact le_max_left _ _
     · refine (sinhPlain_far b h₁ h₂ hx.abs (not_lt.1 h) hx').trans ?_
-      have : (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * sinh |x| ≤ K * sinh |x| := by gcongr; exact le_max_right _ _
-      linarith
+      have : (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * sinh |x| ≤ K * sinh |x| := by
+        gcongr; exact le_max_right _ _
+      tri
   have sa : |sinh x| = sinh |x| := abs_sinh x
   unfold Machine.sinhSharp
   dsimp only

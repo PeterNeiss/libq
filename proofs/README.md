@@ -77,6 +77,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 |---|---|---|
 | `Libq/Round.lean` | the five rounding modes and where each is constant; `roundedDiv_eq` | `rounds_away`, `classify_remainder`, `rounded_div` |
 | `Libq/Decide.lean` | `decide_sound`, `decideFast_sound`, `fastIndex_eq_exactIndex` | `decide`, `decide_fast`, `fast_index`, `exact_index`, `store` |
+| `Libq/Tri.lean` | the tactic `tri`: linear arithmetic with the triangle inequality and the sizes of U and η, for proofs about rounding errors | |
 | `Libq/Float.lean` | doubles, the rounding error, what a build may change (`Build`), and that such a build exists | the build rules of [determinism.md](../docs/advanced/determinism.md) |
 | `Libq/FpDecide.lean` | `fpDecide_sound`, `ddDecide_sound`, `partsDecide_sound` | `fp_decide`, `dd_decide`, `dd_decide_parts`, `decided_past_end` |
 | `Libq/Determinism.lean` | `escalate_correct`, `determinism` | `escalate`, `evaluate`, `slot_of`, `tiers` |
@@ -98,10 +99,10 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/DDReduce.lean` | `ddReduce_err` | `reduce` |
 | `Libq/DDTrig.lean`, `DDTrigFull.lean` | `leanTrig_err`, `fullTrig_err` | `trig_reduce`, `lean::sincos`, `full::sincos` |
 | `Libq/QuickTrig.lean` | `quickTrigParts_err`, `quickTrig_err`: the kernel that leaves its sum in parts, and as a pair | `quick_sincos`, `quick_rotate`, `quick_trig` |
-| `Libq/QuickExp.lean` | `quickExpParts_err`, `quickExp_err` | `quick_exp_value` |
+| `Libq/QuickExp.lean` | `quickExp_all`: its value as a pair, and its parts; `quickExpOf_parts` | `quick_exp_value` |
 | `Libq/QuickAtan.lean` | `quickAtanTable_near`, `quickAtanIndex_near`: the points and their choice; `quickAtanParts_err`, `quickAtan_err` | `quick_atan_table`, `quick_atan_value` |
-| `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err`, `quickLog_err` | `quick_log_table`, `quick_log_value` |
-| `Libq/QuickLogB.lean`, `Exp2Call.lean`, `QuickTan.lean` | the quick kernels of `log2` and `log10`, `exp2`, and `tan`, and the calls with them; `quickExp2_all` is in `QuickExp.lean` | `quick_logb_value`, `quick_exp2_value`, `quick_tan_value` |
+| `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err` | `quick_log_table`, `quick_log_value` |
+| `Libq/QuickLogB.lean`, `Exp2Call.lean`, `QuickTan.lean` | the quick kernels of `log2` and `log10`, `exp2`, and `tan`, and the calls with them; `quickExp2_all` is in `QuickExp.lean`; `exp2_known`: what the code takes as exact is the integer path's result | `quick_logb_value`, `quick_exp2_value`, `quick_tan_value` |
 | `Libq/QuickAHyp.lean` | `quickAsinh_near`, `quickAcosh_near`, `quickAtanh_near`: a logarithm whose argument's error goes into its rest; `QuickUse.answer`: what the calls of these share | `quick_log_of`, `quick_ahyp_value`, `quick_atanh_value` |
 | `Libq/QuickArc.lean` | `quick_step_angle`: the angle from the first bits of x² and 1 − x²; `quickArc_near` | `quick_asin_steps`, `quick_arc_value` |
 | `Libq/QuickPow.lean` | `quickPowRest_err`: the exponent less its steps of ln 2/4096; `quickPow_near` | `quick_pow_value` |
@@ -114,7 +115,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |
 | `Libq/GaExpCore.lean` | `gaExpCore_holds`: each part of `exp` of a multivector, `e^a (C + S y)` | `ga_exp_core`, `approx_within` |
-| `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddTry_far` | `kernels::sinh`, `cosh`, `tanh` |
+| `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddAnswer_far` | `kernels::sinh`, `cosh`, `tanh` |
 | `Libq/HypCall.lean` | `hyp_determinism`, `tanh_determinism` | `sinh_fn`, `cosh_fn`, `tanh_fn` |
 | `Libq/Tan.lean` | `tan_quot`, `tan_move`; `tanQuotient_spec`: the integer path's quotient, or its stand-in | `tan_quotient`, `trig_core` for tan |
 | `Libq/TanDouble.lean`, `TanDD.lean` | `tan_double`, `ddTan_result`: the bounds hold where a tier decides | `trig_k::tan`, `fp_attempt_tan`, `kernels::tan`, `tan_bound`, `dd_attempt_tan` |
@@ -153,7 +154,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/AsinFull.lean` | `cofactor_rel`: √((1 − x)(1 + x)) within 13.41·U²; `ddArcFull_err` | `asin_cofactor`, `full::arc_value` |
 | `Libq/AsinRes.lean` | `ddArc_result`; `arcsin_read_move`: the reading's move next to ±1 | `kernels::asin`, `acos`, `dd_attempt` |
 | `Libq/AsinCall.lean` | `arc_determinism` | `asin_fn`, `acos_fn` |
-| `Libq/PiCore.lean` | `trigSeries_holds`, `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
+| `Libq/PiCore.lean` | `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
 | `Libq/PiPair.lean` | `ddPi_err`, `ddOverPi_rel`: π and D/(N·π) as pairs; `ddScaled_result`, `piCastPair_result` | `consts::Pi`, `pi_arc_scale`, `pi_arc_pair`, `value_cast`'s double-double tier |
 | `Libq/PiCall.lean` | `pi_frame`, `pi_last`, `pi_narrow`; `piCast_kernel`, `piCast_determinism` | `value_cast` across π |
 | `Libq/PiTrig.lean` | `piTrig_kernel`, `piTrigPairR_err`, `piTrigPair_result`, `piTrigExact_spec`, `sin_pi_rat`, `piTrig_determinism` | `pi_scaled::reduce`, `pi_trig_double`, `pi_trig_pair`, `pi_trig_core::exact` |

@@ -313,7 +313,7 @@ def check (f : Array String) : Bool := Id.run do
       ∧ ddConsts o (d 9) (d 10) (d 11) W -- and what the theorems ask of the quick kernels:
       ∧ (if o.Dyadic then 99 / 100 * (4 * u) ≤ d 12 else ddConsts o (d 9) (d 10) (d 12) W)
       ∧ quickLeast fn + (if fn < 2 then 31 / 10 ^ 22 * max 1 |x| else if fn = 8 then 32 / 10 ^ 22 * max 1 |x| else 0) ≤ d 13
-      ∧ (parts → (o.Dyadic : Prop) ∧ if exps then F ≤ 2 ^ 128 ∧ 899 / 10 ^ 22 * F ≤ d 20
+      ∧ (parts ↔ (o.Dyadic : Prop)) ∧ (parts → if exps then F ≤ 2 ^ 128 ∧ 899 / 10 ^ 22 * F ≤ d 20
         else fn = 8 ∨ limit ≤ 1 / 2 - 10002 / 10000 * (quickError x fn * F) - 101 / 100 / 2 ^ 41)
       ∧ (parts → |d 9| ≤ 5 / 4 * 2 ^ 62 ∧ |d 10| ≤ 5 / 4 * 2 ^ 62 ∧ |(v.a * v.e + v.r) * F| ≤ 2 ^ 50 ∨ 5 / 4 * 2 ^ 62 < |v.p * F|)
       ∧ (inRange → o.first - boundW * F ≤ i ∧ i ≤ o.last + boundW * F)

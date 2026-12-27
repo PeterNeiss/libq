@@ -41,7 +41,8 @@ theorem cbrt_cube (x : ℝ) : cbrt x ^ 3 = x := by
   unfold cbrt
   split_ifs with h
   · exact_mod_cast rpow_inv_natCast_pow h (n := 3) (by norm_num)
-  · have : ((-x) ^ ((3 : ℝ)⁻¹)) ^ 3 = -x := by exact_mod_cast rpow_inv_natCast_pow (by linarith : 0 ≤ -x) (n := 3) (by norm_num)
+  · have : ((-x) ^ ((3 : ℝ)⁻¹)) ^ 3 = -x := by
+      exact_mod_cast rpow_inv_natCast_pow (by linarith : 0 ≤ -x) (n := 3) (by norm_num)
     rw [neg_pow, this]; ring
 
 theorem cube_inj {a c : ℝ} (h : a ^ 3 = c ^ 3) : a = c := (Odd.strictMono_pow (by decide : Odd 3)).injective h
@@ -61,7 +62,8 @@ theorem cbrt_abs (x : ℝ) : |cbrt x| = cbrt |x| := by
 /-! ## The core is within its unit -/
 
 /-- The floor of a root, divided by the denominator: the floor of the whole. -/
-theorem floor_root {N n r d : ℕ} (hN : N ≠ 0) (h : IsRoot N n r) (hd : 0 < d) {t : ℝ} (t₀ : 0 ≤ t) (ht : (t * d) ^ N = n) :
+theorem floor_root {N n r d : ℕ} (hN : N ≠ 0) (h : IsRoot N n r) (hd : 0 < d) {t : ℝ} (t₀ : 0 ≤ t)
+    (ht : (t * d) ^ N = n) :
     ((r / d : ℕ) : ℝ) ≤ t ∧ t < ((r / d : ℕ) : ℝ) + 1 := by
   have d₀ : (0 : ℝ) < d := by exact_mod_cast hd
   have td : 0 ≤ t * d := by positivity
@@ -129,7 +131,6 @@ theorem cbrtCore_holds (x : ℚ) (W : ℕ) : (cbrtCore x W).Holds (cbrt x) := by
 
 theorem sqrtExact_spec {x r : ℚ} (hx : 0 ≤ x) (h : sqrtExact x = some r) : √x = r := by
   have x₀ : (0 : ℝ) ≤ x := by exact_mod_cast hx
-  have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
   unfold sqrtExact at h
   dsimp only at h
   set s := iroot 2 (x.num.natAbs * x.den)
@@ -142,7 +143,6 @@ theorem sqrtExact_spec {x r : ℚ} (hx : 0 ≤ x) (h : sqrtExact x = some r) : �
   rw [this, sqrt_sq (by positivity)]
 
 theorem cbrtExact_spec {x r : ℚ} (h : cbrtExact x = some r) : cbrt x = r := by
-  have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
   unfold cbrtExact at h
   dsimp only at h
   set s := iroot 3 (x.num.natAbs * x.den * x.den)
@@ -162,14 +162,15 @@ theorem cbrtExact_spec {x r : ℚ} (h : cbrtExact x = some r) : cbrt x = r := by
 
 /-! ## The frame -/
 
-/-- **Determinism** of a function whose core is within one unit at every precision: 4W bits decide where a tier does, if the
-double tier's bound leaves a small part of the value's last bit. -/
+/-- **Determinism** of a function whose core is within one unit at every precision: 4W bits decide where a tier does,
+if the double tier's bound leaves a small part of the value's last bit. -/
 theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extra : ℕ} {quick : ℕ → Quick}
     (hs : c.steps = steps run quick (precisions W extra)) (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     (core : ∀ V, (run V).Holds c.y ∧ (run V).error = 1 ∧ (run V).scale = (V + 2 : ℕ))
     (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (ho : dbl = true → o.Small) (away : dbl = true → c.exact = none → 1 / 2 ^ 64 ≤ |c.y|) {value bound : Build → ℝ}
+    {dbl : Bool} (ho : dbl = true → o.Small) (away : dbl = true → c.exact = none → 1 / 2 ^ 64 ≤ |c.y|)
+    {value bound : Build → ℝ}
     (kernel : dbl = true → ∀ b, KernelResult (value b) (bound b) c.y
       ∧ |value b - c.y| + 0.075 * (U * |value b|) ≤ 5 / 4 * bound b)
     {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
@@ -179,26 +180,20 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
       ∨ (dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨hh, er, sc⟩ := core (4 * W)
-  have step : (⟨run (4 * W), (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
+  have step :
+    (⟨run (4 * W), (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
       ∈ c.steps := by rw [hs]; exact List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩
   have ne : (run (4 * W)).error ≠ 2 ^ 64 - 1 := by rw [er]; norm_num
   -- the width of its interval, against the notch and alone
   have w₁ : 2 * ((run (4 * W)).error : ℝ) * 2 ^ (-(run (4 * W)).scale) * o.factor ≤ 1 / 2 ^ 58 := by
     rw [er, sc]
-    calc _ ≤ 2 * ((1 : ℕ) : ℝ) * 2 ^ (-((4 * W + 2 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 2 ^ (1 : ℤ) * 2 ^ (-((4 * W + 2 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by norm_num
-      _ = 2 ^ (1 + -((4 * W + 2 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by
-        rw [zpow_add₀ (by norm_num), zpow_add₀ (by norm_num)]
-      _ ≤ 2 ^ (-58 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
-      _ = _ := by rw [zpow_neg, one_div]; rfl
+    exact (width_le (t := -59) hf' (by norm_num) (by omega)).trans (by norm_num)
   have w₂ : 2 * ((run (4 * W)).error : ℝ) * 2 ^ (-(run (4 * W)).scale) ≤ 1 / 2 ^ 65 := by
     rw [er, sc]
-    calc _ = (2 : ℝ) ^ (1 : ℤ) * 2 ^ (-((4 * W + 2 : ℕ) : ℤ)) := by norm_num
-      _ = 2 ^ (1 + -((4 * W + 2 : ℕ) : ℤ)) := by rw [zpow_add₀ (by norm_num)]
-      _ ≤ 2 ^ (-65 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
-      _ = _ := by rw [zpow_neg, one_div]; rfl
+    calc _ ≤ 2 * ((1 : ℕ) : ℝ) * 2 ^ (-66 : ℤ) := by gcongr <;> [norm_num; omega]
+      _ ≤ _ := by norm_num
   refine one_input (inRange := false) (by simp) ho (value := value) (bound := bound) (fun hb b => (kernel hb b).1) hd
     (ddv := ddv) (ddb := ddb) ddk exact_eq (fun s h j hj => ?_) (fun hb hz b j hj => ⟨_, step, rfl, ?_⟩)
     (fun _ _ => ⟨_, step, rfl, .inr ⟨hh, ne, w₁.trans (by rw [U_val]; norm_num)⟩⟩)
@@ -216,14 +211,12 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
     · exact decide_near_zero hh ne (w₁.trans (by norm_num)) (lt_of_le_of_lt w₂ (lt_of_lt_of_le (by norm_num) y₁)) small
     refine decide_of_fp' b (ho hb) k₁ k₂ k₃ hj hh ne ?_
     rw [← hw]
-    have B₀ : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
     refine le_of_mul_le_mul_right ?_ f₀
     have k₄' : |value b - c.y| * o.factor ≤ 1.2 * bound b * o.factor := by gcongr
     have k₅' : (|value b - c.y| + 0.075 * (U * |value b|)) * o.factor ≤ 5 / 4 * bound b * o.factor := by gcongr
     have tri : |c.y| * o.factor ≤ (|value b| + |value b - c.y|) * o.factor := by
       gcongr
-      calc |c.y| = |value b - (value b - c.y)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+      exact abs_of_sub (value b) (value b - c.y) (by ring)
     rw [U_val] at k₅'
     norm_num at w₁
     rcases le_total (bound b * o.factor) (1 / 100) with c | c <;> linarith

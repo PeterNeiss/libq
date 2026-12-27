@@ -74,7 +74,8 @@ theorem quickAtanTable_near (b : Build) {i : ℕ} (hi : i ≤ 449) :
   have scale : ∀ y : ℤ, ∀ w : ℝ, |(y : ℝ) - w * 2 ^ 136| ≤ 7 → |(y : ℝ) / 2 ^ 136 - w| ≤ 7 / 2 ^ 136 := fun y w h => by
     rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, mul_comm]; exact h
   have bnd : |arctan ((atanPoint i : ℚ) : ℝ)| ≤ 1.5709 := by
-    rw [abs_le]; constructor <;> linarith [arctan_lt_pi_div_two ((atanPoint i : ℚ) : ℝ), neg_pi_div_two_lt_arctan ((atanPoint i : ℚ) : ℝ)]
+    rw [abs_le]; constructor <;> linarith
+      [arctan_lt_pi_div_two ((atanPoint i : ℚ) : ℝ), neg_pi_div_two_lt_arctan ((atanPoint i : ℚ) : ℝ)]
   refine near_fixed b (by norm_num) (δ := 7 / 2 ^ 136) (V := 1.5709) (scale _ _ ?_) bnd (by norm_num)
   unfold quickAtanFixed
   rcases Nat.eq_zero_or_pos i with rfl | i₀
@@ -97,7 +98,8 @@ theorem quickAtanTable_near (b : Build) {i : ℕ} (hi : i ≤ 449) :
       have O₂ : (2 : ℝ) ^ O ≤ 2 ^ 6 := pow_le_pow_right₀ (by norm_num) (by omega)
       calc (A : ℝ) * 2 ^ O ≤ 128 * 2 ^ 6 := by gcongr
         _ = 2 ^ 13 := by norm_num
-    have e := atanFixed_err (S := 136) (by norm_num) (by norm_num) c₁ (by norm_num) (le_of_eq (by rw [abs_eq_zero, sub_eq_zero]; exact fx) :
+    have e := atanFixed_err (S := 136) (by norm_num) (by norm_num) c₁ (by norm_num)
+      (le_of_eq (by rw [abs_eq_zero, sub_eq_zero]; exact fx) :
       |(((A : ℤ) * 2 ^ (123 + O) : ℤ) : ℝ) - (A : ℝ) * 2 ^ O / 2 ^ 13 * 2 ^ 136| ≤ 0)
     linarith
   · set c := (A : ℝ) * 2 ^ O / 2 ^ 13 with hc
@@ -119,7 +121,6 @@ theorem quickAtanTable_near (b : Build) {i : ℕ} (hi : i ≤ 449) :
         rw [fx]; field_simp
       have dr : (0 : ℝ) < d := by exact_mod_cast d₀
       have q' : ((2 ^ 272 % d : ℤ) : ℝ) + d * ((2 ^ 272 / d : ℤ) : ℝ) = 2 ^ 272 := by exact_mod_cast q
-      have q₁' : (0 : ℝ) ≤ ((2 ^ 272 % d : ℤ) : ℝ) := by exact_mod_cast q₁
       have q₂' : ((2 ^ 272 % d : ℤ) : ℝ) ≤ d := by exact_mod_cast q₂.le
       rw [e, ← q', add_div, mul_div_cancel_left₀ _ dr.ne',
         show ∀ x y : ℝ, x - (y + x) = -y from fun x y => by ring, abs_neg, abs_of_nonneg (by positivity)]
@@ -143,9 +144,12 @@ theorem quickAtanTable_near (b : Build) {i : ℕ} (hi : i ≤ 449) :
 
 /-- What the choice of c gives: |x| − c is a double, and t at most 1/128. -/
 theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a ≤ 2 ^ 45) :
-    Machine.quickAtanIndex a ≤ 449 ∧ (((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ) = 0 ∨ 65 / 8192 ≤ ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ))
-      ∧ ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ) ≤ 128 ∧ IsDouble (a - ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ))
-      ∧ |a - ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ)| ≤ (1 + a * ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ)) / 128 := by
+    Machine.quickAtanIndex a ≤ 449 ∧ (((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ) = 0
+      ∨ 65 / 8192 ≤ ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ))
+      ∧ ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ) ≤ 128
+        ∧ IsDouble (a - ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ))
+      ∧ |a - ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ)|
+        ≤ (1 + a * ((atanPoint (Machine.quickAtanIndex a) : ℚ) : ℝ)) / 128 := by
   unfold Machine.quickAtanIndex
   split_ifs with h₁ h₂
   · refine ⟨by norm_num, .inl (by simp [atanPoint]), by simp [atanPoint], by simpa [atanPoint] using da, ?_⟩
@@ -155,7 +159,6 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
     rw [c]
     refine ⟨le_rfl, .inr (by norm_num), le_rfl, ?_, ?_⟩
     · obtain ⟨m, e, hm, he, rfl⟩ := da
-      have small : (m : ℝ) * 2 ^ e - 128 ≤ m * 2 ^ e := by linarith
       rcases le_or_gt e 7 with e₇ | e₇
       · obtain ⟨k, hk⟩ : ∃ k : ℕ, (k : ℤ) = 7 - e := ⟨(7 - e).toNat, by omega⟩
         have p₀ : (0 : ℝ) < 2 ^ e := by positivity
@@ -185,13 +188,15 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
     have edge₀ : ((atanEdge 0 : ℚ) : ℝ) ≤ a := by norm_num [atanEdge]; linarith
     set k := Nat.findGreatest (fun k => ((atanEdge k : ℚ) : ℝ) ≤ a) 447 with hk
     have k₁ : k ≤ 447 := Nat.findGreatest_le _
-    have lo : ((atanEdge k : ℚ) : ℝ) ≤ a := Nat.findGreatest_spec (P := fun k => ((atanEdge k : ℚ) : ℝ) ≤ a) (Nat.zero_le 447) edge₀
+    have lo : ((atanEdge k : ℚ) : ℝ) ≤ a :=
+      Nat.findGreatest_spec (P := fun k => ((atanEdge k : ℚ) : ℝ) ≤ a) (Nat.zero_le 447) edge₀
     have hi : a < ((atanEdge (k + 1) : ℚ) : ℝ) := by
       rcases Nat.lt_or_ge k 447 with h | h
       · exact not_le.1 (Nat.findGreatest_is_greatest (P := fun k => ((atanEdge k : ℚ) : ℝ) ≤ a) (Nat.lt_succ_self k) h)
       · have : k = 447 := le_antisymm k₁ h
         rw [this]; norm_num [atanEdge]; exact h₂
-    obtain ⟨o, m, m₁, ek⟩ : ∃ o m : ℕ, m < 32 ∧ k = 32 * o + m := ⟨k / 32, k % 32, Nat.mod_lt _ (by norm_num), (Nat.div_add_mod k 32).symm⟩
+    obtain ⟨o, m, m₁, ek⟩ : ∃ o m : ℕ, m < 32 ∧ k = 32 * o + m :=
+      ⟨k / 32, k % 32, Nat.mod_lt _ (by norm_num), (Nat.div_add_mod k 32).symm⟩
     have o₁ : o ≤ 13 := by omega
     set H : ℝ := 2 ^ o / 2 ^ 7 with hH
     have H₀ : 0 < H := by positivity
@@ -214,9 +219,6 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
     have m₀ : (0 : ℝ) ≤ m := by positivity
     have m₂ : (m : ℝ) ≤ 31 := by exact_mod_cast (by omega : m ≤ 31)
     have mH := mul_nonneg m₀ H₀.le
-    have mH' : (m : ℝ) * H ≤ 31 * H := by gcongr
-    have cH : H ≤ (1 + (2 * (m : ℝ) + 1) / 64) * H := by nlinarith
-    have aH : H ≤ a := by nlinarith
     have d₁ : |a - (1 + (2 * (m : ℝ) + 1) / 64) * H| ≤ H / 64 := by rw [abs_le]; constructor <;> nlinarith
     have H₁ : H ≤ 64 := by
       rw [hH, div_le_iff₀ (by positivity)]
@@ -230,86 +232,25 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
       rw [hH, zpow_sub₀ (by norm_num), zpow_natCast]; push_cast; norm_num; ring
     rw [c]
     refine ⟨by omega, .inr ?_, by nlinarith, ?_, ?_⟩
-    · calc (65 / 8192 : ℝ) = 65 / 64 * (1 / 128) := by norm_num
-        _ ≤ 65 / 64 * H := by gcongr
-        _ ≤ _ := by nlinarith
+    · tri
     · refine IsDouble.sub_of_le da dc (d₁.trans ?_) (d₁.trans ?_) <;> rw [abs_of_nonneg (by linarith)] <;> linarith
     · refine d₁.trans ?_
-      have : H * H ≤ a * ((1 + (2 * (m : ℝ) + 1) / 64) * H) := mul_le_mul aH cH H₀.le (by linarith)
       nlinarith [sq_nonneg (H - 1)]
 
-set_option maxHeartbeats 1000000 in
 /-- The tail th·z·P(z) with four terms against th − atan th. -/
 theorem quickAtanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
     |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1 - (th - arctan th)| ≤ 7.2e-23
-      ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1| ≤ 1.59e-7 := by
-  have U₀ := U_pos; have hη := η_pos
-  have hU := U_val
-  have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
-  have tt : |th * th| ≤ ((tLean ^ 2 : ℚ) : ℝ) := by
-    rw [tLean_val, abs_mul, ← sq]; gcongr; norm_num; linarith
-  have z₂ : |b.rnd (th * th) - th * th| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((tLean ^ 2 : ℚ) : ℝ) := by
-    have r := b.rnd_err (th * th)
-    have tt' := tt
-    rw [tLean_val] at tt' ⊢
-    rw [show ((10001 / 10000 * u : ℚ) : ℝ) = 10001 / 10000 * U by rw [Rat.cast_mul, u_cast]; norm_num]
-    have : U * |th * th| ≤ U * (7813 / 1000000) ^ 2 := by gcongr
-    rw [hU] at *; linarith
-  have hR : (0 : ℚ) ≤ tLean ^ 2 := by positivity
-  obtain ⟨g₁, g₂⟩ := horner_err b (c := b.leanAtanCoef) (a := leanA) (e := fun k => coefErr (2 * k + 1)) hR
-    (by unfold u; norm_num) (fun k => coefErr_nonneg _) tt z₂ 4 1 (fun i hi => leanAtanCoef_err b (by omega))
-  have v : (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tLean ^ 2) (10001 / 10000 * u) 4 1).1 ≤ 333347 / 1000000
-      ∧ (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tLean ^ 2) (10001 / 10000 * u) 4 1).2 ≤ 666720 / 1000000 * u := by
-    decide +kernel
-  have w₁ := (Rat.cast_le (K := ℝ)).2 v.1
-  have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
-  rw [Rat.cast_mul, u_cast] at w₂
-  push_cast at w₁ w₂
-  set g := b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
-  set G := polyFrom (fun k => ((leanA k : ℚ) : ℝ)) (th * th) 4 1 with hG
-  have G₁ : |G| ≤ 0.333347 := (g₁.trans w₁).trans (by norm_num)
-  have gG : |g - G| ≤ 0.66672 * U := (g₂.trans w₂).trans (by norm_num)
-  have g₃ : |g| ≤ 0.333348 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at gG; linarith
-  set zh := b.rnd (th * th)
-  have t₀ := abs_nonneg th
-  have th2 : |th * th| ≤ 0.000061044 := (abs_mul_le h h).trans (by norm_num)
-  have z₃ : |zh - th * th| ≤ U * |th * th| + η := b.rnd_err (th * th)
-  have r₁ := b.rnd_err (th * zh)
-  set rp := b.rnd (th * zh)
-  have T₃ : |th * (th * th)| ≤ 4.7694e-7 := (abs_mul_le h th2).trans (by norm_num)
-  have c₁ : |th * zh - th * (th * th)| ≤ 0.007813 * (U * 0.000061044 + η) := by
-    rw [← mul_sub]
-    exact abs_mul_le h (z₃.trans (by gcongr))
-  have c₂ := abs_sub_abs_le_abs_sub (th * zh) (th * (th * th))
-  have rp₁ : |rp - th * (th * th)| ≤ 9.5393e-7 * U := by
-    have := abs_sub_le rp (th * zh) (th * (th * th))
-    have e : η ≤ 1e-20 * U := ηs.trans (by rw [hU]; norm_num)
-    rw [hU] at *; linarith
-  have S : th * (th * th) * G = th - atanSum 5 th := by
-    rw [hG, polyFrom_eq]
-    norm_num [atanSum, Finset.sum_range_succ, leanA]; ring
-  have tail := abs_arctan_sub_atanSum 5 th
-  have tail' : |th| ^ (2 * 5 + 1) / (2 * 5 + 1) ≤ 6.1e-25 := by
-    calc |th| ^ (2 * 5 + 1) / (2 * 5 + 1) ≤ (0.007813 : ℝ) ^ (2 * 5 + 1) / (2 * 5 + 1) := by gcongr
-      _ ≤ _ := by norm_num
-  push_cast at tail
-  have rp₂ := abs_sub_abs_le_abs_sub rp (th * (th * th))
-  refine ⟨?_, (abs_mul_le (show |rp| ≤ 4.7695e-7 by rw [hU] at rp₁; linarith) g₃).trans (by norm_num)⟩
-  have split : rp * g - (th - arctan th) = (rp - th * (th * th)) * g + th * (th * th) * (g - G) + (arctan th - atanSum 5 th) := by
-    linear_combination S
-  rw [split]
-  have m₁ := abs_mul_le rp₁ g₃
-  have m₂ := abs_mul_le T₃ gG
-  have m₃ := tail.trans tail'
-  calc _ ≤ |(rp - th * (th * th)) * g| + |th * (th * th) * (g - G)| + |arctan th - atanSum 5 th| :=
-        (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    _ ≤ _ := by rw [hU] at m₁ m₂; linarith
+      ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1| ≤ 1.59e-7 :=
+  have ⟨a, c, _⟩ := atanTail_parts b h (.inl rfl)
+  ⟨a.trans (by norm_num), c⟩
 
 /-! ## The quotient -/
 
 /-- **The quotient**: th and what it leaves times 1/v lie within 10^-30 of u/v, the second part 2.7·10^-18 at most. -/
-theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu : IsDouble (a - c)) (c₀ : 0 ≤ c) (c₁ : c ≤ 128)
-    (a₀ : 0 ≤ a) (a₁ : a ≤ 2 ^ 45) (hu' : |a - c| ≤ (1 + a * c) / 128) {u vh vl w th R : ℝ} (eu : u = b.rnd (a - c) * sg)
+theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu : IsDouble (a - c)) (c₀ : 0 ≤ c)
+    (c₁ : c ≤ 128)
+    (a₀ : 0 ≤ a) (a₁ : a ≤ 2 ^ 45) (hu' : |a - c| ≤ (1 + a * c) / 128) {u vh vl w th R : ℝ}
+    (eu : u = b.rnd (a - c) * sg)
     (evh : vh = b.rnd (a * c + 1)) (evl : vl = b.rnd (a * c + b.rnd (1 - vh))) (ew : w = b.rnd (1 / vh))
     (eth : th = b.rnd (u * w)) (eR : R = b.rnd (-th * vl + b.rnd (-th * vh + u))) :
     |th| ≤ 0.007813 ∧ |R * w| ≤ 2.7e-18 ∧ |w| ≤ 1.0001 ∧ |th + R * w - (a - c) * sg / (1 + a * c)| ≤ 1e-30 := by
@@ -374,7 +315,6 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   have vl₂ := abs_sub_abs_le_abs_sub vl (V - vh)
   rw [abs_sub_comm V vh] at vl₂
   have vh₄ : 0 < vh := by linarith
-  have ηV' : η ≤ 1e-60 * V := (ηb.trans (by norm_num)).trans (le_mul_of_one_le_right (by norm_num) V₁)
   have vhV := abs_le.1 vh₁
   -- the reciprocal
   have w₁ : |w * V - 1| ≤ 2.0001 * U := by
@@ -416,12 +356,11 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
       calc _ ≤ (U * |u * w| + η) * V := by gcongr
         _ = U * |u| * (|w| * V) + η * V := by rw [abs_mul]; ring
         _ ≤ _ := by have := mul_le_mul_of_nonneg_left w₂ (mul_nonneg U₀.le (abs_nonneg u)); linarith
-    have h₂ : |u * (w * V - 1)| ≤ |u| * (2.0001 * U) := by rw [abs_mul]; exact mul_le_mul_of_nonneg_left w₁ (abs_nonneg _)
-    have h₃ : η * V ≤ 1e-60 * V := ηV.trans (le_mul_of_one_le_right (by norm_num) V₁)
+    have h₂ : |u * (w * V - 1)| ≤ |u| * (2.0001 * U) := by
+      rw [abs_mul]; exact mul_le_mul_of_nonneg_left w₁ (abs_nonneg _)
     rw [e]
     refine (abs_add_le _ _).trans ?_
-    have : U * |u| ≤ U * (0.0078125 * V) := by gcongr
-    linarith
+    tri
   have th₂ : |th * V| ≤ 0.00781261 * V := by have := abs_sub_abs_le_abs_sub (th * V) u; rw [hU] at *; linarith
   have th₃ : |th| ≤ 0.00781261 := by
     rw [abs_mul, abs_of_pos V₀] at th₂; exact le_of_mul_le_mul_right th₂ V₀
@@ -437,15 +376,12 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   have h₂ : |-th * vl| ≤ 0.00781261 * (1.0001 * U * V) := by rw [abs_mul, abs_neg]; gcongr
   have r₂ := b.rnd_err (-th * vl + e₁)
   rw [← eR] at r₂
-  have h₃ := abs_add_le (-th * vl) e₁
-  have h₄ := abs_sub_abs_le_abs_sub e₁ (-th * vh + u)
-  have h₅ := abs_sub_abs_le_abs_sub R (-th * vl + e₁)
   have h₈ : |th * (vl - (V - vh))| ≤ 0.00781261 * (U * |vh - V| + η) := by rw [abs_mul]; gcongr
   have h₆ : |R| ≤ 0.0235 * U * V := by
     have e : R = (R - (-th * vl + e₁)) + (e₁ - (-th * vh + u)) - (th * V - u) - th * (vl - (V - vh)) := by ring
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    rw [hU] at *; linarith
+    tri
   have h₇ : |R * w| ≤ 0.0236 * U := by
     rw [abs_mul]
     calc |R| * |w| ≤ 0.0235 * U * V * |w| := by gcongr
@@ -455,12 +391,14 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   have h₉ : |R * (w * V - 1)| ≤ 0.0235 * U * V * (2.0001 * U) := by rw [abs_mul]; gcongr
   refine ⟨th₃.trans (by norm_num), by rw [hU] at h₇; linarith, w₃, ?_⟩
   rw [← eu]
-  have e : (th + R * w - u / V) * V = R * (w * V - 1) + (R - (-th * vl + e₁)) + (e₁ - (-th * vh + u)) - th * (vl - (V - vh)) := by
+  have e : (th + R * w - u / V) * V
+    = R * (w * V - 1) + (R - (-th * vl + e₁)) + (e₁ - (-th * vh + u)) - th * (vl - (V - vh)) := by
     field_simp; ring
   have total : |(th + R * w - u / V) * V| ≤ 1e-30 * V := by
     rw [e]
-    refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    rw [hU] at *; linarith
+    refine (abs_sub _ _).trans
+      ((add_le_add (abs_add_three _ _ _) le_rfl).trans ?_)
+    tri
   rw [abs_mul, abs_of_pos V₀] at total
   exact le_of_mul_le_mul_right total V₀
 
@@ -473,13 +411,11 @@ theorem quickAngle_err (b : Build) {base : DD ℝ} {B th e : ℝ} (hb : base.Nea
       + b.rnd ((b.fastTwoSum base.hi th).lo + base.lo))) :
     IsDouble (b.fastTwoSum base.hi th).hi ∧ |rest| ≤ 1.5901e-7
       ∧ |(b.fastTwoSum base.hi th).hi + (e + rest) - (B + arctan (th + e))| ≤ 2.6e-22 := by
-  have U₀ := U_pos; have hη := η_pos
   have hU := U_val
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
   obtain ⟨T₁, T₂⟩ := quickAtanTail_err b t₁
   have shift := arctan_shift (a := th) (e := e) (by linarith) (by linarith)
   have sq₁ : |e| * (|th| + |e|) ^ 2 ≤ 2.7e-18 * 0.0078131 ^ 2 := by
-    have := abs_nonneg th; have := abs_nonneg e
     gcongr; linarith
   set rp := b.rnd (th * b.rnd (th * th))
   set g := b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
@@ -494,32 +430,23 @@ theorem quickAngle_err (b : Build) {base : DD ℝ} {B th e : ℝ} (hb : base.Nea
   have s₄ := s₁.small
   have s₅ := s₁.hi_le
   rw [s₂] at s₅
-  have s₆ := abs_add_le base.hi th
   set s := b.fastTwoSum base.hi th
-  have sl : |s.lo| ≤ 1.58 * U := by rw [hU] at *; linarith
   have o₁ := b.rnd_err (s.lo + base.lo)
-  have o₂ := abs_add_le s.lo base.lo
   set L := b.rnd (s.lo + base.lo)
-  have o₃ := abs_sub_abs_le_abs_sub L (s.lo + base.lo)
   have q₁ := b.rnd_err (-rp * g + L)
   have q₂ := abs_add_le (-rp * g) L
   rw [← er] at q₁
   rw [neg_mul, abs_neg] at q₂
   rw [neg_mul] at q₁
-  have q₃ := abs_sub_abs_le_abs_sub rest (-(rp * g) + L)
-  refine ⟨s₁.hi, by rw [hU] at *; linarith, ?_⟩
+  refine ⟨s₁.hi, by tri, ?_⟩
   have split : s.hi + (e + rest) - (B + arctan (th + e)) = (rest - (-(rp * g) + L)) + (L - (s.lo + base.lo))
-      - (rp * g - (th - arctan th)) + (base.val - B) - (arctan (th + e) - arctan th - e) := by
-    unfold DD.val at *; linear_combination s₂
+      - (rp * g - (th - arctan th)) + (base.val - B) - (arctan (th + e) - arctan th - e) := by tri
   rw [split]
-  have tri : ∀ c₁ c₂ c₃ c₄ c₅ : ℝ, |c₁ + c₂ - c₃ + c₄ - c₅| ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| :=
-    fun c₁ c₂ c₃ c₄ c₅ => by
-      rw [abs_le]
-      constructor <;> linarith [le_abs_self c₁, le_abs_self c₂, le_abs_self c₃, le_abs_self c₄, le_abs_self c₅,
-        neg_le_abs c₁, neg_le_abs c₂, neg_le_abs c₃, neg_le_abs c₄, neg_le_abs c₅]
+  have tri : ∀ c₁ c₂ c₃ c₄ c₅ : ℝ, |c₁ + c₂ - c₃ + c₄ - c₅| ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| := by
+    clear * -; intros; tri
   refine (tri _ _ _ _ _).trans ?_
   have h₁ : |base.val - B| ≤ 1e-31 := hb.err.trans (by norm_num)
-  rw [hU] at *; norm_num at sq₁ shift ⊢; linarith
+  tri
 
 /-! ## The kernel -/
 
@@ -531,7 +458,6 @@ theorem arctan_point {a c : ℝ} (a₀ : 0 ≤ a) (c₀ : 0 ≤ c) : arctan a = 
   rw [h]; congr 1
   have w : (1 : ℝ) - c * ((a - c) / (1 + a * c)) = (1 + c * c) / (1 + a * c) := by field_simp; ring
   have w' : c + (a - c) / (1 + a * c) = (1 + c * c) * a / (1 + a * c) := by field_simp; ring
-  have p : 0 < 1 + c * c := by positivity
   rw [w, w']; field_simp
 
 theorem quickAtanTable_zero (b : Build) : b.quickAtanTable 0 = ⟨0, 0⟩ := by
@@ -544,12 +470,10 @@ theorem arctan_point_ge {c : ℝ} (h : 65 / 8192 ≤ c) : 0.0079 ≤ arctan c :=
   refine le_trans ?_ (arctan_le_arctan_iff.2 h)
   have s := abs_arctan_sub_atanSum 1 (65 / 8192)
   have e : atanSum 1 (65 / 8192 : ℝ) = 65 / 8192 := by simp [atanSum]
-  rw [e] at s
-  have := (abs_le.1 s).1
-  norm_num at this ⊢; linarith
+  tri
 
-/-- **The quick kernel in parts**, in every build: doubles, and the sum's error with the roundings at the size of the rest, as
-`parts_answer` asks for them. -/
+/-- **The quick kernel in parts**, in every build: doubles, and the sum's error with the roundings at the size of the
+rest, as `parts_answer` asks for them. -/
 theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 45) :
     let v := b.quickAtanParts x
     IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2 ∧ |v.a * v.e + v.r| ≤ 1.5902e-7
@@ -561,23 +485,26 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
   have tab := quickAtanTable_near b i₁
   have zero : Machine.quickAtanIndex |x| = 0 → b.quickAtanTable (Machine.quickAtanIndex |x|) = ⟨0, 0⟩ := fun h => by
     rw [h]; exact quickAtanTable_zero b
-  have pos : Machine.quickAtanIndex |x| ≠ 0 → 65 / 8192 ≤ ((atanPoint (Machine.quickAtanIndex |x|) : ℚ) : ℝ) := fun h => by
+  have pos : Machine.quickAtanIndex |x| ≠ 0 → 65 / 8192 ≤ ((atanPoint (Machine.quickAtanIndex |x|) : ℚ) : ℝ) :=
+    fun h => by
     rcases i₂ with k | k
     · exfalso
       unfold atanPoint at k
       rw [ite_eq_right h] at k
       have := (atanPointA_le (Machine.quickAtanIndex |x|)).1
-      have p : (0 : ℚ) < atanPointA (Machine.quickAtanIndex |x|) * 2 ^ atanPointO (Machine.quickAtanIndex |x|) / 2 ^ 13 := by
-        have : (0 : ℚ) < atanPointA (Machine.quickAtanIndex |x|) := by exact_mod_cast (by omega)
+      have p : (0 : ℚ)
+        < atanPointA (Machine.quickAtanIndex |x|) * 2 ^ atanPointO (Machine.quickAtanIndex |x|) / 2 ^ 13 := by
         positivity
-      have p' : ((atanPointA (Machine.quickAtanIndex |x|) * 2 ^ atanPointO (Machine.quickAtanIndex |x|) / 2 ^ 13 : ℚ) : ℝ) ≠ 0 := by
+      have p' : ((atanPointA (Machine.quickAtanIndex |x|)
+        * 2 ^ atanPointO (Machine.quickAtanIndex |x|) / 2 ^ 13 : ℚ) : ℝ) ≠ 0 := by
         exact_mod_cast p.ne'
       exact p' k
     · exact k
   have c₀ : 0 ≤ ((atanPoint (Machine.quickAtanIndex |x|) : ℚ) : ℝ) := by rcases i₂ with k | k <;> linarith
   set sg : ℝ := if x < 0 then -1 else 1 with hsg
   have hs : sg = 1 ∨ sg = -1 := by rw [hsg]; split_ifs <;> simp
-  have ev : v = b.quickAtanAt ((atanPoint (Machine.quickAtanIndex |x|) : ℚ) : ℝ) (b.quickAtanTable (Machine.quickAtanIndex |x|)) |x| sg := rfl
+  have ev : v = b.quickAtanAt ((atanPoint (Machine.quickAtanIndex |x|) : ℚ) : ℝ)
+    (b.quickAtanTable (Machine.quickAtanIndex |x|)) |x| sg := rfl
   set c := ((atanPoint (Machine.quickAtanIndex |x|) : ℚ) : ℝ)
   set t := b.quickAtanTable (Machine.quickAtanIndex |x|)
   have xa : arctan x = sg * arctan |x| := by
@@ -597,9 +524,9 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
     · left; rw [zero h]; simp
     · right; rw [abs_mul, sa, one_mul, abs_of_nonneg cb]; exact arctan_point_ge (pos h)
   obtain ⟨t₁, t₂, t₃, t₄⟩ := quickAtanT_err b hs i₄ c₀ i₃ a₀ hx' i₅ rfl rfl rfl rfl rfl rfl
-  obtain ⟨o₁, o₂, o₃⟩ := quickAngle_err b base (by rw [abs_mul, sa, one_mul, abs_of_nonneg cb]; exact cb'.le) big (b.rnd_double _)
+  obtain ⟨o₁, o₂, o₃⟩ :=
+    quickAngle_err b base (by rw [abs_mul, sa, one_mul, abs_of_nonneg cb]; exact cb'.le) big (b.rnd_double _)
     t₁ t₂ rfl
-  have move := arctan_lip (v.e) (v.e)
   rw [ev]
   unfold Machine.quickAtanAt
   dsimp only at t₁ t₂ t₃ t₄ o₁ o₂ o₃ ⊢
@@ -611,8 +538,7 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
   set R := b.rnd (-th * vl + b.rnd (-th * vh + u))
   set rest := b.rnd (-b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
       + b.rnd ((b.fastTwoSum (t.hi * sg) th).lo + t.lo * sg))
-  have low := abs_add_le (R * w) rest
-  refine ⟨o₁, b.rnd_double _, b.rnd_double _, by linarith, by linarith, ?_⟩
+  refine ⟨o₁, b.rnd_double _, b.rnd_double _, by tri, by tri, ?_⟩
   have angle : arctan x = sg * arctan c + arctan ((|x| - c) * sg / (1 + |x| * c)) := by
     rw [xa, arctan_point a₀ c₀]
     rcases hs with h | h <;> rw [h]
@@ -624,14 +550,12 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
   rw [show (b.fastTwoSum (t.hi * sg) th).hi + (R * w + rest) - (sg * arctan c + arctan (th + R * w))
     + (arctan (th + R * w) - arctan ((|x| - c) * sg / (1 + |x| * c)))
     = (b.fastTwoSum (t.hi * sg) th).hi + (R * w + rest) - arctan x by rw [angle]; ring] at this
-  rw [hU]; linarith
+  rw [hU]; tri
 
 /-- **The quick kernel as a pair**, in every build: two doubles, the second one small, and their sum's error. -/
 theorem quickAtan_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 45) :
     IsDouble (b.quickAtan x).hi ∧ IsDouble (b.quickAtan x).lo ∧ |(b.quickAtan x).lo| ≤ 1.6e-7
       ∧ |(b.quickAtan x).val - arctan x| ≤ 3.2e-22 := by
-  have hU := U_val
-  have hη := η_pos
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
   obtain ⟨h₁, -, -, -, h₂, h₃⟩ := quickAtanParts_err b hx hx'
   have r := b.rnd_err ((b.quickAtanParts x).a * (b.quickAtanParts x).e + (b.quickAtanParts x).r)
@@ -641,12 +565,10 @@ theorem quickAtan_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
     dsimp only
     set v := b.quickAtanParts x
     set L := b.rnd (v.a * v.e + v.r)
-  · have := abs_sub_abs_le_abs_sub L (v.a * v.e + v.r)
-    rw [hU] at *; norm_num at ηs; linarith
+  · tri
   · change |v.p + L - arctan x| ≤ _
     have := abs_add_le (v.p + (v.a * v.e + v.r) - arctan x) (L - (v.a * v.e + v.r))
     rw [show v.p + (v.a * v.e + v.r) - arctan x + (L - (v.a * v.e + v.r)) = v.p + L - arctan x by ring] at this
-    have n := abs_nonneg v.r
-    rw [hU] at *; norm_num at ηs; linarith
+    tri
 
 end Libq

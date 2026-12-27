@@ -29,7 +29,8 @@ theorem ln10Q_within {W : ℕ} {δ : ℝ} (guard : 4 * ((W : ℝ) + W.size + 6 +
   rw [show ((1 : ℝ) + 1 / (9 : ℕ)) / (1 - 1 / (9 : ℕ)) = 5 / 4 by norm_num] at h₉
   have ten : log 10 = 3 * log 2 + log (5 / 4) := by
     rw [show (3 : ℝ) * log 2 = log (2 ^ 3) by rw [log_pow]; norm_num, ← log_mul (by norm_num) (by norm_num)]; norm_num
-  have near := nearDiv_err (6 * atanhInv 3 (W + W.size + 6) + 2 * atanhInv 9 (W + W.size + 6)) (d := 2 ^ (W.size + 6)) (by positivity)
+  have near := nearDiv_err (6 * atanhInv 3 (W + W.size + 6) + 2 * atanhInv 9 (W + W.size + 6)) (d := 2 ^ (W.size + 6))
+    (by positivity)
   unfold ln10Q
   set n := nearDiv (6 * atanhInv 3 (W + W.size + 6) + 2 * atanhInv 9 (W + W.size + 6)) (2 ^ (W.size + 6))
   push_cast at near h₃ h₉
@@ -107,39 +108,8 @@ theorem lnB_range (ten : Bool) : 0.6931 ≤ lnB ten ∧ lnB ten ≤ 2.3026 ∧ (
   · simp only [lnB, ite_true]
     refine ⟨?_, ?_, by simp⟩ <;> norm_num at * <;> linarith
 
-theorem log10eQ_err (S : ℕ) : |(log10eQ S : ℝ) - 1 / log 10 * 2 ^ S| ≤ 1.1 := by
-  have h := abs_le.1 (ln10Q_err (W := S + 16) (by omega))
-  obtain ⟨l₁, l₂, -⟩ := lnB_range true
-  change 0.6931 ≤ log 10 at l₁
-  change log 10 ≤ 2.3026 at l₂
-  have D₁ : (1 : ℝ) ≤ 2 ^ S := one_le_pow₀ (by norm_num)
-  have l₀ : 0 < log 10 := by linarith
-  rw [pow_add] at h
-  set D : ℝ := 2 ^ S with hD
-  have big : 0.69 * (D * 65536) - 1 ≤ (ln10Q (S + 16) : ℝ) := by nlinarith [h.1]
-  have pos : (0 : ℝ) < (ln10Q (S + 16) : ℝ) := by linarith
-  have pos' : 0 < ln10Q (S + 16) := by exact_mod_cast pos
-  have cast : (((ln10Q (S + 16)).toNat : ℕ) : ℝ) = (ln10Q (S + 16) : ℝ) := by
-    exact_mod_cast congrArg (Int.cast (R := ℝ)) (Int.toNat_of_nonneg pos'.le)
-  have t := truncDiv_err (2 ^ (2 * S + 16)) (d := (ln10Q (S + 16)).toNat) (by omega)
-  rw [cast] at t
-  unfold log10eQ
-  have e : ((2 ^ (2 * S + 16) : ℤ) : ℝ) = 65536 * D ^ 2 := by
-    push_cast; rw [pow_add, mul_comm 2 S, pow_mul]; norm_num; ring
-  rw [e] at t
-  set p : ℝ := (ln10Q (S + 16) : ℝ)
-  have close : |65536 * D ^ 2 / p - 1 / log 10 * D| ≤ 0.1 := by
-    have e : 65536 * D ^ 2 / p - 1 / log 10 * D = D * (log 10 * (D * 2 ^ 16) - p) / (log 10 * p) := by field_simp; ring
-    rw [e, abs_div, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < D), abs_of_pos (by positivity : 0 < log 10 * p),
-      div_le_iff₀ (by positivity)]
-    have : |log 10 * (D * 2 ^ 16) - p| ≤ 1 := abs_le.2 ⟨by linarith [h.2], by linarith [h.1]⟩
-    calc D * |log 10 * (D * 2 ^ 16) - p| ≤ D * 1 := by gcongr
-      _ ≤ 0.1 * (0.69 * (0.69 * (D * 65536) - 1)) := by linarith
-      _ ≤ _ := by gcongr <;> linarith
-  calc _ = |((truncDiv (2 ^ (2 * S + 16)) (ln10Q (S + 16)).toNat : ℝ) - 65536 * D ^ 2 / p)
-        + (65536 * D ^ 2 / p - 1 / log 10 * D)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+theorem log10eQ_err (S : ℕ) : |(log10eQ S : ℝ) - 1 / log 10 * 2 ^ S| ≤ 1.1 :=
+  inv_ln_err (by have h := (lnB_range true).1; change 0.6931 ≤ log 10 at h; linarith) S (ln10Q_err (by omega))
 
 /-- 1/ln B within 1.1 units. -/
 theorem logEQ_err (ten : Bool) (S : ℕ) : |(logEQ ten S : ℝ) - 1 / lnB ten * 2 ^ S| ≤ 1.1 := by
@@ -163,15 +133,14 @@ theorem logE_near (ten : Bool) : |((logE ten : ℚ) : ℝ) * lnB ten - 1| ≤ 1 
   have near : |lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100| ≤ 1 / 2 ^ 100 := by
     rw [abs_sub_comm, div_sub' P.ne', abs_div, abs_of_pos P, mul_comm]; gcongr
   have m := abs_mul_le (abs_le.2 ⟨by linarith, q₃'⟩ : |((logE ten : ℚ) : ℝ)| ≤ 14427 / 10000) near
-  calc _ = |(((logE ten : ℚ) : ℝ) * ((lnBQ ten 100 : ℝ) / 2 ^ 100) - 1)
-        + ((logE ten : ℚ) : ℝ) * (lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by norm_num at *; linarith
+  exact (abs_of_add (((logE ten : ℚ) : ℝ) * ((lnBQ ten 100 : ℝ) / 2 ^ 100)
+    - 1) (((logE ten : ℚ) : ℝ) * (lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100)) (by ring)).trans (by norm_num at *; linarith)
 
 /-! ## The double tier -/
 
 /-- `log_k::log2` and `log10`. -/
-def Machine.logBValue {α : Type} [Field α] [LinearOrder α] [FloorRing α] (b : Machine α) (ten : Bool) (N : ℕ) (x : α) : α :=
+def Machine.logBValue {α : Type} [Field α] [LinearOrder α] [FloorRing α] (b : Machine α) (ten : Bool) (N : ℕ) (x : α) :
+    α :=
   b.rnd (b.logValue N x * (logE ten : α))
 
 /-- `Rel2` and `Rel10`, before `up`. -/
@@ -203,11 +172,11 @@ theorem logB_move (ten : Bool) {x x' X : ℝ} (hx : 0 < x) (h : |x' - x| ≤ X) 
     rw [div_le_iff₀ hx]; linarith
   have m := abs_log_le small
   rw [← sub_div, abs_div, abs_of_pos lp, e, div_mul_eq_mul_div, div_le_div_iff_of_pos_right lp]
-  have : 0 ≤ X / x := (abs_nonneg _).trans d
-  linarith
+  tri
 
 set_option maxHeartbeats 1000000 in
-theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
+theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ))
+    (x₄ : (x : ℝ) ≤ 2 ^ 64)
     {rd : Reading} (hrd : rd.Fits x) :
     KernelResult (b.logBValue ten size.N (rd.double b x)) (logBAttemptBound b size x rd) (log x / lnB ten) := by
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
@@ -221,10 +190,7 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     cases rd with
     | exact => exact ⟨by change |(x : ℝ) - x| ≤ _; rw [sub_self, abs_zero]; positivity, hrd⟩
     | index p q j =>
-      obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-      have near := inputDouble_err b p₀ q₀ q₁ j
-      have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-      rw [← e'] at near
+      have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
       exact ⟨near, b.rnd_double _⟩
   obtain ⟨near, d⟩ := near
   set x' := rd.double b x
@@ -253,7 +219,7 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     have all : ∀ N : ℕ, 2 ≤ N → N ≤ 9 → 5 * u ≤ logRel N := fun N h₁ h₂ => by interval_cases N <;> decide +kernel
     have h := (Rat.cast_le (K := ℝ)).2 (all size.N size.h₁ size.h₂)
     push_cast at h; rw [u_cast] at h; exact h
-  have R₀ : 0 ≤ R := by have := U_pos; linarith
+  have R₀ : 0 ≤ R := by linarith
   have W := abs_nonneg w
   have cp : 0 < c := by linarith
   have wc : |w * c| = |w| * c := by rw [abs_mul, abs_of_pos cp]
@@ -273,13 +239,10 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     push_cast at q'
     have e := lnBQ_err ten (S := 100) (by norm_num)
     have P : (0 : ℝ) < 2 ^ 100 := by positivity
-    have near : |lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100| ≤ 1 / 2 ^ 100 := by
-      rw [abs_sub_comm, div_sub' P.ne', abs_div, abs_of_pos P, mul_comm]; gcongr
+    have near : |lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100| ≤ 1 / 2 ^ 100 := by tri
     have m := abs_mul_le (by rw [abs_of_pos cp] : |c| ≤ c) near
     have ε₀ : 1 / 2 ^ 57 ≤ ε := by rw [hε]; split_ifs <;> norm_num
-    have k : |c * lnB ten - 1| ≤ ε + c * (1 / 2 ^ 100) := by
-      calc _ = |(c * ((lnBQ ten 100 : ℝ) / 2 ^ 100) - 1) + c * (lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add q' m)
+    have k : |c * lnB ten - 1| ≤ ε + c * (1 / 2 ^ 100) := by tri
     have e' : c - 1 / lnB ten = (c * lnB ten - 1) / lnB ten := by field_simp
     rw [e', abs_div, abs_of_pos lp, div_le_iff₀ lp]
     refine k.trans ?_
@@ -295,18 +258,20 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     have : ε * c * 1.0001 ≤ U / 2 * c * 1.0001 := by gcongr; exact εs.2
     rw [hU] at this; linarith
   have close : |v - log x' / lnB ten| ≤ 1.171 * (R + U + ε) * |v| + 20 * η := by
-    have s : v - log x' / lnB ten = (v - w * c) + w * (c - 1 / lnB ten) + (w - log x') * (1 / lnB ten) := by field_simp; ring
+    have s : v - log x' / lnB ten = (v - w * c) + w * (c - 1 / lnB ten) + (w - log x') * (1 / lnB ten) := by
+      field_simp; ring
     have m₁ := abs_mul_le (le_refl |w|) ce
     have m₂ : |(w - log x') * (1 / lnB ten)| ≤ (1.17 * R * |w| + 5 * η) * (1.0001 * c) := by
       rw [abs_mul, abs_of_pos (by positivity : 0 < 1 / lnB ten)]; gcongr
     rw [s]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+    refine (abs_add_three _ _ _).trans ?_
     -- |w|·c within U of |v|
     have wv : |w| * c ≤ 1.0000001 * |v| + 2 * η := by rw [hU] at r; linarith [abs_nonneg v]
     have t₁ : |w| * (ε * c * 1.0001) ≤ ε * 1.0001 * (1.0000001 * |v| + 2 * η) := by
       calc _ = ε * 1.0001 * (|w| * c) := by ring
         _ ≤ _ := mul_le_mul_of_nonneg_left wv (by linarith [εs.1])
-    have t₂ : (1.17 * R * |w| + 5 * η) * (1.0001 * c) ≤ 1.17 * 1.0001 * R * (1.0000001 * |v| + 2 * η) + 5.0005 * η * 1.4427 := by
+    have t₂ : (1.17 * R * |w| + 5 * η) * (1.0001 * c)
+      ≤ 1.17 * 1.0001 * R * (1.0000001 * |v| + 2 * η) + 5.0005 * η * 1.4427 := by
       calc _ = 1.17 * 1.0001 * R * (|w| * c) + 5.0005 * η * c := by ring
         _ ≤ _ := by gcongr
     have Rη : R * η ≤ 0.001 * η := by gcongr; linarith
@@ -315,16 +280,16 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     have RV : 0 ≤ R * |v| := by positivity
     have εV : 0 ≤ ε * |v| := mul_nonneg εs.1 V
     have UV : 0 ≤ U * |v| := mul_nonneg U_pos.le V
-    have rU : U * (|w| * c) ≤ U * (1.0000001 * |v| + 2 * η) := by have := U_pos; gcongr
+    have rU : U * (|w| * c) ≤ U * (1.0000001 * |v| + 2 * η) := by gcongr
     have Uη : U * η ≤ 0.001 * η := by gcongr; rw [hU]; norm_num
     linarith
   -- the bound
   have hR := size.hRel
   rw [rel] at hR
-  have Rel₀ : 5 * U ≤ size.Rel := by have := U_pos; linarith [εs.1]
-  have Rp : 0 ≤ size.Rel := le_trans (by have := U_pos; positivity) Rel₀
+  have Rel₀ : 5 * U ≤ size.Rel := by linarith [εs.1]
+  have Rp : 0 ≤ size.Rel := le_trans (by positivity) Rel₀
   obtain ⟨t₁, t₂⟩ := expBound_ge b Rp (abs_nonneg v)
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have V := abs_nonneg v
   have RV : (R + U + ε) * |v| ≤ 1.001 * (size.Rel * |v|) := by
     rw [← mul_assoc]; gcongr
@@ -364,10 +329,9 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
   rw [shape]
   set s := b.rnd (σ / x')
   have sp : 0 ≤ s := by rw [hU] at s₆; linarith
-  have st : s ≤ 2 ^ 67 := by
-    have : (2 : ℝ) ^ 67 = 2 * 2 ^ 66 := by norm_num
-    rw [hU] at s₇; linarith
-  refine fp_result b (f := fun t => log t / lnB ten) hrd (b.rnd_double _) (b.rnd_double _) t₁ (by linarith) sp ?_ ?_ (fun nr => ?_)
+  have st : s ≤ 2 ^ 67 := by tri
+  refine fp_result b (f := fun t => log t / lnB ten) hrd (b.rnd_double _) (b.rnd_double _) t₁ (by linarith) sp ?_ ?_
+    (fun nr => ?_)
   · -- η·2^67 is far below 2^-500
     have : η * s ≤ η * 2 ^ 67 := by gcongr
     have e : η * 2 ^ 67 ≤ 0.001 * 2 ^ (-500 : ℤ) := by
@@ -385,7 +349,6 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     refine m.trans ?_
     change 1.0012 / lnB ten * (1 / 2 ^ 50 * |x'| / x) ≤ 1.1 * (1 / 2 ^ 50 * |x'| * s) + _
     rw [xa]
-    have B₀ : 0 ≤ b.expBound size.Rel |v| := le_trans (by positivity) t₁
     have xs : 0.9999 * σ ≤ x' * s := by
       have : x' * (σ / x') = σ := by field_simp
       have : x' * (0.9999 * (σ / x')) ≤ x' * s := by gcongr; rw [hU] at s₆; linarith
@@ -430,31 +393,37 @@ structure DdLogBSize (ten : Bool) where
 
 noncomputable def ddLogBValue (b : Build) (ten : Bool) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
   b.ddLogB ten full (b.ddRead x rd)
-noncomputable def ddLogBAttemptBound (b : Build) {ten : Bool} (size : DdLogBSize ten) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
+noncomputable def ddLogBAttemptBound (b : Build) {ten : Bool} (size : DdLogBSize ten) (x : ℚ) (rd : DdReading)
+    (full : Bool) : ℝ :=
   let X := b.ddRead x rd
-  b.ddInputBound rd (b.ddLogBBound (size.log.Abs full) (size.log.Per full) size.L size.E size.C (ddLogBValue b ten x rd full).hi)
+  b.ddInputBound rd
+    (b.ddLogBBound (size.log.Abs full) (size.log.Per full) size.L size.E size.C (ddLogBValue b ten x rd full).hi)
     X.hi (b.rnd ((if ten then 1 else 3 / 2) / |X.hi|))
 
 /-- Both log kernels at once, with their bound's two constants. -/
 theorem ddLogKernel_err (b : Build) (size : DdLogSize) (full : Bool) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤ x.hi)
     (h₂ : x.hi ≤ 2 ^ 100) :
     let v := if full then b.fullLog x else b.leanLog x
-    v.Ok ∧ |v.val - log x.val| ≤ size.Abs full + size.Per full * |v.hi| ∧ 8 / 2 ^ 106 ≤ size.Abs full ∧ 0 ≤ size.Per full := by
+    v.Ok ∧ |v.val - log x.val| ≤ size.Abs full + size.Per full * |v.hi| ∧ 8 / 2 ^ 106 ≤ size.Abs full
+      ∧ 0 ≤ size.Per full := by
   intro v
   have hU := U_val
   obtain ⟨⟨s₁, s₂⟩, s₃, s₄⟩ := (⟨size.hLean, size.hFull⟩ : _ ∧ _)
   cases full
   · obtain ⟨k₁, k₂⟩ := leanLog_err b hx h₁ h₂
-    refine ⟨k₁, k₂.trans (add_le_add s₁ (mul_le_mul_of_nonneg_right s₂ (abs_nonneg _))), ?_, le_trans (by positivity) s₂⟩
+    refine ⟨k₁, k₂.trans (add_le_add s₁ (mul_le_mul_of_nonneg_right s₂ (abs_nonneg _))), ?_,
+      le_trans (by positivity) s₂⟩
     rw [hU] at s₁; norm_num at s₁ ⊢; linarith
   · obtain ⟨k₁, k₂⟩ := fullLog_err b hx h₁ h₂
     exact ⟨k₁, k₂.trans (add_le_add s₃ (mul_le_mul_of_nonneg_right s₄ (abs_nonneg _))), le_trans (by norm_num) s₃,
       le_trans (by positivity) s₄⟩
 
 /-- A positive input between 2^-64 and 2^64 as a double-double. -/
-theorem ddRead_pos (b : Build) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64) {rd : DdReading} (hrd : rd.Fits x) :
+theorem ddRead_pos (b : Build) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64) {rd : DdReading}
+    (hrd : rd.Fits x) :
     (b.ddRead (x : ℝ) rd).Ok ∧ 0 < (b.ddRead (x : ℝ) rd).val ∧ 0.999 * x ≤ (b.ddRead (x : ℝ) rd).hi
-      ∧ (b.ddRead (x : ℝ) rd).hi ≤ 1.001 * x ∧ 1 / 2 ^ 100 ≤ (b.ddRead (x : ℝ) rd).hi ∧ (b.ddRead (x : ℝ) rd).hi ≤ 2 ^ 100 := by
+      ∧ (b.ddRead (x : ℝ) rd).hi ≤ 1.001 * x ∧ 1 / 2 ^ 100 ≤ (b.ddRead (x : ℝ) rd).hi
+        ∧ (b.ddRead (x : ℝ) rd).hi ≤ 2 ^ 100 := by
   obtain ⟨r₁, -, r₃⟩ := ddRead_near b hrd
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
   set X := b.ddRead (x : ℝ) rd
@@ -472,12 +441,12 @@ theorem ddRead_pos (b : Build) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄
     X₂.trans ((mul_le_mul_of_nonneg_left x₄ (by norm_num)).trans (by norm_num))⟩
 
 set_option maxHeartbeats 1000000 in
-theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
+theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ))
+    (x₄ : (x : ℝ) ≤ 2 ^ 64)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddLogBValue b ten x rd full) (ddLogBAttemptBound b size x rd full) (log x / lnB ten) := by
   have hU := U_val
   have hη := η_pos
-  have hη' := η_le_200
   have ηs : η ≤ 1 / 2 ^ 250 := by
     rw [one_div, ← zpow_natCast, ← zpow_neg]; unfold η; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
@@ -494,7 +463,8 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
   -- the constant, and the product with it
   have EN : (b.ddLogE ten).Near (1 / lnB ten) (2.01 / 2 ^ 106 * (1 / lnB ten)) := by
     have P : (0 : ℝ) < 2 ^ 136 := by positivity
-    refine near_fixed b (by norm_num) (δ := 1.1 / 2 ^ 136) (V := 1 / lnB ten) ?_ (by rw [abs_of_pos ip]) (by norm_num at i₂ ⊢; linarith)
+    refine near_fixed b (by norm_num) (δ := 1.1 / 2 ^ 136) (V := 1 / lnB ten) ?_ (by rw [abs_of_pos ip])
+      (by norm_num at i₂ ⊢; linarith)
     rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, mul_comm]; exact logEQ_err ten 136
   set u := if full then b.fullLog X else b.leanLog X
   obtain ⟨m₁, m₂⟩ := b.ddMul_err k₁ EN.ok
@@ -523,10 +493,9 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
       _ = 2.01000201 / 2 ^ 106 * T := by rw [hT]; ring
       _ ≤ _ := by gcongr; norm_num
   rw [UU_val] at m₂
-  have p₃ : |w.val - u.val * (1 / lnB ten)| ≤ 10.04 / 2 ^ 106 * T + 8 * η := by
-    calc _ = |(w.val - u.val * (b.ddLogE ten).val) + u.val * ((b.ddLogE ten).val - 1 / lnB ten)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have p₃ : |w.val - u.val * (1 / lnB ten)| ≤ 10.04 / 2 ^ 106 * T + 8 * η :=
+    (abs_of_add (w.val - u.val * (b.ddLogE ten).val) (u.val * ((b.ddLogE ten).val - 1 / lnB ten)) (by ring)).trans
+      (by linarith)
   -- T against |w|
   have uT : |u.val * (1 / lnB ten)| ≤ 1.000001 * T ∧ 0.999999 * T ≤ |u.val * (1 / lnB ten)| := by
     rw [abs_mul, abs_of_pos ip, hT]
@@ -540,7 +509,6 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
     have h := abs_sub_abs_le_abs_sub (u.val * (1 / lnB ten)) w.val
     rw [abs_sub_comm] at h
     rw [hU] at wv
-    have : 10.04 / 2 ^ 106 * T ≤ 1e-9 * T := by gcongr; norm_num
     linarith [uT.2]
   set q := |w.hi| with hq
   -- the code's constants
@@ -560,7 +528,6 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
     have e : |u.hi| = T * lnB ten := by rw [hT]; field_simp
     have h₁ : T * lnB ten ≤ (1.000002 * q + 10 * η) * lnB ten := by gcongr
     have h₂ : q * (1.000005 * lnB ten) ≤ q * size.L := by gcongr
-    have h₄ : 0 ≤ q * lnB ten := by positivity
     have h₃ : 10 * η * lnB ten ≤ 10 * η * 2.3026 := by gcongr
     rw [hU] at a₁; linarith
   have Ay : 0.9999 * (A + Q * y) ≤ b.ddLogBound A Q y ∧ 0 ≤ b.ddLogBound A Q y := by
@@ -568,7 +535,6 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
     rw [abs_of_nonneg a₂]
     have Qy : 0 ≤ Q * y := by positivity
     have c₁ := prod_ge b 41 P₀ a₂
-    have h₁ : 1000000 * η ≤ 8 / 2 ^ 106 := by norm_num at ηs ⊢; linarith
     have p₀ : 0 ≤ A + b.prod 41 Q y := by rw [hU] at c₁; linarith
     have c₂ := rnd_ge b p₀
     refine ⟨?_, b.rnd_nonneg p₀⟩
@@ -582,7 +548,6 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
   have a₇ : 0.9999 * (A + Q * y) * size.E ≤ B₁ * size.E := by gcongr
   have Qy : 0 ≤ Q * y := by positivity
   have AE : A * 0.4342 ≤ A * size.E := by gcongr
-  have h₁ : 1000000 * η ≤ 8 / 2 ^ 106 := by norm_num at ηs ⊢; linarith
   have p₀ : 0 ≤ b.prod 42 B₁ size.E + b.prod 43 size.C q := by
     have : 0 ≤ Q * y * size.E := by positivity
     rw [hU] at a₅ a₆; linarith
@@ -595,17 +560,10 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
   set Z := (A + Q * |u.hi|) * (1 / lnB ten) + 10.041 / 2 ^ 106 * q + 9 * η with hZ
   have Z₀ : 0 ≤ Z := by positivity
   have close : |w.val - log X.val / lnB ten| ≤ Z := by
-    have e : w.val - log X.val / lnB ten = (w.val - u.val * (1 / lnB ten)) + (u.val - log X.val) * (1 / lnB ten) := by ring
+    have e : w.val - log X.val / lnB ten = (w.val - u.val * (1 / lnB ten)) + (u.val - log X.val) * (1 / lnB ten) := by
+      ring
     have : |(u.val - log X.val) * (1 / lnB ten)| ≤ (A + Q * |u.hi|) * (1 / lnB ten) := by
       rw [abs_mul, abs_of_pos ip]; gcongr
-    have : 10.04 / 2 ^ 106 * T ≤ 10.04 / 2 ^ 106 * (1.000002 * q + 10 * η) := by gcongr
-    have : 10.04 / 2 ^ 106 * (10 * η) ≤ η := by
-      calc _ = 100.4 / 2 ^ 106 * η := by ring
-        _ ≤ 1 * η := by gcongr; norm_num
-        _ = η := one_mul η
-    have : 10.04 / 2 ^ 106 * (1.000002 * q) ≤ 10.041 / 2 ^ 106 * q := by
-      calc _ = 10.04 * 1.000002 / 2 ^ 106 * q := by ring
-        _ ≤ _ := by gcongr; norm_num
     rw [e]
     refine (abs_add_le _ _).trans ?_
     rw [hZ]; linarith
@@ -658,16 +616,11 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
   set s := b.rnd (σ / X.hi)
   have sp : 0 ≤ s := by rw [hU] at s₆; linarith
   have st : s ≤ 2 ^ 102 := by
-    have : (2 : ℝ) ^ 102 = 2 * 2 ^ 101 := by norm_num
     rw [hU] at s₇; linarith
   refine dd_result b (f := fun t => log t / lnB ten) hrd m₁ Z₀ close ZB sp ?_ (fun nr => ?_)
   · have : 500 * η * (1 + s) ≤ 500 * (1 / 2 ^ 250) * (1 + 2 ^ 102) := by gcongr
     refine this.trans (le_trans ?_ base)
     have : 0 ≤ Q * y * size.E := by positivity
-    have e₁ : 3 / 2 ^ 106 ≤ A * size.E := by
-      calc (3 : ℝ) / 2 ^ 106 ≤ 8 / 2 ^ 106 * 0.4342 := by norm_num
-        _ ≤ _ := by gcongr
-    have e₂ : (500 : ℝ) * (1 / 2 ^ 250) * (1 + 2 ^ 102) ≤ 0.999 * (3 / 2 ^ 106) := by norm_num
     linarith
   · have ρ₀ := (abs_nonneg _).trans nr
     change |X.val - x| ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| at nr
@@ -690,7 +643,8 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
     have k : 1.0012 / lnB ten ≤ 0.9721 * σ := by
       have : 1.0012 / lnB ten = 1.0012 * (1 / lnB ten) := by ring
       rw [this]; linarith
-    calc 1.0012 / lnB ten * (((rd.rel : ℚ) : ℝ) * X.hi / x) = ((rd.rel : ℚ) : ℝ) * (1.0012 / lnB ten * (X.hi / x)) := by ring
+    calc 1.0012 / lnB ten * (((rd.rel : ℚ) : ℝ) * X.hi / x) = ((rd.rel : ℚ) : ℝ) * (1.0012 / lnB ten * (X.hi / x)) := by
+           ring
       _ ≤ ((rd.rel : ℚ) : ℝ) * (0.9721 * σ * 1.001) := by gcongr
       _ ≤ ((rd.rel : ℚ) : ℝ) * (1.05 * (X.hi * s)) := mul_le_mul_of_nonneg_left (by linarith) r₀
       _ ≤ _ := by linarith
@@ -707,7 +661,8 @@ def logBCore (ten : Bool) (bits : ℕ) (x : ℚ) (W : ℕ) : Approx :=
   let S := W + 10 + bits.size
   ⟨truncDiv ((logExact S x).1 * logEQ ten S) (2 ^ S), S, 2 * (logExact S x).2 + 2 + bits⟩
 
-theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 + bits.size ≤ 2 ^ 14) (hb : 1 ≤ bits) {x : ℚ} (hx : 0 < x)
+theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 + bits.size ≤ 2 ^ 14) (hb : 1 ≤ bits)
+    {x : ℚ} (hx : 0 < x)
     (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) :
     (logBCore ten bits x W).Holds (log x / lnB ten) := by
   have h := logCore_holds (bits := bits) (W := W + 2) (by omega) (by omega) hx
@@ -747,9 +702,7 @@ theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 
     have : (bits : ℝ) * log 2 ≤ bits * 0.6932 := by gcongr; linarith
     rw [abs_le]; constructor <;> linarith
   have la : |(l : ℝ)| ≤ D * (0.6932 * bits) + e := by
-    have h₁ : |(l : ℝ)| ≤ |log x * D| + |log x * D - l| := by
-      calc |(l : ℝ)| = |log x * D - (log x * D - l)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have h₁ : |(l : ℝ)| ≤ |log x * D| + |log x * D - l| := by tri
     rw [abs_mul, abs_of_pos D₀] at h₁
     have : |log x| * D ≤ 0.6932 * bits * D := by gcongr
     linarith
@@ -758,17 +711,11 @@ theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 
   have b₁ : |l * ((c : ℝ) - 1 / lnB ten * D) / D| ≤ 0.7626 * bits + 0.1 := by
     rw [abs_div, abs_of_pos D₀, div_le_iff₀ D₀]
     refine (abs_mul_le la i₁).trans ?_
-    have : 0 ≤ (bits : ℝ) * D := by positivity
-    linarith
+    tri
   have b₂ : |(log x * D - l) * (1 / lnB ten)| ≤ e * 1.4428 := by
     refine abs_mul_le h ?_
     rw [abs_of_pos (by positivity), div_le_iff₀ lp]; linarith
-  rw [s]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_sub _ _) le_rfl).trans ?_)
-  rw [abs_neg]
-  have hb' : (1 : ℝ) ≤ bits := by exact_mod_cast hb
-  have e₀ : (0 : ℝ) ≤ e := by positivity
-  linarith
+  tri
 
 /-! ## Determinism -/
 

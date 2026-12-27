@@ -1,5 +1,6 @@
 module
 
+public import Libq.Tri
 public import Libq.Round
 public import Libq.Decide
 public import Libq.Float

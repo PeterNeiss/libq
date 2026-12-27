@@ -6,8 +6,8 @@ public import Libq.LogCore
 /-!
 # pow's integer core
 
-`pow_core` (include/q/math/detail/cores.hpp): e·ln b in fixed point, then `exp_fixed`; and `exact_pow`, whose result is the
-true value.
+`pow_core` (include/q/math/detail/cores.hpp): e·ln b in fixed point, then `exp_fixed`; and `exact_pow`,
+whose result is the true value.
 -/
 
 @[expose] public section
@@ -109,7 +109,8 @@ theorem exactPow_spec {PL : ℕ} {x e r : ℚ} (hx : 0 < x) (h : exactPow PL x e
 
 /-! ## The core -/
 
-/-- What a precision gives for the value `y`: a stand-in past `2^KMax`, one below the scale, or a value within its error. -/
+/-- What a precision gives for the value `y`: a stand-in past `2^KMax`, one below the scale,
+or a value within its error. -/
 def PowCase (KMax W : ℕ) (a : Approx) (y : ℝ) : Prop :=
   a = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ y
     ∨ a = ⟨1, (W + 12 + KMax : ℕ) + 2, 1⟩ ∧ y ≤ 2 ^ (-((W + 12 + KMax : ℕ) + 2 : ℤ))
@@ -117,8 +118,10 @@ def PowCase (KMax W : ℕ) (a : Approx) (y : ℝ) : Prop :=
       ∧ 2 ^ (-a.scale) ≤ 1.5 * 2 ^ (-((W + 12 + KMax : ℕ) : ℤ)) * y
 
 /-- **`pow_core`** up to |e·ln b| = 2^16. -/
-theorem powCore_spec {MagE KMax bits W : ℕ} (hW : 16 ≤ W) (hb : 1 ≤ bits) (hS : W + 12 + KMax + MagE + bits.size ≤ 2 ^ 14)
-    {x e : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (he : |(e : ℝ)| ≤ 2 ^ MagE)
+theorem powCore_spec {MagE KMax bits W : ℕ} (hW : 16 ≤ W) (hb : 1 ≤ bits)
+    (hS : W + 12 + KMax + MagE + bits.size ≤ 2 ^ 14)
+    {x e : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ))
+    (he : |(e : ℝ)| ≤ 2 ^ MagE)
     (hy : |(e : ℝ) * log x| ≤ 65536) : PowCase KMax W (powCore MagE KMax bits x e W) (exp (e * log x)) := by
   unfold PowCase
   unfold powCore
@@ -132,7 +135,6 @@ theorem powCore_spec {MagE KMax bits W : ℕ} (hW : 16 ≤ W) (hb : 1 ≤ bits) 
   have dt : L.2 / 2 ^ d + 2 ≤ 22 := by
     have : L.2 / 2 ^ d ≤ 18 := by
       refine Nat.div_le_of_le_mul ?_
-      have : 2 ≤ 2 ^ d := by omega
       nlinarith
     omega
   have D : (0 : ℝ) < 2 ^ (MagE + d) := by positivity
@@ -140,7 +142,6 @@ theorem powCore_spec {MagE KMax bits W : ℕ} (hW : 16 ≤ W) (hb : 1 ≤ bits) 
   have t := nearDiv_err (truncDiv (L.1 * e.num) e.den) (d := 2 ^ (MagE + d)) (by positivity)
   set Q := truncDiv (L.1 * e.num) e.den
   set T := nearDiv Q (2 ^ (MagE + d))
-  have de : (0 : ℝ) < e.den := by exact_mod_cast e.den_pos
   have qe : ((L.1 * e.num : ℤ) : ℝ) / e.den = L.1 * e := by rw [Rat.cast_def e]; push_cast; ring
   rw [qe] at q
   push_cast at t

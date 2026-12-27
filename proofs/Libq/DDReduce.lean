@@ -43,12 +43,7 @@ structure Parts (c₀ c₁ c₂ c₃ C ρ : ℝ) : Prop where
 /-- `x.hi − k·c₀` cancels by a factor of 2 at most on either side: exact. For a positive `k`, in multiples of it. -/
 theorem first_exact {X m₀ P C s : ℝ} (hC : 0 < C) (hP : C ≤ P) (hX : |X - P| ≤ (1 / 2) * C + 4 * U * (P + C / 2))
     (hm : m₀ = P - s) (s₁ : P / 4294967296 ≤ s) (s₂ : s ≤ P / 536870912) : |X - m₀| ≤ |X| ∧ |X - m₀| ≤ |m₀| := by
-  obtain ⟨x₁, x₂⟩ := abs_le.1 hX
-  rw [U_val] at *
-  have X₀ : 0 < X := by linarith
-  have M₀ : 0 < m₀ := by linarith
-  rw [abs_of_pos X₀, abs_of_pos M₀, abs_le, abs_le]
-  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> linarith
+  tri
 
 namespace Build
 variable (b : Build)
@@ -57,7 +52,6 @@ variable (b : Build)
 theorem quotient_near {X inv C : ℝ} (hC : 0 < C) (hi : |inv * C - 1| ≤ 2 * U) :
     |X - b.nint (b.rnd (X * inv)) * C| ≤ ((1 / 2) * C + 4 * U * ((|(b.nint (b.rnd (X * inv)) : ℝ)| + 1 / 2) * C)) := by
   have hU := U_val
-  have hη := η_pos
   have hη' := η_le_200
   have t₁ := b.rnd_err (X * inv)
   have t₂ := b.nint_near (b.rnd (X * inv))
@@ -65,45 +59,21 @@ theorem quotient_near {X inv C : ℝ} (hC : 0 < C) (hi : |inv * C - 1| ≤ 2 * U
   set k := b.nint t
   have s₁ := abs_sub_abs_le_abs_sub (X * inv) t
   rw [abs_sub_comm] at s₁
-  have s₂ := abs_sub_abs_le_abs_sub t k
-  have T : |X * inv| ≤ 1.0001 * (|(k : ℝ)| + 1 / 2) := by
-    have h₁ := abs_nonneg (X * inv)
-    have h₂ := abs_nonneg (k : ℝ)
-    have h₃ : η ≤ 1 / 2 ^ 60 := by norm_num at hη' ⊢; linarith
-    rw [hU] at t₁; linarith
+  have T : |X * inv| ≤ 1.0001 * (|(k : ℝ)| + 1 / 2) := by tri
   have a₁ : |X * (inv * C - 1)| ≤ |X| * (2 * U) := by rw [abs_mul]; gcongr
   have X₁ : |X| ≤ 1.0001 * (|X * inv| * C) := by
-    have e : |X| ≤ |X * inv| * C + |X| * (2 * U) := by
-      calc |X| = |X * inv * C - X * (inv * C - 1)| := by congr 1; ring
-        _ ≤ |X * inv * C| + |X * (inv * C - 1)| := abs_sub _ _
-        _ ≤ _ := by rw [abs_mul _ C, abs_of_pos hC]; linarith
-    have : 0 ≤ |X * inv| * C := by positivity
-    rw [hU] at *; linarith
+    have e : |X| ≤ |X * inv| * C + |X| * (2 * U) :=
+      (abs_of_sub (X * inv * C) (X * (inv * C - 1)) (by ring)).trans (by rw [abs_mul _ C, abs_of_pos hC]; linarith)
+    tri
   have e : X - k * C = -(X * (inv * C - 1)) + -(t - X * inv) * C + (t - k) * C := by ring
   rw [e]
   have a₂ : |(t - X * inv) * C| ≤ (U * |X * inv| + η) * C := by rw [abs_mul, abs_of_pos hC]; gcongr
   have a₃ : |(t - k) * C| ≤ 1 / 2 * C := by rw [abs_mul, abs_of_pos hC]; gcongr
   have T' : |X * inv| * C ≤ 1.0001 * (|(k : ℝ)| + 1 / 2) * C := by gcongr
   have small : η * C ≤ 1 / 1000 * U * (1 / 2 * C) := by
-    have : η ≤ 1 / 1000 * U * (1 / 2) := by rw [hU]; norm_num at *; linarith
     nlinarith
   have K₀ : 0 ≤ |(k : ℝ)| * C := by positivity
-  have nn : |(-(X * (inv * C - 1)) + -(t - X * inv) * C + (t - k) * C)|
-      ≤ |X * (inv * C - 1)| + |(t - X * inv) * C| + |(t - k) * C| := by
-    refine (abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans ?_) le_rfl)
-    rw [abs_neg, neg_mul, abs_neg]
-  refine nn.trans ?_
-  rw [add_mul, mul_comm η C] at a₂
-  rw [mul_comm η C] at small
-  have r₁ : U * |X * inv| * C = U * (|X * inv| * C) := by ring
-  have r₂ : 1.0001 * (|(k : ℝ)| + 1 / 2) * C = 1.0001 * (|(k : ℝ)| * C) + 0.50005 * C := by ring
-  have r₃ : 4 * U * ((|(k : ℝ)| + 1 / 2) * C) = 4 * U * (|(k : ℝ)| * C) + 2 * U * C := by ring
-  rw [r₁] at a₂
-  rw [r₂] at T'
-  rw [r₃]
-  generalize |(k : ℝ)| * C = K at *
-  generalize |X * inv| * C = Z at *
-  rw [hU] at *; linarith
+  tri
 
 /-- **The reduction's error**: the roundings of the low parts, `3·U²` of x, and those of the result. -/
 theorem ddReduce_err {x : DD ℝ} (hx : x.Ok) {k : ℤ} {c₀ c₁ c₂ c₃ C ρ δ : ℝ} (hp : Parts c₀ c₁ c₂ c₃ C ρ)
@@ -112,8 +82,6 @@ theorem ddReduce_err {x : DD ℝ} (hx : x.Ok) {k : ℤ} {c₀ c₁ c₂ c₃ C �
     (b.ddReduce x k c₀ c₁ c₂ c₃).Ok ∧ |(b.ddReduce x k c₀ c₁ c₂ c₃).val - (x.val - k * C)|
       ≤ U * U * (3.001 * |x.hi| + 0.52 * C) + δ + |(k : ℝ)| * ρ := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   obtain ⟨C₁, C₂, p₁, p₂, p₃, p₄, p₅, p₆, p₇, p₈⟩ := hp
   have C₀ : 0 < C := by linarith [(by positivity : (0 : ℝ) < 1 / 2 ^ 13)]
   have δ₀ := (abs_nonneg _).trans d₂
@@ -189,10 +157,7 @@ theorem ddReduce_err {x : DD ℝ} (hx : x.Ok) {k : ℤ} {c₀ c₁ c₂ c₃ C �
   rw [kC] at X₁ X₂
   -- the two middle products
   have gη : η ≤ P / 1427247692705959881058285969449495136382746624 := by -- 2^150
-    have : η ≤ 1 / 1427247692705959881058285969449495136382746624 * (1 / 8192) := by
-      have : (1 : ℝ) / 2 ^ 200 ≤ 1 / 1427247692705959881058285969449495136382746624 * (1 / 8192) := by norm_num
-      linarith only [hη', this, hη]
-    linarith only [this, C₁, P₁]
+    tri
   rw [hU] at hk hδ ⊢
   set g := b.rnd (k * c₂) with hg
   have g₁ := abs_sub_abs_le_abs_sub g (k * c₂)
@@ -201,9 +166,7 @@ theorem ddReduce_err {x : DD ℝ} (hx : x.Ok) {k : ℤ} {c₀ c₁ c₂ c₃ C �
     (.inl (by rw [← hg]; linarith only [g₂, abs_nonneg ((k : ℝ) * c₁)]))
   rw [← hg] at w₁ w₂ w₃
   have v₁ := abs_add_le (k * c₁) g
-  have v₂ : |(k : ℝ) * c₁| ≤ |k * c₁ + g| + |g| := by
-    calc _ = |(k * c₁ + g) - g| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
+  have v₂ : |(k : ℝ) * c₁| ≤ |k * c₁ + g| + |g| := abs_of_sub (k * c₁ + g) g (by ring)
   set w := b.fastTwoSum (k * c₁) g with hw
   have w₄ := w₁.hi_le
   have w₅ := w₁.val_le
@@ -219,11 +182,7 @@ theorem ddReduce_err {x : DD ℝ} (hx : x.Ok) {k : ℤ} {c₀ c₁ c₂ c₃ C �
     rw [t₂]; unfold DD.val at w₂; linarith only [w₂, sum]
   have dP : |(k : ℝ) * c₂| ≤ P / 9007199254740992 := by linarith only [m₂, m₁, P₀]
   have d₃ : |d.val| ≤ 0.5001 * C + P / 1125899906842624 := by
-    have : |d.val| ≤ |x.hi - k * C| + |k * c₃| + |e| + (|w.lo| + |g - k * c₂|) := by
-      rw [dv]
-      exact (abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl))
-        (abs_sub _ _))
-    linarith only [this, hk, m₃, dP, me, w₆, w₈, d₂, hδ, gη, P₀, C₀]
+    tri
   have d₄ := t₁.hi_le
   have d₅ := t₁.small
   rw [hU] at d₄ d₅

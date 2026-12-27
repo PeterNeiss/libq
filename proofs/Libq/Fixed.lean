@@ -67,10 +67,7 @@ theorem coefQ_err {den : ℕ} (hd : 0 < den) (S : ℕ) : |(coefQ den S : ℝ) - 
   rw [e] at h₁ h₂
   have h₃ : n ≤ 2 ^ S / den * 65536 := le_of_mul_le_mul_right (by linarith) d₀
   have h₄ : 2 ^ S / den * 65536 < n + 1 := lt_of_mul_lt_mul_right (by linarith) d₀.le
-  push_cast at h
-  norm_num at h
-  rw [abs_le] at h ⊢
-  constructor <;> linarith [h.1, h.2]
+  tri
 
 /-- The alternating sum without rounding. -/
 noncomputable def altSum (den : ℕ → ℕ) (y : ℝ) : ℕ → ℕ → ℝ
@@ -89,7 +86,8 @@ theorem altSum_eq (den : ℕ → ℕ) (y : ℝ) (n j : ℕ) :
     · simp
 
 /-- With falling terms it stays between 0 and its first term. -/
-theorem altSum_mem {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {y : ℝ} (hy : 0 ≤ y) (hy' : y ≤ 1) (n j : ℕ) :
+theorem altSum_mem {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {y : ℝ} (hy : 0 ≤ y) (hy' : y ≤ 1)
+    (n j : ℕ) :
     0 ≤ altSum den y n j ∧ altSum den y n j ≤ 1 / den j := by
   have d₀ : ∀ k, (0 : ℝ) < den k := fun k => by exact_mod_cast h₀ k
   induction n generalizing j with
@@ -103,52 +101,67 @@ theorem altSum_mem {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monoton
     have : 0 ≤ altSum den y n (j + 1) * y := mul_nonneg a hy
     rw [altSum]; constructor <;> linarith
 
-/-- **Each series is within 7 units** for `x` within a unit of `y`, `y ≤ 0.63`, at every precision and length. -/
-theorem seriesQ_err {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y : ℝ}
-    (hx : 0 ≤ x) (hy : 0 ≤ y) (hy' : y ≤ 0.63) (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1) (n j : ℕ) :
-    |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 7 := by
+/-- The fixed-point series against the sum it computes: within any `E` that covers the coefficient's error, the
+division's, and those of the sum so far (`E`, times |x| ≤ Y) and of the argument (`d`, times the sum's size `A`). -/
+theorem seriesQ_near {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y Y d A E : ℝ} (hy : |y| ≤ Y)
+    (hxy : |(x : ℝ) - y * 2 ^ S| ≤ d) (hA : ∀ n j, |altSum den y n j| ≤ A) (E₀ : 0 ≤ E)
+    (hE : 1.51 + E * (Y + d / 1024) + A * d ≤ E)
+    (n j : ℕ) : |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ E := by
   have s₀ : (1024 : ℝ) ≤ 2 ^ S := by
     calc (1024 : ℝ) = 2 ^ 10 := by norm_num
       _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
   have s₁ : (0 : ℝ) < 2 ^ S := by linarith
+  have Y₀ := (abs_nonneg _).trans hy
+  have d₀ := (abs_nonneg _).trans hxy
+  have A₀ := (abs_nonneg _).trans (hA 0 0)
+  have h := fun j => coefQ_err (h₀ j) S
+  have E₁ : 0.51 ≤ E := by have : 0 ≤ E * (Y + d / 1024) + A * d := by positivity
+                           linarith
   induction n generalizing j with
-  | zero =>
-    have h := coefQ_err (h₀ j) S
-    have e : (1 : ℝ) / den j * 2 ^ S = 2 ^ S / den j := by ring
-    rw [seriesQ, altSum, e]; linarith
+  | zero => rw [seriesQ, altSum, one_div_mul_eq_div]; exact (h j).trans E₁
   | succ n ih =>
-    have h := coefQ_err (h₀ j) S
-    have i := ih (j + 1)
-    obtain ⟨a, b⟩ := altSum_mem h₀ mono hy (by linarith : y ≤ 1) n (j + 1)
-    have b' : altSum den y n (j + 1) ≤ 1 := b.trans (by
-      have : (1 : ℝ) ≤ den (j + 1) := by exact_mod_cast h₀ (j + 1)
-      exact div_le_one_of_le₀ this (by positivity))
     have t := truncDiv_err (seriesQ den x S n (j + 1) * x) (d := 2 ^ S) (by positivity)
+    have i := ih (j + 1); have a := hA n (j + 1); have h := h j
     rw [seriesQ, altSum]
     push_cast at t ⊢
     generalize (seriesQ den x S n (j + 1) : ℝ) = p at *
-    generalize altSum den y n (j + 1) = A at *
+    generalize altSum den y n (j + 1) = B at *
     generalize (truncDiv _ _ : ℝ) = c at *
-    have hx' : |(x : ℝ)| ≤ 0.631 * 2 ^ S := by
-      have : (0 : ℝ) ≤ x := by exact_mod_cast hx
-      rw [abs_of_nonneg this]
-      have := (abs_le.1 hxy).2
-      nlinarith
+    have hx : |(x : ℝ)| ≤ (Y + d / 1024) * 2 ^ S := by
+      have h₁ : |y * 2 ^ S| ≤ Y * 2 ^ S := by rw [abs_mul, abs_of_pos s₁]; gcongr
+      have h₂ : d * 1024 ≤ d * 2 ^ S := by gcongr
+      tri
     -- the product against the exact one
-    have m : |p * x / 2 ^ S - A * y * 2 ^ S| ≤ 5.42 := by
-      have e : p * x / 2 ^ S - A * y * 2 ^ S = ((p - A * 2 ^ S) * x + A * 2 ^ S * (x - y * 2 ^ S)) / 2 ^ S := by
-        field_simp; ring
-      rw [e, abs_div, abs_of_pos s₁, div_le_iff₀ s₁]
-      calc _ ≤ |(p - A * 2 ^ S) * x| + |A * 2 ^ S * (x - y * 2 ^ S)| := abs_add_le _ _
-        _ = |p - A * 2 ^ S| * |(x : ℝ)| + A * 2 ^ S * |(x : ℝ) - y * 2 ^ S| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg (by positivity : 0 ≤ A * 2 ^ S)]
-        _ ≤ 7 * (0.631 * 2 ^ S) + 1 * 2 ^ S * 1 := by gcongr
-        _ ≤ _ := by linarith
-    have e : (coefQ (den j) S : ℝ) - c - (1 / den j - A * y) * 2 ^ S
-        = (coefQ (den j) S - 2 ^ S / den j) - (c - p * x / 2 ^ S) - (p * x / 2 ^ S - A * y * 2 ^ S) := by ring
-    rw [e]
-    refine ((abs_sub _ _).trans (add_le_add (abs_sub _ _) le_rfl)).trans ?_
-    linarith
+    have m : |p * x / 2 ^ S - B * y * 2 ^ S| ≤ E * (Y + d / 1024) + A * d := by
+      rw [show p * x / 2 ^ S - B * y * 2 ^ S
+        = ((p - B * 2 ^ S) * x + B * (x - y * 2 ^ S) * 2 ^ S) / 2 ^ S by field_simp; ring,
+        abs_div, abs_of_pos s₁, div_le_iff₀ s₁]
+      calc _ ≤ |(p - B * 2 ^ S) * x| + |B * (x - y * 2 ^ S)| * 2 ^ S :=
+             (abs_add_le _ _).trans (by rw [abs_mul _ (2 ^ S), abs_of_pos s₁])
+        _ ≤ E * ((Y + d / 1024) * 2 ^ S) + A * d * 2 ^ S := by gcongr <;> exact abs_mul_le ‹_› ‹_›
+        _ = _ := by ring
+    rw [show (1 / den j - B * y) * 2 ^ S = 2 ^ S / den j - B * y * 2 ^ S by ring]
+    tri
+
+/-- The sum's size, for an argument of any sign. -/
+theorem altSum_abs_le {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {y Y A : ℝ} (hy : |y| ≤ Y) (hA : 1 + A * Y ≤ A) (A₁ : 1 ≤ A)
+    (n j : ℕ) :
+    |altSum den y n j| ≤ A := by
+  have one : ∀ j, |(1 : ℝ) / den j| ≤ 1 := fun j => by
+    rw [abs_of_nonneg (by positivity)]
+    exact div_le_one_of_le₀ (by exact_mod_cast h₀ j) (by positivity)
+  induction n generalizing j with
+  | zero => exact (one j).trans A₁
+  | succ n ih => exact (abs_sub _ _).trans ((add_le_add (one j) (abs_mul_le (ih _) hy)).trans hA)
+
+/-- **Each series is within 7 units** for `x` within a unit of `y`, `y ≤ 0.63`, at every precision and length. -/
+theorem seriesQ_err {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y : ℝ}
+    (hy : 0 ≤ y) (hy' : y ≤ 0.63) (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1) (n j : ℕ) :
+    |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 7 := by
+  refine seriesQ_near h₀ hS (A := 1) ((abs_of_nonneg hy).trans_le hy') hxy (fun n j => ?_) (by norm_num)
+    (by norm_num) n j
+  obtain ⟨a, b⟩ := altSum_mem h₀ mono hy (by linarith) n j
+  exact (abs_of_nonneg a).trans_le (b.trans (div_le_one_of_le₀ (by exact_mod_cast h₀ j) (by positivity)))
 
 /-! ## The lengths -/
 
@@ -199,12 +212,8 @@ theorem trig_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : ℝ} (
   -- the scales: D = 16·M·s
   set s : ℝ := 2 ^ S with hs
   set M : ℝ := 2 ^ Mag with hM
-  have M₂ : 2 ≤ M := by
-    calc (2 : ℝ) = 2 ^ 1 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hMag
-  have s₁ : 67108864 ≤ s := by
-    calc (67108864 : ℝ) = 2 ^ 26 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+  have M₂ : 2 ≤ M := le_two_pow 1 hMag
+  have s₁ : 67108864 ≤ s := le_two_pow 26 hS
   have hD : (2 : ℝ) ^ T = 16 * M * s := by rw [hT, pow_add, pow_add]; norm_num; ring
   have hTS : ((2 ^ (T - S) : ℕ) : ℝ) = 16 * M := by
     rw [show T - S = Mag + 4 by omega, pow_add]; push_cast; ring
@@ -284,15 +293,14 @@ theorem trig_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : ℝ} (
 /-! ## The core -/
 
 /-- **The series of a quadrant stay within their stated error**, for a rest `ρ` read within 0.6 units. -/
-theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.786) {r : ℤ} (h₂ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6) (q : ℤ) :
+theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.786) {r : ℤ} (h₂ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6)
+    (q : ℤ) :
     (quadrantQ S r q).Holds (sin (ρ + q * (π / 2))) := by
   unfold quadrantQ Approx.Holds
   dsimp only
   rw [sin_quadrant]
   rw [show (2 : ℝ) ^ ((S : ℕ) : ℤ) = 2 ^ S from zpow_natCast _ _]
-  have s₁ : (67108864 : ℝ) ≤ 2 ^ S := by
-    calc (67108864 : ℝ) = 2 ^ 26 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+  have s₁ : (67108864 : ℝ) ≤ 2 ^ S := le_two_pow 26 (by omega)
   have s₀ : (0 : ℝ) < 2 ^ S := by linarith
   -- R, the rest that the series see
   set R : ℝ := r / 2 ^ S with hR
@@ -306,9 +314,7 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
       by_contra hc
       push Not at hc
       nlinarith
-    calc |R| = |(R - ρ) + ρ| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (R - ρ) ρ (by ring)).trans (by linarith)
   have y₀ : 0 ≤ R ^ 2 := sq_nonneg R
   have y₁ : R ^ 2 ≤ 0.63 := by
     rw [← sq_abs]
@@ -322,7 +328,8 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
     rwa [show R * 2 ^ S * (R * 2 ^ S) / 2 ^ S = R ^ 2 * 2 ^ S by field_simp] at h
   set z := truncDiv (r * r) (2 ^ S)
   -- the first omitted term, at scale S
-  have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 := fun off n h => by
+  have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 :=
+    fun off n h => by
     have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
       have : (((4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
         Rat.cast_lt.2 (of_half h)
@@ -332,7 +339,7 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
       _ = 1 / 8 := by rw [pow_add]; field_simp; norm_num
   have cosCase : |cos ρ * 2 ^ S - (seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0 : ℝ)| ≤ 20 := by
     have h := seriesQ_err (den := fun k => (2 * k).factorial) (fun _ => Nat.factorial_pos _)
-      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms (4 / 5) 2 S) 0
+      (fun a b h => Nat.factorial_le (by omega)) (by omega) y₀ y₁ z₁ (seriesTerms (4 / 5) 2 S) 0
     have o := omitted 2 _ (seriesTerms_spec (by norm_num) (by norm_num) le_rfl S)
     generalize seriesTerms (4 / 5) 2 S = n at *
     have eq : altSum (fun k => (2 * k).factorial) (R ^ 2) n 0 = cosSum (n + 1) R := by
@@ -352,9 +359,10 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
         (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
       _ ≤ _ := by rw [abs_mul, abs_mul, abs_of_pos s₀]; linarith
   have sinCase : |sin ρ * 2 ^ S
-      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S) : ℝ)| ≤ 18 := by
+      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S) : ℝ)|
+        ≤ 18 := by
     have h := seriesQ_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _)
-      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms (4 / 5) 3 S) 0
+      (fun a b h => Nat.factorial_le (by omega)) (by omega) y₀ y₁ z₁ (seriesTerms (4 / 5) 3 S) 0
     have o := omitted 3 _ (seriesTerms_spec (by norm_num) (by norm_num) (by norm_num) S)
     generalize seriesTerms (4 / 5) 3 S = n at *
     have eq : altSum (fun k => (2 * k + 1).factorial) (R ^ 2) n 0 * R = sinSum (n + 1) R := by
@@ -405,7 +413,8 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
       rw [Rat.cast_def x]; push_cast; field_simp
     rw [this] at h; linarith
   obtain ⟨h₁, h₂⟩ := trig_reduce (S := W + 10) hMag (by omega) hx hq
-  have h := quadrantQ_holds (by omega) h₁ h₂ (quarterQ (W + 10 + Mag + 4) (nearDiv (x.num * 2 ^ (W + 10 + Mag + 4)) x.den) + shift)
+  have h := quadrantQ_holds (by omega) h₁ h₂
+    (quarterQ (W + 10 + Mag + 4) (nearDiv (x.num * 2 ^ (W + 10 + Mag + 4)) x.den) + shift)
   unfold trigCore
   dsimp only
   convert h using 2

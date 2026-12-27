@@ -20,20 +20,11 @@ open Real
 theorem ddSlope_ge (b : Build) (rd : DdReading) {B X V : ℝ} (X₀ : X ≠ 0) (h₁ : 2 ^ (-900 : ℤ) ≤ |V / X|)
     (h₂ : |V / X| ≤ 2 ^ (300 : ℤ)) (hB : 2 ^ (-760 : ℤ) ≤ B) :
     0.99 * (B + ((rd.rel : ℚ) : ℝ) * (0.9999 * |V|)) ≤ b.ddInputBound rd B X |b.rnd (V / X)| := by
-  have hU := U_val
   have hη := η_pos
   have n := b.rnd_err_normal (x := V / X) ((zpow_le_zpow_right₀ (by norm_num) (by norm_num)).trans h₁)
-  have up : |b.rnd (V / X)| ≤ |V / X| + |b.rnd (V / X) - V / X| := by
-    calc |b.rnd (V / X)| = |V / X + (b.rnd (V / X) - V / X)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  have lo : |V / X| ≤ |b.rnd (V / X)| + |b.rnd (V / X) - V / X| := by
-    calc |V / X| = |b.rnd (V / X) - (b.rnd (V / X) - V / X)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
   set s := |b.rnd (V / X)|
   have s₀ : 0 ≤ s := abs_nonneg _
-  have q₀ := abs_nonneg (V / X)
-  have s₁ : 0.9999 * |V / X| ≤ s := by rw [hU] at n; linarith
-  have s₂ : s ≤ 2 * |V / X| := by rw [hU] at n; linarith
+  have s₁ : 0.9999 * |V / X| ≤ s := by tri
   have VX : |X| * |V / X| = |V| := by rw [← abs_mul]; congr 1; field_simp
   have small : 500 * η * (1 + s) ≤ B := by
     have one : (1 : ℝ) ≤ 2 ^ (300 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
@@ -43,7 +34,7 @@ theorem ddSlope_ge (b : Build) (rd : DdReading) {B X V : ℝ} (X₀ : X ≠ 0) (
     rw [f] at e
     have big : 500 * η * (1 + s) ≤ 4096 * η * 2 ^ (300 : ℤ) := by
       generalize (2 : ℝ) ^ (300 : ℤ) = P at *
-      calc 500 * η * (1 + s) ≤ 500 * η * (3 * P) := by gcongr; linarith
+      calc 500 * η * (1 + s) ≤ 500 * η * (3 * P) := by gcongr; tri
         _ ≤ 4096 * η * P := by
           have : 0 ≤ η * P := by positivity
           linarith
@@ -74,7 +65,8 @@ noncomputable def ddCbrtBound (b : Build) (size : DdCbrtSize) (x : ℚ) (rd : Dd
   b.ddInputBound rd (b.ddRootBound (size.Rel full) |v.hi|) X.hi |if X.hi = 0 then 0 else b.rnd (v.hi / X.hi)|
 
 /-- Roots of the same sign, the argument's relative error a third as large. -/
-theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε : ε ≤ 1 / 1000) : |cbrt s - cbrt t| ≤ 0.34 * ε * |cbrt t| := by
+theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε : ε ≤ 1 / 1000) :
+    |cbrt s - cbrt t| ≤ 0.34 * ε * |cbrt t| := by
   have T : 0 < |t| := abs_pos.2 t₀
   have ε₀ : 0 ≤ ε := nonneg_of_mul_nonneg_left ((abs_nonneg _).trans h) T
   set a := cbrt s
@@ -88,8 +80,7 @@ theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε
     have : s - t = (r ^ 3 - 1) * t := by rw [← ca, ← cc, ar]; ring
     rw [this, abs_mul] at h
     exact le_of_mul_le_mul_right h T
-  have h₂ := abs_le.1 h₁
-  have r₁ : 0.999 ≤ r := cube_le (by norm_num at *; linarith)
+  have r₁ : 0.999 ≤ r := cube_le (by tri)
   have e : (r - 1) * (r ^ 2 + r + 1) = r ^ 3 - 1 := by ring
   have p : 2.99 ≤ r ^ 2 + r + 1 := by nlinarith
   have h₃ : |r - 1| * 2.99 ≤ ε := by
@@ -100,12 +91,11 @@ theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε
   calc |a - c| = |r - 1| * |c| := by rw [ar, ← abs_mul]; congr 1; ring
     _ ≤ _ := by gcongr
 
-set_option maxHeartbeats 1000000 in
 /-- **cbrt's double-double attempts keep their bound**, at 0 and from 2^-256 to 2^400 in magnitude. -/
-theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
+theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddCbrtValue b x rd full) (ddCbrtBound b size x rd full) (cbrt x) := by
-  have hη := η_pos
   have hU := U_val
   have U₀ := U_pos
   have R₀ : 7 / 2 ^ 106 ≤ size.Rel full := by
@@ -123,12 +113,11 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     rw [v₀, z, ite_eq_left rfl, abs_zero]
     have g := ddRootBound_ge b R₀ le_rfl
     rw [mul_zero, mul_zero, zero_add] at g
-    have g' := ddInputBound_ge b rd (x := 0) (slope := 0) (bound := b.ddRootBound (size.Rel full) 0) le_rfl (by linarith)
+    have g' := ddInputBound_ge b rd (x := 0) (slope := 0) (bound := b.ddRootBound (size.Rel full) 0) le_rfl (by tri)
     simp only [mul_zero, abs_zero, add_zero] at g'
-    refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by linarith, ?_⟩
-    rw [Rat.cast_zero, cbrt_zero]; simp [DD.val]; linarith
+    refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by tri, ?_⟩
+    rw [Rat.cast_zero, cbrt_zero]; simp [DD.val]; tri
   obtain ⟨o, r₂, r₃⟩ := ddRead_near b hrd
-  have xp : 0 < |(x : ℝ)| := lt_of_lt_of_le (by positivity) x₀
   unfold ddCbrtValue
   set X := b.ddRead (x : ℝ) rd
   -- the sizes of what is read
@@ -152,7 +141,6 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
   have X₂ : |X.hi| ≤ 2 ^ (401 : ℤ) := by
     have h : (2 : ℝ) ^ (401 : ℤ) = 2 ^ 400 * 2 := by
       rw [show (401 : ℤ) = 400 + 1 by norm_num, zpow_add_one₀ (by norm_num)]; rfl
-    have p : (0 : ℝ) < 2 ^ 400 := by positivity
     rw [h]
     calc |X.hi| ≤ 1.0002 * |(x : ℝ)| := Xh.1
       _ ≤ 1.0002 * 2 ^ 400 := by gcongr
@@ -185,14 +173,10 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
   have vv := k₁.val_le
   have vh := k₁.hi_le
   have c₁ : |cbrt X.val| ≤ 1.002 * |V.hi| := by
-    have : |cbrt X.val| ≤ |V.val| + |V.val - cbrt X.val| := by
-      calc |cbrt X.val| = |V.val - (V.val - cbrt X.val)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |cbrt X.val| ≤ |V.val| + |V.val - cbrt X.val| := by tri
     rw [hU] at vv; linarith
   have c₂ : |V.hi| ≤ 1.002 * |cbrt X.val| := by
-    have : |V.val| ≤ |cbrt X.val| + |V.val - cbrt X.val| := by
-      calc |V.val| = |cbrt X.val + (V.val - cbrt X.val)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |V.val| ≤ |cbrt X.val| + |V.val - cbrt X.val| := by tri
     rw [hU] at vh; linarith
   -- the slope stays within the doubles
   have c₃ : |cbrt X.val| ≤ 1 + |X.val| := by
@@ -235,7 +219,7 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     have f : (2 : ℝ) ^ (-106 : ℤ) = 1 / 2 ^ 106 := by rw [zpow_neg, one_div]; rfl
     have h : (2 : ℝ) ^ (-106 : ℤ) * 2 ^ (-301 : ℤ) ≤ 1 / 2 ^ 106 * |V.hi| := by rw [f]; gcongr
     refine (e.trans h).trans ?_
-    norm_num at rV ⊢; linarith
+    tri
   have total := ddSlope_ge b rd X₀ q₁ q₂ big
   -- the input's rounding
   have ρ₀ : (0 : ℝ) ≤ ((rd.rel : ℚ) : ℝ) ∧ ((rd.rel : ℚ) : ℝ) ≤ 1 / 2 ^ 100 := by
@@ -253,11 +237,8 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     calc _ ≤ 0.34 * (1.001 * ρ) * (1.002 * |V.hi|) := by gcongr; have := ρ₀.1; positivity
       _ = 0.34102068 * (ρ * |V.hi|) := by ring
       _ ≤ _ := by gcongr; norm_num
-  have RV : 0 ≤ size.Rel full * |V.hi| := le_trans (by positivity) rV
-  refine ⟨k₁, by linarith, ?_⟩
-  calc |V.val - cbrt x| = |(V.val - cbrt X.val) - (cbrt x - cbrt X.val)| := by congr 1; ring
-    _ ≤ _ := abs_sub _ _
-    _ ≤ _ := by linarith
+  refine ⟨k₁, by tri, ?_⟩
+  exact (abs_of_sub (V.val - cbrt X.val) (cbrt x - cbrt X.val) (by ring)).trans (by tri)
 
 /-! ## The call -/
 
@@ -271,8 +252,8 @@ theorem cbrtExact_zero : cbrtExact 0 = some 0 := by
   have z : iroot 3 0 = 0 := by unfold iroot; rfl
   unfold cbrtExact; simp [z]
 
-/-- **cbrt stores the same result in every build**, for `x` 0 or from 2^-256 to 2^400 in magnitude, and on the double tier
-from 2^-64 to 2^64. The tiers are as in `trig_determinism`. -/
+/-- **cbrt stores the same result in every build**, for `x` 0 or from 2^-256 to 2^400 in magnitude,
+and on the double tier from 2^-64 to 2^64. The tiers are as in `trig_determinism`. -/
 theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
     {bits W : ℕ} (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
@@ -283,53 +264,36 @@ theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (cbrtCall x bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (cbrtFpValue b size x rd) (cbrtFpBound b size x rd)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full) = some s))
+      ∨ (dd = true ∧ ∃ full,
+        b.ddAnswer o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) : (cbrtCall x bits W quick).result o fast b₁ = (cbrtCall x bits W quick).result o fast b₂ := by
-  have exact_eq : ∀ r, (cbrtCall x bits W quick).exact = some r → (cbrtCall x bits W quick).y = r := fun r h => cbrtExact_spec h
-  have core : ∀ V, (cbrtCore x V).Holds (cbrt x) ∧ (cbrtCore x V).error = 1 ∧ (cbrtCore x V).scale = (V + 2 : ℕ) :=
-    fun V => ⟨cbrtCore_holds x V, rfl, rfl⟩
-  rcases eq_or_ne x 0 with rfl | xn
-  · -- at 0 the double tier's answer is the exact one
-    have ex : (cbrtCall 0 bits W quick).exact = some 0 := cbrtExact_zero
-    refine rootLike_determinism (c := cbrtCall 0 bits W quick) rfl hW hf' core exact_eq hq (dbl := false)
-      (by simp) (by simp) (value := fun _ => 0) (bound := fun _ => 0) (by simp) (dd := dd) (fun h => (hdd h).1)
-      (ddv := fun b => ddCbrtValue b 0 ddRd) (ddb := fun b => ddCbrtBound b ddSize 0 ddRd)
-      (fun h b full => ddCbrt_result b ddSize x₀ x₁ (hdd h).2 full) (fun b s h => ?_) b₁ b₂
-    rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
+  -- at 0 the double tier's answer is the exact one
+  wlog xn : dbl = true → x ≠ 0 generalizing dbl
+  · push Not at xn
+    obtain ⟨hb, rfl⟩ := xn
+    refine this (dbl := false) (by simp) (fun b s h => ?_) (by simp)
+    rcases hf b s h with h | ⟨-, h⟩ | h
     · exact .inl h
-    · left
-      obtain ⟨ho, hrd, -, -⟩ := hdbl hb
-      have X₀ : rd.double b 0 = 0 := (reading_size b hrd (.inl rfl)).resolve_right (fun h => by
-        obtain ⟨-, n, r₀, r₁⟩ := reading_near b hrd
-        rw [Rat.cast_zero, sub_zero] at n
-        have : ((rd.rel : ℚ) : ℝ) * |rd.double b 0| ≤ 1 / 2 ^ 50 * |rd.double b 0| := by gcongr
-        norm_num at this h; linarith)
+    · have X₀ := reading_zero b (hdbl hb).2.1
       have v₀ : cbrtFpValue b size 0 rd = 0 := by unfold cbrtFpValue Machine.cbrtValue; rw [X₀, ite_eq_left rfl]
       have B₀ : cbrtFpBound b size 0 rd = 0 := by
         unfold cbrtFpBound Machine.cbrtBound; dsimp only; rw [v₀, X₀, ite_eq_left rfl, ite_eq_left rfl]
         cases rd <;> simp [Machine.fpInputBound, Machine.prod, b.rnd_eq isDouble_zero]
       rw [v₀, B₀] at h
-      obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-      have j₀ := fpDecide_zero b h₁
-      refine ⟨0, ?_⟩
-      have r : round o.mode (o.index ((0 : ℚ) : ℝ)) = 0 := by
-        rw [Rat.cast_zero, o.index_eq, zero_mul]; exact_mod_cast round_int o.mode 0
-      unfold Call.tableEntry
-      rw [ex]
-      dsimp only
-      have fin := o.finish_sound (inRange := false) (s := s) (y := ((0 : ℚ) : ℝ)) (by simp) (by rw [r, ← j₀]; exact h₂)
-      exact congrArg some fin.symm
-    · exact .inr (.inr ⟨hb, h⟩)
-  refine rootLike_determinism (c := cbrtCall x bits W quick) rfl hW hf' core exact_eq hq (dbl := dbl)
-    (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => cbrtFpValue b size x rd) (bound := fun b => cbrtFpBound b size x rd)
+      exact .inl (zero_answer cbrtExact_zero h)
+    · exact .inr (.inr h)
+  refine rootLike_determinism (c := cbrtCall x bits W quick) rfl hW hf' (fun V => ⟨cbrtCore_holds x V, rfl, rfl⟩)
+    (fun r h => cbrtExact_spec h) hq (dbl := dbl)
+    (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => cbrtFpValue b size x rd)
+      (bound := fun b => cbrtFpBound b size x rd)
     (fun h b => ?_) (dd := dd) (fun h => (hdd h).1) (ddv := fun b => ddCbrtValue b x ddRd)
     (ddb := fun b => ddCbrtBound b ddSize x ddRd) (fun h b full => ddCbrt_result b ddSize x₀ x₁ (hdd h).2 full) hf b₁ b₂
   · change 1 / 2 ^ 64 ≤ |cbrt (x : ℝ)|
     rw [cbrt_abs]
-    have := (hdbl h).2.2.1.resolve_left xn
+    have := (hdbl h).2.2.1.resolve_left (xn h)
     refine cube_le ?_
     rw [cbrt_cube]; exact le_trans (by norm_num) this
   · obtain ⟨-, hrd, a, c⟩ := hdbl h
-    exact cbrt_kernel b size hrd (a.resolve_left xn) c
+    exact cbrt_kernel b size hrd (a.resolve_left (xn h)) c
 
 end Libq

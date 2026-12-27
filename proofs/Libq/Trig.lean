@@ -8,8 +8,8 @@ public import Mathlib.Tactic.IntervalCases
 /-!
 # sin and cos of the double tier
 
-`trig_k` and `reduce_quadrant` (include/q/math/detail/fp.hpp), for arguments up to 2^20 and every polynomial size that the
-tier uses: in every build the value lies within its bound of sin or cos. So `fp_decide` may take it.
+`trig_k` and `reduce_quadrant` (include/q/math/detail/fp.hpp), for arguments up to 2^20 and every polynomial size that
+the tier uses: in every build the value lies within its bound of sin or cos. So `fp_decide` may take it.
 -/
 
 @[expose] public section
@@ -130,12 +130,10 @@ theorem square_err (b : Build) {r : ℝ} (hr : |r| ≤ rTrig) :
     |b.rnd (r * r) - r * r| ≤ ((squareErr : ℚ) : ℝ) * ((zTrig : ℚ) : ℝ) := by
   have h := sq_le hr
   have e : ((squareErr : ℚ) : ℝ) = 10001 / 10000 * U := by rw [squareErr, Rat.cast_mul, u_cast]; norm_num
-  have := Build.η_le_U
   have := b.rnd_err (r * r)
   have hz := zTrig_val
   rw [e, hz]; rw [hz] at h
-  rw [U_val] at *
-  linarith
+  tri
 
 /-- `sin_poly` before its last product: `r` times the polynomial errs by at most `|r|·sinPolyErr N`. -/
 theorem sinPoly_err (b : Build) {N : ℕ} (h₁ : 1 ≤ N) (h₂ : N ≤ 9) {r : ℝ} (hr : |r| ≤ rTrig) :
@@ -152,7 +150,8 @@ theorem sinPoly_err (b : Build) {N : ℕ} (h₁ : 1 ≤ N) (h₂ : N ≤ 9) {r :
     rw [← sq, ← pow_mul, pow_succ]; ring
   obtain ⟨n, rfl⟩ : ∃ n, N = n + 1 := ⟨N - 1, by omega⟩
   have t := sin_sub_sinSum n r
-  have t' : |r| ^ (2 * n + 3) / (2 * n + 3).factorial ≤ |r| * (((zTrig : ℚ) : ℝ) ^ (n + 1) / (2 * n + 3).factorial) := by
+  have t' : |r| ^ (2 * n + 3) / (2 * n + 3).factorial
+    ≤ |r| * (((zTrig : ℚ) : ℝ) ^ (n + 1) / (2 * n + 3).factorial) := by
     rw [show 2 * n + 3 = 2 * (n + 1) + 1 by ring, pow_succ, pow_mul, mul_comm, mul_div_assoc]
     have : |r| ^ 2 ≤ ((zTrig : ℚ) : ℝ) := by rw [sq, ← abs_mul]; exact hz
     gcongr
@@ -242,13 +241,12 @@ theorem IsDouble.multiple {x : ℝ} (h : IsDouble x) (hx : 1 / 2 ≤ |x|) : ∃ 
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega), mul_assoc, ← zpow_add₀ (by norm_num)]
   congr 2; ring
 
-/-- **The reduction**: for `|x|` up to 2^20 and a little more, `r` is `x - k·π/2` up to one rounding and `|k|·2^-109`. -/
+/-- **The reduction**: for `|x|` up to 2^20 and a little more, `r` is `x - k·π/2` up to one rounding and `|k|·2^-109`.
+-/
 theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20 + 1) :
     |b.reduced x| ≤ rTrig ∧ |x - b.quarter x * (π / 2)| ≤ rTrig
       ∧ |b.reduced x - (x - b.quarter x * (π / 2))|
         ≤ 1.0001 * U * |b.reduced x| + 1.2 * 2 ^ (-109 : ℤ) * max 1 |x| + 2 * η := by
-  have hη := η_pos
-  have hη' := Build.η_le_U
   have hc : ((twoOverPi : ℚ) : ℝ) = 5734161139222659 / 9007199254740992 := by norm_num [twoOverPi]
   have hHi : ((piHalfHi : ℚ) : ℝ) = 7074237752028440 / 4503599627370496 := by norm_num [piHalfHi]
   have hLo : ((piHalfLo : ℚ) : ℝ) = 4967757600021511 / 81129638414606681695789005144064 := by norm_num [piHalfLo]
@@ -268,17 +266,14 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
   set H := π / 2
   rw [abs_mul, hc, abs_of_pos (by norm_num : (0 : ℝ) < 5734161139222659 / 9007199254740992)] at t₁
   have k₁ : |(k : ℝ)| ≤ 0.6367 * |x| + 0.5001 := by
-    have a₁ : |(k : ℝ)| ≤ |t| + |t - k| := by
-      calc |(k : ℝ)| = |t - (t - k)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have a₁ : |(k : ℝ)| ≤ |t| + |t - k| := abs_of_sub t (t - k) (by ring)
     have a₂ : |t| ≤ |x| * (5734161139222659 / 9007199254740992)
         + |t - x * (5734161139222659 / 9007199254740992)| := by
       calc |t| = |x * (5734161139222659 / 9007199254740992) + (t - x * (5734161139222659 / 9007199254740992))| := by
             congr 1; ring
         _ ≤ _ := abs_add_le _ _
         _ = _ := by rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 5734161139222659 / 9007199254740992)]
-    have := abs_nonneg x
-    rw [U_val] at *; linarith
+    tri
   have kx : |(k : ℝ)| ≤ 1.2 * max 1 |x| := by
     have := le_max_left 1 |x|; have := le_max_right 1 |x|; linarith
   have k₂ : |(k : ℝ)| ≤ 2 ^ 20 := by linarith
@@ -292,10 +287,11 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
     have a : |5734161139222659 / 9007199254740992 * (x - k * H)| ≤ 0.50000001 := by
       rw [e]
       calc _ ≤ |-(t - x * (5734161139222659 / 9007199254740992))| + |t - k|
-            + |k * (1 - 5734161139222659 / 9007199254740992 * H)| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
+            + |k * (1 - 5734161139222659 / 9007199254740992 * H)| :=
+              (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
         _ ≤ |t - x * (5734161139222659 / 9007199254740992)| + 1 / 2 + 2 ^ 20 * (1 / 4503599627370496) := by
           rw [abs_neg, abs_mul]; gcongr
-        _ ≤ _ := by rw [U_val] at *; linarith
+        _ ≤ _ := by tri
     rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 5734161139222659 / 9007199254740992)] at a
     linarith
   -- what k times the constants' errors adds
@@ -328,7 +324,7 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
         have : -(k : ℝ) * (piHalfHi : ℚ) + x
             = (x - k * H) + k * (H - (piHalfHi : ℚ) - (piHalfLo : ℚ)) + k * ((piHalfLo : ℚ) : ℝ) := by ring
         rw [this]
-        refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
+        refine (abs_add_three _ _ _).trans ?_
         linarith
       rw [e] at small ⊢
       refine isDouble_of_le ?_ (by norm_num)
@@ -344,20 +340,15 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
   rw [w₀]
   set δ := k * (H - (piHalfHi : ℚ) - (piHalfLo : ℚ))
   have w₁ := b.rnd_err ((x - k * H) + δ)
-  have w₂ : |(x - k * H) + δ| ≤ |b.rnd ((x - k * H) + δ)| + |b.rnd ((x - k * H) + δ) - ((x - k * H) + δ)| := by
-    have := abs_sub_abs_le_abs_sub ((x - k * H) + δ) (b.rnd ((x - k * H) + δ))
-    rw [abs_sub_comm] at this; linarith
-  have w₃ : |(x - k * H) + δ| ≤ 0.7854002 + 1 / 2 ^ 60 := (abs_add_le _ _).trans (add_le_add r₁ kε')
+  have w₂ : |(x - k * H) + δ| ≤ |b.rnd ((x - k * H) + δ)| + |b.rnd ((x - k * H) + δ) - ((x - k * H) + δ)| :=
+    abs_right_le _ _
   set rc := b.rnd ((x - k * H) + δ)
-  have w₄ : |rc| ≤ |(x - k * H) + δ| + |rc - ((x - k * H) + δ)| := by
-    calc |rc| = |((x - k * H) + δ) + (rc - ((x - k * H) + δ))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  refine ⟨by rw [U_val] at *; linarith, by linarith, ?_⟩
+  have w₄ : |rc| ≤ |(x - k * H) + δ| + |rc - ((x - k * H) + δ)| := abs_left_le _ _
+  refine ⟨by tri, by tri, ?_⟩
   calc |rc - (x - k * H)| = |(rc - ((x - k * H) + δ)) + δ| := by congr 1; ring
     _ ≤ |rc - ((x - k * H) + δ)| + |δ| := abs_add_le _ _
     _ ≤ _ := by
-      have := abs_nonneg rc
-      rw [U_val] at *; linarith
+      tri
 
 /-! ## The kernel -/
 
@@ -397,9 +388,7 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
   unfold Machine.trig
   dsimp only
   have hη := η_pos
-  have hη' := Build.η_le_U
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) :=
-    Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have m₀ : (0 : ℝ) < max 1 |x| := lt_of_lt_of_le one_pos (le_max_left _ _)
   have hA' : 1.2 * 2 ^ (-109 : ℤ) * max 1 |x| ≤ AbsX * max 1 |x| := by gcongr
   have hZ := zTrig_val
@@ -413,7 +402,6 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
     have p₁ := sinPoly_err b (by omega) hS.2 r₁
     have p₂ := le_abs_sin r₁
     obtain ⟨e₀, e₁⟩ := sinPolyErr_le hS.1 hS.2
-    have e₀' : (0 : ℝ) ≤ ((sinPolyErr NS : ℚ) : ℝ) := by exact_mod_cast e₀
     have e₁' : ((sinPolyErr NS : ℚ) : ℝ) ≤ 1 / 1024 := by
       have : ((sinPolyErr NS : ℚ) : ℝ) ≤ ((1 / 1024 : ℚ) : ℝ) := Rat.cast_le.2 e₁
       norm_num at this ⊢; exact this
@@ -438,43 +426,21 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
     have rel' : X + U ≤ 1.001 * Rel := by
       have : X + U = ep / mn + U + U / mn := by rw [hX]; ring
       linarith
-    have A₀ := abs_nonneg r
     have V₀ := abs_nonneg v
     -- |v| is not much below mn·|r|
     have lower : 0.998 * (mn * |r|) ≤ |v| + η := by
-      have a₁ : |sin r| ≤ |w| + |w - sin r| := by
-        calc |sin r| = |w - (w - sin r)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      have a₂ : |w| ≤ |v| + |v - w| := by
-        calc |w| = |v - (v - w)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have a₁ : |sin r| ≤ |w| + |w - sin r| := by tri
+      have a₂ : |w| ≤ |v| + |v - w| := by tri
       have a₃ : |r| * ep ≤ |r| * (1 / 1024) := by gcongr
       have a₄ : 0.897 * |r| ≤ mn * |r| := by gcongr; rw [hm]; norm_num
       rw [U_val] at *; linarith
     have main : |r| * (ep + U) ≤ 1.0021 * (|v| + η) * X := by
       calc |r| * (ep + U) = mn * |r| * X := by rw [← hXm]; ring
         _ ≤ 1.0021 * (|v| + η) * X := mul_le_mul_of_nonneg_right (by linarith) X₀
-    have wv : |w| ≤ 1.0001 * |v| + 2 * η := by
-      have : |w| ≤ |v| + |v - w| := by
-        calc |w| = |v - (v - w)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      rw [U_val] at *; linarith
+    have wv : |w| ≤ 1.0001 * |v| + 2 * η := by tri
     have hXη : X * η ≤ η := by nlinarith
     have hRV : (X + U) * |v| ≤ 1.001 * Rel * |v| := by gcongr
-    have total : |v - sin r'| ≤ |v - w| + |w - sin r| + |sin r - sin r'| := by
-      calc |v - sin r'| = |(v - w) + (w - sin r) + (sin r - sin r')| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
-    have UA : 0 ≤ U * |r| := mul_nonneg U_pos.le A₀
-    have UV : 0 ≤ U * |v| := mul_nonneg U_pos.le V₀
-    have XV : 0 ≤ X * |v| := mul_nonneg X₀ V₀
-    have Uw : U * |w| ≤ 1.0001 * (U * |v|) + η := by rw [U_val] at *; linarith
-    have epA : 0 ≤ |r| * ep := by positivity
-    have mainA : 1.0001 * (|r| * ep + U * |r|) ≤ 1.0023 * (X * |v|) + 2 * η := by
-      have : |r| * (ep + U) = |r| * ep + U * |r| := by ring
-      have : 1.0021 * (|v| + η) * X = 1.0021 * (X * |v|) + 1.0021 * (X * η) := by ring
-      linarith
-    have hRV' : X * |v| + U * |v| ≤ 1.001 * (Rel * |v|) := by linarith
-    linarith
+    tri
   have cosCase : IsDouble (b.cosPoly NC r) ∧ |b.cosPoly NC r - cos r'|
       ≤ 1.02 * (Rel * |b.cosPoly NC r| + AbsX * max 1 |x| + 2 ^ (-500 : ℤ)) := by
     constructor
@@ -499,9 +465,7 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
       rw [cos_sub_cos, abs_mul, abs_mul, abs_neg, abs_two]
       have a₁ := abs_sin_le_abs (x := (r + r') / 2)
       have a₂ := abs_sin_le_abs (x := (r - r') / 2)
-      have a₃ : |(r + r') / 2| ≤ 102944 / 131072 := by
-        rw [abs_div, abs_two, div_le_iff₀ (by norm_num)]
-        exact (abs_add_le _ _).trans (by linarith)
+      have a₃ : |(r + r') / 2| ≤ 102944 / 131072 := by tri
       have a₄ : |(r - r') / 2| = |r - r'| / 2 := by rw [abs_div, abs_two]
       calc 2 * |sin ((r + r') / 2)| * |sin ((r - r') / 2)| ≤ 2 * (102944 / 131072) * (|r - r'| / 2) := by
             rw [← a₄]; gcongr; exact a₁.trans a₃
@@ -509,37 +473,20 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
     set v := b.cosPoly NC r
     set ep := ((cosPolyErr NC : ℚ) : ℝ)
     set mn := ((cosMin : ℚ) : ℝ)
-    have mn₀ : 0.707 < mn := by rw [hm]; norm_num
-    have mn₁ : 0 < mn := by linarith
     set X := (ep + U * (102944 / 131072) ^ 2) / mn with hX
     have hXm : X * mn = ep + U * (102944 / 131072) ^ 2 := by rw [hX]; field_simp
     have X₀ : 0 ≤ X := by have := U_pos; positivity
     have rel' : X ≤ 1.001 * Rel := by
       have : X = ep / mn + U * (102944 / 131072) ^ 2 / mn := by rw [hX]; ring
       linarith
-    have lower : 0.998 * mn ≤ |v| := by
-      have : |cos r| ≤ |v| + |v - cos r| := by
-        calc |cos r| = |v - (v - cos r)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      have := le_abs_self (cos r)
-      linarith
     have main : ep + U * (102944 / 131072) ^ 2 ≤ 1.0021 * (|v| * X) := by
       calc _ = mn * X := by rw [← hXm]; ring
-        _ ≤ 1.0021 * |v| * X := mul_le_mul_of_nonneg_right (by linarith) X₀
+        _ ≤ 1.0021 * |v| * X := mul_le_mul_of_nonneg_right (by tri) X₀
         _ = _ := by ring
     have hRV : |v| * X ≤ 1.001 * (Rel * |v|) := by
       calc |v| * X ≤ |v| * (1.001 * Rel) := by gcongr
         _ = _ := by ring
-    have total : |v - cos r'| ≤ |v - cos r| + |cos r - cos r'| := by
-      calc |v - cos r'| = |(v - cos r) + (cos r - cos r')| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    have Ur : U * |r| ≤ U * (102944 / 131072) := by have := U_pos; gcongr; rw [← hR]; exact r₁
-    have part : 102944 / 131072 * |r - r'| ≤ 1.0001 * (U * (102944 / 131072) ^ 2)
-        + (1.2 * 2 ^ (-109 : ℤ) * max 1 |x| + 2 * η) := by
-      have pos : 0 ≤ 1.2 * (2 : ℝ) ^ (-109 : ℤ) * max 1 |x| := by positivity
-      linarith
-    have XV : 0 ≤ |v| * X := by positivity
-    linarith
+    tri
   -- the quadrant and the sign
   split_ifs with h₁ h₂ h₂
   · refine ⟨cosCase.1.neg, ?_⟩; rw [abs_neg, ← neg_sub', abs_neg]; exact cosCase.2
@@ -549,47 +496,38 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
 
 /-! ## What `fp_decide` gets -/
 
-/-- The code's bound, as it is rounded, against its formula. -/
-theorem trigBound_ge (b : Build) {Rel AbsX v x : ℝ} (hR : 0 ≤ Rel) (hA : 0 ≤ AbsX) :
-    2 ^ (-500 : ℤ) ≤ b.trigBound Rel AbsX v x
-      ∧ 0.99 * (Rel * |v| + AbsX * max 1 |x| + 2 ^ (-500 : ℤ)) ≤ b.trigBound Rel AbsX v x := by
-  have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) :=
-    Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
-  have m₀ : (0 : ℝ) ≤ max 1 |x| := le_trans zero_le_one (le_max_left _ _)
-  have h₁ : 0 ≤ Rel * |v| := by positivity
-  have h₂ : 0 ≤ AbsX * max 1 |x| := by positivity
-  have nn : ∀ n (y z : ℝ), 0 ≤ y * z → 0 ≤ b.prod n y z := fun n y z h => by
-    unfold Machine.prod; split_ifs
-    · exact h
-    · exact b.rnd_nonneg h
-  have p₁ := (abs_le.1 (b.prod_err 10 Rel |v|)).1
-  have p₂ := (abs_le.1 (b.prod_err 11 AbsX (max 1 |x|))).1
-  have p₃ := nn 10 _ _ h₁
-  have p₄ := nn 11 _ _ h₂
-  unfold Machine.trigBound
-  rw [e]
+/-- A bound of two products and 2^-500, as it is rounded, against its formula. -/
+theorem prodSum_ge (b : Build) (m n : ℕ) {A x B y : ℝ} (hA : 0 ≤ A) (hx : 0 ≤ x) (hB : 0 ≤ B) (hy : 0 ≤ y) :
+    2 ^ (-500 : ℤ) ≤ b.rnd (b.rnd (b.prod m A x + b.prod n B y) + 1 / 2 ^ 500)
+      ∧ 0.99 * (A * x + B * y + 2 ^ (-500 : ℤ)) ≤ b.rnd (b.rnd (b.prod m A x + b.prod n B y) + 1 / 2 ^ 500) := by
+  have tiny := Build.η_le_500
+  have h₁ := mul_nonneg hA hx; have h₂ := mul_nonneg hB hy
+  have p₁ := (abs_le.1 (b.prod_err m A x)).1
+  have p₂ := (abs_le.1 (b.prod_err n B y)).1
+  have p₃ := b.prod_nonneg m h₁; have p₄ := b.prod_nonneg n h₂
   rw [abs_of_nonneg h₁] at p₁
   rw [abs_of_nonneg h₂] at p₂
-  generalize b.prod 10 Rel |v| = P at *
-  generalize b.prod 11 AbsX (max 1 |x|) = P' at *
+  rw [tiny_eq]
+  generalize b.prod m A x = P at *
+  generalize b.prod n B y = P' at *
   have s₀ := b.rnd_nonneg (add_nonneg p₃ p₄)
   have s₁ := (abs_le.1 (b.rnd_err (P + P'))).1
   rw [abs_of_nonneg (add_nonneg p₃ p₄)] at s₁
   generalize b.rnd (P + P') = S at *
-  have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-  constructor
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
-  · have s₂ := (abs_le.1 (b.rnd_err (S + 2 ^ (-500 : ℤ)))).1
-    rw [abs_of_nonneg (by linarith)] at s₂
-    rw [U_val] at *
-    linarith
+  refine ⟨b.zpow_le_rnd (by linarith), ?_⟩
+  have s₂ := (abs_le.1 (b.rnd_err (S + 2 ^ (-500 : ℤ)))).1
+  rw [abs_of_nonneg (by tri)] at s₂
+  tri
 
-/-- **The kernels of sin and cos keep their bounds**: the value and bound of `fp_attempt` at the double `x'` read for the
-input `x`. `cos` is `sin` a quarter turn on (`shift` 1).
-`Rel` and `AbsX` are the code's constants; `Check.lean` compares them with `trigRel`. -/
+/-- The code's bound, as it is rounded, against its formula. -/
+theorem trigBound_ge (b : Build) {Rel AbsX v x : ℝ} (hR : 0 ≤ Rel) (hA : 0 ≤ AbsX) :
+    2 ^ (-500 : ℤ) ≤ b.trigBound Rel AbsX v x
+      ∧ 0.99 * (Rel * |v| + AbsX * max 1 |x| + 2 ^ (-500 : ℤ)) ≤ b.trigBound Rel AbsX v x :=
+  prodSum_ge b 10 11 hR (abs_nonneg v) hA (by positivity)
+
+/-- **The kernels of sin and cos keep their bounds**: the value and bound of `fp_attempt` at the double `x'` read for
+the input `x`. `cos` is `sin` a quarter turn on (`shift` 1). `Rel` and `AbsX` are the code's constants;
+`Check.lean` compares them with `trigRel`. -/
 theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10)
     (shift : ℤ) {x x' : ℝ} (hx : IsDouble x') (hx' : |x'| ≤ 2 ^ 20 + 1) {Rel AbsX : ℝ}
     (hRel : ((trigRel NS NC : ℚ) : ℝ) ≤ 1.001 * Rel) (hA : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX) {bound : ℝ}
@@ -609,32 +547,26 @@ theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 
       linarith
     have h₂ : ((2 * u : ℚ) : ℝ) ≤ ((trigRel NS NC : ℚ) : ℝ) := by exact_mod_cast h₁
     rw [Rat.cast_mul, u_cast] at h₂
-    have := U_pos
     push_cast at h₂
-    linarith
+    tri
   have R₀ : 0 ≤ Rel := le_trans (by have := U_pos; positivity) relU
   have A₀ : 0 ≤ AbsX := le_trans (by positivity) hA
   obtain ⟨t₁, t₂⟩ := trigBound_ge b (v := b.trig NS NC shift x') (x := x') R₀ A₀
   set v := b.trig NS NC shift x'
   have td : IsDouble (b.trigBound Rel AbsX v x') := b.rnd_double _
   set B := b.trigBound Rel AbsX v x'
-  have m₀ : (0 : ℝ) ≤ max 1 |x'| := le_trans zero_le_one (le_max_left _ _)
-  have Am : 0 ≤ AbsX * max 1 |x'| := by positivity
   have Uv : 1.99 * (U * |v|) ≤ Rel * |v| := by
     calc _ = 1.99 * U * |v| := by ring
       _ ≤ _ := by gcongr
   have p₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-  have UV₀ : 0 ≤ U * |v| := mul_nonneg U_pos.le (abs_nonneg v)
   -- AbsX alone keeps the bound from getting small
   have floor : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX * max 1 |x'| := by
     calc _ ≤ AbsX * 1 := by rw [mul_one]; exact hA
       _ ≤ _ := by gcongr; exact le_max_left _ _
-  have RV₀ : 0 ≤ Rel * |v| := by positivity
   have B₁ : 2 ^ (-109 : ℤ) ≤ B := by
-    have q : (0 : ℝ) < 2 ^ (-109 : ℤ) := by positivity
     generalize (2 : ℝ) ^ (-109 : ℤ) = t at *
     generalize (2 : ℝ) ^ (-500 : ℤ) = t' at *
-    linarith
+    tri
   refine ⟨d, ?_⟩
   rcases hb with ⟨rfl, rfl⟩ | ⟨hi, rfl⟩
   · exact ⟨t₁, by linarith, by linarith, B₁⟩
@@ -643,19 +575,13 @@ theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 
         ≤ |v - sin (x' + shift * (π / 2))| + 1 / 2 ^ 50 * |x'| := by
       have h := abs_sin_sub_sin_le (x' + shift * (π / 2)) (x + shift * (π / 2))
       rw [add_sub_add_right_eq_sub] at h
-      calc _ = |(v - sin (x' + shift * (π / 2))) + (sin (x' + shift * (π / 2)) - sin (x + shift * (π / 2)))| := by
-            congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by linarith)
+      exact (abs_of_add (v - sin (x' + shift * (π / 2))) (sin (x' + shift * (π / 2))
+        - sin (x + shift * (π / 2))) (by ring)).trans (by linarith)
     have X₀ : 0 ≤ 1 / 2 ^ 50 * |x'| := by positivity
     have q₁ := (abs_le.1 (b.prod_err 12 (1 / 2 ^ 50) |x'|)).1
     rw [abs_of_nonneg X₀] at q₁
-    have q₀ : 0 ≤ b.prod 12 (1 / 2 ^ 50) |x'| := by
-      unfold Machine.prod; split_ifs
-      · exact X₀
-      · exact b.rnd_nonneg X₀
-    have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) :=
-      Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-    have hη := η_pos
+    have q₀ : 0 ≤ b.prod 12 (1 / 2 ^ 50) |x'| := b.prod_nonneg _ X₀
+    have tiny := Build.η_le_500
     unfold Machine.inputBound
     generalize b.prod 12 (1 / 2 ^ 50) |x'| = Q at *
     have ge : B ≤ b.rnd (B + Q) := by

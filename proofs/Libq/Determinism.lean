@@ -58,7 +58,8 @@ def Out.guess (o : Out) (steps : List Step) : ℤ :=
 /-- `escalate`: `steps` are W, 2W, 4W and the deep step where the function has one. -/
 def Out.escalate (o : Out) (steps : List Step) : Stored := o.store ((o.firstSlot steps).getD (o.guess steps))
 
-/-- The integer path stores the correctly rounded value where some precision decides, or where its guess is that value. -/
+/-- The integer path stores the correctly rounded value where some precision decides, or where its guess is that value.
+-/
 def Out.Resolves (o : Out) (steps : List Step) (y : ℝ) : Prop :=
   (∃ s ∈ steps, (o.settle s).isSome) ∨ o.store (o.guess steps) = o.correct y
 
@@ -108,9 +109,9 @@ theorem Call.tableEntry_eq (c : Call) (o : Out) {n : ℕ} {s : Stored} (h : c.ta
       rw [← List.take_append_drop n c.steps, List.findSome?_append, hj]; rfl
     simp only [Out.escalate, this, Option.getD_some]
 
-/-- A kernel's result as a fast tier hands it to its decision: `fp_decide`'s value and bound, or `dd_decide`'s constants,
-bound and value index (`FpDecide.lean`); and whether the caller promises that every value lies in range. `past` is a value
-so far past an end that its rounded index `j` lies there too. -/
+/-- A kernel's result as a fast tier hands it to its decision: `fp_decide`'s value and bound,
+or `dd_decide`'s constants, bound and value index (`FpDecide.lean`); and whether the caller promises that every value
+lies in range. `past` is a value so far past an end that its rounded index `j` lies there too. -/
 inductive Attempt
   | double (inRange : Bool) (v bound : ℝ)
   | dd (inRange : Bool) (lo hi margin c bound tHi tLo : ℝ)

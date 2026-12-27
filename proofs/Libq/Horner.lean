@@ -8,8 +8,8 @@ public import Mathlib.Tactic.GCongr
 /-!
 # Horner's rule and its error
 
-`horner` and `horner_error` (include/q/math/detail/fp.hpp): the polynomial `Σ a_k z^k` from its highest coefficient down,
-one fma per step, and a bound of its error that is computed along the same steps, in exact rationals.
+`horner` and `horner_error` (include/q/math/detail/fp.hpp): the polynomial `Σ a_k z^k` from its highest coefficient
+down, one fma per step, and a bound of its error that is computed along the same steps, in exact rationals.
 -/
 
 @[expose] public section
@@ -77,8 +77,6 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
     (hc : ∀ i < n, |c (j + i) - a (j + i)| ≤ e (j + i) * |(a (j + i) : ℝ)|) :
     |polyFrom (fun k => (a k : ℝ)) z n j| ≤ ((hornerBound a e Z Dz n j).1 : ℚ)
       ∧ |b.horner c z' n j - polyFrom (fun k => (a k : ℝ)) z n j| ≤ ((hornerBound a e Z Dz n j).2 : ℚ) := by
-  have hZ' : (0 : ℝ) ≤ Z := by exact_mod_cast hZ
-  have hD' : (0 : ℝ) ≤ Dz := by exact_mod_cast hD
   induction n generalizing j with
   | zero => simp [Machine.horner, polyFrom, hornerBound]
   | succ n ih =>
@@ -108,11 +106,7 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
       generalize ((hornerBound a e Z Dz (n + 1) (j + 1)).2 : ℝ) = E at *
       generalize b.horner c z' (n + 1) (j + 1) = h at *
       generalize polyFrom (fun k => (a k : ℝ)) z (n + 1) (j + 1) = p at *
-      have z₁ : |z'| ≤ Z * (1 + Dz) := by
-        calc |z'| = |z + (z' - z)| := by congr 1; ring
-          _ ≤ |z| + |z' - z| := abs_add_le _ _
-          _ ≤ Z + Dz * Z := add_le_add hz hz'
-          _ = _ := by ring
+      have z₁ : |z'| ≤ Z * (1 + Dz) := by tri
       have mag : |p * z + a j| ≤ P * Z + |(a j : ℝ)| := by
         refine (abs_add_le _ _).trans ?_
         rw [abs_mul]; gcongr
@@ -127,14 +121,19 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
       set S := h * z' + c j
       set T := p * z + (a j : ℝ)
       set B := E * Z * (1 + Dz) + P * Z * Dz + |(a j : ℝ)| * e j
-      have hS : |S| ≤ P * Z + |(a j : ℝ)| + B := by
-        calc |S| = |T + (S - T)| := by congr 1; ring
-          _ ≤ |T| + |S - T| := abs_add_le _ _
-          _ ≤ _ := add_le_add mag err
+      have hS : |S| ≤ P * Z + |(a j : ℝ)| + B := by tri
       calc |b.rnd S - T| = |(b.rnd S - S) + (S - T)| := by congr 1; ring
         _ ≤ |b.rnd S - S| + |S - T| := abs_add_le _ _
         _ ≤ (U * |S| + η) + B := add_le_add (b.rnd_err S) err
         _ ≤ (U * (P * Z + |(a j : ℝ)| + B) + 1 / 2 ^ 200) + B := by have := U_pos; gcongr
         _ = _ := by ring
+
+/-- `horner_err` with its two bounds computed: `a` for the magnitude, `e·u` for the error. -/
+theorem horner_le {P Q a' e' : ℝ} {A B : ℚ} (h : |P| ≤ A ∧ |Q| ≤ B) (a e : ℚ) (v : A ≤ a ∧ B ≤ e * u)
+    (ha : (a : ℝ) ≤ a' := by norm_num) (he : (e : ℝ) ≤ e' := by norm_num) : |P| ≤ a' ∧ |Q| ≤ e' * U := by
+  have w₁ := (Rat.cast_le (K := ℝ)).2 v.1
+  have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
+  rw [Rat.cast_mul, u_cast] at w₂
+  exact ⟨h.1.trans (w₁.trans ha), h.2.trans (w₂.trans (mul_le_mul_of_nonneg_right he U_pos.le))⟩
 
 end Libq

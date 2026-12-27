@@ -65,46 +65,15 @@ end Machine
 
 theorem piTrigBound_ge (b : Build) {Rel v r : ℝ} (hR : 0 ≤ Rel) :
     2 ^ (-500 : ℤ) ≤ b.piTrigBound Rel v r
-      ∧ 0.99 * (Rel * |v| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ)) ≤ b.piTrigBound Rel v r := by
-  have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) :=
-    Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
-  have h₁ : 0 ≤ Rel * |v| := by positivity
-  have h₂ : 0 ≤ 1 / 2 ^ 50 * |r| := by positivity
-  have nn : ∀ n (y z : ℝ), 0 ≤ y * z → 0 ≤ b.prod n y z := fun n y z h => by
-    unfold Machine.prod; split_ifs
-    · exact h
-    · exact b.rnd_nonneg h
-  have p₁ := (abs_le.1 (b.prod_err 10 Rel |v|)).1
-  have p₂ := (abs_le.1 (b.prod_err 11 (1 / 2 ^ 50) |r|)).1
-  have p₃ := nn 10 _ _ h₁
-  have p₄ := nn 11 _ _ h₂
-  unfold Machine.piTrigBound
-  rw [e]
-  rw [abs_of_nonneg h₁] at p₁
-  rw [abs_of_nonneg h₂] at p₂
-  generalize b.prod 10 Rel |v| = P at *
-  generalize b.prod 11 (1 / 2 ^ 50) |r| = P' at *
-  have s₀ := b.rnd_nonneg (add_nonneg p₃ p₄)
-  have s₁ := (abs_le.1 (b.rnd_err (P + P'))).1
-  rw [abs_of_nonneg (add_nonneg p₃ p₄)] at s₁
-  generalize b.rnd (P + P') = S at *
-  have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
-  constructor
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
-  · have s₂ := (abs_le.1 (b.rnd_err (S + 2 ^ (-500 : ℤ)))).1
-    rw [abs_of_nonneg (by linarith)] at s₂
-    rw [U_val] at *
-    linarith
+      ∧ 0.99 * (Rel * |v| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ)) ≤ b.piTrigBound Rel v r :=
+  prodSum_ge b 10 11 hR (abs_nonneg v) (by positivity) (abs_nonneg r)
 
 /-- sin's polynomial at r against sin ρ, for ρ within 3·U·|r| of r: its error relative to the value, and the move. -/
 theorem piSin_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 9) {Rel : ℝ}
     (hR : ((sinPolyErr N / sinMin : ℚ) : ℝ) ≤ 1.001 * Rel) {r ρ : ℝ} (r₁ : |r| ≤ rTrig) (hd : |r - ρ| ≤ 3 * U * |r|) :
     |b.sinPoly N r - sin ρ| ≤ 1.02 * (Rel * |b.sinPoly N r| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ)) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have hU := U_val; have hη := η_pos
+  have tiny := Build.η_le_500
   have p₁ := sinPoly_err b (by omega) hN.2 r₁
   have p₂ := le_abs_sin r₁
   obtain ⟨e₀, e₁⟩ := sinPolyErr_le hN.1 hN.2
@@ -119,25 +88,17 @@ theorem piSin_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 9) {Rel : ℝ}
   set v := b.rnd w
   set ep := ((sinPolyErr N : ℚ) : ℝ)
   set mn := ((sinMin : ℚ) : ℝ)
-  have mn₀ : 0.897 ≤ mn := by rw [hm]; norm_num
   have v₁ := b.rnd_err w
   have sr := abs_sin_le_abs (x := r)
   have s₁ := abs_sin_sub_sin_le r ρ
-  have A₀ := abs_nonneg r
   -- |w| ≤ (1 + ep)·|r|, and |r| from |v|
   have w₁ : |w| ≤ 1.001 * |r| := by
-    have : |w| ≤ |sin r| + |w - sin r| := by
-      calc |w| = |sin r + (w - sin r)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |w| ≤ |sin r| + |w - sin r| := by tri
     have : |r| * ep ≤ |r| * (1 / 1024) := by gcongr
-    linarith
+    tri
   have lower : (mn - 0.0011) * |r| ≤ |v| + η := by
-    have : |sin r| ≤ |v| + |v - w| + |w - sin r| := by
-      calc |sin r| = |v - (v - w) - (w - sin r)| := by congr 1; ring
-        _ ≤ |v - (v - w)| + |w - sin r| := abs_sub _ _
-        _ ≤ |v| + |v - w| + |w - sin r| := by gcongr; exact abs_sub _ _
+    have : |sin r| ≤ |v| + |v - w| + |w - sin r| := by tri
     have : |r| * ep ≤ |r| * (1 / 1024) := by gcongr
-    have : U * |w| ≤ U * (1.001 * |r|) := by gcongr
     rw [hU] at *; nlinarith
   have rv : |r| ≤ 1.0013 / mn * (|v| + η) := by
     rw [div_mul_eq_mul_div, le_div_iff₀ (by linarith)]
@@ -149,8 +110,7 @@ theorem piSin_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 9) {Rel : ℝ}
   calc |v - sin ρ| = |(v - w) + (w - sin r) + (sin r - sin ρ)| := by congr 1; ring
     _ ≤ |v - w| + |w - sin r| + |sin r - sin ρ| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
     _ ≤ (U * (1.001 * |r|) + η) + |r| * ep + 3 * U * |r| := by
-        have : U * |w| ≤ U * (1.001 * |r|) := by gcongr
-        linarith
+        tri
     _ ≤ _ := by
         have : 1.0013 * (ep / mn) * (|v| + η) ≤ 1.0013 * (1.001 * Rel) * |v| + 1.0013 * (1 / 800) * η := by
           have : 0 ≤ |v| := abs_nonneg _
@@ -162,7 +122,6 @@ theorem piSin_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 9) {Rel : ℝ}
 theorem piCos_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 10) {Rel : ℝ}
     (hR : ((cosPolyErr N / cosMin : ℚ) : ℝ) ≤ 1.001 * Rel) {r ρ : ℝ} (r₁ : |r| ≤ rTrig) (hd : |r - ρ| ≤ 3 * U * |r|) :
     |b.cosPoly N r - cos ρ| ≤ 1.02 * (Rel * |b.cosPoly N r| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ)) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
   obtain ⟨c₁, c₂⟩ := cosPoly_rel b hN r₁
   set e := ((cosPolyErr N / cosMin : ℚ) : ℝ)
   have e₀ : 0 ≤ e := by
@@ -178,16 +137,11 @@ theorem piCos_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 10) {Rel : ℝ}
       have h₂ : (7 / 10 : ℚ) ≤ cosMin := by decide +kernel
       rw [div_le_iff₀ (by linarith)]; nlinarith
     have h : ((cosPolyErr N / cosMin : ℚ) : ℝ) ≤ ((1 / 600 : ℚ) : ℝ) := Rat.cast_le.2 this
-    rw [show ((1 / 600 : ℚ) : ℝ) = 1 / 600 by norm_num] at h
-    exact h
+    tri
   set v := b.cosPoly N r
-  have cr : 0 ≤ cos r := by linarith
-  have vv : |cos r| ≤ |v| + |v - cos r| := by
-    calc |cos r| = |v - (v - cos r)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
+  have vv : |cos r| ≤ |v| + |v - cos r| := by tri
   have k : |v - cos r| ≤ 1.002 * e * |v| := by
     have : |v - cos r| ≤ e * (|v| + |v - cos r|) := c₁.trans (by gcongr)
-    have : (1 - e) * |v - cos r| ≤ e * |v| := by linarith
     have : |v - cos r| ≤ e * |v| / (1 - e) := by rw [le_div_iff₀ (by linarith)]; linarith
     refine this.trans ?_
     rw [div_le_iff₀ (by linarith)]
@@ -200,15 +154,12 @@ theorem piCos_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 10) {Rel : ℝ}
     _ ≤ _ := by
         have t : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
         have : 1.002 * e * |v| ≤ 1.002 * (1.001 * Rel) * |v| := by gcongr
-        have R₀ : 0 ≤ Rel := by linarith
-        have : 0 ≤ Rel * |v| := mul_nonneg R₀ (abs_nonneg v)
-        rw [hU] at *; nlinarith [abs_nonneg r, abs_nonneg v]
+        tri
 
 /-- r = rem·fl(π/(2B)) against the reduced angle π·rem/(2B): within 3·U·|r|, and |r| ≤ r_trig. -/
 theorem piTrigR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52) (hr : 2 * |rem| ≤ B) :
     |b.piTrigR rem B - π * rem / (2 * B)| ≤ 3 * U * |b.piTrigR rem B| ∧ |b.piTrigR rem B| ≤ rTrig := by
-  have hU := U_val; have U₀ := U_pos; have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
-  have B₀ : (0 : ℝ) < B := by exact_mod_cast hB
+  have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
   have B₁ : (B : ℝ) ≤ 2 ^ 52 := by exact_mod_cast hB'.le
   have rB : 2 * |(rem : ℝ)| ≤ B := by exact_mod_cast hr
   have hR := rTrig_val
@@ -223,8 +174,7 @@ theorem piTrigR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B < 2 
   have n₁ : (1 : ℝ) ≤ |(rem : ℝ)| := by exact_mod_cast Int.one_le_abs hn
   have P : Rel ((piDouble : ℚ) : ℝ) π 0.36 := ⟨pi_pos, by
     have := piDouble_near
-    have : 1.104 * U ≤ 0.36 * U * π := by nlinarith
-    linarith⟩
+    tri⟩
   have B2 : Rel (2 * (B : ℝ)) (2 * B) 0 := Rel.refl (by positivity)
   have c := (P.div B2 (by norm_num) (by norm_num)).rnd b (by norm_num)
     (low (by rw [div_le_div_iff₀ (by positivity) (by positivity)]; nlinarith))
@@ -254,35 +204,27 @@ theorem piTrigR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B < 2 
     rw [hY, show π / 4 = B / 2 * (π / (2 * B)) by field_simp; ring]
     gcongr; linarith
   have E := m.err
-  have Y₀ := m.pos
   obtain ⟨w₁, w₂⟩ := m.bounds (by norm_num)
   have wp : 0 < w := lt_of_lt_of_le (by positivity) w₁
   rw [s₁, s₂, abs_of_pos wp]
   constructor
-  · calc |w - Y| ≤ (0 + (0.36 + 0 + 0.002 + 1.001) + 0.001 + 1.001) * U * Y := E
-      _ ≤ 3 * U * w := by
-          have : 2.4 * U * Y ≤ 2.4 * U * (w / 0.9999999) := by
-            gcongr; rw [le_div_iff₀ (by norm_num)]; linarith
-          rw [hU] at *; norm_num at *; nlinarith
+  · tri
   · rw [hR]; nlinarith
 
 theorem cosPoly_double (b : Build) {N : ℕ} (hN : 2 ≤ N) (r : ℝ) : IsDouble (b.cosPoly N r) := by
   obtain ⟨n, rfl⟩ : ∃ n, N = n + 2 := ⟨N - 2, by omega⟩
   unfold Machine.cosPoly; rw [Machine.horner]; exact b.rnd_double _
 
-set_option maxHeartbeats 2000000 in
 /-- **sin and cos on the double tier** of t = j·A/B half turns, for 0 < B < 2^52: within `pi_trig_double`'s bound. -/
 theorem piTrig_kernel (b : Build) (size : TrigSize) (cosine : Bool) (ja : ℤ) {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52) :
     KernelResult (b.piTrigDouble size.NS size.NC cosine (piQuarter ja B).1 (piQuarter ja B).2 B)
       (b.piTrigBound size.Rel (b.piTrigDouble size.NS size.NC cosine (piQuarter ja B).1 (piQuarter ja B).2 B)
         (b.piTrigR (piQuarter ja B).2 B)) (piTrigValue cosine (ja / B)) := by
-  have hU := U_val; have U₀ := U_pos
   obtain ⟨e2, rb⟩ := piQuarter_spec ja hB
   obtain ⟨d, r₁⟩ := piTrigR_err b hB hB' rb
   set k := (piQuarter ja B).1
   set rem := (piQuarter ja B).2
   set r := b.piTrigR rem B
-  have B₀ : (0 : ℝ) < B := by exact_mod_cast hB
   set n : ℤ := k + if cosine then 1 else 0 with hn
   have ey : piTrigValue cosine (ja / B) = sin (π * rem / (2 * B) + n * (π / 2)) := by
     unfold piTrigValue
@@ -292,7 +234,6 @@ theorem piTrig_kernel (b : Build) (size : TrigSize) (cosine : Bool) (ja : ℤ) {
     have : (ja : ℝ) = (k * B + rem) / 2 := by linarith
     rw [this]; field_simp; ring
   -- what the code's Rel covers
-  have nn : ∀ q : ℚ, 0 ≤ q → (0 : ℝ) ≤ q := fun q h => by exact_mod_cast h
   have u₀ : (0 : ℚ) ≤ u := by unfold u; norm_num
   have smin : (0 : ℚ) < sinMin := by decide +kernel
   have cmin : (0 : ℚ) < cosMin := by decide +kernel
@@ -326,7 +267,7 @@ theorem piTrig_kernel (b : Build) (size : TrigSize) (cosine : Bool) (ja : ℤ) {
     push_cast at this; rw [u_cast] at this; exact this
   have sc := piSin_case b size.hS hRs r₁ d
   have cc := piCos_case b size.hC hRc r₁ d
-  have R₀ : 0 ≤ size.Rel := by linarith
+  have R₀ : 0 ≤ size.Rel := by tri
   -- the quadrant
   have key : ∀ (p Y : ℝ), IsDouble p → |p - Y| ≤ 1.02 * (size.Rel * |p| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ)) →
       ∀ c : Prop, [Decidable c] → KernelResult (if c then -p else p) (b.piTrigBound size.Rel (if c then -p else p) r)
@@ -343,8 +284,7 @@ theorem piTrig_kernel (b : Build) (size : TrigSize) (cosine : Bool) (ja : ℤ) {
       have : 0 ≤ 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ) := by positivity
       nlinarith [abs_nonneg p]
     · rw [dv]
-      have : 0 ≤ size.Rel * |p| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ) := by positivity
-      linarith
+      tri
   rw [ey, sin_quadrant]
   unfold Machine.piTrigDouble
   dsimp only
@@ -364,14 +304,14 @@ theorem isDouble_two_mul_nat {B : ℕ} (h : B < 2 ^ 52) : IsDouble (2 * (B : ℝ
 
 /-- r as a pair, against the reduced angle π·rem/(2B): within 2^-100·|r| and a few least doubles, and |r| ≤ 1. -/
 theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52) (hr : 2 * |rem| ≤ B) :
-    (b.piTrigPairR rem B).Ok ∧ |(b.piTrigPairR rem B).val - π * rem / (2 * B)| ≤ 1 / 2 ^ 100 * |(b.piTrigPairR rem B).hi| + 8 * η
+    (b.piTrigPairR rem B).Ok
+      ∧ |(b.piTrigPairR rem B).val - π * rem / (2 * B)| ≤ 1 / 2 ^ 100 * |(b.piTrigPairR rem B).hi| + 8 * η
       ∧ |(b.piTrigPairR rem B).hi| ≤ 1 := by
-  have hU := U_val; have hη := η_pos; have hη' := η_le_200
+  have hU := U_val
   have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
   have B₀ : (1 : ℝ) ≤ B := by exact_mod_cast hB
   have B₁ : (B : ℝ) ≤ 2 ^ 52 := by exact_mod_cast hB'.le
   have rB : 2 * |(rem : ℝ)| ≤ B := by exact_mod_cast hr
-  have R₀ := abs_nonneg (rem : ℝ)
   obtain ⟨p₁, P₁, Ph₁, Ph₂⟩ := ddPi_err b
   have Ph : |b.ddPi.hi| ≤ 3.16 ∧ 3.13 ≤ |b.ddPi.hi| := ⟨Ph₂, Ph₁⟩
   set P := b.ddPi
@@ -393,31 +333,24 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
   set τ : ℝ := (rem : ℝ) / (2 * B) with hτ
   have τ₁ : |τ| ≤ 1 / 4 := by
     rw [hτ, abs_div, abs_of_pos (by linarith : (0 : ℝ) < 2 * B), div_le_iff₀ (by linarith)]; linarith
-  have T₀ := abs_nonneg τ
   have remτ : (rem : ℝ) = τ * (2 * B) := by rw [hτ]; field_simp
   have cv : |c.val * (2 * B) - π| ≤ 75 / 2 ^ 106 := by
-    have t : |c.val * (2 * B) - π| ≤ |c.val * (2 * B) - P.val| + |P.val - π| := by
-      calc _ = |(c.val * (2 * B) - P.val) + (P.val - π)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have t : |c.val * (2 * B) - π| ≤ |c.val * (2 * B) - P.val| + |P.val - π| := abs_sub_le _ _ _
     have : 21.5 * (1 / 2 ^ 53 * (1 / 2 ^ 53)) * |P.hi| ≤ 21.5 * (1 / 2 ^ 53 * (1 / 2 ^ 53)) * 3.16 := by gcongr
     norm_num at *; linarith
   have ch : |c.hi| * (2 * B) ≤ 3.2 := by
     have h₁ := c₁.hi_le
-    have h₂ : |c.val| * (2 * B) = |c.val * (2 * B)| := by rw [abs_mul, abs_of_pos (by linarith : (0 : ℝ) < 2 * B)]
     have h₃ := abs_sub_abs_le_abs_sub (c.val * (2 * B)) π
     rw [abs_of_pos pi_pos] at h₃
     have h₄ : |c.hi| * (2 * B) ≤ (1 + 2 * U) * |c.val| * (2 * B) := by
       gcongr
-    have : (75 : ℝ) / 2 ^ 106 ≤ 1 / 2 ^ 20 := by norm_num
-    have h₅ : |c.val| * (2 * B) ≤ 3.1417 := by rw [h₂]; linarith
-    have h₆ : 0 ≤ |c.val| * (2 * B) := by positivity
     calc _ ≤ _ := h₄
       _ = (1 + 2 * U) * (|c.val| * (2 * B)) := by ring
       _ ≤ _ := by rw [hU]; norm_num at *; linarith
   -- the product with rem
   have rd : IsDouble (rem : ℝ) := by
     have := short_double (k := rem) (m := 1) (e := 0) (by
-      rw [abs_one, mul_one]; have : (B : ℤ) < 2 ^ 52 := by exact_mod_cast hB'
+      rw [abs_one, mul_one]
       norm_num; omega) (by norm_num)
     simpa using this
   obtain ⟨r₁, r₂⟩ := b.ddMulOne_err c₁ rd
@@ -432,12 +365,11 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
     have : c.val * rem - π * rem / (2 * B) = (c.val * (2 * B) - π) * τ := by rw [remτ]; field_simp
     rw [this, abs_mul]; gcongr
   have e₃ : |r.val - π * rem / (2 * B)| ≤ 85 / 2 ^ 106 * |τ| + 4 * η := by
-    have t : |r.val - π * rem / (2 * B)| ≤ |r.val - c.val * rem| + |c.val * rem - π * rem / (2 * B)| := by
-      calc _ = |(r.val - c.val * rem) + (c.val * rem - π * rem / (2 * B))| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have t : |r.val - π * rem / (2 * B)| ≤ |r.val - c.val * rem| + |c.val * rem - π * rem / (2 * B)| :=
+      abs_of_add (r.val - c.val * rem) (c.val * rem - π * rem / (2 * B)) (by ring)
     rw [UU_val] at r₂
     generalize |c.hi| * |(rem : ℝ)| = z at e₁ r₂
-    linarith
+    tri
   have ρ : |π * rem / (2 * B)| = π * |τ| := by
     rw [show π * rem / (2 * B) = π * τ by rw [hτ]; ring, abs_mul, abs_of_pos pi_pos]
   have v₁ := abs_sub_abs_le_abs_sub r.val (π * rem / (2 * B))
@@ -449,18 +381,18 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
   have πτ : 3.14 * |τ| ≤ π * |τ| ∧ π * |τ| ≤ 3.15 * |τ| := by constructor <;> gcongr <;> linarith
   refine ⟨r₁, ?_, ?_⟩
   · rw [hU] at h₂; norm_num at *; linarith
-  · rw [hU] at h₁; norm_num at *; linarith
+  · tri
 
-theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : ℤ) {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52)
+theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : ℤ) {B : ℕ} (hB : 0 < B)
+    (hB' : B < 2 ^ 52)
     (full : Bool) :
     DdResult (b.piTrigPair full cosine (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
       (b.piTrigPairBound (size.Abs full) size.Red (piQuarter ja B).2 (B : ℝ)) (piTrigValue cosine (ja / B)) := by
-  have hU := U_val; have hη := η_pos; have hη' := η_le_200
+  have hη' := η_le_200
   obtain ⟨e2, rb⟩ := piQuarter_spec ja hB
   obtain ⟨r₁, r₂, r₃⟩ := piTrigPairR_err b hB hB' rb
   set k := (piQuarter ja B).1
   set rem := (piQuarter ja B).2
-  have B₀ : (0 : ℝ) < B := by exact_mod_cast hB
   set n : ℤ := k + if cosine then 1 else 0 with hn
   have ey : piTrigValue cosine (ja / B) = sin (π * rem / (2 * B) + n * (π / 2)) := by
     unfold piTrigValue
@@ -502,20 +434,21 @@ theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : 
   have rel : ((DdReading.rel (.ratio 0 1) : ℚ) : ℝ) = 1 / 2 ^ 100 := by norm_num [DdReading.rel]
   rw [mul_one, rel] at total
   set A := b.ddInputBound (.ratio 0 1) (b.ddTrigBound (size.Abs full) size.Red r.hi) r.hi 1
-  have q₀ : 0 ≤ 1 / 2 ^ 100 * |r.hi| := by positivity
-  have move : |sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ |r.val - ρ| := by
-    convert abs_sin_sub_sin_le (r.val + (if odd then 1 else 0) * (π / 2)) (ρ + (if odd then 1 else 0) * (π / 2)) using 2; ring
-  have close : |v.val - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ 1.2 * A := by
-    calc _ = |(v.val - sin (r.val + (if odd then 1 else 0) * (π / 2)))
-          + (sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2)))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have move : |sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))|
+    ≤ |r.val - ρ| := by
+    convert abs_sin_sub_sin_le (r.val + (if odd then 1 else 0) * (π / 2))
+      (ρ + (if odd then 1 else 0) * (π / 2)) using 2; ring
+  have close : |v.val - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ 1.2 * A :=
+    (abs_of_add (v.val - sin (r.val + (if odd then 1 else 0) * (π / 2))) (sin (r.val + (if odd then 1 else 0) * (π / 2))
+      - sin (ρ + (if odd then 1 else 0) * (π / 2))) (by ring)).trans (by tri)
   have quarter : sin (ρ + (if odd then 1 else 0) * (π / 2)) = if n % 4 % 2 = 1 then cos ρ else sin ρ := by
     by_cases h : n % 4 % 2 = 1
-    · rw [show odd = true from hodd.trans (decide_eq_true h), ite_eq_left h, ite_eq_left rfl, one_mul, sin_add_pi_div_two]
-    · rw [show odd = false from hodd.trans (decide_eq_false h), ite_eq_right h, ite_eq_right (by simp), zero_mul, add_zero]
+    · rw [show odd
+        = true from hodd.trans (decide_eq_true h), ite_eq_left h, ite_eq_left rfl, one_mul, sin_add_pi_div_two]
+    · rw [show odd
+        = false from hodd.trans (decide_eq_false h), ite_eq_right h, ite_eq_right (by simp), zero_mul, add_zero]
   rw [quarter] at close
-  have A₁ : 0 ≤ A := by linarith
+  have A₁ : 0 ≤ A := by tri
   generalize (if n % 4 % 2 = 1 then cos ρ else sin ρ) = Y at close ⊢
   split_ifs with h₂
   · refine ⟨k₁.neg, A₁, ?_⟩
@@ -561,7 +494,6 @@ theorem sin_sixth (m : ℕ) (m₁ : m < 12) (h : twiceSin.getD m 0 ≠ 3) :
 theorem sin_mul_pi_div_six (M : ℤ) (h : twiceSin.getD (M % 12).toNat 0 ≠ 3) :
     sin (π * M / 6) = (twiceSin.getD (M % 12).toNat 0 : ℝ) / 2 := by
   have hm₀ : 0 ≤ M % 12 := Int.emod_nonneg M (by norm_num)
-  have hm₁ : M % 12 < 12 := Int.emod_lt_of_pos M (by norm_num)
   have e : π * M / 6 = π * ((M % 12).toNat : ℝ) / 6 + ((M / 12 : ℤ) : ℝ) * (2 * π) := by
     have : (M : ℝ) = ((M % 12).toNat : ℝ) + 12 * ((M / 12 : ℤ) : ℝ) := by
       have := Int.emod_add_mul_ediv M 12
@@ -593,7 +525,6 @@ theorem piTrigExact_spec (cosine : Bool) {num : ℤ} {den : ℕ} (hd : 0 < den) 
   unfold piTrigValue
   rw [t]
   have m₀ : 0 ≤ M % 12 := Int.emod_nonneg M (by norm_num)
-  have m₁ : M % 12 < 12 := Int.emod_lt_of_pos M (by norm_num)
   cases cosine
   · simp only [Bool.false_eq_true, ite_false, zero_mul, add_zero] at h₂ ⊢
     rw [show π * (M / 6 : ℝ) = π * M / 6 by ring, sin_mul_pi_div_six M h₂]; push_cast; ring
@@ -659,7 +590,6 @@ theorem piTrig_nz (cosine : Bool) {num : ℤ} {den : ℕ} (hd : 0 < den) (h : pi
   obtain ⟨K, hK⟩ := Real.sin_eq_zero_iff.1 h0
   have d₀ : (den : ℝ) ≠ 0 := by exact_mod_cast hd.ne'
   have dz : (den : ℤ) ≠ 0 := by exact_mod_cast hd.ne'
-  have π₀ := pi_pos
   set c : ℤ := if cosine then 1 else 0 with hc
   have cv : (if cosine then (1 : ℝ) else 0) = c := by rw [hc]; split_ifs <;> simp
   rw [cv] at hK
@@ -713,10 +643,10 @@ noncomputable def piTrigFpValue (b : Build) (size : TrigSize) (cosine : Bool) (j
 noncomputable def piTrigFpBound (b : Build) (size : TrigSize) (cosine : Bool) (ja : ℤ) (B : ℕ) : ℝ :=
   b.piTrigBound size.Rel (piTrigFpValue b size cosine ja B) (b.piTrigR (piQuarter ja B).2 B)
 
-/-- **sin and cos of an angle with a factor of π store the same result in every build**, for t = num/den with
-den ≤ 2^near (`input_bits` and the factor's bits; the deep step adds 2·near − 16). The double tier and the double-double one
-read t as j·A/B with 0 < B < 2^52 and |j·A| < 2^52 (`pi_scaled::ints`, which keeps the int64 reduction exact). `inRange` as
-in `trig_determinism`: both skip the range check where the output holds every value. -/
+/-- **sin and cos of an angle with a factor of π store the same result in every build**, for t = num/den with den ≤
+2^near (`input_bits` and the factor's bits; the deep step adds 2·near − 16). The double tier and the double-double one
+read t as j·A/B with 0 < B < 2^52 and |j·A| < 2^52 (`pi_scaled::ints`, which keeps the int64 reduction exact).
+`inRange` as in `trig_determinism`: both skip the range check where the output holds every value. -/
 theorem piTrig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     (hr : inRange = true → o.first ≤ o.index (-1) ∧ o.index 1 ≤ o.last) {num : ℤ} {den : ℕ} (hd : 0 < den) {near W : ℕ}
     (hden : den ≤ 2 ^ near) (hnb : near ≤ 1032) (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
@@ -732,12 +662,13 @@ theorem piTrig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
           (b.piTrigPair full cosine (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
           (b.piTrigPairBound (ddSize.Abs full) ddSize.Red (piQuarter ja B).2 (B : ℝ)) = some s))
     (b₁ b₂ : Build) :
-    (piTrigCall cosine num den near W quick).result o fast b₁ = (piTrigCall cosine num den near W quick).result o fast b₂ := by
+    (piTrigCall cosine num den near W quick).result o fast b₁
+      = (piTrigCall cosine num den near W quick).result o fast b₂ := by
   have core : ∀ V ∈ precisions W (2 * near - 16), CoreSpec (piTrigCore cosine num den V)
       (piTrigCall cosine num den near W quick).y (V + 0) := fun V hV => piTrigCore_spec cosine hd (mem_precisions hW hV)
   have holdsOut : inRange = true → o.Holds (piTrigCall cosine num den near W quick).y := fun hi =>
     ⟨(hr hi).1.trans (o.index_mono (neg_one_le_sin _)), (o.index_mono (sin_le_one _)).trans (hr hi).2⟩
-  have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+  have f₀ := o.factor_pos.le
   -- the last precision's interval is far below the part of a notch that the double-double tier's margin leaves
   have narrow : (piTrigCall cosine num den near W quick).Narrow o := by
     obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) (bits := 2 * near - 16) (by omega)

@@ -7,8 +7,8 @@ public import Libq.PowCore
 /-!
 # pow and pow_base store the same result in every build
 
-Calls of `math::pow` for a positive base and of `math::pow_base`, with the kernels of both tiers and the integer path: no
-open hypothesis. No tier answers where |e·ln b| is past 1024; then every build takes the integer path.
+Calls of `math::pow` for a positive base and of `math::pow_base`, with the kernels of both tiers and the integer path:
+no open hypothesis. No tier answers where |e·ln b| is past 1024; then every build takes the integer path.
 -/
 
 @[expose] public section
@@ -19,9 +19,10 @@ open Real
 /-! ## The integer path under the tiers -/
 
 /-- Two positive values below a quarter of a notch round to the same index. -/
-theorem round_small {o : Out} {y₁ y₂ : ℝ} (h₁ : 0 < y₁) (h₂ : 0 < y₂) (s₁ : y₁ * o.factor ≤ 1 / 4) (s₂ : y₂ * o.factor ≤ 1 / 4) :
+theorem round_small {o : Out} {y₁ y₂ : ℝ} (h₁ : 0 < y₁) (h₂ : 0 < y₂) (s₁ : y₁ * o.factor ≤ 1 / 4)
+    (s₂ : y₂ * o.factor ≤ 1 / 4) :
     round o.mode (o.index y₁) = round o.mode (o.index y₂) := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   rw [o.index_eq, o.index_eq]
   have p₁ := mul_pos h₁ f₀
   have p₂ := mul_pos h₂ f₀
@@ -33,14 +34,16 @@ theorem round_small {o : Out} {y₁ y₂ : ℝ} (h₁ : 0 < y₁) (h₂ : 0 < y�
       round_inside hm' (j := 0) (by push_cast; exact p₂) (by push_cast; linarith)]
 
 /-- The last precision of `evaluate` is at least 4W. -/
-theorem precisions_last (W extra : ℕ) : ∃ V, (precisions W extra).getLast? = some V ∧ 4 * W ≤ V ∧ V ∈ precisions W extra := by
+theorem precisions_last (W extra : ℕ) :
+    ∃ V, (precisions W extra).getLast? = some V ∧ 4 * W ≤ V ∧ V ∈ precisions W extra := by
   unfold precisions
   split_ifs with h
   · exact ⟨W + min extra 2048, by simp, h.le, by simp⟩
   · exact ⟨4 * W, by simp, le_rfl, by simp⟩
 
 /-- A value within its error at 4W bits or more, against the result. -/
-theorem powCase_narrow {KMax W V : ℕ} (hW : 16 ≤ W) (hV : 4 * W ≤ V) (hK : KMax ≤ 2048) {a : Approx} {y : ℝ} (y₀ : 0 < y)
+theorem powCase_narrow {KMax W V : ℕ} (hW : 16 ≤ W) (hV : 4 * W ≤ V) (hK : KMax ≤ 2048) {a : Approx} {y : ℝ}
+    (y₀ : 0 < y)
     (h₂ : a.error ≤ 58 + 2 * (V + 12 + KMax)) (h₄ : 2 ^ (-a.scale) ≤ 1.5 * 2 ^ (-((V + 12 + KMax : ℕ) : ℤ)) * y) :
     2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-((KMax + W + 46 : ℕ) : ℤ)) * y := by
   obtain ⟨D, rfl⟩ : ∃ D, V = W + D := ⟨V - W, by omega⟩
@@ -79,7 +82,7 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       ∨ (dd = true ∧ ∃ full, ¬far b full ∧ b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s)
       ∨ more b s)
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨V, last, hV, mem⟩ := precisions_last W extra
   have step : (⟨run V, (quick V).quick, (quick V).K, (quick V).Q, (quick V).shift, false⟩ : Step) ∈ c.steps := by
     rw [hs]; exact List.mem_map.2 ⟨V, mem, rfl⟩
@@ -106,7 +109,8 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
         _ = 2 ^ (-54 : ℤ) := by
           rw [← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
         _ ≤ _ := by rw [U_val]; norm_num
-  refine every_tier_and (inRange := false) (by simp) exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound) (pole := pole)
+  refine every_tier_and (inRange := false) (by simp) exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound)
+    (pole := pole)
     (fun hb b j np hj => ⟨double hb b j np hj, fun _ => ?_⟩) hd (ddv := ddv) (ddb := ddb) (far := far)
     (fun hb b full np => ⟨ddk hb b full np, fun _ => narrow⟩) (hm narrow) hf b₁ b₂
   · -- what a precision decides is right
@@ -137,19 +141,15 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       · exact (mul_le_mul_of_nonneg_right p f₀.le).trans (tiny.trans (by norm_num))
     · refine .inl ⟨_, step, rfl, decide_of_fp b (ho hb) k₁ k₂ k₃ k₄ hj h₁ h₃ ?_⟩
       refine (powCase_narrow hW hV hKM y₀ h₂ h₄).trans ?_
-      have B₀ : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
-      have near : c.y ≤ |value b| + 1.2 * bound b := by
-        have := (abs_le.1 k₄).1; linarith [le_abs_self (value b)]
-      have : U * c.y ≤ 1.01 * bound b := by
-        have : U * c.y ≤ U * (|value b| + 1.2 * bound b) := by have := U_pos; gcongr
-        rw [U_val] at *; linarith
+      have : U * c.y ≤ 1.01 * bound b := by tri
       have p : (2 : ℝ) ^ (-((KMax + W + 46 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
       calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * c.y := by gcongr
         _ ≤ _ := by rw [U_val] at this; norm_num at this ⊢; linarith
 
 /-- Where no tier answers, every build takes the integer path, or its table. -/
 theorem untiered {c : Call} {o : Out} {fast : Build → Option Stored}
-    (hf : ∀ b s, fast b = some s → ∃ n, c.tableEntry o n = some s) (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+    (hf : ∀ b s, fast b = some s → ∃ n, c.tableEntry o n = some s) (b₁ b₂ : Build) :
+    c.result o fast b₁ = c.result o fast b₂ := by
   have all : ∀ b, c.result o fast b = c.integerPath o := fun b => by
     unfold Call.result
     split_ifs
@@ -166,21 +166,19 @@ def Reading.rel : Reading → ℚ
   | .exact => 0
   | .index _ _ _ => 1 / 2 ^ 50
 
-theorem reading_near (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) : IsDouble (rd.double b x)
-    ∧ |rd.double b x - x| ≤ ((rd.rel : ℚ) : ℝ) * |rd.double b x| ∧ 0 ≤ ((rd.rel : ℚ) : ℝ) ∧ ((rd.rel : ℚ) : ℝ) ≤ 1 / 2 ^ 50 := by
+theorem reading_rel (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) : IsDouble (rd.double b x)
+    ∧ |rd.double b x - x| ≤ ((rd.rel : ℚ) : ℝ) * |rd.double b x| ∧ 0 ≤ ((rd.rel : ℚ) : ℝ)
+      ∧ ((rd.rel : ℚ) : ℝ) ≤ 1 / 2 ^ 50 := by
   cases rd with
   | exact => exact ⟨h, by simp [Reading.double, Reading.rel], by simp [Reading.rel], by simp [Reading.rel]⟩
   | index p q j =>
-    obtain ⟨p₀, q₀, -, q₁, e⟩ := h
-    have near := inputDouble_err b p₀ q₀ q₁ j
-    have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-    rw [← e'] at near
+    have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b h).2
     have r : ((Reading.rel (.index p q j) : ℚ) : ℝ) = 1 / 2 ^ 50 := by rw [Reading.rel]; push_cast; rfl
     rw [r]
     exact ⟨b.rnd_double _, near, by positivity, le_rfl⟩
 
-/-- The call `pow(x, e)` for `x > 0`, with an exponent below `2^Mag`, inputs of `bits` and `bitsE` bits, and `PL` limbs for
-an exact power. `KMax` bounds the output (`pow_out_kmax`). -/
+/-- The call `pow(x, e)` for `x > 0`, with an exponent below `2^Mag`, inputs of `bits` and `bitsE` bits,
+and `PL` limbs for an exact power. `KMax` bounds the output (`pow_out_kmax`). -/
 noncomputable def powCall (x e : ℚ) (Mag bits bitsE KMax PL W : ℕ) (quick : ℕ → Quick) : Call where
   y := (x : ℝ) ^ (e : ℝ)
   exact := exactPow PL x e
@@ -196,12 +194,14 @@ noncomputable def powFpBound (b : Build) (size : PowSize) (x e : ℚ) (rdB rdE :
     (powFpValue b size x e rdB rdE) (powY b size x e rdB rdE) (rdE.double b e)
 
 theorem powFp_result (b : Build) (size : PowSize) {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
-    (he : |(e : ℝ)| ≤ 2 ^ 64) {rdB rdE : Reading} (hB : rdB.Fits x) (hE : rdE.Fits e) (gate : rdB = .exact ∨ |(e : ℝ)| ≤ 2 ^ 40)
+    (he : |(e : ℝ)| ≤ 2 ^ 64) {rdB rdE : Reading} (hB : rdB.Fits x) (hE : rdE.Fits e)
+    (gate : rdB = .exact ∨ |(e : ℝ)| ≤ 2 ^ 40)
     (hy : |powY b size x e rdB rdE| ≤ 745) :
-    KernelResult (powFpValue b size x e rdB rdE) (powFpBound b size x e rdB rdE) (exp (e * log x)) ∧ |(e : ℝ) * log x| ≤ 747 := by
+    KernelResult (powFpValue b size x e rdB rdE) (powFpBound b size x e rdB rdE) (exp (e * log x))
+      ∧ |(e : ℝ) * log x| ≤ 747 := by
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
-  obtain ⟨d₁, n₁, b₀, b₁⟩ := reading_near b hB
-  obtain ⟨d₂, n₂, r₀, r₁⟩ := reading_near b hE
+  obtain ⟨d₁, n₁, b₀, b₁⟩ := reading_rel b hB
+  obtain ⟨d₂, n₂, r₀, r₁⟩ := reading_rel b hE
   have g : ((rdB.rel : ℚ) : ℝ) = 0 ∨ |(e : ℝ)| ≤ 2 ^ 40 := gate.imp_left fun h => by rw [h]; simp [Reading.rel]
   unfold powFpValue powFpBound
   unfold powY at hy ⊢
@@ -215,19 +215,15 @@ theorem powFp_result (b : Build) (size : PowSize) {x e : ℚ} (x₃ : 1 / 2 ^ 64
     by_contra hc
     push Not at hc
     rw [abs_of_nonpos hc] at n₁ relB
-    have := (abs_le.1 n₁).1
-    norm_num at relB; linarith
+    tri
   rw [abs_of_pos X₀] at n₁ relB
   have Xn := abs_le.1 n₁
-  have E₁ : |E| ≤ 1.0001 * |(e : ℝ)| := by
-    have : |E| ≤ |(e : ℝ)| + |E - e| := by
-      calc |E| = |(e : ℝ) + (E - e)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    norm_num at relE; linarith [abs_nonneg (e : ℝ)]
+  have E₁ : |E| ≤ 1.0001 * |(e : ℝ)| := by tri
   have rbE : rb * |E| ≤ 1.001 / 2 ^ 10 := by
     rcases g with h | h
     · rw [h, zero_mul]; positivity
-    · calc rb * |E| ≤ 1 / 2 ^ 50 * (1.0001 * 2 ^ 40) := mul_le_mul b₁ (E₁.trans (by gcongr)) (abs_nonneg _) (by positivity)
+    · calc rb * |E| ≤ 1 / 2 ^ 50 * (1.0001 * 2 ^ 40) :=
+             mul_le_mul b₁ (E₁.trans (by gcongr)) (abs_nonneg _) (by positivity)
         _ ≤ _ := by norm_num
   have L : |log X| ≤ 300000 := by
     have l := log_two_lt_d9
@@ -246,14 +242,16 @@ theorem powFp_result (b : Build) (size : PowSize) {x e : ℚ} (x₃ : 1 / 2 ^ 64
       _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by norm_num)
   exact pow_kernel b size x₀ d₁ X₀ n₁ n₂ b₀ b₁ r₀ r₁ rbE L E₂ hy
 
-set_option maxHeartbeats 1000000 in
 /-- **pow stores the same result in every build**, for every base from 2^-64 to 2^64 and every exponent up to 2^64 in
-magnitude that the tiers take (`Mag`, `bits`, `KMax` and `W` are what the code derives from the grids, within their sizes
-there). The tiers are as in `trig_determinism`: the double one reads an inexact base for exponents up to 2^40 only and
-answers where |y| ≤ 745, the double-double one takes exponents up to 2^62 and answers where |y| ≤ 700. -/
-theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64) (he : |(e : ℝ)| ≤ 2 ^ 64)
+magnitude that the tiers take (`Mag`, `bits`, `KMax` and `W` are what the code derives from the grids,
+within their sizes there). The tiers are as in `trig_determinism`: the double one reads an inexact base for exponents up
+to 2^40 only and answers where |y| ≤ 745, the double-double one takes exponents up to 2^62 and answers where |y| ≤ 700.
+-/
+theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
+    (he : |(e : ℝ)| ≤ 2 ^ 64)
     {Mag bits bitsE KMax PL W : ℕ} (he' : |(e : ℝ)| ≤ 2 ^ Mag) (hMag : Mag ≤ 2048) (hb : 1 ≤ bits) (hb' : bits ≤ 2048)
-    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (hW : 16 ≤ W) (hW' : W ≤ 1024) (hKM : KMax ≤ 2048)
+    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (hW : 16 ≤ W) (hW' : W ≤ 1024)
+    (hKM : KMax ≤ 2048)
     (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (hK : o.policy = .wrap → (x : ℝ) ^ (e : ℝ) < 2 ^ KMax)
     (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
@@ -262,7 +260,8 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
     {dd : Bool} (es : DdExpSize) (ls : DdLogSize) (top : ∀ full, ls.Abs full ≤ 1 / 2 ^ 74 ∧ ls.Per full ≤ 1 / 2 ^ 100)
     {ddB ddE : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddB.Fits x ∧ ddE.Fits e ∧ |(e : ℝ)| ≤ 2 ^ 62)
-    {qu : Bool} {qc : ℝ} (hqu : qu = true → dd = true ∧ IsDouble (x : ℝ) ∧ IsDouble (e : ℝ) ∧ |(e : ℝ)| ≤ 2 ^ 33 ∧ o.factor ≤ 2 ^ 128
+    {qu : Bool} {qc : ℝ}
+    (hqu : qu = true → dd = true ∧ IsDouble (x : ℝ) ∧ IsDouble (e : ℝ) ∧ |(e : ℝ)| ≤ 2 ^ 33 ∧ o.factor ≤ 2 ^ 128
       ∧ 1.07 * (1.04e-19 + 1.01e-20 * |(e : ℝ)|) * o.factor ≤ qc)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (powCall x e Mag bits bitsE KMax PL W quick).tableEntry o n = some s)
@@ -272,13 +271,16 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
         ∧ b.ddAnswer o false lo hi margin (ddPowValue b (b.ddRead x ddB) (b.ddRead e ddE) full)
           (ddPowAttemptBound b es ls ddB.rel ddE.rel (b.ddRead x ddB) (b.ddRead e ddE) full) = some s)
       ∨ (qu = true ∧ |b.quickPowY (e : ℝ) (b.quickLogParts (x : ℝ))| ≤ 700
-        ∧ b.partsAnswer o false (b.expPartsLimit qc (b.quickPowParts (x : ℝ) e).p) (b.quickPowParts (x : ℝ) e) = some s))
+        ∧ b.partsAnswer o false (b.expPartsLimit qc (b.quickPowParts (x : ℝ) e).p) (b.quickPowParts (x : ℝ) e)
+          = some s))
     (b₁ b₂ : Build) :
-    (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₁ = (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₂ := by
+    (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₁
+      = (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
   have hx : 0 < x := by exact_mod_cast x₀
   have y : (x : ℝ) ^ (e : ℝ) = exp (e * log x) := by rw [rpow_def_of_pos x₀, mul_comm]
-  have far₀ : (1 : ℝ) / 2 ^ 1000 ≤ x := le_trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))) x₃
+  have far₀ : (1 : ℝ) / 2 ^ 1000 ≤ x :=
+    le_trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))) x₃
   have far₁ : (x : ℝ) ≤ 2 ^ 1000 := x₄.trans (pow_le_pow_right₀ (by norm_num) (by norm_num))
   by_cases hT : |(e : ℝ) * log x| ≤ 65536
   swap
@@ -319,8 +321,9 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
     obtain ⟨-, d₁, d₂, d₃, f₁, hc⟩ := hqu hb
     obtain ⟨p₀, n⟩ := quickPow_near b d₁ far₀ far₁ d₂ d₃ near
     rw [← y] at n
-    exact parts_answer (c := powCall x e Mag bits bitsE KMax PL W quick) (inRange := false) (by simp) (fun _ => narrow) b n.p n.a n.r n.e
-      n.err (partsLimit_le b p₀ (by unfold Out.factor; positivity) f₁ (by positivity) hc) h
+    exact parts_answer (c := powCall x e Mag bits bitsE KMax PL W quick) (inRange := false) (by simp)
+      (fun _ => narrow) b n.p n.a n.r n.e
+      n.err (partsLimit_le b p₀ o.factor_pos.le f₁ (by positivity) hc) h
   · simpa only [not_not] using hf b s h
 
 /-! ## pow_base -/
@@ -339,10 +342,9 @@ noncomputable def powBaseFpBound (b : Build) (size : PowBaseSize) (B : ℕ) (x :
   let v := powBaseFpValue b size B x rd
   b.powBaseInput rd.rel (b.powBound size.ERel (1 / 2 ^ 100) v y) v y
 
-set_option maxHeartbeats 1000000 in
-/-- **pow_base stores the same result in every build**, for every integer base below 2^64 and every exponent up to 1000 in
-magnitude; the double-double tier takes exponents up to 700 and answers where |y| ≤ 700. (A larger base, or a larger
-exponent, takes the integer path in every build: `untiered`.) -/
+/-- **pow_base stores the same result in every build**, for every integer base below 2^64 and every exponent up to 1000
+in magnitude; the double-double tier takes exponents up to 700 and answers where |y| ≤ 700. (A larger base,
+or a larger exponent, takes the integer path in every build: `untiered`.) -/
 theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^ 64) {x : ℚ} (hx : |(x : ℝ)| ≤ 1000)
     {Mag bits bitsE KMax PL W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag) (hMag : Mag ≤ 2048) (hb : 1 ≤ bits) (hb' : bits ≤ 2048)
     (hB : (B : ℝ) ≤ 2 ^ (bits : ℤ)) (hW : 16 ≤ W) (hW' : W ≤ 1024) (hKM : KMax ≤ 2048)
@@ -350,10 +352,12 @@ theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^
     (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : PowBaseSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
-    {dd : Bool} (es : DdExpSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
+    {dd : Bool} (es : DdExpSize) {ddRd : DdReading} {lo hi margin : ℝ}
+    (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (powBaseCall B x Mag bits bitsE KMax PL W quick).tableEntry o n = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (powBaseFpValue b size B x rd) (powBaseFpBound b size B x rd)).bind (o.finish false) = some s)
+      ∨ (dbl = true
+        ∧ (b.fpDecide o (powBaseFpValue b size B x rd) (powBaseFpBound b size B x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, |(ddPowBaseY b (b.ddRead x ddRd) (b.lnBase B)).hi| ≤ 700
         ∧ b.ddAnswer o false lo hi margin (ddPowBaseValue b (b.ddRead x ddRd) (b.lnBase B) full)
           (ddPowBaseAttemptBound b es ddRd.rel (b.ddRead x ddRd) (b.lnBase B) full) = some s))
@@ -392,14 +396,11 @@ theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^
     exact exactPow_spec (by exact_mod_cast (by omega : 0 < B)) h
   · -- past 2^1000 nothing decides
     obtain ⟨ho, hrd⟩ := hdbl hb
-    obtain ⟨-, n₁, r₀, r₁⟩ := reading_near b hrd
+    obtain ⟨-, n₁, r₀, r₁⟩ := reading_rel b hrd
     obtain ⟨o₁, o₂⟩ := lnBase_near b h₂ h₆
     have near : |rd.double b x| ≤ 1001 := by
-      have : |rd.double b x| ≤ |(x : ℝ)| + |rd.double b x - x| := by
-        calc _ = |(x : ℝ) + (rd.double b x - x)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
       have : ((rd.rel : ℚ) : ℝ) * |rd.double b x| ≤ 1 / 2 ^ 50 * |rd.double b x| := by gcongr
-      norm_num at this; linarith
+      tri
     change KernelResult _ _ ((B : ℝ) ^ (x : ℝ))
     rw [y]
     rcases powBase_kernel b size o₁ L₀ L₁ o₂ n₁ r₀ r₁ near with h | ⟨h, d, g₁, g₂⟩

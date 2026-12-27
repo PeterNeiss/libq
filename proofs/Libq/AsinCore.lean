@@ -77,12 +77,9 @@ theorem asinQ_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {u : ℤ} {X du :
   obtain ⟨dm₁, dm₂⟩ := abs_le.1 dm
   have M₀ : 0.7499 ≤ M' := by
     rw [hM', le_div_iff₀ P₀]
-    have : 0.0001 * P ≥ 3 := by linarith
-    have : 1 / P * P = 1 := by field_simp
     nlinarith
   have M₁ : M' ≤ 1.0001 := by
     rw [hM', div_le_iff₀ P₀]
-    have : 1 / P * P = 1 := by field_simp
     nlinarith
   have m₀ : 0 ≤ m := by
     have : (0 : ℝ) ≤ m := by rw [mM]; positivity
@@ -111,8 +108,6 @@ theorem asinQ_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {u : ℤ} {X du :
       = e₁ * (1 + ρ) / s' + X * (P * ρ) / s' + X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s')) := by
     have e₂ : P * (1 - X ^ 2) - m = P * (s ^ 2 - s' ^ 2) := by rw [ss, ss', mM]; ring
     rw [e₂, show (u : ℝ) * r / P = u * (r / P) by ring, rP, ue]
-    have : 0 < s := by linarith
-    have : 0 < s' := by linarith
     field_simp; ring
   have i' : 1 / s' ≤ 1.1549 := by rw [div_le_iff₀ (by linarith)]; linarith
   have i₃ : 1 / (s * s' * (s + s')) ≤ 0.7701 := by
@@ -133,22 +128,14 @@ theorem asinQ_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {u : ℤ} {X du :
     exact mul_le_mul this i' (by positivity) (by positivity)
   have a₃ : |X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s'))| ≤ 1 / 2 * (1 + du + 1 / P) * 0.7701 := by
     rw [abs_div, abs_of_pos (by positivity : 0 < s * s' * (s + s')), div_eq_mul_one_div, abs_mul]
-    have : |P * (1 - X ^ 2) - m| ≤ 1 + du + 1 / P := by
-      rw [abs_sub_comm, show P * (1 - X ^ 2) = (1 - X ^ 2) * P by ring]; exact dm
+    have : |P * (1 - X ^ 2) - m| ≤ 1 + du + 1 / P := by tri
     have := mul_le_mul hX this (abs_nonneg _) (by norm_num)
     exact mul_le_mul this i₃ (by positivity) (by positivity)
   have tq : |(t : ℝ) - X / s * P| ≤ 3 + 1.6 * du := by
-    have : |(t : ℝ) - X / s * P| ≤ |(t : ℝ) - u * r / P| + (|e₁ * (1 + ρ) / s'| + |X * (P * ρ) / s'|
-        + |X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s'))|) := by
-      calc _ = |((t : ℝ) - u * r / P) + ((u : ℝ) * r / P - X / s * P)| := by congr 1; ring
-        _ ≤ |(t : ℝ) - u * r / P| + |(u : ℝ) * r / P - X / s * P| := abs_add_le _ _
-        _ ≤ _ := by
-          rw [split]; gcongr
-          exact (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
     have : du * (2.7 / P) ≤ 2.7 / 16777216 := by
       calc du * (2.7 / P) ≤ 1 * (2.7 / P) := by gcongr
         _ ≤ _ := by rw [one_mul, div_eq_mul_one_div, div_eq_mul_one_div 2.7]; gcongr
-    linarith
+    tri
   -- atan of the quotient
   have τ₁ : |X / s| ≤ 1 := by
     have : (0 : ℝ) < s := by linarith
@@ -164,7 +151,6 @@ theorem asinQ_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {u : ℤ} {X du :
 theorem arcsin_half_angle {a : ℝ} (h₀ : 0 ≤ a) (h₁ : a ≤ 1) : arcsin a = π / 2 - 2 * arcsin √((1 - a) / 2) := by
   set y := (1 - a) / 2 with hy
   have y₀ : 0 ≤ y := by rw [hy]; linarith
-  have y₁ : y ≤ 1 / 2 := by rw [hy]; linarith
   have s₁ : √y ≤ 1 := sqrt_le_one.2 (by linarith)
   set θ := arcsin √y
   have θ₀ : 0 ≤ θ := arcsin_nonneg.2 (sqrt_nonneg _)
@@ -230,7 +216,6 @@ theorem arcsinCore_spec {W : ℕ} (hW : 16 ≤ W) (hW' : W ≤ 4096) {x : ℚ} (
     set y : ℚ := (1 - |x|) / 2 with hy
     have yR : (y : ℝ) = (1 - |(x : ℝ)|) / 2 := by rw [hy]; push_cast; rfl
     have y₀ : (0 : ℝ) ≤ y := by rw [yR]; linarith [abs_le.2 ⟨x₁, x₂⟩]
-    have y₁ : (y : ℝ) ≤ 1 / 4 := by rw [yR]; linarith
     have key : (√(y : ℝ) * 2 ^ (W + 12) * y.den) ^ 2 = ((y.num.natAbs * y.den * 2 ^ (2 * (W + 12)) : ℕ) : ℝ) := by
       push_cast
       rw [num_den, abs_of_nonneg y₀, mul_pow, mul_pow, sq_sqrt y₀, ← pow_mul, mul_comm (W + 12) 2]; ring

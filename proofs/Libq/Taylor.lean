@@ -35,8 +35,6 @@ theorem sinSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (sinSum n) (cosSum n x) x 
   have h := (((hasDerivAt_pow (2 * k + 1) x).const_mul ((-1 : ℝ) ^ k)).div_const ((2 * k + 1).factorial : ℝ))
   convert h using 1
   rw [Nat.factorial_succ]; push_cast
-  have : ((2 * k).factorial : ℝ) ≠ 0 := by positivity
-  have : (2 * (k : ℝ) + 1) ≠ 0 := by positivity
   field_simp
 
 theorem cosSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (cosSum (n + 1)) (-sinSum n x) x := by
@@ -54,8 +52,6 @@ theorem cosSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (cosSum (n + 1)) (-sinSum 
     convert h using 1
     rw [sinSum, sum_range_succ, ← sinSum, show 2 * (n + 1) = (2 * n + 1) + 1 by ring, Nat.factorial_succ (2 * n + 1)]
     push_cast
-    have : ((2 * n + 1).factorial : ℝ) ≠ 0 := by positivity
-    have : (2 * (n : ℝ) + 1 + 1) ≠ 0 := by positivity
     field_simp; ring
 
 /-- A function that is 0 at 0 and does not fall is nonnegative from there on. -/
@@ -94,7 +90,8 @@ theorem abs_le_of_signs {n : ℕ} {d t : ℝ} (h₁ : 0 ≤ (-1) ^ n * d) (h₂ 
   rw [pow_succ] at h₂
   rcases neg_one_pow_eq_or ℝ n with e | e <;> rw [e] at h₁ h₂ <;> rw [abs_le] <;> constructor <;> linarith
 
-theorem sin_sub_sinSum (n : ℕ) (x : ℝ) : |Real.sin x - sinSum (n + 1) x| ≤ |x| ^ (2 * n + 3) / (2 * n + 3).factorial := by
+theorem sin_sub_sinSum (n : ℕ) (x : ℝ) :
+    |Real.sin x - sinSum (n + 1) x| ≤ |x| ^ (2 * n + 3) / (2 * n + 3).factorial := by
   have pos : ∀ x : ℝ, 0 ≤ x → |Real.sin x - sinSum (n + 1) x| ≤ x ^ (2 * n + 3) / (2 * n + 3).factorial :=
     fun x hx => by
       refine abs_le_of_signs ((sum_signs n).2 x hx) ?_
@@ -112,7 +109,8 @@ theorem sin_sub_sinSum (n : ℕ) (x : ℝ) : |Real.sin x - sinSum (n + 1) x| ≤
     rw [abs_of_nonpos hx]
     rwa [Real.sin_neg, e, ← neg_add', abs_neg, ← sub_eq_add_neg] at h
 
-theorem cos_sub_cosSum (n : ℕ) (x : ℝ) : |Real.cos x - cosSum (n + 1) x| ≤ |x| ^ (2 * n + 2) / (2 * n + 2).factorial := by
+theorem cos_sub_cosSum (n : ℕ) (x : ℝ) :
+    |Real.cos x - cosSum (n + 1) x| ≤ |x| ^ (2 * n + 2) / (2 * n + 2).factorial := by
   have pos : ∀ x : ℝ, 0 ≤ x → |Real.cos x - cosSum (n + 1) x| ≤ x ^ (2 * n + 2) / (2 * n + 2).factorial :=
     fun x hx => by
       refine abs_le_of_signs ((sum_signs n).1 x hx) ?_

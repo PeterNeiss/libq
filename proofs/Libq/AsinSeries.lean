@@ -9,9 +9,9 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 # The series of arcsin
 
 arcsin x = Σ c_k·x^(2k+1), c_k = C(2k, k)/(4^k·(2k + 1)): a partial sum of M terms is within 1.155·x^(2M+1)/(2M + 1)
-below arcsin x for 0 ≤ x ≤ 1/2. Its derivative is the partial sum P of the binomial series of 1/√(1 − z), z = x², and
-1 − (1 − z)·P(z)² is a polynomial with z^M as a factor, bounded in the kernel (`binFacts M`); so 1/√(1 − z) − P(z) lies in
-[0, 1.155·z^M].
+below arcsin x for 0 ≤ x ≤ 1/2. Its derivative is the partial sum P of the binomial series of 1/√(1 − z), z = x²,
+and 1 − (1 − z)·P(z)² is a polynomial with z^M as a factor, bounded in the kernel (`binFacts M`);
+so 1/√(1 − z) − P(z) lies in [0, 1.155·z^M].
 
 The kernel checks the signs of polynomials over the integers (`nonnegQ`): with rational coefficients every step would
 reduce a fraction, three times slower.
@@ -69,8 +69,8 @@ theorem evalZ_weigh {w : ℤ} (hw : (w : ℝ) ≠ 0) (p : List ℤ) (X : ℝ) :
   | cons a p ih =>
     simp only [weigh, evalZ, List.length_cons]
     push_cast
-    have : (↑a * ↑w ^ p.length + X * evalZ (weigh w p) X) * ↑w = ↑a * ↑w ^ p.length * w + X * (evalZ (weigh w p) X * w) := by
-      ring
+    have : (↑a * ↑w ^ p.length + X * evalZ (weigh w p) X) * ↑w
+      = ↑a * ↑w ^ p.length * w + X * (evalZ (weigh w p) X * w) := by tri
     rw [this, ih]
     field_simp
     ring
@@ -261,10 +261,6 @@ theorem bin_sub {M : ℕ} (hM : binFacts M = true) (z : ℝ) (z₀ : 0 ≤ z) (z
     have : (1 - F * P) * (1 + F * P) < 0 := mul_neg_of_neg_of_pos h (by linarith)
     have : 0 ≤ z ^ M * R := mul_nonneg zM r₀
     linarith
-  have d₁ : 1 - F * P ≤ z ^ M := by
-    have h₁ : z ^ M * R ≤ z ^ M * 1 := mul_le_mul_of_nonneg_left (by linarith) zM
-    have h₂ : (1 - F * P) * 1 ≤ (1 - F * P) * (1 + F * P) := mul_le_mul_of_nonneg_left (by linarith) d₀
-    linarith
   have ex : 1 / F - P = (1 - F * P) / F := by field_simp
   rw [ex]
   constructor
@@ -324,7 +320,6 @@ theorem arcsin_sub_asinSum {M : ℕ} (hM : binFacts M = true) {x : ℝ} (x₀ : 
         (1.155 * (y ^ 2) ^ M - (1 / √(1 - y ^ 2) - evalP (binSeries M) (y ^ 2))) y := fun y hy => by
       have h := (((hasDerivAt_pow (2 * M + 1) y).const_mul (1.155 : ℝ)).div_const (2 * (M : ℝ) + 1)).sub (der y hy)
       convert h using 1
-      have : (2 * (M : ℝ) + 1) ≠ 0 := by positivity
       rw [← pow_mul]; push_cast; field_simp
     have := nonneg_of_deriv_Icc (f := fun y => 1.155 * y ^ (2 * M + 1) / (2 * M + 1) - (arcsin y - asinSum M y))
       (by simp [asinSum_zero]) (by unfold asinSum; fun_prop) d₂ (fun y hy => by linarith [(b y hy).2]) x₀ x₁

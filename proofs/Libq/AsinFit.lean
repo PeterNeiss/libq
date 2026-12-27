@@ -67,8 +67,6 @@ theorem asinFit_err {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : ℝ} (hx :
   set E := ((dyadic (asinFit N).err : ℚ) : ℝ)
   set T := evalP (asinTaylor (2 * N + 4)) (t ^ 2)
   set p := evalP (asinFit N).poly (t ^ 2)
-  have ET : 0 ≤ E * T := by linarith
-  have T₀ : 0 ≤ T := nonneg_of_mul_nonneg_right ET g₂'
   have d : |p - T| ≤ 1.14 * E * T := by rw [abs_le]; constructor <;> linarith
   -- the series' tail, against E·A: t^(2M+1) ≤ t·(1/4)^M ≤ A·(1/4)^M
   have tA := le_arcsin_self t₀ (by linarith)

@@ -1,5 +1,6 @@
 module
 
+public import Libq.Tri
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Algebra.Order.Floor.Ring
 public import Mathlib.Algebra.Order.Round
@@ -30,18 +31,18 @@ namespace Libq
 theorem abs_mul_le {x y X Y : ℝ} (hx : |x| ≤ X) (hy : |y| ≤ Y) : |x * y| ≤ X * Y := by
   rw [abs_mul]; exact mul_le_mul hx hy (abs_nonneg _) ((abs_nonneg _).trans hx)
 
-/-- `U = 2^-53` (`unit_roundoff`). -/
-noncomputable def U : ℝ := 2 ^ (-53 : ℤ)
-/-- Half the least double above 0. -/
-noncomputable def η : ℝ := 2 ^ (-1075 : ℤ)
-
-theorem U_val : U = 1 / 9007199254740992 := by norm_num [U]
-theorem U_pos : 0 < U := by unfold U; positivity
-theorem η_pos : 0 < η := by unfold η; positivity
+/-- A power of two past the one that covers `c`. -/
+theorem le_two_pow {c : ℝ} (k : ℕ) {n : ℕ} (h : k ≤ n) (hc : c ≤ 2 ^ k := by norm_num) : c ≤ 2 ^ n :=
+  hc.trans (pow_le_pow_right₀ (by norm_num) h)
 
 def IsDouble (x : ℝ) : Prop := ∃ m e : ℤ, |m| < 2 ^ 53 ∧ -1074 ≤ e ∧ x = m * 2 ^ e
 
 theorem isDouble_zero : IsDouble 0 := ⟨0, 0, by norm_num, by norm_num, by simp⟩
+theorem isDouble_one : IsDouble 1 := ⟨1, 0, by norm_num, by norm_num, by simp⟩
+
+/-- The bounds' least doubles. -/
+theorem tiny_eq : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+theorem tiny250_eq : (1 / 2 ^ 250 : ℝ) = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
 
 theorem IsDouble.neg {x : ℝ} (h : IsDouble x) : IsDouble (-x) := by
   obtain ⟨m, e, hm, he, rfl⟩ := h
@@ -117,15 +118,12 @@ theorem IsDouble.sub_int {x : ℝ} (h : IsDouble x) {n : ℤ} (hn : |x - n| ≤ 
           div_lt_iff₀ hp]
         linarith
       have h₅ : n = 0 := by
-        have h₆ : |(n : ℝ)| < 1 := by
-          calc |(n : ℝ)| = |(m : ℝ) * 2 ^ (-k : ℤ) - (m * 2 ^ (-k : ℤ) - n)| := by congr 1; ring
-            _ ≤ _ := abs_sub _ _
-            _ < 1 := by linarith
+        have h₆ : |(n : ℝ)| < 1 := by tri
         exact Int.abs_lt_one_iff.1 (by exact_mod_cast h₆)
       rw [h₅, Int.cast_zero, sub_zero]; exact ⟨m, -k, hm, he, rfl⟩
 
-/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, whether the product at a numbered place
-in the code is fused into the sum after it, and `std::sqrt`. -/
+/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, whether the product at a numbered
+place in the code is fused into the sum after it, and `std::sqrt`. -/
 structure Machine (α : Type) where
   rnd : α → α
   nint : α → ℤ
@@ -201,8 +199,7 @@ theorem spacing (x : ℝ) (hx : x ≠ 0) :
   · exact ⟨n - 52, h, by rwa [← e₂], .inl (by rwa [← e₁])⟩
   · refine ⟨-1074, le_rfl, ?_, .inr rfl⟩
     have : (2 : ℝ) ^ (n - 52) ≤ 2 ^ (-1074 : ℤ) := zpow_le_zpow_right₀ (by norm_num) h
-    calc |x| < 2 ^ 53 * 2 ^ (n - 52) := by rwa [← e₂]
-      _ ≤ _ := by gcongr
+    tri
 
 /-- The nearest multiple of the spacing is a double within half of it. -/
 theorem round_spacing {x : ℝ} {k : ℤ} (hk : -1074 ≤ k) (hx : |x| < 2 ^ 53 * 2 ^ k) :
@@ -212,10 +209,7 @@ theorem round_spacing {x : ℝ} {k : ℤ} (hk : -1074 ≤ k) (hx : |x| < 2 ^ 53 
   have h₄ : |x / 2 ^ k| < 2 ^ 53 := by rwa [abs_div, abs_of_pos h₂, div_lt_iff₀ h₂]
   constructor
   · apply isDouble_of_le _ hk
-    have : |(_root_.round (x / 2 ^ k) : ℝ)| < 2 ^ 53 + 1 := by
-      calc |(_root_.round (x / 2 ^ k) : ℝ)| = |x / 2 ^ k - (x / 2 ^ k - _root_.round (x / 2 ^ k))| := by congr 1; ring
-        _ ≤ |x / 2 ^ k| + |x / 2 ^ k - _root_.round (x / 2 ^ k)| := abs_sub _ _
-        _ < _ := by linarith
+    have : |(_root_.round (x / 2 ^ k) : ℝ)| < 2 ^ 53 + 1 := by tri
     have : |_root_.round (x / 2 ^ k)| < 2 ^ 53 + 1 := by exact_mod_cast this
     omega
   · have : (_root_.round (x / 2 ^ k) : ℝ) * 2 ^ k - x = -((x / 2 ^ k - _root_.round (x / 2 ^ k)) * 2 ^ k) := by
@@ -231,35 +225,41 @@ theorem rnd_err (x : ℝ) : |b.rnd x - x| ≤ U * |x| + η := by
   obtain ⟨d, h₃⟩ := round_spacing hk h₁
   refine ((b.rnd_nearest x _ d).trans h₃).trans ?_
   rcases h₂ with h₂ | rfl
-  · have := η_pos
-    rw [U_val]; linarith
+  · tri
   · have : (2 : ℝ) ^ (-1074 : ℤ) / 2 = η := by
       rw [η, show (-1074 : ℤ) = -1075 + 1 by norm_num, zpow_add₀ (by norm_num)]; norm_num
-    have := mul_nonneg U_pos.le (abs_nonneg x)
-    linarith
+    tri
+
+/-- A spacing of a normal x. -/
+theorem spacing_normal {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) :
+    ∃ k : ℤ, -1074 ≤ k ∧ 2 ^ 52 * 2 ^ k ≤ |x| ∧ ∃ d, IsDouble d ∧ |d - x| ≤ 2 ^ k / 2 := by
+  obtain ⟨k, hk, h₁, h₂⟩ := spacing x (fun h => absurd hx (by rw [h, abs_zero]; exact not_le.2 (by positivity)))
+  refine ⟨k, hk, ?_, _, round_spacing hk h₁⟩
+  rcases h₂ with h₂ | rfl
+  · exact h₂
+  · refine le_trans (le_of_eq ?_) hx
+    rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
 
 /-- Above the least normal double the error is relative. -/
 theorem rnd_err_normal {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) : |b.rnd x - x| ≤ U * |x| := by
-  have hx₀ : x ≠ 0 := fun h => by
-    rw [h, abs_zero] at hx
-    exact absurd hx (not_le.2 (by positivity))
-  obtain ⟨k, hk, h₁, h₂⟩ := spacing x hx₀
-  obtain ⟨d, h₃⟩ := round_spacing hk h₁
-  refine ((b.rnd_nearest x _ d).trans h₃).trans ?_
-  have : 2 ^ 52 * 2 ^ k ≤ |x| := by
-    rcases h₂ with h₂ | rfl
-    · exact h₂
-    · refine le_trans (le_of_eq ?_) hx
-      rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
+  obtain ⟨k, -, h, d, dd, h₃⟩ := spacing_normal hx
+  refine ((b.rnd_nearest x _ dd).trans h₃).trans ?_
   rw [U_val]; linarith
+
+/-- Rounding keeps what lies past a power of two there. -/
+theorem zpow_le_rnd {e : ℤ} {x : ℝ} (h : 2 ^ e ≤ x) (he : -1074 ≤ e := by norm_num) : 2 ^ e ≤ b.rnd x :=
+  (b.rnd_eq (isDouble_zpow he)).symm.trans_le (b.rnd_mono h)
+
+theorem prod_nonneg (n : ℕ) {x y : ℝ} (h : 0 ≤ x * y) : 0 ≤ b.prod n x y := by
+  unfold Machine.prod; split_ifs
+  · exact h
+  · exact b.rnd_nonneg h
 
 /-- The same for a product that may be fused. -/
 theorem prod_err (n : ℕ) (x y : ℝ) : |b.prod n x y - x * y| ≤ U * |x * y| + η := by
   unfold Machine.prod
   split_ifs
-  · have := mul_nonneg U_pos.le (abs_nonneg (x * y))
-    have := η_pos
-    rw [sub_self, abs_zero]; linarith
+  · tri
   · exact b.rnd_err _
 
 /-- Scaling a double by a power of two loses at most `η` (below the normal range). -/
@@ -284,10 +284,7 @@ end Build
 /-- The rounding of a value within X, and its size. -/
 theorem rnd_bound (b : Build) {x X : ℝ} (h : |x| ≤ X) : |b.rnd x - x| ≤ U * X + η ∧ |b.rnd x| ≤ (1 + U) * X + η := by
   have e := b.rnd_err x
-  have : U * |x| ≤ U * X := mul_le_mul_of_nonneg_left h U_pos.le
-  refine ⟨by linarith, ?_⟩
-  have := abs_sub_abs_le_abs_sub (b.rnd x) x
-  nlinarith
+  tri
 
 /-! ## A build exists
 
@@ -327,13 +324,11 @@ theorem exists_nearest (x : ℝ) : ∃ r, IsDouble r ∧ ∀ y, IsDouble y → |
       · refine (mult (2 ^ 52)).trans ?_
         push_cast
         rw [a] at h₂
-        have := (abs_le.1 hy).2
-        rw [abs_of_nonpos (by linarith), abs_of_nonpos (by linarith)]; linarith
+        rw [abs_of_nonpos (by tri), abs_of_nonpos (by tri)]; tri
       · refine (mult (-2 ^ 52)).trans ?_
         push_cast
         rw [a] at h₂
-        have := (abs_le.1 hy).1
-        rw [abs_of_nonneg (by linarith), abs_of_nonneg (by linarith)]; linarith
+        rw [abs_of_nonneg (by tri), abs_of_nonneg (by tri)]; tri
     · have : e = -1074 := by omega
       rw [this]; exact mult m
 

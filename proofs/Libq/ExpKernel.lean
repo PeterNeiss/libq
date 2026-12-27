@@ -61,7 +61,8 @@ theorem evalP_map_range (f : ℕ → ℚ) (n : ℕ) (x : ℝ) :
   induction n generalizing f with
   | zero => simp [evalP]
   | succ n ih =>
-    rw [List.range_succ_eq_map, List.map_cons, List.map_map, evalP, ih, Finset.sum_range_succ', Finset.mul_sum, add_comm]
+    rw [List.range_succ_eq_map, List.map_cons, List.map_map, evalP, ih, Finset.sum_range_succ', Finset.mul_sum,
+      add_comm]
     simp only [pow_zero, one_mul, Function.comp]
     congr 1
     refine Finset.sum_congr rfl fun k _ => ?_
@@ -81,9 +82,7 @@ theorem exp_range {r : ℝ} (hr : |r| ≤ rExp) : 0.707 ≤ exp r ∧ 1 / 1.4144
   have top : exp ((rExp : ℚ) : ℝ) ≤ 1.4144 := by
     have h := exp_bound (x := ((rExp : ℚ) : ℝ)) (by rw [rExp_val]; norm_num [abs_le]) (n := 10) (by norm_num)
     rw [rExp_val] at h ⊢
-    have := (abs_le.1 h).2
-    norm_num [Finset.sum_range_succ, Nat.factorial] at this
-    linarith
+    tri
   have hi : exp r ≤ 1.4144 := (exp_le_exp.2 (le_of_abs_le hr)).trans top
   have lo : 1 / 1.4144 ≤ exp r := by
     have : exp (-((rExp : ℚ) : ℝ)) ≤ exp r := exp_le_exp.2 (neg_le_of_abs_le hr)
@@ -109,7 +108,8 @@ theorem expFit_err {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : 
     rw [expTaylor, evalP_map_range]
     refine Finset.sum_congr rfl fun k _ => ?_
     push_cast; ring
-  have rem : |r| ^ (N + 6) * (((N + 6).succ : ℕ) / ((N + 6).factorial * ((N + 6 : ℕ) : ℝ))) ≤ ((expRemainder N : ℚ) : ℝ) := by
+  have rem : |r| ^ (N + 6) * (((N + 6).succ : ℕ) / ((N + 6).factorial * ((N + 6 : ℕ) : ℝ)))
+    ≤ ((expRemainder N : ℚ) : ℝ) := by
     rw [expRemainder, Nat.succ_eq_add_one, Rat.cast_mul, Rat.cast_pow]; push_cast; gcongr
   rw [← e] at t
   have t := abs_le.1 (t.trans rem)
@@ -121,12 +121,12 @@ theorem expFit_err {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : 
   generalize ((expRemainder N : ℚ) : ℝ) = τ at *
   have big : 0.707 * E ≤ E * exp r := by nlinarith
   have small : E * T ≤ E * exp r + τ := by nlinarith [t.1, t.2]
-  rw [abs_le]
-  constructor <;> nlinarith [t.1, t.2]
+  tri
 
 /-- `exp_k::Rel`, before `up`. -/
 def expRel (N : ℕ) : ℚ :=
-  (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 * (14144 / 10000) + dyadic (expFit N).err + u * rExp + 1100 / 2 ^ 86
+  (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 * (14144 / 10000) + dyadic (expFit N).err + u * rExp
+    + 1100 / 2 ^ 86
 
 theorem expRel_facts {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) :
     (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 ≤ 1 / 10000 ∧ 3 / 2 * u ≤ expRel N ∧ expRel N ≤ 1 / 5000 := by
@@ -135,7 +135,8 @@ theorem expRel_facts {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) :
 /-- The computed polynomial against exp at the argument it is given. -/
 theorem expHorner_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : |r| ≤ rExp) :
     |b.horner (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0 - exp r|
-      ≤ ((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) + 1.15 * ((dyadic (expFit N).err : ℚ) : ℝ) * exp r := by
+      ≤ ((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ)
+        + 1.15 * ((dyadic (expFit N).err : ℚ) : ℝ) * exp r := by
   obtain ⟨-, h⟩ := horner_err b (c := fun k => (((expFit N).at k : ℚ) : ℝ)) (a := (expFit N).at) (e := fun _ => 0)
     (by unfold rExp; norm_num) le_rfl (fun _ => le_rfl) hr (z' := r) (by simp) N 0 (fun i _ => by simp)
   have e := polyFrom_getD (expFit N).poly r 0
@@ -143,10 +144,7 @@ theorem expHorner_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   have e' : polyFrom (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0 = evalP (expFit N).poly r := e
   rw [e'] at h
   have f := expFit_err h₁ h₂ hr
-  generalize b.horner (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0 = g at *
-  calc |g - exp r| = |(g - evalP (expFit N).poly r) + (evalP (expFit N).poly r - exp r)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := add_le_add h f
+  tri
 
 /-! ## The reduction -/
 
@@ -173,8 +171,6 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
     |b.expRest x| ≤ 0.34661 ∧ |x - b.expQuotient x * log 2| ≤ 0.34659
       ∧ |b.expRest x - (x - b.expQuotient x * log 2)|
         ≤ U * 0.34662 + |(b.expQuotient x : ℝ)| * (1 / 77371252455336267181195264) := by
-  have hη := η_pos
-  have hη' := Build.η_le_U
   have hc : ((log2e : ℚ) : ℝ) = 6497320848556798 / 4503599627370496 := by norm_num [log2e]
   have hHi : ((ln2Hi : ℚ) : ℝ) = 5954088942 / 8589934592 := by norm_num [ln2Hi]
   have hLo : ((ln2Lo : ℚ) : ℝ) = 7382048951581814 / 38685626227668133590597632 := by norm_num [ln2Lo]
@@ -191,37 +187,31 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
   set L := log 2
   rw [abs_mul, hc, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at t₁
   have e₁ : |t - x * (6497320848556798 / 4503599627370496)| ≤ 1 / 2 ^ 36 := by
-    have := abs_nonneg x; rw [U_val] at *; norm_num at *; linarith
+    tri
   have k₁ : |(k : ℝ)| ≤ 94549 := by
-    calc |(k : ℝ)| = |x * (6497320848556798 / 4503599627370496) + (t - x * (6497320848556798 / 4503599627370496)) - (t - k)| := by
-          congr 1; ring
-      _ ≤ |x * (6497320848556798 / 4503599627370496)| + |t - x * (6497320848556798 / 4503599627370496)| + |t - k| :=
-        (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
-      _ ≤ 65536 * (6497320848556798 / 4503599627370496) + 1 / 2 ^ 36 + 1 / 2 := by
-        rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)]; gcongr
-      _ ≤ _ := by norm_num
+    tri
   have r₁ : |x - k * L| ≤ 0.34659 := by
     have one : |1 - 6497320848556798 / 4503599627370496 * L| ≤ 1 / 2 ^ 50 := by
       rw [hHi, hLo] at l₁ l₂; rw [abs_le]; norm_num at *; constructor <;> linarith
     have e : 6497320848556798 / 4503599627370496 * (x - k * L)
-        = -(t - x * (6497320848556798 / 4503599627370496)) + (t - k) + k * (1 - 6497320848556798 / 4503599627370496 * L) := by
+        = -(t - x * (6497320848556798 / 4503599627370496)) + (t - k)
+          + k * (1 - 6497320848556798 / 4503599627370496 * L) := by
       ring
     have a : |6497320848556798 / 4503599627370496 * (x - k * L)| ≤ 0.50000001 := by
       rw [e]
       calc _ ≤ |-(t - x * (6497320848556798 / 4503599627370496))| + |t - k|
-            + |k * (1 - 6497320848556798 / 4503599627370496 * L)| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
+            + |k * (1 - 6497320848556798 / 4503599627370496 * L)| :=
+              (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
         _ ≤ 1 / 2 ^ 36 + 1 / 2 + 94549 * (1 / 2 ^ 50) := by rw [abs_neg, abs_mul]; gcongr
         _ ≤ _ := by norm_num
-    rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at a
-    linarith
+    tri
   have kε : |k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))| ≤ |(k : ℝ)| * (1 / 77371252455336267181195264) := by
     rw [abs_mul]
     have : |L - (ln2Hi : ℚ) - (ln2Lo : ℚ)| ≤ 1 / 77371252455336267181195264 := by rw [abs_le]; constructor <;> linarith
     gcongr
   have kLo : |k * ((ln2Lo : ℚ) : ℝ)| ≤ 0.0001 := by
     rw [abs_mul, hLo, abs_of_pos (by norm_num : (0 : ℝ) < 7382048951581814 / 38685626227668133590597632)]
-    calc _ ≤ (94549 : ℝ) * (7382048951581814 / 38685626227668133590597632) := by gcongr
-      _ ≤ _ := by norm_num
+    tri
   have first : b.rnd (-(k : ℝ) * (ln2Hi : ℚ) + x) = -(k : ℝ) * (ln2Hi : ℚ) + x := by
     by_cases h₀ : k = 0
     · rw [h₀]; simpa using b.rnd_eq hx
@@ -230,20 +220,14 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
       have big : (2 : ℝ) ^ (-54 + 52 : ℤ) ≤ |x| := by
         have : |(k : ℝ)| * L ≤ |x| + |x - k * L| := by
           have : |(k : ℝ) * L| ≤ |x| + |x - k * L| := by
-            calc |(k : ℝ) * L| = |x - (x - k * L)| := by congr 1; ring
-              _ ≤ _ := abs_sub _ _
+            tri
           rwa [abs_mul, abs_of_pos (by rw [hHi, hLo] at l₁; linarith : 0 < L)] at this
-        have : 0.69 ≤ L := by rw [hHi, hLo] at l₁; linarith
         norm_num; nlinarith
       obtain ⟨n, hn⟩ := hx.multiple_of big
       have e : -(k : ℝ) * (ln2Hi : ℚ) + x = ((n - k * 12486629532893184 : ℤ) : ℝ) * 2 ^ (-54 : ℤ) := by
         rw [hn, hHi]; push_cast; norm_num; ring
       have small : |-(k : ℝ) * (ln2Hi : ℚ) + x| ≤ 1 / 2 := by
-        have : -(k : ℝ) * (ln2Hi : ℚ) + x
-            = (x - k * L) + k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ)) + k * ((ln2Lo : ℚ) : ℝ) := by ring
-        rw [this]
-        refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
-        linarith
+        tri
       rw [e] at small ⊢
       refine isDouble_of_le ?_ (by norm_num)
       have z : (2 : ℝ) ^ (-54 : ℤ) = 1 / 18014398509481984 := by norm_num
@@ -252,20 +236,16 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
         rw [Int.cast_abs]; norm_num at small ⊢; linarith
       exact_mod_cast this
   rw [first]
-  have w₀ : -(k : ℝ) * (ln2Lo : ℚ) + (-(k : ℝ) * (ln2Hi : ℚ) + x) = (x - k * L) + k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ)) := by
+  have w₀ : -(k : ℝ) * (ln2Lo : ℚ) + (-(k : ℝ) * (ln2Hi : ℚ) + x)
+    = (x - k * L) + k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ)) := by
     ring
   rw [w₀]
   set δ := k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))
   have w₁ := b.rnd_err ((x - k * L) + δ)
-  have w₃ : |(x - k * L) + δ| ≤ 0.3466 := (abs_add_le _ _).trans (by linarith)
   set rc := b.rnd ((x - k * L) + δ)
   refine ⟨?_, r₁, ?_⟩
-  · calc |rc| = |((x - k * L) + δ) + (rc - ((x - k * L) + δ))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [U_val] at *; linarith
-  · calc |rc - (x - k * L)| = |(rc - ((x - k * L) + δ)) + δ| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [U_val] at *; linarith
+  · tri
+  · tri
 
 theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) :
     |b.expRest x| ≤ 0.34661 ∧ |(b.expQuotient x : ℝ)| ≤ 1077
@@ -273,9 +253,7 @@ theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) 
   obtain ⟨h₁, h₂, h₃⟩ := expRest_wide b hx (hx'.trans (by norm_num))
   have l := log_two_gt_d9
   have k₁ : |(b.expQuotient x : ℝ)| ≤ 1077 := by
-    have : |(b.expQuotient x : ℝ) * log 2| ≤ |x| + |x - b.expQuotient x * log 2| := by
-      calc _ = |x - (x - b.expQuotient x * log 2)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |(b.expQuotient x : ℝ) * log 2| ≤ |x| + |x - b.expQuotient x * log 2| := by tri
     rw [abs_mul, abs_of_pos (by linarith : 0 < log 2)] at this
     nlinarith [abs_nonneg (b.expQuotient x : ℝ)]
   refine ⟨h₁, k₁, h₃.trans ?_⟩

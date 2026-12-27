@@ -85,7 +85,8 @@ theorem ofFixed_err (b : Build) (y : ℤ) {S : ℕ} (hS : S ≤ 1000) :
     have h₁ : ((rest * 2 ^ 105 : ℕ) : ℝ) ≤ (A : ℝ) := by exact_mod_cast small
     have h₂ : d.val - A / 2 ^ S = -((rest : ℝ) / 2 ^ S) := by
       rw [d₂, cut, cut]
-      have : (A : ℝ) = ((top * 2 ^ (n - 53) : ℕ) : ℝ) + ((next * 2 ^ (n - 106) : ℕ) : ℝ) + rest := by exact_mod_cast total
+      have : (A : ℝ) = ((top * 2 ^ (n - 53) : ℕ) : ℝ) + ((next * 2 ^ (n - 106) : ℕ) : ℝ) + rest := by
+        exact_mod_cast total
       rw [this]; ring
     rw [h₂, abs_neg, abs_of_nonneg (by positivity)]
     push_cast at h₁
@@ -101,8 +102,7 @@ theorem ofFixed_err (b : Build) (y : ℤ) {S : ℕ} (hS : S ≤ 1000) :
     refine ⟨d₁.neg, ?_⟩
     have : (Machine.ddNeg d).val - y / 2 ^ S = -(d.val - A / 2 ^ S) := by
       rw [cast]; unfold DD.val Machine.ddNeg; ring
-    change |(Machine.ddNeg d).val - y / 2 ^ S| ≤ _
-    rw [this, abs_neg]; exact e
+    tri
   · have hy' : (0 : ℝ) ≤ y := by exact_mod_cast not_lt.1 hy
     rw [abs_of_nonneg hy'] at cast
     refine ⟨d₁, ?_⟩
@@ -113,12 +113,7 @@ theorem near_fixed (b : Build) {y : ℤ} {S : ℕ} (hS : S ≤ 1000) {v δ V E :
     (hE : δ + 1 / 2 ^ 105 * (V + δ) ≤ E) : (b.ofFixed y S).Near v E := by
   obtain ⟨h₁, h₂⟩ := ofFixed_err b y hS
   refine ⟨h₁, ?_⟩
-  have h₃ := abs_sub_abs_le_abs_sub ((y : ℝ) / 2 ^ S) v
-  calc |(b.ofFixed y S).val - v| = |((b.ofFixed y S).val - y / 2 ^ S) + (y / 2 ^ S - v)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by
-      generalize |(y : ℝ) / 2 ^ S| = A at *
-      norm_num at *; linarith
+  tri
 
 /-! ## 2^(j/64) and 2^(j/4096) -/
 
@@ -141,7 +136,6 @@ theorem rootTwo_err (k j : ℕ) : |(rootTwo k j : ℝ) / 2 ^ 136 - exp (j / 2 ^ 
   unfold rootTwo
   set t := Nat.sqrt^[k] (2 ^ (j + 2 ^ k * 136))
   set r := exp ((j : ℝ) / 2 ^ k * log 2)
-  have r₀ : 0 < r := exp_pos _
   have K : (2 ^ k : ℕ) ≠ 0 := by positivity
   have e : (r * 2 ^ 136) ^ 2 ^ k = ((2 ^ (j + 2 ^ k * 136) : ℕ) : ℝ) := by
     have : r ^ 2 ^ k = 2 ^ j := by
@@ -153,10 +147,8 @@ theorem rootTwo_err (k j : ℕ) : |(rootTwo k j : ℝ) / 2 ^ 136 - exp (j / 2 ^ 
     rw [← pow_le_pow_iff_left₀ (by positivity) (by positivity) K, e]; exact_mod_cast h.1
   have h₂ : r * 2 ^ 136 < (t : ℝ) + 1 := by
     rw [← pow_lt_pow_iff_left₀ (by positivity) (by positivity) K, e]; exact_mod_cast h.2
-  have P : (0 : ℝ) < 2 ^ 136 := by positivity
   push_cast
-  rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, abs_le]
-  constructor <;> linarith
+  tri
 
 /-! ## The constants -/
 
@@ -194,7 +186,6 @@ theorem ddLn2_near (b : Build) : (b.ddLn2).Near (log 2) (0.71 / 2 ^ 105) := by
 
 theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n) (1 / n / 2 ^ 105 + 1 / 2 ^ 200) := by
   have n₀ : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have n₁ : 1 / (n : ℝ) ≤ 1 := by rw [div_le_one (by linarith)]; exact n₀
   have P : (0 : ℝ) < 2 ^ 272 := by positivity
   refine near_fixed b (by norm_num) (δ := 1 / 2 ^ 272) (V := 1 / n) ?_ (by rw [abs_of_pos (by positivity)]) ?_
   · have h₁ := Nat.div_mul_le_self (2 ^ 272) n
@@ -210,20 +201,23 @@ theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n)
     linarith
   · have : 1 / (2 : ℝ) ^ 105 * (1 / 2 ^ 272) ≤ 1 / 2 ^ 272 := by
       rw [one_div_mul_one_div]; gcongr; norm_num
-    have e : 1 / (n : ℝ) / 2 ^ 105 = 1 / 2 ^ 105 * (1 / n) := by ring
     have w : 1 / (2 : ℝ) ^ 272 + 1 / 2 ^ 272 ≤ 1 / 2 ^ 200 := by
       rw [← add_div, show 272 = 200 + 72 by norm_num, pow_add, mul_comm, ← div_div]; gcongr; norm_num
     refine le_trans ?_ (add_le_add_right w _)
-    rw [e, mul_add]
+    rw [show 1 / (n : ℝ) / 2 ^ 105 = 1 / 2 ^ 105 * (1 / n) by ring, mul_add]
     generalize 1 / (2 : ℝ) ^ 105 * (1 / 2 ^ 272) = a at *
     generalize 1 / (2 : ℝ) ^ 272 = c at *
     linarith
+
+theorem ddInv_num (b : Build) (n : ℕ) [n.AtLeastTwo] {e : ℝ} (h : 1 / (OfNat.ofNat n : ℝ) / 2 ^ 105 + 1 / 2 ^ 200 ≤ e) :
+    (b.ddInv (OfNat.ofNat n)).Near (1 / (OfNat.ofNat n : ℝ)) e := by
+  have := ddInv_near b (n := OfNat.ofNat n) (Nat.pos_of_neZero n)
+  rw [Nat.cast_ofNat] at this; exact this.le h
 
 /-- An entry of the two tables of powers of 2. -/
 theorem root_near (b : Build) {k j : ℕ} (hj : j ≤ 2 ^ k) :
     (b.ofFixed (rootTwo k j) 136).Near (exp (j / 2 ^ k * log 2)) (2.01 / 2 ^ 105) ∧ 1 ≤ exp (j / 2 ^ k * log 2)
       ∧ exp (j / 2 ^ k * log 2) ≤ 2 := by
-  have l := log_pos (by norm_num : (1 : ℝ) < 2)
   have j₁ : (j : ℝ) / 2 ^ k ≤ 1 := by rw [div_le_one (by positivity)]; exact_mod_cast hj
   have up : exp (j / 2 ^ k * log 2) ≤ 2 := by
     calc _ ≤ exp (1 * log 2) := by gcongr
@@ -239,11 +233,13 @@ theorem sinSum_cast (n : ℕ) (x : ℚ) : ((sinSum n x : ℚ) : ℝ) = sinSum n 
   unfold sinSum; push_cast; rfl
 
 /-- The angle jπ/128 as the table takes it. -/
-theorem angle_near (j : ℕ) (hj : j ≤ 64) : |((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128)| ≤ 1 / 2 ^ 150 := by
+theorem angle_near (j : ℕ) (hj : j ≤ 64) :
+    |((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128)| ≤ 1 / 2 ^ 150 := by
   have h := piQ_err 150
   have P : (0 : ℝ) < 2 ^ 150 := by positivity
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
-  have e : ((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128) = (j / 128) * ((piQ 150 - π * 2 ^ 150) / 2 ^ 150) := by
+  have e : ((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128)
+    = (j / 128) * ((piQ 150 - π * 2 ^ 150) / 2 ^ 150) := by
     push_cast; field_simp
   rw [e, abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ j / 128), abs_div, abs_of_pos P]
   calc _ ≤ 1 * (1 / (2 : ℝ) ^ 150) := by gcongr; linarith
@@ -263,11 +259,9 @@ theorem sinEntry_near (b : Build) {j : ℕ} (hj : j ≤ 64) :
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
   have x₁ : |(x : ℝ)| ≤ 1.6 := by
     have t : |(j : ℝ) * (π / 128)| ≤ 1.571 := by
-      rw [abs_of_nonneg (by have := pi_pos; positivity)]
+      rw [abs_of_nonneg (by positivity)]
       have := pi_lt_d4; nlinarith
-    have := abs_sub_abs_le_abs_sub (x : ℝ) (j * (π / 128))
-    have : (1 : ℝ) / 2 ^ 150 ≤ 0.001 := by norm_num
-    linarith
+    tri
   have s₁ := sin_sub_sinSum 23 (x : ℝ)
   have s₂ : |(x : ℝ)| ^ (2 * 23 + 3) / ((2 * 23 + 3).factorial : ℝ) ≤ 1 / 2 ^ 150 := by
     calc _ ≤ (1.6 : ℝ) ^ (2 * 23 + 3) / ((2 * 23 + 3).factorial : ℝ) := by gcongr
@@ -286,7 +280,7 @@ theorem sinEntry_near (b : Build) {j : ℕ} (hj : j ≤ 64) :
   rw [abs_sub_comm] at s₁
   calc _ = |(((⌊sinSum 24 x * 2 ^ 140⌋ : ℤ) : ℝ) / 2 ^ 140 - sinSum 24 (x : ℝ)) + (sinSum 24 (x : ℝ) - sin x)
         + (sin (x : ℝ) - sin (j * (π / 128)))| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+    _ ≤ _ := abs_add_three _ _ _
     _ ≤ 1 / 2 ^ 140 + 1 / 2 ^ 150 + 1 / 2 ^ 150 := by linarith
     _ ≤ _ := by norm_num
 
@@ -313,14 +307,13 @@ theorem sin_step_ge {j : ℕ} (h₀ : 1 ≤ j) (hj : j ≤ 64) : 0.0245 ≤ sin 
 
 theorem sinTable_near (b : Build) (n : ℤ) : (b.sinTable n).Near (sin (n * (π / 128))) (1.0001 / 2 ^ 105)
     ∧ ((b.sinTable n = ⟨0, 0⟩ ∧ sin (n * (π / 128)) = 0) ∨ 0.0245 ≤ |sin (n * (π / 128))|) := by
-  have neg0 : Machine.ddNeg (⟨0, 0⟩ : DD ℝ) = ⟨0, 0⟩ := by simp [Machine.ddNeg]
   -- whole turns
   obtain ⟨j, hj, hj', e⟩ : ∃ j : ℕ, j = (n % 256).toNat ∧ j < 256 ∧ sin (n * (π / 128)) = sin (j * (π / 128)) := by
     have h₁ := Int.emod_nonneg n (by norm_num : (256 : ℤ) ≠ 0)
-    have h₂ := Int.emod_lt_of_pos n (by norm_num : (0 : ℤ) < 256)
     refine ⟨(n % 256).toNat, rfl, by omega, ?_⟩
     have c : (((n % 256).toNat : ℕ) : ℝ) = ((n % 256 : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg h₁
-    have d : (n : ℝ) = ((n % 256 : ℤ) : ℝ) + ((n / 256 : ℤ) : ℝ) * 256 := by exact_mod_cast (Int.emod_add_ediv_mul n 256).symm
+    have d : (n : ℝ) = ((n % 256 : ℤ) : ℝ) + ((n / 256 : ℤ) : ℝ) * 256 := by
+      exact_mod_cast (Int.emod_add_ediv_mul n 256).symm
     rw [c, d, ← sin_add_int_mul_two_pi (((n % 256 : ℤ) : ℝ) * (π / 128)) (n / 256)]
     congr 1; ring
   have near := fun {k : ℕ} (h : k ≤ 64) => sinEntry_near b h
@@ -403,13 +396,11 @@ theorem logTable_near (b : Build) {j : ℕ} (h₁ : 96 ≤ j) (h₂ : j ≤ 192)
   · rcases lt_or_gt_of_ne h with h | h
     · have j₃ : (j : ℝ) ≤ 127 := by exact_mod_cast (by omega : j ≤ 127)
       have := log_le_sub_one_of_pos J₀
-      refine le_trans ?_ (neg_le_abs _)
-      linarith
+      tri
     · have j₃ : (129 : ℝ) ≤ j := by exact_mod_cast (by omega : 129 ≤ j)
       have := one_sub_inv_le_log_of_pos J₀
       have i : ((j : ℝ) / 128)⁻¹ ≤ 128 / 129 := by
         rw [inv_div, div_le_div_iff₀ (by linarith) (by norm_num)]; linarith
-      refine le_trans ?_ (le_abs_self _)
-      linarith
+      tri
 
 end Libq
