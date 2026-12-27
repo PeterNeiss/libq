@@ -79,39 +79,33 @@ theorem sqrt_determinism {o : Out} {x : ℚ} (hx : 0 ≤ x) (x₀ : x = 0 ∨ 1 
       ∨ (dbl = true ∧ (b.fpDecide o (b.root (rd.double b x)) (sqrtFpBound b rel x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (b.ddSqrt (b.ddRead x ddRd)) (ddSqrtBound b ddRel x ddRd) = some s))
     (b₁ b₂ : Build) : (sqrtCall x near W quick).result o fast b₁ = (sqrtCall x near W quick).result o fast b₂ := by
-  have exact_eq : ∀ r, (sqrtCall x near W quick).exact = some r → (sqrtCall x near W quick).y = r :=
-    fun r h => sqrtExact_spec hx h
-  rcases eq_or_ne x 0 with rfl | xn
-  · -- at 0 the double tier's answer is the exact one
-    have ex : (sqrtCall 0 near W quick).exact = some 0 := sqrtExact_zero
-    refine rootLike_determinism (c := sqrtCall 0 near W quick) rfl hW hf' (sqrtCore_unit le_rfl rfl) exact_eq hq (dbl := false)
-      (by simp) (by simp) (value := fun _ => 0) (bound := fun _ => 0) (by simp) (dd := dd) (fun h => (hdd h).1)
-      (ddv := fun b _ => b.ddSqrt (b.ddRead ((0 : ℚ) : ℝ) ddRd)) (ddb := fun b _ => ddSqrtBound b ddRel 0 ddRd)
-      (fun h b _ => ddSqrt_result b hd x₀ x₁ (hdd h).2) (fun b s h => ?_) b₁ b₂
-    rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
+  -- at 0 the double tier's answer is the exact one
+  wlog xn : dbl = true → x ≠ 0 generalizing dbl
+  · push Not at xn
+    obtain ⟨hb, rfl⟩ := xn
+    refine this (dbl := false) (by simp) (fun b s h => ?_) (by simp)
+    rcases hf b s h with h | ⟨-, h⟩ | h
     · exact .inl h
-    · left
-      obtain ⟨ho, hrd, -, -⟩ := hdbl hb
-      have X₀ := reading_zero b hrd
+    · have X₀ := reading_zero b (hdbl hb).2.1
       have v₀ : b.root 0 = 0 := by rw [b.root_eq, sqrt_zero, b.rnd_eq isDouble_zero]
       have B₀ : sqrtFpBound b rel 0 rd = 0 := by
         unfold sqrtFpBound Machine.sqrtBound; rw [X₀, v₀]
         simp [Machine.prod, b.rnd_eq isDouble_zero]
       rw [X₀, v₀, B₀] at h
-      exact zero_answer ex h
-    · exact .inr (.inr ⟨hb, true, h⟩)
-  have y₀ : 0 < √(x : ℝ) := sqrt_pos.2 (by exact_mod_cast lt_of_le_of_ne hx xn.symm)
-  refine rootLike_determinism (c := sqrtCall x near W quick) rfl hW hf' (sqrtCore_unit hx rfl) exact_eq hq (dbl := dbl)
+      exact .inl (zero_answer sqrtExact_zero h)
+    · exact .inr (.inr h)
+  refine rootLike_determinism (c := sqrtCall x near W quick) rfl hW hf' (sqrtCore_unit hx rfl)
+    (fun r h => sqrtExact_spec hx h) hq (dbl := dbl)
     (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => b.root (rd.double b x)) (bound := fun b => sqrtFpBound b rel x rd)
     (fun h b => ?_) (dd := dd) (fun h => (hdd h).1) (ddv := fun b _ => b.ddSqrt (b.ddRead x ddRd))
     (ddb := fun b _ => ddSqrtBound b ddRel x ddRd) (fun h b _ => ddSqrt_result b hd x₀ x₁ (hdd h).2) (fun b s h => ?_) b₁ b₂
   · change 1 / 2 ^ 64 ≤ |√(x : ℝ)|
-    rw [abs_of_pos y₀]
-    have := (hdbl h).2.2.1.resolve_left xn
+    rw [abs_of_nonneg (sqrt_nonneg _)]
+    have := (hdbl h).2.2.1.resolve_left (xn h)
     refine le_sqrt_of_sq_le (le_trans ?_ this); norm_num
   · obtain ⟨-, hrd, a, c⟩ := hdbl h
     obtain ⟨-, n, r₀, r₁⟩ := reading_rel b hrd
-    exact sqrt_kernel b hr (a.resolve_left xn) c n r₀ r₁
+    exact sqrt_kernel b hr (a.resolve_left (xn h)) c n r₀ r₁
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
     · exact .inl h
     · exact .inr (.inl ⟨hb, h⟩)

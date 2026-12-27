@@ -268,38 +268,32 @@ theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |
       ∨ (dbl = true ∧ (b.fpDecide o (cbrtFpValue b size x rd) (cbrtFpBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) : (cbrtCall x bits W quick).result o fast b₁ = (cbrtCall x bits W quick).result o fast b₂ := by
-  have exact_eq : ∀ r, (cbrtCall x bits W quick).exact = some r → (cbrtCall x bits W quick).y = r := fun r h => cbrtExact_spec h
-  have core : ∀ V, (cbrtCore x V).Holds (cbrt x) ∧ (cbrtCore x V).error = 1 ∧ (cbrtCore x V).scale = (V + 2 : ℕ) :=
-    fun V => ⟨cbrtCore_holds x V, rfl, rfl⟩
-  rcases eq_or_ne x 0 with rfl | xn
-  · -- at 0 the double tier's answer is the exact one
-    have ex : (cbrtCall 0 bits W quick).exact = some 0 := cbrtExact_zero
-    refine rootLike_determinism (c := cbrtCall 0 bits W quick) rfl hW hf' core exact_eq hq (dbl := false)
-      (by simp) (by simp) (value := fun _ => 0) (bound := fun _ => 0) (by simp) (dd := dd) (fun h => (hdd h).1)
-      (ddv := fun b => ddCbrtValue b 0 ddRd) (ddb := fun b => ddCbrtBound b ddSize 0 ddRd)
-      (fun h b full => ddCbrt_result b ddSize x₀ x₁ (hdd h).2 full) (fun b s h => ?_) b₁ b₂
-    rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
+  -- at 0 the double tier's answer is the exact one
+  wlog xn : dbl = true → x ≠ 0 generalizing dbl
+  · push Not at xn
+    obtain ⟨hb, rfl⟩ := xn
+    refine this (dbl := false) (by simp) (fun b s h => ?_) (by simp)
+    rcases hf b s h with h | ⟨-, h⟩ | h
     · exact .inl h
-    · left
-      obtain ⟨ho, hrd, -, -⟩ := hdbl hb
-      have X₀ := reading_zero b hrd
+    · have X₀ := reading_zero b (hdbl hb).2.1
       have v₀ : cbrtFpValue b size 0 rd = 0 := by unfold cbrtFpValue Machine.cbrtValue; rw [X₀, ite_eq_left rfl]
       have B₀ : cbrtFpBound b size 0 rd = 0 := by
         unfold cbrtFpBound Machine.cbrtBound; dsimp only; rw [v₀, X₀, ite_eq_left rfl, ite_eq_left rfl]
         cases rd <;> simp [Machine.fpInputBound, Machine.prod, b.rnd_eq isDouble_zero]
       rw [v₀, B₀] at h
-      exact zero_answer ex h
-    · exact .inr (.inr ⟨hb, h⟩)
-  refine rootLike_determinism (c := cbrtCall x bits W quick) rfl hW hf' core exact_eq hq (dbl := dbl)
+      exact .inl (zero_answer cbrtExact_zero h)
+    · exact .inr (.inr h)
+  refine rootLike_determinism (c := cbrtCall x bits W quick) rfl hW hf' (fun V => ⟨cbrtCore_holds x V, rfl, rfl⟩)
+    (fun r h => cbrtExact_spec h) hq (dbl := dbl)
     (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => cbrtFpValue b size x rd) (bound := fun b => cbrtFpBound b size x rd)
     (fun h b => ?_) (dd := dd) (fun h => (hdd h).1) (ddv := fun b => ddCbrtValue b x ddRd)
     (ddb := fun b => ddCbrtBound b ddSize x ddRd) (fun h b full => ddCbrt_result b ddSize x₀ x₁ (hdd h).2 full) hf b₁ b₂
   · change 1 / 2 ^ 64 ≤ |cbrt (x : ℝ)|
     rw [cbrt_abs]
-    have := (hdbl h).2.2.1.resolve_left xn
+    have := (hdbl h).2.2.1.resolve_left (xn h)
     refine cube_le ?_
     rw [cbrt_cube]; exact le_trans (by norm_num) this
   · obtain ⟨-, hrd, a, c⟩ := hdbl h
-    exact cbrt_kernel b size hrd (a.resolve_left xn) c
+    exact cbrt_kernel b size hrd (a.resolve_left (xn h)) c
 
 end Libq

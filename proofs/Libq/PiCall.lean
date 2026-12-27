@@ -264,6 +264,24 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
       ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (b.piCastPair up ja B) (b.piCastPairBound (b.piCastPair up ja B).hi) = some s))
     (b₁ b₂ : Build) :
     (piCastCall up Bits num den near W quick).result o fast b₁ = (piCastCall up Bits num den near W quick).result o fast b₂ := by
+  -- at 0 the double tier's answer is the exact one
+  wlog hn : dbl = true → num ≠ 0 generalizing dbl
+  · push Not at hn
+    obtain ⟨hb, rfl⟩ := hn
+    refine this (dbl := false) (fun h => hints (.inr (by simpa using h))) (by simp) (fun b s h => ?_) (by simp)
+    rcases hf b s h with h | ⟨-, h⟩ | h
+    · exact .inl h
+    · obtain ⟨hr, -, hB0, -⟩ := hints (.inl hb)
+      have j0 : ja = 0 := by
+        rw [Int.cast_zero, zero_div, div_eq_zero_iff] at hr
+        exact_mod_cast hr.resolve_right (by exact_mod_cast hB0.ne')
+      have v0 : b.piCastDouble up ((0 : ℤ) : ℝ) B = 0 := by
+        unfold Machine.piCastDouble; rw [Int.cast_zero, zero_mul, b.rnd_eq isDouble_zero]
+      have B0 : b.piCastBound (0 : ℝ) = 0 := by
+        unfold Machine.piCastBound; rw [abs_zero, mul_zero, b.rnd_eq isDouble_zero]
+      rw [j0, v0, B0] at h
+      exact .inl (zero_answer (by simp [piCastCall]) h)
+    · exact .inr (.inr h)
   have exact_eq : ∀ r, (piCastCall up Bits num den near W quick).exact = some r
       → (piCastCall up Bits num den near W quick).y = r := fun r h => by
     unfold piCastCall at h ⊢; dsimp only at h ⊢; split_ifs at h with h0; cases h; simp [h0, piScaleValue]
@@ -280,33 +298,12 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
     obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hnb
     obtain ⟨s₁, s₂, s₃⟩ := piScaleCore_spec up hd hB V
     exact ⟨k, fun _ => pi_narrow rfl hV (by omega) hf' s₁ s₂ s₃.le⟩
-  rcases eq_or_ne num 0 with rfl | hn
-  · -- at 0 the double tier's answer is the exact one
-    refine pi_frame (c := piCastCall up Bits 0 den near W quick) (inRange := false) rfl holds exact_eq hq (dbl := false) (by simp)
-      (value := fun _ => 0) (bound := fun _ => 0) (pole := fun _ => False) (by simp) (by simp) hdd (far := fun _ _ => False) pairs
-      (fun b s h => ?_) (by simp) b₁ b₂
-    rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
-    · exact .inl h
-    · left
-      obtain ⟨hr, -, hB0, -⟩ := hints (.inl hb)
-      have j0 : ja = 0 := by
-        have : (ja : ℝ) / B = 0 := by rw [hr]; simp
-        have B₀ : (B : ℝ) ≠ 0 := by exact_mod_cast hB0.ne'
-        rw [div_eq_zero_iff] at this
-        exact_mod_cast this.resolve_right B₀
-      have v0 : b.piCastDouble up ((0 : ℤ) : ℝ) B = 0 := by
-        unfold Machine.piCastDouble; rw [Int.cast_zero, zero_mul, b.rnd_eq isDouble_zero]
-      have B0 : b.piCastBound (0 : ℝ) = 0 := by
-        unfold Machine.piCastBound; rw [abs_zero, mul_zero, b.rnd_eq isDouble_zero]
-      rw [j0, v0, B0] at h
-      exact zero_answer (by simp [piCastCall]) h
-    · exact .inr (.inr ⟨hb, true, not_false, h⟩)
   have jn : dbl = true → ja ≠ 0 := fun h hj => by
     obtain ⟨hr, -, hB0, -⟩ := hints (.inl h)
     have d₀ : (den : ℝ) ≠ 0 := by exact_mod_cast hd.ne'
     have : (num / den : ℝ) = 0 := by rw [← hr, hj]; simp
     rw [div_eq_zero_iff] at this
-    exact hn (by exact_mod_cast this.resolve_right d₀)
+    exact hn h (by exact_mod_cast this.resolve_right d₀)
   have kern : dbl = true → ∀ b : Build, KernelResult (b.piCastDouble up ja B) (b.piCastBound (b.piCastDouble up ja B))
       (piCastCall up Bits num den near W quick).y ∧ |b.piCastDouble up ja B - (piCastCall up Bits num den near W quick).y|
         + 1 / 2 ^ 55 * |b.piCastDouble up ja B| ≤ 5 / 4 * b.piCastBound (b.piCastDouble up ja B) := fun h b => by
@@ -319,7 +316,7 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
     (pole := fun _ => False) (fun h b j _ _ => (kern h b).1) (fun h _ b j _ hj => ?_) hdd (far := fun _ _ => False) pairs
     (fun b s h => ?_) (by simp) b₁ b₂
   · refine piCast_last hW hnb hf' (fun V => piScaleCore_spec up hd hB V) ?_ b (hdbl h) (kern h b).1 (kern h b).2 hj
-    refine le_trans (pow_le_pow' (by omega)) (piScale_gap up hn hd hden)
+    refine le_trans (pow_le_pow' (by omega)) (piScale_gap up (hn h) hd hden)
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
     · exact .inl h
     · exact .inr (.inl ⟨hb, not_false, h⟩)

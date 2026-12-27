@@ -185,18 +185,11 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
   -- the width of its interval, against the notch and alone
   have w₁ : 2 * ((run (4 * W)).error : ℝ) * 2 ^ (-(run (4 * W)).scale) * o.factor ≤ 1 / 2 ^ 58 := by
     rw [er, sc]
-    calc _ ≤ 2 * ((1 : ℕ) : ℝ) * 2 ^ (-((4 * W + 2 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 2 ^ (1 : ℤ) * 2 ^ (-((4 * W + 2 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by norm_num
-      _ = 2 ^ (1 + -((4 * W + 2 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by
-        rw [zpow_add₀ (by norm_num), zpow_add₀ (by norm_num)]
-      _ ≤ 2 ^ (-58 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
-      _ = _ := by rw [zpow_neg, one_div]; rfl
+    exact (width_le (t := -59) hf' (by norm_num) (by omega)).trans (by norm_num)
   have w₂ : 2 * ((run (4 * W)).error : ℝ) * 2 ^ (-(run (4 * W)).scale) ≤ 1 / 2 ^ 65 := by
     rw [er, sc]
-    calc _ = (2 : ℝ) ^ (1 : ℤ) * 2 ^ (-((4 * W + 2 : ℕ) : ℤ)) := by norm_num
-      _ = 2 ^ (1 + -((4 * W + 2 : ℕ) : ℤ)) := by rw [zpow_add₀ (by norm_num)]
-      _ ≤ 2 ^ (-65 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
-      _ = _ := by rw [zpow_neg, one_div]; rfl
+    calc _ ≤ 2 * ((1 : ℕ) : ℝ) * 2 ^ (-66 : ℤ) := by gcongr <;> [norm_num; omega]
+      _ ≤ _ := by norm_num
   refine one_input (inRange := false) (by simp) ho (value := value) (bound := bound) (fun hb b => (kernel hb b).1) hd
     (ddv := ddv) (ddb := ddb) ddk exact_eq (fun s h j hj => ?_) (fun hb hz b j hj => ⟨_, step, rfl, ?_⟩)
     (fun _ _ => ⟨_, step, rfl, .inr ⟨hh, ne, w₁.trans (by rw [U_val]; norm_num)⟩⟩)
