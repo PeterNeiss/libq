@@ -1,4 +1,4 @@
-#include <https://raw.githubusercontent.com/PeterNeiss/libq/compiler-explorer/libq-0.16.0.hpp>
+#include <https://raw.githubusercontent.com/PeterNeiss/libq/compiler-explorer/libq-0.17.0.hpp>
 #include <iostream>
 
 using namespace q;
