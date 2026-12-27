@@ -28,6 +28,9 @@
 //   math_dd           — sin onto a 2^-52 grid (the dd tier)
 //   math_integer      — exp onto a 2^-92 grid, indices past 2^94 (the integer path)
 //   math_decimal      — exp of a decimal input onto a 10^-6 grid
+//   math_logs         — log, log2, log10, exp2, tan and atan onto 2^-45 grids (the quick kernels)
+//   math_inverse      — asin, acos, asinh, acosh and atanh, the same
+//   math_powers       — pow, cbrt and hypot, the same
 //   math_rotor        — exp of a bivector of G(3,0) onto a rotor, each part
 //                       onto a 2^-20 grid (units/geoalg.hpp, the double tier)
 //
@@ -48,6 +51,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 #ifndef LIBQ_PERF_SCALE
     #define LIBQ_PERF_SCALE 1
@@ -250,14 +254,15 @@ constexpr long math_iters = 10000L * LIBQ_PERF_SCALE;
 
 template <typename In, typename F>
 std::int64_t run_math(F f) {
-    std::int64_t acc = 0, x = 1;
-    const auto   slots = static_cast<std::uint64_t>(static_cast<std::int64_t>(grid_of<In>.step_count())) + 1;
+    std::uint64_t acc = 0; // it may wrap
+    std::int64_t  x   = 1;
+    const auto    slots = static_cast<std::uint64_t>(static_cast<std::int64_t>(grid_of<In>.step_count())) + 1;
     for (long i = 0; i < math_iters; ++i) {
         lcg(x);
         const In v = In::from_raw(detail::raw_from_offset<In>((static_cast<std::uint64_t>(x) >> 20) % slots), unsafe);
-        acc += static_cast<std::int64_t>(f(v).raw());
+        acc += static_cast<std::uint64_t>(static_cast<std::int64_t>(f(v).raw()));
     }
-    return acc;
+    return static_cast<std::int64_t>(acc);
 }
 
 using angle8 = id<"[-4..127/32] 1/32 round_half_away">; // 256 slots
@@ -286,6 +291,40 @@ std::int64_t run_math_integer() {
 }
 std::int64_t run_math_decimal() {
     return run_math<dec>([](dec v) { return math::exp<out6>(v); });
+}
+
+using positive = id<"[1/64..32] 1/512 round_half_away">;
+using sine     = id<"[-511/512..511/512] 1/512 round_half_away">;
+using above1   = id<"[1..32] 1/512 round_half_away">;
+using out45    = id<"[-256..256] 0x1p-45 round_half_away|clamp">;
+
+// The sum, which may wrap.
+std::int64_t sum(std::initializer_list<std::int64_t> v) {
+    std::uint64_t acc = 0;
+    for (const std::int64_t x : v)
+        acc += static_cast<std::uint64_t>(x);
+    return static_cast<std::int64_t>(acc);
+}
+
+std::int64_t run_math_logs() {
+    return sum({run_math<positive>([](positive v) { return math::log<out45>(v); }),
+                run_math<positive>([](positive v) { return math::log2<out45>(v); }),
+                run_math<positive>([](positive v) { return math::log10<out45>(v); }),
+                run_math<sine>([](sine v) { return math::exp2<out45>(v); }),
+                run_math<sine>([](sine v) { return math::tan<out45>(v); }),
+                run_math<angle>([](angle v) { return math::atan<out45>(v); })});
+}
+std::int64_t run_math_inverse() {
+    return sum({run_math<sine>([](sine v) { return math::asin<out45>(v); }),
+                run_math<sine>([](sine v) { return math::acos<out45>(v); }),
+                run_math<angle>([](angle v) { return math::asinh<out45>(v); }),
+                run_math<above1>([](above1 v) { return math::acosh<out45>(v); }),
+                run_math<sine>([](sine v) { return math::atanh<out45>(v); })});
+}
+std::int64_t run_math_powers() {
+    return sum({run_math<positive>([](positive v) { return math::pow<out45>(v, sine{0.75_q}); }),
+                run_math<positive>([](positive v) { return math::cbrt<out45>(v); }),
+                run_math<positive>([](positive v) { return math::hypot<out45>(v, above1{3}); })});
 }
 
 } // namespace
@@ -363,6 +402,12 @@ int main(int argc, char** argv) {
         acc = run_math_integer();
     else if (std::strcmp(key, "math_decimal") == 0)
         acc = run_math_decimal();
+    else if (std::strcmp(key, "math_logs") == 0)
+        acc = run_math_logs();
+    else if (std::strcmp(key, "math_inverse") == 0)
+        acc = run_math_inverse();
+    else if (std::strcmp(key, "math_powers") == 0)
+        acc = run_math_powers();
     else if (std::strcmp(key, "math_rotor") == 0)
         acc = run_math_rotor();
     else {
