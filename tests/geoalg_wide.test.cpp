@@ -96,6 +96,59 @@ TEST(GeoalgWideTest, wide_grids_agree_with_the_exact_engine) {
         "complex onto 1e-24", [](auto r) { return r(d) + r(d) * i; });
 }
 
+// exp's quick pass (doubles in, every blade squaring to -1, notches past 2^-47) against the integer path: the same
+// values under every rounding mode, down to notches of which its bound is a tenth.
+namespace {
+template <class Cod, class Dom, bool Quick = true>
+void quick_exp_agrees(const char* what, int samples = 4000) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(detail::gaexp::quick_tier<detail::gaexp::facts<Dom, Cod>>::ok == Quick);
+#endif
+    std::mt19937_64 g{29};
+    int             bad{0};
+    const auto      before = driver.Guesses.load();
+    for (int n = 0; n < samples; ++n) {
+        const Dom x = [&]<class... P>(std::type_identity<multivector<P...>>) {
+            return Dom{detail::part_of_number<P>(random_part<typename detail::number_traits<P>::number>(g))...};
+        }(std::type_identity<Dom>{});
+        const Cod fast     = math::exp<Cod>(x);
+        driver.IntegerOnly = true;
+        bad += !(fast == math::exp<Cod>(x));
+        driver.IntegerOnly = false;
+    }
+    EXPECT_EQ(bad, 0) << what;
+    EXPECT_EQ(driver.Guesses.load(), before) << what;
+}
+template <class T>
+using rotation = multivector<T, id<quantity_key<i, T>>>;
+template <class T>
+using bivector = multivector<id<quantity_key<i, T>>, id<quantity_key<j, T>>, id<quantity_key<k, T>>>;
+template <class T>
+using quaternion = multivector<T, id<quantity_key<i, T>>, id<quantity_key<j, T>>, id<quantity_key<k, T>>>;
+} // namespace
+TEST(GeoalgWideTest, the_quick_pass_of_exp_agrees_with_the_integer_path) {
+    using near = id<"[-4..4] 1/16384">;
+    using fine = id<"[-2..2] 0x1p-44">; // z is no double
+    using far  = id<"[-500..500] 1/1024">;
+    quick_exp_agrees<rotation<id<"[-64..64] 0x1p-52 round_half_away">>, rotation<near>>("complex, 2^-52");
+    quick_exp_agrees<rotation<id<"[-64..64] 0x1p-50 round_floor">>, rotation<fine>>("complex, floor");
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-52 round_half_away">>, bivector<near>>("rotor, 2^-52");
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-52 round_ceil">>, bivector<fine>>("rotor, ceil");
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-58 round_half_even">>, bivector<near>>("rotor, 2^-58", 20'000);
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-58 round_toward_zero">>, bivector<fine>>("rotor, 2^-58, z in two parts", 20'000);
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-52 round_half_away">>, bivector<far>>("rotor, large angles");
+    quick_exp_agrees<quaternion<id<"[-8..8] 1e-15 round_half_away">>, bivector<near>>("rotor, a decimal notch");
+    quick_exp_agrees<quaternion<id<"[-8..8] 0x1p-55 round_half_away">>, quaternion<fine>>("quaternion, 2^-55", 20'000);
+    // A coarser part beside a fine one, and an output of one blade in the other's order: j is e₃e₁ = -e₁e₃.
+    using mixed = multivector<id<"[-1..1] 0x1p-20 round_half_away">, id<quantity_key<e1 * e3, id<"[-1..1] 0x1p-54 round_half_away">>>>;
+    quick_exp_agrees<mixed, multivector<id<"[-1..0] 1/1024">, id<quantity_key<j, near>>>>("a signed blade");
+    // Too fine for its bound; a blade squaring to +1; the double tier's notches.
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-62 round_half_away">>, bivector<near>, false>("rotor, 2^-62", 500);
+    quick_exp_agrees<multivector<id<"[-8192..8192] 0x1p-50 round_half_away">, id<quantity_key<e1, id<"[-8192..8192] 0x1p-50 round_half_away">>>>,
+                     multivector<near, id<quantity_key<e1, near>>>, false>("split", 500);
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-20 round_half_away">>, bivector<near>, false>("rotor, 2^-20", 500);
+}
+
 // The same kernels on one blade and on three, 60 s of compile time: in the weekly CI run.
 #ifdef LIBQ_SLOW_TESTS
 TEST(GeoalgWideTest, rotations_agree_with_the_exact_engine) {

@@ -236,12 +236,15 @@ namespace q::detail::gaexp
       return std::array<int, NC>{part_sign<std::tuple_element_t<P, CP>>()...};
     }(std::make_index_sequence<NC>{});
     // Whether each part of CoDomain holds every value the part takes, so the decides skip their range checks.
+    // (Under unit_bound no value passes ±1, and one at most an endpoint of the grid rounds to at most it.)
     static constexpr std::array<bool, NC> in_range = []<std::size_t... P>(std::index_sequence<P...>)
     {
       const auto fits = []<std::size_t Q>()
       {
         using O = num_t<std::tuple_element_t<Q, CP>>;
         if (src[Q].Kind == part_source::zero)
+          return true;
+        if (B::unit_bound && lower_of<O> <= grid_number{-1} && upper_of<O> >= grid_number{1})
           return true;
         const double m {src[Q].Kind == part_source::scalar ? B::scalar_bound : B::part_bound[src[Q].Blade]};
         const double lo{static_cast<double>(lower_of<O>)}, hi{static_cast<double>(upper_of<O>)};
@@ -1151,6 +1154,152 @@ namespace q::detail::gaexp
       });
   }
 
+  // The quick pass, for parts on fine notches when every input is a double and every blade squares to -1:
+  // e^a, sin λ and cos λ from dd.hpp's quick kernels, whose pairs have low parts of up to 2^-13 of the high one,
+  // and one rounding decision per part from the unsummed pair (dd_decide_parts).
+  //
+  // The product of two such pairs, |a.Lo| ≤ α, |b.Lo| ≤ β relatively:
+  //   a·b = P + (a.Hi·b.Lo + (a.Hi·b.Hi − P) + a.Lo·(b.Hi + b.Lo)),  P = a.Hi·b.Hi rounded, its error exact (fma).
+  // Three roundings at the size of α.
+  [[gnu::always_inline]] inline ddk::quick_parts quick_times(ddk::dd a, ddk::dd b) noexcept
+  {
+    const double p{a.Hi * b.Hi};
+    return {p, a.Hi, b.Lo, __builtin_fma(a.Hi, b.Hi, -p) + a.Lo * (b.Hi + b.Lo)};
+  }
+  // The same for a pair t with |t.Lo| ≤ 3U·|t.Hi|: t.Lo·b.Lo is left out.
+  [[gnu::always_inline]] inline ddk::quick_parts quick_times_tight(ddk::dd t, ddk::dd b) noexcept
+  {
+    const double p{t.Hi * b.Hi};
+    return {p, t.Hi, b.Lo, __builtin_fma(t.Hi, b.Hi, -p) + t.Lo * b.Hi};
+  }
+  [[gnu::always_inline]] inline ddk::quick_parts negated(const ddk::quick_parts& v) noexcept
+  {
+    return {-v.P, -v.A, v.E, -v.Rest};
+  }
+
+  // The bounds, relative to e^a (1 without a scalar part), for λ ≤ Lam. Low is the size of the kernels' low parts,
+  // so what rounds there is within Low·U.
+  // - Trig: the kernel's own, Abs + Per·max(1, λ). With λ = λh + λl from the root (|λl| ≤ U·λ), sin λ = sin λh + λl·cos λh
+  //   within λl²/2, and λl times cos λh's high part leaves out Low·U·λ, and rounds once.
+  // - Scalar: e^a·C: e^a's bound and Trig, and the roundings of both low parts and quick_times' three.
+  // - Blade: (yⱼ/λ)·W, W = e^a·sin λ: W's bound as Scalar's, its low part's rounding, and the product left out by
+  //   quick_times_tight, 3U times W's low part, of 2·Low with an e^a. One blade is e^a·sin y, Scalar's.
+  template <bool HasA, std::size_t N, double Lam>
+  struct quick_bounds
+  {
+    static constexpr double U   = fpk::unit_roundoff, Low = 0x1p-13, One = Low * U, M = std::max(1.0, Lam);
+    static constexpr double Trig =
+      ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * M + (N > 1 ? One * (1 + M) + U * U * M * M : 0.0));
+    static constexpr double Scalar = HasA ? ddk::up((ddk::quick_exp::Rel + Trig + 5 * One) * (1 + 2 * Low)) : Trig;
+    static constexpr double Blade  = N == 1 ? Scalar : ddk::up(Scalar + (HasA ? 8 : 4) * One);
+  };
+
+  // Whether the quick pass goes first: every part that takes a value has a notch of which the bound, at the largest e^a,
+  // is at most 1/8 (as fp_limit's), and e^a's index stays below 2^62 (dd_decide_parts' second sum).
+  // Not where the double tier takes every part.
+  template <class F>
+  struct quick_tier
+  {
+    static constexpr double lam    = F::lam_neg;
+    using bounds                   = quick_bounds<F::has_scalar, F::N, lam>;
+    static constexpr bool domain   = eng::fp_tier_available && tier_facts<F>::exact_in && F::all_neg && tier_facts<F>::a_fp
+                                  && lam <= 0x1p10;
+    template <class O>
+    static constexpr bool takes = []
+    {
+      if constexpr (!(eng::decides_parts<O> && ::q::detail::anchored<O>) && !part_dd<O>)
+        return false;
+      else
+      {
+        constexpr double most{F::ea * (eng::notch_q<O> / eng::notch_p<O>)}; // e^a in notches
+        return bounds::Blade * most <= 0.125 && most <= 0x1p62;
+      }
+    }();
+    static constexpr bool ok = domain && []<std::size_t... P>(std::index_sequence<P...>)
+    {
+      constexpr bool all_fp{((F::src[P].Kind == part_source::zero || part_fp<num_t<std::tuple_element_t<P, typename F::CP>>>)
+                             && ...)};
+      return !(tier_facts<F>::fp_ok && all_fp)
+          && ((F::src[P].Kind == part_source::zero || takes<num_t<std::tuple_element_t<P, typename F::CP>>>) && ...);
+    }(std::make_index_sequence<F::NC>{});
+  };
+
+  template <class F, ddk::dd_type D = ddk::dd>
+  [[gnu::always_inline]] inline void quick_pass(const typename F::DP& px, state<F>& st)
+  {
+    using CP     = typename F::CP;
+    using bounds = typename quick_tier<F>::bounds;
+    constexpr std::size_t N{F::N};
+    std::array<double, N> y{};
+    for_index<N>(
+      [&]<std::size_t J>()
+      {
+        const double r{eng::input_double(ynum<F, J>(px))};
+        y[J] = F::dsign[J] < 0 ? -r : r;
+      });
+    ddk::quick_both v;
+    ddk::dd         il{1, 0}; // 1/λ
+    if constexpr (N == 1)
+      v = ddk::quick_sincos_both<D>(y[0], 1);
+    else
+    {
+      ddk::dd z{exact_z<F>(px), 0};
+      if constexpr (!tier_facts<F>::int_z) // Σ yⱼ², the high parts summed exactly, the low ones in double
+      {
+        for_index<N>(
+          [&]<std::size_t J>()
+          {
+            const ddk::dd y2{ddk::two_prod(y[J], y[J])}, t{fpk::two_sum(z.Hi, y2.Hi)};
+            z = {t.Hi, z.Lo + (t.Lo + y2.Lo)};
+          });
+        z = ddk::fast_two_sum(z.Hi, z.Lo);
+      }
+      const root_and_inverse ri{sqrt_inv(z)};
+      il = ri.IL;
+      v  = ddk::quick_sincos_both<D>(ri.L.Hi, 1);
+      const double s{v.Sin.P}, c{v.Cos.P};
+      v.Sin.Rest = __builtin_fma(ri.L.Lo, c, v.Sin.Rest);
+      v.Cos.Rest = __builtin_fma(-ri.L.Lo, s, v.Cos.Rest);
+    }
+    ddk::dd e{1, 0};
+    if constexpr (F::has_scalar)
+    {
+      e       = ddk::quick_exp_value<D>(eng::input_double(anum<F>(px)), 1).value();
+      v.Cos   = quick_times(e, v.Cos.value());
+      v.Sin   = quick_times(e, v.Sin.value());
+    }
+    const auto decide = [&]<std::size_t Q, class O>(const ddk::quick_parts& w, double bound)
+    {
+      const ddk::quick_parts val{F::osign[Q] < 0 ? negated(w) : w};
+      if constexpr (eng::decides_parts<O>)
+        st.Done[Q] = eng::dd_decide_parts<O, F::in_range[Q]>(
+          val, eng::parts_limit(bound * e.Hi, eng::notch_q<O> / eng::notch_p<O>), std::get<Q>(st.Out));
+      else
+        st.Done[Q] = eng::dd_decide<O, F::in_range[Q], true>(val.value(), bound * e.Hi, std::get<Q>(st.Out));
+    };
+    ddk::dd w{0, 0};
+    if constexpr (N > 1)
+      w = v.Sin.value();
+    for_index<F::NC>(
+      [&]<std::size_t Q>()
+      {
+        using O = num_t<std::tuple_element_t<Q, CP>>;
+        if constexpr (F::src[Q].Kind == part_source::scalar)
+          decide.template operator()<Q, O>(v.Cos, bounds::Scalar);
+        else if constexpr (F::src[Q].Kind == part_source::blade)
+        {
+          if constexpr (N == 1)
+            decide.template operator()<Q, O>(v.Sin, bounds::Blade);
+          else // yⱼ/λ as a pair, times W
+          {
+            const double yj{y[F::src[Q].Blade]}, t{yj * il.Hi};
+            const ddk::dd ratio{t, __builtin_fma(yj, il.Hi, -t) + yj * il.Lo};
+            decide.template operator()<Q, O>(quick_times_tight(ratio, w), bounds::Blade);
+          }
+        }
+      });
+  }
+
   // The dd tier, over a set of its kernels, on the parts it may decide that are left.
   template <class F, class Set>
   [[gnu::always_inline]] inline void dd_pass(const typename F::DP& px, state<F>& st)
@@ -1405,17 +1554,20 @@ namespace q::detail::gaexp
     if !consteval
     {
 #ifndef LIBQ_MATH_NO_FP
-      // The first tier that applies: double, else the dd tier with its lean kernels, else with its full ones;
-      // cold, every one of them in turn.
-      if constexpr (TF::fp_ok || TF::lean_ok || TF::full_ok)
+      // The first tier that applies: the quick pass, else double, else the dd tier with its lean kernels, else with its
+      // full ones; cold, every one of them in turn but for the quick pass, which has gone before.
+      constexpr bool quick{!Cold && quick_tier<F>::ok};
+      if constexpr (quick || TF::fp_ok || TF::lean_ok || TF::full_ok)
         if (!eng::integer_only() && !all_zero)
         {
-          if constexpr (TF::fp_ok)
+          if constexpr (quick)
+            quick_pass<F>(px, st);
+          if constexpr (TF::fp_ok && !quick)
             fp_pass<F>(px, st);
-          if constexpr (TF::lean_ok && (Cold || !TF::fp_ok))
+          if constexpr (TF::lean_ok && (Cold || !(quick || TF::fp_ok)))
             if (st.rest())
               dd_pass<F, ddk::lean>(px, st);
-          if constexpr (TF::full_ok && (Cold || !(TF::fp_ok || TF::lean_ok)))
+          if constexpr (TF::full_ok && (Cold || !(quick || TF::fp_ok || TF::lean_ok)))
             if (st.rest())
               dd_pass<F, ddk::full>(px, st);
         }
