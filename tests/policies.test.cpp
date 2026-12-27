@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <expected>
 #include <limits>
+#include <random>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -1638,3 +1639,37 @@ TEST(RoundingProofTest, products_quotients_and_integers) {
     EXPECT_EQ(x, 1.75_q);
 }
 } // namespace rounding_proof_tests
+
+// ---------------------------------------------------------------------------
+// A wrap of any integer or double onto a fine notch
+// ---------------------------------------------------------------------------
+namespace far_wrap_tests {
+using namespace q;
+
+TEST(FarWrapTest, integers) {
+    using binary  = id<"[-4..4) 1/1024 wrap">;
+    using decimal = id<"[3..10) 1/1000 wrap">;
+    std::mt19937_64 g{2};
+    for (int k = 0; k < 50'000; ++k) {
+        const std::int64_t v = static_cast<std::int64_t>(g()) >> (g() % 64);
+        binary             b{0};
+        decimal            d{3};
+        b = v;
+        d = v;
+        ASSERT_EQ(b.to<double>(), static_cast<double>((v & 7) - ((v & 7) >= 4 ? 8 : 0))) << v;
+        const std::int64_t r = ((v % 7) + 7) % 7; // in [0, 7)
+        ASSERT_EQ(d.to<double>(), static_cast<double>(r < 3 ? r + 7 : r)) << v;
+    }
+}
+
+TEST(FarWrapTest, doubles) {
+    using fold = id<"[-4..4) 1/1024 wrap|round_floor">;
+    std::mt19937_64 g{3};
+    for (int k = 0; k < 50'000; ++k) {
+        const auto   m     = static_cast<double>(static_cast<std::int64_t>(g()) >> 11);
+        const double v     = std::ldexp(m, static_cast<int>(g() % 80) - 60);
+        const double floor = std::floor(std::fmod(v, 8.0) * 1024) / 1024; // in [-8, 8)
+        ASSERT_EQ(fold::try_make(v).value().to<double>(), std::fmod(floor + 20, 8.0) - 4) << v;
+    }
+}
+} // namespace far_wrap_tests

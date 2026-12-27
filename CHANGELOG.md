@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- A [reference](docs/reference.md): every public name, one line each. A test compares it with the library by
+  reflection.
+- How to [precompile the headers](docs/guide/fast-code.md#building), which halves the compile time of a small file.
+
 ### Changed
 
 - `math::asin`, `acos`, `asinh`, `acosh`, `atanh` and `pow` of a `double` have a quick kernel each, as `sin`, `exp`

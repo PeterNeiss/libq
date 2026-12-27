@@ -937,7 +937,7 @@ namespace q::math::detail::engine
   inline bool dd_rest(const Kernel& kernel, const Exact& exact, Out& out)
   {
     const auto r{cold_call(
-      [kernel, exact]
+      [=]
       {
         dd_result<Out> f{};
         f.Ok = exact(f.Value);
@@ -1234,7 +1234,7 @@ namespace q::math::detail::engine
           return v;
         },
         out,
-        [in](Out& r) -> bool
+        [=](Out& r) -> bool
         {
           if constexpr (std::same_as<K, fp_cbrt>)
             return store_double(double_cbrt(exact_double(in)), r);

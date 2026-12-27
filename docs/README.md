@@ -18,6 +18,8 @@ details.
 | [Math](guide/math.md) | `sin`, `sqrt`, `exp`, …: rounding, output grids, angles, constants |
 | [Writing fast code](guide/fast-code.md) | which grids are fast and why, checks in loops, what a math function costs |
 
+The [Reference](reference.md) lists every public name in one line each.
+
 ## Advanced topics
 
 | Page | Covers |
