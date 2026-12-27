@@ -26,7 +26,7 @@
   below. `inverse(x)`, `a / b` and `sandwich(V, x)` are plain, not a `std::expected`, where the type proves the norm other
   than 0: `inverse` of a complex number with its real part in [1, 10].
 - `sandwich(V, x)` and `a / b` of multivectors divide once, at the end, so their denominators are at most the norm. In
-  cycles: `sandwich` of a rotor and a vector 431 (was about 25,000), a reflection 244 (1,300), `z / w` 140 (280).
+  cycles: `sandwich` of a rotor and a vector 430 (was 25,700), a reflection 240 (1,870), `z / w` 140 (580).
 - `math::exp` of a multivector whose blades square to −1 has a quick kernel for fine notches. Onto 2⁻⁵² from inputs on
   1/16384, in cycles: a complex number 62 (was 116), a bivector to a rotor 128 (241), a quaternion 171 (244). The Lean
   proofs cover its bounds.
