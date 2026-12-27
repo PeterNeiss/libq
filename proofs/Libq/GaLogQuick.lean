@@ -143,7 +143,8 @@ theorem gaLogAngle_near (b : Build) {l : DD ℝ} {lam s qh : ℝ} (o : l.Ok) (h�
   have tiny : ∀ {k : ℝ}, 0 ≤ k → k ≤ 2 ^ 800 → k * η ≤ 1e-60 := fun {k} k₀ hk => by
     calc k * η ≤ 2 ^ 800 * η := by gcongr
       _ = 2 ^ (-275 : ℤ) := by unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
-      _ ≤ 1 / 2 ^ 200 := by rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+      _ ≤ 1 / 2 ^ 200 := by
+        rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       _ ≤ _ := by norm_num
   have B₀ : (0 : ℝ) < 2 ^ 300 := by positivity
   have B₁ : (1 : ℝ) ≤ 2 ^ 300 := one_le_pow₀ (by norm_num)
@@ -157,7 +158,8 @@ theorem gaLogAngle_near (b : Build) {l : DD ℝ} {lam s qh : ℝ} (o : l.Ok) (h�
     calc |lam| * (η * |s|) ≤ 2 ^ 300 * (η * 2 ^ 300) := by gcongr
       _ = 2 ^ 300 * 2 ^ 300 * η := by ring
       _ ≤ _ := tiny (by positivity) BB
-  have ηQ : η * (|s| / Q) ≤ 1e-60 := (by gcongr : η * (|s| / Q) ≤ η * 2 ^ 300).trans (by rw [mul_comm]; exact tiny B₀.le B₂)
+  have ηQ : η * (|s| / Q) ≤ 1e-60 :=
+    (by gcongr : η * (|s| / Q) ≤ η * 2 ^ 300).trans (by rw [mul_comm]; exact tiny B₀.le B₂)
   have ηsQ : η * |s| * (|s| / Q) ≤ η := by
     have : |s| * (|s| / Q) ≤ 1 := by rw [← mul_div_assoc, as, div_le_one Q₀]; linarith
     calc _ = η * (|s| * (|s| / Q)) := by ring
@@ -267,10 +269,12 @@ theorem gaLogAngle_near (b : Build) {l : DD ℝ} {lam s qh : ℝ} (o : l.Ok) (h�
   have pi₁ := pi_div_two_near
   push_cast at pi₁
   rw [show (2 : ℝ) ^ (-109 : ℤ) = 1 / 2 ^ 109 by rw [zpow_neg, one_div]; rfl] at pi₁
-  have pil : |((piHalfLo : ℚ) : ℝ)| ≤ 6.2e-17 := by unfold piHalfLo; push_cast; rw [abs_of_nonneg (by positivity)]; norm_num
+  have pil : |((piHalfLo : ℚ) : ℝ)| ≤ 6.2e-17 := by
+    unfold piHalfLo; push_cast; rw [abs_of_nonneg (by positivity)]; norm_num
   have pid : IsDouble (2 * ((piHalfHi : ℚ) : ℝ)) :=
     ⟨0x1921fb54442d18, -51, by norm_num, by norm_num, by unfold piHalfHi; push_cast; norm_num⟩
-  have pih : 1.57 ≤ ((piHalfHi : ℚ) : ℝ) ∧ ((piHalfHi : ℚ) : ℝ) ≤ 1.571 := by unfold piHalfHi; push_cast; constructor <;> norm_num
+  have pih : 1.57 ≤ ((piHalfHi : ℚ) : ℝ) ∧ ((piHalfHi : ℚ) : ℝ) ≤ 1.571 := by
+    unfold piHalfHi; push_cast; constructor <;> norm_num
   have at₁ := arctan_lt_pi_div_two t
   have at₂ := neg_pi_div_two_lt_arctan t
   have pg := pi_gt_d2
@@ -287,7 +291,8 @@ theorem gaLogAngle_near (b : Build) {l : DD ℝ} {lam s qh : ℝ} (o : l.Ok) (h�
   set c : DD ℝ := if s < 0 then if l.hi < 0 then ⟨-(2 * (piHalfHi : ℝ)), -(2 * (piHalfLo : ℝ))⟩
     else ⟨2 * (piHalfHi : ℝ), 2 * (piHalfLo : ℝ)⟩ else ⟨0, 0⟩ with hc
   set Pi : ℝ := if s < 0 then if lam < 0 then -π else π else 0 with hPi
-  have cs : IsDouble c.hi ∧ (c.hi = 0 ∨ 3.14 ≤ |c.hi|) ∧ |c.hi| ≤ 3.142 ∧ |c.lo| ≤ 1.24e-16 ∧ |c.hi + c.lo - Pi| ≤ 1e-32 := by
+  have cs : IsDouble c.hi ∧ (c.hi = 0 ∨ 3.14 ≤ |c.hi|) ∧ |c.hi| ≤ 3.142 ∧ |c.lo| ≤ 1.24e-16
+      ∧ |c.hi + c.lo - Pi| ≤ 1e-32 := by
     rw [hc, hPi]
     by_cases h₁ : s < 0
     · simp only [ite_eq_left h₁]
@@ -399,7 +404,8 @@ theorem gaLogScalar_near (b : Build) {q : DD ℝ} {Q : ℝ} (o : q.Ok) (h : |q.v
   have ηl : |q.lo| * η ≤ 1e-60 := by
     calc |q.lo| * η ≤ 2 ^ 700 * η := by gcongr
       _ = 2 ^ (-375 : ℤ) := by unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
-      _ ≤ 1 / 2 ^ 200 := by rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+      _ ≤ 1 / 2 ^ 200 := by
+        rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       _ ≤ _ := by norm_num
   unfold Machine.gaLogScalar Machine.gaLogScalarWith
   set i := b.rnd (1 / q.hi)
@@ -431,9 +437,9 @@ theorem gaLogScalar_near (b : Build) {q : DD ℝ} {Q : ℝ} (o : q.Ok) (h : |q.v
     rw [← sq_abs]
     calc |x| ^ 2 ≤ (1.0002 * U) ^ 2 := by gcongr
       _ ≤ _ := by rw [hU]; norm_num
+  have up : (2 : ℝ) ^ 700 ≤ 2 ^ 1000 := pow_le_pow_right₀ (by norm_num) (by norm_num)
   obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆, k₇⟩ := quickLogOf_near b o.hi
-    ((one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ 700 ≤ 2 ^ 1000)).trans h₀)
-    (h₁.trans (pow_le_pow_right₀ (by norm_num) (by norm_num))) δ₁
+    ((one_div_le_one_div_of_le (by positivity) up).trans h₀) (h₁.trans up) δ₁
   change (b.quickHalf (b.quickLogOf q.hi δ)).Near _ _ _
   set v := b.quickLogOf q.hi δ
   have half : ∀ {w : ℝ}, IsDouble w → |b.rnd (1 / 2 * w) - 1 / 2 * w| ≤ η := fun {w} hw => by
@@ -474,8 +480,8 @@ theorem gaLogBlade_near (b : Build) {v : QuickParts ℝ} {i : DD ℝ} {t y θ : 
   obtain ⟨r₁, r₂, r₃⟩ := quickRatio_near b hy p t₀ yt h₂
   have rl := b.rnd_err (v.a * v.e + v.r)
   have rs := hv.rest
-  have n := quickTimesTight_within b (h := 4) (k := 1) (e := 0.35e-21) (κ := 4.1e-8) (w := θ) (c := b.pairOf v) (by norm_num)
-    r₁ r₂ r₃ (by rw [abs_div, abs_of_pos t₀]; exact div_le_one_of_le₀ yt t₀.le) hv.p
+  have n := quickTimesTight_within b (h := 4) (k := 1) (e := 0.35e-21) (κ := 4.1e-8) (w := θ) (c := b.pairOf v)
+    (by norm_num) r₁ r₂ r₃ (by rw [abs_div, abs_of_pos t₀]; exact div_le_one_of_le₀ yt t₀.le) hv.p
     (by change |b.rnd (v.a * v.e + v.r)| ≤ _; rw [hU] at rl; tri) (by norm_num) (by norm_num)
     (by have := hv.pair b; linarith) (hθ.trans (by norm_num)) (by norm_num) (by norm_num) (by norm_num)
   refine ⟨n.p, n.a, n.r, n.e, n.rest.trans (by rw [hU]; linarith), n.err.trans (by rw [hU]; linarith)⟩
@@ -592,7 +598,8 @@ theorem half_rel (b : Build) {x : DD ℝ} {y k : ℝ} (h : RelDD x y k) (hk : k 
   have half := b.rnd_mul_zpow h.ok.lo (-1)
   rw [zpow_neg_one, show x.lo * 2⁻¹ = 1 / 2 * x.lo by ring] at half
   rw [b.rnd_eq d₁]
-  refine ⟨⟨d₁, b.rnd_double _, by dsimp only; rw [abs_of_pos (by linarith : 0 < 1 / 2 * x.hi)]; exact lo⟩, by linarith [h.pos], ?_⟩
+  rw [← abs_of_pos (by linarith : 0 < 1 / 2 * x.hi)] at lo
+  refine ⟨⟨d₁, b.rnd_double _, lo⟩, by linarith [h.pos], ?_⟩
   have ηy : η ≤ 0.0005 * (U * U) * y := by
     have t : η ≤ 2 ^ (-800 : ℤ) * (1 / 2 ^ 250) := by
       unfold η; rw [tiny250_eq, ← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -673,7 +680,7 @@ theorem gaRoots_near (b : Build) {q : DD ℝ} {Q s k : ℝ} (h : RelDD q Q k) (h
     have g₃ : U * U * S ≤ U * U * (S + |s|) := by gcongr; linarith
     linarith
   have H₀ : 1 / 2 ^ 250 ≤ S + |s| := by
-    have : 1 / (2 : ℝ) ^ 250 ≤ 1 / 2 ^ 100 := one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
+    have : 1 / (2 : ℝ) ^ 250 ≤ 1 / 2 ^ 100 := by norm_num
     linarith
   have h' := half_rel b sum (by linarith) H₀
   have half₀ : 1 / 2 ^ 250 ≤ 1 / 2 * (S + |s|) := by
@@ -791,8 +798,10 @@ theorem gaSqrt_near (b : Build) {q z : DD ℝ} {Q Z s y k : ℝ} (hq : RelDD q Q
     let r := b.gaRoots s q
     let l := b.sqrtInv z
     RelDD (b.ddMul l.1 r.2) (√Z * (1 / 2 * (1 / w))) (0.752 * k + 43.7)
-      ∧ |(b.quickRatio y (b.ddMul l.2 r.1)).val - y * (1 / √Z * w)| ≤ (0.752 * k + 47) * (U * U) * |y * (1 / √Z * w)| + 5 * η
-      ∧ |(b.quickRatio y r.2).val - y * (1 / 2 * (1 / w))| ≤ (0.2508 * k + 31.8) * (U * U) * |y * (1 / 2 * (1 / w))| + 5 * η := by
+      ∧ |(b.quickRatio y (b.ddMul l.2 r.1)).val - y * (1 / √Z * w)|
+        ≤ (0.752 * k + 47) * (U * U) * |y * (1 / √Z * w)| + 5 * η
+      ∧ |(b.quickRatio y r.2).val - y * (1 / 2 * (1 / w))|
+        ≤ (0.2508 * k + 31.8) * (U * U) * |y * (1 / 2 * (1 / w))| + 5 * η := by
   intro w r l
   have p : (2 : ℝ) ^ 200 ≤ 2 ^ 250 := pow_le_pow_right₀ (by norm_num) (by norm_num)
   have p' : 1 / (2 : ℝ) ^ 250 ≤ 1 / 2 ^ 200 := one_div_le_one_div_of_le (by positivity) p

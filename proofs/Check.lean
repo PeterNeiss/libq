@@ -251,7 +251,8 @@ def check (f : Array String) : Bool := Id.run do
     let scale (v : QuickParts ℚ) : QuickParts ℚ := match E with
       | some e => machine.quickTimes e (machine.pairOf v)
       | none => v
-    let trig (cosine : Bool) : QuickParts ℚ := if n = 1 then machine.quickTrigParts cosine (d 4) else machine.gaQuickTrig cosine l
+    let trig (cosine : Bool) : QuickParts ℚ :=
+      if n = 1 then machine.quickTrigParts cosine (d 4) else machine.gaQuickTrig cosine l
     let sine := scale (trig false)
     let blade (x : ℚ) : QuickParts ℚ :=
       if n = 1 then sine else machine.quickTimesTight (machine.quickRatio x i) (machine.pairOf sine)

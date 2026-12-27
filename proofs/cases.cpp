@@ -816,8 +816,8 @@ void quick_kernels(int n)
   }
 }
 
-// ga_quick  the quick pass of a multivector's exp, of N blades: N, whether there is a scalar part, a, three inputs, then
-// λ² (0 for one blade), e^a's high part, and the parts of the scalar and of every blade.
+// ga_quick  the quick pass of a multivector's exp, of N blades: N, whether there is a scalar part, a, three inputs,
+// then λ² (0 for one blade), e^a's high part, and the parts of the scalar and of every blade.
 template <bool HasA, std::size_t N>
 void ga_quick(int n)
 {
@@ -855,8 +855,9 @@ void ga_bounds()
   std::cout << '\n';
 }
 
-// ga_log  the quick passes of a multivector's log and sqrt, of N blades: N, s, three inputs, q and z as pairs, whether log
-// takes the values; the parts of log's scalar and of every blade; then w, 1/2w, 1/λ, and of every blade its two ratios.
+// ga_log  the quick passes of a multivector's log and sqrt, of N blades: N, s, three inputs, q and z as pairs, whether
+// log takes the values; the parts of log's scalar and of every blade; then w, 1/2w, λ/2w, and of every blade y/2w and
+// y·w/λ.
 template <std::size_t N>
 void ga_logs(int n)
 {
@@ -868,7 +869,8 @@ void ga_logs(int n)
     std::array<double, N>     y  {};
     std::array<double, N + 1> all{};
     for (std::size_t j = 0; j < N; ++j)
-      all[j] = in[j] = y[j] = below(8) == 0 ? 0.0 : (2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 60 : 4));
+      all[j] = in[j] = y[j] =
+        below(8) == 0 ? 0.0 : (2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 60 : 4));
     all[N] = s;
     const ddk::dd q{gaexp::quick_squares(all)}, z{N > 1 ? gaexp::quick_squares(y) : ddk::dd{0, 0}};
     if (s == 0 || (N > 1 && z.Hi == 0))

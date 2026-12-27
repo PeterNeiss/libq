@@ -536,8 +536,8 @@ namespace q::detail::gaexp
     }
   };
 
-  // The quick pass: log and √ of s + y where every blade squares to -1 and every input is a double, for notches past the
-  // double tier's. It works on pairs as exp's (geoalg_exp.hpp), with one rounding decision per part.
+  // The quick pass: log and √ of s + y where every blade squares to -1 and every input is a double, for notches past
+  // the double tier's. It works on pairs as exp's (geoalg_exp.hpp), with one rounding decision per part.
   //
   // log: v = ½·ln q, q = s² + z as a pair, whose low part joins the kernel's as q.Lo/q.Hi.
   // θ = atan2(λ, s) = atan t + (π for s < 0), t = λ/s rounded: what t leaves, r = λ − t·s, moves atan t by
@@ -555,7 +555,10 @@ namespace q::detail::gaexp
     static constexpr double Scalar = ddk::up(0.6 * ddk::quick_log::Abs), Blade = ddk::up(1.3e-21);
   };
   template <std::size_t N, ddk::dd_type D>
-  [[gnu::always_inline]] inline quick_logs quick_logs_of(double s, const std::array<double, N>& y, ddk::dd z, ddk::dd q) noexcept
+  [[gnu::always_inline]] inline quick_logs quick_logs_of(double                       s,
+                                                         const std::array<double, N>& y,
+                                                         ddk::dd                      z,
+                                                         ddk::dd                      q) noexcept
   {
     root_and_inverse ri{{y[0], 0}, {1, 0}};
     if constexpr (N > 1)
@@ -575,9 +578,9 @@ namespace q::detail::gaexp
   }
 
   // √x: with w = √((√q + |s|)/2), the scalar part w and the blades yⱼ/2w for s ≥ 0, else λ/2w and w·yⱼ/λ.
-  // Pairs all through, whose errors are a few U²: those of q and z, 5(N + 1)²·U² at most (quickSquares_near), go in by a
-  // quarter and a half; the roots' 7U², an inverse's 24U², and the sum's and the products' 3 to 8U² each. gaRoots_near
-  // and gaSqrt_near (proofs/Libq/GaLogQuick.lean) prove the sum.
+  // Pairs all through, whose errors are a few U²: those of q and z, 5(N + 1)²·U² at most (quickSquares_rel), go in by
+  // a quarter and a half; the roots' 7U², an inverse's 24U², and the sum's and the products' 3 to 8U² each.
+  // gaRoots_near and gaSqrt_near (proofs/Libq/GaLogQuick.lean) prove the sum.
   template <std::size_t N>
   inline constexpr double quick_sqrt_rel = (4.0 * (N + 1) * (N + 1) + 64) * fpk::unit_roundoff2;
   struct quick_roots
@@ -672,8 +675,8 @@ namespace q::detail::gaexp
           else if constexpr (F::src[Q].Kind == part_source::scalar)
             done = scalar.template operator()<O, C::template inside<Q>>(std::get<Q>(out)) && done;
           else
-            done = blade.template operator()<O, C::template inside<Q>, F::osign[Q] < 0>(y[F::src[Q].Blade], std::get<Q>(out))
-                && done;
+            done = blade.template operator()<O, C::template inside<Q>, F::osign[Q] < 0>(
+                     y[F::src[Q].Blade], std::get<Q>(out)) && done;
         });
     };
     if constexpr (Fn == closed_fn::log)

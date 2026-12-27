@@ -151,19 +151,22 @@ TEST(GeoalgWideTest, the_quick_pass_of_exp_agrees_with_the_integer_path) {
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-52 round_half_away">>, bivector<near>>("rotor, 2^-52");
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-52 round_ceil">>, bivector<fine>>("rotor, ceil");
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-58 round_half_even">>, bivector<near>>("rotor, 2^-58", 20'000);
-    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-58 round_toward_zero">>, bivector<fine>>("rotor, 2^-58, z in two parts", 20'000);
+    quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-58 round_toward_zero">>, bivector<fine>>(
+        "rotor, 2^-58, z in two parts", 20'000);
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-52 round_half_away">>, bivector<far>>("rotor, large angles");
     quick_exp_agrees<quaternion<id<"[-8..8] 1e-15 round_half_away">>, bivector<near>>("rotor, a decimal notch");
     quick_exp_agrees<quaternion<id<"[-8..8] 0x1p-55 round_half_away">>, quaternion<fine>>("quaternion, 2^-55", 20'000);
     // A coarser part beside a fine one, and an output of one blade in the other's order: j is e₃e₁ = -e₁e₃.
-    using mixed = multivector<id<"[-1..1] 0x1p-20 round_half_away">, id<quantity_key<e1 * e3, id<"[-1..1] 0x1p-54 round_half_away">>>>;
+    using mixed = multivector<id<"[-1..1] 0x1p-20 round_half_away">,
+                              id<quantity_key<e1 * e3, id<"[-1..1] 0x1p-54 round_half_away">>>>;
     quick_exp_agrees<mixed, multivector<id<"[-1..0] 1/1024">, id<quantity_key<j, near>>>>("a signed blade");
     // A clamp leaves what is past its ends to the range check.
     quick_exp_agrees<quaternion<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">>, bivector<near>>("rotor, clamped");
     // Too fine for its bound; a blade squaring to +1; the double tier's notches.
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-62 round_half_away">>, bivector<near>, false>("rotor, 2^-62", 500);
-    quick_exp_agrees<multivector<id<"[-8192..8192] 0x1p-50 round_half_away">, id<quantity_key<e1, id<"[-8192..8192] 0x1p-50 round_half_away">>>>,
-                     multivector<near, id<quantity_key<e1, near>>>, false>("split", 500);
+    using large = id<"[-8192..8192] 0x1p-50 round_half_away">;
+    using boost = multivector<large, id<quantity_key<e1, large>>>;
+    quick_exp_agrees<boost, multivector<near, id<quantity_key<e1, near>>>, false>("split", 500);
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-20 round_half_away">>, bivector<near>, false>("rotor, 2^-20", 500);
 }
 
@@ -175,11 +178,16 @@ TEST(GeoalgWideTest, the_quick_passes_of_log_and_sqrt_agree_with_the_integer_pat
     quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-52 round_half_away">>, rotation<near>>("complex, 2^-52");
     quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-56 round_floor">>, rotation<fine>>("complex, floor");
     quick_log_and_sqrt_agree<rotation<id<"[-1000..1000] 0x1p-50 round_ceil">>, rotation<far>>("complex, large");
-    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 1e-15 round_half_even">>, rotation<near>>("complex, a decimal notch");
-    quick_log_and_sqrt_agree<rotation<id<"[-8..8] 0x1p-59 round_half_away">>, rotation<near>>("complex, 2^-59", 8'000);
-    quick_log_and_sqrt_agree<quaternion<id<"[-64..64] 0x1p-52 round_half_away">>, quaternion<near>>("quaternion, 2^-52");
-    quick_log_and_sqrt_agree<quaternion<id<"[-8..8] 0x1p-59 round_toward_zero">>, quaternion<fine>>("quaternion, 2^-59", 8'000);
-    quick_log_and_sqrt_agree<quaternion<id<"[-1000..1000] 0x1p-50 round_half_even">>, quaternion<far>>("quaternion, large");
+    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 1e-15 round_half_even">>, rotation<near>>(
+        "complex, a decimal notch");
+    quick_log_and_sqrt_agree<rotation<id<"[-8..8] 0x1p-59 round_half_away">>, rotation<near>>(
+        "complex, 2^-59", 8'000);
+    quick_log_and_sqrt_agree<quaternion<id<"[-64..64] 0x1p-52 round_half_away">>, quaternion<near>>(
+        "quaternion, 2^-52");
+    quick_log_and_sqrt_agree<quaternion<id<"[-8..8] 0x1p-59 round_toward_zero">>, quaternion<fine>>(
+        "quaternion, 2^-59", 8'000);
+    quick_log_and_sqrt_agree<quaternion<id<"[-1000..1000] 0x1p-50 round_half_even">>, quaternion<far>>(
+        "quaternion, large");
     // A negative scalar part, and an output in the other order of a blade.
     using turned = multivector<neg, id<quantity_key<j, near>>>;
     using out    = id<"[-8..8] 0x1p-54 round_half_away">;
@@ -187,9 +195,12 @@ TEST(GeoalgWideTest, the_quick_passes_of_log_and_sqrt_agree_with_the_integer_pat
     // A clamp leaves values past its ends to the integer path.
     quick_log_and_sqrt_agree<rotation<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">>, rotation<near>>("clamped");
     // Too fine for the kernel of ln.
-    quick_log_and_sqrt_agree<rotation<id<"[-8..8] 0x1p-64 round_half_away">>, rotation<near>, false>("complex, 2^-64", 500);
+    quick_log_and_sqrt_agree<rotation<id<"[-8..8] 0x1p-64 round_half_away">>, rotation<near>, false>(
+        "complex, 2^-64", 500);
     // A notch of 1/3: no doubles.
-    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-52 round_half_away">>, rotation<id<"[-4..4] 1/3000">>, false, false>("thirds", 500);
+    using thirds = id<"[-4..4] 1/3000">;
+    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-52 round_half_away">>, rotation<thirds>, false, false>(
+        "thirds", 500);
 }
 
 // The same kernels on one blade and on three, 60 s of compile time: in the weekly CI run.
