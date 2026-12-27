@@ -61,7 +61,7 @@ theorem invSqrt_near {y : ℝ} (y₀ : 0 ≤ y) (y₁ : y ≤ 4e-4) : |1 / √(1
   nlinarith
 
 /-- asin(x + e) = asin x + e/√(1 − x²) within 0.04·e² for small x and e. -/
-theorem asin_shift {x e : ℝ} (hx : |x| ≤ 0.0174) (he : |e| ≤ 1e-14) :
+theorem asin_shift {x e : ℝ} (hx : |x| ≤ 0.0174) (he : |e| ≤ 1e-12) :
     |arcsin (x + e) - arcsin x - e / √(1 - x ^ 2)| ≤ 0.04 * e ^ 2 := by
   obtain ⟨x₁, x₂⟩ := abs_le.1 hx
   obtain ⟨e₁, e₂⟩ := abs_le.1 he

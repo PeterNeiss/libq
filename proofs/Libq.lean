@@ -32,6 +32,9 @@ public import Libq.QuickLog
 public import Libq.QuickLogB
 public import Libq.Exp2Call
 public import Libq.QuickTan
+public import Libq.QuickAHyp
+public import Libq.QuickArc
+public import Libq.QuickPow
 public import Libq.DDExp
 public import Libq.DDLog
 public import Libq.DDRead
@@ -55,6 +58,7 @@ public import Libq.PowBase
 public import Libq.PowDD
 public import Libq.PowCore
 public import Libq.PowCall
+public import Libq.ExactDouble
 public import Libq.Roots
 public import Libq.RootCore
 public import Libq.Sqrt
@@ -133,6 +137,10 @@ public import Libq.PiArc
 /-- info: 'Libq.logB_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.logB_determinism
+
+/-- info: 'Libq.pow_known' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.pow_known
 
 /-- info: 'Libq.hyp_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

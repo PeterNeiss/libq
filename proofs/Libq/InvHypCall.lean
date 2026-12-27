@@ -1,6 +1,8 @@
 module
 
 public import Libq.DDInvHypRes
+public import Libq.QuickAHyp
+public import Libq.Tiers
 
 /-!
 # asinh, acosh and atanh store the same result in every build
@@ -218,6 +220,8 @@ theorem ahyp_frame {c : Call} {o : Out} {run : ℕ → Approx} {W bits : ℕ} {q
 
 /-! ## The three functions -/
 
+theorem quickAHyp_size : 5.01 * U * 2.24e-5 + 1e-50 ≤ 1.4e-20 := by rw [U_val]; norm_num
+
 /-- **asinh stores the same result in every build**, for `x` 0 or from 2^-256 to 2^64 in magnitude, and on the double tier
 from 2^-64; `bits` bound the input (`input_bits`), `mag` its magnitude (`in_mag`) and `deep` its denominator
 (`input_den_bits`), the deep step's bits. -/
@@ -228,10 +232,12 @@ theorem asinh_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ 
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AHypSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|))
     {dd : Bool} (ddSize : DdAHypSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
+    {qu : Bool} {qMargin qBound limit : ℝ} (hqu : qu = true → dd = true ∧ QuickUse o x lo hi qMargin qBound limit 1.4e-20 5e-21)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (asinhCall x bits deep mag W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (asinhFpValue b size x rd) (asinhFpBound b size x rd)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddAsinhValue b x ddRd full) (ddAsinhBound b ddSize x ddRd full) = some s))
+      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddAsinhValue b x ddRd full) (ddAsinhBound b ddSize x ddRd full) = some s)
+      ∨ (qu = true ∧ b.QuickAnswers o false lo hi qMargin qBound limit (b.quickAsinhParts (x : ℝ)) s))
     (b₁ b₂ : Build) : (asinhCall x bits deep mag W quick).result o fast b₁ = (asinhCall x bits deep mag W quick).result o fast b₂ := by
   refine ahyp_frame (c := asinhCall x bits deep mag W quick) (inRange := false) rfl hW (by omega) hf'
     (fun V hV => asinhCore_spec hb hb' (mem_precisions hW hV) (mem_precisions_le hW' hV) hm)
@@ -240,11 +246,14 @@ theorem asinh_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ 
     (fun r h => by unfold asinhCall at h ⊢; split_ifs at h with h₀; simp [h₀]) hq (fun h => (hdbl h).1)
     (pole := fun _ => False) (fun h b j _ _ => asinh_result b size (hdbl h).2.1 (hdbl h).2.2 x₁) (fun h => (hdd h).1)
     (far := fun _ _ => False) (fun h b full _ => ddAsinh_result b ddSize x₀ x₁ (hdd h).2 full)
-    (more := fun _ _ => False) (fun _ _ _ h => h.elim) (fun b s h => no_more ?_) (by simp) b₁ b₂
-  rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩
+    (more := fun b s => qu = true ∧ b.QuickAnswers o false lo hi qMargin qBound limit (b.quickAsinhParts (x : ℝ)) s) (fun narrow b s h =>
+      (hqu h.1).2.answer (by simp) (fun _ => narrow) (hdd (hqu h.1).1).1 (quickAsinh_near b (hqu h.1).2.double (x₁.trans (pow_le_pow_right₀ (by norm_num) (by norm_num)))) quickAHyp_size (by norm_num) h.2)
+    (fun b s h => ?_) (by simp) b₁ b₂
+  rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
   · exact .inl h
   · exact .inr (.inl ⟨hb, id, h⟩)
-  · exact .inr (.inr ⟨hb, full, id, h⟩)
+  · exact .inr (.inr (.inl ⟨hb, full, id, h⟩))
+  · exact .inr (.inr (.inr h))
 
 /-- **acosh stores the same result in every build**, from 1 to 2^64. The tiers leave a call where what they read gives no
 number, or an infinite bound (`acoshPole`, `ddAcoshFar`). -/
@@ -255,12 +264,14 @@ theorem acosh_determinism {o : Out} {x : ℚ} (x₀ : 1 ≤ x) (x₁ : (x : ℝ)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AHypSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdAHypSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
+    {qu : Bool} {qMargin qBound limit : ℝ} (hqu : qu = true → dd = true ∧ QuickUse o x lo hi qMargin qBound limit 1.4e-20 5e-21)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (acoshCall x bits deep mag W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬acoshPole size.sharp rd (rd.double b x)
         ∧ (b.fpDecide o (acoshFpValue b size x rd) (acoshAttemptBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, ¬ddAcoshFar b x ddRd
-        ∧ b.ddAnswer o false lo hi margin (ddAcoshValue b x ddRd full) (ddAcoshBound b ddSize x ddRd full) = some s))
+        ∧ b.ddAnswer o false lo hi margin (ddAcoshValue b x ddRd full) (ddAcoshBound b ddSize x ddRd full) = some s)
+      ∨ (qu = true ∧ b.QuickAnswers o false lo hi qMargin qBound limit (b.quickAcoshParts (x : ℝ)) s))
     (b₁ b₂ : Build) : (acoshCall x bits deep mag W quick).result o fast b₁ = (acoshCall x bits deep mag W quick).result o fast b₂ := by
   have x₀' : (1 : ℝ) ≤ x := by exact_mod_cast x₀
   refine ahyp_frame (c := acoshCall x bits deep mag W quick) rfl hW (by omega) hf'
@@ -271,7 +282,9 @@ theorem acosh_determinism {o : Out} {x : ℚ} (x₀ : 1 ≤ x) (x₁ : (x : ℝ)
     (pole := fun b => acoshPole size.sharp rd (rd.double b x)) (fun h b j np _ => acosh_result b size (hdbl h).2 x₀' x₁ np)
     (fun h => (hdd h).1) (far := fun b _ => ddAcoshFar b x ddRd)
     (fun h b full nf => ddAcosh_result b ddSize x₀' x₁ (hdd h).2 nf full)
-    (more := fun _ _ => False) (fun _ _ _ h => h.elim) (fun b s h => no_more (hf b s h)) (by simp) b₁ b₂
+    (more := fun b s => qu = true ∧ b.QuickAnswers o false lo hi qMargin qBound limit (b.quickAcoshParts (x : ℝ)) s) (fun narrow b s h =>
+      (hqu h.1).2.answer (by simp) (fun _ => narrow) (hdd (hqu h.1).1).1 (quickAcosh_near b (hqu h.1).2.double x₀' (x₁.trans (pow_le_pow_right₀ (by norm_num) (by norm_num)))) quickAHyp_size (by norm_num) h.2)
+    hf (by simp) b₁ b₂
 
 /-- **atanh stores the same result in every build**, inside (−1, 1). An input that the double tier does not read exactly
 needs a notch of at most 1 there (`near_pole_ok`); the tiers leave a call whose reading reaches ±1. -/
@@ -281,12 +294,14 @@ theorem atanh_determinism {o : Out} {x : ℚ} (x₀ : |x| < 1)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AHypSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x ∧ (rd = .exact ∨ o.p ≤ o.q))
     {dd : Bool} (ddSize : DdAHypSize) {ddRd : DdReading} {lo hi margin : ℝ} (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x)
+    {qu : Bool} {qMargin qBound limit : ℝ} (hqu : qu = true → dd = true ∧ QuickUse o x lo hi qMargin qBound limit 1.4e-20 5e-21)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (atanhCall x bits deep mag W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬atanhPole (rd.double b x)
         ∧ (b.fpDecide o (atanhFpValue b size x rd) (atanhAttemptBound b size x rd)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, ¬ddAtanhFar b x ddRd
-        ∧ b.ddAnswer o false lo hi margin (ddAtanhValue b x ddRd full) (ddAtanhAttemptBound b ddSize x ddRd full) = some s))
+        ∧ b.ddAnswer o false lo hi margin (ddAtanhValue b x ddRd full) (ddAtanhAttemptBound b ddSize x ddRd full) = some s)
+      ∨ (qu = true ∧ b.QuickAnswers o false lo hi qMargin qBound limit (b.quickAtanhParts (x : ℝ)) s))
     (b₁ b₂ : Build) : (atanhCall x bits deep mag W quick).result o fast b₁ = (atanhCall x bits deep mag W quick).result o fast b₂ := by
   have x₀' : |(x : ℝ)| < 1 := by rw [← Rat.cast_abs]; exact_mod_cast x₀
   refine ahyp_frame (c := atanhCall x bits deep mag W quick) rfl hW (by omega) hf'
@@ -299,6 +314,8 @@ theorem atanh_determinism {o : Out} {x : ℚ} (x₀ : |x| < 1)
     (fun h b j np hj => atanh_result b size (hdbl h).1 (hdbl h).2.1 x₀' (hdbl h).2.2 np hj)
     (fun h => (hdd h).1) (far := fun b _ => ddAtanhFar b x ddRd)
     (fun h b full nf => ddAtanh_result b ddSize x₀' (hdd h).2 nf full)
-    (more := fun _ _ => False) (fun _ _ _ h => h.elim) (fun b s h => no_more (hf b s h)) (by simp) b₁ b₂
+    (more := fun b s => qu = true ∧ b.QuickAnswers o false lo hi qMargin qBound limit (b.quickAtanhParts (x : ℝ)) s) (fun narrow b s h =>
+      (hqu h.1).2.answer (by simp) (fun _ => narrow) (hdd (hqu h.1).1).1 (quickAtanh_near b (hqu h.1).2.double x₀') quickAHyp_size (by norm_num) h.2)
+    hf (by simp) b₁ b₂
 
 end Libq

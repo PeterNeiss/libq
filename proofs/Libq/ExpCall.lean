@@ -227,9 +227,9 @@ theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
 def Machine.expPartsLimit {α : Type} [Field α] [LinearOrder α] (b : Machine α) (qc v : α) : α :=
   b.rnd (v * -qc + (1 / 2 - 1 / 2 ^ 40))
 
-/-- It leaves the bound that `parts_answer` asks for. -/
-theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (h : 8.99e-20 * f ≤ qc) :
-    b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((8.4e-20 * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
+/-- It leaves the bound that `parts_answer` asks for, of a kernel within `K` relatively. -/
+theorem partsLimit_le (b : Build) {v f qc K : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (K₀ : 0 ≤ K) (h : 1.07 * K * f ≤ qc) :
+    b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((K * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
   have hU := U_val
   have hη := η_pos
   have ηs : η ≤ 1 / 2 ^ 200 := by
@@ -240,7 +240,7 @@ theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 �
     calc η * f ≤ 1 / 2 ^ 200 * 2 ^ 128 := by gcongr
       _ ≤ _ := by norm_num
   have vq := mul_le_mul_of_nonneg_left h v₀
-  have vf : 0 ≤ v * f := by positivity
+  have vf : 0 ≤ K * (v * f) := by positivity
   have r := (abs_le.1 (b.rnd_err (v * -qc + (1 / 2 - 1 / 2 ^ 40)))).2
   have a := abs_add_le (v * -qc) (1 / 2 - 1 / 2 ^ 40)
   have q₀ : 0 ≤ v * qc := by linarith
@@ -250,6 +250,10 @@ theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 �
   rw [hU] at r
   norm_num at r a ηs ηf ⊢
   linarith
+
+theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (h : 8.99e-20 * f ≤ qc) :
+    b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((8.4e-20 * v + 40 * η) * f) - 1.01 / 2 ^ 41 :=
+  partsLimit_le b v₀ f₀ f₁ (by norm_num) (le_trans (by norm_num; linarith) h)
 
 set_option maxHeartbeats 1000000 in
 /-- **exp stores the same result in every build**, for `|x| ≤ 700`: every output whose first point past its end is at most
