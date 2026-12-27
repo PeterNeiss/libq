@@ -67,9 +67,7 @@ theorem quotient_near {X inv C : ℝ} (hC : 0 < C) (hi : |inv * C - 1| ≤ 2 * U
   rw [abs_sub_comm] at s₁
   have s₂ := abs_sub_abs_le_abs_sub t k
   have T : |X * inv| ≤ 1.0001 * (|(k : ℝ)| + 1 / 2) := by
-    have h₁ := abs_nonneg (X * inv)
     have h₂ := abs_nonneg (k : ℝ)
-    have h₃ : η ≤ 1 / 2 ^ 60 := by norm_num at hη' ⊢; linarith
     rw [hU] at t₁; linarith
   have a₁ : |X * (inv * C - 1)| ≤ |X| * (2 * U) := by rw [abs_mul]; gcongr
   have X₁ : |X| ≤ 1.0001 * (|X * inv| * C) := by
@@ -85,7 +83,6 @@ theorem quotient_near {X inv C : ℝ} (hC : 0 < C) (hi : |inv * C - 1| ≤ 2 * U
   have a₃ : |(t - k) * C| ≤ 1 / 2 * C := by rw [abs_mul, abs_of_pos hC]; gcongr
   have T' : |X * inv| * C ≤ 1.0001 * (|(k : ℝ)| + 1 / 2) * C := by gcongr
   have small : η * C ≤ 1 / 1000 * U * (1 / 2 * C) := by
-    have : η ≤ 1 / 1000 * U * (1 / 2) := by rw [hU]; norm_num at *; linarith
     nlinarith
   have K₀ : 0 ≤ |(k : ℝ)| * C := by positivity
   have nn : |(-(X * (inv * C - 1)) + -(t - X * inv) * C + (t - k) * C)|

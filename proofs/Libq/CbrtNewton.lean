@@ -51,17 +51,13 @@ theorem ddAdd_hi_cancel (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (h₁
   set H := b.rnd (h + w)
   have σ : x.val + y.val = D + (t.hi + t.lo) := by rw [t₂']; unfold DD.val; ring
   have lows : |x.lo + y.lo| ≤ U * (|x.hi| + |y.hi|) := (abs_add_le _ _).trans (by linarith [hx.small, hy.small])
-  have M₀ : 0 ≤ |x.hi| + |y.hi| := by positivity
   have T₁ : |t.hi| ≤ 1.0001 * (U * (|x.hi| + |y.hi|)) := by
     have : U * |x.lo + y.lo| ≤ 1.2e-16 * |x.lo + y.lo| := by gcongr
     have := abs_nonneg (x.lo + y.lo)
     linarith
   set M := |x.hi| + |y.hi|
-  have UM : U * (U * M) ≤ 1.2e-16 * (U * M) := by gcongr
-  have UM₀ : 0 ≤ U * M := by positivity
   have UD₀ : 0 ≤ U * |D| := by positivity
   have Th₀ : 0 ≤ U * |t.hi| := by positivity
-  have Tl₀ : 0 ≤ U * |t.lo| := by positivity
   have UUD₀ : 0 ≤ U * (U * |D|) := by positivity
   have UUM₀ : 0 ≤ U * (U * M) := by positivity
   have a₁ := abs_add_le D t.hi
@@ -426,7 +422,6 @@ theorem fullCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
     have η₁ := ηc 1 (by norm_num)
     rw [pow_one] at η₁
     have r₂ : U * U * (0.9999 * |c|) ≤ U * U * |(b.fastTwoSum y q).hi| := by gcongr
-    have : 0 < U * U * |c| := by positivity
     linarith
   · have e : (2 : ℝ) ^ (-300 : ℤ) = 2 ^ (-301 : ℤ) * 2 := by
       rw [show (-300 : ℤ) = -301 + 1 by norm_num, zpow_add_one₀ (by norm_num)]

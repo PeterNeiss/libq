@@ -64,9 +64,7 @@ theorem expPoly_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r 
   generalize ((dyadic (expFit N).err : ℚ) : ℝ) = E at *
   generalize (((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) : ℝ) = A at *
   generalize exp r = X at *
-  have X₀ : 0 < X := by linarith
   have aX : A ≤ 1.4144 * A * X := by
-    have : 1 ≤ 1.4144 * X := by rw [div_le_iff₀ (by norm_num)] at g₂; linarith
     nlinarith
   -- all errors relative to X, and X to the computed q
   have total : |q - exp ρ| ≤ X * (1.4144 * A + 1.15 * E + 1.001 * δ) := by
@@ -77,11 +75,9 @@ theorem expPoly_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r 
   have qX : 0.9996 * X ≤ q := by
     have := (abs_le.1 p).1
     have : E * X ≤ 1 / 10000 * X := by gcongr
-    have : A * X ≤ 1 / 10000 * X := by gcongr
     linarith
   have q₀ : 0 ≤ q := by linarith
   have final : |q - exp ρ| ≤ 1.159 * (A * 1.4144 + E + δ) * q := by
-    have R₀ : 0 ≤ A * 1.4144 + E + δ := by positivity
     calc _ ≤ X * (1.4144 * A + 1.15 * E + 1.001 * δ) := total
       _ ≤ X * (1.15 * (A * 1.4144 + E + δ)) := by gcongr; linarith
       _ = 0.9996 * X * (1.15 / 0.9996 * (A * 1.4144 + E + δ)) := by ring
@@ -137,18 +133,13 @@ theorem expBound_ge (b : Build) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
   have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
   have h₁ : 0 ≤ Rel * v := by positivity
   have p₁ := (abs_le.1 (b.prod_err 10 Rel v)).1
-  have p₀ : 0 ≤ b.prod 10 Rel v := by
-    unfold Machine.prod; split_ifs
-    · exact h₁
-    · exact b.rnd_nonneg h₁
+  have p₀ : 0 ≤ b.prod 10 Rel v := b.prod_nonneg _ h₁
   unfold Machine.expBound
   rw [e]
   rw [abs_of_nonneg h₁] at p₁
   generalize b.prod 10 Rel v = P at *
-  have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
   constructor
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
+  · exact b.zpow_le_rnd (by linarith)
   · have s₂ := (abs_le.1 (b.rnd_err (P + 2 ^ (-500 : ℤ)))).1
     rw [abs_of_nonneg (by linarith)] at s₂
     generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
@@ -181,9 +172,7 @@ theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x
     calc _ ≤ 1.16 * (1.001 * Rel) * v := by gcongr
       _ ≤ _ := by have : 0 ≤ Rel * v := by positivity
                   linarith
-  have UV₀ : 0 ≤ U * v := mul_nonneg U_pos.le v₀
   have B₁ : U * |v| ≤ B := by rw [abs_of_nonneg v₀]; linarith
-  have B₂ : |v - exp x'| ≤ 1.18 * B := by linarith
   rcases hb with ⟨rfl, rfl⟩ | ⟨hi, rfl⟩
   · exact ⟨vd, t₁, B₁, by linarith⟩
   · -- the input's rounding moves exp by as much, relatively, and the code adds that
@@ -201,10 +190,7 @@ theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x
     rw [abs_of_nonneg X₀] at r
     have r₀ := b.rnd_nonneg X₀
     have q₁ := abs_le.1 (b.prod_err 12 (b.rnd (1 / 2 ^ 50 * |x'|)) |v|)
-    have q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * |x'|)) |v| := by
-      unfold Machine.prod; split_ifs
-      · positivity
-      · exact b.rnd_nonneg (by positivity)
+    have q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * |x'|)) |v| := b.prod_nonneg _ (by positivity)
     rw [abs_of_nonneg (by positivity)] at q₁
     unfold Machine.slopeBound
     rw [abs_of_nonneg v₀] at *
@@ -223,10 +209,6 @@ theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x
       have : (1 : ℝ) / 2 ^ 200 = 2 ^ (-200 : ℤ) := by rw [zpow_neg, one_div]; rfl
       rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     have Xv₀ : 0 ≤ X * v := by positivity
-    have Xv₁ : X' * v ≤ Q + (U * (X' * v) + η) := by linarith [q₁.1]
-    have Xv₂ : 0 ≤ X' * v := by positivity
-    have tv : (1 : ℝ) / 2 ^ 200 * v ≤ 0.001 * (U * v) := by
-      rw [U_val]; norm_num; linarith
     have mv : exp x' * (1.001 * X) ≤ 1.003 * (X * v) + η := by
       have : exp x' * (1.001 * X) ≤ (1.001 * v + 4 * η) * (1.001 * X) := by gcongr
       have : η * X ≤ η * (1 / 1000) := by gcongr
@@ -293,7 +275,6 @@ theorem expTail_eq (y : ℝ) (n j : ℕ) : expTail y n j = ∑ i ∈ range (n + 
 
 theorem expSeriesQ_err {S : ℕ} {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.36) (hx : (x : ℝ) = y * 2 ^ S) (n j : ℕ) :
     |(expSeriesQ x S n j : ℝ) - expTail y n j * 2 ^ S| ≤ 2.5 ∧ |expTail y n j| ≤ 1.6 := by
-  have s₁ : (0 : ℝ) < 2 ^ S := by positivity
   have one : ∀ j : ℕ, |(1 : ℝ) / j.factorial| ≤ 1 := fun j => by
     rw [abs_of_pos (by positivity)]
     exact div_le_one_of_le₀ (by exact_mod_cast Nat.factorial_pos j) (by positivity)
@@ -398,9 +379,7 @@ theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 65536) {
   set k := expSteps S t with hk
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 (by omega)
   have e₂ := log2eQ_err S
   have e₃ := ln2Q_err (W := S) (by omega)
   have e₄ := truncDiv_err (t * log2eQ S) (d := 2 ^ S) (by positivity)
@@ -478,13 +457,8 @@ theorem expFixed_cases {KMax S dt : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : 
   set k := expSteps S t
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
   set D : ℝ := 2 ^ S with hD
-  have D₀ : 0 < D := by linarith
   set L := log 2
-  have L₀ : 0 < L := by linarith
   have cL : 1 / L * L = 1 := by field_simp
   set c := 1 / L
   obtain ⟨k₂, k₃⟩ := abs_le.1 k₁
@@ -538,8 +512,6 @@ theorem expFixed_cases {KMax S dt : ℕ} (hS : KMax + 24 ≤ S) {x : ℝ} (hx : 
       omega
     · dsimp only
       rw [neg_sub, sub_eq_add_neg, zpow_add₀ (by norm_num), ex]
-      have p₁ : (0 : ℝ) < 2 ^ k := by positivity
-      have p₂ : (0 : ℝ) < 2 ^ (-(S : ℤ)) := by positivity
       calc (2 : ℝ) ^ k * 2 ^ (-(S : ℤ)) = 1 * (2 ^ k * 2 ^ (-(S : ℤ))) := by ring
         _ ≤ 1.5 * exp (x - k * L) * (2 ^ k * 2 ^ (-(S : ℤ))) := by gcongr; linarith [range.1]
         _ = _ := by ring

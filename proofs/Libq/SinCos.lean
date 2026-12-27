@@ -77,12 +77,10 @@ theorem ddTrigBound_ge (b : Build) {Abs Red x : ℝ} (A₀ : 0 ≤ Abs) (s₃ : 
   have R₀ : 0 ≤ Red := le_trans (by positivity) s₃
   set M := max 1 |x| with hM
   have M₀ : 0 ≤ M := by linarith
-  have RM : 0 ≤ Red * M := by positivity
   unfold Machine.ddTrigBound
   rw [← hM]
   have a₁ := prod_ge b 30 R₀ M₀
   have p₀ : 0 ≤ Abs + b.prod 30 Red M := by
-    have : Red * M * (1 - U) - η ≤ b.prod 30 Red M := a₁
     have big : η ≤ Red * M * (1 - U) := by
       have h₁ := η_le_200
       have h₂ : 3.02 / 2 ^ 106 * 1 ≤ Red * M := mul_le_mul s₃ M₁ zero_le_one R₀
@@ -91,7 +89,6 @@ theorem ddTrigBound_ge (b : Build) {Abs Red x : ℝ} (A₀ : 0 ≤ Abs) (s₃ : 
   have a₂ := rnd_ge b p₀
   have a₃ := b.rnd_nonneg p₀
   have a₄ := rnd_ge b (x := b.rnd (Abs + b.prod 30 Red M) + 1 / 2 ^ 500) (by positivity)
-  have t₀ : (0 : ℝ) ≤ 1 / 2 ^ 500 := by positivity
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
   rw [hU] at *; linarith
 
@@ -104,7 +101,6 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
   set X := b.ddRead (x : ℝ) rd
   have hU := U_val
   have hη := η_pos
-  have tiny := tiny_η
   have X₁ : |X.hi| ≤ 2 ^ 20 + 1 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
@@ -112,7 +108,6 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
   have M₁ := le_max_left 1 |X.hi|
   set M := max 1 |X.hi| with hM
-  have M₀ : 0 ≤ M := by linarith
   obtain ⟨s₁, s₂, s₃⟩ := (⟨size.hLean, size.hFull, size.hRed⟩ : _ ∧ _ ∧ _)
   have R₀ : 0 ≤ size.Red := le_trans (by positivity) s₃
   have A₀ : 0 ≤ size.Abs full := by cases full <;> [exact le_trans (by norm_num) s₁; exact le_trans (by positivity) s₂]
@@ -200,10 +195,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
       exact trig_bound b size.hS size.hC _ hrd (by linarith [show |(x : ℝ)| ≤ 2 ^ 20 from hx]) size.hRel
         size.hAbsX (.inl ⟨rfl, rfl⟩)
     | index p q j =>
-      obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-      have near := inputDouble_err b p₀ q₀ q₁ j
-      have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-      rw [← e'] at near
+      have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
       have small : |b.inputDouble p q j| ≤ 2 ^ 20 + 1 := by
         have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| := by
           calc _ = |(x : ℝ) + (b.inputDouble p q j - x)| := by congr 1; ring
@@ -278,8 +270,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
       obtain ⟨h₀, hc, h₁, h₃⟩ := hqk hb
       obtain ⟨k₁, k₂, k₃, k₄⟩ := quickTrig_err b cosine h₁ hx
       refine quick_answer hin (narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
-      · have : 5 * U * |(b.quickTrig cosine (x : ℝ)).lo| ≤ 5 * U * 7.6e-5 := by have := U_pos; gcongr
-        rw [U_val] at *; linarith
+      · rw [U_val] at *; linarith
       rw [trigCall_y, t]; linarith
     · -- and in parts
       obtain ⟨h₀, h₁, h₃⟩ := hpk hb

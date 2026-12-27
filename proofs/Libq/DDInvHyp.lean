@@ -149,6 +149,66 @@ theorem ddAcoshArg_one (b : Build) : b.ddAcoshArg ⟨1, 0⟩ = ⟨1, 0⟩ := by
 
 /-! ## The quotient's logarithm -/
 
+/-- What `log_reduce(n, d)` picks by the quotient r of the high parts: r nearly n/d, the exponent m in range, and the table's
+point c, so that c·2^m·d is near n. -/
+theorem ddRatio_point (b : Build) {n d : DD ℝ} (n₁ : 0.99 ≤ n.hi) (n₂ : n.hi ≤ 2.01) (d₁ : 1 / 2 ^ 56 ≤ d.hi)
+    (d₂ : d.hi ≤ 1.01 * n.hi) :
+    let r := b.rnd (n.hi / d.hi)
+    0.97 ≤ r ∧ |r * d.hi - n.hi| ≤ U * n.hi ∧ -1 ≤ Machine.logScale r ∧ Machine.logScale r ≤ 60
+      ∧ |((b.logPoint r : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale r * d.hi - n.hi| ≤ 0.00520834 * n.hi := by
+  have hU := U_val
+  have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
+  have np : 0 < n.hi := by linarith
+  have q₀ : 0 < n.hi / d.hi := by positivity
+  have q₁ : 0.98 ≤ n.hi / d.hi := by rw [le_div_iff₀ dp]; linarith
+  have q₂ : n.hi / d.hi ≤ 2 ^ 58 := by
+    rw [div_le_iff₀ dp]
+    calc n.hi ≤ 2 ^ 58 * (1 / 2 ^ 56) := by norm_num; linarith
+      _ ≤ _ := by gcongr
+  have re := b.rnd_err_normal (x := n.hi / d.hi) (by
+    rw [abs_of_pos q₀]
+    exact (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-1 : ℤ)).trans (by norm_num at q₁ ⊢; linarith))
+  rw [abs_of_pos q₀] at re
+  intro r
+  change |r - _| ≤ _ at re
+  obtain ⟨re₁, re₂⟩ := abs_le.1 re
+  have rG : |r * d.hi - n.hi| ≤ U * n.hi := by
+    have e : r * d.hi - n.hi = (r - n.hi / d.hi) * d.hi := by field_simp
+    rw [e, abs_mul, abs_of_pos dp]
+    calc _ ≤ U * (n.hi / d.hi) * d.hi := by gcongr
+      _ = _ := by field_simp
+  have r₀ : 0.97 ≤ r := by rw [hU] at re₁; linarith
+  have r₁ : r ≤ 2 ^ 59 := by rw [hU] at re₂; norm_num at q₂ ⊢; linarith
+  obtain ⟨f₁, f₂, j₁, j₂, j₃⟩ := logScale_spec b (by linarith : 0 < r)
+  have P₀ : (0 : ℝ) < 2 ^ Machine.logScale r := by positivity
+  have m₁ : -1 ≤ Machine.logScale r ∧ Machine.logScale r ≤ 60 := by
+    constructor
+    · by_contra hc
+      have : (2 : ℝ) ^ Machine.logScale r ≤ 2 ^ (-2 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
+      rw [div_lt_iff₀ P₀] at f₂; norm_num at this; linarith
+    · by_contra hc
+      have : (2 : ℝ) ^ (61 : ℤ) ≤ 2 ^ Machine.logScale r := zpow_le_zpow_right₀ (by norm_num) (by omega)
+      rw [le_div_iff₀ P₀] at f₁; norm_num at this r₁; linarith
+  refine ⟨r₀, rG, m₁.1, m₁.2, ?_⟩
+  set m := Machine.logScale r with hm
+  set c := ((b.logPoint r : ℤ) : ℝ) / 128 with hc
+  set φ' := r / 2 ^ m with hφ'
+  obtain ⟨K, hK⟩ : ∃ K, K = 2 ^ m * d.hi := ⟨_, rfl⟩
+  have K₀ : 0 < K := by rw [hK]; positivity
+  have FK : φ' * K = r * d.hi := by rw [hφ', hK]; field_simp
+  have F₁ : |φ' * K - n.hi| ≤ U * n.hi := by rw [FK]; exact rG
+  have F₂ : |c * K - φ' * K| ≤ 1 / 256 * K := by
+    rw [← sub_mul, abs_mul, abs_of_pos K₀, abs_sub_comm]; gcongr
+  have K₁ : 0.75 * K ≤ φ' * K := by gcongr; linarith
+  obtain ⟨X, hX⟩ : ∃ X, X = c * 2 ^ m * d.hi := ⟨_, rfl⟩
+  have XK : X = c * K := by rw [hX, hK]; ring
+  rw [← XK] at F₂
+  set G := n.hi with hG
+  rw [hU] at F₁
+  obtain ⟨F₃, F₄⟩ := abs_le.1 F₁
+  obtain ⟨F₅, F₆⟩ := abs_le.1 F₂
+  rw [← hX, abs_le]; constructor <;> linarith
+
 set_option maxHeartbeats 4000000 in
 /-- The numerator and the denominator of `log_reduce(n, d)`'s quotient: n − C·d and n + C·d within 9.2 and 11.3 units of
 2^-106·n. -/
@@ -163,39 +223,13 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have one := isDouble_one
   have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have np : 0 < n.hi := by linarith
-  -- the quotient of the high parts, its exponent and the table's point
-  have q₀ : 0 < n.hi / d.hi := by positivity
-  have q₁ : 0.98 ≤ n.hi / d.hi := by rw [le_div_iff₀ dp]; linarith
-  have q₂ : n.hi / d.hi ≤ 2 ^ 58 := by
-    rw [div_le_iff₀ dp]
-    calc n.hi ≤ 2 ^ 58 * (1 / 2 ^ 56) := by norm_num; linarith
-      _ ≤ _ := by gcongr
-  have re := b.rnd_err_normal (x := n.hi / d.hi) (by
-    rw [abs_of_pos q₀]
-    exact (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-1 : ℤ)).trans (by norm_num at q₁ ⊢; linarith))
-  rw [abs_of_pos q₀] at re
+  obtain ⟨r₀, rG, m₀, m₁, X₁⟩ := ddRatio_point b n₁ n₂ d₁ d₂
   set r := b.rnd (n.hi / d.hi) with hr
-  obtain ⟨re₁, re₂⟩ := abs_le.1 re
-  have rG : |r * d.hi - n.hi| ≤ U * n.hi := by
-    have e : r * d.hi - n.hi = (r - n.hi / d.hi) * d.hi := by field_simp
-    rw [e, abs_mul, abs_of_pos dp]
-    calc _ ≤ U * (n.hi / d.hi) * d.hi := by gcongr
-      _ = _ := by field_simp
-  have r₀ : 0.97 ≤ r := by rw [hU] at re₁; linarith
-  have r₁ : r ≤ 2 ^ 59 := by rw [hU] at re₂; norm_num at q₂ ⊢; linarith
   obtain ⟨f₁, f₂, j₁, j₂, j₃⟩ := logScale_spec b (by linarith : 0 < r)
   obtain ⟨l₁, l₂, l₃⟩ := logTable_near b (j := (b.logPoint r).toNat) (by omega) (by omega)
   have jz : (((b.logPoint r).toNat : ℕ) : ℝ) = ((b.logPoint r : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg (by omega)
   rw [jz] at l₁ l₂ l₃
   have P₀ : (0 : ℝ) < 2 ^ Machine.logScale r := by positivity
-  have m₁ : -1 ≤ Machine.logScale r ∧ Machine.logScale r ≤ 60 := by
-    constructor
-    · by_contra hc
-      have : (2 : ℝ) ^ Machine.logScale r ≤ 2 ^ (-2 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
-      rw [div_lt_iff₀ P₀] at f₂; norm_num at this; linarith
-    · by_contra hc
-      have : (2 : ℝ) ^ (61 : ℤ) ≤ 2 ^ Machine.logScale r := zpow_le_zpow_right₀ (by norm_num) (by omega)
-      rw [le_div_iff₀ P₀] at f₁; norm_num at this r₁; linarith
   set m := Machine.logScale r with hm
   set c := ((b.logPoint r : ℤ) : ℝ) / 128 with hc
   have c₁ : 0.75 ≤ c := by
@@ -204,34 +238,20 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have c₂ : c ≤ 1.5 := by
     have : ((b.logPoint r : ℤ) : ℝ) ≤ 192 := by exact_mod_cast j₂
     rw [hc]; linarith
-  set φ' := r / 2 ^ m with hφ'
   -- C·d against n, in units of n's high part
   have dC : IsDouble (c * 2 ^ m) := by
     have e : c * 2 ^ m = ((b.logPoint r : ℤ) : ℝ) * 2 ^ (m - 7) := by
       rw [hc, zpow_sub₀ (by norm_num)]; norm_num; ring
     rw [e]; exact isDouble_of_le (by rw [abs_of_nonneg (by omega)]; omega) (by omega)
-  obtain ⟨K, hK⟩ : ∃ K, K = 2 ^ m * d.hi := ⟨_, rfl⟩
-  have K₀ : 0 < K := by rw [hK]; positivity
-  have FK : φ' * K = r * d.hi := by rw [hφ', hK]; field_simp
-  have F₁ : |φ' * K - n.hi| ≤ U * n.hi := by rw [FK]; exact rG
-  have F₂ : |c * K - φ' * K| ≤ 1 / 256 * K := by
-    rw [← sub_mul, abs_mul, abs_of_pos K₀, abs_sub_comm]; gcongr
-  have K₁ : 0.75 * K ≤ φ' * K := by gcongr; linarith
   obtain ⟨X, hX⟩ : ∃ X, X = c * 2 ^ m * d.hi := ⟨_, rfl⟩
-  have XK : X = c * K := by rw [hX, hK]; ring
-  rw [← XK] at F₂
   set C := c * 2 ^ m with hC
   have C₀ : 0 < C := by rw [hC]; positivity
   set G := n.hi with hG
-  rw [hU] at F₁
-  obtain ⟨F₃, F₄⟩ := abs_le.1 F₁
-  obtain ⟨F₅, F₆⟩ := abs_le.1 F₂
-  have X₁ : |X - G| ≤ 0.00520834 * G := by rw [abs_le]; constructor <;> linarith
+  rw [← hX] at X₁
   obtain ⟨X₂, X₃⟩ := abs_le.1 X₁
   have X₀ : 0 < X := by linarith
   have η' : η ≤ 1e-11 * (1 / 2 ^ 106) * G := by
     rw [UU_val] at ηs
-    have : 1e-12 * (1 / 2 ^ 106) ≤ 1e-11 * (1 / 2 ^ 106) * G := by norm_num; linarith
     linarith
   -- the products and the low parts
   obtain ⟨p₁, p₂, p₃, p₄, p₅⟩ := b.twoProd_spec dC od.hi
@@ -324,19 +344,13 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have g₆ : |H₂| ≤ |v.lo + H₁| + |H₂ - (v.lo + H₁)| := by
     calc |H₂| = |(v.lo + H₁) + (H₂ - (v.lo + H₁))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-  have ηG : η ≤ 1e-20 * G := by refine η'.trans ?_; norm_num; linarith
   have vhb : 1.99 * G ≤ v.hi := by
     have := (abs_le.1 p₄).1
     have := le_abs_self v.lo
     linarith
-  have vhc : v.hi ≤ 2.0053 * G := by
-    have := (abs_le.1 p₄).2
-    have := neg_abs_le v.lo
-    linarith
   obtain ⟨D₁, D₂, D₃⟩ := b.fastTwoSum_spec v₁.hi (b.rnd_double _ : IsDouble H₂) (Build.leads_of (by
     rw [abs_of_pos (by linarith : 0 < v.hi)]
     have := Build.slack_pos
-    have := abs_nonneg v.hi
     norm_num at η' ⊢; linarith))
   set D := b.fastTwoSum v.hi H₂
   have DSg : |D.val - Sg| ≤ 11.3 / 2 ^ 106 * G := by
@@ -359,29 +373,10 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     (b.ddRatioLog full n d).Ok ∧ |(b.ddRatioLog full n d).val - log (n.val / d.val)|
       ≤ size.Abs full + size.Per full * |(b.ddRatioLog full n d).hi| + 12 / 2 ^ 106 := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
-  have one := isDouble_one
   have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have np : 0 < n.hi := by linarith
-  -- the quotient of the high parts, its exponent and the table's point
-  have q₀ : 0 < n.hi / d.hi := by positivity
-  have q₁ : 0.98 ≤ n.hi / d.hi := by rw [le_div_iff₀ dp]; linarith
-  have q₂ : n.hi / d.hi ≤ 2 ^ 58 := by
-    rw [div_le_iff₀ dp]
-    calc n.hi ≤ 2 ^ 58 * (1 / 2 ^ 56) := by norm_num; linarith
-      _ ≤ _ := by gcongr
-  have re := b.rnd_err_normal (x := n.hi / d.hi) (by
-    rw [abs_of_pos q₀]
-    exact (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-1 : ℤ)).trans (by norm_num at q₁ ⊢; linarith))
-  rw [abs_of_pos q₀] at re
+  obtain ⟨r₀, rG, m₀, m₁, X₁⟩ := ddRatio_point b n₁ n₂ d₁ d₂
   set r := b.rnd (n.hi / d.hi) with hr
-  obtain ⟨re₁, re₂⟩ := abs_le.1 re
-  have rG : |r * d.hi - n.hi| ≤ U * n.hi := by
-    have e : r * d.hi - n.hi = (r - n.hi / d.hi) * d.hi := by field_simp
-    rw [e, abs_mul, abs_of_pos dp]
-    calc _ ≤ U * (n.hi / d.hi) * d.hi := by gcongr
-      _ = _ := by field_simp
-  have r₀ : 0.97 ≤ r := by rw [hU] at re₁; linarith
-  have r₁ : r ≤ 2 ^ 59 := by rw [hU] at re₂; norm_num at q₂ ⊢; linarith
   obtain ⟨f₁, f₂, j₁, j₂, j₃⟩ := logScale_spec b (by linarith : 0 < r)
   obtain ⟨l₁, l₂, l₃⟩ := logTable_near b (j := (b.logPoint r).toNat) (by omega) (by omega)
   have jz : (((b.logPoint r).toNat : ℕ) : ℝ) = ((b.logPoint r : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg (by omega)
@@ -389,50 +384,26 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   have shape : b.ddRatioLog full n d = if full then b.fullLogOf (Machine.logScale r) (b.ddRatioRest n d) (b.logTable (b.logPoint r).toNat)
     else b.leanLogOf (Machine.logScale r) (b.ddRatioRest n d) (b.logTable (b.logPoint r).toNat) := rfl
   have P₀ : (0 : ℝ) < 2 ^ Machine.logScale r := by positivity
-  have m₁ : -1 ≤ Machine.logScale r ∧ Machine.logScale r ≤ 60 := by
-    constructor
-    · by_contra hc
-      have : (2 : ℝ) ^ Machine.logScale r ≤ 2 ^ (-2 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
-      rw [div_lt_iff₀ P₀] at f₂; norm_num at this; linarith
-    · by_contra hc
-      have : (2 : ℝ) ^ (61 : ℤ) ≤ 2 ^ Machine.logScale r := zpow_le_zpow_right₀ (by norm_num) (by omega)
-      rw [le_div_iff₀ P₀] at f₁; norm_num at this r₁; linarith
   set m := Machine.logScale r with hm
   set c := ((b.logPoint r : ℤ) : ℝ) / 128 with hc
   have c₁ : 0.75 ≤ c := by
     have : (96 : ℝ) ≤ (b.logPoint r : ℤ) := by exact_mod_cast j₁
     rw [hc]; linarith
-  have c₂ : c ≤ 1.5 := by
-    have : ((b.logPoint r : ℤ) : ℝ) ≤ 192 := by exact_mod_cast j₂
-    rw [hc]; linarith
   set φ' := r / 2 ^ m with hφ'
   -- C·d against n, in units of n's high part
-  have dC : IsDouble (c * 2 ^ m) := by
-    have e : c * 2 ^ m = ((b.logPoint r : ℤ) : ℝ) * 2 ^ (m - 7) := by
-      rw [hc, zpow_sub₀ (by norm_num)]; norm_num; ring
-    rw [e]; exact isDouble_of_le (by rw [abs_of_nonneg (by omega)]; omega) (by omega)
   obtain ⟨K, hK⟩ : ∃ K, K = 2 ^ m * d.hi := ⟨_, rfl⟩
   have K₀ : 0 < K := by rw [hK]; positivity
-  have FK : φ' * K = r * d.hi := by rw [hφ', hK]; field_simp
-  have F₁ : |φ' * K - n.hi| ≤ U * n.hi := by rw [FK]; exact rG
-  have F₂ : |c * K - φ' * K| ≤ 1 / 256 * K := by
-    rw [← sub_mul, abs_mul, abs_of_pos K₀, abs_sub_comm]; gcongr
-  have K₁ : 0.75 * K ≤ φ' * K := by gcongr; linarith
+  have F₁ : |φ' * K - n.hi| ≤ U * n.hi := by rw [show φ' * K = r * d.hi by rw [hφ', hK]; field_simp]; exact rG
   obtain ⟨X, hX⟩ : ∃ X, X = c * 2 ^ m * d.hi := ⟨_, rfl⟩
-  have XK : X = c * K := by rw [hX, hK]; ring
-  rw [← XK] at F₂
   set C := c * 2 ^ m with hC
   have C₀ : 0 < C := by rw [hC]; positivity
   set G := n.hi with hG
   rw [hU] at F₁
   obtain ⟨F₃, F₄⟩ := abs_le.1 F₁
-  obtain ⟨F₅, F₆⟩ := abs_le.1 F₂
-  have X₁ : |X - G| ≤ 0.00520834 * G := by rw [abs_le]; constructor <;> linarith
+  rw [← hX] at X₁
   obtain ⟨X₂, X₃⟩ := abs_le.1 X₁
-  have X₀ : 0 < X := by linarith
   have η' : η ≤ 1e-11 * (1 / 2 ^ 106) * G := by
     rw [UU_val] at ηs
-    have : 1e-12 * (1 / 2 ^ 106) ≤ 1e-11 * (1 / 2 ^ 106) * G := by norm_num; linarith
     linarith
   -- the products and the low parts
   have nl := on.small
@@ -482,9 +453,6 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
       have t₃ := abs_mul_le t₂ (by rw [abs_of_pos (by linarith)]; exact Dv.2 : |D.val| ≤ 2.02 * G)
       have t₄ := N₁.val_le
       rw [hU] at t₄
-      have a := abs_nonneg N.hi
-      have c : (1 : ℝ) / 2 ^ 190 * (2.02 * G) + (1 + 1 / 9007199254740992) * (1 / 2 ^ 200) ≤ 0.12 / 2 ^ 106 * G := by
-        norm_num; linarith
       linarith
     · have small₁ : (2 : ℝ) ^ (-400 : ℤ) ≤ 1 / 2 ^ 200 := by
         rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -535,10 +503,8 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   obtain ⟨k₁, k₂⟩ := abs_le.1 KdK
   have Kd₀ : 0 < Kd := by rw [hKd]; positivity
   set φ := n.val / Kd with hφ
-  have φK : φ * Kd = n.val := by rw [hφ]; field_simp
   have nv' : n.val = G + n.lo := rfl
-  have Fb : 0.75 * K ≤ φ' * K ∧ φ' * K < 1.5 * K := ⟨K₁, by
-    have : φ' < 1.5 := lt_of_lt_of_le f₂ (by norm_num)
+  have Fb : 0.75 * K ≤ φ' * K ∧ φ' * K < 1.5 * K := ⟨by gcongr; linarith, by
     nlinarith⟩
   have φ₁ : 0.7499 ≤ φ := by
     rw [hφ, le_div_iff₀ Kd₀]; linarith only [Fb.1, F₃, F₄, k₂, nl'.1, np, nv', K₀]
@@ -547,9 +513,6 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   have τe : (φ - c) / (φ + c) = ν / Sg := by
     have hC' : C * d.val = c * Kd := by rw [hC, hKd]; ring
     rw [hν, hSg, ← nv', ← dv, hC', hφ]
-    have : n.val + c * Kd ≠ 0 := by
-      have : 0 < n.val + c * Kd := by rw [nv']; nlinarith [nl'.1]
-      exact this.ne'
     field_simp
   have Sgp : 0 < Sg := by linarith
   have νb : |ν| ≤ 0.002612 * Sg := by
@@ -575,11 +538,10 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     · have : |m| ≤ 60 := abs_le.2 ⟨by omega, by omega⟩
       rw [← Int.cast_abs]
       exact le_trans (by exact_mod_cast this : ((|m| : ℤ) : ℝ) ≤ 60) (by norm_num)
-    · have : b.logPoint r = 128 := by have := h.2; omega
+    · have : b.logPoint r = 128 := by omega
       rw [hc, this]; norm_num
   obtain ⟨⟨A₁, P₁⟩, A₂, P₂⟩ := (⟨size.hLean, size.hFull⟩ : _ ∧ _)
   rw [shape]
-  have U₀' := U_pos
   cases full
   · obtain ⟨o₁, o₂⟩ := leanLogOf_err b i
     rw [UU_val] at o₂
@@ -587,7 +549,6 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     refine ⟨o₁, (logOf_shift (E := 1.25e-7 * U) (P := 14.5) φ₁ φ₂ c₁ hσ (g := 4.75) (by norm_num) hs hx
       (by rw [show (14.5 : ℝ) / 2 ^ 106 = 14.5 * (1 / 2 ^ 106) by ring]; exact o₂)
       (hh.trans (by gcongr; norm_num)) (by rw [U_val]; norm_num) (by norm_num) (by norm_num)).trans ?_⟩
-    have H := abs_nonneg (b.leanLogOf m (b.ddDiv N D) (b.logTable (b.logPoint r).toNat)).hi
     simp only [Bool.false_eq_true, ite_false]
     have : 1.444 * 14.5 / 2 ^ 106 * |(b.leanLogOf m (b.ddDiv N D) (b.logTable (b.logPoint r).toNat)).hi|
         ≤ size.Per false * |(b.leanLogOf m (b.ddDiv N D) (b.logTable (b.logPoint r).toNat)).hi| := by
@@ -597,7 +558,6 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     have hh := o₁.hi_near
     refine ⟨o₁, (logOf_shift (E := 3.5 / 2 ^ 106) (P := 7.8) φ₁ φ₂ c₁ hσ (g := 4.75) (by norm_num) hs hx o₂
       (hh.trans (by gcongr; norm_num)) (by norm_num) (by norm_num) (by norm_num)).trans ?_⟩
-    have H := abs_nonneg (b.fullLogOf m (b.ddDiv N D) (b.logTable (b.logPoint r).toNat)).hi
     simp only [ite_true]
     have : 1.444 * 7.8 / 2 ^ 106 * |(b.fullLogOf m (b.ddDiv N D) (b.logTable (b.logPoint r).toNat)).hi|
         ≤ size.Per true * |(b.fullLogOf m (b.ddDiv N D) (b.logTable (b.logPoint r).toNat)).hi| := by

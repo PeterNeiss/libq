@@ -1,5 +1,6 @@
 module
 
+public import Libq.Tri
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Algebra.Order.Floor.Ring
 public import Mathlib.Algebra.Order.Round
@@ -30,14 +31,9 @@ namespace Libq
 theorem abs_mul_le {x y X Y : ℝ} (hx : |x| ≤ X) (hy : |y| ≤ Y) : |x * y| ≤ X * Y := by
   rw [abs_mul]; exact mul_le_mul hx hy (abs_nonneg _) ((abs_nonneg _).trans hx)
 
-/-- `U = 2^-53` (`unit_roundoff`). -/
-noncomputable def U : ℝ := 2 ^ (-53 : ℤ)
-/-- Half the least double above 0. -/
-noncomputable def η : ℝ := 2 ^ (-1075 : ℤ)
-
-theorem U_val : U = 1 / 9007199254740992 := by norm_num [U]
-theorem U_pos : 0 < U := by unfold U; positivity
-theorem η_pos : 0 < η := by unfold η; positivity
+/-- A power of two past the one that covers `c`. -/
+theorem le_two_pow {c : ℝ} (k : ℕ) {n : ℕ} (h : k ≤ n) (hc : c ≤ 2 ^ k := by norm_num) : c ≤ 2 ^ n :=
+  hc.trans (pow_le_pow_right₀ (by norm_num) h)
 
 def IsDouble (x : ℝ) : Prop := ∃ m e : ℤ, |m| < 2 ^ 53 ∧ -1074 ≤ e ∧ x = m * 2 ^ e
 
@@ -252,6 +248,15 @@ theorem rnd_err_normal {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) : |b.rnd x - x
     · refine le_trans (le_of_eq ?_) hx
       rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
   rw [U_val]; linarith
+
+/-- Rounding keeps what lies past a power of two there. -/
+theorem zpow_le_rnd {e : ℤ} {x : ℝ} (h : 2 ^ e ≤ x) (he : -1074 ≤ e := by norm_num) : 2 ^ e ≤ b.rnd x :=
+  (b.rnd_eq (isDouble_zpow he)).symm.trans_le (b.rnd_mono h)
+
+theorem prod_nonneg (n : ℕ) {x y : ℝ} (h : 0 ≤ x * y) : 0 ≤ b.prod n x y := by
+  unfold Machine.prod; split_ifs
+  · exact h
+  · exact b.rnd_nonneg h
 
 /-- The same for a product that may be fused. -/
 theorem prod_err (n : ℕ) (x y : ℝ) : |b.prod n x y - x * y| ≤ U * |x * y| + η := by

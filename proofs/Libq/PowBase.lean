@@ -36,7 +36,6 @@ end Machine
 set_option exponentiation.threshold 300 in
 theorem lnBase_near (b : Build) {B : ℕ} (h₂ : 2 ≤ B) (h : B < 2 ^ 64) :
     (b.lnBase B).Ok ∧ |(b.lnBase B).val - log B| ≤ 3 * U ^ 2 * |log B| := by
-  have B₀ : B ≠ 0 := by omega
   have B₁ : (2 : ℝ) ≤ B := by exact_mod_cast h₂
   have l₁ := log_two_gt_d9
   have L₀ : 0.69 ≤ log B := by
@@ -115,7 +114,6 @@ theorem lnBase_near (b : Build) {B : ℕ} (h₂ : 2 ≤ B) (h : B < 2 ^ 64) :
       by_contra h
       push Not at h
       have a : 1.41422 * 2 ^ 136 - 1 ≤ (s : ℝ) := by
-        have : 1.41422 * 2 ^ 136 ≤ (B : ℝ) / 2 ^ n * 2 ^ 136 := by gcongr
         linarith
       have : (1.41422 * 2 ^ 136 - 1) ^ 2 ≤ (s : ℝ) ^ 2 := by gcongr
       norm_num at this s₁'; linarith
@@ -200,7 +198,6 @@ theorem powBaseInput_ge (b : Build) {re B v y : ℝ} (dB : IsDouble B) (r₀ : 0
   have p₀ := pos (n := 59) k₀ y₀
   have K₁ : (v * re * (1 - U) - η) * |y| ≤ K * |y| := by gcongr
   have ηy : η * |y| ≤ η * 50000 := by gcongr
-  have vry : 0 ≤ v * re * |y| := by positivity
   have B₀ : 0 ≤ B := by linarith
   have a₃ := rnd_ge b (add_nonneg B₀ p₀)
   constructor
@@ -295,7 +292,6 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
     obtain ⟨g₁, g₂⟩ := powBound_ge b (y := w.1) (Q := 1 / 2 ^ 100) R₁ (by positivity) v₀
     obtain ⟨g₃, g₄⟩ := powBaseInput_ge b (v := v) (y := w.1) (B := b.powBound R (1 / 2 ^ 100) v w.1) (b.rnd_double _) r₀ v₀
       (tiny_η'.trans g₁) (small.trans (by norm_num))
-    have Iv : 0 ≤ re * |w.1| * v := by positivity
     have Rv : 0 ≤ R * v := by positivity
     have Qv : 0 ≤ 1 / 2 ^ 100 * |w.1| * v := by positivity
     have rey : re * |w.1| ≤ 1 / 2 ^ 50 * 746 := by gcongr
@@ -314,7 +310,6 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
     have : (2 : ℝ) ^ ((1000 : ℤ) + 2) ≤ 2 ^ b.expQuotient w.1 := zpow_le_zpow_right₀ (by norm_num) k₄
     rw [zpow_add₀ (by norm_num)] at this
     have one : (1 : ℝ) ≤ 2 ^ (1000 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
-    have η₂ : η ≤ 1 := by norm_num at η₁ ⊢; linarith
     have four : (2 : ℝ) ^ (2 : ℤ) = 4 := by norm_num
     rw [four] at this
     obtain ⟨g₁, g₂⟩ := powBound_ge b (y := w.1) (Q := 1 / 2 ^ 100) R₁ (by positivity) v₀
@@ -335,7 +330,6 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
       nlinarith
     have s₁ := zpow_small k₄
     have P : (0 : ℝ) < 2 ^ b.expQuotient w.1 := by positivity
-    have k₅ : (2 : ℝ) ^ (-500 : ℤ) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
     obtain ⟨g₁, -⟩ := powBound_ge b (y := w.1) (Q := 1 / 2 ^ 100) R₁ (by positivity) v₀
     obtain ⟨g₃, -⟩ := powBaseInput_ge b (v := v) (y := w.1) (B := b.powBound R (1 / 2 ^ 100) v w.1) (b.rnd_double _) r₀ v₀
       (tiny_η'.trans g₁) w₁

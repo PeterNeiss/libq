@@ -160,16 +160,14 @@ theorem trigRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 2 ^ 
       (by rw [abs_of_pos (by norm_num : (0 : ℤ) < 0x11a6263)]; omega) (by norm_num)
     convert this using 2; norm_num [piPart]
   obtain ⟨r₁, r₂⟩ := b.ddReduce_err hx pi_parts q d₀ d₁ (δ := 0) (by rw [b.rnd_eq d₂]; simp)
-    (by have := η_pos; have := U_pos; positivity)
+    (by have := η_pos; positivity)
   refine ⟨r₁, ?_, ?_⟩
   · refine r₂.trans ?_
     rw [UU_val]
-    have : |(k : ℝ)| * (1.001 / 2 ^ 139) ≤ (41.26 * max 1 |x.hi|) * (1.001 / 2 ^ 139) := by gcongr; linarith
     linarith
   · have e : x.val - k * (π / 128) = (x.hi - k * (π / 128)) + x.lo := by unfold DD.val; ring
     have s := hx.small
     have K₂ : (|(k : ℝ)| + 1 / 2) * (π / 128) ≤ (42729472 + 101) * (1 / 40) := by
-      have : |(k : ℝ)| ≤ 42729472 + 100 := by rw [← Int.cast_abs]; exact_mod_cast K'
       exact mul_le_mul (by linarith) (by linarith) C₀.le (by norm_num)
     rw [e]
     refine (abs_add_le _ _).trans ?_
@@ -179,8 +177,6 @@ theorem trigRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 2 ^ 
 
 /-- What the reduced argument's high part is bounded by. -/
 def rDD : ℚ := 1229 / 100000
-
-theorem rDD_val : ((rDD : ℚ) : ℝ) = 0.01229 := by norm_num [rDD]
 
 theorem sinSum_polyFrom (N : ℕ) (r : ℝ) : r * polyFrom (fun k => ((sinA k : ℚ) : ℝ)) (r * r) N 0 = sinSum N r := by
   rw [polyFrom_eq, sinSum, Finset.mul_sum]
@@ -206,17 +202,8 @@ theorem sinTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz'
     (fun k => coefErr_nonneg _) hz hz' 3 j
   have h₁ := h 1 fun i hi => sinCoef_err b (by omega)
   have h₃ := h 3 fun i hi => sinCoef_err b (by omega)
-  have v₁ : (hornerBound sinA (fun k => coefErr (2 * k + 1).factorial) (rDD ^ 2) squareErr 3 1).1 ≤ 16667 / 100000
-      ∧ (hornerBound sinA (fun k => coefErr (2 * k + 1).factorial) (rDD ^ 2) squareErr 3 1).2 ≤ 33334 / 100000 * u := by
-    decide +kernel
-  have v₃ : (hornerBound sinA (fun k => coefErr (2 * k + 1).factorial) (rDD ^ 2) squareErr 3 3).1 ≤ 1985 / 10000000
-      ∧ (hornerBound sinA (fun k => coefErr (2 * k + 1).factorial) (rDD ^ 2) squareErr 3 3).2 ≤ 397 / 1000000 * u := by
-    decide +kernel
-  have cast := fun {x y : ℚ} (h : x ≤ y) => (Rat.cast_le (K := ℝ)).2 h
-  have w₁ := cast v₁.1; have w₂ := cast v₁.2; have w₃ := cast v₃.1; have w₄ := cast v₃.2
-  rw [Rat.cast_mul, u_cast] at w₂ w₄
-  exact ⟨⟨h₁.1.trans (w₁.trans (by norm_num)), h₁.2.trans (w₂.trans (by norm_num))⟩,
-    ⟨h₃.1.trans (w₃.trans (by norm_num)), h₃.2.trans (w₄.trans (by norm_num))⟩⟩
+  exact ⟨horner_le h₁ (16667 / 100000) (33334 / 100000) (by decide +kernel),
+    horner_le h₃ (1985 / 10000000) (397 / 1000000) (by decide +kernel)⟩
 
 theorem cosTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
     (|polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 3 2| ≤ 0.041667
@@ -229,17 +216,8 @@ theorem cosTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz'
     (fun k => coefErr_nonneg _) hz hz' n j
   have h₁ := h 3 2 fun i hi => cosCoef_err b (by omega)
   have h₃ := h 4 3 fun i hi => cosCoef_err b (by omega)
-  have v₁ : (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) squareErr 3 2).1 ≤ 41667 / 1000000
-      ∧ (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) squareErr 3 2).2 ≤ 83335 / 1000000 * u := by
-    decide +kernel
-  have v₃ : (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) squareErr 4 3).1 ≤ 1389 / 1000000
-      ∧ (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) squareErr 4 3).2 ≤ 2778 / 1000000 * u := by
-    decide +kernel
-  have cast := fun {x y : ℚ} (h : x ≤ y) => (Rat.cast_le (K := ℝ)).2 h
-  have w₁ := cast v₁.1; have w₂ := cast v₁.2; have w₃ := cast v₃.1; have w₄ := cast v₃.2
-  rw [Rat.cast_mul, u_cast] at w₂ w₄
-  exact ⟨⟨h₁.1.trans (w₁.trans (by norm_num)), h₁.2.trans (w₂.trans (by norm_num))⟩,
-    ⟨h₃.1.trans (w₃.trans (by norm_num)), h₃.2.trans (w₄.trans (by norm_num))⟩⟩
+  exact ⟨horner_le h₁ (41667 / 1000000) (83335 / 1000000) (by decide +kernel),
+    horner_le h₃ (1389 / 1000000) (2778 / 1000000) (by decide +kernel)⟩
 
 /-- sin of a sum whose second part is small: `l` alone, but for `|l|` times the squares. -/
 theorem sin_add_small {p l : ℝ} : |sin (p + l) - (sin p + l)| ≤ |l| * (p ^ 2 / 2 + |p| * |l| + l ^ 2) := by
@@ -293,14 +271,14 @@ theorem square_dd (b : Build) {p : ℝ} (hp : |p| ≤ 0.01229) :
   rw [U_val] at *
   linarith
 
-theorem leanSin_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.01229) :
-    |b.leanSin r - (sin r.val - r.hi)| ≤ 2.7e-6 * U ∧ |b.leanSin r| ≤ 2.6e-5 * |r.hi| + 4 * η := by
+theorem leanSin_near (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r.lo| ≤ 1e-10) :
+    |b.leanSin r - (sin r.val - r.hi)| ≤ 1.72e-6 * U + 7.553e-5 * |r.lo|
+      ∧ |b.leanSin r| ≤ 2.5181e-5 * |r.hi| + 1.0001 * |r.lo| + 3 * η := by
   have hU := U_val
   have hη := η_pos
   have hη' := Build.η_le_U
-  obtain ⟨z₁, z₂, z₃⟩ := square_dd b hr'
+  obtain ⟨z₁, z₂, z₃⟩ := square_dd b hr
   obtain ⟨⟨g₁, g₂⟩, -⟩ := sinTail_err b z₁ z₂
-  have hl := hr.small
   unfold Machine.leanSin
   dsimp only
   set p := r.hi with hp
@@ -340,14 +318,13 @@ theorem leanSin_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
   have t₂ : |p| ^ (2 * 3 + 3) / ((2 * 3 + 3).factorial : ℝ) ≤ 1.6e-7 * U := by
     calc _ ≤ (0.01229 : ℝ) ^ (2 * 3 + 3) / ((2 * 3 + 3).factorial : ℝ) := by gcongr
       _ ≤ _ := by rw [hU]; norm_num [Nat.factorial]
-  have l₁ : |l| ≤ 0.01229 * U := by rw [hU] at *; linarith
+  have L := abs_nonneg l
   have a := sin_add_small (p := p) (l := l)
-  have a' : |l| * (p ^ 2 / 2 + |p| * |l| + l ^ 2) ≤ 0.01229 * U * 7.5523e-5 := by
+  have a' : |l| * (p ^ 2 / 2 + |p| * |l| + l ^ 2) ≤ |l| * 7.5523e-5 := by
     have h₁ : p ^ 2 ≤ 0.0001510441 := by rw [sq]; exact (le_abs_self _).trans z₁
-    have h₂ := mul_le_mul hr' l₁ (abs_nonneg _) (by norm_num)
-    have h₃ : l ^ 2 ≤ (0.01229 * U) ^ 2 := by rw [← sq_abs]; gcongr
-    have h₄ : p ^ 2 / 2 + |p| * |l| + l ^ 2 ≤ 7.5523e-5 := by rw [hU] at h₂ h₃; norm_num at *; linarith
-    gcongr
+    have h₂ := mul_le_mul hr hl L (by norm_num)
+    have h₃ : l ^ 2 ≤ (1e-10) ^ 2 := by rw [← sq_abs]; gcongr
+    gcongr; norm_num at *; linarith
   rw [show p + l = r.val from rfl] at a
   have f := b.rnd_err (c * g + l)
   have f' := abs_add_le (c * g) l
@@ -361,6 +338,13 @@ theorem leanSin_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
   · have f'' := abs_sub_abs_le_abs_sub (b.rnd (c * g + l)) (c * g + l)
     obtain ⟨q₁, q₂⟩ := q
     rw [hU] at *; linarith
+
+theorem leanSin_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.01229) :
+    |b.leanSin r - (sin r.val - r.hi)| ≤ 2.7e-6 * U ∧ |b.leanSin r| ≤ 2.6e-5 * |r.hi| + 4 * η := by
+  have hl := hr.small
+  obtain ⟨h₁, h₂⟩ := leanSin_near b hr' (by rw [U_val] at hl; linarith)
+  have := η_pos; have := abs_nonneg r.hi
+  rw [U_val] at *; constructor <;> linarith
 
 /-- The lean kernel's −r.hi²/2. -/
 theorem half_err (b : Build) (z : ℝ) (hz : IsDouble z) : |b.rnd (-(1 / 2) * z) - -(1 / 2) * z| ≤ η := by
@@ -628,7 +612,6 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
       have k₂ : |s.hi| ≤ |s.hi + q.hi| + |q.hi| := by
         calc |s.hi| = |(s.hi + q.hi) - q.hi| := by congr 1; ring
           _ ≤ _ := abs_sub _ _
-      have := Build.slack_pos
       refine e₇.trans ?_
       rw [hU] at *; linarith
   obtain ⟨r₁, r₂⟩ := b.fastTwoSum_rnd t₁.hi l₃
@@ -692,9 +675,6 @@ theorem trigRest_size (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 2 ^
   have m : max 1 |x.hi| ≤ 2 ^ 20 + 1 := max_le (by norm_num) hx'
   have h₁ := r₁.hi_le
   have h₂ := abs_sub_abs_le_abs_sub (b.ddTrigRest x).val (x.val - b.ddSteps x * (π / 128))
-  have h₃ : 3.02 / 2 ^ 106 * max 1 |x.hi| ≤ 1e-20 := by
-    calc _ ≤ 3.02 / 2 ^ 106 * ((2 : ℝ) ^ 20 + 1) := by gcongr
-      _ ≤ _ := by norm_num
   rw [U_val] at h₁
   constructor <;> linarith
 

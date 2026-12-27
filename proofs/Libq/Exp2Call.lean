@@ -108,7 +108,6 @@ theorem exp2_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 1000) {Mag E 
     rcases exp2Core_spec KMax (by omega : 16 ≤ V) x with ⟨ha, -⟩ | ⟨h₁, h₂, h₃, h₄⟩
     · left; rw [ha]; simp [Out.decide]
     refine resolves_rel t kernel (exp_pos _) h₃ h₁ (fun h => by rw [h] at h₂; norm_num at h₂) ?_
-    have y₀ := exp_pos (log 2 * x)
     have p : 42 * (2 : ℝ) ^ (-((V + 8 + KMax : ℕ) : ℤ)) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) := by
       calc _ ≤ (2 : ℝ) ^ (6 : ℤ) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) := by gcongr; norm_num
         _ = 2 ^ (6 + -((V + 8 + KMax : ℕ) : ℤ)) := by rw [zpow_add₀ (by norm_num)]

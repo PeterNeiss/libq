@@ -58,7 +58,6 @@ theorem ddExponent_err (b : Build) {l e : DD ℝ} (ol : l.Ok) (oe : e.Ok) {ℓ �
     calc |l.val * e.val| = |y.val - (y.val - l.val * e.val)| := by congr 1; ring
       _ ≤ _ := abs_sub _ _
   have P : |l.hi| * |e.hi| ≤ 1.0001 * |y.hi| + 9 * η := by
-    have : 0 ≤ |l.hi| * |e.hi| := by positivity
     rw [hU] at m; linarith
   have d : |e.val * (l.val - ℓ)| ≤ 1.00001 * (|e.hi| * δ) := by
     rw [abs_mul, ← mul_assoc]; gcongr
@@ -77,11 +76,7 @@ theorem rel_step (b : Build) (n : ℕ) {s x y : ℝ} (hs : 0 ≤ s) (hx : 0 ≤ 
     0.999999 * (s + x * y) - 3 * η ≤ b.rnd (s + b.prod n x y) ∧ 0 ≤ b.rnd (s + b.prod n x y) := by
   have hU := U_val
   have hη := η_pos
-  have xy : 0 ≤ x * y := by positivity
-  have p₀ : 0 ≤ b.prod n x y := by
-    unfold Machine.prod; split_ifs
-    · positivity
-    · exact b.rnd_nonneg (by positivity)
+  have p₀ : 0 ≤ b.prod n x y := b.prod_nonneg _ (by positivity)
   have a₁ := prod_ge b n hx hy
   have a₂ := rnd_ge b (add_nonneg hs p₀)
   exact ⟨by rw [hU] at *; linarith, b.rnd_nonneg (add_nonneg hs p₀)⟩
@@ -120,10 +115,8 @@ theorem ddPowBound_ge (b : Build) {er lb rb re v y e S : ℝ} (er₀ : 0 ≤ er)
   set s₃ := b.rnd (s₂ + b.prod 62 rb |e|)
   obtain ⟨a₄, b₄⟩ := rel_step b 63 b₃ re₀ y₀
   refine relTiny_ge' b 64 b₄ (le_trans ?_ a₄) hS
-  have q₁ : 0 ≤ 8 / 2 ^ 106 * |y| := by positivity
   have q₂ : 0 ≤ rb * |e| := by positivity
   have q₃ : 0 ≤ re * |y| := by positivity
-  have k₁ : k ≤ k * (1 + 1 / 2 ^ 40) := le_mul_of_one_le_right b₀ (by norm_num)
   rw [hU] at a₀
   linarith
 
@@ -148,7 +141,6 @@ theorem ddExpRel_ge (b : Build) (es : DdExpSize) (full : Bool) {x : ℝ} (hR : 0
   split_ifs with h
   · rw [h, zero_mul, add_zero]; exact ⟨by linarith, hA⟩
   · obtain ⟨a₁, a₂⟩ := rel_step b 31 hA hR M₀
-    have : 0 ≤ es.Red full * max 1 |x| := by positivity
     exact ⟨by linarith, a₂⟩
 
 /-- e^Y against e^T where the double-double tier has K of them already. -/
@@ -270,7 +262,6 @@ theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
   have i₁ : 0 ≤ rb * |E.hi| := mul_nonneg rb₀.1 E₀
   have i₂ : 0 ≤ re * |Y.hi| := mul_nonneg re₀.1 L₀
   set J := |E.hi| * δ + 8 / 2 ^ 106 * |Y.hi| + rb * |E.hi| + re * |Y.hi| with hJ
-  have J₀ : 0 ≤ J := by positivity
   have YT : |Y.val - e * log x| ≤ 1.01 * J + 25 * η := by
     calc _ = |(Y.val - E.val * log X.val) + (E.val * log X.val - e * log x)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
@@ -362,7 +353,6 @@ theorem ddPowBase_result (b : Build) (es : DdExpSize) (full : Bool) {x : ℚ} {r
       calc |(x : ℝ) * ℓ| = |L.val * x - (L.val * x - x * ℓ)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
     have reY : re * |Y.hi| ≤ 1 / 2 ^ 100 * |Y.hi| := by gcongr; exact re₀.2
-    have P₀ := abs_nonneg ((x : ℝ) * ℓ)
     generalize (x : ℝ) * ℓ = P at *
     rw [hU] at a ⊢; norm_num at a reY ⊢; linarith
   set J := (12 / 2 ^ 106 + re) * |Y.hi| with hJ

@@ -97,8 +97,6 @@ theorem pairExponent_err (b : Build) (n : ℕ) {l : DD ℝ} (o : l.Ok) {L R e : 
         ≤ (1.0013 * R + 4.2 * U ^ 2) * |(b.pairExponent n l e).1| + η * (20 + 80 * |e|) := by
   have hU := U_val
   have hη := η_pos
-  have ηU := Build.η_le_U
-  have E₀ := abs_nonneg e
   have ηE : 0 ≤ η * |e| := by positivity
   unfold Machine.pairExponent
   dsimp only
@@ -170,7 +168,6 @@ theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h�
   have hU := U_val
   have hη := η_pos
   have ηU := Build.η_le_U
-  have E₀ := abs_nonneg e
   have ηE : 0 ≤ η * |e| := by positivity
   cases fine
   · -- the log as a double
@@ -194,7 +191,7 @@ theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h�
     have s := b.rnd_err (e * w)
     set y := b.rnd (e * w)
     have y₀ := abs_nonneg y
-    refine ⟨by rw [abs_zero]; have := U_pos; positivity, ?_⟩
+    refine ⟨by rw [abs_zero]; positivity, ?_⟩
     have ew : |e * w| ≤ 1.001 * |y| + 2 * η := by
       have : |e * w| ≤ |y| + |y - e * w| := by
         calc |e * w| = |y - (y - e * w)| := by congr 1; ring
@@ -245,7 +242,6 @@ theorem powInput_move {x x' e e' rb re : ℝ} (hx : 0 < x) (hx' : 0 < x') (hb : 
     (b₀ : 0 ≤ rb) (b₁ : rb ≤ 1 / 2 ^ 50) (r₀ : 0 ≤ re) (r₁ : re ≤ 1 / 2 ^ 50) :
     |e' * log x' - e * log x| ≤ 1.0012 * (rb * |e'|) + re * |e' * log x'| := by
   have m := log_round hx hx' hb (b₁.trans (by norm_num))
-  have E₀ := abs_nonneg e'
   have R : 0 ≤ rb * |e'| := by positivity
   have l : |log x| ≤ |log x'| + 1.0011 * rb := by
     calc |log x| = |log x' - (log x' - log x)| := by congr 1; ring
@@ -296,7 +292,7 @@ theorem powBound_ge (b : Build) {R Q v y : ℝ} (hR : 1.4 * U ≤ R) (hQ : 0 ≤
   have ηU := Build.η_le_U
   have tiny := tiny_η
   have y₀ := abs_nonneg y
-  have R₀ : 0 ≤ R := le_trans (by have := U_pos; positivity) hR
+  have R₀ : 0 ≤ R := le_trans (by positivity) hR
   have Qy : 0 ≤ Q * |y| := by positivity
   have a₁ := prod_ge b 53 y₀ hQ
   have p₀ : 0 ≤ R + b.prod 53 |y| Q := by
@@ -307,18 +303,13 @@ theorem powBound_ge (b : Build) {R Q v y : ℝ} (hR : 1.4 * U ≤ R) (hQ : 0 ≤
   have r₀ := b.rnd_nonneg p₀
   set K := b.rnd (R + b.prod 53 |y| Q)
   have a₃ := prod_ge b 54 hv r₀
-  have q₀ : 0 ≤ b.prod 54 v K := by
-    unfold Machine.prod; split_ifs
-    · positivity
-    · exact b.rnd_nonneg (by positivity)
+  have q₀ : 0 ≤ b.prod 54 v K := b.prod_nonneg _ (by positivity)
   have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
   have K₁ : 0.9999 * (R + Q * |y|) ≤ K := by rw [hU] at hR a₁ a₂ ηU; linarith
   have K₂ : 0.9999 * (R + Q * |y|) * v ≤ K * v := by gcongr
-  have RQ : 0 ≤ (R + Q * |y|) * v := by positivity
   unfold Machine.powBound
   constructor
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by rw [e]; linarith)
+  · exact b.zpow_le_rnd (by rw [e]; linarith)
   · have a₄ := rnd_ge b (x := b.prod 54 v K + 1 / 2 ^ 500) (by positivity)
     generalize (1 : ℝ) / 2 ^ 500 = τ at *
     rw [hU] at a₃ a₄; linarith
@@ -350,16 +341,13 @@ theorem powInputs_ge (b : Build) {rb re B v y e : ℝ} (dB : IsDouble B) (b₀ :
       _ ≤ _ := b.rnd_mono (by linarith)
   refine ⟨ge, ?_⟩
   set I := rb * |e| + re * |y| with hI
-  have I₀ : 0 ≤ I := by positivity
   have K₁ : 0.9999 * I - 4 * η ≤ K := by rw [hU] at *; linarith
   have K₂ : (0.9999 * I - 4 * η) * v ≤ K * v := by gcongr
   have ηv : η * v ≤ 1 / 1000000 * (U * v) := by
     have : η * v ≤ 1 / 1000000 * U * U * v := by gcongr; linarith
     have : 1 / 1000000 * U * U * v ≤ 1 / 1000000 * 1 * U * v := by gcongr; rw [hU]; norm_num
     linarith
-  have Iv : 0 ≤ I * v := by positivity
-  have Kv : 0 ≤ K * v := by positivity
-  have B₀ : 0 ≤ B := le_trans (by have := U_pos; positivity) hB
+  have B₀ : 0 ≤ B := le_trans (by positivity) hB
   have a₅ := rnd_ge b (add_nonneg B₀ p₃)
   rw [U_val] at *; linarith
 
@@ -441,13 +429,11 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
   dsimp only at *
   have hU := U_val
   have hη := η_pos
-  have ηU := Build.η_le_U
   obtain ⟨lo₁, near⟩ := powExponent_err b fine m₁ m₂ (e := e') dx hx' hL
   have move := powInput_move hx hx' hb he b₀ b₁ r₀ r₁
   have yd : IsDouble (b.powExponent fine M x' e').1 := by
     unfold Machine.powExponent; split_ifs <;> exact b.rnd_double _
   have y₀ := abs_nonneg (b.powExponent fine M x' e').1
-  have E₀ := abs_nonneg e'
   have η₁ : η ≤ 1 / 2 ^ 250 := by
     have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
     rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -462,7 +448,7 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
   set w := b.powExponent fine M x' e' with hw
   set v := b.powValue fine N M x' e' with hv
   have val : |v - exp (w.1 + w.2)| ≤ 1.162 * (R * v) + 4 * η ∧ 0 ≤ v ∧ exp (w.1 + w.2) ≤ 1.001 * v + 4 * η ∧ IsDouble v := by
-    have R₀ : 0 ≤ R := le_trans (by have := U_pos; positivity) R₁
+    have R₀ : 0 ≤ R := le_trans (by positivity) R₁
     cases fine
     · have z : w.2 = 0 := by rw [hw]; unfold Machine.powExponent; rw [ite_eq_right (by simp)]
       have hv' : v = b.expValue N w.1 := by rw [hv]; unfold Machine.powValue; dsimp only; rw [ite_eq_right (by simp)]
@@ -512,7 +498,6 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
   have Rv : 1.4 * (U * v) ≤ R * v := by rw [← mul_assoc]; gcongr
   have Uv : 0 ≤ U * v := mul_nonneg U_pos.le v₀
   have Qv : 0 ≤ Q * |w.1| * v := by positivity
-  have Iv : 0 ≤ (rb * |e'| + re * |w.1|) * v := by positivity
   obtain ⟨g₃, g₄⟩ := powInputs_ge b (v := v) (y := w.1) (e := e') (B := b.powBound R Q v w.1) (b.rnd_double _) b₀ r₀ v₀
     (by linarith) (le_trans (by linarith [tiny_η']) g₁)
   refine ⟨pow_result vd v₀ v₁ v₂ R₁ Qy₀ (by positivity) YT (by norm_num at *; linarith) (g₁.trans g₃) (by linarith), ?_⟩

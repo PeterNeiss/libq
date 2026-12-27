@@ -115,18 +115,6 @@ def Fit.at (f : Fit) (k : ℕ) : ℚ := f.poly.getD k 0
 /-- Every coefficient is a double. -/
 def Fit.doubles (f : Fit) : Bool := f.coef.all fun c => |c.1| < 2 ^ 53 && c.2 ≤ 1074
 
-theorem Fit.at_double {f : Fit} (h : f.doubles = true) (k : ℕ) : IsDouble (f.at k : ℚ) := by
-  unfold Fit.at Fit.poly
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases hc : f.coef[k]? with
-  | none => simpa using isDouble_zero
-  | some c =>
-    have := List.all_eq_true.1 h c (List.mem_of_getElem? hc)
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-    refine ⟨c.1, -(c.2 : ℤ), this.1, by omega, ?_⟩
-    simp only [Option.map_some, Option.getD_some, dyadic]
-    push_cast; rw [zpow_neg, zpow_natCast]; rfl
-
 /-- Horner's exact polynomial is the list's. -/
 theorem polyFrom_getD (p : List ℚ) (x : ℝ) (j : ℕ) :
     polyFrom (fun k => ((p.getD k 0 : ℚ) : ℝ)) x (p.length - j) j = evalP (p.drop j) x := by

@@ -204,7 +204,6 @@ theorem atanNum_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   have d₀ : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have ηd := η_dd d₁
-  have UU₀ : 0 ≤ U * U := by positivity
   have UU1 : U * U ≤ 1 := by nlinarith
   have ηd' : η ≤ 1 / 10 ^ 30 * d.hi := ηd.trans (by
     calc 1 / 10 ^ 30 * (U * U) * d.hi ≤ 1 / 10 ^ 30 * 1 * d.hi := by gcongr
@@ -240,7 +239,6 @@ theorem atanNum_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   have A₁ : |A| ≤ 2.0002 * U * d.hi + 4 * η := by
     have := abs_sub_abs_le_abs_sub A (p.lo + P)
     have := U_le Ud₀; have := U_le hη.le
-    have : U * (2.0001 * U * d.hi + 3 * η) = 2.0001 * (U * (U * d.hi)) + 3 * (U * η) := by ring
     linarith
   have b₁ := b.rnd_err (n.lo - A)
   set B := b.rnd (n.lo - A)
@@ -250,7 +248,6 @@ theorem atanNum_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   have B₁ : |B| ≤ 3.0004 * U * d.hi + 5 * η := by
     have := abs_sub_abs_le_abs_sub B (n.lo - A)
     have := U_le Ud₀; have := U_le hη.le
-    have : U * (3.0002 * U * d.hi + 4 * η) = 3.0002 * (U * (U * d.hi)) + 4 * (U * η) := by ring
     linarith
   -- u, the high parts' difference
   have uv : u.hi + u.lo = n.hi - p.hi := u₂
@@ -297,10 +294,6 @@ theorem atanNum_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   have k₃ := abs_sub ((C - (u.lo + B)) + (B - (n.lo - A))) (A - (p.lo + P))
   have k₄ := abs_add_le (C - (u.lo + B)) (B - (n.lo - A))
   have Uη := U_le hη.le
-  have m₁ : U * (3.0165 * U * d.hi + 5 * η) = 3.0165 * (U * U * d.hi) + 5 * (U * η) := by ring
-  have m₂ : U * (3.0002 * U * d.hi + 4 * η) = 3.0002 * (U * U * d.hi) + 4 * (U * η) := by ring
-  have m₃ : U * (2.0001 * U * d.hi + 3 * η) = 2.0001 * (U * U * d.hi) + 3 * (U * η) := by ring
-  have m₄ : U * (U * d.hi) = U * U * d.hi := by ring
   linarith
 
 /-- **The denominator** d + c·n: the high parts' sum exactly, three roundings of the low parts. -/
@@ -363,7 +356,6 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   set Q := b.prod 63 c n.lo
   have Uq : U * |c * n.lo| ≤ U * (U * d.hi) := mul_le_mul_of_nonneg_left cnl U₀.le
   have uu := U_le Ud₀; have uη := U_le hη.le
-  have e₁ : U * (2 * (U * d.hi) + 2 * η) = 2 * (U * (U * d.hi)) + 2 * (U * η) := by ring
   have A₁ : |A| ≤ 2.0001 * (U * d.hi) + 3 * η := by
     have := abs_sub_abs_le_abs_sub A (d.lo + r.lo); linarith
   have Q₁ : |Q| ≤ 1.0001 * (U * d.hi) + η := by
@@ -372,14 +364,12 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   set B := b.rnd (A + Q)
   have AQ : |A + Q| ≤ 3.0002 * (U * d.hi) + 4 * η := by have := abs_add_le A Q; linarith
   have Ub : U * |A + Q| ≤ U * (3.0002 * (U * d.hi) + 4 * η) := mul_le_mul_of_nonneg_left AQ U₀.le
-  have e₂ : U * (3.0002 * (U * d.hi) + 4 * η) = 3.0002 * (U * (U * d.hi)) + 4 * (U * η) := by ring
   have B₁ : |B| ≤ 3.0003 * (U * d.hi) + 5 * η := by
     have := abs_sub_abs_le_abs_sub B (A + Q); linarith
   have c₂ := b.rnd_err (s.lo + B)
   set C := b.rnd (s.lo + B)
   have sB : |s.lo + B| ≤ 5.0003 * (U * d.hi) + 5 * η := by have := abs_add_le s.lo B; linarith
   have Uc : U * |s.lo + B| ≤ U * (5.0003 * (U * d.hi) + 5 * η) := mul_le_mul_of_nonneg_left sB U₀.le
-  have e₃ : U * (5.0003 * (U * d.hi) + 5 * η) = 5.0003 * (U * (U * d.hi)) + 5 * (U * η) := by ring
   have C₁ : |C| ≤ 5.0004 * (U * d.hi) + 6 * η := by
     have := abs_sub_abs_le_abs_sub C (s.lo + B); linarith
   have Cs : |C| ≤ |s.hi| := by
@@ -391,14 +381,12 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
   · rw [f₂]
     have e : s.hi + C - (d.val + c * n.val) = (C - (s.lo + B)) + (B - (A + Q)) + (A - (d.lo + r.lo)) + (Q - c * n.lo)
         + (r.val - c * n.hi) := by
-      have : s.hi + s.lo = d.hi + r.hi := s₂
       unfold DD.val at *; linarith
     rw [e]
     have k₁ := abs_add_le ((C - (s.lo + B)) + (B - (A + Q)) + (A - (d.lo + r.lo)) + (Q - c * n.lo)) (r.val - c * n.hi)
     have k₂ := abs_add_le ((C - (s.lo + B)) + (B - (A + Q)) + (A - (d.lo + r.lo))) (Q - c * n.lo)
     have k₃ := abs_add_le ((C - (s.lo + B)) + (B - (A + Q))) (A - (d.lo + r.lo))
     have k₄ := abs_add_le (C - (s.lo + B)) (B - (A + Q))
-    have m : U * (U * d.hi) = U * U * d.hi := by ring
     linarith
   · rw [f₃]
     have h := abs_le.1 (b.rnd_err (s.hi + C))
@@ -435,7 +423,6 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
     (xy : |x.hi| ≤ |y.hi|) :
     |(b.ddDiv x y).hi| ≤ 20 * (|x.hi| / |y.hi|) + 1 / 10 ^ 190 ∧ |(b.ddDiv x y).lo| ≤ 20 * (|x.hi| / |y.hi|) + 1 / 10 ^ 190 := by
   have U₀ := U_pos; have hη := η_pos
-  have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   set Y := |y.hi| with hY
   have Y₀ : 0 < Y := lt_of_lt_of_le (by positivity) y₀
   set a := |x.hi| / Y with ha
@@ -460,7 +447,6 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
   set E := η * Y with hE
   set F := η * (1 / Y) with hF
   have E₀ : 0 ≤ E := by positivity
-  have F₀ : 0 ≤ F := by positivity
   have yl : |y.lo| ≤ U * Y := hy.small
   have xl : |x.lo| ≤ U * (a * Y) := by rw [← xa]; exact hx.small
   have aY₀ : 0 ≤ a * Y := by positivity
@@ -500,9 +486,7 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
   have xp : |x.hi - p.hi| ≤ 2.0004 * (a * Y) + 2 * E + η := by
     have := abs_sub x.hi p.hi; linarith
   have s₁' : |b.rnd (x.hi - p.hi)| ≤ 2.0005 * (a * Y) + 3 * E + 3 * η := by
-    have := U_le (abs_nonneg (x.hi - p.hi)); have := U_le E₀; have := U_le hη.le; have := U_le aY₀
-    have h : U * (2.0004 * (a * Y) + 2 * E + η) = 2.0004 * (U * (a * Y)) + 2 * (U * E) + U * η := by ring
-    have h' : U * |x.hi - p.hi| ≤ U * (2.0004 * (a * Y) + 2 * E + η) := mul_le_mul_of_nonneg_left xp U₀.le
+    have := U_le (abs_nonneg (x.hi - p.hi))
     linarith
   set A := b.rnd (x.hi - p.hi)
   have s₂ := rnd_abs_le b (A - p.lo)
@@ -511,17 +495,15 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
     have h₁ : |A - p.lo| ≤ 2.0006 * (a * Y) + 4 * E + 5 * η := by linarith
     have h' : U * |A - p.lo| ≤ U * (2.0006 * (a * Y) + 4 * E + 5 * η) := mul_le_mul_of_nonneg_left h₁ U₀.le
     have := U_le E₀; have := U_le hη.le; have := U_le aY₀
-    have h : U * (2.0006 * (a * Y) + 4 * E + 5 * η) = 2.0006 * (U * (a * Y)) + 4 * (U * E) + 5 * (U * η) := by ring
     linarith
   set B := b.rnd (A - p.lo)
   have pr' : |b.prod 24 q y.lo| ≤ 0.0001 * (a * Y) + E + 2 * η := by
     have h : |b.prod 24 q y.lo| ≤ (1 + U) * |q * y.lo| + η := by
       unfold Machine.prod; split_ifs
-      · have := mul_nonneg U₀.le (abs_nonneg (q * y.lo)); have := abs_nonneg (q * y.lo); linarith
+      · have := mul_nonneg U₀.le (abs_nonneg (q * y.lo)); linarith
       · exact rnd_abs_le b _
     have h₂ : |q * y.lo| ≤ (1.0003 * a + η) * (U * Y) := by
       rw [abs_mul]; exact mul_le_mul q₂ yl (abs_nonneg _) (by positivity)
-    have h₃ : (1.0003 * a + η) * (U * Y) = 1.0003 * (U * (a * Y)) + U * E := by rw [hE]; ring
     have := U_le aY₀; have := U_le E₀; have := U_le (abs_nonneg (q * y.lo))
     linarith
   set P := b.prod 24 q y.lo
@@ -532,7 +514,6 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
     have h₁ : |x.lo - P| ≤ 0.0002 * (a * Y) + E + 2 * η := by linarith
     have h' : U * |x.lo - P| ≤ U * (0.0002 * (a * Y) + E + 2 * η) := mul_le_mul_of_nonneg_left h₁ U₀.le
     have := U_le E₀; have := U_le hη.le
-    have h : U * (0.0002 * (a * Y) + E + 2 * η) = 0.0002 * (U * (a * Y)) + U * E + 2 * (U * η) := by ring
     linarith
   set C := b.rnd (x.lo - P)
   have s₄ := rnd_abs_le b (B + C)
@@ -541,7 +522,6 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
     have h₁ : |B + C| ≤ 2.001 * (a * Y) + 7 * E + 11 * η := by linarith
     have h' : U * |B + C| ≤ U * (2.001 * (a * Y) + 7 * E + 11 * η) := mul_le_mul_of_nonneg_left h₁ U₀.le
     have := U_le E₀; have := U_le hη.le; have := U_le aY₀
-    have h : U * (2.001 * (a * Y) + 7 * E + 11 * η) = 2.001 * (U * (a * Y)) + 7 * (U * E) + 11 * (U * η) := by ring
     linarith
   set r := b.rnd (B + C)
   -- the correction r/y.hi
@@ -560,29 +540,22 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
   have c₁ := rnd_abs_le b (r * I)
   have c₂ : |b.rnd (r * I)| ≤ 2.0015 * a + 1 / 10 ^ 197 := by
     have h₀ := U_le (abs_nonneg (r * I))
-    have h₁ : 1 / 10 ^ 15 * |r * I| ≤ 1 / 10 ^ 15 * (2.0014 * a + 1 / 10 ^ 198) := by gcongr
     linarith
   set K := b.rnd (r * I)
   have h₁ := rnd_abs_le b (q + K)
   have h₂ : |b.rnd (q + K)| ≤ 3.002 * a + 1 / 10 ^ 196 := by
     have h₀ := abs_add_le q K
-    have h₃ : |q + K| ≤ 3.0018 * a + 2 / 10 ^ 197 := by linarith
     have h₄ := U_le (abs_nonneg (q + K))
-    have h₅ : 1 / 10 ^ 15 * |q + K| ≤ 1 / 10 ^ 15 * (3.0018 * a + 2 / 10 ^ 197) := by gcongr
     linarith
   have l₁ := rnd_abs_le b (b.rnd (q + K) - q)
   have l₂ : |b.rnd (b.rnd (q + K) - q)| ≤ 4.01 * a + 1 / 10 ^ 195 := by
     have h₀ := abs_sub (b.rnd (q + K)) q
-    have h₃ : |b.rnd (q + K) - q| ≤ 4.0023 * a + 2 / 10 ^ 196 := by linarith
     have h₄ := U_le (abs_nonneg (b.rnd (q + K) - q))
-    have h₅ : 1 / 10 ^ 15 * |b.rnd (q + K) - q| ≤ 1 / 10 ^ 15 * (4.0023 * a + 2 / 10 ^ 196) := by gcongr
     linarith
   have l₃ := rnd_abs_le b (K - b.rnd (b.rnd (q + K) - q))
   have l₄ : |b.rnd (K - b.rnd (b.rnd (q + K) - q))| ≤ 6.1 * a + 1 / 10 ^ 194 := by
     have h₀ := abs_sub K (b.rnd (b.rnd (q + K) - q))
-    have h₃ : |K - b.rnd (b.rnd (q + K) - q)| ≤ 6.0115 * a + 2 / 10 ^ 195 := by linarith
     have h₄ := U_le (abs_nonneg (K - b.rnd (b.rnd (q + K) - q)))
-    have h₅ : 1 / 10 ^ 15 * |K - b.rnd (b.rnd (q + K) - q)| ≤ 1 / 10 ^ 15 * (6.0115 * a + 2 / 10 ^ 195) := by gcongr
     linarith
   unfold Machine.fastTwoSum
   dsimp only
@@ -740,11 +713,6 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
       generalize (1 : ℝ) / 2 ^ 259 = w at *
       linarith
     have tiny : 20 * (|num.hi| / |den.hi|) + 1 / 10 ^ 190 ≤ 1 / 2 ^ 135 := by
-      have a : (1 : ℝ) / 10 ^ 190 ≤ 1 / 2 ^ 140 := one_div_le_one_div_of_le (by positivity)
-        ((show (2 : ℝ) ^ 140 ≤ 10 ^ 190 by norm_num))
-      have e : (1 : ℝ) / 2 ^ 135 = 64 * (1 / 2 ^ 141) := by norm_num
-      have e' : (1 : ℝ) / 2 ^ 140 = 2 * (1 / 2 ^ 141) := by norm_num
-      have : (0 : ℝ) ≤ 1 / 2 ^ 141 := by positivity
       linarith
     have dbl : IsDouble (b.ddDiv num den).hi ∧ IsDouble (b.ddDiv num den).lo := by
       unfold Machine.ddDiv Machine.fastTwoSum; exact ⟨b.rnd_double _, b.rnd_double _⟩
@@ -786,7 +754,6 @@ theorem atanT_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {j : ℤ} (
       ∧ |(b.ddAtanT n d j).val - (n.val - (j : ℝ) / 64 * d.val) / (d.val + (j : ℝ) / 64 * n.val)| ≤ 12 * (U * U)
       ∧ ((b.ddAtanT n d j).Ok ∨ (IsDouble (b.ddAtanT n d j).hi ∧ IsDouble (b.ddAtanT n d j).lo
         ∧ |(b.ddAtanT n d j).hi| ≤ 1 / 2 ^ 135 ∧ |(b.ddAtanT n d j).lo| ≤ 1 / 2 ^ 135 ∧ 1 ≤ j)) := by
-  have U₀ := U_pos
   have d₀ : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have d₁' : 1 / 2 ^ 260 ≤ d.hi := le_trans (pow_le_pow' (by norm_num)) d₁
   set c : ℝ := (j : ℝ) / 64 with hc
@@ -805,10 +772,8 @@ theorem atanT_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {j : ℤ} (
   have Dt₁ : d.val ≤ d.val + c * n.val := by have : 0 ≤ c * n.val := mul_nonneg c₀ N₀; linarith
   have Dt₀ : 0 < d.val + c * n.val := by linarith
   have hNt' : |n.val - c * d.val| ≤ 0.0078126 * (d.val + c * n.val) := by
-    have : 0.0078126 * d.val ≤ 0.0078126 * (d.val + c * n.val) := by gcongr
     linarith
   have hNt : |n.val - c * d.val| ≤ 0.0156251 * (d.val + c * n.val) := by
-    have : 0 ≤ d.val + c * n.val := by linarith
     linarith
   refine ⟨?_, ?_⟩
   · rw [abs_div, abs_of_pos Dt₀, div_le_iff₀ Dt₀]

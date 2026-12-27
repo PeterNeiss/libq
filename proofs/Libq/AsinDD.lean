@@ -85,7 +85,6 @@ def sinApprox (j : ℕ) : ℚ := sinSum 8 ((j : ℚ) * (355 / 113) / 128)
 theorem sinApprox_near {j : ℕ} (hj : j ≤ 64) : |(sinApprox j : ℝ) - sin (j * (π / 128))| ≤ 4.7e-7 := by
   have π₁ := pi_gt_d6; have π₂ := pi_lt_d6
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
-  have j₀ : (0 : ℝ) ≤ j := by positivity
   set x : ℚ := (j : ℚ) * (355 / 113) / 128 with hx
   have xv : (x : ℝ) = j * (355 / 113) / 128 := by rw [hx]; push_cast; ring
   have x₁ : |(x : ℝ)| ≤ 1.6 := by
@@ -132,7 +131,7 @@ theorem angle_of_ends {j : ℕ} (j₁ : j ≤ 32) {m δ : ℝ} (δ₀ : 0 < δ) 
       + ((sinApprox (64 - j) : ℝ) - 4.7e-7) * (δ - δ ^ 3 / 6))
     (dn : ((sinApprox j : ℝ) + 4.7e-7) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96)
       - ((sinApprox (64 - j) : ℝ) - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ m) : |arcsin m - j * (π / 128)| ≤ δ := by
-  have π₀ := pi_pos; have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
+  have π₁ := pi_gt_d4
   have j₁' : (j : ℝ) ≤ 32 := by exact_mod_cast j₁
   set θ := (j : ℝ) * (π / 128)
   have θ₀ : 0 ≤ θ := by positivity

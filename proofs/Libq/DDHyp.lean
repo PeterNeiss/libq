@@ -73,7 +73,6 @@ theorem ddExpK_near (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ} (h
   have K₁ : K ≤ 2e-6 := by
     have : size.Red full * max 1 |x.hi| ≤ 1 / 10 ^ 9 * 701 := mul_le_mul t₂ M₂ (by linarith) (by norm_num)
     rw [hK]; norm_num at *; linarith
-  have K₀ : 0 ≤ K := le_trans (by positivity) k₄
   change (b.ddExpK full x).Ok at k₁
   change _ ≤ (b.ddExpK full x).hi at k₂
   change |(b.ddExpK full x).val - _| ≤ _ * (b.ddExpK full x).hi + η at k₃
@@ -132,8 +131,6 @@ theorem ddRecip_err (b : Build) {e : DD ℝ} {E κ : ℝ} (h : ExpNear e E κ) (
     exact nonneg_of_mul_nonneg_left this E₀
   have I₀ : 0 < E⁻¹ := by positivity
   set δ := 21.3 / 2 ^ 106 + 1.002 * (η * E) with hδ
-  have δ₀ : 0 ≤ δ := by positivity
-  have δ₁ : δ ≤ 1e-9 := by rw [hδ]; norm_num at small ⊢; linarith
   have i₄ : |i.val - E⁻¹| ≤ 1.00002 * (κ + δ) * E⁻¹ := by
     have e' : i.val - E⁻¹ = ((i.val * e.val - 1) * E - (e.val - E)) / e.val * E⁻¹ := by field_simp; ring
     rw [e', abs_mul, abs_of_pos I₀, abs_div, abs_of_pos v₀]
@@ -256,7 +253,6 @@ theorem ddHypSum_form (b : Build) (cosine : Bool) {e : DD ℝ} {E κ : ℝ} (h :
   · refine pack 1 abs_one ?_ (by simp [hypSum]) (by simp)
     simp only [ite_true]
     obtain ⟨X, Y, x₁, x₂, x₃, x₄, x₅⟩ := b.ddAdd_form h.ok i₁ (by
-      have := h.pos
       rw [abs_of_pos h.pos, abs_of_pos i₂, abs_of_pos (by linarith : 0 < e.hi + i.hi)]; linarith)
     refine ⟨X, Y, x₁, x₂, x₃, x₄, ?_⟩
     rw [abs_of_pos h.pos, abs_of_pos i₂] at x₅
@@ -365,8 +361,6 @@ theorem ddHyp_half (b : Build) (cosine : Bool) {e : DD ℝ} {E κ : ℝ} (h : Ex
   obtain ⟨w₁, w₂, -⟩ := b.fastTwoSum_spec x₁ x₂ x₃
   have η₀ := η_pos
   have hU := U_val
-  have κ₀ : 0 ≤ κ := nonneg_of_mul_nonneg_left ((abs_nonneg _).trans h.close) E₀
-  have ηE : 0 ≤ η * E := by positivity
   have sum₂ := two_le_sum E₀
   have c₀ : 1.0001 * κ + 24.4 / 2 ^ 106 + 1.003 * (η * E) ≤ 1.1e-5 := by norm_num at small ⊢; linarith
   set c := 1.0001 * κ + 24.4 / 2 ^ 106 + 1.003 * (η * E)
@@ -443,11 +437,6 @@ theorem ddHyp_half (b : Build) (cosine : Bool) {e : DD ℝ} {E κ : ℝ} (h : Ex
       rw [abs_sub_comm (p - q)] at low
       refine scaled (-56) (by norm_num) ?_
       rw [show (2 : ℝ) ^ (-56 : ℤ) = 1 / 2 ^ 56 by norm_num]
-      have s₁ : 3.02 / 2 ^ 106 * (e.hi + i.hi) ≤ 3.03 / 2 ^ 106 * (|p - q| + 2.1) := by
-        have t : e.hi + i.hi ≤ 1.001 * (|p - q| + 2.1) := by linarith [key.2]
-        calc _ ≤ 3.02 / 2 ^ 106 * (1.001 * (|p - q| + 2.1)) := mul_le_mul_of_nonneg_left t (by norm_num)
-          _ ≤ _ := by have := abs_nonneg (p - q)
-                      rw [← mul_assoc]; gcongr; norm_num
       have := key.1
       norm_num at *; linarith
   · -- e + 1/e is at least 2
@@ -471,7 +460,6 @@ theorem hypSum_exp (cosine : Bool) (x : ℝ) : hypSum cosine (exp x) / 2 = hyp c
 theorem exp_between {x M : ℝ} {P : ℤ} (h : |x| ≤ M) (hP : M ≤ P * 0.6931) (P₀ : 0 ≤ P) : 2 ^ (-P) ≤ exp x ∧ exp x ≤ 2 ^ P := by
   obtain ⟨h₁, h₂⟩ := abs_le.1 h
   have l := log_two_gt_d9
-  have p : (0 : ℝ) ≤ P := by exact_mod_cast P₀
   have : (P : ℝ) * 0.6931 ≤ P * log 2 := by gcongr; linarith
   rw [← exp_int_mul_log_two, ← exp_int_mul_log_two]
   constructor
@@ -529,7 +517,6 @@ theorem ddHyp_far (b : Build) (size : DdExpSize) (full cosine : Bool) {x : DD �
   have E₀ := exp_pos x.val
   have E₂ : exp x.val ≤ 2 ^ (1013 : ℤ) := r₂.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
   have κ₁ : 1.0102 * K + 1.01 * (1 / 2 ^ 62) ≤ 1e-5 := by norm_num at K₁ ⊢; linarith
-  have κ₀ : 0 ≤ K := le_trans (by positivity) K₂
   obtain ⟨v₁, v₂⟩ := ddHyp_half b cosine h κ₁ E₀ E₂
   obtain ⟨-, -, -, -, small⟩ := ddRecip_err b h κ₁ E₀ E₂
   change (b.ddHyp (b.ddExpK full) cosine x).Ok at v₁
@@ -562,7 +549,6 @@ theorem ddHyp_far (b : Build) (size : DdExpSize) (full cosine : Bool) {x : DD �
       _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)) big
   have c₁ : (1.0001 * (1.0102 * K + 1.01 * (1 / 2 ^ 62)) + 24.4 / 2 ^ 106 + 1.003 * (η * exp x.val)) * (S / 2) ≤ 1.1e-5 * (S / 2) := by
     gcongr; norm_num at κ₁ small ⊢; linarith
-  have η₁ : η ≤ 1 := by have := η_le_200; norm_num at this ⊢; linarith
   have v₃ := abs_sub_abs_le_abs_sub (hypSum cosine (exp x.val) / 2) w.val
   rw [abs_sub_comm, abs_div, abs_two] at v₃
   have v₄ := v₁.val_le
@@ -571,7 +557,6 @@ theorem ddHyp_far (b : Build) (size : DdExpSize) (full cosine : Bool) {x : DD �
     rw [show (1 / 16 : ℝ) = 2 ^ (-4 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
   rw [four]
   generalize (2 : ℝ) ^ (394 : ℤ) = t at *
-  have := abs_nonneg w.hi
   linarith
 
 /-- A value past 2^370 lies past the output, which the tier then leaves. -/
@@ -589,8 +574,6 @@ theorem ddAnswer_far (b : Build) {o : Out} {lo hi margin : ℝ} (h : DdConsts o 
     rw [abs_of_pos f₀] at a₁
     have a₂ := s₁.val_le
     rw [U_val] at a₂
-    have : 25.7 / 2 ^ 106 * o.factor ≤ 1e-9 * o.factor := by gcongr; norm_num
-    have := abs_nonneg (b.ddFactor o).hi
     generalize (2 : ℝ) ^ (-256 : ℤ) = t at *
     linarith
   have prod : 0.999 * 2 ^ (114 : ℤ) ≤ |v.hi| * |(b.ddFactor o).hi| := by
@@ -641,8 +624,6 @@ theorem ddAnswer_far (b : Build) {o : Out} {lo hi margin : ℝ} (h : DdConsts o 
 
 theorem tanh_eq_exp_two (x : ℝ) : tanh x = (exp (2 * x) - 1) / (exp (2 * x) + 1) := by
   have q : exp (2 * x) * exp (-(2 * x)) = 1 := by rw [← exp_add]; simp
-  have p := exp_pos (2 * x)
-  have i := exp_pos (-(2 * x))
   rw [tanh_eq_exp, div_eq_div_iff (by positivity) (by positivity)]
   linear_combination (-2) * q
 
@@ -664,7 +645,6 @@ theorem ddMinusPlus_err (b : Build) {e : DD ℝ} (he : e.Ok) (e₀ : 0 < e.hi) :
     · rw [ea, abs_neg, abs_one] at hc
       push Not at hc
       obtain ⟨d₁, d₂⟩ := abs_le.1 (by linarith : |e.hi + -1| ≤ (e.hi + 1) / 1000)
-      have sm : |e.hi + -1| ≤ 0.8 := by rw [abs_le]; constructor <;> linarith
       obtain ⟨h₁, h₂⟩ := b.ddAddOne_cancel he one.neg (by rw [ea]; linarith) (by rw [ea]; linarith) (by norm_num)
         (by rw [ea]; linarith) (by rw [abs_neg, abs_one]; linarith)
       refine ⟨h₁, ?_⟩
@@ -822,7 +802,7 @@ theorem ddTanh_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ} (hx
       calc _ ≤ 1 / 16 * 2 ^ (-200 : ℤ) * (1.01 * |n.hi| + 2.1) := by gcongr
         _ = 1 / 16 * 1.01 * (2 ^ (-200 : ℤ) * |n.hi|) + 2.1 / 16 * 2 ^ (-200 : ℤ) := by ring
         _ ≤ 1 / 16 * 1.01 * (1 * |n.hi|) + 2.1 / 16 * |n.hi| := by gcongr
-        _ ≤ _ := by have := abs_nonneg n.hi; linarith)
+        _ ≤ _ := by linarith)
       (by
         rw [abs_of_pos mh₀]
         exact le_trans (by clear top; linarith [mv.2]) top)

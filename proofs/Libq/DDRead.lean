@@ -68,8 +68,6 @@ end Machine
 
 theorem intDD_spec (b : Build) {n : ℤ} (h : |n| ≤ 2 ^ 64) : (b.intDD n).Ok ∧ (b.intDD n).val = n := by
   have m₀ := Int.emod_nonneg n (by norm_num : (2 ^ 32 : ℤ) ≠ 0)
-  have m₁ := Int.emod_lt_of_pos n (by norm_num : (0 : ℤ) < 2 ^ 32)
-  have d := Int.emod_add_ediv_mul n (2 ^ 32)
   obtain ⟨h₁, h₂⟩ := abs_le.1 h
   have low : IsDouble ((n % 2 ^ 32 : ℤ) : ℝ) := isDouble_int (by rw [abs_of_nonneg m₀]; omega)
   have e : n - n % 2 ^ 32 = n / 2 ^ 32 * 2 ^ 32 := by omega
@@ -103,7 +101,6 @@ theorem wideDD_spec (b : Build) {n : ℤ} (h : |n| < 2 ^ 126) :
     (b.wideDD n).Ok ∧ (b.wideDD n).Nearest ∧ |(b.wideDD n).val - n| ≤ 3.1 / 2 ^ 106 * |(n : ℝ)| := by
   obtain ⟨h₁, h₂⟩ := abs_lt.1 h
   set hi := (n + 2 ^ 63) / 2 ^ 64 with hhi
-  have r₁ : -2 ^ 63 ≤ n - hi * 2 ^ 64 ∧ n - hi * 2 ^ 64 < 2 ^ 63 := by omega
   have r₂ : |hi| ≤ 2 ^ 63 := by rw [abs_le]; constructor <;> omega
   obtain ⟨a₁, a₂⟩ := intDD_spec b (n := hi) (r₂.trans (by norm_num))
   obtain ⟨c₁, c₂⟩ := intDD_spec b (n := n - hi * 2 ^ 64) (by rw [abs_le]; constructor <;> omega)
@@ -345,24 +342,18 @@ theorem ratio_near' (b : Build) {N D : DD ℝ} {n d e f g : ℝ} (hN : N.Ok) (hD
   gcongr
   refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
   have s : e / 2 ^ 106 * |n| + 1.001 * (f / 2 ^ 106 * |n|) ≤ (g + 0.021) / 2 ^ 106 * |n| := by
-    have f₀ : 0 ≤ f / 2 ^ 106 * |n| ∨ f / 2 ^ 106 * |n| ≤ 0 := le_total _ _
     have : (e + f) / 2 ^ 106 * |n| ≤ g / 2 ^ 106 * |n| := by gcongr
     have : f / 2 ^ 106 * |n| ≤ 20 / 2 ^ 106 * |n| := by gcongr
-    have : (e + f) / 2 ^ 106 * |n| = e / 2 ^ 106 * |n| + f / 2 ^ 106 * |n| := by ring
-    have : (0 : ℝ) ≤ 1 / 2 ^ 106 * |n| := by positivity
-    have : (g + 0.021) / 2 ^ 106 * |n| = g / 2 ^ 106 * |n| + 0.021 / 2 ^ 106 * |n| := by ring
     linarith
   have r : (21.6 + 1.01 * g) / 2 ^ 106 * |n| = 21.6 / 2 ^ 106 * |n| + 1.01 * (g / 2 ^ 106 * |n|) := by ring
   have r' : (g + 0.021) / 2 ^ 106 * |n| = g / 2 ^ 106 * |n| + 0.021 / 2 ^ 106 * |n| := by ring
   have g₀ : 0 ≤ g / 2 ^ 106 * |n| := by
-    have e₀ : 0 ≤ e / 2 ^ 106 * |n| := (abs_nonneg _).trans hn
     have f₀ : 0 ≤ f / 2 ^ 106 * d := (abs_nonneg _).trans hd
     have f₂ : 0 ≤ f := by
       by_contra hc; push Not at hc
       have : f / 2 ^ 106 * d < 0 := mul_neg_of_neg_of_pos (div_neg_of_neg_of_pos hc (by positivity)) dP
       linarith
     have : (e + f) / 2 ^ 106 * |n| ≤ g / 2 ^ 106 * |n| := by gcongr
-    have : (e + f) / 2 ^ 106 * |n| = e / 2 ^ 106 * |n| + f / 2 ^ 106 * |n| := by ring
     have : 0 ≤ f / 2 ^ 106 * |n| := by positivity
     linarith
   rw [r]; rw [r'] at s

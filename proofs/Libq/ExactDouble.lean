@@ -91,7 +91,6 @@ theorem IsDouble.mult_of_le {x : ℝ} (h : IsDouble x) {k : ℕ} (hk : 1 / 2 ^ k
   have eq : (2 : ℝ) ^ 53 * 2 ^ (-(k + 53 : ℕ) - 1 : ℤ) = 1 / 2 ^ k / 2 := by
     rw [zpow_sub₀ (by norm_num), zpow_neg, zpow_natCast, pow_add]; field_simp
   have p : (0 : ℝ) < 1 / 2 ^ k := by positivity
-  have : ((2 : ℝ) ^ 53 - 1) * 2 ^ e ≤ 2 ^ 53 * 2 ^ (-(k + 53 : ℕ) - 1 : ℤ) := by gcongr; linarith
   linarith
 
 theorem exact_product (b : Build) {x y p : ℝ} {i j k : ℕ} (hx : IsDouble x) (hy : IsDouble y) (hp : IsDouble p)
@@ -181,9 +180,7 @@ theorem cbrt_known (b : Build) {o : Out} {x : ℚ} (hx : IsDouble (x : ℝ)) {y 
     rw [abs_sub_comm] at t
     have hη : η ≤ 1 / 2 ^ 303 := by
       unfold η; rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    have q : (1 : ℝ) / 2 ^ 300 = 8 * (1 / 2 ^ 303) := by rw [pow_add 2 300 3]; field_simp; norm_num
     have := U_val
-    have pos : (0 : ℝ) < 1 / 2 ^ 303 := by positivity
     rw [this] at e
     linarith
   have y₂ : 1 / 2 ^ 202 ≤ |y * y| := by
@@ -232,7 +229,6 @@ theorem hypot_known (b : Build) {o : Out} {x y : ℚ} (hx : IsDouble (x : ℝ)) 
   rw [sum] at s h ds
   set S := (x : ℝ) * x + y * y with hS
   have S₁ : 1 / 2 ^ 600 ≤ S := by
-    have : (1 : ℝ) / 2 ^ 600 = 1 / 2 ^ 300 * (1 / 2 ^ 300) := by rw [div_mul_div_comm, ← pow_add]; norm_num
     have t : (1 : ℝ) / 2 ^ 300 * (1 / 2 ^ 300) ≤ |(x : ℝ)| * |(x : ℝ)| := by gcongr
     rw [abs_mul_abs_self] at t
     have := mul_self_nonneg (y : ℝ); linarith
@@ -635,8 +631,6 @@ theorem pow_known (b : Build) {o : Out} {x e : ℚ} (hx : IsDouble (x : ℝ)) {v
   obtain ⟨u, hu⟩ : e.den ∣ 2 ^ k := by have := Rat.den_dvd m (2 ^ k); rw [Rat.divInt_eq_div, ← ed] at this; exact_mod_cast this
   have num : m = e.num * u := by
     have a : (m : ℚ) = e.num * u := by
-      have n := Rat.num_div_den e
-      have d₀ : (e.den : ℚ) ≠ 0 := by exact_mod_cast e.den_nz
       have hu' : (2 : ℚ) ^ k = e.den * u := by exact_mod_cast hu
       rw [← em, hu', ← mul_assoc]; congr 1
       rw [mul_comm]; exact Rat.den_mul_eq_num e

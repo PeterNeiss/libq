@@ -72,7 +72,6 @@ def atanhInv (n G : ℕ) : ℤ := ∑ k ∈ range (G / 2 + 1), ((2 ^ G / n ^ (2 
 theorem atanhInv_err {n : ℕ} (hn : 3 ≤ n) (G : ℕ) :
     |2 * (atanhInv n G : ℝ) - log ((1 + 1 / n) / (1 - 1 / n)) * 2 ^ G| ≤ G + 5 := by
   have hn₃ : (3 : ℝ) ≤ n := by exact_mod_cast hn
-  have hn₀ : (0 : ℝ) < n := by linarith
   have x₁ : (1 : ℝ) / n ≤ 1 / 3 := by gcongr
   have x₀ : (0 : ℝ) < 1 / n := by positivity
   set N := G / 2 + 1 with hN
@@ -105,7 +104,6 @@ theorem atanhInv_err {n : ℕ} (hn : 3 ≤ n) (G : ℕ) :
         _ ≤ 2 ^ (2 * N + 1) := pow_le_pow_right₀ (by norm_num) (by omega)
         _ ≤ _ := by gcongr; linarith
     have q : (1 / n : ℝ) ^ (2 * N + 1) * n ^ (2 * N + 1) = 1 := by rw [← mul_pow]; field_simp; simp
-    have q₀ : 0 < (1 / n : ℝ) ^ (2 * N + 1) := by positivity
     rw [div_mul_eq_mul_div, div_le_one (by linarith)]
     have : (1 / n : ℝ) ^ (2 * N + 1) * (2 ^ G * 4) ≤ 1 := by
       calc _ ≤ (1 / n : ℝ) ^ (2 * N + 1) * n ^ (2 * N + 1) := by gcongr
@@ -154,37 +152,39 @@ theorem ln2Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln2Q W : ℝ) - log 2 * 2 ^ W| ≤
 /-- `log2e_q`. -/
 def log2eQ (S : ℕ) : ℤ := truncDiv (2 ^ (2 * S + 16)) (ln2Q (S + 16)).toNat
 
-theorem log2eQ_err (S : ℕ) : |(log2eQ S : ℝ) - 1 / log 2 * 2 ^ S| ≤ 1.1 := by
-  have h := abs_le.1 (ln2Q_err (W := S + 16) (by omega))
-  have l₁ := log_two_gt_d9
-  have l₀ : 0 < log 2 := by linarith
+/-- 1/l at scale S, from l at 16 more bits. -/
+theorem inv_ln_err {l : ℝ} (l₁ : 0.69 ≤ l) (S : ℕ) {p : ℤ} (h : |(p : ℝ) - l * 2 ^ (S + 16)| ≤ 1) :
+    |(truncDiv (2 ^ (2 * S + 16)) p.toNat : ℝ) - 1 / l * 2 ^ S| ≤ 1.1 := by
+  have h := abs_le.1 h
+  have l₀ : 0 < l := by linarith
   have D₁ : (1 : ℝ) ≤ 2 ^ S := one_le_pow₀ (by norm_num)
   rw [pow_add] at h
   set D : ℝ := 2 ^ S with hD
-  have big : 0.69 * (D * 65536) - 1 ≤ (ln2Q (S + 16) : ℝ) := by nlinarith [h.1]
-  have pos : (0 : ℝ) < (ln2Q (S + 16) : ℝ) := by linarith
-  have pos' : 0 < ln2Q (S + 16) := by exact_mod_cast pos
-  have cast : (((ln2Q (S + 16)).toNat : ℕ) : ℝ) = (ln2Q (S + 16) : ℝ) := by
+  have big : 0.69 * (D * 65536) - 1 ≤ (p : ℝ) := by nlinarith [h.1]
+  have pos : (0 : ℝ) < (p : ℝ) := by linarith
+  have pos' : 0 < p := by exact_mod_cast pos
+  have cast : (((p).toNat : ℕ) : ℝ) = (p : ℝ) := by
     exact_mod_cast congrArg (Int.cast (R := ℝ)) (Int.toNat_of_nonneg pos'.le)
-  have t := truncDiv_err (2 ^ (2 * S + 16)) (d := (ln2Q (S + 16)).toNat) (by omega)
+  have t := truncDiv_err (2 ^ (2 * S + 16)) (d := (p).toNat) (by omega)
   rw [cast] at t
-  unfold log2eQ
   have e : ((2 ^ (2 * S + 16) : ℤ) : ℝ) = 65536 * D ^ 2 := by
     push_cast; rw [pow_add, mul_comm 2 S, pow_mul]; norm_num; ring
   rw [e] at t
-  set p : ℝ := (ln2Q (S + 16) : ℝ)
-  have close : |65536 * D ^ 2 / p - 1 / log 2 * D| ≤ 0.1 := by
-    have e : 65536 * D ^ 2 / p - 1 / log 2 * D = D * (log 2 * (D * 2 ^ 16) - p) / (log 2 * p) := by
+  have close : |65536 * D ^ 2 / p - 1 / l * D| ≤ 0.1 := by
+    have e : 65536 * D ^ 2 / p - 1 / l * D = D * (l * (D * 2 ^ 16) - p) / (l * p) := by
       field_simp; ring
-    rw [e, abs_div, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < D), abs_of_pos (by positivity : 0 < log 2 * p),
+    rw [e, abs_div, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < D), abs_of_pos (by positivity : 0 < l * p),
       div_le_iff₀ (by positivity)]
-    have : |log 2 * (D * 2 ^ 16) - p| ≤ 1 := abs_le.2 ⟨by linarith [h.2], by linarith [h.1]⟩
-    calc D * |log 2 * (D * 2 ^ 16) - p| ≤ D * 1 := by gcongr
+    have : |l * (D * 2 ^ 16) - p| ≤ 1 := abs_le.2 ⟨by linarith [h.2], by linarith [h.1]⟩
+    calc D * |l * (D * 2 ^ 16) - p| ≤ D * 1 := by gcongr
       _ ≤ 0.1 * (0.69 * (0.69 * (D * 65536) - 1)) := by linarith
-      _ ≤ _ := by gcongr <;> linarith
-  calc _ = |((truncDiv (2 ^ (2 * S + 16)) (ln2Q (S + 16)).toNat : ℝ) - 65536 * D ^ 2 / p)
-        + (65536 * D ^ 2 / p - 1 / log 2 * D)| := by congr 1; ring
+      _ ≤ _ := by gcongr; linarith
+  calc _ = |((truncDiv (2 ^ (2 * S + 16)) (p).toNat : ℝ) - 65536 * D ^ 2 / p)
+        + (65536 * D ^ 2 / p - 1 / l * D)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ _ := by linarith
+
+theorem log2eQ_err (S : ℕ) : |(log2eQ S : ℝ) - 1 / log 2 * 2 ^ S| ≤ 1.1 :=
+  inv_ln_err (by linarith [log_two_gt_d9]) S (ln2Q_err (by omega))
 
 end Libq

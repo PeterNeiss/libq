@@ -1,7 +1,7 @@
 module
 
 public import Libq.Exp
-public import Libq.Tiers
+public import Libq.ExpLike
 public import Libq.QuickExp
 
 /-!
@@ -90,7 +90,6 @@ theorem ddExp_near (b : Build) (size : DdExpSize) {X : DD ℝ} (r₁ : X.Ok) (X�
     have v₀ : 0 ≤ (b.fullExp X).hi := le_trans (by positivity) k₂
     have r : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
     have p₀ : (0 : ℝ) ≤ 3 / 2 ^ 106 * M := by positivity
-    have p₁ : (0 : ℝ) ≤ 19.41 / 2 ^ 106 := by positivity
     refine ⟨k₁, k₂, k₃.trans (add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl), le_trans (by positivity) s₃, ?_, K₁, by linarith⟩
     · linarith
     · norm_num at p₀ s₂ r ⊢; linarith
@@ -153,7 +152,6 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       refine mul_le_mul_of_nonneg_right ?_ v₀.le
       have h₁ := η_le_200
       norm_num at h₁ K₀; linarith
-    have Rv : 0 ≤ R * v.hi := by positivity
     generalize (1 : ℝ) / 2 ^ 500 = τ at *
     have q₀ : 0 ≤ b.prod 32 R v.hi + τ := by rw [hU] at a₃; linarith
     have a₅ := rnd_ge b q₀
@@ -171,7 +169,6 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
   rw [va]
   refine ⟨k₁, by linarith, ?_⟩
   · -- e^X against the result, and the input's error
-    have hi := k₁.hi_near
     have ηv : η ≤ 1e-9 * v.hi := by
       have e : η * 2 ^ 60 = 2 ^ (-1015 : ℤ) := by
         unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
@@ -211,7 +208,6 @@ theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   have v₀ : 0 < (b.quickExp x).hi := lt_of_lt_of_le (by positivity) k₃
   set v := (b.quickExp x).hi
   have q₀ : 0 ≤ qRel := by linarith
-  have t₀ : (0 : ℝ) ≤ 1 / 2 ^ 500 := by positivity
   have qv : 6e-20 * v ≤ qRel * v := by gcongr
   unfold Machine.ddExpBound
   rw [ite_eq_left rfl]
@@ -219,7 +215,6 @@ theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
   have p₀ : 0 ≤ b.prod 32 qRel v + τ := by rw [hU] at a₁; linarith
   have a₂ := rnd_ge b p₀
-  have low : 5 * U * |(b.quickExp x).lo| ≤ 5 * U * (8.47e-5 * v) := by have := U_pos; gcongr
   rw [hU] at *
   constructor <;> linarith
 
@@ -290,10 +285,7 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
     | exact =>
       exact exp_kernel b size.h₁ size.h₂ hrd (by linarith [show |(x : ℝ)| ≤ 700 from hx]) size.hRel (.inl ⟨rfl, rfl⟩)
     | index p q j =>
-      obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-      have near := inputDouble_err b p₀ q₀ q₁ j
-      have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-      rw [← e'] at near
+      have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
       have small : |b.inputDouble p q j| ≤ 701 := by
         have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| := by
           calc _ = |(x : ℝ) + (b.inputDouble p q j - x)| := by congr 1; ring
@@ -304,23 +296,7 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
   -- a stand-in past 2^KMax stores what the true value does
   have beyond : ∀ a : Approx, a = ⟨1, -(KMax + 2), 0⟩ → 2 ^ KMax ≤ exp x →
       o.store (o.exactIndex a.value a.scale) = o.correct (exp x) := fun a ha h => by
-    have hw : o.policy ≠ .wrap := fun hw => absurd (hK hw) (not_lt.2 h)
-    have last := hK' hw
-    have past : ∀ y : ℝ, 2 ^ KMax ≤ y → o.last < round o.mode (o.index y) := fun y hy => by
-      have h₁ := round_mono o.mode (last.trans (o.index_mono hy))
-      have h₂ := round_int o.mode (o.last + 1)
-      push_cast at h₂
-      rw [h₂] at h₁; omega
-    have p₁ := past _ h
-    have p₂ : o.last < o.exactIndex a.value a.scale := by
-      rw [o.exactIndex_eq, ha]
-      refine past _ ?_
-      simp only [Int.cast_one, one_mul, neg_neg]
-      rw [← zpow_natCast]; exact zpow_le_zpow_right₀ (by norm_num) (by omega)
-    have hr := o.hr
-    unfold Out.correct Out.store
-    rw [ite_eq_right (by omega), ite_eq_left p₂, ite_eq_right (by omega), ite_eq_left p₁]
-    cases hp : o.policy <;> simp_all
+    rw [ha]; exact standIn_store hK hK' h
   -- the last precision: 1.443 bits for each unit of |x|, or the step's limit, which is enough for 700
   obtain ⟨V, hV, hV'⟩ := exists_deep W (max (deepScaled Mag 1443) (2 * (64 * E)))
   have V₁ : W + 128 ≤ V := by omega
@@ -343,7 +319,6 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
         · have : (2 : ℝ) ^ Mag * 1443 ≤ 1000 * V := by exact_mod_cast h
           linarith
       have := neg_abs_le (x : ℝ)
-      have K₀ : (0 : ℝ) ≤ KMax := by positivity
       nlinarith
     have rel := h₄ reach
     have err : (2 * (expCore KMax x V).error : ℝ) ≤ 4 * (V + KMax : ℕ) + 6024 := by

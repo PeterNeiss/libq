@@ -47,10 +47,10 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
     let k := b.quickExpSteps (b.quickPowY e l)
     |b.quickPowRest e l k| ≤ 8.4615e-5 ∧ |b.quickPowRest e l k + k * (log 2 / 4096) - e * y| ≤ 1.93e-20 + 1.002e-20 * |e|
       ∧ |k| ≤ 4145000 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   have uu : U ≤ 1.1103e-16 := by rw [hU]; norm_num
-  have c₁ := log_two_gt_d9; have c₂ := log_two_lt_d9
+  have c₂ := log_two_lt_d9
   have E₀ := abs_nonneg e
   norm_num at e₁
   obtain ⟨q, K⟩ := quickExpSteps_near b hY
@@ -70,7 +70,6 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
   have S₁ : |S| ≤ 2.231e-5 := by have := abs_add_le (l.a * l.e) l.r; linarith
   obtain ⟨w₁, w₂⟩ := rnd_bound b S₁
   set w := b.rnd S
-  have uS : U * 2.231e-5 ≤ 2.4771e-21 := by linarith
   have w₃ : |w| ≤ 2.2311e-5 := by linarith
   -- the exponent as the step's choice sees it
   have z₁ := b.rnd_err (l.p + w)
@@ -145,18 +144,11 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
     linarith
   obtain ⟨r₁, -⟩ := rnd_bound b a₁
   set A := b.rnd (-(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi)
-  have uA : U * (8.6248e-5 + 2.23112e-5 * |e|) ≤ 9.5762e-21 + 2.4773e-21 * |e| := by
-    calc _ ≤ 1.1103e-16 * (8.6248e-5 + 2.23112e-5 * |e|) := by gcongr
-      _ ≤ _ := by linarith
   obtain ⟨r₂, -⟩ := rnd_bound b (x := -(k : ℝ) * ((quickLn : ℚ) : ℝ) + yl) (X := 1.6342e-6 + 2.23112e-5 * |e|) (by
     have := abs_add_le (-(k : ℝ) * ((quickLn : ℚ) : ℝ)) yl
     rw [neg_mul, abs_neg] at this; rw [neg_mul]
-    have : (1 + U) * (2.23111e-5 * |e| + 7.78e-14) ≤ 1.0000001 * (2.23111e-5 * |e| + 7.78e-14) := by gcongr; linarith
     linarith)
   set B := b.rnd (-(k : ℝ) * ((quickLn : ℚ) : ℝ) + yl)
-  have uB : U * (1.6342e-6 + 2.23112e-5 * |e|) ≤ 1.815e-22 + 2.4773e-21 * |e| := by
-    calc _ ≤ 1.1103e-16 * (1.6342e-6 + 2.23112e-5 * |e|) := by gcongr
-      _ ≤ _ := by linarith
   have sum : |A + B - (e * y - k * C)| ≤ 9.7701e-21 + 9.9892e-21 * |e| := by
     have split : A + B - (e * y - k * C) = (A - (-(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi)) + (B - (-(k : ℝ) * ((quickLn : ℚ) : ℝ) + yl))
         + (yl - (e * w + h.lo)) + (h.hi + h.lo - e * l.p) + (e * (l.p + w) - e * y) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) := by ring
@@ -212,7 +204,7 @@ theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 
     rw [abs_sub_comm (exp X), abs_of_pos (exp_pos _)] at t
     have t₂ := abs_add_le v.p (v.a * v.e + v.r)
     rw [abs_of_pos p₀] at t₂
-    have : 0 ≤ U * (|v.r| + |v.a * v.e + v.r|) := by have := U_pos; positivity
+    have : 0 ≤ U * (|v.r| + |v.a * v.e + v.r|) := by positivity
     linarith
   have E₀ := abs_nonneg e
   norm_num at e₁

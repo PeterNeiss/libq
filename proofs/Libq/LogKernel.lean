@@ -92,7 +92,6 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
     calc 2 * ((f ^ 2) ^ (2 * N + 4) * |f|) = 2 * |f| * (f ^ 2) ^ (2 * N + 4) := by ring
       _ ≤ 2 * |f| * (5 / 4 * ((zLog : ℚ) : ℝ) ^ (2 * N + 4) * (1 - |f|)) := by
         gcongr
-        have : 1 ≤ 5 / 4 * (1 - |f|) := by linarith
         nlinarith
       _ = _ := by ring
   push_cast at g₁' g₃' c₁ c₂ rem
@@ -104,7 +103,6 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
       rw [div_le_iff₀ (by linarith), ← sq_abs]
       have : |f| ^ 2 ≤ 0.1716 ^ 2 := by gcongr
       have h : |f| ^ 2 ≤ 0.0356 * (1 - |f|) := by linarith
-      have h₀ : 0 ≤ 2 * |f| * |f| ^ 2 := by positivity
       calc 2 * |f| ^ (2 * 2 + 1) = 2 * |f| * |f| ^ 2 * |f| ^ 2 := by ring
         _ ≤ 2 * |f| * |f| ^ 2 * (0.0356 * (1 - |f|)) := by gcongr
         _ = _ := by ring
@@ -117,9 +115,7 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
     have a₂ := abs_sub_abs_le_abs_sub (log ((1 + f) / (1 - f))) (2 * f * (1 + f ^ 2 / 3))
     rw [abs_sub_comm] at a₁
     rw [m] at a₁ a₂
-    have F₀ : 0 ≤ |f| * f ^ 2 := by positivity
     have F₁ : |f| * f ^ 2 ≤ |f| * 0.0295 := by gcongr
-    have := t₂.trans five
     constructor <;> nlinarith [abs_nonneg f]
   refine ⟨?_, range⟩
   set L := log ((1 + f) / (1 - f))
@@ -325,10 +321,8 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
             exact this.ne')]
       congr 1
       have : 1 - f ≠ 0 := by linarith
-      have : 1 - g ≠ 0 := by linarith
       have : 1 + g ≠ 0 := by linarith
       rw [hδ]; field_simp; ring
-    have g₀ := abs_nonneg g
     rw [e]
     refine (abs_log_le (by rw [hU] at δ₁; linarith)).trans ?_
     rw [hU] at *; linarith
@@ -381,7 +375,7 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
     _ ≤ _ := abs_add_le _ _
     _ ≤ (U * (|L| * 1.001) + η) + |L| * (1.0001 * E + 1.1502 * D + 2.066 * U) := by
       refine add_le_add (r.trans ?_) w₁
-      have := U_pos; gcongr
+      gcongr
     _ ≤ _ := by nlinarith [mul_nonneg L₀ E₀, mul_nonneg L₀ D₀.le, mul_nonneg L₀ U_pos.le]
 
 /-- **The kernel against log** at the positive double that it is given. -/
@@ -448,7 +442,6 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     have : 0 ≤ |y| * R := by positivity
     linarith
   · have k₁ : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk
-    have k₀ := abs_nonneg (k : ℝ)
     -- log x is past half of k·ln 2
     have big : 0.346 * |(k : ℝ)| ≤ |log x| := by
       have : |(k : ℝ) * log 2| ≤ |log x| + |L| := by
@@ -475,7 +468,7 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     have yL : |y - L| ≤ |X| * (1.1545 * (E + D) + 3.08 * U) + η := by
       refine l.trans ?_
       have : |L| * (1.001 * E + 1.151 * D + 3.07 * U) ≤ 1.003 * |X| * (1.001 * E + 1.151 * D + 3.07 * U) := by
-        have := U_pos; gcongr
+        gcongr
       have X₀ := abs_nonneg X
       nlinarith [mul_nonneg X₀ E₀', mul_nonneg X₀ D₀.le, mul_nonneg X₀ U_pos.le]
     have X₀ := abs_nonneg X
@@ -497,8 +490,8 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
           - k * (log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ)) := by rw [ex]; ring
       rw [e]
       refine ((abs_sub _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)).trans ?_
-      have u₁ : U * |(k : ℝ) * (ln2Hi : ℚ) + y| ≤ U * (|X| * 1.001 + η) := by have := U_pos; gcongr
-      have u₂ : U * |(k : ℝ) * (ln2Lo : ℚ) + r| ≤ U * (|X| * 1.0012 + 3 * η) := by have := U_pos; gcongr
+      have u₁ : U * |(k : ℝ) * (ln2Hi : ℚ) + y| ≤ U * (|X| * 1.001 + η) := by gcongr
+      have u₂ : U * |(k : ℝ) * (ln2Lo : ℚ) + r| ≤ U * (|X| * 1.0012 + 3 * η) := by gcongr
       have u₃ : U * η ≤ 0.1 * η := by gcongr; rw [hU]; norm_num
       nlinarith [mul_nonneg X₀ U_pos.le]
     have tR : |v - X| ≤ |X| * (1.155 * R) + 4 * η := by

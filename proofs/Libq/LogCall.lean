@@ -53,9 +53,7 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
   have Uv : 5 * (U * |v|) ≤ Rel * |v| := by
     calc _ = 5 * U * |v| := by ring
       _ ≤ _ := by gcongr
-  have Uv₀ : 0 ≤ U * |v| := mul_nonneg U_pos.le v₀
   have B₁ : U * |v| ≤ B := by linarith
-  have B₂ : |v - log x'| ≤ 1.19 * B := by linarith
   rcases hb with ⟨rfl, rfl⟩ | ⟨hi, rfl⟩
   · exact ⟨vd, t₁, B₁, by linarith⟩
   · rw [abs_of_pos x₀] at hi
@@ -78,10 +76,7 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
         _ ≤ _ := by gcongr; exact b.rnd_nonneg (by positivity)
     have Q₁ := (abs_le.1 (b.prod_err 12 (b.rnd (1 / 2 ^ 50 * x')) (b.rnd (1 / x')))).1
     have a₀ : 0 ≤ b.rnd (1 / 2 ^ 50 * x') * b.rnd (1 / x') := le_trans (by positivity) add
-    have Q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * x')) (b.rnd (1 / x')) := by
-      unfold Machine.prod; split_ifs
-      · exact a₀
-      · exact b.rnd_nonneg a₀
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * x')) (b.rnd (1 / x')) := b.prod_nonneg _ a₀
     rw [abs_of_nonneg a₀] at Q₁
     generalize b.prod 12 (b.rnd (1 / 2 ^ 50 * x')) (b.rnd (1 / x')) = Q at *
     generalize b.rnd (1 / 2 ^ 50 * x') * b.rnd (1 / x') = P at *
@@ -91,7 +86,6 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
         rw [hδ, abs_div, abs_of_pos x₀, div_le_iff₀ x₀, abs_sub_comm]; exact hi
       have xp : 0 < x := by
         have := (abs_le.1 hi).2
-        have : 1 / 2 ^ 50 * x' ≤ 0.5 * x' := by gcongr; norm_num
         linarith
       have : log x' - log x = -log (1 + δ) := by
         rw [show 1 + δ = x / x' by rw [hδ]; field_simp; ring, log_div xp.ne' x₀.ne']; ring
@@ -110,7 +104,6 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
     have tri : |v - log x| ≤ |v - log x'| + |log x' - log x| := by
       calc |v - log x| = |(v - log x') + (log x' - log x)| := by congr 1; ring
         _ ≤ _ := abs_add_le _ _
-    have B₀ : 0 ≤ B := le_trans (by positivity) t₁
     generalize (1 : ℝ) / 2 ^ 50 = c at *
     rw [U_val] at *
     linarith
@@ -131,7 +124,6 @@ theorem log_far {x : ℚ} (hx : 0 < x) (h1 : x ≠ 1) (hd : x.den < 2 ^ 64) : 1 
   · have := log_le_sub_one_of_pos x₀
     rw [abs_of_neg (by linarith)] at far
     rw [abs_of_neg (log_neg x₀ h)]
-    have : (1 : ℝ) / 2 ^ 65 ≤ 1 / 2 ^ 64 := by norm_num
     linarith
   · have := one_sub_inv_le_log_of_pos x₀
     rw [abs_of_pos (by linarith)] at far
@@ -144,7 +136,6 @@ theorem log_far {x : ℚ} (hx : 0 < x) (h1 : x ≠ 1) (hd : x.den < 2 ^ 64) : 1 
         _ = 1 / 2 ^ 64 := by norm_num
         _ ≤ _ := far
     · have : (x : ℝ)⁻¹ ≤ 1 / 2 := by rw [one_div]; gcongr
-      have : (1 : ℝ) / 2 ^ 65 ≤ 1 / 2 := by norm_num
       linarith
 
 /-- The size of `log_k` at the output's target, and its constant. -/
@@ -236,7 +227,6 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
   have base : 0.999 * (size.Abs full + size.Per full * |v.hi|) ≤ b.ddLogBound (size.Abs full) (size.Per full) v.hi := by
     unfold Machine.ddLogBound
     have a₁ := prod_ge b 41 P₀ (abs_nonneg v.hi)
-    have h₁ : 1000000 * η ≤ 8 / 2 ^ 106 := by norm_num at ηs ⊢; linarith
     have p₀ : 0 ≤ size.Abs full + b.prod 41 (size.Per full) |v.hi| := by rw [hU] at a₁; linarith
     have a₂ := rnd_ge b p₀
     rw [hU] at *; linarith
@@ -255,7 +245,6 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
   have sP : 0 ≤ s := by linarith
   have sT : s ≤ 2 ^ 101 := by
     have : 1 / X.hi ≤ 2 ^ 100 := by rw [div_le_iff₀ X₀]; rw [div_le_iff₀ (by positivity)] at lo; linarith
-    have two : (2 : ℝ) ^ 101 = 2 * 2 ^ 100 := by norm_num
     linarith
   have total := ddInputBound_ge b rd (x := X.hi) (slope := s) sP
     (bound := b.ddLogBound (size.Abs full) (size.Per full) v.hi) (by
@@ -330,10 +319,7 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       · exact lo.trans (le₁.trans x₃)
       · exact le_trans x₄ (by norm_num)
     | index p q j =>
-      obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-      have near := inputDouble_err b p₀ q₀ q₁ j
-      have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-      rw [← e'] at near
+      have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
       have c : (1 : ℝ) / 2 ^ 50 ≤ 0.001 := by norm_num
       have near' : |b.inputDouble p q j - x| ≤ 0.001 * |b.inputDouble p q j| := near.trans (by gcongr)
       have pos : 0 < b.inputDouble p q j := by
@@ -346,11 +332,9 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       refine log_kernel b size.h₁ size.h₂ (b.rnd_double _) ?_ ?_ size.hRel (.inr ⟨near, rfl⟩)
       · refine lo.trans ?_
         change _ ≤ b.inputDouble p q j
-        have : (1 : ℝ) / 2 ^ 64 = 2 * (1 / 2 ^ 65) := by norm_num
         linarith
       · refine le_trans ?_ hi
         change b.inputDouble p q j ≤ _
-        have : (2 : ℝ) ^ 65 = 2 * 2 ^ 64 := by norm_num
         linarith
   have size₁ : bits.size ≤ 11 := Nat.size_le.2 (by omega)
   have size₀ : bits < 2 ^ bits.size := Nat.lt_size_self bits
@@ -421,7 +405,6 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
         calc |log x| = |v - (v - log x)| := by congr 1; ring
           _ ≤ _ := abs_sub _ _
       have : U * |log x| ≤ 1.01 * B := by
-        have : U * |log x| ≤ U * (|v| + 1.2 * B) := by have := U_pos; gcongr; linarith
         have : 0 < B := lt_of_lt_of_le (by positivity) k₂
         rw [U_val] at *; linarith
       refine le_of_mul_le_mul_right ?_ f₀
@@ -431,42 +414,9 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
           _ ≤ _ := by gcongr
       rw [U_val] at this
       norm_num at g₂ this ⊢; linarith
-    · -- near 0 both ends of the interval keep the value's sign, and stay within a notch of 0
-      obtain ⟨l₁, l₂⟩ := hh.le
-      have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - log x| ≤ g →
-          o.exactIndex n a.scale = round o.mode (o.index (log x)) := fun n h => by
-        rw [o.exactIndex_eq, o.index_eq, o.index_eq]
-        set y' := (n : ℝ) * 2 ^ (-a.scale)
-        have d : |y' * o.factor - log x * o.factor| ≤ 40 / 2 ^ 65 := by
-          rw [← sub_mul, abs_mul, abs_of_pos f₀]
-          exact (mul_le_mul_of_nonneg_right h f₀.le).trans g₂
-        have s : |log x * o.factor| ≤ 1 / 4 := by rw [abs_mul, abs_of_pos f₀]; exact small
-        have c : (40 : ℝ) / 2 ^ 65 ≤ 0.001 := by norm_num
-        have b₁ := abs_le.1 s; have b₂ := abs_le.1 (d.trans c)
-        by_cases hm : o.mode.isNearest = true
-        · rw [round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2, b₂.1, b₂.2]),
-            round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
-        · have hm' : o.mode.isNearest = false := by simpa using hm
-          have gap : g < |log x| := lt_of_le_of_lt g₁ (lt_of_lt_of_le (by norm_num) far)
-          have h' := abs_le.1 h
-          rcases le_total 0 (log x) with hp | hp
-          · rw [abs_of_nonneg hp] at gap far
-            have p₁ : 0 < y' := by linarith [h'.1]
-            have p₂ : 0 < log x := by linarith [(by positivity : (0 : ℝ) < 1 / 2 ^ 65)]
-            rw [round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2, b₂.2]),
-              round_inside hm' (j := 0) (by push_cast; positivity) (by push_cast; linarith [b₁.2])]
-          · rw [abs_of_nonpos hp] at gap far
-            have p₁ : y' * o.factor < 0 := mul_neg_of_neg_of_pos (by linarith [h'.2]) f₀
-            have p₂ : log x * o.factor < 0 :=
-              mul_neg_of_neg_of_pos (by linarith [(by positivity : (0 : ℝ) < 1 / 2 ^ 65)]) f₀
-            rw [round_inside hm' (j := -1) (by push_cast; linarith [b₁.1, b₂.1]) (by push_cast; linarith),
-              round_inside hm' (j := -1) (by push_cast; linarith [b₁.1]) (by push_cast; linarith)]
-      have lo := both (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
-      have hi := both (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
-      change (o.decide a).isSome
-      unfold Out.decide
-      rw [lo, hi]
-      split_ifs <;> simp_all
+    · -- near 0
+      exact decide_near_zero hh ne (g₂.trans (by norm_num)) (lt_of_le_of_lt g₁ (lt_of_lt_of_le (by norm_num) far))
+        (small.trans (by norm_num))
   · -- the quick kernel
     have near₀ : 1 / 2 ^ 1000 ≤ (x : ℝ) := le_trans (by gcongr <;> norm_num) x₃
     have near₁ : (x : ℝ) ≤ 2 ^ 1000 := x₄.trans (by gcongr <;> norm_num)
@@ -475,8 +425,7 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       obtain ⟨k₁, k₂, k₃, k₄⟩ := quickLog_err b h₁ near₀ near₁
       refine quick_answer (c := logCall x bits W quick) (inRange := false) (by simp) (fun _ => narrow) b hc (hdd h₀).1.lo_le
         (hdd h₀).1.hi_ge k₁ k₂ ?_ ?_ hs
-      · have : 5 * U * |(b.quickLog (x : ℝ)).lo| ≤ 5 * U * 2.25e-5 := by have := U_pos; gcongr
-        rw [U_val] at *; linarith
+      · rw [U_val] at *; linarith
       · change |(b.quickLog (x : ℝ)).val - log x| ≤ _; linarith
     · obtain ⟨h₀, h₁, h₃⟩ := hpk hb
       obtain ⟨k₁, k₂, k₃, k₄, -, k₅⟩ := quickLogParts_err b h₁ near₀ near₁

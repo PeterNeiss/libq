@@ -129,7 +129,6 @@ theorem ddAsinh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : x = 0 �
   · refine (arsinh_move _ _).trans (h.trans ?_)
     rw [mul_one]
     have := (abs_nonneg _).trans h
-    have : 0 ≤ size.Abs full + size.Per full * |(ddAsinhValue b x rd full).hi| + 13.02 * (U * U) := by positivity
     linarith
 
 
@@ -255,7 +254,6 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
     have T : 0.707 * √(X.hi ^ 2 - 1) ≤ √(X.val ^ 2 - 1) := by
       rw [show 0.707 * √(X.hi ^ 2 - 1) = √(0.707 ^ 2 * (X.hi ^ 2 - 1)) by rw [sqrt_mul (by norm_num), sqrt_sq (by norm_num)]]
       refine sqrt_le_sqrt ?_
-      have : X.val + 1 ≥ 0.9999999 * (X.hi + 1) := by linarith
       nlinarith
     have S₀ : 0 < √(X.hi ^ 2 - 1) := sqrt_pos.2 (by nlinarith)
     have e₁ : 1.01 * D / √(X.val ^ 2 - 1) ≤ 1.01 * D / (0.707 * √(X.hi ^ 2 - 1)) := by gcongr
@@ -281,7 +279,6 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
 theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
     (b.ddHalf X v).Fair ∧ |(b.ddHalf X v).val - (if X.hi < 0 then -1 / 2 else 1 / 2) * v.val| ≤ 2 * η
       ∧ |v.hi| ≤ 2 * |(b.ddHalf X v).hi| + 2 * η := by
-  have hη := η_pos
   have half : ∀ {t : ℝ}, IsDouble t → |b.rnd (t * (1 / 2)) - t * (1 / 2)| ≤ η := fun ht => by
     have := b.rnd_mul_zpow ht (-1); rwa [zpow_neg_one, ← one_div] at this
   have shape : ∀ c : ℝ, (c = 1 / 2 ∨ c = -1 / 2) → ∀ t : ℝ, IsDouble t → |b.rnd (t * c) - t * c| ≤ η ∧ |b.rnd (t * c)| = |b.rnd (t * (1 / 2))| := by
@@ -322,7 +319,7 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
       exact abs_le.2 ⟨m₁, m₂⟩
     · right
       have l := o.small
-      have hb : |v.lo| ≤ |v.hi| := by have := U_pos; rw [U_val] at l; linarith [abs_nonneg v.hi]
+      have hb : |v.lo| ≤ |v.hi| := by rw [U_val] at l; linarith [abs_nonneg v.hi]
       have η₁ : η ≤ 2 ^ (-901 : ℤ) := by unfold η; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       have e : (2 : ℝ) ^ (-900 : ℤ) = 2 * 2 ^ (-901 : ℤ) := by rw [show (-900 : ℤ) = 1 + -901 by norm_num, zpow_add₀ (by norm_num)]; norm_num
       have tiny : (2 : ℝ) ^ (-900 : ℤ) ≤ 2 ^ (-500 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -400,7 +397,6 @@ theorem ddAtanh_args (b : Build) {a : DD ℝ} (o : a.Ok) (a₀ : 0 ≤ a.hi) (a�
       (by change |-a.hi + 1| ≤ |1|; rw [abs_one, abs_of_pos (by linarith)]; linarith)
     refine ⟨c₁, by linarith, ?_⟩
     rw [c₂, show (Machine.ddNeg a).val + 1 - (1 - a.val) = 0 by unfold DD.val Machine.ddNeg; ring, abs_zero]
-    have : 0 ≤ 1 - a.val := by linarith
     positivity
   · obtain ⟨c₁, c₂⟩ := b.ddAddOne_err o.neg one (by
       change |-a.hi| + |1| ≤ 1000 * |-a.hi + 1| + _

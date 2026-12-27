@@ -26,7 +26,7 @@ theorem piStep_facts (b : Build) : IsDouble b.ddPiStep.hi ∧ IsDouble b.ddPiSte
     rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, mul_comm]; linarith
   have pa : |(piQ 136 : ℝ) / 2 ^ 136| ≤ 3.1417 := by
     have := abs_sub_abs_le_abs_sub ((piQ 136 : ℝ) / 2 ^ 136) π
-    rw [abs_of_pos pi_pos] at this; have : (1 : ℝ) / 2 ^ 136 ≤ 1e-30 := by norm_num
+    rw [abs_of_pos pi_pos] at this
     linarith
   have Ov : |O.val - π| ≤ 1e-31 := by
     have : 1 / 2 ^ 105 * |(piQ 136 : ℝ) / 2 ^ 136| ≤ 1 / 2 ^ 105 * 3.1417 := by gcongr
@@ -51,10 +51,8 @@ theorem piStep_facts (b : Build) : IsDouble b.ddPiStep.hi ∧ IsDouble b.ddPiSte
     linarith
   have Ohv : 3.1415 ≤ O.hi ∧ O.hi ≤ 3.1417 := by
     have := (abs_le.1 Oh); have := (abs_le.1 Ov)
-    have : 1.001 * U * |O.val| ≤ 1.001 * U * 3.1417 := by gcongr
     rw [hU] at *; constructor <;> linarith
   have Olv : |O.lo| ≤ 4e-16 := by
-    have : 1.001 * U * |O.val| ≤ 1.001 * U * 3.1417 := by gcongr
     rw [hU] at *; linarith
   refine ⟨b.rnd_double _, b.rnd_double _, ?_, ?_, ?_, ?_⟩
   · rw [eh]; have := (abs_le.1 h₁).1; linarith
@@ -105,7 +103,6 @@ theorem sinTable_edges (b : Build) : b.sinTable 0 = ⟨0, 0⟩ ∧ b.sinTable 64
 
 theorem arcD_edge0 (b : Build) {a w : DD ℝ} (o : a.Ok) :
     (b.twoSum (b.twoProd a.hi 1).hi (-(b.twoProd w.hi 0).hi)).hi = a.hi ∧ arcDl b a w ⟨0, 0⟩ ⟨1, 0⟩ = a.lo := by
-  have z : ∀ x : ℝ, b.rnd (x * 0) = 0 := fun x => by rw [mul_zero, b.rnd_zero]
   constructor
   · simp [Machine.twoSum, Machine.twoProd, b.rnd_eq o.hi, b.rnd_zero]
   · simp [arcDl, Machine.twoSum, Machine.twoProd, b.rnd_eq o.hi, b.rnd_eq o.lo, b.rnd_zero]
@@ -115,27 +112,6 @@ theorem arcD_edge64 (b : Build) {a w : DD ℝ} (wO : w.Ok) :
   constructor
   · simp [Machine.twoSum, Machine.twoProd, b.rnd_eq wO.hi, b.rnd_zero, b.rnd_neg]
   · simp [arcDl, Machine.twoSum, Machine.twoProd, b.rnd_eq wO.hi, b.rnd_eq wO.lo, b.rnd_zero, b.rnd_neg]
-
-theorem tailHorner (b : Build) {t z : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 2.9929e-4) (tz' : |t - z| ≤ 2.9931e-4 * U) :
-    |b.horner b.leanAsinCoef t 5 0| ≤ 0.16671 := by
-  have hU := U_val; have U₀ := U_pos
-  obtain ⟨H₁, H₂⟩ := tailHB_facts
-  have H₁' : ((tailHB.1 : ℚ) : ℝ) ≤ 0.1667 := by
-    have := (Rat.cast_le (K := ℝ)).2 H₁; norm_num at this ⊢; linarith
-  have H₂' : ((tailHB.2 : ℚ) : ℝ) ≤ 0.334 * U := by
-    have := (Rat.cast_le (K := ℝ)).2 H₂; rw [Rat.cast_mul, u_cast] at this; norm_num at this ⊢; linarith
-  have tz : |t - z| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) := by
-    have e : ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) = 1.0001 * U * 0.0173 ^ 2 := by
-      rw [← u_cast]; push_cast; norm_num
-    rw [e]; refine tz'.trans ?_; nlinarith
-  have zz : |z| ≤ (((173 / 10000) ^ 2 : ℚ) : ℝ) := by rw [abs_of_nonneg z₀]; push_cast; norm_num; linarith
-  obtain ⟨hm, he⟩ := horner_err b (c := b.leanAsinCoef) (a := asinA) (e := fun _ => 10001 / 10000 * u)
-    (by norm_num) (by norm_num [u]) (fun _ => by norm_num [u]) zz tz 5 0 (fun i hi => by
-      simpa using leanAsinCoef_err b (k := 0 + i) (by omega))
-  change _ ≤ ((tailHB.1 : ℚ) : ℝ) at hm
-  change _ ≤ ((tailHB.2 : ℚ) : ℝ) at he
-  have := abs_sub_abs_le_abs_sub (b.horner b.leanAsinCoef t 5 0) (polyFrom (fun k => ((asinA k : ℚ) : ℝ)) z 5 0)
-  rw [hU] at H₂'; linarith
 
 /-- Where dl is within U of d.hi, so is the tail's sum: it leads no fast two-sum astray. -/
 theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| ≤ 0.0173)
@@ -171,12 +147,10 @@ theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| 
       have : U * z ≤ U * 2.9929e-4 := by gcongr
       have : η ≤ 0.00002e-4 * U := by have := η_le_UU; rw [hU] at *; norm_num at *; linarith
       linarith
-    have hP := tailHorner b z₀ z₁ tz'
+    have hP := (leanAsin_horner b (.inr rfl) z₀ z₁ tz').2
     have t₁ : |t| ≤ 2.993e-4 := by
       have := abs_sub_abs_le_abs_sub t z; rw [abs_of_nonneg z₀] at this
-      have : 2.9931e-4 * U ≤ 0.00001e-4 := by rw [hU]; norm_num
       linarith
-    have uu : U ≤ 1e-15 := by rw [hU]; norm_num
     obtain ⟨-, F₁⟩ := rnd_bound b (x := dl * (1 / 2 * t) + dl) (X := 1.0002 * U * |dh|) (by
       rw [show dl * (1 / 2 * t) + dl = dl * (1 + t / 2) by ring, abs_mul]
       have : |1 + t / 2| ≤ 1.0002 := by rw [abs_le]; constructor <;> nlinarith [abs_le.1 t₁]
@@ -187,7 +161,6 @@ theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| 
     set p5 := b.rnd (dh * t)
     have pq : |p5 * b.horner b.leanAsinCoef t 5 0| ≤ ((1 + U) * (2.993e-4 * |dh|) + η) * 0.16671 := by
       rw [abs_mul]; exact mul_le_mul p₁ hP (abs_nonneg _) (by positivity)
-    have q5m : |p5 * b.horner b.leanAsinCoef t 5 0| ≤ 0.0000501 * |dh| := by nlinarith [abs_nonneg dh]
     obtain ⟨-, l₁⟩ := rnd_bound b (x := p5 * b.horner b.leanAsinCoef t 5 0 + b.rnd (dl * (1 / 2 * t) + dl))
       (X := 0.0000502 * |dh|) (by
       have := abs_add_le (p5 * b.horner b.leanAsinCoef t 5 0) (b.rnd (dl * (1 / 2 * t) + dl)); nlinarith [abs_nonneg dh])
@@ -209,8 +182,7 @@ theorem arcSum_err (b : Build) {k : ℕ} (hk : k ≤ 128) {n side dh e c : ℝ} 
         (b.rnd (side * c + b.rnd ((b.fastTwoSum (b.twoProd n b.ddPiStep.hi).hi (side * dh)).lo
           + b.rnd ((b.twoProd n b.ddPiStep.hi).lo + b.rnd (b.prod 96 n b.ddPiStep.lo + side * e)))))).val
           - (n * (π / 128) + side * (dh + e + c))| ≤ 0.96e-22 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
-  have uu : U ≤ 1e-15 := by rw [hU]; norm_num
+  have hU := U_val; have hη := η_pos; have ηs := η_le_UU
   have η₀ : η ≤ 1e-40 := by
     have : U * U ≤ 1e-31 := UU_le
     linarith
@@ -248,7 +220,6 @@ theorem arcSum_err (b : Build) {k : ℕ} (hk : k ≤ 128) {n side dh e c : ℝ} 
     rw [f₂, show side * dh + side * b.rnd (c + e) - (0 * (π / 128) + side * (dh + e + c))
       = side * (b.rnd (c + e) - (c + e)) by ring, abs_mul, sa, one_mul]
     obtain ⟨r₁, -⟩ := rnd_bound b ce
-    have : U * 8.63361e-7 ≤ 0.9586e-22 := by rw [hU]; norm_num
     linarith
   · have kn : 1 ≤ n := by rw [hn]; exact_mod_cast hk1
     obtain ⟨q₁, q₂, qv, qh, ql⟩ := b.twoProd_spec kd Ph
@@ -318,8 +289,6 @@ theorem arcSum_err (b : Build) {k : ℕ} (hk : k ≤ 128) {n side dh e c : ℝ} 
     have t₆ : |n * (PS.val - π / 128)| ≤ 128 * 1e-33 := by
       rw [abs_mul, abs_of_nonneg k₀]; exact mul_le_mul k₁ P₄ (abs_nonneg _) (by norm_num)
     have t₇ : |pr - n * PS.lo| ≤ U * 1.28e-15 + η := pe.trans (by gcongr)
-    have : U * 8.6337e-7 + U * 2.9e-15 + U * 2.5e-15 + U * 2.1e-15 + U * 1.28e-15 ≤ 0.9586e-22 := by
-      rw [hU]; norm_num
     linarith
 
 /-! ## The kernel -/
@@ -353,7 +322,7 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
     (h₁ : |X.hi| < 1 ∨ (|X.hi| = 1 ∧ X.lo = 0)) :
     (b.ddArcLean acos X).Ok
       ∧ |(b.ddArcLean acos X).val - (if acos then arccos X.val else arcsin X.val)| ≤ 5.35e-22 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have U₀ := U_pos
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   rw [ddArcLean_eq]
   dsimp only
@@ -431,9 +400,6 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
       rw [abs_mul]; exact mul_le_mul we (abs_sin_le_one θ) (abs_nonneg _) (by norm_num)
     have := abs_sub (A * (cj.val - cos θ) - w.val * (sj.val - sin θ)) ((w.val - W) * sin θ)
     have := abs_sub (A * (cj.val - cos θ)) (w.val * (sj.val - sin θ))
-    have c₁ : (1 : ℝ) * (1.0001 / 2 ^ 105) ≤ 1e-31 := by norm_num
-    have c₂ : (1.0001 : ℝ) * (1.0001 / 2 ^ 105) ≤ 1e-31 := by norm_num
-    have c₃ : (1 : ℝ) / 2 ^ 75 * 1 ≤ 2.6470e-23 := by norm_num
     linarith
   have hT : |A * cj.val - w.val * sj.val| ≤ 0.0172 := by
     have := abs_sub_abs_le_abs_sub (A * cj.val - w.val * sj.val) D; linarith
@@ -445,7 +411,6 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
   replace dE : |dh + dl - (A * cj.val - w.val * sj.val)| ≤ 23.1 * (U * U) := dE
   have dD : |dh + dl - D| ≤ 2.67e-23 := by
     have := abs_add_le (dh + dl - (A * cj.val - w.val * sj.val)) ((A * cj.val - w.val * sj.val) - D)
-    have : 23.1 * (U * U) ≤ 3e-31 := by rw [UU]; norm_num
     have e : dh + dl - D = (dh + dl - (A * cj.val - w.val * sj.val)) + ((A * cj.val - w.val * sj.val) - D) := by ring
     rw [e]; linarith
   obtain ⟨tE, c₁, e₁⟩ := arcTail_err b dh₁ dl₁ (dD.trans (by norm_num))
@@ -473,7 +438,6 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
     have d2 : dl = -w.lo := by rw [hdl, e1, e2]; exact E₂
     rw [hcc, hee, d1, d2]
     exact arcTail_lead b wO.lo.neg (by rw [← d1]; exact dh₁) (by rw [abs_neg, abs_neg]; exact wO.small)
-  have jθ' : |α - θ| ≤ 0.017101 := jθ
   unfold arcFinal
   cases acos with
   | false =>

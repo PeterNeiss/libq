@@ -183,25 +183,17 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
   have h₁ := rnd_ge b (by positivity : 0 ≤ g * p)
   have gp : 0.99885 * (e * (1 + |t|)) * (0.9999 * (1 + |t|)) ≤ g * p := by gcongr
   have h₂ : 0.9986 * (e * (1 + |t|) ^ 2) ≤ b.rnd (g * p) := by
-    have : 0.99885 * (e * (1 + |t|)) * (0.9999 * (1 + |t|)) = 0.99885 * 0.9999 * (e * (1 + |t|) ^ 2) := by ring
     rw [hU] at h₁; norm_num at ηe; linarith
   set h := b.rnd (g * p)
   have h₀ : 0 ≤ h := b.rnd_nonneg (by positivity)
   have q₁ := prod_ge b 48 h₀ (by norm_num : (0 : ℝ) ≤ 1 + 1 / 2 ^ 30)
   have q₂ := prod_ge b 49 (by norm_num : (0 : ℝ) ≤ 32 / 2 ^ 106) t₀
   have q₃ : h ≤ h * (1 + 1 / 2 ^ 30) := le_mul_of_one_le_right h₀ (by norm_num)
-  have n₂ : 0 ≤ b.prod 49 (32 / 2 ^ 106) |t| := by
-    unfold Machine.prod; split_ifs
-    · positivity
-    · exact b.rnd_nonneg (by positivity)
-  have n₁ : 0 ≤ b.prod 48 h (1 + 1 / 2 ^ 30) := by
-    unfold Machine.prod; split_ifs
-    · positivity
-    · exact b.rnd_nonneg (by positivity)
+  have n₂ : 0 ≤ b.prod 49 (32 / 2 ^ 106) |t| := b.prod_nonneg _ (by positivity)
+  have n₁ : 0 ≤ b.prod 48 h (1 + 1 / 2 ^ 30) := b.prod_nonneg _ (by positivity)
   generalize b.prod 48 h (1 + 1 / 2 ^ 30) = P at *
   generalize b.prod 49 (32 / 2 ^ 106) |t| = Q at *
   have r := rnd_ge b (by linarith : 0 ≤ P + Q)
-  have a₀ : 0 ≤ 1 / 2 ^ 106 * |t| := by positivity
   have a₁ : 32 / 2 ^ 106 * |t| = 32 * (1 / 2 ^ 106 * |t|) := by ring
   have a₂ : 31 / 2 ^ 106 * |t| = 31 * (1 / 2 ^ 106 * |t|) := by ring
   rw [a₁] at q₂; rw [a₂]
@@ -335,7 +327,6 @@ theorem ddTan_of (b : Build) (size : DdTrigSize) {X s c : DD ℝ} {y z : ℝ} (f
     norm_num at h₂ h₄ e₂ ⊢; linarith
   have g₁ := ddInputBound_ge b rd (x := X.hi) s₀ ηs
   rw [← hr] at g₁
-  have rs : ρ * slope = r * slope + 8 * (η * slope) := by rw [hρ]; ring
   have ηs' : 0 ≤ η * slope := by positivity
   have rs₀ : 0 ≤ r * slope := by positivity
   refine ⟨⟨o₁, by linarith, ?_⟩, cx, ?_⟩

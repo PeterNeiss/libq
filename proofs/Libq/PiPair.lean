@@ -45,7 +45,6 @@ theorem ddPi_err (b : Build) : b.ddPi.Ok ∧ |b.ddPi.val - π| ≤ 6.4 / 2 ^ 106
   have q₁ : |(piQ 136 : ℝ) / 2 ^ 136| ≤ 3.15 := by
     have := abs_sub_abs_le_abs_sub ((piQ 136 : ℝ) / 2 ^ 136) π
     rw [abs_of_pos pi_pos] at this
-    have : (1 : ℝ) / 2 ^ 136 ≤ 1 / 2 ^ 20 := by norm_num
     linarith
   have P₁ : |P.val - π| ≤ 6.4 / 2 ^ 106 := by
     have t : |P.val - π| ≤ |P.val - (piQ 136 : ℝ) / 2 ^ 136| + |(piQ 136 : ℝ) / 2 ^ 136 - π| := by
@@ -58,12 +57,10 @@ theorem ddPi_err (b : Build) : b.ddPi.Ok ∧ |b.ddPi.val - π| ≤ 6.4 / 2 ^ 106
     have h₂ := abs_sub_abs_le_abs_sub π P.val
     rw [abs_sub_comm π] at h₂
     rw [abs_of_pos pi_pos] at h₁ h₂
-    have : (6.4 : ℝ) / 2 ^ 106 ≤ 1 / 2 ^ 20 := by norm_num
     constructor <;> linarith
   have h₁ := p₁.hi_le
   have h₂ := p₁.val_le
   rw [hU] at h₁ h₂; obtain ⟨h₃, h₄⟩ := Pv
-  have := abs_nonneg P.hi
   refine ⟨p₁, P₁, ?_, ?_⟩ <;> norm_num at h₁ h₂ ⊢ <;> linarith
 
 theorem ddPi_rel (b : Build) : RelDD b.ddPi π 2.04 := by
@@ -104,13 +101,11 @@ theorem mulOne (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hd : IsDouble w)
       calc η ≤ 1000 * η := le_mul_of_one_le_left hη.le (by norm_num)
         _ ≤ 1e-12 * (1 / 2 ^ 106) * (1 / 2 ^ 250) := t.trans s
         _ ≤ _ := by gcongr
-    have : 0 ≤ U * U * (y * w) := by positivity
     linarith
   refine ⟨c₁, by positivity, ?_⟩
   calc _ = |((b.ddMulOne x w).val - x.val * w) + (x.val * w - y * w)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ _ := by
-      have : 0 ≤ U * U * (y * w) := by positivity
       linarith
 
 theorem div (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (hj : j ≤ 1000)
@@ -118,12 +113,11 @@ theorem div (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (
   have U₀ : 0 < U * U := mul_pos U_pos U_pos
   obtain ⟨v₁, v₂, v₃, v₄⟩ := h.bounds hk
   obtain ⟨u₁, u₂, u₃, u₄⟩ := h'.bounds hj
-  have hy := h.pos; have hw := h'.pos
+  have hy := h.pos
   have low : ∀ {t s : ℝ}, 1 / 2 ^ 250 ≤ t → 0.9999998 * t ≤ s → (2 : ℝ) ^ (-400 : ℤ) ≤ |s| := fun {t s} ht hs => by
     have h₁ : (2 : ℝ) ^ (-400 : ℤ) ≤ 1 / 2 ^ 251 := by
       rw [zpow_neg, ← one_div]; exact one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
     have h₂ : (1 : ℝ) / 2 ^ 251 = 1 / 2 * (1 / 2 ^ 250) := by rw [show 251 = 250 + 1 by norm_num, pow_succ]; field_simp
-    have h₃ : (0 : ℝ) < 1 / 2 ^ 250 := by positivity
     rw [h₂] at h₁
     exact h₁.trans (le_trans (by linarith) (le_abs_self _))
   have top : |z.hi| ≤ (2 : ℝ) ^ (400 : ℤ) := by
@@ -176,7 +170,6 @@ theorem ddOverPi_rel (b : Build) {D N : ℕ} (hD : 0 < D) (hD' : D < 2 ^ 53) (hN
   have D₀ : (1 : ℝ) ≤ D := by exact_mod_cast hD
   have N₁ : (N : ℝ) ≤ 2 ^ 53 := by exact_mod_cast hN'.le
   have π₁ := pi_gt_three; have π₂ := pi_lt_d2
-  have t : (1 : ℝ) / 2 ^ 250 ≤ 1 := by norm_num
   have m := (ddPi_rel b).mulOne b (by norm_num) (isDouble_natCast hN') (by linarith) (by nlinarith)
   have q := (RelDD.of_double (isDouble_natCast hD') (by linarith)).div b m (by norm_num) (by norm_num) (by linarith) (by nlinarith)
     (by
@@ -195,7 +188,6 @@ theorem piCastPair_result (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja' : |
   have B₁ : (B : ℝ) ≤ 2 ^ 52 := by exact_mod_cast hB'.le
   have Bd : IsDouble (B : ℝ) := isDouble_natCast (hB'.trans (by norm_num))
   have π₁ := pi_gt_three; have π₂ := pi_lt_d2
-  have t : (1 : ℝ) / 2 ^ 250 ≤ 1 := by norm_num
   -- the constant
   obtain ⟨ct, hc, c₀, ev⟩ : ∃ ct : ℝ, RelDD (b.piCastPairConst up (B : ℝ)) ct 26.7 ∧ 1 / 2 ^ 60 ≤ ct
       ∧ piScaleValue up ((ja : ℝ) / B) = ct * ja := by
@@ -246,7 +238,6 @@ theorem piCastPair_result (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja' : |
     rw [← sub_mul, abs_mul]
     calc _ ≤ 26.7 * (U * U) * ct * |(ja : ℝ)| := by gcongr; exact hc.err
       _ = _ := by rw [hY]; ring
-  have P₀ : 0 ≤ U * U * Y := by positivity
   have total : |v.val - ct * ja| ≤ 29.8 * (U * U * Y) := by
     calc |v.val - ct * ja| = |(v.val - c.val * ja) + (c.val * ja - ct * ja)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
@@ -272,11 +263,10 @@ theorem piCastPair_result (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja' : |
 theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.Ok) (b₀ : 1 / 2 ^ 130 ≤ bound)
     (hθ : |v.val - θ| ≤ 1.2 * bound) (hc : RelDD c ct 26.7) (c₀ : 1 / 2 ^ 60 ≤ ct) :
     DdResult (b.ddMul v c) (b.ddScaledBound bound c.hi (b.ddMul v c).hi) (θ * ct) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   obtain ⟨u₁, u₂, u₃, u₄⟩ := hc.bounds (by norm_num)
   have ct₀ := hc.pos
   have ch₀ : 0 < c.hi := by linarith
-  have B₀ : 0 < bound := lt_of_lt_of_le (by positivity) b₀
   obtain ⟨m₁, m₂⟩ := b.ddMul_err hv hc.ok
   rw [abs_of_pos ch₀] at m₂
   set y := b.ddMul v c
@@ -330,7 +320,6 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
       calc _ ≤ bound * (1.0000002 * ct) := by gcongr
         _ = _ := by ring
     have h₄ : 0 ≤ |θ| * ct := by positivity
-    have h₅ : 0 ≤ bound * ct := by positivity
     rw [hU] at *; norm_num at *; linarith
   -- the code's bound from below
   have Bc₀ : 0 ≤ bound * c.hi := by positivity
@@ -341,8 +330,8 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
   have p₁ := prod_ge b 111 q₀ K₀
   have y₀ := abs_nonneg y.hi
   have p₂ := prod_ge b 112 (by norm_num : (0 : ℝ) ≤ 1 / 2 ^ 100) y₀
-  have p₁' : 0 ≤ b.prod 111 q (1 + 1 / 2 ^ 50) := prod_nonneg b 111 (mul_nonneg q₀ K₀)
-  have p₂' : 0 ≤ b.prod 112 (1 / 2 ^ 100) |y.hi| := prod_nonneg b 112 (by positivity)
+  have p₁' : 0 ≤ b.prod 111 q (1 + 1 / 2 ^ 50) := b.prod_nonneg 111 (mul_nonneg q₀ K₀)
+  have p₂' : 0 ≤ b.prod 112 (1 / 2 ^ 100) |y.hi| := b.prod_nonneg 112 (by positivity)
   have s₁ := rnd_ge b (add_nonneg p₁' p₂')
   have s₀ := b.rnd_nonneg (add_nonneg p₁' p₂')
   change 0 ≤ b.ddScaledBound bound c.hi y.hi at s₀
@@ -353,7 +342,6 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
       _ = _ := by ring
   have e₁ : (1 / 2 ^ 100 : ℝ) * |y.hi| = 64 * (U * U * |y.hi|) := by rw [UU_val]; ring
   rw [e₁] at p₂
-  have UY : 0 ≤ U * U * |y.hi| := by positivity
   have back' : U * U * (|θ| * ct) ≤ U * U * (1.0001 * |y.hi| + 1.3 * (bound * ct)) := by gcongr
   have low : bound * c.hi * (1 + 4.9 * U) + 63.9 * (U * U * |y.hi|) - 4 * η ≤ S := by
     generalize U * U * |y.hi| = Z at *
@@ -364,12 +352,10 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
     have : U * (bound * ct) ≤ U * (1.0000003 * (bound * c.hi)) := by gcongr
     have h : U * (U * (bound * ct)) ≤ 1e-10 * (U * (1.0000003 * (bound * c.hi))) :=
       mul_le_mul (by rw [hU]; norm_num) this (by positivity) (by norm_num)
-    have : 0 ≤ U * (bound * c.hi) := by positivity
     linarith
   have Ub : U * (bound * ct) ≤ 1.0000003 * (U * (bound * c.hi)) := by
     calc _ ≤ U * (1.0000003 * (bound * c.hi)) := by gcongr
       _ = _ := by ring
-  have X₀ : 0 ≤ U * (bound * c.hi) := by positivity
   have x₁ : bound * c.hi * (1 + 4.9 * U) = bound * c.hi + 4.9 * (U * (bound * c.hi)) := by ring
   have x₂ : 1.2 * (bound * ((1 + U) * c.hi)) = 1.2 * (bound * c.hi) + 1.2 * (U * (bound * c.hi)) := by ring
   rw [x₁] at low

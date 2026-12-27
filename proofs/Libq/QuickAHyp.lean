@@ -70,14 +70,13 @@ theorem log_mul_one_add {W D : ℝ} (hW : 0 < W) (hD : |D| ≤ 1 / 10) : |log (W
   rw [e]
   refine h.trans ?_
   rw [div_le_iff₀ (by linarith)]
-  have := sq_nonneg D
   nlinarith
 
 /-- A quotient whose denominator rounds, with a little added to it. -/
 theorem ahyp_quot_err (b : Build) {n n₀ d₀ τ e q : ℝ} (hd : 2 ^ (-900 : ℤ) ≤ d₀) (τ₀ : 0 ≤ τ) (hτ : τ ≤ U * d₀ / 1000)
     (hn : |n - n₀| ≤ e * d₀) (hq : |n₀| ≤ q * d₀) :
     |b.rnd (n / b.rnd (d₀ + τ)) - n₀ / d₀| ≤ 1.01 * e + 2.02 * U * q + η := by
-  have hU := U_val; have U₀ := U_pos
+  have hU := U_val
   have d₀p : 0 < d₀ := lt_of_lt_of_le (by positivity) hd
   have e₀ : 0 ≤ e := nonneg_of_mul_nonneg_left ((abs_nonneg _).trans hn) d₀p
   have q₀ : 0 ≤ q := nonneg_of_mul_nonneg_left ((abs_nonneg _).trans hq) d₀p
@@ -142,7 +141,7 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
     let w := b.quickRootArg a h pl
     w.hi = b.rnd (a + b.root h.hi) ∧ |w.lo| ≤ 1.1 * Q + 1.1 * U + 1e-50
       ∧ |log w.hi + w.lo - log (√N + a)| ≤ E + 1.2 * (Q + 1.1 * U) ^ 2 + 1e-14 * Q + 5 * U ^ 2 + 1e-40 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   have ηs : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   intro w
   have yd : IsDouble (b.root h.hi) := by rw [b.root_eq]; exact b.rnd_double _
@@ -160,7 +159,6 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
   set W := (b.twoSum a y).hi
   set l := (b.twoSum a y).lo
   set L := h.lo + pl
-  have y₁ : (0 : ℝ) < y := lt_of_lt_of_le (by positivity) y₀
   have W₀ : 0 < W := by linarith
   have S₀ := sqrt_pos.2 hN
   have SS := mul_self_sqrt hN.le
@@ -195,20 +193,17 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
     have p₁ : 0 ≤ U * |L| := by positivity
     have k : U * |q₁ + q₂| ≤ U * (B + (U * B + 2 * η)) := by
       gcongr
-      have : U * B = U * |h.hi - y * y| + U * |L| := by rw [hB]; ring
       linarith
     have k₂ : U * (U * B + 2 * η) ≤ 1e-9 * (U * B) + η := by
       have : U * (U * B) ≤ 1e-9 * (U * B) := by gcongr; rw [hU]; norm_num
       have : U * η ≤ 0.1 * η := by gcongr; rw [hU]; norm_num
       linarith
-    have : U * B = U * |h.hi - y * y| + U * |L| := by rw [hB]; ring
     linarith
   -- the numerator
   have hl : |l * (2 * y)| ≤ 2 * U * (y * W) := by
     rw [abs_mul, abs_of_pos (by linarith : 0 < 2 * y)]
     calc _ ≤ U * W * (2 * y) := by gcongr
       _ = _ := by ring
-  have ηy : η ≤ 1e-45 * (y * W) := by norm_num at yW' ⊢; linarith
   have n₁ := b.rnd_err (l * (2 * y) + r)
   set n := b.rnd (l * (2 * y) + r)
   set n₀ := l * (2 * y) + ρ with hn₀
@@ -289,11 +284,10 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
 /-- The square of a rounded root. -/
 theorem root_sq (b : Build) {H : ℝ} (h : 1 / 2 ^ 60 ≤ H) :
     |H - b.root H * b.root H| ≤ 2.01 * U * H ∧ 0 < b.root H := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   have ηs : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   have H₀ : 0 < H := lt_of_lt_of_le (by positivity) h
   have r := root_err b H
-  have S₀ := sqrt_pos.2 H₀
   have SS := mul_self_sqrt H₀.le
   have S₁ : 1 / 2 ^ 30 ≤ √H := le_sqrt_of_sq_le (le_trans (by norm_num) h)
   set s := √H
@@ -331,15 +325,12 @@ theorem acosh_sizes {x y W B l e : ℝ} (e₀ : 2 * U ≤ x - 1) (y₀ : 0 < y) 
     B + 2 * η ≤ 8.1e-13 * (y * W) ∧ (B + 2 * η) ^ 2 ≤ 2.3e-21 * (2 * y * y ^ 2 * W) := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos
   have W₀ : 1 ≤ W := by linarith
-  have B₁ : 0 ≤ B + 2 * η := by linarith
   have yy : 0 < y * y := by positivity
-  have UU : 0 ≤ U * (y * y) := by positivity
   by_cases small : x - 1 ≤ 1e-8
   · obtain ⟨d₁, d₂, d₃⟩ := one (by linarith)
     set ε := x - 1
     have εp : 0 < ε := by linarith
     have s : ε ^ 2 ≤ 1e-8 * ε := by rw [sq]; gcongr
-    have e₂ : y * y ≤ 2.0001e-8 := by linarith
     have e₃ : y ≤ 1.4143e-4 := by
       by_contra hc
       push Not at hc
@@ -377,7 +368,6 @@ theorem acosh_sizes {x y W B l e : ℝ} (e₀ : 2 * U ≤ x - 1) (y₀ : 0 < y) 
     have c : B + 2 * η ≤ U * (x * (x + 3.1 * y)) := by
       have t₁ : y * y ≤ 1.001 * x * y := mul_le_mul_of_nonneg_right yx y₀.le
       have t₂ : U * (y * y) ≤ U * (1.001 * x * y) := mul_le_mul_of_nonneg_left t₁ U₀.le
-      have t₃ : 0 ≤ U * (x * y) := by positivity
       linarith
     constructor
     · calc _ ≤ U * (x * (x + 3.1 * y)) := c
@@ -423,7 +413,6 @@ theorem quickAsinhArg_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ 
   have Hy : h.hi ≤ 1.0001 * (y * y) := by rw [hU] at *; linarith
   have T : |h.hi - y * y| + |h.lo + p.lo| + 2 * η ≤ 4.03 * U * (y * y) := by
     have t := abs_add_le h.lo p.lo
-    have : 0 ≤ U * (y * y) := by positivity
     have k₁ : U * h.hi ≤ U * (1.0001 * (y * y)) := by gcongr
     have k₂ : U * (a * a) ≤ U * (1.0001 * (1.0001 * (y * y))) := mul_le_mul_of_nonneg_left (by linarith) U₀.le
     have k₃ : 4 * η ≤ 0.0001 * U * (y * y) := by
@@ -433,7 +422,6 @@ theorem quickAsinhArg_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ 
     linarith
   have yW : y * y ≤ y * W := by gcongr
   have N₀ : 0 < 1 + a ^ 2 := by positivity
-  have T₀ : 0 ≤ |h.hi - y * y| + |h.lo + p.lo| := by positivity
   obtain ⟨w₁, w₂, w₃⟩ := quickRootArg_err b (a := a) (N := 1 + a ^ 2) (pl := p.lo) (Q := 4.03 * U) (E := 8.2 * U ^ 2) (h := h) ha N₀
     (by rw [show h.hi + (h.lo + p.lo) - (1 + a ^ 2) = p.hi + p.lo - a * a by linarith]; linarith)
     (le_trans (by norm_num) y₃) (by rw [← hy, ← hW]; linarith)
@@ -470,7 +458,7 @@ of 2(x − 1). -/
 theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) (x₁ : x ≤ 2 ^ 500) :
     let w := b.quickAcoshArg x
     IsDouble w.hi ∧ 1 ≤ w.hi ∧ w.hi ≤ 2 ^ 510 ∧ |w.lo| ≤ 1e-12 ∧ |log w.hi + w.lo - arcosh x| ≤ 2.31e-21 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   have ηs : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   rcases x₀.eq_or_lt with rfl | x₀
   · have z := b.rnd_zero
@@ -485,7 +473,6 @@ theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ 
   have past := hx.past_one x₀
   set ε := x - 1 with hε
   have ε₀ : 2 * U ≤ ε := by linarith
-  have xe : x = 1 + ε := by rw [hε]; ring
   obtain ⟨p₁, p₂, p₃, p₄, p₅⟩ := b.twoProd_spec hx hx
   have xx : 1 ≤ x * x := by nlinarith
   rw [abs_of_nonneg (a := x * x) (by linarith)] at p₄ p₅
@@ -552,7 +539,6 @@ theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ 
       _ ≤ _ := by gcongr
   have T : |h.hi - y * y| + |h.lo + p.lo| + 2 * η ≤ 3.0101 * U * (y * y) + |p.lo| := by
     have t := abs_add_le h.lo p.lo
-    have : 0 ≤ U * (y * y) := by positivity
     have k₁ : U * h.hi ≤ U * (1.0000001 * (y * y)) := by gcongr
     linarith
   have T₀ : 0 ≤ |h.hi - y * y| + |h.lo + p.lo| := by positivity
@@ -561,7 +547,6 @@ theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ 
   have one : x ≤ 2 → 1.9999 * ε ≤ y * y ∧ y * y ≤ 2.00001 * (ε + ε ^ 2) ∧ |p.lo| ≤ ε ^ 2 + 2 * η := fun h2 => by
     obtain ⟨d₁, d₂, d₃⟩ := dbl h2
     clear dbl T yx W₁ Wup near mono y₁
-    have : 0 ≤ ε ^ 2 := sq_nonneg _
     rw [hU] at q₂
     exact ⟨by linarith, by linarith, by linarith⟩
   have two : 2 ≤ x → x * x ≤ 2 * (y * y) := fun h2 => by
@@ -597,7 +582,6 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
     rw [show (1 : ℝ) / 2 ^ 200 * (1 / 2 ^ 200) = 2 ^ (-400 : ℤ) by
       rw [show (-400 : ℤ) = -200 + -200 by norm_num, zpow_add₀ (by norm_num), zpow_neg, one_div]; rfl]
     exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  have ηs : η ≤ 1e-100 := ηt.trans (by norm_num)
   have far := hx.abs.below_one h
   obtain ⟨x₁, x₂⟩ := abs_le.1 far
   have one := isDouble_one
@@ -675,12 +659,9 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
   have gρ : |G₁ + G₂ - ρ| ≤ 3.0001 * (U ^ 2 * nh) := by
     have t := abs_add_le (G₁ - (nh - q * dh)) (G₂ - (nl - q * dl))
     rw [show G₁ - (nh - q * dh) + (G₂ - (nl - q * dl)) = G₁ + G₂ - ρ by rw [hρ]; ring] at t
-    have : U * (U * nh) = U ^ 2 * nh := by ring
     linarith
   have GU : U * |G₁ + G₂| ≤ 3.001 * (U ^ 2 * nh) := by
     have t := abs_sub_abs_le_abs_sub (G₁ + G₂) ρ
-    have u : U ^ 2 * nh ≤ 1.2e-16 * (U * nh) := by linarith [UU, (by ring : U * (U * nh) = U ^ 2 * nh)]
-    have : 0 ≤ U * nh := by positivity
     calc _ ≤ U * (3.0002 * U * nh) := by gcongr; linarith
       _ = 3.0002 * (U ^ 2 * nh) := by ring
       _ ≤ _ := by have : 0 ≤ U ^ 2 * nh := by positivity
@@ -688,7 +669,6 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
   have Gρ : |G - ρ| ≤ 6.002 * U ^ 2 * nh := by
     have t := abs_add_le (G - (G₁ + G₂)) (G₁ + G₂ - ρ)
     rw [sub_add_sub_cancel] at t
-    have : 0 ≤ U ^ 2 * nh := by positivity
     linarith
   -- over the numerator
   have k₁ : |G / nh - ρ / nh| ≤ 6.002 * U ^ 2 := by
@@ -702,7 +682,6 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
     rw [sub_add_sub_cancel] at t
     have t₂ := abs_sub_abs_le_abs_sub (G / nh) (ρ / nh)
     have : U * |G / nh| ≤ U * (3.0002 * U) := by gcongr; linarith
-    have : U * (3.0002 * U) = 3.0002 * U ^ 2 := by ring
     have : 0 ≤ U ^ 2 := sq_nonneg _
     linarith
   -- against the exact quotient
@@ -743,7 +722,6 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
     have t := abs_add_le (δ - ρ / nh) ((ρ / nh - ρ / m) - (log (q * (1 + ρ / m)) - (log q + ρ / m)))
     rw [show δ - ρ / nh + ((ρ / nh - ρ / m) - (log (q * (1 + ρ / m)) - (log q + ρ / m))) = log q + δ - log (q * (1 + ρ / m)) by ring] at t
     have t₂ := abs_sub (ρ / nh - ρ / m) (log (q * (1 + ρ / m)) - (log q + ρ / m))
-    have : 9.01 * U ^ 2 + 1e-100 + 12.1 * U ^ 2 + 1.12 * (3.001 * U) ^ 2 ≤ 1e-30 := by rw [hU]; norm_num
     linarith
 
 /-! ## The parts -/
@@ -759,7 +737,6 @@ theorem ahypLog_near (b : Build) {W δ y : ℝ} (hW : IsDouble W) (W₀ : 1 / 2 
   refine ⟨h₁, h₂, h₃, h₄.trans (by norm_num), l.trans (by norm_num), ?_⟩
   have e := abs_add_le (v.p + (v.a * v.e + v.r) - (log W + δ)) (log W + δ - y)
   rw [sub_add_sub_cancel] at e
-  have : U * (|v.r| + |v.a * v.e + v.r|) ≤ U * (1.1e-7 + 2.231e-5) := by have := U_pos; gcongr
   rw [U_val] at *
   linarith
 
@@ -834,7 +811,6 @@ theorem quickAtanh_near (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) :
     have : U * (|R| + |A * v.e + R|) ≤ U * ((|v.r| + |v.a * v.e + v.r|) / 2 + 4 * η) :=
       mul_le_mul_of_nonneg_left (by linarith) U₀.le
     have : U * (4 * η) ≤ η := by rw [hU]; linarith
-    have := abs_nonneg (v.p + (v.a * v.e + v.r) - 2 * artanh x)
     norm_num at ηs err ⊢; linarith
 
 /-! ## In a call -/

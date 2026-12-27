@@ -117,7 +117,6 @@ theorem logRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (x₀ : 0 < x.hi) :
   have hη' := η_le_200
   obtain ⟨f₁, f₂, j₁, j₂, n₁⟩ := logScale_spec b x₀
   set m := Machine.logScale x.hi with hm
-  have P : (0 : ℝ) < 2 ^ m := by positivity
   set d := x.hi / 2 ^ m with hd
   have dz : x.hi * 2 ^ (-m) = d := by rw [hd, zpow_neg]; rfl
   -- the scaled high part is exact
@@ -196,10 +195,8 @@ theorem logRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (x₀ : 0 < x.hi) :
   obtain ⟨a₁, a₂⟩ := abs_le.1 fv
   obtain ⟨a₃, a₄⟩ := abs_le.1 φf
   obtain ⟨a₅, a₆⟩ := abs_le.1 n₁
-  have ηs : η ≤ 1e-20 := by norm_num at hη' ⊢; linarith
   have φ₁ : 0.7499 ≤ φ := by linarith
   have φ₂ : φ ≤ 1.5001 := by linarith
-  have sum₁ : 1.49608 ≤ φ + c := by linarith
   have sP : 0 < φ + c := by linarith
   have s₁ : |φ - c| ≤ 0.00390626 := by rw [abs_le]; constructor <;> linarith
   have small : |(φ - c) / (φ + c)| ≤ 0.002612 := by
@@ -284,15 +281,8 @@ theorem atanhTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (sLog ^ 2 : ℚ)) (
     (by unfold u; norm_num) (fun k => coefErr_nonneg _) hz hz' 3 j
   have h₁ := h 1 fun i hi => atanhCoef_err b (by omega)
   have h₃ := h 3 fun i hi => atanhCoef_err b (by omega)
-  have v₁ : (hornerBound atanhA (fun k => coefErr (2 * k + 1)) (sLog ^ 2) (2 * u) 3 1).1 ≤ 333335 / 1000000
-      ∧ (hornerBound atanhA (fun k => coefErr (2 * k + 1)) (sLog ^ 2) (2 * u) 3 1).2 ≤ 66668 / 100000 * u := by decide +kernel
-  have v₃ : (hornerBound atanhA (fun k => coefErr (2 * k + 1)) (sLog ^ 2) (2 * u) 3 3).1 ≤ 14286 / 100000
-      ∧ (hornerBound atanhA (fun k => coefErr (2 * k + 1)) (sLog ^ 2) (2 * u) 3 3).2 ≤ 28572 / 100000 * u := by decide +kernel
-  have cast := fun {x y : ℚ} (h : x ≤ y) => (Rat.cast_le (K := ℝ)).2 h
-  have w₁ := cast v₁.1; have w₂ := cast v₁.2; have w₃ := cast v₃.1; have w₄ := cast v₃.2
-  rw [Rat.cast_mul, u_cast] at w₂ w₄
-  exact ⟨⟨h₁.1.trans (w₁.trans (by norm_num)), h₁.2.trans (w₂.trans (by norm_num))⟩,
-    ⟨h₃.1.trans (w₃.trans (by norm_num)), h₃.2.trans (w₄.trans (by norm_num))⟩⟩
+  exact ⟨horner_le h₁ (333335 / 1000000) (66668 / 100000) (by decide +kernel),
+    horner_le h₃ (14286 / 100000) (28572 / 100000) (by decide +kernel)⟩
 
 theorem sLog_val : ((sLog ^ 2 : ℚ) : ℝ) = 6.827769e-6 := by norm_num [sLog]
 
@@ -337,7 +327,6 @@ theorem leanAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   have hη := η_pos
   have hη' := Build.η_le_U
   have hi := hs.hi_le
-  have hl := hs.small
   have hp : |s.hi| ≤ 0.0026122 := by rw [hU] at hi; linarith
   have pp : |s.hi * s.hi| ≤ 6.82359e-6 := (abs_mul_le hp hp).trans (by norm_num)
   have z₁ := b.rnd_err (s.hi * s.hi)
@@ -462,7 +451,6 @@ theorem leanLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
   have a₆ := abs_sub_abs_le_abs_sub a.hi (m * b.ddLn2.hi)
   have a₇ := abs_sub_abs_le_abs_sub (m * b.ddLn2.hi) a.hi
   rw [abs_sub_comm] at a₇
-  have a₈ : |a.hi| ≤ 0.6932 * |(m : ℝ)| + η := by rw [hU] at *; linarith
   have a₉ : 0.6931 * |(m : ℝ)| - η ≤ |a.hi| := by rw [hU] at *; linarith
   have zero : m = 0 → a = ⟨0, 0⟩ := fun e => by rw [ha, e]; simp [Machine.twoProd, b.rnd_zero]
   have one : m ≠ 0 → (1 : ℝ) ≤ |(m : ℝ)| := fun e => by exact_mod_cast Int.one_le_abs e
@@ -596,7 +584,6 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   have hU := U_val
   have hη := η_pos
   have hη' := η_le_200
-  have hη'' := Build.η_le_U
   have hsl := Build.η_le_slack
   have v₂ : |s.val ^ 2| ≤ 6.82307e-6 := by
     rw [abs_pow]; calc _ ≤ (0.0026121 : ℝ) ^ 2 := by gcongr
@@ -739,8 +726,6 @@ theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
   have a₇ := a₁.val_le
   rw [hU] at a₆ a₇
   have a₈ : |a.hi| ≤ 0.6932 * |(m : ℝ)| + 5 * η := by linarith [abs_nonneg a.val]
-  have a₉ : 0.6931 * |(m : ℝ)| - 5 * η ≤ |a.hi| := by linarith [abs_nonneg a.hi]
-  have ηs : η ≤ 1e-20 := by norm_num at hη' ⊢; linarith
   have zero : m = 0 → |a.hi| ≤ 5 * η := fun e => by rw [e] at a₈; simpa using a₈
   -- with ln c
   have h₁ : |a.hi| ≤ |a.hi + l.hi| + |l.hi| := by
@@ -818,7 +803,6 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
     |v - log x| ≤ E + (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106 + 1.444 * P / 2 ^ 106 * |h| := by
   have hU := U_val
   set τ := (φ - c) / (φ + c) with hτ
-  have S : 0 < φ + c := by linarith
   obtain ⟨σ₁, σ₂⟩ := abs_le.1 hσ
   have hs' : |σ - τ| ≤ 7 / 2 ^ 106 := hs.trans (by gcongr)
   obtain ⟨σ₃, σ₄⟩ := abs_le.1 hs'
@@ -888,8 +872,6 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
   have m₂ : |m| ≤ 1.4428 * |h| + 0.5853 := by
     generalize g / (2 : ℝ) ^ 106 = G at *
     norm_num at top; linarith [abs_nonneg v]
-  have H := abs_nonneg h
-  have Q : 0 ≤ P / 2 ^ 106 := by positivity
   have : P / 2 ^ 106 * |m| ≤ P / 2 ^ 106 * (1.4428 * |h| + 0.5853) := by gcongr
   have e₁ : 1.444 * P / 2 ^ 106 * |h| = 1.444 * (P / 2 ^ 106 * |h|) := by ring
   have e₂ : (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106 = 2.012 * (g / 2 ^ 106) + 0.001 / 2 ^ 106 + 0.59 * (P / 2 ^ 106) := by ring

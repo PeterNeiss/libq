@@ -114,13 +114,11 @@ theorem partEnds {M : ℝ} (M₀ : 0 ≤ M) (M₁ : M ≤ 0.51) :
     have : (2 : ℝ) ^ (0 : ℤ) ≤ 2 ^ Int.log 2 M := zpow_le_zpow_right₀ (by norm_num) (by omega)
     rw [zpow_zero] at this; linarith
   obtain ⟨n, hn⟩ : ∃ n : ℕ, Int.log 2 M = n - 13 := ⟨(Int.log 2 M + 13).toNat, by omega⟩
-  have n₁ : n ≤ 12 := by omega
   rw [hn] at l₁ l₂ ⊢
   have ez : (2 : ℝ) ^ ((n : ℤ) - 13) = 2 ^ n / 8192 := by rw [zpow_sub₀ (by norm_num), zpow_natCast]; norm_num
   have ez' : (2 : ℝ) ^ ((n : ℤ) - 13 + 1) = 2 ^ (n + 1) / 8192 := by
     rw [zpow_add_one₀ (by norm_num), ez, pow_succ]; ring
   rw [ez] at l₁ ⊢; rw [ez'] at l₂
-  have p : (0 : ℝ) < 2 ^ n := by positivity
   have g₀ : 0 ≤ (M / (2 ^ n / 8192) - 1) * 32 := by
     have : 1 ≤ M / (2 ^ n / 8192) := (one_le_div (by positivity)).2 l₁
     linarith
@@ -239,7 +237,6 @@ theorem products_apart {m : ℝ} {k : ℕ} (m₀ : 0 ≤ m) (hm : m ^ 2 ≤ 0.51
                               linarith
       have : sin 0.0325 ≤ sin u := sin_le_sin_of_le_of_le_pi_div_two (by linarith) (by linarith) this
       have := (sin_gt_sub_cube (x := 0.0325) (by norm_num))
-      have : 0.0324 ≤ m := by rw [su]; norm_num at *; linarith
       nlinarith
   exact ⟨A, by linarith⟩
 
@@ -271,7 +268,6 @@ theorem arcRoot_sizes {y ρ e : ℝ} (y₀ : 0 < y) (yt : y ≤ 1.01)
   have hU := U_val; have U₀ := U_pos
   have yy : 0 < y * y := by positivity
   rw [div_le_iff₀ (by positivity), ← sq_abs ρ]
-  have ρ₀ := abs_nonneg ρ
   rcases le_total e 7.46e-9 with h | h
   · obtain ⟨h₁, h₂, h₃⟩ := near h
     have y₁ : y ≤ 1.2215e-4 := by
@@ -298,8 +294,7 @@ theorem arcRoot_sizes {y ρ e : ℝ} (y₀ : 0 < y) (yt : y ≤ 1.01)
       have := mul_self_le_mul_self y₀.le hc.le
       linarith
     refine ⟨by rw [hU] at all; linarith, ?_, ?_⟩
-    · have a₁ : 1 ≤ (y / 1.22145e-4) := (one_le_div (by norm_num)).2 y₁
-      have c : |ρ| ≤ U * (0.5001 + 3.03 * (y * y)) := by linarith
+    · have c : |ρ| ≤ U * (0.5001 + 3.03 * (y * y)) := by linarith
       have y3 : 1.22145e-4 ^ 3 ≤ y * y * y := by
         have := pow_le_pow_left₀ (by norm_num) y₁ 3
         linarith [(by ring : y ^ 3 = y * y * y)]
@@ -532,9 +527,7 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     have := abs_sub_abs_le_abs_sub l (ρ / (2 * y))
     rw [abs_div, abs_of_pos y2] at this; linarith
   refine ⟨P₀, by linarith, H₀, ?_, yd, y₂.le, y₃, ?_, ?_, ?_⟩
-  · have := (abs_le.1 hl)
-    have : U * h.hi ≤ U * 1 := by gcongr
-    rw [abs_le]; constructor <;> linarith
+  · rw [abs_le]; constructor <;> linarith
   · have t := abs_add_le (y + ρ / (2 * y) - W) (l - ρ / (2 * y))
     rw [show y + ρ / (2 * y) - W + (l - ρ / (2 * y)) = y + l - W by ring] at t
     linarith
@@ -543,7 +536,7 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
   · calc |l| * y ≤ (|ρ| / (2 * y) + 5.1e-24) * y := by gcongr
       _ = |ρ| / 2 + 5.1e-24 * y := by field_simp
       _ ≤ K / 2 + 5.1e-24 * 1 := by gcongr
-      _ ≤ _ := by rw [hK]; have : 5.1e-24 ≤ 0.001 * U := by rw [hU]; norm_num
+      _ ≤ _ := by rw [hK]
                   have : 0 < U * (y * y) := by positivity
                   linarith
 
@@ -554,7 +547,6 @@ theorem part_step {M m : ℝ} (m₀ : 0 ≤ m) (M₀ : 0 ≤ M) (hM : |M - m ^ 2
       ∧ (quickAsinStep.getD (quickAsinPart M) 0 = 1 → 0.01235 ≤ m) := by
   have hU := U_val
   obtain ⟨h₁, h₂⟩ := abs_le.1 hM
-  have u : U ≤ 1.2e-16 := by rw [hU]; norm_num
   obtain ⟨p₁, p₂, p₃, p₄⟩ := partEnds M₀ (by linarith)
   refine quick_step_angle p₁ m₀ ?_ ?_
   · rcases lt_or_ge M (1 / 8192) with h | h
@@ -643,12 +635,10 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
     let d := b.quickArcD x w (b.sinTable j) (b.sinTable (j + 64))
     IsDouble d.hi ∧ IsDouble d.lo ∧ |d.hi| ≤ 0.01651 ∧ |d.lo| ≤ 1.0001 * |w.lo| + 7 * U
       ∧ |d.hi + d.lo - sin (arcsin x - θ)| ≤ 2.3e-22 ∧ (|j| = 64 → |d.hi| ≤ 1.001 * w.hi) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   obtain ⟨x₂, x₃⟩ := abs_le.1 x₁
   set W := √(1 - x ^ 2) with hW
-  have W₀ : 0 ≤ W := sqrt_nonneg _
-  have W₁ : W ≤ 1 := sqrt_le_one.2 (by nlinarith [sq_nonneg x])
   set D := sin (arcsin x - θ) with hD
   have De : D = x * cos θ - W * sin θ := by rw [hD, sin_sub, sin_arcsin x₂ x₃, cos_arcsin]
   -- the table
@@ -677,12 +667,6 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
     have k := n.err
     have t' := abs_sub (t.val - v) t.lo
     rw [show t.val - v - t.lo = t.hi - v by unfold DD.val; ring] at t'
-    have : |t.lo| ≤ 1.000901 * U := by
-      refine n.ok.small.trans ?_
-      have : |t.hi| ≤ 1.0009 := h.trans (by norm_num)
-      calc U * |t.hi| ≤ U * 1.0009 := by gcongr
-        _ ≤ _ := by linarith
-    have : (1.0001 : ℝ) / 2 ^ 105 ≤ 0.00001 * U := by rw [hU]; norm_num
     linarith
   obtain ⟨s₁, s₂, s₃⟩ := size sN (abs_sin_le_one θ)
   obtain ⟨c₁, c₂, c₃⟩ := size cN (abs_cos_le_one θ)
@@ -709,7 +693,6 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
   unfold DD.val at p₃ r₃
   have uxc : U * |x * c.hi| ≤ U * 1.0001 := by gcongr
   have uys : U * |w.hi * s.hi| ≤ U * 1.0001 := by gcongr
-  have ηU : η ≤ 1e-30 * U := by rw [hU]; norm_num at ηt ⊢; linarith
   -- against the true products
   have P : |p.hi - x * cos θ| ≤ 2.01 * U := by
     have k : |x * (c.hi - cos θ)| ≤ 1 * (1.001 * U) := abs_mul_le x₁ c₃
@@ -760,9 +743,6 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
   obtain ⟨e₄, m₄⟩ := rnd_bound b (x := w.hi * s.lo + z₃) (X := 1.0002 * U + 1.00011 * L) (by
     have := abs_add_le (w.hi * s.lo) z₃; linarith)
   set z₄ := b.rnd (w.hi * s.lo + z₃)
-  have u4 : U * (1.0002 * U + 1.00011 * L) ≤ 1e-15 * U + 1.3e-16 * L := by
-    have : U * (1.0002 * U) ≤ 1e-15 * U := by rw [hU]; norm_num
-    linarith
   obtain ⟨e₅, m₅⟩ := rnd_bound b (x := z₂ - z₄) (X := 4.001 * U + 1.0002 * L) (by have := abs_sub z₂ z₄; linarith)
   set z₅ := b.rnd (z₂ - z₄)
   have u5 : U * (4.001 * U + 1.0002 * L) ≤ 1e-15 * U + 1.3e-16 * L := by
@@ -771,8 +751,6 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
   refine ⟨ex, b.rnd_double _, by linarith, ?_, ?_, fun h => ?_⟩
   · have : |z₂ - z₄| ≤ 1.00011 * L + 4.001 * U + 4e-16 * L := by have := abs_sub z₂ z₄; linarith
     have t := abs_sub_abs_le_abs_sub z₅ (z₂ - z₄)
-    have : L * 0.00002 ≤ 2e-17 := by linarith
-    have : (2e-17 : ℝ) ≤ U := by rw [hU]; norm_num
     linarith
   · have k₁ : |x * (c.val - cos θ)| ≤ 1 * 3e-32 := abs_mul_le x₁ cv
     have k₂ : |w.hi * (s.val - sin θ)| ≤ 1 * 3e-32 := abs_mul_le wa sv
@@ -801,9 +779,6 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
 
 /-! ## The sums -/
 
-def tailHB4 : ℚ × ℚ := hornerBound asinA (fun _ => 10001 / 10000 * u) ((173 / 10000) ^ 2) (10001 / 10000 * u) 4 0
-theorem tailHB4_facts : tailHB4.1 ≤ 16670 / 100000 ∧ tailHB4.2 ≤ 334 / 1000 * u := by decide +kernel
-
 set_option maxHeartbeats 4000000 in
 /-- **The tail**: d.hi + e + d.hi·t·P(t) against asin D, P one term shorter than the lean kernel's. `T` bounds what the
 low part's slope leaves out. -/
@@ -816,11 +791,6 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
   have hU := U_val; have U₀ := U_pos; have hη := η_pos
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   have uu : U ≤ 1.2e-16 := by rw [hU]; norm_num
-  obtain ⟨H₁, H₂⟩ := tailHB4_facts
-  have H₁' : ((tailHB4.1 : ℚ) : ℝ) ≤ 0.1667 := by
-    have := (Rat.cast_le (K := ℝ)).2 H₁; norm_num at this ⊢; linarith
-  have H₂' : ((tailHB4.2 : ℚ) : ℝ) ≤ 0.334 * U := by
-    have := (Rat.cast_le (K := ℝ)).2 H₂; rw [Rat.cast_mul, u_cast] at this; norm_num at this ⊢; linarith
   set z := dh * dh with hz
   have z₀ : 0 ≤ z := mul_self_nonneg dh
   have z₁ : z ≤ 2.7259e-4 := by
@@ -831,25 +801,14 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
   intro t h
   have tz' : |t - z| ≤ 2.726e-4 * U := by
     have a : U * z ≤ U * 2.7259e-4 := by gcongr
-    have e : η ≤ 0.00001e-4 * U := by rw [hU]; norm_num at ηt ⊢; linarith
     refine te.trans ?_; linarith
-  have tz : |t - z| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) := by
-    have e : ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) = 1.0001 * U * 0.0173 ^ 2 := by
-      rw [← u_cast]; push_cast; norm_num
-    rw [e]; refine tz'.trans ?_; linarith
-  have zz : |z| ≤ (((173 / 10000) ^ 2 : ℚ) : ℝ) := by rw [abs_of_nonneg z₀]; push_cast; norm_num; linarith
-  obtain ⟨hm, he⟩ := horner_err b (c := b.leanAsinCoef) (a := asinA) (e := fun _ => 10001 / 10000 * u)
-    (by norm_num) (by norm_num [u]) (fun _ => by norm_num [u]) zz tz 4 0 (fun i hi => by
-      simpa using leanAsinCoef_err b (k := 0 + i) (by omega))
+  obtain ⟨he, hP⟩ := leanAsin_horner b (.inl rfl) z₀ (z₁.trans (by norm_num)) (tz'.trans (by gcongr; norm_num))
   have e5 := polyFrom_getD leanP z 0
   rw [show leanP.length = 5 by rfl, Nat.sub_zero, List.drop_zero] at e5
   have eP : evalP leanP z = polyFrom (fun k => ((asinA k : ℚ) : ℝ)) z 4 0 + 63 / 2816 * z ^ 4 := by
     rw [← e5, polyFrom_eq, polyFrom_eq]; norm_num [Finset.sum_range_succ, asinA, leanP]
-  change _ ≤ ((tailHB4.1 : ℚ) : ℝ) at hm
-  change _ ≤ ((tailHB4.2 : ℚ) : ℝ) at he
   change |h - _| ≤ _ at he
   set P := polyFrom (fun k => ((asinA k : ℚ) : ℝ)) z 4 0
-  have hP : |h| ≤ 0.16671 := by have := abs_sub_abs_le_abs_sub h P; linarith
   have t₁ : |t| ≤ 2.72601e-4 := by have := abs_sub_abs_le_abs_sub t z; rw [abs_of_nonneg z₀] at this; linarith
   have dz : |dh * t| ≤ 0.01651 * 2.72601e-4 := abs_mul_le dh₁ t₁
   have d3 : |dh * z| ≤ 0.01651 * 2.7259e-4 := abs_mul_le dh₁ (by rwa [abs_of_nonneg z₀])
@@ -858,7 +817,6 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
   have p5m : |p5| ≤ 4.5007e-6 := by refine p₂.trans ?_; norm_num at uu ηt ⊢; linarith
   have pq : |p5 * h| ≤ 4.5007e-6 * 0.16671 := abs_mul_le p5m hP
   -- the low part's share
-  have L₀ := abs_nonneg dl
   obtain ⟨f₁, f₂⟩ := rnd_bound b (x := dl * (1 / 2 * t) + dl) (X := 1.002e-12) (by
     rw [show dl * (1 / 2 * t) + dl = dl * (1 + t / 2) by ring]
     have : |1 + t / 2| ≤ 1.0002 := by have := abs_le.1 t₁; rw [abs_le]; constructor <;> linarith
@@ -881,7 +839,6 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
     norm_num at k k₂ ⊢; linarith only [this, sh₁, k, k₂]
   have sh₂ := asin_shift (x := dh) (e := dl) (by linarith) dl₁
   have sh₂' : 0.04 * dl ^ 2 ≤ 0.04 * (1e-12) ^ 2 := by rw [← sq_abs]; gcongr
-  have d2 : dh ^ 2 ≤ 2.7259e-4 := by rw [← zsq]; exact z₁
   have iv := invSqrt_near (y := dh ^ 2) (sq_nonneg _) (by linarith)
   have iv' : |dl / √(1 - dh ^ 2) - dl * (1 + dh ^ 2 / 2)| ≤ 1.54e-22 := by
     rw [div_eq_mul_one_div, ← mul_sub, abs_mul]
@@ -910,7 +867,7 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
     rw [e]
     have a₂ : |(p5 - dh * t) * h| ≤ (U * (0.01651 * 2.72601e-4) + η) * 0.16671 := abs_mul_le p₁ hP
     have a₃ : |dh * (t - z) * h| ≤ 0.01651 * (2.726e-4 * U) * 0.16671 := abs_mul_le (abs_mul_le dh₁ tz') hP
-    have a₄ : |(dh * z) * (h - P)| ≤ 0.01651 * 2.7259e-4 * (0.334 * U) := abs_mul_le d3 (he.trans H₂')
+    have a₄ : |(dh * z) * (h - P)| ≤ 0.01651 * 2.7259e-4 * (0.334 * U) := abs_mul_le d3 he
     have t₁ := abs_add_le ((p5 - dh * t) * h + dh * (t - z) * h) ((dh * z) * (h - P))
     have t₂ := abs_add_le ((p5 - dh * t) * h) (dh * (t - z) * h)
     have ηU : η ≤ 1e-20 * U := by rw [hU]; norm_num at ηt ⊢; linarith
@@ -932,7 +889,7 @@ set_option maxHeartbeats 4000000 in
 theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ} (hs : side = 1 ∨ side = -1) {d : DD ℝ} (d₁ : IsDouble d.hi)
     (dh₁ : |d.hi| ≤ 0.01651) (dl₁ : |d.lo| ≤ 1e-12) (T : |d.lo| * d.hi ^ 4 ≤ 4.1e-22) (hD : |d.hi + d.lo - D| ≤ 2.3e-22) :
     (b.quickArcSum (n : ℝ) side d).Near (n * (π / 128) + side * arcsin D) 1.45e-21 7.7e-7 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   have uu : U ≤ 1.2e-16 := by rw [hU]; norm_num
   obtain ⟨sa, ss⟩ := side_cases hs
@@ -969,10 +926,8 @@ theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ}
   set v := b.fastTwoSum q.hi (side * d.hi)
   have kP : |(n : ℝ) * PS.hi| ≤ 128 * 0.02455 := abs_mul_le na (by rw [abs_of_nonneg (by linarith)]; exact P₂)
   have ukP : U * |(n : ℝ) * PS.hi| ≤ 1.2e-16 * (128 * 0.02455) := mul_le_mul uu kP (abs_nonneg _) (by norm_num)
-  have ql₁ : |q.lo| ≤ 4e-16 := by norm_num at *; linarith
   have vl₁ : |v.lo| ≤ 4e-16 := by
     have a : |v.hi| ≤ 3.2 := by
-      have := vO.val_le
       have r := b.rnd_err (q.hi + side * d.hi)
       have s := abs_add_le q.hi (side * d.hi)
       have := abs_sub_abs_le_abs_sub q.hi ((n : ℝ) * PS.hi)
@@ -1022,9 +977,7 @@ theorem arc_slope {y l dh dl W : ℝ} (y₀ : 0 ≤ y) (y₁ : y ≤ 1) (yl : |l
     (hW : |y + l - W| ≤ 2.2e-22) (dh₁ : |dh| ≤ 0.01651) (dl₁ : |dl| ≤ 1.0001 * |l| + 7 * U)
     (edge : W < 0.01235 → |dh| ≤ 1.001 * y) : |dl| * dh ^ 4 ≤ 4.1e-22 := by
   have hU := U_val; have U₀ := U_pos
-  have l₀ := abs_nonneg l
   have e : dh ^ 4 = |dh| ^ 4 := by rw [show dh ^ 4 = (dh ^ 2) ^ 2 by ring, ← sq_abs dh]; ring
-  have h₀ := abs_nonneg dh
   rw [e]
   have a := abs_le.1 hl; have w := abs_le.1 hW
   rcases lt_or_ge W 0.01235 with g | g
@@ -1047,7 +1000,6 @@ theorem arc_slope {y l dh dl W : ℝ} (y₀ : 0 ≤ y) (y₁ : y ≤ 1) (yl : |l
       push Not at hc
       have h₁ : 41.5 * U * y < |l| * y := by gcongr
       have h₂ : 0 ≤ U * ((y - 0.012349) * (1 - y)) := mul_nonneg U₀.le (mul_nonneg (by linarith) (by linarith))
-      have h₃ : U * y ^ 2 ≤ U * (1.012349 * y - 0.012349) := by linarith
       have h₄ : U * 0.012349 ≤ U * y := by gcongr
       linarith
     calc |dl| * |dh| ^ 4 ≤ (1.0001 * (41.5 * U) + 7 * U) * 0.01651 ^ 4 := by gcongr; linarith

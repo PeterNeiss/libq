@@ -94,11 +94,10 @@ theorem arcsin_read_move {X : DD ℝ} {x S : ℝ} (o : X.Ok) (n : X.Ones) (h : |
     (r₂ : |X.val - x| ≤ 1 / 2 ^ 100 * |X.hi|) (r₃ : |X.val - x| ≤ 37.5 / 2 ^ 106 * |x|)
     (hS : 0.9999999 * (1 / √((1 - X.hi) * (1 + X.hi))) ≤ S) :
     |arcsin X.val - arcsin x| ≤ 1.05 * (1 / 2 ^ 100 * |X.hi| * S) := by
-  have hU := U_val; have U₀ := U_pos
+  have hU := U_val
   have hd := o.hi.abs.below_one h
   have half := one_sub_abs_half o n h
   set δ := 1 - |X.hi| with hδ
-  have δ₀ : U ≤ δ := by rw [hδ]; linarith
   have vl := o.val_le
   have xa : |x| ≤ 1.0000001 * |X.hi| := by
     have := abs_sub_abs_le_abs_sub x X.val
@@ -108,10 +107,8 @@ theorem arcsin_read_move {X : DD ℝ} {x S : ℝ} (o : X.Ok) (n : X.Ones) (h : |
   have xv : |x| ≤ |X.val| + 37.5 / 2 ^ 106 := by
     have := abs_sub_abs_le_abs_sub x X.val
     rw [abs_sub_comm x] at this
-    have : 37.5 / 2 ^ 106 * |x| ≤ 37.5 / 2 ^ 106 * 1 := by gcongr
     linarith
   set M := 1 - 0.4999 * δ with hM
-  have small : (37.5 : ℝ) / 2 ^ 106 ≤ 0.0001 * U := by rw [hU]; norm_num
   have pM : |X.val| ≤ M := by rw [hM]; linarith
   have qM : |x| ≤ M := by rw [hM]; linarith
   have M₁ : M < 1 := by rw [hM]; linarith
@@ -155,7 +152,7 @@ set_option maxHeartbeats 2000000 in
 theorem ddArc_result (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 1) {rd : DdReading} (hrd : rd.Fits x) (far : ¬ddAsinFar b x rd) (full : Bool) :
     DdResult (ddArcValue b acos x rd full) (ddArcBound b size x rd full) (arcFn acos x) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hη := η_pos
   obtain ⟨o, nX, r₂, r₃⟩ := ddRead_spec b hrd
   unfold ddAsinFar at far
   rw [not_not] at far
@@ -175,13 +172,10 @@ theorem ddArc_result (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x�
     have : (2 : ℝ) ^ (-500 : ℤ) ≤ 1 / 2 ^ 130 := by
       rw [zpow_neg, ← one_div]; exact one_div_le_one_div_of_le (by positivity)
         (by exact_mod_cast pow_le_pow_right₀ (by norm_num : (1 : ℝ) ≤ 2) (by norm_num : 130 ≤ 500))
-    have : (1 : ℝ) / 2 ^ 130 ≤ 1e-3 * (1 / 2 ^ 110) := by norm_num
     nlinarith
   · -- an exact reading does not move; an inexact one has |x.hi| < 1
-    have A₀ : 0 ≤ 0.05 * arcBound full := by linarith
     rcases rd.rel_cases with r0 | r0
     · have : X.val = x := by
-        have := (abs_nonneg _).trans h
         rw [r0] at h; simp at h; linarith
       rw [this, sub_self, abs_zero]
       have : 0 ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| * b.asinSlope X.hi := by rw [r0]; simp

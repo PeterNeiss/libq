@@ -35,7 +35,7 @@ theorem mono (h : Rel x y k) (hk : k ≤ j) : Rel x y j :=
 
 /-- Few units are far below 1. -/
 theorem small (h : Rel x y k) (hk : k ≤ 1000) : |x - y| ≤ 1.2e-13 * y :=
-  h.err.trans (by have := h.pos; gcongr; have := h.nonneg; rw [U_val]; linarith)
+  h.err.trans (by have := h.pos; gcongr; rw [U_val]; linarith)
 
 theorem bounds (h : Rel x y k) (hk : k ≤ 1000) : 0.9999999 * y ≤ x ∧ x ≤ 1.0000001 * y := by
   have := abs_le.1 (h.small hk); have := h.pos
@@ -59,7 +59,7 @@ theorem one_add (h : Rel x y k) {c : ℝ} (hc : y ≤ c * (1 + y)) : Rel (1 + x)
     _ = _ := by ring
 
 theorem mul (h : Rel x y k) (h' : Rel z w j) (hk : k ≤ 1000) (hj : j ≤ 1000) : Rel (x * z) (y * w) (k + j + 0.001) := by
-  have y₀ := h.pos; have w₀ := h'.pos; have U₀ := U_pos; have j₀ := h'.nonneg; have k₀ := h.nonneg
+  have y₀ := h.pos; have w₀ := h'.pos; have U₀ := U_pos
   refine ⟨mul_pos y₀ w₀, ?_⟩
   have e : x * z - y * w = (x - y) * w + (z - w) * y + (x - y) * (z - w) := by ring
   have h₁ : |(x - y) * w| ≤ k * U * y * w := by rw [abs_mul, abs_of_pos w₀]; gcongr; exact h.err
@@ -93,13 +93,12 @@ theorem div (h : Rel x y k) (h' : Rel z w j) (hk : k ≤ 999) (hj : j ≤ 999) :
   exact (h.mul (h'.inv (by linarith)) (by linarith) (by linarith)).mono (by linarith)
 
 theorem sqrt (h : Rel x y k) (hk : k ≤ 1000) : Rel (√x) (√y) (0.5006 * k) := by
-  have k₀ := h.nonneg
   refine ⟨sqrt_pos.2 h.pos, ?_⟩
   refine (sqrt_near h.pos h.err ?_).trans (le_of_eq (by ring))
   rw [U_val]; linarith
 
 theorem rnd (b : Build) (h : Rel x y k) (hk : k ≤ 1000) (hy : 2 ^ (-900 : ℤ) ≤ y) : Rel (b.rnd x) y (k + 1.001) := by
-  have y₀ := h.pos; have U₀ := U_pos; have k₀ := h.nonneg
+  have y₀ := h.pos; have U₀ := U_pos
   obtain ⟨b₁, b₂⟩ := h.bounds hk
   have big : (2 : ℝ) ^ (-1022 : ℤ) ≤ |x| := by
     rw [abs_of_pos (h.pos' hk)]
@@ -129,7 +128,6 @@ theorem log (h : Rel x y k) (hk : k ≤ 1000) : |Real.log x - Real.log y| ≤ 1.
   have d : |(x - y) / y| ≤ k * U := by rw [abs_div, abs_of_pos y₀, div_le_iff₀ y₀]; exact h.err
   rw [e]
   refine (abs_log_le (d.trans ?_)).trans (by linarith)
-  have := h.nonneg
   rw [U_val]; linarith
 
 end Rel
@@ -215,7 +213,6 @@ theorem addOne (b : Build) (o : x.Ok) (h₀ : 0 ≤ x.hi) (y₀ : 0 ≤ y) (hk :
 theorem mul (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (hj : j ≤ 1000) (big : 1 / 2 ^ 250 ≤ y * w) :
     RelDD (b.ddMul x z) (y * w) (k + j + 8.05) := by
   have y₀ := h.pos; have w₀ := h'.pos; have U₀ : 0 < U * U := mul_pos U_pos U_pos
-  have k₀ := h.nonneg; have j₀ := h'.nonneg
   obtain ⟨c₁, c₂⟩ := b.ddMul_err h.ok h'.ok
   obtain ⟨-, -, p₁, p₂⟩ := h.bounds hk
   obtain ⟨-, -, q₁, q₂⟩ := h'.bounds hj
@@ -263,7 +260,6 @@ theorem sqrt (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hy : 1 / 2 ^ 250 �
     calc k * (U * U) ≤ 1000 * 1e-31 := by gcongr; exact UU_le
       _ ≤ _ := by norm_num)
   have S₀ := sqrt_pos.2 y₀
-  have k₀ := h.nonneg
   set r := b.ddSqrt x
   have kU : 0.5006 * (k * (U * U)) * √y ≤ 1e-20 * √y := by
     gcongr

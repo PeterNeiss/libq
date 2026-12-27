@@ -30,7 +30,6 @@ theorem truncDiv_err (n : ℤ) {d : ℕ} (hd : 0 < d) : |(truncDiv n d : ℝ) - 
 
 theorem truncDiv_nonneg {n : ℤ} (hn : 0 ≤ n) {d : ℕ} (hd : 0 < d) :
     0 ≤ truncDiv n d ∧ (truncDiv n d : ℝ) ≤ n / d := by
-  have hn' : (0 : ℝ) ≤ n := by exact_mod_cast hn
   have h₀ : (0 : ℝ) ≤ (n : ℝ) / d := by positivity
   rw [truncDiv, roundedDiv_eq _ _ hd, round, ite_eq_left h₀]
   exact ⟨Int.floor_nonneg.2 h₀, Int.floor_le _⟩
@@ -91,7 +90,6 @@ the `G/4 + 1` terms here; the rest are 0. -/
 def atanInv (n G : ℕ) : ℤ := ∑ k ∈ range (G / 4 + 1), (-1) ^ k * ((2 ^ G / n ^ (2 * k + 1) / (2 * k + 1) : ℕ) : ℤ)
 
 theorem atanInv_err {n : ℕ} (hn : 5 ≤ n) (G : ℕ) : |(atanInv n G : ℝ) - arctan (n : ℝ)⁻¹ * 2 ^ G| ≤ G / 4 + 2 := by
-  have hn₀ : (0 : ℝ) < n := by exact_mod_cast (by omega : 0 < n)
   set N := G / 4 + 1 with hN
   -- each term truncates once
   have terms : |(atanInv n G : ℝ) - atanSum N (n : ℝ)⁻¹ * 2 ^ G| ≤ N := by
@@ -105,14 +103,12 @@ theorem atanInv_err {n : ℕ} (hn : 5 ≤ n) (G : ℕ) : |(atanInv n G : ℝ) - 
       push_cast; rw [inv_pow]; field_simp
     rw [e, ← mul_sub, abs_mul, abs_pow, abs_neg, abs_one, one_pow, one_mul]
     have d₀ : (0 : ℝ) < ((n ^ (2 * k + 1) * (2 * k + 1) : ℕ) : ℝ) := by
-      have : 0 < n := by omega
       exact_mod_cast (by positivity : 0 < n ^ (2 * k + 1) * (2 * k + 1))
     generalize n ^ (2 * k + 1) * (2 * k + 1) = d at *
     have h₁ := Nat.div_mul_le_self (2 ^ G) d
     have h₂ := Nat.lt_div_mul_add (a := 2 ^ G) (b := d) (by exact_mod_cast d₀)
     have h₁ : ((2 ^ G / d : ℕ) : ℝ) * d ≤ 2 ^ G := by exact_mod_cast h₁
     have h₂ : (2 : ℝ) ^ G < ((2 ^ G / d : ℕ) : ℝ) * d + d := by exact_mod_cast h₂
-    have h₃ : (2 : ℝ) ^ G / d = ((2 : ℝ) ^ G / d) := rfl
     rw [abs_le]
     constructor
     · rw [neg_le_sub_iff_le_add, div_le_iff₀ d₀]; linarith
@@ -195,7 +191,6 @@ def twoOverPiQ (T : ℕ) : ℤ := truncDiv (2 ^ (2 * T + 17)) (piQ (T + 16)).toN
 theorem twoOverPiQ_err (T : ℕ) : |(twoOverPiQ T : ℝ) - 2 / π * 2 ^ T| ≤ 1.1 := by
   have h := abs_le.1 (piQ_err (T + 16))
   have π₁ := pi_gt_three
-  have π₀ := pi_pos
   have D₁ : (1 : ℝ) ≤ 2 ^ T := one_le_pow₀ (by norm_num)
   rw [pow_add] at h
   set D : ℝ := 2 ^ T with hD

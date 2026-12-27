@@ -239,7 +239,6 @@ theorem ddMul_tiny (b : Build) {x y : DD ℝ} (h₁ : |x.hi| ≤ 2 ^ (-500 : ℤ
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     have := pr h₁ h₄; have := pr h₂ h₃; have := pr h₂ h₄
-    have : 4 * ε ≤ 2 ^ 40 * ε := by gcongr; norm_num
     linarith
 
 /-- The factor of the bound: 1.5 of the notch's, but for its rounding. -/
@@ -415,9 +414,6 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
     · rw [hU]
       norm_num at k₂ err ⊢; linarith [abs_nonneg (b.ddMul v s).hi]
     · have h₁ := hi'
-      have e₁ : |(b.ddMul v s).val| ≤ 1.0000001 * |v.val * f| + 8 * η := by
-        have : 33.8 / 2 ^ 106 * |v.val * f| ≤ 0.0000001 * |v.val * f| := by gcongr; norm_num
-        linarith
       linarith [abs_nonneg (v.val * f), abs_nonneg (b.ddMul v s).val]
 
 /-- **The decision on a kernel's result**: what it decides is the rounded index of every value within 2^-54 of a notch of
@@ -464,8 +460,6 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
       have := U_pos
       split_ifs <;> positivity
     have r₀ := (abs_le.1 (b.rnd_err (b.prod 0 bound c + margin))).1
-    have prod₀ : 0 ≤ b.prod 0 bound c + η := by rw [hU] at p₀; linarith
-    have hη'' : η ≤ 1e-9 := by norm_num at hη' ⊢; linarith
     rcases abs_cases (b.prod 0 bound c + margin) with ⟨e, _⟩ | ⟨e, _⟩ <;> rw [e, hU] at r₀ <;> rw [hU] at p₀ <;> linarith
   have vy : |v.val * f - o.index y| ≤ 1.2 * (bound * f) := by
     rw [o.index_eq, ← sub_mul, abs_mul, abs_of_pos f₀]
@@ -478,7 +472,6 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
     rw [abs_le]; constructor <;> linarith
   obtain ⟨δ, v₁, v₂, v₃, v₄, v₅⟩ := ddValueIndex_near b p₁ q₁ hv m₀
   set t := b.ddValueIndex o v
-  have U₀ := U_pos
   -- the range check, or the promise, bounds the index
   have most : |t.hi| ≤ 1.001 * m + 1 / 2 := by
     cases hi' : inRange with
@@ -514,7 +507,6 @@ as that to the true one rounds to one index. -/
 theorem decide_of_near {o : Out} {y : ℝ} {j : ℤ} (sound : ∀ y', |o.index y' - o.index y| ≤ U / 2 → j = round o.mode (o.index y'))
     {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1) (hn : 2 * a.error * 2 ^ (-a.scale) * o.factor ≤ U / 2) :
     (o.decide a).isSome := by
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   obtain ⟨l₁, l₂⟩ := ha.le
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j :=
@@ -599,7 +591,6 @@ theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : �
   have f₀ : 0 < f := by have := o.hp; have := o.hq; rw [hf]; unfold Out.factor; positivity
   obtain ⟨r₁, r₂⟩ := quickIndex_parts b hd d₁ d₂
   rw [t]
-  have small : 2 * η ≤ U / 2 := by rw [hU]; norm_num at hη' ⊢; linarith
   have lf : 5 * U * |v.lo * f| ≤ bound * f := by rw [abs_mul, abs_of_pos f₀, ← mul_assoc]; gcongr
   have bf : 0 ≤ bound * f := by positivity
   refine ⟨0, 0, ddFactor_ge b p₁ q₁, b₀, le_rfl, le_rfl, by linarith [l₁ hd], b.rnd_double _, ?_, ?_⟩
@@ -640,14 +631,13 @@ theorem past_end {o : Out} {lo hi t I : ℝ} (hlo : lo + 256 ≤ o.first) (hhi :
   have m₀ : 0 ≤ m := by linarith
   have hη := η_le_200
   have hη₀ := η_pos
-  have ηs : η ≤ 1e-9 := by norm_num at hη ⊢; linarith
   have p₁ := abs_le.1 (b.rnd_err (m / 2 ^ 50))
   rw [abs_of_nonneg (by positivity : (0 : ℝ) ≤ m / 2 ^ 50), U_val] at p₁
   set p := b.rnd (m / 2 ^ 50)
   have hU := U_val
   obtain ⟨n₁, n₂⟩ := abs_le.1 near
   have s₀ : ∀ x : ℝ, |x| ≤ 2 * m + 1 → |b.rnd x - x| ≤ U * (2 * m + 1) + η := fun x hx =>
-    (b.rnd_err x).trans (by have := U_pos; gcongr)
+    (b.rnd_err x).trans (by gcongr)
   rcases h with h | h
   · have e := abs_le.1 (s₀ (lo - p) (by rw [abs_le]; norm_num at p₁ ⊢; constructor <;> linarith))
     left
@@ -715,7 +705,6 @@ theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) 
 theorem decide_past {o : Out} {y : ℝ} (hp : o.policy = .clamp) (h : o.index y < o.first - 2 ∨ o.last + 2 < o.index y)
     {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1) (hn : 2 * a.error * 2 ^ (-a.scale) * o.factor ≤ U / 2) :
     (o.decide a).isSome := by
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   obtain ⟨l₁, l₂⟩ := ha.le
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) →

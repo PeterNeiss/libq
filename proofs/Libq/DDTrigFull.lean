@@ -53,17 +53,8 @@ theorem fullTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz
     (fun k => coefErr_nonneg _) hz hz' 3 3 fun i hi => sinCoef_err b (by omega)
   have h₃ := horner_err b (c := b.cosCoef) (a := cosA) (e := fun k => coefErr (2 * k).factorial) hR hD
     (fun k => coefErr_nonneg _) hz hz' 4 3 fun i hi => cosCoef_err b (by omega)
-  have v₁ : (hornerBound sinA (fun k => coefErr (2 * k + 1).factorial) (rDD ^ 2) (2 * u) 3 3).1 ≤ 1985 / 10000000
-      ∧ (hornerBound sinA (fun k => coefErr (2 * k + 1).factorial) (rDD ^ 2) (2 * u) 3 3).2 ≤ 397 / 1000000 * u := by
-    decide +kernel
-  have v₃ : (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) (2 * u) 4 3).1 ≤ 1389 / 1000000
-      ∧ (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) (2 * u) 4 3).2 ≤ 2779 / 1000000 * u := by
-    decide +kernel
-  have cast := fun {x y : ℚ} (h : x ≤ y) => (Rat.cast_le (K := ℝ)).2 h
-  have w₁ := cast v₁.1; have w₂ := cast v₁.2; have w₃ := cast v₃.1; have w₄ := cast v₃.2
-  rw [Rat.cast_mul, u_cast] at w₂ w₄
-  exact ⟨⟨h₁.1.trans (w₁.trans (by norm_num)), h₁.2.trans (w₂.trans (by norm_num))⟩,
-    ⟨h₃.1.trans (w₃.trans (by norm_num)), h₃.2.trans (w₄.trans (by norm_num))⟩⟩
+  exact ⟨horner_le h₁ (1985 / 10000000) (397 / 1000000) (by decide +kernel),
+    horner_le h₃ (1389 / 1000000) (2779 / 1000000) (by decide +kernel)⟩
 
 /-- A product's high part against those of its factors. -/
 theorem ddMul_hi (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) :
@@ -91,8 +82,6 @@ theorem ddMul_hi (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) :
   rw [abs_sub_comm] at s₂
   have XY := mul_nonneg (abs_nonneg x.hi) (abs_nonneg y.hi)
   have hη := η_pos
-  have M := abs_nonneg (b.ddMul x y).val
-  have M' := abs_nonneg (b.ddMul x y).hi
   obtain ⟨v₁, v₂⟩ := v
   rw [UU_val] at h₂
   rw [U_val] at a₁ a₂
@@ -131,7 +120,6 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
       ring
     rw [split]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    have hη'' := Build.η_le_U
     rw [hU] at *; norm_num at *; linarith
   have w₁ := tail g₁ g₂ (by norm_num) (by norm_num) (by norm_num) (E' := 1.228e-7) (by norm_num)
   have w₂ := tail f₁ f₂ (by norm_num) (by norm_num) (by norm_num) (E' := 8.592e-7) (by norm_num)
@@ -307,7 +295,6 @@ theorem fullRotate_err (b : Build) {x y cm sr q : DD ℝ} {A B C S H : ℝ} (hx 
       rw [this, zero_add, abs_zero]
       exact ⟨.inr (.inl rfl), by linarith [abs_nonneg o.hi]⟩
     · have h₁ := hx.le_hi h
-      have h₂ : 0.0244 ≤ |x.hi| := le_trans (by norm_num) h₁
       have h₃ : |x.hi| ≤ |x.hi + o.hi| + |o.hi| := by
         calc |x.hi| = |(x.hi + o.hi) - o.hi| := by congr 1; ring
           _ ≤ _ := abs_sub _ _
@@ -338,7 +325,6 @@ theorem fullTrig_err (b : Build) (cosine : Bool) {x : DD ℝ} (hx : x.Ok) (hx' :
       _ ≤ (0.012281 : ℝ) ^ 2 / 2 := by rw [← sq_abs]; gcongr
       _ ≤ _ := by norm_num
   have S₁ : |sin r.val| ≤ 0.01229 := abs_sin_le_abs.trans (by linarith)
-  have S₂ : |s.hi| ≤ 0.0123 := (k₁.hi_le S₁).trans (by norm_num)
   obtain ⟨a₁, a₂⟩ := sinTable_near b n
   obtain ⟨b₁, b₂⟩ := sinTable_near b (n + 64)
   have quarter : sin (((n + 64 : ℤ) : ℝ) * (π / 128)) = cos (n * (π / 128)) := by

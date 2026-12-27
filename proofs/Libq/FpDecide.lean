@@ -27,7 +27,6 @@ def Out.Holds (o : Out) (y : ℝ) : Prop := o.first ≤ o.index y ∧ o.index y 
 
 theorem Out.finish_sound (o : Out) {inRange : Bool} {y : ℝ} (hy : inRange = true → o.Holds y) {s : Stored}
     (h : o.finish inRange (round o.mode (o.index y)) = some s) : s = o.correct y := by
-  have := o.hr
   have hin : inRange = true → o.first ≤ round o.mode (o.index y) ∧ round o.mode (o.index y) ≤ o.last := fun hi => by
     obtain ⟨h₁, h₂⟩ := hy hi
     have a := round_mono o.mode h₁
@@ -305,8 +304,7 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
     refine ⟨5 / 4 * (bound * o.factor) + 4.03 * U * (|v| * o.factor) + 2 * η, fun n => ?_, fun n => ?_,
       fun hn => absurd hn hd, fun _ => ?_⟩
     · have := r₁ n; rw [U_val] at *; linarith
-    · have := b.prod_err n v s
-      have : |b.rnd (v * s) - b.prod n v s| ≤ U * |v * s| + η := by
+    · have : |b.rnd (v * s) - b.prod n v s| ≤ U * |v * s| + η := by
         unfold Machine.prod; split_ifs
         · exact v₄
         · rw [sub_self, abs_zero]; positivity
@@ -340,7 +338,6 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
       have e₅₁ : (2 : ℝ) ^ (-51 : ℤ) = 4 * U := by rw [hU]; norm_num
       rw [abs_of_nonneg (by positivity)] at p₁
       rw [e₅₁] at p₁ ⊢
-      have t₀ := abs_nonneg t
       generalize |t| = T at *
       generalize b.prod 0 bound c = P at *
       generalize b.prod 1 T (4 * U) = P' at *
@@ -350,7 +347,6 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
       generalize bound * o.factor = M at *
       have sum : 1.3 * M + 4.031 * U * W + 4 * η ≤ P + P' := by rw [U_val] at *; linarith
       have pos : 0 ≤ P + P' := by
-        have : 0 ≤ 4.031 * U * W := by have := U_pos; positivity
         linarith
       have q₁ := (abs_le.1 (b.rnd_err (P + P'))).1
       rw [abs_of_nonneg pos] at q₁
@@ -443,7 +439,6 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
     (h : DdInput o margin c bound tHi tLo ε W y) {j : ℤ}
     (hj : b.ddDecide o inRange lo hi margin c bound tHi tLo = some j) : j = round o.mode (o.index y) := by
   obtain ⟨hc, hb, hε, W₀, hmar, hT, hL, hy⟩ := h
-  have hU := U_val
   have hη := η_pos
   have hη' := η_le_U
   have f₀ : 0 < o.factor := by
@@ -463,7 +458,6 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
   set u := b.rnd (tHi - j₁ + tLo)
   have sum : |tHi - j₁ + tLo| ≤ 1 / 2 + |tLo| := (abs_add_le _ _).trans (add_le_add (abs_le.2 near₁) le_rfl)
   have u₃ : |u - (tHi - j₁ + tLo)| ≤ U * (0.52 + 1.001 * W) + 0.2 * (bound * o.factor) := by
-    have : U * |tHi - j₁ + tLo| ≤ U * (1 / 2 + |tLo|) := by have := U_pos; gcongr
     rw [U_val] at *; linarith
   -- the bound of the code from below
   have hbt : 1.46 * (bound * o.factor) + 0.98 * ε + 1.9 * U * (W + 2) ≤ b.rnd (b.prod 0 bound c + margin) := by
@@ -503,7 +497,6 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
     obtain ⟨c₁, c₂⟩ := hc'
     have c₃ := b.le_of_lt_rnd bt_double c₂
     have l₁ := Int.floor_le u
-    have l₂ := Int.lt_floor_add_one u
     have e := abs_le.1 (b.rnd_err (u - ⌊u⌋))
     rw [abs_of_nonneg (by linarith)] at e
     refine (round_inside hm' ?_ ?_).symm <;> push_cast <;> rw [U_val] at * <;> linarith [e.1, e.2]
@@ -558,12 +551,6 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
   obtain ⟨⟨k, hk⟩, dp, da, dr, hy, he, hB, hl⟩ := h
   have hU := U_val
   have hη := η_pos
-  have hη' : η ≤ 1e-30 := by
-    have := Build.η_le
-    have e : (2 : ℝ) ^ (-564 : ℤ) ≤ 2 ^ (-100 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    have t : (2 : ℝ) ^ (-100 : ℤ) ≤ 1e-30 := by norm_num
-    have η₁ : η ≤ 1000 * η := by linarith
-    exact ((η₁.trans this).trans e).trans t
   -- the scaled parts are exact, but below the normal range
   have t₁ : |b.rnd (v.p * f) - v.p * f| ≤ η := by rw [hk]; exact b.rnd_mul_zpow dp k
   have a₁ : |b.rnd (v.a * f) - v.a * f| ≤ η := by rw [hk]; exact b.rnd_mul_zpow da k
@@ -609,13 +596,12 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
     have : U * |h + R| ≤ U * (1024 + |v.r * f| + η) := by
-      have := U_pos; gcongr; linarith
+      gcongr; linarith
     linarith
   have F₀ := abs_nonneg (v.r * f)
   have W₀ := abs_nonneg W
   have X₀ := abs_nonneg ((v.p + (v.a * v.e + v.r)) * f - o.index y)
   have sizes : U * |v.r * f| ≤ 1 ∧ U * |W| ≤ 1 := by
-    have U₀ := U_pos
     have h₁ : 0 ≤ U * |v.r * f| := by positivity
     have h₂ : 0 ≤ U * |W| := by positivity
     rw [mul_add] at hy
@@ -629,7 +615,6 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
         + ((v.p + (v.a * v.e + v.r)) * f - o.index y) := by rw [cast, hW]; ring
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    have m : U * |A * v.e + g| ≤ U * (1024 + |W| + |A * v.e + g - (h + W)|) := by have := U_pos; gcongr
     obtain ⟨z₁, z₂⟩ := sizes
     rw [mul_add] at hy
     generalize |A * v.e + g - (h + W)| = Z at *
@@ -661,7 +646,6 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
     have e₂ := b.rnd_err (q - 1 / 2)
     obtain ⟨e₃, e₄⟩ := abs_le.1 e₁
     have q₂ : |q - 1 / 2| ≤ 1 := by rw [abs_le]; rw [hU] at *; constructor <;> linarith
-    have e₅ : U * |q - 1 / 2| ≤ U := by have := U_pos; nlinarith
     obtain ⟨e₆, e₇⟩ := abs_le.1 e₂
     obtain ⟨c₁, c₂⟩ := abs_lt.1 ht
     refine (round_inside hm' ?_ ?_).symm <;> rw [Int.cast_add] <;> rw [hU] at * <;> linarith

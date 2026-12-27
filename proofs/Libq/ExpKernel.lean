@@ -191,7 +191,7 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
   set L := log 2
   rw [abs_mul, hc, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at t₁
   have e₁ : |t - x * (6497320848556798 / 4503599627370496)| ≤ 1 / 2 ^ 36 := by
-    have := abs_nonneg x; rw [U_val] at *; norm_num at *; linarith
+    rw [U_val] at *; norm_num at *; linarith
   have k₁ : |(k : ℝ)| ≤ 94549 := by
     calc |(k : ℝ)| = |x * (6497320848556798 / 4503599627370496) + (t - x * (6497320848556798 / 4503599627370496)) - (t - k)| := by
           congr 1; ring
@@ -233,7 +233,6 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
             calc |(k : ℝ) * L| = |x - (x - k * L)| := by congr 1; ring
               _ ≤ _ := abs_sub _ _
           rwa [abs_mul, abs_of_pos (by rw [hHi, hLo] at l₁; linarith : 0 < L)] at this
-        have : 0.69 ≤ L := by rw [hHi, hLo] at l₁; linarith
         norm_num; nlinarith
       obtain ⟨n, hn⟩ := hx.multiple_of big
       have e : -(k : ℝ) * (ln2Hi : ℚ) + x = ((n - k * 12486629532893184 : ℤ) : ℝ) * 2 ^ (-54 : ℤ) := by

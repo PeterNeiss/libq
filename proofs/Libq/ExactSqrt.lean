@@ -189,7 +189,7 @@ theorem exactSqrtRoot_eq (b : Build) {dyadic : Bool} {i N D : ℕ} (h : ExactSqr
         rw [abs_of_nonneg X₀] at this
         rw [hU] at *; norm_num at *; linarith
       refine (sqrt_near (by linarith) r (by rw [hU]; norm_num)).trans ?_
-      calc 0.5006 * (1.0001 * U) * √X ≤ 0.5006 * (1.0001 * U) * 2 ^ 52 := by have := U_pos; gcongr
+      calc 0.5006 * (1.0001 * U) * √X ≤ 0.5006 * (1.0001 * U) * 2 ^ 52 := by gcongr
         _ ≤ _ := by rw [hU]; norm_num
     have near' : |s - √(b.rnd X)| ≤ 0.5001 := by
       have r := b.rnd_err √(b.rnd X)
@@ -252,7 +252,7 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
   have ml := Nat.mod_lt (i * N) hD
   rw [← hx] at dm
   by_cases w : (x : ℤ) - (n : ℤ) * n = 0 ∧ D ∣ i * N
-  · have e : x = n * n := by have := w.1; exact_mod_cast (by linarith : (x : ℤ) = n * n)
+  · have e : x = n * n := by exact_mod_cast (by linarith : (x : ℤ) = n * n)
     have r : ((i * N : ℕ) : ℝ) / D = (n : ℝ) * n := by
       rw [div_eq_iff D₀.ne', ← dm, Nat.dvd_iff_mod_eq_zero.1 w.2, e]; push_cast; ring
     rw [r, sqrt_mul_self (by positivity), show (n : ℝ) = ((n : ℤ) : ℝ) by push_cast; rfl, round_root_whole m (by positivity)]
@@ -285,7 +285,6 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
 /-- The core's interval decides where every value next to the true one rounds the same way. -/
 theorem decide_const {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1) {j : ℤ}
     (h : ∀ y' : ℝ, |y' - y| ≤ 2 * (a.error : ℝ) * 2 ^ (-a.scale) → round o.mode (o.index y') = j) : (o.decide a).isSome := by
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   obtain ⟨l₁, l₂⟩ := hh.le
   have lo := h (((a.value - a.error : ℤ) : ℝ) * 2 ^ (-a.scale))
     (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
@@ -359,13 +358,10 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       set k : ℚ := if o.mode.isNearest then 2 else 1 with hk
       have k₀ : 0 < k := by rw [hk]; split_ifs <;> norm_num
       have kc : ((k : ℚ) : ℝ) = if o.mode.isNearest then 2 else 1 := by rw [hk]; split_ifs <;> norm_num
-      have q₀ : (0 : ℚ) < o.q := by exact_mod_cast o.hq
-      have p₀ : (0 : ℚ) < o.p := by exact_mod_cast o.hp
       refine sqrtExact_none (x := x) (r := n * o.p / (k * o.q)) hz ?_
       have r : √(x : ℝ) = ((n * o.p / (k * o.q) : ℚ) : ℝ) := by
         have q₁ : (0 : ℝ) < o.q := by exact_mod_cast o.hq
         have p₁ : (0 : ℝ) < o.p := by exact_mod_cast o.hp
-        have k₁ : (0 : ℝ) < ((k : ℚ) : ℝ) := by exact_mod_cast k₀
         rw [h, ← kc] at e₁
         unfold Out.factor at e₁
         push_cast
@@ -375,7 +371,6 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       exact_mod_cast this
     obtain ⟨n, n₁, n₂⟩ : ∃ n : ℕ, (n : ℝ) < T ∧ T < n + 1 :=
       ⟨⌊T⌋₊, lt_of_le_of_ne (Nat.floor_le T₀) (no _).symm, Nat.lt_floor_add_one T⟩
-    have n₀ : (0 : ℝ) ≤ n := by positivity
     -- so it keeps a distance from both next to it
     have M₀ : 0 ≤ M := T₀.trans hM
     have unit : ∀ z : ℤ, 0 < (z : ℝ) / D → 1 / D ≤ (z : ℝ) / D := fun z h => by
@@ -396,7 +391,6 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
     refine decide_const hh (by rw [er]; norm_num) (j := rootIndex o.mode n false) fun y' h => ?_
     rw [e₂]
     set k : ℝ := if o.mode.isNearest then 2 else 1 with hk
-    have k₀ : 0 < k := by rw [hk]; split_ifs <;> norm_num
     have k₂ : k ≤ 2 := by rw [hk]; split_ifs <;> norm_num
     have move : |y' * (k * o.factor) - T| ≤ δ := by
       rw [e₁, ← sub_mul, abs_mul, abs_of_pos (by positivity : 0 < k * o.factor)]

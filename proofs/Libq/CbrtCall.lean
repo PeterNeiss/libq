@@ -31,7 +31,6 @@ theorem ddSlope_ge (b : Build) (rd : DdReading) {B X V : ℝ} (X₀ : X ≠ 0) (
       _ ≤ _ := abs_sub _ _
   set s := |b.rnd (V / X)|
   have s₀ : 0 ≤ s := abs_nonneg _
-  have q₀ := abs_nonneg (V / X)
   have s₁ : 0.9999 * |V / X| ≤ s := by rw [hU] at n; linarith
   have s₂ : s ≤ 2 * |V / X| := by rw [hU] at n; linarith
   have VX : |X| * |V / X| = |V| := by rw [← abs_mul]; congr 1; field_simp
@@ -253,7 +252,6 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     calc _ ≤ 0.34 * (1.001 * ρ) * (1.002 * |V.hi|) := by gcongr; have := ρ₀.1; positivity
       _ = 0.34102068 * (ρ * |V.hi|) := by ring
       _ ≤ _ := by gcongr; norm_num
-  have RV : 0 ≤ size.Rel full * |V.hi| := le_trans (by positivity) rV
   refine ⟨k₁, by linarith, ?_⟩
   calc |V.val - cbrt x| = |(V.val - cbrt X.val) - (cbrt x - cbrt X.val)| := by congr 1; ring
     _ ≤ _ := abs_sub _ _
@@ -299,26 +297,13 @@ theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |
     · exact .inl h
     · left
       obtain ⟨ho, hrd, -, -⟩ := hdbl hb
-      have X₀ : rd.double b 0 = 0 := (reading_size b hrd (.inl rfl)).resolve_right (fun h => by
-        obtain ⟨-, n, r₀, r₁⟩ := reading_near b hrd
-        rw [Rat.cast_zero, sub_zero] at n
-        have : ((rd.rel : ℚ) : ℝ) * |rd.double b 0| ≤ 1 / 2 ^ 50 * |rd.double b 0| := by gcongr
-        norm_num at this h; linarith)
+      have X₀ := reading_zero b hrd
       have v₀ : cbrtFpValue b size 0 rd = 0 := by unfold cbrtFpValue Machine.cbrtValue; rw [X₀, ite_eq_left rfl]
       have B₀ : cbrtFpBound b size 0 rd = 0 := by
         unfold cbrtFpBound Machine.cbrtBound; dsimp only; rw [v₀, X₀, ite_eq_left rfl, ite_eq_left rfl]
         cases rd <;> simp [Machine.fpInputBound, Machine.prod, b.rnd_eq isDouble_zero]
       rw [v₀, B₀] at h
-      obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-      have j₀ := fpDecide_zero b h₁
-      refine ⟨0, ?_⟩
-      have r : round o.mode (o.index ((0 : ℚ) : ℝ)) = 0 := by
-        rw [Rat.cast_zero, o.index_eq, zero_mul]; exact_mod_cast round_int o.mode 0
-      unfold Call.tableEntry
-      rw [ex]
-      dsimp only
-      have fin := o.finish_sound (inRange := false) (s := s) (y := ((0 : ℚ) : ℝ)) (by simp) (by rw [r, ← j₀]; exact h₂)
-      exact congrArg some fin.symm
+      exact zero_answer ex h
     · exact .inr (.inr ⟨hb, h⟩)
   refine rootLike_determinism (c := cbrtCall x bits W quick) rfl hW hf' core exact_eq hq (dbl := dbl)
     (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => cbrtFpValue b size x rd) (bound := fun b => cbrtFpBound b size x rd)

@@ -180,7 +180,7 @@ theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
   obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 hs
   have l₀ := partsDecide_pos h₁
   have hU := U_val
-  have E₀ : 0 ≤ E * o.factor := mul_nonneg (le_trans (by have := U_pos; positivity) hy) f₀.le
+  have E₀ : 0 ≤ E * o.factor := mul_nonneg (le_trans (by positivity) hy) f₀.le
   -- for a true value next to it too: the integer path's interval
   have input : ∀ {y' : ℝ}, |o.index y' - o.index c.y| ≤ U / 2 → Build.PartsInput o o.factor limit v (E * o.factor + U / 2) y' :=
     fun {y'} near => by
@@ -196,7 +196,7 @@ theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
       have := abs_sub ((v.p + (v.a * v.e + v.r) - c.y) * o.factor) (o.index y' - o.index c.y)
       rw [abs_mul, abs_of_pos f₀] at this
       linarith
-  refine ⟨.parts inRange o.factor limit v, ⟨hr, _, input (by rw [sub_self, abs_zero]; have := U_pos; positivity)⟩, fun hz => ?_,
+  refine ⟨.parts inRange o.factor limit v, ⟨hr, _, input (by rw [sub_self, abs_zero]; positivity)⟩, fun hz => ?_,
     j, h₁, h₂⟩
   obtain ⟨s, hs, hf, hd⟩ := narrow hz
   refine .inl ⟨s, hs, settles hf ?_⟩
@@ -318,7 +318,6 @@ theorem ddInputBound_ge (b : Build) (rd : DdReading) {bound x slope : ℝ} (hs :
   have hU := U_val
   have hη := η_pos
   have ηs : 0 ≤ η * slope := by positivity
-  have b₀ : 500 * η ≤ bound := by linarith
   unfold Machine.ddInputBound
   rcases rd.rel_cases with h | h
   · rw [ite_eq_left h, h]; simp; linarith
@@ -331,7 +330,6 @@ theorem ddInputBound_ge (b : Build) (rd : DdReading) {bound x slope : ℝ} (hs :
     have a₄ : (r * (1 - U) - η) * slope ≤ b.rnd r * slope := by gcongr
     have rs : 0 ≤ r * slope := by positivity
     have p₀ : 0.999 * (r * slope) - 2 * (η * slope) - 2 * η ≤ b.prod 33 (b.rnd r) slope := by
-      have : 0 ≤ b.rnd r * slope := by positivity
       rw [hU] at *; linarith
     have s₀ : 0 ≤ bound + b.prod 33 (b.rnd r) slope := by linarith
     have a₅ := rnd_ge b s₀
@@ -358,10 +356,7 @@ theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : �
   cases rd with
   | exact => exact ⟨hv, h₀, hU, by change |v - f x| ≤ 1.187 * B at close; change |v - f x| ≤ 1.2 * B; linarith⟩
   | index p q j =>
-    obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-    have near := inputDouble_err b p₀ q₀ q₁ j
-    have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-    rw [← e'] at near
+    have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
     have m := move near
     change |v - f (b.inputDouble p q j)| ≤ _ at close
     change |f (b.inputDouble p q j) - f x| ≤ 1.1 * (1 / 2 ^ 50 * |b.inputDouble p q j| * slope) + _ at m
@@ -372,11 +367,7 @@ theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : �
     have a₁ := rnd_ge b X₀
     have a₂ := prod_ge b 12 r₀ hs
     have a₃ : (X * (1 - U) - η) * slope ≤ b.rnd X * slope := by gcongr
-    have Q₀ : 0 ≤ b.prod 12 (b.rnd X) slope := by
-      unfold Machine.prod; split_ifs
-      · positivity
-      · exact b.rnd_nonneg (by positivity)
-    have Xs : 0 ≤ X * slope := by positivity
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd X) slope := b.prod_nonneg _ (by positivity)
     have small : 1000 * η ≤ B := (Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))).trans h₀
     have ge : B ≤ b.rnd (B + b.prod 12 (b.rnd X) slope) := by
       calc B = b.rnd B := (b.rnd_eq hB).symm
@@ -405,11 +396,7 @@ theorem fpInputBound_input (b : Build) {rd : Reading} (h : rd ≠ .exact) {B x s
     have a₁ := rnd_ge b Y₀
     have a₂ := prod_ge b 12 r₀ s₀
     have a₃ : (Y * (1 - U) - η) * slope ≤ b.rnd Y * slope := by gcongr
-    have Ys : 0 ≤ Y * slope := by positivity
-    have Q₀ : 0 ≤ b.prod 12 (b.rnd Y) slope := by
-      unfold Machine.prod; split_ifs
-      · positivity
-      · exact b.rnd_nonneg (by positivity)
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd Y) slope := b.prod_nonneg _ (by positivity)
     have a₄ := rnd_ge b (by linarith : 0 ≤ B + b.prod 12 (b.rnd Y) slope)
     rw [hU] at a₂ a₃ a₄; linarith
 
@@ -420,10 +407,7 @@ theorem fpInputBound_ge (b : Build) (rd : Reading) {B x slope : ℝ} (hB : IsDou
   | index p q j =>
     change B ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope)
     have r₀ : 0 ≤ b.rnd (1 / 2 ^ 50 * |x|) := b.rnd_nonneg (by positivity)
-    have Q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope := by
-      unfold Machine.prod; split_ifs
-      · positivity
-      · exact b.rnd_nonneg (by positivity)
+    have Q₀ : 0 ≤ b.prod 12 (b.rnd (1 / 2 ^ 50 * |x|)) slope := b.prod_nonneg _ (by positivity)
     calc B = b.rnd B := (b.rnd_eq hB).symm
       _ ≤ _ := b.rnd_mono (by linarith)
 
@@ -535,10 +519,10 @@ theorem quick_kernel_answer {c : Call} {o : Out} {inside : Bool} (hin : inside =
     change 5 * U * |b.rnd (v.a * v.e + v.r)| ≤ _
     have := abs_sub_abs_le_abs_sub (b.rnd (v.a * v.e + v.r)) (v.a * v.e + v.r)
     have m : |b.rnd (v.a * v.e + v.r)| ≤ (1 + U) * L + η := by
-      have : U * |v.a * v.e + v.r| ≤ U * L := by have := U_pos; gcongr
+      have : U * |v.a * v.e + v.r| ≤ U * L := by gcongr
       linarith
     have L₀ : 0 ≤ L := (abs_nonneg _).trans k
-    calc _ ≤ 5 * U * ((1 + U) * L + η) := by have := U_pos; gcongr
+    calc _ ≤ 5 * U * ((1 + U) * L + η) := by gcongr
       _ ≤ _ := by rw [hU] at h₁ ⊢; norm_num at h₁ ⊢; linarith
   · have hd : o.Dyadic := by
       unfold Machine.partsAnswer at hs
@@ -590,12 +574,19 @@ theorem one_input_quick {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o 
       exact quick_kernel_answer hin (narrow h₀) b hc (t.hdd h₀).1.lo_le (t.hdd h₀).1.hi_ge n h₁ h₂ h₃ h
   · exact (hf b s h).imp id (.imp id .inr)
 
+/-- A value other than 0 is at least its argument's least step. -/
+theorem inv_den_le {x : ℚ} (h : x ≠ 0) {n : ℕ} (hd : x.den ≤ 2 ^ n) : 1 / 2 ^ n ≤ |(x : ℝ)| := by
+  have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
+  have n₁ : (1 : ℝ) ≤ |(x.num : ℝ)| := by rw [← Int.cast_abs]; exact_mod_cast Int.one_le_abs (Rat.num_ne_zero.2 h)
+  have d₁ : (x.den : ℝ) ≤ 2 ^ n := by exact_mod_cast hd
+  rw [Rat.cast_def x, abs_div, abs_of_pos d₀]
+  gcongr
+
 /-- Near 0, within 9/20 of a notch, an interval that keeps the value's sign decides. -/
 theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1)
     (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 0.001) (gap : 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|)
     (small : |y| * o.factor ≤ 9 / 20) : (o.decide a).isSome := by
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
   obtain ⟨l₁, l₂⟩ := hh.le
   have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
@@ -611,7 +602,6 @@ theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne :
         round_near hm (j := 0) (by rw [abs_lt]; push_cast; constructor <;> linarith [b₁.1, b₁.2])]
     · have hm' : o.mode.isNearest = false := by simpa using hm
       have h' := abs_le.1 h
-      have g₀ : 0 ≤ g := (abs_nonneg _).trans h
       rcases le_total 0 y with hp | hp
       · rw [abs_of_nonneg hp] at gap
         have p₁ : 0 < y' := by linarith [h'.1]
@@ -637,7 +627,6 @@ theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     (gap : t.dbl = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|) : t.Resolves y bound a := by
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   have half : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ U / 2 := g₂.trans (by rw [U_val]; norm_num)
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
   cases hb : t.dbl with
   | false => exact .inr ⟨hh, ne, by simp [hb], fun _ => half⟩
@@ -650,7 +639,6 @@ theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
       calc |y| = |value b - (value b - y)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
     have : U * |y| ≤ 1.01 * bound b := by
-      have : U * |y| ≤ U * (|value b| + 1.2 * bound b) := by have := U_pos; gcongr; linarith
       have : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
       rw [U_val] at *; linarith
     refine le_of_mul_le_mul_right ?_ f₀

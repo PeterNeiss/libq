@@ -24,7 +24,6 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
   have tiny : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 ^ 66 := by
     have : (1 : ℝ) / 2 ^ 66 = 2 ^ (-66 : ℤ) := by norm_num
     rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  have small : (1 : ℝ) / 2 ^ 66 ≤ 1 / 2 := by norm_num
   have hU := U_val
   have pos : ∀ j : ℤ, 0 < j → |b.inputDouble p q j - j * p / q| ≤ 4.01 * U * |b.inputDouble p q j| := fun j hj => by
     have j₁ : (1 : ℝ) ≤ j := by exact_mod_cast hj
@@ -185,6 +184,17 @@ noncomputable def Reading.double (b : Build) (x : ℚ) : Reading → ℝ
   | .exact => x
   | .index p q j => b.inputDouble p q j
 
+/-- The double read for `x`, and how near it is. -/
+theorem reading_near (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) :
+    IsDouble (rd.double b x) ∧ |rd.double b x - x| ≤ 1 / 2 ^ 50 * |rd.double b x| := by
+  cases rd with
+  | exact => exact ⟨h, by simp only [Reading.double, sub_self, abs_zero]; positivity⟩
+  | index p q j =>
+    obtain ⟨p₀, q₀, -, q₁, e⟩ := h
+    have near := inputDouble_err b p₀ q₀ q₁ j
+    rw [show (j * p / q : ℝ) = x by rw [e]; push_cast; rfl] at near
+    exact ⟨b.rnd_double _, near⟩
+
 /-- The precisions of `evaluate`: the start `W`, two doublings, and the deep step where it goes further. -/
 def precisions (W deepExtra : ℕ) : List ℕ :=
   [W, 2 * W, 4 * W] ++ if 4 * W < W + min deepExtra 2048 then [W + min deepExtra 2048] else []
@@ -222,7 +232,6 @@ theorem decide_of_fp' (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv
     (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) {j : ℤ}
     (hj : b.fpDecide o v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
     (hn : |v - y| + 2 * a.error * 2 ^ (-a.scale) ≤ 5 / 4 * bound) : (o.decide a).isSome := by
-  have hs : (0 : ℝ) < 2 ^ (-a.scale) := by positivity
   obtain ⟨l₁, l₂⟩ := ha.le
   -- both ends are values that the kernel's result decides too
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j := fun n h => by

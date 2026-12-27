@@ -99,11 +99,8 @@ theorem logSeries_err' {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} 
 theorem logFixed_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {a da : ℕ} {A : ℝ} (ha : 2 ^ S ≤ a)
     (hA : |(a : ℝ) - A * 2 ^ S| ≤ da) (hd : 1000 * da ≤ 2 ^ S) :
     |((logFixed S a da).1 : ℝ) - log A * 2 ^ S| ≤ (logFixed S a da).2 := by
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 hS
   have s₀ : (0 : ℝ) < 2 ^ S := by linarith
-  have a₀ : (2 : ℝ) ^ S ≤ a := by exact_mod_cast ha
   have hd' : 1000 * (da : ℝ) ≤ 2 ^ S := by exact_mod_cast hd
   have z : S + 1 ≤ a.size := Nat.lt_size.2 ha
   obtain ⟨b, hb⟩ : ∃ b, a.size = S + 1 + b := ⟨a.size - (S + 1), by omega⟩
@@ -161,7 +158,7 @@ theorem logFixed_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {a da : ℕ
       linarith
     have s := logSeries_err' hS hS' (m := (m : ℤ)) (by rw [Int.cast_natCast]; exact h₁) (by rw [Int.cast_natCast]; exact h₂) M₀ near
     have l := ln2Q_err (W := S) (by omega)
-    have A₀ : 0 < A := by rw [hM, le_div_iff₀ p] at M₀; have : 0 < 0.7 * (2 : ℝ) ^ k := by positivity
+    have A₀ : 0 < A := by rw [hM, le_div_iff₀ p] at M₀
                           linarith
     have lA : log A = log M + k * log 2 := by rw [hM, log_div A₀.ne' p.ne', log_pow]; ring
     rw [lA]; push_cast
@@ -171,12 +168,7 @@ theorem logFixed_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {a da : ℕ
       rw [abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ k)]; gcongr
     rw [e]
     refine (abs_add_le _ _).trans ?_
-    have := (Nat.cast_nonneg (da / 2 ^ k) : (0 : ℝ) ≤ ((da / 2 ^ k : ℕ) : ℝ))
     linarith
-  have pb : (0 : ℝ) < 2 ^ b := by positivity
-  have f₁ : ((a / 2 ^ b : ℕ) : ℝ) * 2 ^ b ≤ a := by exact_mod_cast Nat.div_mul_le_self a (2 ^ b)
-  have f₂ : (a : ℝ) < ((a / 2 ^ b : ℕ) : ℝ) * 2 ^ b + 2 ^ b := by
-    exact_mod_cast Nat.lt_div_mul_add (a := a) (b := 2 ^ b) (by positivity)
   have l₁' : (2 : ℝ) ^ S ≤ ((a / 2 ^ b : ℕ) : ℝ) := by
     have : 2 ^ S ≤ a / 2 ^ b := by rw [Nat.le_div_iff_mul_le (by positivity), ← pow_add]; exact l₁
     exact_mod_cast this
@@ -208,19 +200,14 @@ theorem rsqrtStep_err {S m y : ℕ} {M ρ : ℝ} (hm : (m : ℝ) = M * 2 ^ S) (M
   have P : (0 : ℝ) < 2 ^ S := by positivity
   have hP : 0 < 2 ^ S := by positivity
   have s₂ : √M * √M = M := mul_self_sqrt (by linarith)
-  have s₀ : 0 < √M := sqrt_pos.2 (by linarith)
   have s₁ : √M ≤ 2 := sqrt_le_iff.2 ⟨by norm_num, by linarith⟩
-  have y₀ : (0 : ℝ) ≤ y := by positivity
   set s := √M
   obtain ⟨Y, hY⟩ : ∃ Y : ℝ, Y = y / 2 ^ S := ⟨_, rfl⟩
   have yY : (y : ℝ) = Y * 2 ^ S := by rw [hY]; field_simp
-  have Y₀ : 0 ≤ Y := by rw [hY]; positivity
   have z : (y : ℝ) * s / 2 ^ S = Y * s := by rw [hY]; ring
   rw [z] at hy
   set Z := Y * s with hZ
   obtain ⟨z₁, z₂⟩ := abs_le.1 hy
-  have Z₀ : 0 ≤ Z := by positivity
-  have Z₁ : Z ≤ 1.000001 := by norm_num at hρ; linarith
   have Z₂ : 0.999999 ≤ Z := by norm_num at hρ; linarith
   -- the three floors
   obtain ⟨a₁, a₂⟩ := natDiv_near (y * y) hP
@@ -260,7 +247,6 @@ theorem rsqrtStep_err {S m y : ℕ} {M ρ : ℝ} (hm : (m : ℝ) = M * 2 ^ S) (M
     have h₁ : f * s ≤ Y * (3 * 2 ^ S - c) / 2 * s := by gcongr; linarith
     have h₂ : Y * (3 * 2 ^ S - c) / 2 * s = Z * (3 * 2 ^ S - c) / 2 := by rw [hZ]; ring
     have h₃ : Z * (3 * 2 ^ S - c) ≤ Z * (3 * 2 ^ S - (Z * Z * 2 ^ S - 5)) := by gcongr
-    have h₄ : Z * 5 ≤ 1.000001 * 5 := by gcongr
     rw [h₂] at h₁; linarith
   have low : (Z * (3 - Z * Z) / 2) * 2 ^ S - 2 ≤ f * s := by
     have h₁ : (Y * (3 * 2 ^ S - c) / 2 - 1) * s ≤ f * s := by gcongr; linarith
@@ -345,12 +331,10 @@ theorem rsqrtSeed_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M 
       _ = _ := by ring
   have u₂ : 2 ^ S - 2 ≤ y * s := by
     have h₁ : (2 ^ S * 2 ^ 30 / q - 1) * s ≤ y * s := by gcongr; linarith
-    have h₂ : 2 ^ S * 2 ^ 30 / q * s = 2 ^ S * (s * 2 ^ 30 / q) := by ring
     have h₃ : 1 ≤ s * 2 ^ 30 / q := by rw [le_div_iff₀ q₀]; linarith
     have h₄ : 2 ^ S * 1 ≤ 2 ^ S * (s * 2 ^ 30 / q) := by gcongr
     have h₅ : (2 ^ S * 2 ^ 30 / q - 1) * s = 2 ^ S * (s * 2 ^ 30 / q) - s := by ring
     rw [h₅] at h₁; linarith
-  have : (0 : ℝ) ≤ 1.2 / 2 ^ 30 * 2 ^ S := by positivity
   rw [abs_le]; constructor <;> linarith
 
 /-- **`rsqrt_q`** for m from 0.7 to 4: within 2.7 units of 1/√m, relatively. -/
@@ -378,9 +362,7 @@ theorem rsqrtQ_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M * 2
       set y := (rsqrtStep S m)^[k] (rsqrtSeed S m)
       set ρ := |(y : ℝ) * √M / 2 ^ S - 1|
       set q : ℝ := (1 / 2) ^ (29 * 2 ^ k) with hq
-      have q₀ : 0 ≤ q := by positivity
       have q₁ : q ≤ (1 / 2) ^ 29 := pow_le_pow_of_le_one (by norm_num) (by norm_num) (by nlinarith [Nat.one_le_two_pow (n := k)])
-      have ρ₀ : 0 ≤ ρ := abs_nonneg _
       rw [← hp] at P₀ P₁
       norm_num at q₁ P₁
       have h := rsqrtStep_err hm M₀ M₁ (le_refl ρ) (by norm_num; linarith)
@@ -391,7 +373,6 @@ theorem rsqrtQ_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M * 2
       have h₂ : (1.51 * ρ) * (1.51 * ρ) ≤ (q + p) * (q + p) := by gcongr
       have h₃ : q * p ≤ 1 / 536870912 * p := by gcongr
       have h₄ : p * p ≤ 1 / 4194304 * p := by gcongr
-      have h₅ : 1.51 * (1.51 * ρ ^ 2) = 1.51 * ρ * (1.51 * ρ) := by ring
       linarith
   have last := key (rsqrtSteps S)
   have n : S + 4 ≤ 29 * 2 ^ rsqrtSteps S := by
@@ -418,15 +399,12 @@ theorem ahypScale_le {bits mag W : ℕ} (hb : 2 * bits + mag ≤ 2 ^ 12) (hW : W
   have : (2 * bits + mag).size ≤ 13 := Nat.size_le.2 (by omega)
   unfold ahypScale; omega
 
-theorem scale_big {S : ℕ} (hS : 24 ≤ S) : (16777216 : ℝ) ≤ 2 ^ S := by
-  calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-    _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+theorem scale_big {S : ℕ} (hS : 24 ≤ S) : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 hS
 
 /-- A scaled input that is at least 0. -/
 theorem toScale_nat {x : ℚ} (hx : 0 ≤ x) (S : ℕ) : |(((toScale x S).toNat : ℕ) : ℝ) - x * 2 ^ S| ≤ 1 / 2 := by
   have h := toScale_err x S
   rw [zpow_natCast] at h
-  have x₀ : (0 : ℝ) ≤ x := by exact_mod_cast hx
   have n : 0 ≤ toScale x S := by
     have : (-1 : ℝ) < toScale x S := by
       have := (abs_le.1 h).1
@@ -514,7 +492,6 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
     rw [hM, div_le_iff₀ P]; refine m₁.trans ?_; rw [div_le_iff₀ Q]; exact l₂
   have r := rsqrtQ_err hS mM (by linarith) M₂
   -- √m against √C/2^h
-  have T₀ : 0 < √C := sqrt_pos.2 (by linarith)
   set T := √C / 2 ^ h with hT
   have Tp : 0 < T := by positivity
   have TT : T * T = C / 2 ^ (2 * h) := by rw [hT, HH, div_mul_div_comm, mul_self_sqrt (by linarith)]
@@ -605,7 +582,6 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
         push Not at hc
         have : (a : ℝ) * a < 4096 * 4096 := by gcongr
         linarith
-      have A₂ : 4095 ≤ A * 2 ^ S := by linarith
       have : (2 : ℝ) ^ S ≤ v := by
         have low := (abs_le.1 total).1
         rcases Nat.eq_zero_or_pos h with h₀ | h₀
@@ -724,7 +700,6 @@ theorem acoshCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
   have hS : 24 ≤ ahypScale bits mag W := by omega
   have ha := toScale_nat (by linarith : 0 ≤ x) (ahypScale bits mag W)
   have x₁' : (1 : ℝ) ≤ x := by exact_mod_cast x₁
-  have r₀ : 0 ≤ x ^ 2 - 1 := by nlinarith
   have r₀' : (0 : ℝ) ≤ (x : ℝ) ^ 2 - 1 := by nlinarith
   unfold acoshCore
   dsimp only

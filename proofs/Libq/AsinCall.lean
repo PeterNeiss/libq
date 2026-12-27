@@ -29,7 +29,7 @@ noncomputable def arcCall (acos : Bool) (x : ℚ) (bits W : ℕ) (quick : ℕ �
 
 theorem arcsin_gap {x : ℚ} (h : x ≠ 0) (x₁ : |(x : ℝ)| ≤ 1) {bits : ℕ} (hd : x.den ≤ 2 ^ bits) :
     1 / 2 ^ (bits + 2) ≤ |arcsin x| := by
-  have f := rat_far h hd
+  have f := inv_den_le h hd
   have k : |(x : ℝ)| ≤ |arcsin x| := by
     obtain ⟨a₁, a₂⟩ := abs_le.1 x₁
     rcases le_total 0 (x : ℝ) with h₀ | h₀
@@ -46,7 +46,7 @@ theorem arccos_gap {x : ℚ} (h : x ≠ 1) (x₁ : |(x : ℝ)| ≤ 1) {bits : �
     have d := Rat.sub_den_dvd 1 x
     rw [show (1 : ℚ).den = 1 from rfl, one_mul] at d
     exact (Nat.le_of_dvd x.den_pos d).trans hd
-  have f := rat_far (sub_ne_zero.2 h.symm) hd'
+  have f := inv_den_le (sub_ne_zero.2 h.symm) hd'
   push_cast at f
   obtain ⟨a₁, a₂⟩ := abs_le.1 x₁
   rw [abs_of_nonneg (by linarith)] at f
@@ -61,7 +61,6 @@ theorem arccos_gap {x : ℚ} (h : x ≠ 1) (x₁ : |(x : ℝ)| ≤ 1) {bits : �
   have t₁ : (1 : ℝ) / 2 ^ (bits + 2) ≤ 1 := by rw [div_le_one (by positivity)]; exact one_le_pow₀ (by norm_num)
   have t₂ : θ ^ 2 ≤ 1 / 2 ^ (bits + 2) := by nlinarith
   have e : (1 : ℝ) / 2 ^ (bits + 2) = 1 / 4 * (1 / 2 ^ bits) := by rw [pow_add]; field_simp; norm_num
-  have : (0 : ℝ) < 1 / 2 ^ bits := by positivity
   linarith
 
 /-! ## The two functions -/
@@ -89,7 +88,7 @@ theorem arc_determinism (acos : Bool) {o : Out} {inRange : Bool}
       ∨ (qu = true ∧ b.QuickAnswers o inRange lo hi qMargin qBound limit (b.quickArcParts acos (x : ℝ)) s))
     (b₁ b₂ : Build) : (arcCall acos x bits W quick).result o fast b₁ = (arcCall acos x bits W quick).result o fast b₂ := by
   have holds : inRange = true → o.Holds (arcCall acos x bits W quick).y := fun hi => by
-    have π₁ := pi_lt_d2; have π₀ := pi_pos
+    have π₁ := pi_lt_d2
     have a : (if acos then -4 else -2 : ℝ) ≤ arcFn acos x ∧ arcFn acos x ≤ (if acos then 4 else 2) := by
       unfold arcFn
       cases acos

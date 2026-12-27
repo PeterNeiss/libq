@@ -141,8 +141,6 @@ theorem coshValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   set ε := 1.17 * ((expRel N : ℚ) : ℝ)
   have hU := U_val
   have U₀ := U_pos
-  have P := exp_pos x
-  have Q := exp_pos (-x)
   have ed : IsDouble e := b.rnd_double _
   have C : cosh x = (exp x + exp (-x)) / 2 := cosh_eq x
   have S : sinh x = (exp x - exp (-x)) / 2 := sinh_eq x
@@ -214,7 +212,6 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   have ed : IsDouble e := b.rnd_double _
   have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
   have T : tanh x = (E - 1) / (E + 1) := by
-    have p := exp_pos x
     have q : exp x * exp (-x) = 1 := by rw [← exp_add]; simp
     rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, hE, exp_add, div_div_div_cancel_right₀ (by norm_num), div_eq_div_iff (by positivity) (by positivity)]
     linear_combination (-2 * exp x) * q
@@ -239,7 +236,6 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     rw [s, abs_div, abs_of_pos d0, div_le_iff₀ d0]
     have m := abs_mul_le (le_refl |w|) d₁
     rw [wn] at n₁
-    have Uw : 0 ≤ U * |w| := by have := U_pos; positivity
     calc _ ≤ |n - (e - 1)| + |w * (d - (e + 1))| := abs_sub _ _
       _ ≤ 2 * (U * |w|) * (e + 1) := by linarith
       _ ≤ 2.001 * U * |w| * (0.999999 * (e + 1)) := by
@@ -258,7 +254,6 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   rw [abs_sub_comm] at v₃
   -- e's error
   have m : |w - tanh x| ≤ 0.501 * ε := by
-    have E1 : 0 < E + 1 := by linarith
     have s : w - tanh x = 2 * (e - E) / ((e + 1) * (E + 1)) := by rw [hw, T]; field_simp; ring
     rw [s, abs_div, abs_mul, abs_two, abs_of_pos (by positivity : 0 < (e + 1) * (E + 1)), div_le_iff₀ (by positivity)]
     have low : 0.9997 * (E + 1) ≤ e + 1 := by
@@ -368,12 +363,10 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   have az : |a| = a := abs_of_nonneg a₀
   have z₂ : |z| ≤ 0.48047 := by have := abs_sub_abs_le_abs_sub z (a * a); rw [hU] at z₁ hη'; linarith
   have g₃ : |g| ≤ P + H := by have := abs_sub_abs_le_abs_sub g G; linarith
-  have g₄ : |g| ≤ 0.1801 := g₃.trans (by norm_num at f₂ f₄; linarith)
   have r₁ := b.rnd_err (a * z)
   have m₀ := abs_mul_le (by rw [az] : |a| ≤ a) z₂
   set k := b.rnd (a * z)
   have k₁ : |k - a * z| ≤ 0.48048 * U * a + η := by rw [hU] at *; linarith
-  have m₁ := abs_mul_le k₁ g₄
   have m₂ := abs_mul_le (abs_mul_le (by rw [az] : |a| ≤ a) (z₁.trans (by rw [hU] at *; linarith : _ ≤ 0.48047 * U))) g₃
   have m₃ := abs_mul_le (abs_mul_le (by rw [az] : |a| ≤ a) aa) g₂
   have m₄ := abs_mul_le k₁ g₃
@@ -389,7 +382,6 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   set v := b.rnd (k * g + a)
   have S₀ : 0 ≤ sinh a := a₀.trans aS
   have τ₀ : 0 ≤ τ := by positivity
-  have τ₁ : τ ≤ 1 / 10 ^ 14 := f₅
   -- before the last rounding
   have near : |k * g + a - sinh a| ≤ a * (0.4805 * (2.002 * U * (P + H) + H) + 1.1 * τ) + η := by
     have e : k * g + a - sinh a = (k * g - a * (a * a) * G) - (sinh a - (a + a * (a * a) * G)) := by ring
@@ -397,13 +389,10 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   set ρ := 0.4805 * (2.002 * U * (P + H) + H) + 1.1 * τ with hρ
   have UH : U * H ≤ 0.001 * H := by gcongr; rw [hU]; norm_num
   have UP : 0 ≤ U * P := by positivity
-  have ρ₀ : 0 ≤ ρ := by positivity
   have ρ₁ : ρ ≤ 0.001 := by
     have up : U * P ≤ 1e-15 := by
       calc U * P ≤ U * 1 := by gcongr; norm_num at f₄; linarith
         _ ≤ _ := by rw [hU]; norm_num
-    have h₃ : H ≤ 1e-15 := f₂.trans (by norm_num)
-    have t₃ : τ ≤ 1e-14 := τ₁.trans (by norm_num)
     rw [hρ]; linarith
   have aρ : a * ρ ≤ sinh a * ρ := by gcongr
   have size : |k * g + a| ≤ 1.001 * sinh a + η := by
@@ -464,15 +453,6 @@ theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   have UE : 0 ≤ U * E := by positivity
   have εI : ε * I ≤ ε * (0.250000003 * E) := by gcongr
   have UI : U * I ≤ U * (0.250000003 * E) := by gcongr
-  have m : |e - i| ≤ 1.001 * E := by
-    have m₁ := abs_sub_abs_le_abs_sub (e - i) (E - I)
-    have : |(e - i) - (E - I)| ≤ |e - E| + |i - I| := by
-      calc _ = |(e - E) - (i - I)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    have : |E - I| ≤ E := by rw [abs_of_nonneg (by linarith)]; linarith
-    have : ε * E ≤ 0.00024 * E := by gcongr
-    have : U * E ≤ 1e-9 * E := by gcongr; rw [hU]; norm_num
-    linarith
   have m' : |e - i| ≤ (E - I) + (ε * E + (1.001 * ε + 1.001 * U) * I) := by
     have m₁ := abs_sub_abs_le_abs_sub (e - i) (E - I)
     have : |(e - i) - (E - I)| ≤ |e - E| + |i - I| := by
@@ -502,7 +482,6 @@ theorem sinhSharp_err (b : Build) {N NS : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13
   have hη := η_pos
   set K := max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U)
   have c : ((ln2Full : ℚ) : ℝ) ≤ 0.69315 := by norm_num [ln2Full]
-  have S₀ : 0 ≤ sinh |x| := sinh_nonneg_iff.2 (abs_nonneg x)
   have main : |(if |x| < ((ln2Full : ℚ) : ℝ) then b.sinhSeries NS |x| else b.sinhPlain N |x|) - sinh (|x|)| ≤ K * sinh |x| + 3 * η := by
     split_ifs with h
     · refine (sinhSeries_err b h₃ h₄ (abs_nonneg x) (h.le.trans c)).trans ?_

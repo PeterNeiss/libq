@@ -19,19 +19,17 @@ open Real
 /-- |x| as `a`: at most 1, and 1 exactly or U/2 below it. -/
 theorem arcAbs_facts {a : DD ℝ} (o : a.Ok) (n : a.Ones) (h₀ : 0 ≤ a.hi) (h₁ : a.hi < 1 ∨ (a.hi = 1 ∧ a.lo = 0)) :
     0 ≤ a.val ∧ a.val ≤ 1 ∧ ((a.hi = 1 ∧ a.lo = 0) ∨ 0.49 * U ≤ 1 - a.val) := by
-  have hU := U_val; have U₀ := U_pos
+  have hU := U_val
   have v₀ := DD.val_nonneg o h₀
   have sm := o.small
   rw [abs_of_nonneg h₀] at sm
   have e : a.val = a.hi + a.lo := rfl
   have l₁ := (abs_le.1 sm).2
   have l₂ := le_abs_self a.lo
-  have l₃ := neg_abs_le a.lo
   rcases h₁ with h | ⟨h, l⟩
   · have key : a.val ≤ 1 ∧ 0.49 * U ≤ 1 - a.val := by
       rcases le_total a.hi (1 / 2) with h' | h'
-      · have : U * a.hi ≤ U * (1 / 2) := mul_le_mul_of_nonneg_left h' U₀.le
-        rw [hU] at *; constructor <;> linarith
+      · rw [hU] at *; constructor <;> linarith
       · have b₁ := o.hi.below_one h
         have n₁ := n.1
         rcases le_total a.val 1 with c | c
@@ -93,9 +91,6 @@ theorem arcSquare_err (b : Build) {a : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (h
   have Pe' : |P - 2 * a.hi * a.lo| ≤ 2.0001 * (U * U) := by
     have : U * |2 * a.hi * a.lo| ≤ U * (2 * U) := by gcongr
     linarith
-  have pl' : |p.lo| ≤ U + 2 * η := by
-    have : U * (a.hi * a.hi) ≤ U * 1 := by gcongr
-    linarith
   have pP : |p.lo + P| ≤ 3.0001 * U := by
     have := abs_add_le p.lo P
     have : |P| ≤ |2 * a.hi * a.lo| + |P - 2 * a.hi * a.lo| := by
@@ -127,7 +122,6 @@ theorem arcSquare_err (b : Build) {a : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (h
       unfold DD.val at *; linear_combination hv'
     rw [id]
     have lo2 : a.lo ^ 2 ≤ U * U := by
-      have : |a.lo| ≤ U := sm.trans (by nlinarith)
       nlinarith [sq_abs a.lo, abs_nonneg a.lo]
     have := abs_sub_comm (a.hi * a.hi) p.val
     calc _ ≤ |e - (h.lo - c)| + |c - (p.lo + P)| + |P - 2 * a.hi * a.lo| + |a.hi * a.hi - p.val| + |a.lo ^ 2| := by
@@ -154,7 +148,6 @@ theorem arcSquare_err (b : Build) {a : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (h
       rw [he, hhi]; unfold DD.val; ring
     rw [id]
     have lo2 : a.lo ^ 2 ≤ U * U := by
-      have : |a.lo| ≤ U := sm.trans (by nlinarith)
       nlinarith [sq_abs a.lo, abs_nonneg a.lo]
     have := abs_sub_comm (a.hi * a.hi) p.val
     calc _ ≤ |c - (p.lo + P)| + |P - 2 * a.hi * a.lo| + |a.hi * a.hi - p.val| + |a.lo ^ 2| := by
@@ -176,7 +169,7 @@ set_option maxHeartbeats 1000000 in
 theorem arcRoot_err (b : Build) {a : DD ℝ} (o : a.Ok) (n : a.Ones) (h₀ : 0 ≤ a.hi) (h₁ : a.hi < 1 ∨ (a.hi = 1 ∧ a.lo = 0)) :
     (b.ddSqrt (arcSquare b a)).Ok ∧ 0 ≤ (b.ddSqrt (arcSquare b a)).hi
       ∧ |(b.ddSqrt (arcSquare b a)).val - √(1 - a.val ^ 2)| ≤ 1 / 2 ^ 75 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have U₀ := U_pos
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
   obtain ⟨v₀, v₁, ex | far⟩ := arcAbs_facts o n h₀ h₁
@@ -437,7 +430,7 @@ theorem arcD_err (b : Build) {a w s c : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (
     rw [abs_sub_comm] at qv rv
     linarith
   have dh : |d.hi| ≤ 0.0173 := by
-    have := dO.small; have := abs_add_le d.hi d.lo
+    have := dO.small
     have k : |d.hi| ≤ |d.hi + d.lo| + |d.lo| := by
       calc |d.hi| = |(d.hi + d.lo) - d.lo| := by ring_nf
         _ ≤ _ := abs_sub _ _
@@ -487,8 +480,6 @@ theorem arcD_err (b : Build) {a w s c : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (
     have h₉ := abs_sub (x₁ + x₂ + x₃ + x₄ + x₅ + x₆ - x₇ - x₈ - x₉) x₁₀
     linarith
   refine (tri _ _ _ _ _ _ _ _ _ _).trans ?_
-  have : U * (6.03 * U) + U * (2.02 * U) + U * (2.0014 * U) + U * (4.003 * U) + U * (2.0003 * U) + U * (1.0001 * U)
-      + U * (2.0025 * U) + U * (1.0012 * U) = 20.0585 * (U * U) := by ring
   linarith
 
 end Libq

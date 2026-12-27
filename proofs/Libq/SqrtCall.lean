@@ -45,6 +45,22 @@ theorem fpDecide_zero (b : Build) {o : Out} {j : ℤ} (h : b.fpDecide o 0 0 = so
   simp only [zero_mul, abs_zero, z, n, Machine.prod, ite_self, add_zero, Int.floor_zero, Int.cast_zero, sub_self] at h
   split_ifs at h <;> simp_all
 
+/-- A reading of 0 is 0. -/
+theorem reading_zero (b : Build) {rd : Reading} (h : rd.Fits 0) : rd.double b 0 = 0 := by
+  obtain ⟨-, n, -, r₁⟩ := reading_rel b h
+  rw [Rat.cast_zero, sub_zero] at n
+  have : ((rd.rel : ℚ) : ℝ) * |rd.double b 0| ≤ 1 / 2 ^ 50 * |rd.double b 0| := by gcongr
+  exact abs_nonpos_iff.1 (by norm_num at this; linarith [abs_nonneg (rd.double b 0)])
+
+/-- Where the value and its bound are 0, the double tier's answer is the exact 0 of the table. -/
+theorem zero_answer {c : Call} {o : Out} (ex : c.exact = some 0) {b : Build} {s : Stored}
+    (h : (b.fpDecide o 0 0).bind (o.finish false) = some s) : ∃ n, c.tableEntry o n = some s := by
+  obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
+  have r : round o.mode (o.index ((0 : ℚ) : ℝ)) = 0 := by
+    rw [Rat.cast_zero, o.index_eq, zero_mul]; exact_mod_cast round_int o.mode 0
+  rw [fpDecide_zero b h₁, ← r] at h₂
+  exact ⟨0, by simp only [Call.tableEntry, ex]; exact congrArg some (o.finish_sound (by simp) h₂).symm⟩
+
 theorem sqrtCore_unit {x : ℚ} (hx : 0 ≤ x) {y : ℝ} (e : y = √x) (V : ℕ) :
     (sqrtCore x V).Holds y ∧ (sqrtCore x V).error = 1 ∧ (sqrtCore x V).scale = (V + 2 : ℕ) := by
   rw [e]; exact ⟨sqrtCore_holds hx V, rfl, rfl⟩
@@ -76,28 +92,13 @@ theorem sqrt_determinism {o : Out} {x : ℚ} (hx : 0 ≤ x) (x₀ : x = 0 ∨ 1 
     · exact .inl h
     · left
       obtain ⟨ho, hrd, -, -⟩ := hdbl hb
-      obtain ⟨-, n, r₀, r₁⟩ := reading_near b hrd
-      have X₀ : rd.double b 0 = 0 := by
-        by_contra hc
-        have p := abs_pos.2 hc
-        rw [Rat.cast_zero, sub_zero] at n
-        have : ((rd.rel : ℚ) : ℝ) * |rd.double b 0| ≤ 1 / 2 ^ 50 * |rd.double b 0| := by gcongr
-        norm_num at this; linarith
+      have X₀ := reading_zero b hrd
       have v₀ : b.root 0 = 0 := by rw [b.root_eq, sqrt_zero, b.rnd_eq isDouble_zero]
       have B₀ : sqrtFpBound b rel 0 rd = 0 := by
         unfold sqrtFpBound Machine.sqrtBound; rw [X₀, v₀]
         simp [Machine.prod, b.rnd_eq isDouble_zero]
       rw [X₀, v₀, B₀] at h
-      obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-      have j₀ := fpDecide_zero b h₁
-      refine ⟨0, ?_⟩
-      have r : round o.mode (o.index ((0 : ℚ) : ℝ)) = 0 := by
-        rw [Rat.cast_zero, o.index_eq, zero_mul]; exact_mod_cast round_int o.mode 0
-      unfold Call.tableEntry
-      rw [ex]
-      dsimp only
-      have fin := o.finish_sound (inRange := false) (s := s) (y := ((0 : ℚ) : ℝ)) (by simp) (by rw [r, ← j₀]; exact h₂)
-      exact congrArg some fin.symm
+      exact zero_answer ex h
     · exact .inr (.inr ⟨hb, true, h⟩)
   have y₀ : 0 < √(x : ℝ) := sqrt_pos.2 (by exact_mod_cast lt_of_le_of_ne hx xn.symm)
   refine rootLike_determinism (c := sqrtCall x near W quick) rfl hW hf' (sqrtCore_unit hx rfl) exact_eq hq (dbl := dbl)
@@ -109,7 +110,7 @@ theorem sqrt_determinism {o : Out} {x : ℚ} (hx : 0 ≤ x) (x₀ : x = 0 ∨ 1 
     have := (hdbl h).2.2.1.resolve_left xn
     refine le_sqrt_of_sq_le (le_trans ?_ this); norm_num
   · obtain ⟨-, hrd, a, c⟩ := hdbl h
-    obtain ⟨-, n, r₀, r₁⟩ := reading_near b hrd
+    obtain ⟨-, n, r₀, r₁⟩ := reading_rel b hrd
     exact sqrt_kernel b hr (a.resolve_left xn) c n r₀ r₁
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, h⟩
     · exact .inl h
@@ -134,7 +135,7 @@ noncomputable def ddHypotAttemptBound (b : Build) (rel : ℝ) (x y : ℚ) (rx ry
 /-- What the tiers read of an input that is 0 or far from the least doubles is so too. -/
 theorem reading_size (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) (x₀ : x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|) :
     rd.double b x = 0 ∨ 1 / 2 ^ 65 ≤ |rd.double b x| := by
-  obtain ⟨-, n, r₀, r₁⟩ := reading_near b h
+  obtain ⟨-, n, r₀, r₁⟩ := reading_rel b h
   have p := abs_nonneg (rd.double b x)
   have near : |rd.double b x - x| ≤ 1 / 2 ^ 50 * |rd.double b x| := n.trans (by gcongr)
   rcases x₀ with rfl | x₀
@@ -208,8 +209,8 @@ theorem hypot_determinism {o : Out} {x y : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 �
       · have := one _ c; have := sq_nonneg (x : ℝ); linarith
     · have := one _ a; have := sq_nonneg (y : ℝ); linarith
   · obtain ⟨-, fx, fy, a, c⟩ := hdbl h
-    obtain ⟨-, n, r₀, -⟩ := reading_near b fx
-    obtain ⟨-, m, s₀, -⟩ := reading_near b fy
+    obtain ⟨-, n, r₀, -⟩ := reading_rel b fx
+    obtain ⟨-, m, s₀, -⟩ := reading_rel b fy
     exact hypot_kernel b hr n m r₀ s₀ (reading_size b fx a) (reading_size b fy c)
   · obtain ⟨-, fx, fy⟩ := hdd h
     obtain ⟨oX, n, -⟩ := ddRead_near b fx

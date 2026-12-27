@@ -46,7 +46,6 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
     cases ten
     · simp only [Bool.false_eq_true, ↓reduceIte]; linarith
     · simp only [↓reduceIte]; have := lnB_ten_ge; linarith
-  have iB : 0 < 1 / lnB ten := by positivity
   have cn : (b.ddLogE ten).Near (1 / lnB ten) (3 / 2 ^ 105) := by
     have P : (0 : ℝ) < 2 ^ 136 := by positivity
     refine near_fixed b (by norm_num) (δ := 1.1 / 2 ^ 136) (V := 1.4428) ?_ ?_ (by norm_num)
@@ -56,7 +55,7 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
   set M : ℝ := if ten then 0.4343 else 1.4428 with hM
   have M₀ : 0.4343 ≤ M ∧ M ≤ 1.4428 := by rw [hM]; split_ifs <;> norm_num
   have ch : |c.hi| ≤ 1.00001 * M := (cn.hi_le C₁).trans (by norm_num; linarith)
-  have cl : |c.lo| ≤ U * (1.00001 * M) := cn.ok.small.trans (by have := U_pos; gcongr)
+  have cl : |c.lo| ≤ U * (1.00001 * M) := cn.ok.small.trans (by gcongr)
   have cv : |c.val| ≤ 1.00001 * M := (cn.val_le C₁).trans (by norm_num; linarith)
   have lx : |log x| ≤ 694 := by
     have xp : 0 < x := lt_of_lt_of_le (by positivity) x₀
@@ -82,7 +81,7 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
     rw [abs_mul]
     calc _ ≤ (U * |v.a * c.hi| + η) * |v.e| := by gcongr; exact b.rnd_err _
       _ = U * |v.a * c.hi * v.e| + η * |v.e| := by rw [abs_mul (v.a * c.hi) v.e]; ring
-      _ ≤ U * (2.22e-5 * (1.00001 * M)) + η * 2 := by have := U_pos; gcongr
+      _ ≤ U * (2.22e-5 * (1.00001 * M)) + η * 2 := by gcongr
       _ = _ := by ring
   have pc : |v.p * c.hi| ≤ 695 * (1.00001 * M) := abs_mul_le P ch
   have pl : |v.p * c.lo| ≤ 695 * (U * (1.00001 * M)) := abs_mul_le P cl
@@ -122,7 +121,7 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
       + U * (|r| + |b.rnd (v.a * c.hi) * v.e + r|) ≤ _
     have : 5.08e-21 * M + U * (1.1001e-7 * M + 2.2312e-5 * M) ≤ if ten then 3.4e-21 else 1.1e-20 := by
       rw [hM, hU]; split_ifs <;> norm_num
-    have : U * (|r| + |b.rnd (v.a * c.hi) * v.e + r|) ≤ U * (1.1001e-7 * M + 2.2312e-5 * M) := by have := U_pos; gcongr
+    have : U * (|r| + |b.rnd (v.a * c.hi) * v.e + r|) ≤ U * (1.1001e-7 * M + 2.2312e-5 * M) := by gcongr
     linarith
 
 /-! ## The call -/

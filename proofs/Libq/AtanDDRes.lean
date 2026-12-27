@@ -166,7 +166,6 @@ theorem ddOctant_err (b : Build) (full : Bool) {n d : DD ℝ} {q0 : ℝ} {oct : 
             _ ≤ _ := by rw [hU]; norm_num
         exact leanAngle_err b hs A.ok A.err B₀ B₁ (hB0.imp (fun h => ⟨h.1, tl⟩) id) tO.hi th₁ tl₁ tl₂
       · have hB : 0.0156 ≤ B := angleVal_ge ho jn (.inr (by omega))
-        have e : (1 : ℝ) / 2 ^ 135 ≤ 1e-40 := by norm_num
         refine leanAngle_err b hs A.ok A.err B₀ B₁ (.inr hB) d₁' (by linarith) (by linarith) ?_
         have : |t.hi| + |t.lo| ≤ 1 := by linarith
         calc |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 1e-40 * 1 ^ 2 := by gcongr; linarith
@@ -259,11 +258,6 @@ theorem one_val : (⟨1, 0⟩ : DD ℝ).val = 1 := by simp [DD.val]
 theorem inv_pow_le_one (k : ℕ) : (1 : ℝ) / 2 ^ k ≤ 1 := by
   rw [div_le_one (by positivity)]; exact one_le_pow₀ (by norm_num)
 
-theorem sign_mul_abs {v : ℝ} : (if v < 0 then -1 else 1) * |v| = v := by
-  split_ifs with h
-  · rw [abs_of_neg h]; ring
-  · rw [abs_of_nonneg (not_lt.1 h)]; ring
-
 set_option maxHeartbeats 1000000 in
 /-- **`kernels::atan`** at a double-double 0 or from 2^-257 to 2^381 in magnitude. -/
 theorem ddAtan_err (b : Build) (full : Bool) {X : DD ℝ} (o : X.Ok)
@@ -341,7 +335,6 @@ theorem ddAtan_result (b : Build) (size : DdAtanSize) {x : ℚ} (x₀ : x = 0 �
   obtain ⟨g₁, g₂, g₃⟩ := size.ge full
   have hη : 500 * η * (1 + 1) ≤ size.Angle full := by
     have h₁ : η ≤ 1 / 2 ^ 130 := η_tiny.trans (pow_le_pow' (by norm_num))
-    have : (1000 : ℝ) * (1 / 2 ^ 130) ≤ 1 / 2 ^ 120 := by norm_num
     linarith
   refine dd_result b hrd (f := arctan) k₁ g₃ k₂ (by linarith) zero_le_one hη (fun h => ?_)
   refine (arctan_lip _ _).trans (h.trans ?_)
@@ -399,14 +392,11 @@ theorem DD.val_eq_zero {X : DD ℝ} (o : X.Ok) (h : X.hi = 0) : X.val = 0 := by
   have l := o.small; rw [h, abs_zero, mul_zero] at l
   unfold DD.val; rw [h, abs_nonpos_iff.1 l, add_zero]
 
-theorem DD.hi_ne_zero {X : DD ℝ} (o : X.Ok) (h : X.val ≠ 0) : X.hi ≠ 0 := fun h' => h (DD.val_eq_zero o h')
-
 set_option maxHeartbeats 2000000 in
 /-- **`kernels::atan2`** at double-doubles each 0 or from 2^-257 to 2^381 in magnitude. -/
 theorem ddAtan2_err (b : Build) (full : Bool) {Y X : DD ℝ} (oY : Y.Ok) (oX : X.Ok)
     (hY : Y = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |Y.hi| ∧ |Y.hi| ≤ 2 ^ 381)) (hX : X = ⟨0, 0⟩ ∨ (1 / 2 ^ 257 ≤ |X.hi| ∧ |X.hi| ≤ 2 ^ 381)) :
     (b.ddAtan2 full Y X).Ok ∧ |(b.ddAtan2 full Y X).val - atan2R Y.val X.val| ≤ angleBound full := by
-  have U₀ := U_pos; have hη := η_pos
   unfold Machine.ddAtan2; dsimp only
   rw [timesSign_eq_signed Y, timesSign_eq_signed X]
   obtain ⟨Ao, Av, Ah⟩ := ddSigned_abs oY
@@ -528,7 +518,6 @@ theorem ddAtan2_result (b : Build) (size : DdAtanSize) {y x : ℚ} (y₀ : y = 0
     _ ≤ angleBound full + 0.51 * (((ry.rel : ℚ) : ℝ) * (1 + 2 * U) + ((rx.rel : ℚ) : ℝ) * (1 + 2 * U)) := add_le_add k₂ m
     _ ≤ _ := by
       have h₁ : η ≤ 1 / 2 ^ 130 := η_tiny.trans (pow_le_pow' (by norm_num))
-      have : (1 / 2 ^ 130 : ℝ) ≤ 1e-3 * (1 / 2 ^ 120) := by norm_num
       push_cast at Bl ⊢
       rw [hU] at Bl ⊢
       linarith

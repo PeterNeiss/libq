@@ -61,7 +61,6 @@ theorem tanCore_deep {Mag E KMax W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (hE
       nlinarith
     have sc : |Real.sin x| = |Real.tan x| * |Real.cos x| := by rw [tan_eq_sin_div_cos, abs_div]; field_simp
     have big : (2 : ℝ) ^ 222 ≤ 2 ^ (V + KMax + 14) := pow_le_pow_right₀ (by norm_num) (by omega)
-    have c₀ := abs_nonneg (Real.cos x)
     have : 1 * 2 ^ 222 ≤ (2 : ℝ) ^ 88 * 40 := by
       calc 1 * (2 : ℝ) ^ 222 ≤ (|Real.sin x| + |Real.cos x|) * 2 ^ (V + KMax + 14) := by gcongr
         _ = (1 + |Real.tan x|) * (|Real.cos x| * 2 ^ (V + KMax + 14)) := by rw [sc]; ring
@@ -132,7 +131,6 @@ theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : 
     change o.store j = o.correct (Real.tan x)
     rcases tanCore_spec (KMax := KMax) hMag (mem_precisions hW hV) hx' with ⟨h, -⟩ | ⟨h, p⟩ | ⟨h, p⟩ | ⟨h, -⟩
     · -- unresolved decides nothing
-      have e₀ : (tanCore Mag KMax x V).error ≠ 0 := by rw [h]; norm_num
       simp [Out.settle, Out.decide, h] at hj
     · have : o.exactIndex 1 (-(KMax + 2 : ℤ)) = j := by simpa [Out.settle, Out.decide, h] using hj
       rw [← this]; exact standIn_store (fun h => absurd h hw) (fun _ => hK) p

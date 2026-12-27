@@ -18,7 +18,6 @@ open Real
 /-- e^(c·x) with 0 ≤ c ≤ 1: exp, and exp2 with c = ln 2. -/
 theorem exp_mul_move {c x x' X : ℝ} (hc : 0 ≤ c) (hc' : c ≤ 1) (h : |x' - x| ≤ X) (hX : X ≤ 1 / 1000) :
     |exp (c * x') - exp (c * x)| ≤ exp (c * x') * (1.001 * X) := by
-  have X₀ := (abs_nonneg _).trans h
   have e : exp (c * x') - exp (c * x) = -(exp (c * x') * (exp (c * (x - x')) - 1)) := by
     rw [mul_sub, ← exp_add]; ring_nf
   have d : |c * (x - x')| ≤ X := by
@@ -41,7 +40,6 @@ theorem expLike_fp (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {c v R
   have hη := η_pos
   have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
   have Uv : 1.4 * (U * v) ≤ Rel * v := by rw [← mul_assoc]; gcongr
-  have UV₀ : 0 ≤ U * v := mul_nonneg U_pos.le v₀
   have va : |v| = v := abs_of_nonneg v₀
   have ηU : η ≤ 1 / 1000000 * U * U := by have := Build.η_le_U; linarith
   have ηv : η * v ≤ 1 / 1000000 * (U * v) := by
@@ -53,7 +51,6 @@ theorem expLike_fp (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {c v R
   refine fp_result b (f := fun t => exp (c * t)) hrd hv (b.rnd_double _) t₁ (by rw [va]; linarith) (abs_nonneg _)
     (by rw [va]; linarith) (by linarith) (fun near => ?_)
   set X := 1 / 2 ^ 50 * |rd.double b x|
-  have X₀ : 0 ≤ X := by positivity
   have X₁ : X ≤ 1 / 1000 := by
     change 1 / 2 ^ 50 * |rd.double b x| ≤ _
     calc _ ≤ 1 / 2 ^ 50 * (1100 : ℝ) := by gcongr
@@ -89,7 +86,6 @@ theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K
   have hη := η_pos
   have vp : 0 < v.hi := lt_of_lt_of_le (by positivity) v₀
   have va : |v.hi| = v.hi := abs_of_pos vp
-  have Kp : 0 < K := lt_of_lt_of_le (by positivity) K₀
   have Kv : 0 ≤ K * v.hi := by positivity
   have ηK : 500 * η * v.hi ≤ 1e-6 * (K * v.hi) := by
     rw [← mul_assoc]
@@ -137,7 +133,6 @@ theorem resolves_rel {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     have near : y ≤ |value b| + 1.2 * bound b := by
       have := (abs_le.1 k₄).1; linarith [le_abs_self (value b)]
     have : U * y ≤ 1.01 * bound b := by
-      have : U * y ≤ U * (|value b| + 1.2 * bound b) := by have := U_pos; gcongr
       rw [U_val] at *; linarith
     have p : (2 : ℝ) ^ (-((KMax + W + 60 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
     calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * y := by gcongr

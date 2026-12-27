@@ -141,7 +141,6 @@ theorem rootTwo_err (k j : ℕ) : |(rootTwo k j : ℝ) / 2 ^ 136 - exp (j / 2 ^ 
   unfold rootTwo
   set t := Nat.sqrt^[k] (2 ^ (j + 2 ^ k * 136))
   set r := exp ((j : ℝ) / 2 ^ k * log 2)
-  have r₀ : 0 < r := exp_pos _
   have K : (2 ^ k : ℕ) ≠ 0 := by positivity
   have e : (r * 2 ^ 136) ^ 2 ^ k = ((2 ^ (j + 2 ^ k * 136) : ℕ) : ℝ) := by
     have : r ^ 2 ^ k = 2 ^ j := by
@@ -194,7 +193,6 @@ theorem ddLn2_near (b : Build) : (b.ddLn2).Near (log 2) (0.71 / 2 ^ 105) := by
 
 theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n) (1 / n / 2 ^ 105 + 1 / 2 ^ 200) := by
   have n₀ : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have n₁ : 1 / (n : ℝ) ≤ 1 := by rw [div_le_one (by linarith)]; exact n₀
   have P : (0 : ℝ) < 2 ^ 272 := by positivity
   refine near_fixed b (by norm_num) (δ := 1 / 2 ^ 272) (V := 1 / n) ?_ (by rw [abs_of_pos (by positivity)]) ?_
   · have h₁ := Nat.div_mul_le_self (2 ^ 272) n
@@ -223,7 +221,6 @@ theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n)
 theorem root_near (b : Build) {k j : ℕ} (hj : j ≤ 2 ^ k) :
     (b.ofFixed (rootTwo k j) 136).Near (exp (j / 2 ^ k * log 2)) (2.01 / 2 ^ 105) ∧ 1 ≤ exp (j / 2 ^ k * log 2)
       ∧ exp (j / 2 ^ k * log 2) ≤ 2 := by
-  have l := log_pos (by norm_num : (1 : ℝ) < 2)
   have j₁ : (j : ℝ) / 2 ^ k ≤ 1 := by rw [div_le_one (by positivity)]; exact_mod_cast hj
   have up : exp (j / 2 ^ k * log 2) ≤ 2 := by
     calc _ ≤ exp (1 * log 2) := by gcongr
@@ -263,10 +260,9 @@ theorem sinEntry_near (b : Build) {j : ℕ} (hj : j ≤ 64) :
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
   have x₁ : |(x : ℝ)| ≤ 1.6 := by
     have t : |(j : ℝ) * (π / 128)| ≤ 1.571 := by
-      rw [abs_of_nonneg (by have := pi_pos; positivity)]
+      rw [abs_of_nonneg (by positivity)]
       have := pi_lt_d4; nlinarith
     have := abs_sub_abs_le_abs_sub (x : ℝ) (j * (π / 128))
-    have : (1 : ℝ) / 2 ^ 150 ≤ 0.001 := by norm_num
     linarith
   have s₁ := sin_sub_sinSum 23 (x : ℝ)
   have s₂ : |(x : ℝ)| ^ (2 * 23 + 3) / ((2 * 23 + 3).factorial : ℝ) ≤ 1 / 2 ^ 150 := by
@@ -313,11 +309,9 @@ theorem sin_step_ge {j : ℕ} (h₀ : 1 ≤ j) (hj : j ≤ 64) : 0.0245 ≤ sin 
 
 theorem sinTable_near (b : Build) (n : ℤ) : (b.sinTable n).Near (sin (n * (π / 128))) (1.0001 / 2 ^ 105)
     ∧ ((b.sinTable n = ⟨0, 0⟩ ∧ sin (n * (π / 128)) = 0) ∨ 0.0245 ≤ |sin (n * (π / 128))|) := by
-  have neg0 : Machine.ddNeg (⟨0, 0⟩ : DD ℝ) = ⟨0, 0⟩ := by simp [Machine.ddNeg]
   -- whole turns
   obtain ⟨j, hj, hj', e⟩ : ∃ j : ℕ, j = (n % 256).toNat ∧ j < 256 ∧ sin (n * (π / 128)) = sin (j * (π / 128)) := by
     have h₁ := Int.emod_nonneg n (by norm_num : (256 : ℤ) ≠ 0)
-    have h₂ := Int.emod_lt_of_pos n (by norm_num : (0 : ℤ) < 256)
     refine ⟨(n % 256).toNat, rfl, by omega, ?_⟩
     have c : (((n % 256).toNat : ℕ) : ℝ) = ((n % 256 : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg h₁
     have d : (n : ℝ) = ((n % 256 : ℤ) : ℝ) + ((n / 256 : ℤ) : ℝ) * 256 := by exact_mod_cast (Int.emod_add_ediv_mul n 256).symm

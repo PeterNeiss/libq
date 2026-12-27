@@ -45,13 +45,11 @@ theorem invSqrt_near {y : ℝ} (y₀ : 0 ≤ y) (y₁ : y ≤ 4e-4) : |1 / √(1
   set s := √(1 - y)
   have ss : s ^ 2 = 1 - y := sq_sqrt (by linarith)
   have s₀ : 0.9997 ≤ s := le_sqrt_of_sq_le (by linarith)
-  have s₁ : s ≤ 1 := sqrt_le_one.2 (by linarith)
   set q := s * (1 + y / 2)
   have qq : q ^ 2 = 1 - 3 / 4 * y ^ 2 - y ^ 3 / 4 := by simp only [q]; rw [mul_pow, ss]; ring
   have q₀ : 0.999 ≤ q := by simp only [q]; nlinarith
   have q₁ : q ≤ 1 := by nlinarith
   have d : 1 - q ≤ 0.3753 * y ^ 2 := by
-    have k : (1 - q) * (1 + q) = 3 / 4 * y ^ 2 + y ^ 3 / 4 := by nlinarith
     have h1 : 0 ≤ 1 - q := by linarith
     have : (1 - q) * 1.999 ≤ (1 - q) * (1 + q) := mul_le_mul_of_nonneg_left (by linarith) h1
     have : y ^ 3 / 4 ≤ 0.0001 * y ^ 2 := by nlinarith
@@ -111,9 +109,6 @@ theorem asin_shift {x e : ℝ} (hx : |x| ≤ 0.0174) (he : |e| ≤ 1e-12) :
 /-! ## The tail as the code computes it -/
 
 def asinA (k : ℕ) : ℚ := leanP.getD k 0
-def tailHB : ℚ × ℚ := hornerBound asinA (fun _ => 10001 / 10000 * u) ((173 / 10000) ^ 2) (10001 / 10000 * u) 5 0
-
-theorem tailHB_facts : tailHB.1 ≤ 16670 / 100000 ∧ tailHB.2 ≤ 334 / 1000 * u := by decide +kernel
 
 theorem leanAsinCoef_err (b : Build) {k : ℕ} (hk : k < 5) :
     |b.leanAsinCoef k - (asinA k : ℝ)| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * |((asinA k : ℚ) : ℝ)| := by
@@ -126,7 +121,7 @@ theorem leanAsinCoef_err (b : Build) {k : ℕ} (hk : k < 5) :
   unfold Machine.leanAsinCoef
   rw [e]
   have r := b.rnd_err ((asinA k : ℚ) : ℝ)
-  have hη := η_pos; have ηs := η_le_UU; have := UU_le
+  have hη := η_pos; have ηs := η_le_UU
   rw [Rat.cast_mul, u_cast]
   have : η ≤ 0.0001 * U * |((asinA k : ℚ) : ℝ)| := by
     have : 0.0001 * U * (1 / 50) ≤ 0.0001 * U * |((asinA k : ℚ) : ℝ)| :=
@@ -141,6 +136,20 @@ noncomputable def arcC (b : Build) (dh : ℝ) : ℝ :=
   let t := b.rnd (dh * dh)
   b.rnd (dh * t) * b.horner b.leanAsinCoef t 5 0
 
+/-- `leanAsinCoef`'s polynomial with N of its terms, at the rounded square t of d: 4 for the quick kernel, 5 for the lean one. -/
+theorem leanAsin_horner (b : Build) {N : ℕ} (hN : N = 4 ∨ N = 5) {t z : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 2.9929e-4)
+    (tz' : |t - z| ≤ 2.9931e-4 * U) :
+    |b.horner b.leanAsinCoef t N 0 - polyFrom (fun k => ((asinA k : ℚ) : ℝ)) z N 0| ≤ 0.334 * U
+      ∧ |b.horner b.leanAsinCoef t N 0| ≤ 0.16671 := by
+  have tz : |t - z| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) := by
+    rw [Rat.cast_mul, u_cast]; push_cast; have := U_pos; norm_num at tz' ⊢; linarith
+  have zz : |z| ≤ (((173 / 10000) ^ 2 : ℚ) : ℝ) := by rw [abs_of_nonneg z₀]; push_cast; norm_num at z₁ ⊢; linarith
+  obtain ⟨hm, he⟩ := horner_le (a' := 0.1667) (e' := 0.334)
+    (horner_err b (c := b.leanAsinCoef) (a := asinA) (e := fun _ => 10001 / 10000 * u) (by norm_num) (by norm_num [u])
+      (fun _ => by norm_num [u]) zz tz N 0 (fun i hi => by simpa using leanAsinCoef_err b (k := 0 + i) (by omega)))
+    (1667 / 10000) (334 / 1000) (by rcases hN with rfl | rfl <;> decide +kernel)
+  exact ⟨he, by tri⟩
+
 set_option maxHeartbeats 2000000 in
 /-- **The tail**: d.hi + e + c against asin D, for d.hi + dl within 10^-22 of D. -/
 theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁ : |dl| ≤ 7 * U)
@@ -150,13 +159,7 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   have ηU : η ≤ 1e-20 * U := by
-    have : U * U ≤ 1e-15 * U := by rw [hU]; norm_num
     nlinarith
-  obtain ⟨H₁, H₂⟩ := tailHB_facts
-  have H₁' : ((tailHB.1 : ℚ) : ℝ) ≤ 0.1667 := by
-    have := (Rat.cast_le (K := ℝ)).2 H₁; norm_num at this ⊢; linarith
-  have H₂' : ((tailHB.2 : ℚ) : ℝ) ≤ 0.334 * U := by
-    have := (Rat.cast_le (K := ℝ)).2 H₂; rw [Rat.cast_mul, u_cast] at this; norm_num at this ⊢; linarith
   set z := dh * dh with hz
   have z₀ : 0 ≤ z := mul_self_nonneg dh
   have z₁ : z ≤ 2.9929e-4 := by
@@ -167,32 +170,19 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
   set t := b.rnd z with ht
   have tz' : |t - z| ≤ 2.9931e-4 * U := by
     have : U * z ≤ U * 2.9929e-4 := by gcongr
-    have : η ≤ 0.00002e-4 * U := by rw [hU] at *; norm_num at *; linarith
     linarith
-  have tz : |t - z| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) := by
-    have e : ((10001 / 10000 * u : ℚ) : ℝ) * (((173 / 10000) ^ 2 : ℚ) : ℝ) = 1.0001 * U * 0.0173 ^ 2 := by
-      rw [← u_cast]; push_cast; norm_num
-    rw [e]; refine tz'.trans ?_; have := U_pos; nlinarith
-  have zz : |z| ≤ (((173 / 10000) ^ 2 : ℚ) : ℝ) := by rw [abs_of_nonneg z₀]; push_cast; norm_num; linarith
-  obtain ⟨hm, he⟩ := horner_err b (c := b.leanAsinCoef) (a := asinA) (e := fun _ => 10001 / 10000 * u)
-    (by norm_num) (by norm_num [u]) (fun _ => by norm_num [u]) zz tz 5 0 (fun i hi => by
-      simpa using leanAsinCoef_err b (k := 0 + i) (by omega))
+  obtain ⟨he, hP⟩ := leanAsin_horner b (.inr rfl) z₀ z₁ tz'
   have eP := polyFrom_getD leanP z 0
   rw [show leanP.length = 5 by rfl, Nat.sub_zero, List.drop_zero] at eP
   change polyFrom (fun k => ((asinA k : ℚ) : ℝ)) z 5 0 = _ at eP
-  rw [eP] at hm he
-  change _ ≤ ((tailHB.1 : ℚ) : ℝ) at hm
-  change _ ≤ ((tailHB.2 : ℚ) : ℝ) at he
+  rw [eP] at he
   set h := b.horner b.leanAsinCoef t 5 0
   set P := evalP leanP z with hPdef
-  have hP : |h| ≤ 0.16671 := by
-    have := abs_sub_abs_le_abs_sub h P; rw [hU] at H₂'; linarith
   -- the parts' sizes
   have dz : |dh * t| ≤ 5.1785e-6 := by
     rw [abs_mul]
     have t₁ : |t| ≤ 2.993e-4 := by
       have := abs_sub_abs_le_abs_sub t z; rw [abs_of_nonneg z₀] at this
-      have : 2.9931e-4 * U ≤ 0.00001e-4 := by rw [hU]; norm_num
       linarith
     calc |dh| * |t| ≤ 0.0173 * 2.993e-4 := mul_le_mul dh₁ t₁ (abs_nonneg _) (by norm_num)
       _ ≤ _ := by norm_num
@@ -206,19 +196,18 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
   have Fm : |dl * (1 / 2 * t) + dl| ≤ 7.0015 * U := by
     rw [show dl * (1 / 2 * t) + dl = dl * (1 + t / 2) by ring, abs_mul]
     have : |1 + t / 2| ≤ 1.0002 := by
-      have := (abs_le.1 tz'); have : 2.9931e-4 * U ≤ 0.0001 := by rw [hU]; norm_num
+      have := (abs_le.1 tz')
       rw [abs_le]; constructor <;> nlinarith
     have := mul_le_mul dl₁ this (abs_nonneg _) (by positivity)
     linarith
   have p₁ := b.rnd_err (dh * t)
   set p5 := b.rnd (dh * t)
   have p5m : |p5| ≤ 5.1786e-6 := by
-    have := abs_sub_abs_le_abs_sub p5 (dh * t); have : U * |dh * t| ≤ U * 5.1785e-6 := by gcongr
+    have := abs_sub_abs_le_abs_sub p5 (dh * t)
     rw [hU] at *; linarith
   have pq : |p5 * h| ≤ 8.6336e-7 := by rw [abs_mul]; nlinarith [abs_nonneg p5, abs_nonneg h]
   have F₂ : |F| ≤ 7.0016 * U := by
     have := abs_sub_abs_le_abs_sub F (dl * (1 / 2 * t) + dl); have : U * |dl * (1 / 2 * t) + dl| ≤ U * (7.0015 * U) := by gcongr
-    have : U * (7.0015 * U) ≤ 1e-15 * U := by rw [hU]; norm_num
     linarith
   have eE : arcE b dh dl = F := rfl
   have eC : arcC b dh = p5 * h := rfl
@@ -279,7 +268,7 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
       rw [abs_mul, abs_mul]
       exact mul_le_mul (mul_le_mul dh₁ tz' (abs_nonneg _) (by norm_num)) hP (abs_nonneg _) (by positivity)
     have a₄ : |(dh * z) * (h - P)| ≤ 5.1778e-6 * (0.334 * U) := by
-      rw [abs_mul]; exact mul_le_mul d3 (he.trans H₂') (abs_nonneg _) (by norm_num)
+      rw [abs_mul]; exact mul_le_mul d3 he (abs_nonneg _) (by norm_num)
     have t₁ := abs_add_le ((p5 - dh * t) * h + dh * (t - z) * h) ((dh * z) * (h - P))
     have t₂ := abs_add_le ((p5 - dh * t) * h) (dh * (t - z) * h)
     linarith only [a₂, a₃, a₄, t₁, t₂, ηU, U₀]
@@ -294,8 +283,6 @@ theorem arcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁
       have := abs_sub (x₁ + x₂ - x₃) x₄; have := abs_sub (x₁ + x₂ - x₃ - x₄) x₅
       have := abs_sub (x₁ + x₂ - x₃ - x₄ - x₅) x₆; linarith
   refine (tri _ _ _ _ _ _).trans ?_
-  have : (3.46e-6 + 2.36e-7) * U + (7.003 + 1.97) * (U * U) + 1.2e-24 ≤ 4.12e-22 := by
-    rw [UU, hU]; norm_num
   linarith
 
 end Libq

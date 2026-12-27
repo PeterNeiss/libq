@@ -129,7 +129,6 @@ theorem cbrtCore_holds (x : ℚ) (W : ℕ) : (cbrtCore x W).Holds (cbrt x) := by
 
 theorem sqrtExact_spec {x r : ℚ} (hx : 0 ≤ x) (h : sqrtExact x = some r) : √x = r := by
   have x₀ : (0 : ℝ) ≤ x := by exact_mod_cast hx
-  have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
   unfold sqrtExact at h
   dsimp only at h
   set s := iroot 2 (x.num.natAbs * x.den)
@@ -142,7 +141,6 @@ theorem sqrtExact_spec {x r : ℚ} (hx : 0 ≤ x) (h : sqrtExact x = some r) : �
   rw [this, sqrt_sq (by positivity)]
 
 theorem cbrtExact_spec {x r : ℚ} (h : cbrtExact x = some r) : cbrt x = r := by
-  have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
   unfold cbrtExact at h
   dsimp only at h
   set s := iroot 3 (x.num.natAbs * x.den * x.den)
@@ -216,7 +214,6 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
     · exact decide_near_zero hh ne (w₁.trans (by norm_num)) (lt_of_le_of_lt w₂ (lt_of_lt_of_le (by norm_num) y₁)) small
     refine decide_of_fp' b (ho hb) k₁ k₂ k₃ hj hh ne ?_
     rw [← hw]
-    have B₀ : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
     refine le_of_mul_le_mul_right ?_ f₀
     have k₄' : |value b - c.y| * o.factor ≤ 1.2 * bound b * o.factor := by gcongr
     have k₅' : (|value b - c.y| + 0.075 * (U * |value b|)) * o.factor ≤ 5 / 4 * bound b * o.factor := by gcongr

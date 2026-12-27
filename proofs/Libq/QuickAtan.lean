@@ -119,7 +119,6 @@ theorem quickAtanTable_near (b : Build) {i : ℕ} (hi : i ≤ 449) :
         rw [fx]; field_simp
       have dr : (0 : ℝ) < d := by exact_mod_cast d₀
       have q' : ((2 ^ 272 % d : ℤ) : ℝ) + d * ((2 ^ 272 / d : ℤ) : ℝ) = 2 ^ 272 := by exact_mod_cast q
-      have q₁' : (0 : ℝ) ≤ ((2 ^ 272 % d : ℤ) : ℝ) := by exact_mod_cast q₁
       have q₂' : ((2 ^ 272 % d : ℤ) : ℝ) ≤ d := by exact_mod_cast q₂.le
       rw [e, ← q', add_div, mul_div_cancel_left₀ _ dr.ne',
         show ∀ x y : ℝ, x - (y + x) = -y from fun x y => by ring, abs_neg, abs_of_nonneg (by positivity)]
@@ -253,7 +252,6 @@ theorem quickAtanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
     have tt' := tt
     rw [tLean_val] at tt' ⊢
     rw [show ((10001 / 10000 * u : ℚ) : ℝ) = 10001 / 10000 * U by rw [Rat.cast_mul, u_cast]; norm_num]
-    have : U * |th * th| ≤ U * (7813 / 1000000) ^ 2 := by gcongr
     rw [hU] at *; linarith
   have hR : (0 : ℚ) ≤ tLean ^ 2 := by positivity
   obtain ⟨g₁, g₂⟩ := horner_err b (c := b.leanAtanCoef) (a := leanA) (e := fun k => coefErr (2 * k + 1)) hR
@@ -267,11 +265,9 @@ theorem quickAtanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
   push_cast at w₁ w₂
   set g := b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
   set G := polyFrom (fun k => ((leanA k : ℚ) : ℝ)) (th * th) 4 1 with hG
-  have G₁ : |G| ≤ 0.333347 := (g₁.trans w₁).trans (by norm_num)
   have gG : |g - G| ≤ 0.66672 * U := (g₂.trans w₂).trans (by norm_num)
   have g₃ : |g| ≤ 0.333348 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at gG; linarith
   set zh := b.rnd (th * th)
-  have t₀ := abs_nonneg th
   have th2 : |th * th| ≤ 0.000061044 := (abs_mul_le h h).trans (by norm_num)
   have z₃ : |zh - th * th| ≤ U * |th * th| + η := b.rnd_err (th * th)
   have r₁ := b.rnd_err (th * zh)
@@ -283,7 +279,6 @@ theorem quickAtanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
   have c₂ := abs_sub_abs_le_abs_sub (th * zh) (th * (th * th))
   have rp₁ : |rp - th * (th * th)| ≤ 9.5393e-7 * U := by
     have := abs_sub_le rp (th * zh) (th * (th * th))
-    have e : η ≤ 1e-20 * U := ηs.trans (by rw [hU]; norm_num)
     rw [hU] at *; linarith
   have S : th * (th * th) * G = th - atanSum 5 th := by
     rw [hG, polyFrom_eq]
@@ -300,7 +295,6 @@ theorem quickAtanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
   rw [split]
   have m₁ := abs_mul_le rp₁ g₃
   have m₂ := abs_mul_le T₃ gG
-  have m₃ := tail.trans tail'
   calc _ ≤ |(rp - th * (th * th)) * g| + |th * (th * th) * (g - G)| + |arctan th - atanSum 5 th| :=
         (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
     _ ≤ _ := by rw [hU] at m₁ m₂; linarith
@@ -374,7 +368,6 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   have vl₂ := abs_sub_abs_le_abs_sub vl (V - vh)
   rw [abs_sub_comm V vh] at vl₂
   have vh₄ : 0 < vh := by linarith
-  have ηV' : η ≤ 1e-60 * V := (ηb.trans (by norm_num)).trans (le_mul_of_one_le_right (by norm_num) V₁)
   have vhV := abs_le.1 vh₁
   -- the reciprocal
   have w₁ : |w * V - 1| ≤ 2.0001 * U := by
@@ -417,7 +410,6 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
         _ = U * |u| * (|w| * V) + η * V := by rw [abs_mul]; ring
         _ ≤ _ := by have := mul_le_mul_of_nonneg_left w₂ (mul_nonneg U₀.le (abs_nonneg u)); linarith
     have h₂ : |u * (w * V - 1)| ≤ |u| * (2.0001 * U) := by rw [abs_mul]; exact mul_le_mul_of_nonneg_left w₁ (abs_nonneg _)
-    have h₃ : η * V ≤ 1e-60 * V := ηV.trans (le_mul_of_one_le_right (by norm_num) V₁)
     rw [e]
     refine (abs_add_le _ _).trans ?_
     have : U * |u| ≤ U * (0.0078125 * V) := by gcongr
@@ -439,7 +431,6 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   rw [← eR] at r₂
   have h₃ := abs_add_le (-th * vl) e₁
   have h₄ := abs_sub_abs_le_abs_sub e₁ (-th * vh + u)
-  have h₅ := abs_sub_abs_le_abs_sub R (-th * vl + e₁)
   have h₈ : |th * (vl - (V - vh))| ≤ 0.00781261 * (U * |vh - V| + η) := by rw [abs_mul]; gcongr
   have h₆ : |R| ≤ 0.0235 * U * V := by
     have e : R = (R - (-th * vl + e₁)) + (e₁ - (-th * vh + u)) - (th * V - u) - th * (vl - (V - vh)) := by ring
@@ -479,7 +470,6 @@ theorem quickAngle_err (b : Build) {base : DD ℝ} {B th e : ℝ} (hb : base.Nea
   obtain ⟨T₁, T₂⟩ := quickAtanTail_err b t₁
   have shift := arctan_shift (a := th) (e := e) (by linarith) (by linarith)
   have sq₁ : |e| * (|th| + |e|) ^ 2 ≤ 2.7e-18 * 0.0078131 ^ 2 := by
-    have := abs_nonneg th; have := abs_nonneg e
     gcongr; linarith
   set rp := b.rnd (th * b.rnd (th * th))
   set g := b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
@@ -496,7 +486,6 @@ theorem quickAngle_err (b : Build) {base : DD ℝ} {B th e : ℝ} (hb : base.Nea
   rw [s₂] at s₅
   have s₆ := abs_add_le base.hi th
   set s := b.fastTwoSum base.hi th
-  have sl : |s.lo| ≤ 1.58 * U := by rw [hU] at *; linarith
   have o₁ := b.rnd_err (s.lo + base.lo)
   have o₂ := abs_add_le s.lo base.lo
   set L := b.rnd (s.lo + base.lo)
@@ -531,7 +520,6 @@ theorem arctan_point {a c : ℝ} (a₀ : 0 ≤ a) (c₀ : 0 ≤ c) : arctan a = 
   rw [h]; congr 1
   have w : (1 : ℝ) - c * ((a - c) / (1 + a * c)) = (1 + c * c) / (1 + a * c) := by field_simp; ring
   have w' : c + (a - c) / (1 + a * c) = (1 + c * c) * a / (1 + a * c) := by field_simp; ring
-  have p : 0 < 1 + c * c := by positivity
   rw [w, w']; field_simp
 
 theorem quickAtanTable_zero (b : Build) : b.quickAtanTable 0 = ⟨0, 0⟩ := by
@@ -568,7 +556,6 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
       rw [ite_eq_right h] at k
       have := (atanPointA_le (Machine.quickAtanIndex |x|)).1
       have p : (0 : ℚ) < atanPointA (Machine.quickAtanIndex |x|) * 2 ^ atanPointO (Machine.quickAtanIndex |x|) / 2 ^ 13 := by
-        have : (0 : ℚ) < atanPointA (Machine.quickAtanIndex |x|) := by exact_mod_cast (by omega)
         positivity
       have p' : ((atanPointA (Machine.quickAtanIndex |x|) * 2 ^ atanPointO (Machine.quickAtanIndex |x|) / 2 ^ 13 : ℚ) : ℝ) ≠ 0 := by
         exact_mod_cast p.ne'
@@ -599,7 +586,6 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
   obtain ⟨t₁, t₂, t₃, t₄⟩ := quickAtanT_err b hs i₄ c₀ i₃ a₀ hx' i₅ rfl rfl rfl rfl rfl rfl
   obtain ⟨o₁, o₂, o₃⟩ := quickAngle_err b base (by rw [abs_mul, sa, one_mul, abs_of_nonneg cb]; exact cb'.le) big (b.rnd_double _)
     t₁ t₂ rfl
-  have move := arctan_lip (v.e) (v.e)
   rw [ev]
   unfold Machine.quickAtanAt
   dsimp only at t₁ t₂ t₃ t₄ o₁ o₂ o₃ ⊢

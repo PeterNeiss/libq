@@ -42,7 +42,6 @@ theorem arctan_ge_min {t : ℝ} (h : 0 ≤ t) : min t 1 / 2 ≤ arctan t := by
     have c : t ^ (2 * 1 + 1) / (2 * 1 + 1 : ℕ) ≤ t / 3 := by
       push_cast
       rw [show t ^ (2 * 1 + 1) = t * (t * t) by ring]
-      have : t * t ≤ 1 := by nlinarith
       have : t * (t * t) ≤ t := by nlinarith
       linarith
     push_cast at s c
@@ -64,7 +63,7 @@ theorem abs_arctan_ge {t a : ℝ} (h : a ≤ |t|) : min a 1 / 2 ≤ |arctan t| :
 theorem arctan_gap {x : ℚ} (h : x ≠ 0) {bits : ℕ} (hd : x.den ≤ 2 ^ bits) : 1 / 2 ^ (bits + 2) ≤ |arctan x| := by
   refine gap_mono ?_
   rw [← pow_gap]
-  exact abs_arctan_ge (rat_far h hd)
+  exact abs_arctan_ge (inv_den_le h hd)
 
 theorem atan2_gap {y x : ℚ} (hne : ¬(y = 0 ∧ 0 ≤ x)) {by' bx : ℕ} (hd : y.den ≤ 2 ^ by') (hm : |(x : ℝ)| ≤ 2 ^ bx) :
     1 / 2 ^ (by' + bx + 2) ≤ |atan2R y x| := by
@@ -88,7 +87,7 @@ theorem atan2_gap {y x : ℚ} (hne : ¬(y = 0 ∧ 0 ≤ x)) {by' bx : ℕ} (hd :
     · exact absurd (le_antisymm (not_lt.1 h₁) (not_lt.1 h₂)) hy'
   · rw [ite_eq_left hx]
     have hy : y ≠ 0 := fun h => hne ⟨h, by exact_mod_cast hx.le⟩
-    have f := rat_far hy hd
+    have f := inv_den_le hy hd
     have q : 1 / 2 ^ (by' + bx) ≤ |(y : ℝ) / x| := by
       rw [abs_div, abs_of_pos hx, le_div_iff₀ hx, pow_add]
       calc 1 / (2 ^ by' * 2 ^ bx) * (x : ℝ) ≤ 1 / (2 ^ by' * 2 ^ bx) * 2 ^ bx := by
@@ -155,8 +154,7 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
       obtain ⟨k₁, k₂, k₃, k₄⟩ := quickAtan_err b h₁ h₂
       refine quick_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂
         ?_ ?_ hs
-      · have : 5 * U * |(b.quickAtan (x : ℝ)).lo| ≤ 5 * U * 1.6e-7 := by have := U_pos; gcongr
-        rw [U_val] at *; linarith
+      · rw [U_val] at *; linarith
       · change |(b.quickAtan (x : ℝ)).val - arctan x| ≤ _; linarith
     · -- and in parts
       obtain ⟨h₀, h₁, h₂, h₃⟩ := hpk hb

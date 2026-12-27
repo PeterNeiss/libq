@@ -77,8 +77,6 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
     (hc : ∀ i < n, |c (j + i) - a (j + i)| ≤ e (j + i) * |(a (j + i) : ℝ)|) :
     |polyFrom (fun k => (a k : ℝ)) z n j| ≤ ((hornerBound a e Z Dz n j).1 : ℚ)
       ∧ |b.horner c z' n j - polyFrom (fun k => (a k : ℝ)) z n j| ≤ ((hornerBound a e Z Dz n j).2 : ℚ) := by
-  have hZ' : (0 : ℝ) ≤ Z := by exact_mod_cast hZ
-  have hD' : (0 : ℝ) ≤ Dz := by exact_mod_cast hD
   induction n generalizing j with
   | zero => simp [Machine.horner, polyFrom, hornerBound]
   | succ n ih =>
@@ -136,5 +134,13 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
         _ ≤ (U * |S| + η) + B := add_le_add (b.rnd_err S) err
         _ ≤ (U * (P * Z + |(a j : ℝ)| + B) + 1 / 2 ^ 200) + B := by have := U_pos; gcongr
         _ = _ := by ring
+
+/-- `horner_err` with its two bounds computed: `a` for the magnitude, `e·u` for the error. -/
+theorem horner_le {P Q a' e' : ℝ} {A B : ℚ} (h : |P| ≤ A ∧ |Q| ≤ B) (a e : ℚ) (v : A ≤ a ∧ B ≤ e * u)
+    (ha : (a : ℝ) ≤ a' := by norm_num) (he : (e : ℝ) ≤ e' := by norm_num) : |P| ≤ a' ∧ |Q| ≤ e' * U := by
+  have w₁ := (Rat.cast_le (K := ℝ)).2 v.1
+  have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
+  rw [Rat.cast_mul, u_cast] at w₂
+  exact ⟨h.1.trans (w₁.trans ha), h.2.trans (w₂.trans (mul_le_mul_of_nonneg_right he U_pos.le))⟩
 
 end Libq

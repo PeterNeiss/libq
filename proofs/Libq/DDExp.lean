@@ -139,7 +139,6 @@ theorem expRest_dd (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
     have : |(k : ℝ)| ≤ 4142500 := by linarith
     rw [← Int.cast_abs] at this
     exact_mod_cast this
-  have K'' : |(k : ℝ)| ≤ 4142500 := by rw [← Int.cast_abs]; exact_mod_cast K'
   have d₀ : IsDouble ((k : ℝ) * (lnPart 0 : ℚ)) := by
     have := short_double (k := k) (m := 0x58b90bfb) (e := -43)
       (by rw [abs_of_pos (by norm_num : (0 : ℤ) < 0x58b90bfb)]; omega) (by norm_num)
@@ -157,12 +156,8 @@ theorem expRest_dd (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
       have : |((lnPart 2 : ℚ) : ℝ)| ≤ 5.1 / 2 ^ 76 := by norm_num [lnPart, abs_le]
       have : |(k : ℝ)| ≤ 5910 * max 1 |x.hi| := by linarith
       gcongr
-    have p₃ : |(k : ℝ)| * (1.001 / 2 ^ 127) ≤ (5910 * max 1 |x.hi|) * (1.001 / 2 ^ 127) := by gcongr; linarith
     have hη := η_le_200
     have hη₀ := η_pos
-    have t : (1 : ℝ) / 2 ^ 200 ≤ 1e-6 / 2 ^ 106 * max 1 |x.hi| := by
-      calc (1 : ℝ) / 2 ^ 200 ≤ 1e-6 / 2 ^ 106 * 1 := by norm_num
-        _ ≤ _ := by gcongr
     rw [UU_val, hU]
     linarith
   have bound : 3.02 / 2 ^ 106 * max 1 |x.hi| ≤ 1e-25 := by
@@ -191,14 +186,11 @@ theorem expTable_dd (b : Build) (k : ℤ) : ∃ τ : ℝ, 1 ≤ τ ∧ τ ≤ 2 
   set j := (k % 64).toNat with hj
   have i₁ : (i : ℤ) = k / 64 % 64 := Int.toNat_of_nonneg (Int.emod_nonneg _ (by norm_num))
   have j₁ : (j : ℤ) = k % 64 := Int.toNat_of_nonneg (Int.emod_nonneg _ (by norm_num))
-  have i₂ : i ≤ 63 := by omega
-  have j₂ : j ≤ 63 := by omega
   have split : k = 4096 * (k / 4096) + 64 * i + j := by omega
   obtain ⟨a₁, a₂, a₃⟩ := root_near b (k := 6) (j := i) (by norm_num; omega)
   obtain ⟨c₁, c₂, c₃⟩ := root_near b (k := 12) (j := j) (by norm_num; omega)
   set A := exp ((i : ℝ) / 2 ^ 6 * log 2)
   set C := exp ((j : ℝ) / 2 ^ 12 * log 2)
-  have l := log_pos (by norm_num : (1 : ℝ) < 2)
   have AC : A * C = exp (((64 * i + j : ℕ) : ℝ) * (log 2 / 4096)) := by
     rw [← exp_add]; congr 1; push_cast; ring
   have size : A * C ≤ 2 := by
@@ -230,7 +222,6 @@ theorem expTable_dd (b : Build) (k : ℤ) : ∃ τ : ℝ, 1 ≤ τ ∧ τ ≤ 2 
         + ((b.expTable i).val - A) * C + A * ((b.expTable' j).val - C) + ((b.expTable i).val - A) * ((b.expTable' j).val - C) := by
       ring
     have AC₁ : A + C ≤ A * C + 1 := by nlinarith
-    have AC₂ : 1 ≤ A * C := by nlinarith
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     rw [UU_val] at o₂
@@ -264,15 +255,8 @@ theorem expTail_dd (b : Build) {z : ℝ} (hz : |z| ≤ (rExpDD : ℚ)) :
     (fun k => coefErr_nonneg _) hz (z' := z) (by simp) 4 j
   have h₁ := h 2 fun i hi => expCoef_err b (by omega)
   have h₃ := h 4 fun i hi => expCoef_err b (by omega)
-  have v₁ : (hornerBound expA (fun k => coefErr k.factorial) rExpDD 0 4 2).1 ≤ 50002 / 100000
-      ∧ (hornerBound expA (fun k => coefErr k.factorial) rExpDD 0 4 2).2 ≤ 50005 / 100000 * u := by decide +kernel
-  have v₃ : (hornerBound expA (fun k => coefErr k.factorial) rExpDD 0 4 4).1 ≤ 41668 / 1000000
-      ∧ (hornerBound expA (fun k => coefErr k.factorial) rExpDD 0 4 4).2 ≤ 83336 / 1000000 * u := by decide +kernel
-  have cast := fun {x y : ℚ} (h : x ≤ y) => (Rat.cast_le (K := ℝ)).2 h
-  have w₁ := cast v₁.1; have w₂ := cast v₁.2; have w₃ := cast v₃.1; have w₄ := cast v₃.2
-  rw [Rat.cast_mul, u_cast] at w₂ w₄
-  exact ⟨⟨h₁.1.trans (w₁.trans (by norm_num)), h₁.2.trans (w₂.trans (by norm_num))⟩,
-    ⟨h₃.1.trans (w₃.trans (by norm_num)), h₃.2.trans (w₄.trans (by norm_num))⟩⟩
+  exact ⟨horner_le h₁ (50002 / 100000) (50005 / 100000) (by decide +kernel),
+    horner_le h₃ (41668 / 1000000) (83336 / 1000000) (by decide +kernel)⟩
 
 theorem exp_add_small {p l : ℝ} (hp : |p| ≤ 1 / 1000) (hl : |l| ≤ 1 / 1000) :
     |exp (p + l) - (exp p + l)| ≤ |l| * (1.001 * |p| + 1.002 * |l|) := by
@@ -307,7 +291,6 @@ theorem leanTail_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 8.46
   set l := r.lo with hl'
   set g := b.horner b.expCoef p 4 2
   set G := polyFrom (fun k => ((expA k : ℚ) : ℝ)) p 4 2 with hG
-  have P := abs_nonneg p
   have pp := abs_mul_le hr' hr'
   have c₁ := b.rnd_err (p * p)
   set c := b.rnd (p * p)
@@ -355,7 +338,7 @@ theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' :
   have hU := U_val
   have hη := η_pos
   have hη' := Build.η_le_U
-  have ηt : 1000000 * η ≤ U * U * τ := hη'.trans (le_mul_of_one_le_right (by have := U_pos; positivity) h₁)
+  have ηt : 1000000 * η ≤ U * U * τ := hη'.trans (le_mul_of_one_le_right (by positivity) h₁)
   obtain ⟨e₁, e₂⟩ := leanTail_err b hr hr'
   have ex : |exp r.val| ≤ 1.0001 := by
     have hv := hr.val_le
@@ -435,12 +418,7 @@ theorem fullExpTail (b : Build) {z z' : ℝ} (hz : |z| ≤ (rExpDD : ℚ)) (hz' 
       ∧ |b.horner b.expCoef z' 4 4 - polyFrom (fun k => ((expA k : ℚ) : ℝ)) z 4 4| ≤ 0.083338 * U := by
   have h := horner_err b (c := b.expCoef) (a := expA) (e := fun k => coefErr k.factorial) (by unfold rExpDD; norm_num)
     (by unfold u; norm_num) (fun k => coefErr_nonneg _) hz hz' 4 4 fun i hi => expCoef_err b (by omega)
-  have v : (hornerBound expA (fun k => coefErr k.factorial) rExpDD (2 * u) 4 4).1 ≤ 41668 / 1000000
-      ∧ (hornerBound expA (fun k => coefErr k.factorial) rExpDD (2 * u) 4 4).2 ≤ 83338 / 1000000 * u := by decide +kernel
-  have cast := fun {x y : ℚ} (h : x ≤ y) => (Rat.cast_le (K := ℝ)).2 h
-  have w₁ := cast v.1; have w₂ := cast v.2
-  rw [Rat.cast_mul, u_cast] at w₂
-  exact ⟨h.1.trans (w₁.trans (by norm_num)), h.2.trans (w₂.trans (by norm_num))⟩
+  exact horner_le h (41668 / 1000000) (83338 / 1000000) (by decide +kernel)
 
 /-- e^r − 1 in double-double. -/
 theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.4619e-5) :
@@ -459,7 +437,6 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
   have rd : ((rExpDD : ℚ) : ℝ) = 8.462e-5 := by norm_num [rExpDD]
   obtain ⟨g₁, g₂⟩ := fullExpTail b (z := r.val) (z' := r.hi) (by rw [rd]; linarith)
     (rh.trans (by rw [rd]; push_cast; rw [u_cast, hU]; norm_num))
-  have hη'' := Build.η_le_U
   unfold Machine.fullExpm
   dsimp only
   set g := b.horner b.expCoef r.hi 4 4
@@ -565,7 +542,6 @@ theorem fullExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hv : 
   have p₃ := (ddMul_hi b ht q.ok).1
   set p := b.ddMul t e
   have te : |t.hi| * |e.hi| ≤ (1.000001 * τ) * 8.471e-5 := by gcongr
-  have p₄ : |p.hi| ≤ 8.6e-5 * τ := by linarith
   have tp : |t.hi| ≤ |t.hi + p.hi| + |p.hi| := by
     calc |t.hi| = |(t.hi + p.hi) - p.hi| := by congr 1; ring
       _ ≤ _ := abs_sub _ _
@@ -616,8 +592,7 @@ theorem expScaled_err (b : Build) {x w : DD ℝ} {X Y τ E : ℝ} (hx : x.Ok) (h
     have h := abs_exp_sub_one_le (r₂.trans (D₀.trans (by norm_num)))
     rw [e, abs_neg, abs_mul, abs_of_pos (exp_pos ρ)]
     calc _ ≤ 1.0001 * (1.001 * D) := by gcongr; exact h.trans (by gcongr)
-      _ ≤ _ := by have := (abs_nonneg _).trans r₂; linarith
-  have D₁ : 0 ≤ D := by positivity
+      _ ≤ _ := by linarith
   have τ₀ : 0 < τ := by linarith
   have near : |w.val - τ * exp θ| ≤ (E + 1.0012 * D) * τ := by
     have := abs_mul_le (by rw [abs_of_pos τ₀] : |τ| ≤ τ) move

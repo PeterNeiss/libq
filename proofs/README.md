@@ -153,7 +153,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/AsinFull.lean` | `cofactor_rel`: √((1 − x)(1 + x)) within 13.41·U²; `ddArcFull_err` | `asin_cofactor`, `full::arc_value` |
 | `Libq/AsinRes.lean` | `ddArc_result`; `arcsin_read_move`: the reading's move next to ±1 | `kernels::asin`, `acos`, `dd_attempt` |
 | `Libq/AsinCall.lean` | `arc_determinism` | `asin_fn`, `acos_fn` |
-| `Libq/PiCore.lean` | `trigSeries_holds`, `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
+| `Libq/PiCore.lean` | `piReduce_spec`, `piTrigCore_spec`, `piScaleCore_spec`, `piTanCore_spec`, `piArcCore_spec` | `pi_angle::reduced`, `pi_trig_core`, `pi_scale_core`, `pi_tan_core`, `pi_arc_core` |
 | `Libq/PiPair.lean` | `ddPi_err`, `ddOverPi_rel`: π and D/(N·π) as pairs; `ddScaled_result`, `piCastPair_result` | `consts::Pi`, `pi_arc_scale`, `pi_arc_pair`, `value_cast`'s double-double tier |
 | `Libq/PiCall.lean` | `pi_frame`, `pi_last`, `pi_narrow`; `piCast_kernel`, `piCast_determinism` | `value_cast` across π |
 | `Libq/PiTrig.lean` | `piTrig_kernel`, `piTrigPairR_err`, `piTrigPair_result`, `piTrigExact_spec`, `sin_pi_rat`, `piTrig_determinism` | `pi_scaled::reduce`, `pi_trig_double`, `pi_trig_pair`, `pi_trig_core::exact` |

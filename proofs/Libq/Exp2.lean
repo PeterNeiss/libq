@@ -15,8 +15,6 @@ The core is exact at the integers: its result there has no error.
 namespace Libq
 open Real
 
-theorem exp_log_two_mul (x : ℝ) : exp (log 2 * x) = 2 ^ x := by rw [rpow_def_of_pos (by norm_num)]
-
 /-! ## The double tier -/
 
 /-- `ln2_full`. -/
@@ -76,7 +74,6 @@ theorem exp2Value_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     unfold Machine.exp2Value; rw [e₁]
   have ex : exp (log 2 * x) = exp (f * log 2) * 2 ^ k := by rw [← exp_int_mul_log_two, ← exp_add]; congr 1; ring
   rw [shape]
-  have δ₀ : 0 ≤ U + 1.25 / 2 ^ 55 := by have := U_pos; positivity
   have fin : expPolyRel N + 0.3466 * (U + 1.25 / 2 ^ 55) ≤ 0.0002 := by linarith
   obtain ⟨p₁, p₂, p₃⟩ := expPoly_err b h₁ h₂ r₁ r₃ (by rw [hU]; norm_num) fin ex
   refine ⟨p₁.trans ?_, p₂, p₃⟩
@@ -99,10 +96,7 @@ theorem reading_le (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {M : �
   cases rd with
   | exact => exact ⟨hrd, by change |(x : ℝ)| ≤ _; linarith [abs_nonneg (x : ℝ)]⟩
   | index p q j =>
-    obtain ⟨p₀, q₀, -, q₁, e⟩ := hrd
-    have near := inputDouble_err b p₀ q₀ q₁ j
-    have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-    rw [← e'] at near
+    have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
     refine ⟨b.rnd_double _, ?_⟩
     change |b.inputDouble p q j| ≤ _
     have := abs_sub_abs_le_abs_sub (b.inputDouble p q j) (x : ℝ)
@@ -155,10 +149,7 @@ theorem relPart_ge (b : Build) {Rel Red M : ℝ} (h₁ : 0 ≤ Rel) (h₂ : 0 �
   · rw [h, zero_mul, add_zero]; exact ⟨by linarith, h₁⟩
   · have a₁ := prod_ge b 31 h₂ hM
     have RM : 0 ≤ Red * M := by positivity
-    have p₁ : 0 ≤ b.prod 31 Red M := by
-      unfold Machine.prod; split_ifs
-      · exact RM
-      · exact b.rnd_nonneg RM
+    have p₁ : 0 ≤ b.prod 31 Red M := b.prod_nonneg _ RM
     have a₂ := rnd_ge b (by linarith : 0 ≤ Rel + b.prod 31 Red M)
     refine ⟨?_, b.rnd_nonneg (by linarith)⟩
     rw [U_val] at *; linarith
@@ -188,7 +179,6 @@ theorem ddExpKernel_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ
   obtain ⟨s₁, s₂, s₃, s₄⟩ := (⟨size.hLean, size.hFull, size.hRed, size.hZero⟩ : _ ∧ _ ∧ _ ∧ _)
   have M₁ := le_max_left 1 |x.hi|
   have M₂ : max 1 |x.hi| ≤ 701 := max_le (by norm_num) hx'
-  have M₀ : 0 ≤ max 1 |x.hi| := by linarith
   cases full
   · obtain ⟨k₁, k₂, k₃, k₄⟩ := leanExp_err b hx hx'
     have Ke : K = size.Rel false := by change size.Rel false + size.Red false * _ = _; rw [s₄, zero_mul, add_zero]
@@ -294,7 +284,6 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
   refine expLike_dd b hrd (K := K') (by linarith) (by linarith) (by linarith) k₁ k₂ K₂ K₃ ?_ ?_
   · -- the kernel at y, and y against x·ln 2
     set d := 7.1 / 2 ^ 106 * |X.hi| + 8 * η with hd
-    have d₀ : 0 ≤ d := by positivity
     have move : |exp y.val - exp (log 2 * X.val)| ≤ exp y.val * (1.001 * d) := by
       have := exp_mul_move (c := 1) (x := log 2 * X.val) (x' := y.val) zero_le_one le_rfl m₅ (by rw [hd]; norm_num at m₇ ⊢; linarith)
       simpa using this
@@ -314,8 +303,6 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
       have a₁ : 0.69319 * |X.hi| ≤ size.L * |X.hi| := by gcongr
       have a₂ : 0.693189 * |X.hi| - η ≤ Y := by rw [hU] at y₂; linarith
       have a₃ : 11 / 2 ^ 106 * Y ≤ size.C * Y := by gcongr
-      have a₄ : 11 / 2 ^ 106 * η ≤ 1e-9 * η := by gcongr; norm_num
-      have a₅ : 11 / 2 ^ 106 * (0.693189 * |X.hi| - η) ≤ 11 / 2 ^ 106 * Y := by gcongr
       rw [hd]; linarith
     have big : 9 * η * v.hi ≤ 1e-6 * (19 / 2 ^ 106) * v.hi := mul_le_mul_of_nonneg_right
       (by linarith only [hη', hη, (by norm_num : (1 : ℝ) / 2 ^ 200 ≤ 1e-6 * (19 / 2 ^ 106))]) vp.le
@@ -381,19 +368,14 @@ theorem exp2Core_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) (x : ℚ) :
     intro hx h
     have : (k : ℝ) + 1 ≤ -((S : ℝ) + 2) := by exact_mod_cast h
     have : (S : ℝ) = W + 8 + KMax := by rw [hS]; push_cast; ring
-    have : (0 : ℝ) ≤ KMax := by positivity
     linarith [(abs_le.1 hx).1]
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 (by omega)
   -- a power of 2 times e^ρ
   have value : ∀ (n : ℤ) (ρ : ℝ), log 2 * x = ρ + n * log 2 → exp (log 2 * x) = exp ρ * 2 ^ n := fun n ρ h => by
     rw [h, exp_add, exp_int_mul_log_two]
   have wide : ∀ {n : ℤ} {ρ : ℝ}, log 2 * x = ρ + n * log 2 → 0.69 ≤ exp ρ → ∀ e : ℝ, 0 ≤ e → e ≤ 14 →
       2 ^ (-((S : ℤ) - n)) * e ≤ 21 * 2 ^ (-((S : ℕ) : ℤ)) * exp (log 2 * x) := fun {n ρ} h g e e₀ e₁ => by
     rw [value n ρ h, neg_sub, sub_eq_add_neg, zpow_add₀ (by norm_num)]
-    have p₁ : (0 : ℝ) < 2 ^ n := by positivity
-    have p₂ : (0 : ℝ) < 2 ^ (-(S : ℤ)) := by positivity
     calc (2 : ℝ) ^ n * 2 ^ (-(S : ℤ)) * e ≤ 2 ^ n * 2 ^ (-(S : ℤ)) * (21 * exp ρ) := by gcongr; linarith
       _ = _ := by ring
   split_ifs with h₁ h₂ h₃ h₄
@@ -419,7 +401,6 @@ theorem exp2Core_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) (x : ℚ) :
     · refine up.trans ((zpow_le_one_of_nonpos₀ (by norm_num) (by omega)).trans (one_le_pow₀ (by norm_num)))
   · -- an integer: exact
     right
-    have h₁' : k ≤ KMax := not_lt.1 h₁
     have xk : (x : ℝ) = k := by have := sub_eq_zero.1 h₃; exact_mod_cast this
     have v := value k 0 (by rw [xk]; ring)
     rw [exp_zero, one_mul] at v
@@ -468,7 +449,6 @@ theorem exp2Core_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) (x : ℚ) :
       have a₁' : (2 : ℝ) * ((L / 2 : ℤ) : ℝ) ≤ L := by exact_mod_cast a₁
       have a₂' : (L : ℝ) ≤ 2 * ((L / 2 : ℤ) : ℝ) + 1 := by exact_mod_cast a₂
       constructor <;> linarith
-    have fD : 0 ≤ (x - k) * log 2 * D := by positivity
   · -- the upper half: one power of 2 more
     have h₄' : ((L / 2 : ℤ) : ℝ) + 1 ≤ r := by exact_mod_cast h₄
     have id : log 2 * x = ((x - k) * log 2 - log 2) + ((k + 1 : ℤ) : ℝ) * log 2 := by push_cast; ring

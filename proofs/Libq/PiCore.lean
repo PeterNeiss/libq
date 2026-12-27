@@ -17,119 +17,6 @@ divides by π at enough bits.
 namespace Libq
 open Real
 
-/-! ## The series at a reduced angle -/
-
-/-- The series of `trig_core` at r for the quadrant q mod 4: sin for an even q, cos for an odd one, negated past 2. -/
-def trigSeries (S : ℕ) (r q : ℤ) : Approx :=
-  let z := truncDiv (r * r) (2 ^ S)
-  let v := if q % 2 = 1 then seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0
-    else truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S)
-  ⟨if 2 ≤ q then -v else v, S, if q % 2 = 1 then 20 else 18⟩
-
-/-- **The series** at r within 0.6 units of ρ·2^S, |ρ| ≤ 0.786, for the quadrant n: sin(ρ + n·π/2) within 18 or 20. -/
-theorem trigSeries_holds {S : ℕ} (hS : 26 ≤ S) {r : ℤ} {ρ : ℝ} (h₁ : |ρ| ≤ 0.786) (h₂ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6)
-    (n : ℤ) : (trigSeries S r (n % 4)).Holds (sin (ρ + n * (π / 2))) := by
-  unfold trigSeries Approx.Holds
-  dsimp only
-  rw [sin_quadrant]
-  rw [show (2 : ℝ) ^ ((S : ℕ) : ℤ) = 2 ^ S from zpow_natCast _ _]
-  have s₁ : (67108864 : ℝ) ≤ 2 ^ S := by
-    calc (67108864 : ℝ) = 2 ^ 26 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
-  have s₀ : (0 : ℝ) < 2 ^ S := by linarith
-  set R : ℝ := r / 2 ^ S with hR
-  have rR : (r : ℝ) = R * 2 ^ S := by rw [hR]; field_simp
-  have Rρ : |R - ρ| * 2 ^ S ≤ 0.6 := by
-    have : |R - ρ| * 2 ^ S = |(r : ℝ) - ρ * 2 ^ S| := by
-      rw [← abs_of_pos s₀, ← abs_mul, abs_of_pos s₀, sub_mul, ← rR]
-    rw [this]; exact h₂
-  have R₁ : |R| ≤ 0.787 := by
-    have : |R - ρ| ≤ 0.001 := by
-      by_contra hc
-      push Not at hc
-      nlinarith
-    calc |R| = |(R - ρ) + ρ| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
-  have y₀ : 0 ≤ R ^ 2 := sq_nonneg R
-  have y₁ : R ^ 2 ≤ 0.63 := by
-    rw [← sq_abs]
-    calc |R| ^ 2 ≤ 0.787 ^ 2 := by gcongr
-      _ ≤ _ := by norm_num
-  obtain ⟨z₀, -⟩ := truncDiv_nonneg (mul_self_nonneg r) (d := 2 ^ S) (by positivity)
-  have z₁ : |(truncDiv (r * r) (2 ^ S) : ℝ) - R ^ 2 * 2 ^ S| ≤ 1 := by
-    have h := truncDiv_err (r * r) (d := 2 ^ S) (by positivity)
-    push_cast at h
-    rw [rR] at h
-    rwa [show R * 2 ^ S * (R * 2 ^ S) / 2 ^ S = R ^ 2 * 2 ^ S by field_simp] at h
-  set z := truncDiv (r * r) (2 ^ S)
-  have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 :=
-    fun off n h => by
-      have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
-        have : (((4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
-          Rat.cast_lt.2 (of_half h)
-        push_cast at this; exact this
-      calc _ ≤ (4 / 5 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S := by gcongr; linarith
-        _ ≤ 1 / 2 ^ (S + 3) * 2 ^ S := by gcongr
-        _ = 1 / 8 := by rw [pow_add]; field_simp; norm_num
-  have cosCase : |cos ρ * 2 ^ S - (seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0 : ℝ)| ≤ 20 := by
-    have h := seriesQ_err (den := fun k => (2 * k).factorial) (fun _ => Nat.factorial_pos _)
-      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms (4 / 5) 2 S) 0
-    have o := omitted 2 _ (seriesTerms_spec (by norm_num) (by norm_num) le_rfl S)
-    generalize seriesTerms (4 / 5) 2 S = n at *
-    have eq : altSum (fun k => (2 * k).factorial) (R ^ 2) n 0 = cosSum (n + 1) R := by
-      rw [altSum_eq, cosSum]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [zero_add, pow_mul]
-    have t := cos_sub_cosSum n R
-    have t' : |cos R - cosSum (n + 1) R| * 2 ^ S ≤ 1 / 8 := le_trans (by gcongr) o
-    have l : |cos ρ - cos R| * 2 ^ S ≤ 0.6 := by
-      refine le_trans (mul_le_mul_of_nonneg_right ?_ s₀.le) Rρ
-      rw [abs_sub_comm R]; exact abs_cos_sub_cos_le ρ R
-    rw [eq] at h
-    generalize (seriesQ _ z S n 0 : ℝ) = p at *
-    calc |cos ρ * 2 ^ S - p| = |(cos ρ - cos R) * 2 ^ S + (cos R - cosSum (n + 1) R) * 2 ^ S
-          - (p - cosSum (n + 1) R * 2 ^ S)| := by congr 1; ring
-      _ ≤ |(cos ρ - cos R) * 2 ^ S| + |(cos R - cosSum (n + 1) R) * 2 ^ S| + |p - cosSum (n + 1) R * 2 ^ S| :=
-        (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
-      _ ≤ _ := by rw [abs_mul, abs_mul, abs_of_pos s₀]; linarith
-  have sinCase : |sin ρ * 2 ^ S
-      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S) : ℝ)| ≤ 18 := by
-    have h := seriesQ_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _)
-      (fun a b h => Nat.factorial_le (by omega)) (by omega) z₀ y₀ y₁ z₁ (seriesTerms (4 / 5) 3 S) 0
-    have o := omitted 3 _ (seriesTerms_spec (by norm_num) (by norm_num) (by norm_num) S)
-    generalize seriesTerms (4 / 5) 3 S = n at *
-    have eq : altSum (fun k => (2 * k + 1).factorial) (R ^ 2) n 0 * R = sinSum (n + 1) R := by
-      rw [altSum_eq, sinSum, Finset.sum_mul]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [zero_add, ← pow_mul, pow_succ]; ring
-    have t := sin_sub_sinSum n R
-    have t' : |sin R - sinSum (n + 1) R| * 2 ^ S ≤ 1 / 8 := le_trans (by gcongr) o
-    have l : |sin ρ - sin R| * 2 ^ S ≤ 0.6 := by
-      refine le_trans (mul_le_mul_of_nonneg_right ?_ s₀.le) Rρ
-      rw [abs_sub_comm R]; exact abs_sin_sub_sin_le ρ R
-    have d := truncDiv_err (seriesQ (fun k => (2 * k + 1).factorial) z S n 0 * r) (d := 2 ^ S) (by positivity)
-    set v := truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S n 0 * r) (2 ^ S)
-    push_cast at d
-    rw [rR] at d
-    generalize (seriesQ _ z S n 0 : ℝ) = p at *
-    generalize altSum _ (R ^ 2) n 0 = A at *
-    rw [show p * (R * 2 ^ S) / 2 ^ S = p * R by field_simp] at d
-    have m : |p * R - sinSum (n + 1) R * 2 ^ S| ≤ 7 * 0.787 := by
-      rw [← eq, show p * R - A * R * 2 ^ S = (p - A * 2 ^ S) * R by ring, abs_mul]; gcongr
-    calc |sin ρ * 2 ^ S - v| = |(sin ρ - sin R) * 2 ^ S + (sin R - sinSum (n + 1) R) * 2 ^ S
-          - ((v - p * R) + (p * R - sinSum (n + 1) R * 2 ^ S))| := by congr 1; ring
-      _ ≤ |(sin ρ - sin R) * 2 ^ S| + |(sin R - sinSum (n + 1) R) * 2 ^ S|
-          + (|v - p * R| + |p * R - sinSum (n + 1) R * 2 ^ S|) :=
-        (abs_sub _ _).trans (add_le_add (abs_add_le _ _) (abs_add_le _ _))
-      _ ≤ _ := by rw [abs_mul, abs_mul, abs_of_pos s₀]; linarith
-  by_cases odd : n % 4 % 2 = 1 <;> by_cases half : 2 ≤ n % 4 <;>
-    simp only [odd, half, ite_true, ite_false] <;> push_cast
-  · rw [neg_mul, ← neg_sub', abs_neg]; exact cosCase
-  · exact cosCase
-  · rw [neg_mul, ← neg_sub', abs_neg]; exact sinCase
-  · exact sinCase
-
 /-! ## The exact reduction -/
 
 /-- `pi_angle::reduced`: t = num/den half turns as k = round(2t) quarter turns, and r = π·(2t − k)/2 at scale S from π
@@ -176,18 +63,15 @@ theorem piReduce_spec {num : ℤ} {den : ℕ} (hd : 0 < den) {S P : ℕ} (hP : S
 
 /-- `pi_trig_core::run<W>` of t = num/den half turns: sin, or cos (`cosine`). -/
 def piTrigCore (cosine : Bool) (num : ℤ) (den W : ℕ) : Approx :=
-  trigSeries (W + 10) (piR num den (W + 10) (W + 14)) ((piK num den + if cosine then 1 else 0) % 4)
+  quadrantQ (W + 10) (piR num den (W + 10) (W + 14)) (piK num den + if cosine then 1 else 0)
 
 /-- sin of π·t, or cos (one quadrant on). -/
 noncomputable def piTrigValue (cosine : Bool) (t : ℝ) : ℝ := sin (π * t + (if cosine then 1 else 0) * (π / 2))
 
-theorem piTrigValue_eq (cosine : Bool) (t : ℝ) : piTrigValue cosine t = if cosine then cos (π * t) else sin (π * t) := by
-  unfold piTrigValue; cases cosine <;> simp [sin_add_pi_div_two]
-
 /-- **`pi_trig_core`** within its error at every precision. -/
 theorem piTrigCore_spec (cosine : Bool) {num : ℤ} {den : ℕ} (hd : 0 < den) {W : ℕ} (hW : 16 ≤ W) :
     CoreSpec (piTrigCore cosine num den W) (piTrigValue cosine (num / den)) W := by
-  have π₂ := pi_lt_d4; have π₀ := pi_pos
+  have π₂ := pi_lt_d4
   obtain ⟨k₁, k₂⟩ := piReduce_spec (num := num) hd (S := W + 10) (P := W + 14) (by omega)
   set k := piK num den
   set ρ := π * (num / den : ℝ) - k * (π / 2) with hρ
@@ -199,14 +83,14 @@ theorem piTrigCore_spec (cosine : Bool) {num : ℤ} {den : ℕ} (hd : 0 < den) {
   have r₁ : |(piR num den (W + 10) (W + 14) : ℝ) - ρ * 2 ^ (W + 10)| ≤ 0.6 := by
     refine k₂.trans ?_
     rw [show W + 14 - (W + 10) + 2 = 6 by omega]; norm_num
-  have H := trigSeries_holds (by omega) ρ₁ r₁ (k + if cosine then 1 else 0)
+  have H := quadrantQ_holds (by omega) ρ₁ r₁ (k + if cosine then 1 else 0)
   refine ⟨?_, ?_, ?_⟩
   · unfold piTrigCore
     have e' : sin (ρ + ((k + if cosine then 1 else 0 : ℤ) : ℝ) * (π / 2)) = piTrigValue cosine (num / den) := by
       unfold piTrigValue; congr 1; rw [hρ]; split_ifs <;> push_cast <;> ring
     rw [← e']; exact H
-  · unfold piTrigCore trigSeries; dsimp only; split_ifs <;> norm_num
-  · unfold piTrigCore trigSeries
+  · unfold piTrigCore quadrantQ; dsimp only; split_ifs <;> norm_num
+  · unfold piTrigCore quadrantQ
     dsimp only
     rw [show ((W + 10 : ℕ) : ℤ) = (W + 10 : ℕ) from rfl, zpow_neg, zpow_natCast]
     have : (2 : ℝ) ^ (W + 10) = 2 ^ (W + 4) * 64 := by rw [show W + 10 = W + 4 + 6 by omega, pow_add]; norm_num
@@ -227,7 +111,6 @@ def piScaleCore (up : Bool) (Bits : ℕ) (num : ℤ) (den W : ℕ) : Approx :=
 noncomputable def piScaleValue (up : Bool) (t : ℝ) : ℝ := if up then t * π else t / π
 
 theorem piQ_pos (T : ℕ) : 0 < piQ T := by
-  have := piQ_err T
   have π₁ := pi_gt_three
   have : (3 : ℝ) * 2 ^ T - 1 ≤ piQ T := by
     have := (abs_le.1 (piQ_err T)).1
@@ -242,7 +125,6 @@ theorem piScaleCore_spec (up : Bool) {Bits : ℕ} {num : ℤ} {den : ℕ} (hd : 
     (piScaleCore up Bits num den W).Holds (piScaleValue up (num / den)) ∧ (piScaleCore up Bits num den W).error ≠ 2 ^ 64 - 1
       ∧ 2 * ((piScaleCore up Bits num den W).error : ℝ) * 2 ^ (-(piScaleCore up Bits num den W).scale) = 1 / 2 ^ W := by
   have π₁ := pi_gt_three; have π₂ := pi_lt_d2
-  have d₀ : (0 : ℝ) < den := by exact_mod_cast hd
   set S := W + 2
   set T := S + Bits + 4 with hT
   set t : ℝ := num / den with ht'
@@ -296,9 +178,7 @@ theorem piScaleCore_spec (up : Bool) {Bits : ℕ} {num : ℤ} {den : ℕ} (hd : 
               show (2 : ℝ) ^ T * π - piQ T * 1 = -((piQ T : ℝ) - π * 2 ^ T) by ring, abs_neg]
             have : (2.9 : ℝ) * 2 ^ T ≤ piQ T := by
               have := (abs_le.1 pq).1
-              have : (64 : ℝ) ≤ 2 ^ T := by
-                calc (64 : ℝ) = 2 ^ 6 := by norm_num
-                  _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+              have : (64 : ℝ) ≤ 2 ^ T := le_two_pow 6 (by omega)
               have : 3 * (2 : ℝ) ^ T ≤ π * 2 ^ T := by gcongr
               linarith
             rw [div_le_div_iff₀ (by positivity) (by positivity)]
@@ -329,15 +209,15 @@ an even k and −c/s for an odd one. -/
 def piTanCore (KMax : ℕ) (num : ℤ) (den W : ℕ) : Approx :=
   let S := W + KMax + 14
   let r := piR num den S (S + 4)
-  let sn := trigSeries S r 0
-  let cs := trigSeries S r 1
+  let sn := quadrantQ S r 0
+  let cs := quadrantQ S r 1
   if piK num den % 2 = 1 then tanQuotient S KMax (-cs.value) sn.value cs.error sn.error
   else tanQuotient S KMax sn.value cs.value sn.error cs.error
 
-theorem trigSeries_shape (S : ℕ) (r : ℤ) :
-    (trigSeries S r 0).error = 18 ∧ (trigSeries S r 1).error = 20 ∧ (trigSeries S r 0).scale = S
-      ∧ (trigSeries S r 1).scale = S := by
-  unfold trigSeries; dsimp only; norm_num
+theorem quadrantQ_shape (S : ℕ) (r : ℤ) :
+    (quadrantQ S r 0).error = 18 ∧ (quadrantQ S r 1).error = 20 ∧ (quadrantQ S r 0).scale = S
+      ∧ (quadrantQ S r 1).scale = S := by
+  unfold quadrantQ; dsimp only; norm_num
 
 /-- **`pi_tan_core`**, as `tanCore_spec`: unresolved only where cos is within 40 units of 0, a stand-in past 2^KMax, or
 tan within an error that grows as tan². -/
@@ -348,7 +228,7 @@ theorem piTanCore_spec (KMax : ℕ) {num : ℤ} {den : ℕ} (hd : 0 < den) {W : 
     ∨ (piTanCore KMax num den W).Holds (tan (π * (num / den))) ∧ (piTanCore KMax num den W).error ≠ 2 ^ 64 - 1
       ∧ 2 * ((piTanCore KMax num den W).error : ℝ) * 2 ^ (-(piTanCore KMax num den W).scale)
         ≤ 51 * (1 + |tan (π * (num / den))|) ^ 2 * 2 ^ (-((W + KMax + 14 : ℕ) : ℤ)) := by
-  have π₂ := pi_lt_d4; have π₀ := pi_pos
+  have π₂ := pi_lt_d4
   set S := W + KMax + 14 with hS
   obtain ⟨k₁, k₂⟩ := piReduce_spec (num := num) hd (S := S) (P := S + 4) (by omega)
   set k := piK num den
@@ -362,12 +242,10 @@ theorem piTanCore_spec (KMax : ℕ) {num : ℤ} {den : ℕ} (hd : 0 < den) {W : 
   have r₁ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6 := by
     refine k₂.trans ?_
     rw [show S + 4 - S + 2 = 6 by omega]; norm_num
-  obtain ⟨e₀, e₁, c₀, c₁⟩ := trigSeries_shape S r
-  have hs := trigSeries_holds (by omega) ρ₁ r₁ 0
-  have hc := trigSeries_holds (by omega) ρ₁ r₁ 1
+  obtain ⟨e₀, e₁, c₀, c₁⟩ := quadrantQ_shape S r
+  have hs := quadrantQ_holds (by omega) ρ₁ r₁ 0
+  have hc := quadrantQ_holds (by omega) ρ₁ r₁ 1
   unfold Approx.Holds at hs hc
-  rw [show (0 : ℤ) % 4 = 0 from rfl] at hs
-  rw [show (1 : ℤ) % 4 = 1 from rfl] at hc
   rw [c₀, zpow_natCast, e₀] at hs
   rw [c₁, zpow_natCast, e₁] at hc
   simp only [Int.cast_zero, zero_mul, add_zero, Int.cast_one, one_mul, sin_add_pi_div_two] at hs hc
@@ -382,10 +260,10 @@ theorem piTanCore_spec (KMax : ℕ) {num : ℤ} {den : ℕ} (hd : 0 < den) {W : 
     have tE : tan (π * (num / den : ℝ)) = tan (ρ - π / 2) := by rw [e, tan_add_int_mul_pi]
     have cE : |cos (π * (num / den : ℝ))| = |cos (ρ - π / 2)| := by rw [e, cos_add_int_mul_pi, abs_mul,
       abs_neg_one_zpow, one_mul]
-    have hs' : |sin (ρ - π / 2) * 2 ^ S - (-(trigSeries S r 1).value : ℤ)| ≤ ((20 : ℕ) : ℝ) := by
-      rw [sin_sub_pi_div_two]; push_cast; rw [show -cos ρ * 2 ^ S - -((trigSeries S r 1).value : ℝ)
-        = -(cos ρ * 2 ^ S - (trigSeries S r 1).value) by ring, abs_neg]; exact hc
-    have hc' : |cos (ρ - π / 2) * 2 ^ S - (trigSeries S r 0).value| ≤ ((18 : ℕ) : ℝ) := by
+    have hs' : |sin (ρ - π / 2) * 2 ^ S - (-(quadrantQ S r 1).value : ℤ)| ≤ ((20 : ℕ) : ℝ) := by
+      rw [sin_sub_pi_div_two]; push_cast; rw [show -cos ρ * 2 ^ S - -((quadrantQ S r 1).value : ℝ)
+        = -(cos ρ * 2 ^ S - (quadrantQ S r 1).value) by ring, abs_neg]; exact hc
+    have hc' : |cos (ρ - π / 2) * 2 ^ S - (quadrantQ S r 0).value| ≤ ((18 : ℕ) : ℝ) := by
       rw [cos_sub_pi_div_two]; push_cast; exact hs
     rw [e₁, e₀]
     have Q := tanQuotient_spec (KMax := KMax) (by omega) (by norm_num) (by norm_num) hs' hc'
@@ -397,8 +275,8 @@ theorem piTanCore_spec (KMax : ℕ) {num : ℤ} {den : ℕ} (hd : 0 < den) {W : 
       abs_neg_one_zpow, one_mul]
     rw [e₀, e₁]
     have Q := tanQuotient_spec (KMax := KMax) (by omega) (by norm_num) (by norm_num)
-      (show |sin ρ * 2 ^ S - (trigSeries S r 0).value| ≤ ((18 : ℕ) : ℝ) by push_cast; exact hs)
-      (show |cos ρ * 2 ^ S - (trigSeries S r 1).value| ≤ ((20 : ℕ) : ℝ) by push_cast; exact hc)
+      (show |sin ρ * 2 ^ S - (quadrantQ S r 0).value| ≤ ((18 : ℕ) : ℝ) by push_cast; exact hs)
+      (show |cos ρ * 2 ^ S - (quadrantQ S r 1).value| ≤ ((20 : ℕ) : ℝ) by push_cast; exact hc)
     rw [tE, cE]; exact Q
 
 /-! ## The arcs into a unit with a factor of π -/
@@ -458,9 +336,7 @@ theorem piArcCore_spec {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {Am
     rw [abs_sub_comm (a.value : ℝ)] at this
     have : |θ * 2 ^ s| ≤ π * 2 ^ s := by rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ s)]; gcongr; exact R.small
     have : π * 2 ^ s ≤ 3.15 * 2 ^ s := by gcongr
-    have : (64 : ℝ) ≤ 2 ^ s := by
-      calc (64 : ℝ) = 2 ^ 6 := by norm_num
-        _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+    have : (64 : ℝ) ≤ 2 ^ s := le_two_pow 6 (by omega)
     linarith
   -- y = a·d/(n·π̃) against θ·d/(n·π)·2^s
   have dv := truncDiv_err (a.value * D * 2 ^ T) (d := N * (piQ T).toNat) (by
@@ -475,9 +351,7 @@ theorem piArcCore_spec {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {Am
       show (2 : ℝ) ^ T * π - piQ T * 1 = -((piQ T : ℝ) - π * 2 ^ T) by ring, abs_neg]
     have : (2.9 : ℝ) * 2 ^ T ≤ piQ T := by
       have := (abs_le.1 pq).1
-      have : (64 : ℝ) ≤ 2 ^ T := by
-        calc (64 : ℝ) = 2 ^ 6 := by norm_num
-          _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+      have : (64 : ℝ) ≤ 2 ^ T := le_two_pow 6 (by omega)
       have : 3 * (2 : ℝ) ^ T ≤ π * 2 ^ T := by gcongr
       linarith
     rw [div_le_div_iff₀ (by positivity) (by positivity)]

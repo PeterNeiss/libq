@@ -31,7 +31,6 @@ def lgSumCore (x y : ℚ) (W : ℕ) : Approx :=
 noncomputable def lgSum (x y : ℝ) : ℝ := log ((10 : ℝ) ^ x + (10 : ℝ) ^ y) / log 10
 
 theorem lgSum_eq (x y : ℝ) : lgSum x y = max x y + log (1 + exp (-(|x - y| * log 10))) / log 10 := by
-  have l : 0 < log 10 := log_pos (by norm_num)
   have key : ∀ a c : ℝ, c ≤ a → log ((10 : ℝ) ^ a + (10 : ℝ) ^ c) / log 10 = a + log (1 + exp (-((a - c) * log 10))) / log 10 :=
     fun a c _ => by
     have e : (10 : ℝ) ^ a + (10 : ℝ) ^ c = (10 : ℝ) ^ a * (1 + exp (-((a - c) * log 10))) := by
@@ -57,9 +56,7 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
     |(e.1 : ℝ) - exp (-(d * log 10)) * 2 ^ S| ≤ e.2 + 1 / 2 ∧ e.2 ≤ 15 + 2 * 293 + 2 * S := by
   have l₁ : 2.3025 ≤ log 10 ∧ log 10 ≤ 2.3026 := ⟨by have := log_ten_ge; exact this, (lnB_range true).2.1⟩
   have P : (0 : ℝ) < 2 ^ S := by positivity
-  have P₁ : (4294967296 : ℝ) ≤ 2 ^ S := by
-    calc (4294967296 : ℝ) = 2 ^ 32 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+  have P₁ : (4294967296 : ℝ) ≤ 2 ^ S := le_two_pow 32 hS
   have dr : (0 : ℝ) ≤ d := by exact_mod_cast d₀
   set k := ⌊d⌋.toNat with hk
   have kf : ((k : ℕ) : ℤ) = ⌊d⌋ := Int.toNat_of_nonneg (Int.floor_nonneg.2 d₀)
@@ -83,7 +80,7 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
     have Λ₁ : |(Λ : ℝ) / 2 ^ S| ≤ 2.3027 := by
       rw [abs_div, abs_of_pos P, div_le_iff₀ P]
       have := abs_sub_abs_le_abs_sub (Λ : ℝ) (log 10 * 2 ^ S)
-      rw [abs_of_pos (by have := l₁.1; positivity : 0 < log 10 * 2 ^ S)] at this
+      rw [abs_of_pos (by positivity : 0 < log 10 * 2 ^ S)] at this
       nlinarith [l₁.2]
     have e : ((-t : ℤ) : ℝ) - -(d * log 10) * 2 ^ S = -(t - D * Λ / 2 ^ S) - (D - d * 2 ^ S) * (Λ / 2 ^ S)
         - d * (Λ - log 10 * 2 ^ S) := by push_cast; field_simp; ring
@@ -93,9 +90,8 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
     refine (abs_sub _ _).trans ((add_le_add (abs_sub _ _) le_rfl).trans ?_)
     rw [abs_neg]; push_cast; linarith
   have x₁ : |(-(d * log 10) : ℝ)| ≤ 65536 := by
-    rw [abs_neg, abs_of_nonneg (by have := l₁.1; positivity)]; nlinarith [l₁.1, l₁.2]
-  have x₂ : exp (-(d * log 10)) ≤ 1 := exp_le_one_iff.2 (by have := l₁.1; nlinarith)
-  have x₃ := exp_pos (-(d * log 10))
+    rw [abs_neg, abs_of_nonneg (by positivity)]; nlinarith [l₁.1, l₁.2]
+  have x₂ : exp (-(d * log 10)) ≤ 1 := exp_le_one_iff.2 (by nlinarith)
   unfold rescaleTo
   dsimp only
   rcases expFixed_cases (KMax := 1) (S := S) (dt := k + 3) (by omega) x₁ (by omega) arg with ⟨-, h⟩ | ⟨h₁, h₂⟩ | ⟨h₁, h₂, -, -, h₅⟩
@@ -199,7 +195,6 @@ theorem lgSumCore_holds {x y : ℚ} (h : |(x : ℝ) - y| ≤ 290) {W : ℕ} (hW 
       exact div_le_self (abs_nonneg _) (by linarith)
     rw [q]
     refine (abs_log_le (s.trans (du'.trans (by norm_num)))).trans ?_
-    have := s.trans du
     linarith [abs_nonneg (((u : ℝ) - (1 + E)) / (1 + E))]
   have size : |log u| ≤ 0.6932 := by
     have up : log u ≤ log 2 + 1e-6 := by
@@ -228,9 +223,7 @@ theorem lgSumCore_holds {x y : ℚ} (h : |(x : ℝ) - y| ≤ 290) {W : ℕ} (hW 
   have l₂ : ((l.2 : ℕ) : ℝ) ≤ 1e-6 * 2 ^ S := by
     have := logExact_error (bits := 2) uq (by norm_num; linarith) (by norm_num; linarith) S
     have : ((l.2 : ℕ) : ℝ) ≤ 19 := by exact_mod_cast this
-    have : (4294967296 : ℝ) ≤ 2 ^ S := by
-      calc (4294967296 : ℝ) = 2 ^ 32 := by norm_num
-        _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+    have : (4294967296 : ℝ) ≤ 2 ^ S := le_two_pow 32 (by omega)
     linarith
   have big : |(l.1 : ℝ) / 2 ^ S| ≤ 0.6933 := by
     have := abs_sub_abs_le_abs_sub (l.1 : ℝ) (log u * 2 ^ S)
@@ -253,8 +246,6 @@ theorem lgSumCore_holds {x y : ℚ} (h : |(x : ℝ) - y| ≤ 290) {W : ℕ} (hW 
   rw [split, abs_neg]
   refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add
     (abs_add_le _ _) le_rfl)) le_rfl)) le_rfl).trans ?_)
-  have n₁ : (0 : ℝ) ≤ l.2 := by positivity
-  have n₂ : (0 : ℝ) ≤ e.2 := by positivity
   linarith
 
 end Libq

@@ -47,7 +47,6 @@ theorem oneSub_rel (b : Build) {z : DD ℝ} (o : z.Ok) (n : z.Ones) (h₀ : z.hi
     have v : 0.4999 ≤ 1 + z.val := by unfold DD.val; rw [hU] at sm; nlinarith
     rw [show 1 + z.val = z.val + 1 by ring] at v ⊢
     refine c₂.trans ?_
-    have : U * U * (-z.hi + 1) ≤ U * U * (3.05 * (z.val + 1)) := by gcongr; linarith
     nlinarith [mul_pos U₀ U₀]
 
 /-- 1 + z for z.hi ≥ 0: within 2.02·U². -/
@@ -65,7 +64,6 @@ theorem cofactor_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi
   -- both factors, and the product of their values
   have M : RelDD (b.ddMul (b.ddAddOne (Machine.ddNeg X) 1) (b.ddAddOne X 1)) (1 - X.val ^ 2) 16.17 := by
     have big : ∀ {p q : ℝ}, 0.49 * U ≤ p → 1 ≤ q → 1 / 2 ^ 250 ≤ p * q := fun {p q} hp hq => by
-      have : (1 : ℝ) / 2 ^ 250 ≤ 0.49 * U := by rw [hU]; norm_num
       nlinarith
     have e : (1 + -X.val) * (1 + X.val) = 1 - X.val ^ 2 := by ring
     rcases le_total 0 X.hi with h₀ | h₀
@@ -98,14 +96,11 @@ theorem cofactor_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi
     · obtain ⟨-, -, f⟩ := arcAbs_facts o n h₀ (.inl a₂)
       have v₀ := DD.val_nonneg o h₀
       have f' : 0.49 * U ≤ 1 - X.val := by rcases f with ⟨h', -⟩ | h' <;> linarith
-      have : (1 : ℝ) / 2 ^ 250 ≤ 0.49 * U := by rw [hU]; norm_num
       nlinarith
-    · have nz' := nz
-      obtain ⟨-, -, f⟩ := arcAbs_facts o.neg n.neg (by rw [nh]; linarith) (.inl (by rw [nh]; linarith))
+    · obtain ⟨-, -, f⟩ := arcAbs_facts o.neg n.neg (by rw [nh]; linarith) (.inl (by rw [nh]; linarith))
       rw [nz] at f
       have v₀ : X.val ≤ 0 := DD.val_nonpos o h₀
       have f' : 0.49 * U ≤ 1 + X.val := by rcases f with ⟨h', -⟩ | h' <;> [(rw [nh] at h'; linarith); linarith]
-      have : (1 : ℝ) / 2 ^ 250 ≤ 0.49 * U := by rw [hU]; norm_num
       nlinarith
   exact (M.sqrt b (by norm_num) big).mono (by norm_num)
 
@@ -194,7 +189,6 @@ theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
       replace w₂ : w.hi ≤ 1.0000002 * W := w₂
       have W₁ : W ≤ 1 := sqrt_le_one.2 (by nlinarith)
       have W₀ : 1 / 2 ^ 256 ≤ W := by
-        have p := R.pos
         rw [hW, show (1 : ℝ) / 2 ^ 256 = √((1 / 2 ^ 256) ^ 2) by rw [sqrt_sq (by positivity)]]
         refine sqrt_le_sqrt ?_
         -- 1 − x² ≥ 0.49·U
@@ -204,7 +198,6 @@ theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
             rcases f with ⟨h', -⟩ | h'
             · rw [abs_of_nonneg h₀] at h; linarith
             · linarith
-          have : ((1 : ℝ) / 2 ^ 256) ^ 2 ≤ 0.49 * U := by rw [hU]; norm_num
           nlinarith
         · obtain ⟨-, -, f⟩ := arcAbs_facts o.neg nX.neg (by simp [Machine.ddNeg]; linarith)
             (.inl (by simp [Machine.ddNeg]; rw [abs_of_nonpos h₀] at h; linarith))
@@ -215,18 +208,14 @@ theorem ddArcFull_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
             rcases f with ⟨h', -⟩ | h'
             · simp [Machine.ddNeg] at h'; rw [abs_of_nonpos h₀] at h; linarith
             · linarith
-          have : ((1 : ℝ) / 2 ^ 256) ^ 2 ≤ 0.49 * U := by rw [hU]; norm_num
           nlinarith
       have wv : 0 < w.val := by have := R.pos; linarith
       refine ⟨R.ok, .inr ⟨?_, ?_⟩, ?_⟩
       · rw [abs_of_pos (by linarith), half_pow 256]
-        have : 0.9999998 * (1 / 2 ^ 256) ≤ 0.9999998 * W := by gcongr
-        have : (0 : ℝ) ≤ 1 / 2 ^ 256 := by positivity
         linarith
       · rw [abs_of_pos (by linarith)]
         have t : (1.0000002 : ℝ) ≤ 2 ^ 381 :=
           (by norm_num : (1.0000002 : ℝ) ≤ 2 ^ 1).trans (pow_le_pow_right₀ (by norm_num) (by norm_num))
-        have : 1.0000002 * W ≤ 1.0000002 * 1 := by gcongr
         exact w₂.trans (le_trans (by linarith) t)
       · rw [abs_of_pos wv]
         refine R.err.trans ?_

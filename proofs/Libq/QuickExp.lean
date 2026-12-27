@@ -161,7 +161,6 @@ theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 
   have f := b.rnd_err ((x - k * C) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))))
   set V := (x - k * C) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) with hV
   have f' := abs_sub_abs_le_abs_sub (b.rnd V) V
-  have ηs : η ≤ 1e-50 := by norm_num at hη' ⊢; linarith
   refine ⟨by rw [hU] at f; linarith, ?_, K'⟩
   have g := abs_add_le (b.rnd V - V) (k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))))
   rw [show b.rnd V - V + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) = b.rnd V - (x - k * C) by rw [hV]; ring] at g
@@ -175,11 +174,7 @@ theorem quickExpTail_err (b : Build) {z : ℝ} (hz : |z| ≤ (rExpDD : ℚ)) :
   have hR : (0 : ℚ) ≤ rExpDD := by unfold rExpDD; norm_num
   have h := horner_err b (c := b.expCoef) (a := expA) (e := fun k => coefErr k.factorial) hR le_rfl
     (fun k => coefErr_nonneg _) hz (z' := z) (by simp) 3 2 fun i hi => expCoef_err b (by omega)
-  have v : (hornerBound expA (fun k => coefErr k.factorial) rExpDD 0 3 2).1 ≤ 50002 / 100000
-      ∧ (hornerBound expA (fun k => coefErr k.factorial) rExpDD 0 3 2).2 ≤ 50005 / 100000 * u := by decide +kernel
-  have w₁ := (Rat.cast_le (K := ℝ)).2 v.1; have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
-  rw [Rat.cast_mul, u_cast] at w₂
-  exact ⟨h.1.trans (w₁.trans (by norm_num)), h.2.trans (w₂.trans (by norm_num))⟩
+  exact horner_le h (50002 / 100000) (50005 / 100000) (by decide +kernel)
 
 /-- e^r − 1 in double, of a double r. -/
 theorem quickExpm_err (b : Build) {p : ℝ} (hp : |p| ≤ 8.4615e-5) :
@@ -379,8 +374,6 @@ theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e
   have l₃ := b.rnd_err (p.hi * e + L₂)
   have l₃' := abs_add_le (p.hi * e) L₂
   have L₃' := abs_sub_abs_le_abs_sub (b.rnd (p.hi * e + L₂)) (p.hi * e + L₂)
-  have size₁ : |L₁| ≤ 2.0001 * U * S + 8 * η := by rw [hU] at *; linarith
-  have size₂ : |L₂| ≤ 3.0002 * U * S + 10 * η := by rw [hU] at *; linarith
   have size₃ : |b.rnd (p.hi * e + L₂)| ≤ 8.4622e-5 * S := by rw [hU] at *; linarith
   refine ⟨p₁, b.rnd_double _, ?_, ?_, ?_, ?_, e₂⟩
   · have : (2 : ℝ) ^ (-1015 : ℤ) = 1 / 8 * 2 ^ (-1012 : ℤ) := by
@@ -419,11 +412,9 @@ theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e
         neg_le_abs c₄, neg_le_abs c₅, neg_le_abs c₆, neg_le_abs c₇, neg_le_abs c₈, neg_le_abs c₉]
     refine (tri _ _ _ _ _ _ _ _ _).trans ?_
     change _ ≤ 6.5e-20 * p.hi + 30 * η
-    have := pS'.1
     rw [hU] at *
     linarith
   · change |L₂| ≤ 3.1 * U * p.hi + 11 * η
-    have := pS'.1
     rw [hU] at *; linarith
 
 /-- **The quick kernel of e^x.** -/

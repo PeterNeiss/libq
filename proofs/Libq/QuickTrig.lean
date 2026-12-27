@@ -31,10 +31,6 @@ def quickRest (x : α) : DD α :=
   let r := b.fastTwoSum (b.rnd (-n * (piPart 0 : α) + x)) (-b.rnd (n * (piPart 1 : α)))
   ⟨r.hi, b.rnd (-n * (quickPart : α) + r.lo)⟩
 
-/-- sin r − r.hi. -/
-def quickSin (r : DD α) : α :=
-  let z := b.rnd (r.hi * r.hi)
-  b.rnd (b.rnd (r.hi * z) * b.horner b.sinCoef z 3 1 + r.lo)
 /-- cos r − 1. -/
 def quickCos (r : DD α) : α :=
   let z := b.rnd (r.hi * r.hi)
@@ -56,13 +52,13 @@ def quickRotateParts (x y : DD α) (rh ts cm : α) : QuickParts α :=
 def quickTrigParts (cosine : Bool) (x : α) : QuickParts α :=
   let r := b.quickRest x
   let t := b.trigTable cosine (b.quickSteps x)
-  b.quickRotateParts t.1 t.2 r.hi (b.quickSin r) (b.quickCos r)
+  b.quickRotateParts t.1 t.2 r.hi (b.leanSin r) (b.quickCos r)
 
 /-- `quick_sincos`. -/
 def quickTrig (cosine : Bool) (x : α) : DD α :=
   let r := b.quickRest x
   let t := b.trigTable cosine (b.quickSteps x)
-  b.quickRotate t.1 t.2 r.hi (b.quickSin r) (b.quickCos r)
+  b.quickRotate t.1 t.2 r.hi (b.leanSin r) (b.quickCos r)
 
 end Machine
 
@@ -310,7 +306,6 @@ theorem quickRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
   have f' := abs_add_le (-(k : ℝ) * (quickPart : ℚ)) s.lo
   have f'' := abs_sub_abs_le_abs_sub (b.rnd (-(k : ℝ) * (quickPart : ℚ) + s.lo)) (-(k : ℝ) * (quickPart : ℚ) + s.lo)
   rw [hU] at f
-  have ηs : η ≤ 1e-50 := by norm_num at hη' ⊢; linarith
   refine ⟨s₁.hi, by change |s.hi| ≤ _; linarith, ?_, ?_⟩
   · change |b.rnd (-(k : ℝ) * (quickPart : ℚ) + s.lo)| ≤ _
     linarith
@@ -331,77 +326,12 @@ theorem quickTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (h
   have hD : (0 : ℚ) ≤ squareErr := by unfold squareErr u; norm_num
   have h := horner_err b (c := b.cosCoef) (a := cosA) (e := fun k => coefErr (2 * k).factorial) hR hD
     (fun k => coefErr_nonneg _) hz hz' 3 1 fun i hi => cosCoef_err b (by omega)
-  have v : (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) squareErr 3 1).1 ≤ 50001 / 100000
-      ∧ (hornerBound cosA (fun k => coefErr (2 * k).factorial) (rDD ^ 2) squareErr 3 1).2 ≤ 50003 / 100000 * u := by
-    decide +kernel
-  have w₁ := (Rat.cast_le (K := ℝ)).2 v.1; have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
-  rw [Rat.cast_mul, u_cast] at w₂
-  exact ⟨h.1.trans (w₁.trans (by norm_num)), h.2.trans (w₂.trans (by norm_num))⟩
+  exact horner_le h (50001 / 100000) (50003 / 100000) (by decide +kernel)
 
 theorem quickSin_err (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r.lo| ≤ 1e-10) :
-    |b.quickSin r - (sin r.val - r.hi)| ≤ 1.72e-6 * U + 7.553e-5 * |r.lo| ∧ |b.quickSin r| ≤ 3.1e-7 := by
-  have hU := U_val
-  have hη := η_pos
-  have hη' := Build.η_le_U
-  obtain ⟨z₁, z₂, z₃⟩ := square_dd b hr
-  obtain ⟨⟨g₁, g₂⟩, -⟩ := sinTail_err b z₁ z₂
-  unfold Machine.quickSin
-  dsimp only
-  set p := r.hi with hp
-  set l := r.lo with hl'
-  set z := b.rnd (p * p)
-  set g := b.horner b.sinCoef z 3 1
-  set G := polyFrom (fun k => ((sinA k : ℚ) : ℝ)) (p * p) 3 1 with hG
-  have c₁ := b.rnd_err (p * z)
-  set c := b.rnd (p * z)
-  have e : ((squareErr : ℚ) : ℝ) = 10001 / 10000 * U := by rw [squareErr, Rat.cast_mul, u_cast]; norm_num
-  rw [z₃] at z₁ z₂
-  rw [e] at z₂
-  have P := abs_nonneg p
-  have L := abs_nonneg l
-  have z₄ : |z| ≤ 0.0001510442 := by
-    have := abs_sub_abs_le_abs_sub z (p * p); rw [hU] at z₂; linarith
-  have g₃ : |g| ≤ 0.166671 := by
-    have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
-  have pz := abs_mul_le hr z₄
-  have c₂ : |c - p * z| ≤ 1.8566e-6 * U := by rw [hU] at *; linarith
-  have q : |c * g - p * (p * p) * G| ≤ 1.2412e-6 * U ∧ |c * g| ≤ 3.0942e-7 := by
-    have m₁ := abs_mul_le c₂ g₃
-    have m₂ := abs_mul_le (abs_mul_le hr z₂) g₃
-    have m₃ := abs_mul_le (abs_mul_le hr z₁) g₂
-    have m₄ := abs_mul_le pz g₃
-    have s₁ : |c * g - p * (p * p) * G| ≤ |(c - p * z) * g| + |p * (z - p * p) * g| + |p * (p * p) * (g - G)| := by
-      calc _ = |(c - p * z) * g + p * (z - p * p) * g + p * (p * p) * (g - G)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    have s₂ : |c * g| ≤ |(c - p * z) * g| + |p * z * g| := by
-      calc _ = |(c - p * z) * g + p * z * g| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    rw [hU] at *
-    constructor <;> linarith
-  have S : p * (p * p) * G = sinSum 4 p - p := by
-    rw [← sinSum_polyFrom 4 p, polyFrom, hG, sinA]; push_cast; ring
-  have t₁ := sin_sub_sinSum 3 p
-  have t₂ : |p| ^ (2 * 3 + 3) / ((2 * 3 + 3).factorial : ℝ) ≤ 1.6e-7 * U := by
-    calc _ ≤ (0.01229 : ℝ) ^ (2 * 3 + 3) / ((2 * 3 + 3).factorial : ℝ) := by gcongr
-      _ ≤ _ := by rw [hU]; norm_num [Nat.factorial]
-  have a := sin_add_small (p := p) (l := l)
-  have a' : |l| * (p ^ 2 / 2 + |p| * |l| + l ^ 2) ≤ |l| * 7.5523e-5 := by
-    have h₁ : p ^ 2 ≤ 0.0001510441 := by rw [sq]; exact (le_abs_self _).trans z₁
-    have h₂ := mul_le_mul hr hl L (by norm_num)
-    have h₃ : l ^ 2 ≤ (1e-10) ^ 2 := by rw [← sq_abs]; gcongr
-    gcongr; norm_num at *; linarith
-  rw [show p + l = r.val from rfl] at a
-  have f := b.rnd_err (c * g + l)
-  have f' := abs_add_le (c * g) l
-  obtain ⟨q₁, q₂⟩ := q
-  constructor
-  · have split : b.rnd (c * g + l) - (sin r.val - p) = (b.rnd (c * g + l) - (c * g + l)) + (c * g - p * (p * p) * G)
-        - (sin p - sinSum 4 p) - (sin r.val - (sin p + l)) := by rw [S]; ring
-    rw [split]
-    refine (abs_sub _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    rw [hU] at *; linarith
-  · have f'' := abs_sub_abs_le_abs_sub (b.rnd (c * g + l)) (c * g + l)
-    rw [hU] at *; linarith
+    |b.leanSin r - (sin r.val - r.hi)| ≤ 1.72e-6 * U + 7.553e-5 * |r.lo| ∧ |b.leanSin r| ≤ 3.1e-7 := by
+  obtain ⟨h₁, h₂⟩ := leanSin_near b hr hl
+  exact ⟨h₁, by have := Build.η_le_U; have := η_pos; rw [U_val] at *; linarith⟩
 
 theorem quickCos_err (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r.lo| ≤ 1e-10) :
     |b.quickCos r - (cos r.val - 1)| ≤ 3.82e-20 + 3.2e-7 * |r.lo| ∧ |b.quickCos r| ≤ 7.553e-5 := by
@@ -545,7 +475,6 @@ theorem quickTrig_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) (h
   have m : max 1 |x| ≤ 2 ^ 20 := max_le (by norm_num) hx'
   have m₁ := le_max_left 1 |x|
   have r₅ : |(b.quickRest x).lo| ≤ 1e-10 := by
-    have : max 1 |x| ≤ 1048576 := m.trans (by norm_num)
     linarith
   obtain ⟨t₁, t₂, t₃⟩ := trigTable_near b cosine (b.quickSteps x)
   set a := b.quickSteps x * (π / 128) + (if cosine then 1 else 0) * (π / 2) with ha
@@ -561,8 +490,8 @@ theorem quickTrig_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) (h
     set r := b.quickRest x
     have m₁ := abs_mul_le (abs_sin_le_one a) q₁
     have m₂ := abs_mul_le (abs_cos_le_one a) p₁
-    have split : v - sin (a + r.val) = (v - (sin a * (1 + b.quickCos r) + cos a * (r.hi + b.quickSin r)))
-        + sin a * (b.quickCos r - (cos r.val - 1)) + cos a * (b.quickSin r - (sin r.val - r.hi)) := by
+    have split : v - sin (a + r.val) = (v - (sin a * (1 + b.quickCos r) + cos a * (r.hi + b.leanSin r)))
+        + sin a * (b.quickCos r - (cos r.val - 1)) + cos a * (b.leanSin r - (sin r.val - r.hi)) := by
       rw [sin_add]; ring
     rw [split]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
@@ -581,7 +510,6 @@ theorem quickTrigParts_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble 
   obtain ⟨r₁, r₂, r₃, r₄⟩ := quickRest_err b hx hx'
   have m : max 1 |x| ≤ 2 ^ 20 := max_le (by norm_num) hx'
   have r₅ : |(b.quickRest x).lo| ≤ 1e-10 := by
-    have : max 1 |x| ≤ 1048576 := m.trans (by norm_num)
     linarith
   obtain ⟨t₁, t₂, t₃⟩ := trigTable_near b cosine (b.quickSteps x)
   obtain ⟨-, p₂⟩ := quickSin_err b r₂ r₅

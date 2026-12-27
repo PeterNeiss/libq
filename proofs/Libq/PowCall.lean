@@ -141,7 +141,6 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       have near : c.y ≤ |value b| + 1.2 * bound b := by
         have := (abs_le.1 k₄).1; linarith [le_abs_self (value b)]
       have : U * c.y ≤ 1.01 * bound b := by
-        have : U * c.y ≤ U * (|value b| + 1.2 * bound b) := by have := U_pos; gcongr
         rw [U_val] at *; linarith
       have p : (2 : ℝ) ^ (-((KMax + W + 46 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
       calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * c.y := by gcongr
@@ -166,15 +165,12 @@ def Reading.rel : Reading → ℚ
   | .exact => 0
   | .index _ _ _ => 1 / 2 ^ 50
 
-theorem reading_near (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) : IsDouble (rd.double b x)
+theorem reading_rel (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) : IsDouble (rd.double b x)
     ∧ |rd.double b x - x| ≤ ((rd.rel : ℚ) : ℝ) * |rd.double b x| ∧ 0 ≤ ((rd.rel : ℚ) : ℝ) ∧ ((rd.rel : ℚ) : ℝ) ≤ 1 / 2 ^ 50 := by
   cases rd with
   | exact => exact ⟨h, by simp [Reading.double, Reading.rel], by simp [Reading.rel], by simp [Reading.rel]⟩
   | index p q j =>
-    obtain ⟨p₀, q₀, -, q₁, e⟩ := h
-    have near := inputDouble_err b p₀ q₀ q₁ j
-    have e' : (x : ℝ) = j * p / q := by rw [e]; push_cast; rfl
-    rw [← e'] at near
+    have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b h).2
     have r : ((Reading.rel (.index p q j) : ℚ) : ℝ) = 1 / 2 ^ 50 := by rw [Reading.rel]; push_cast; rfl
     rw [r]
     exact ⟨b.rnd_double _, near, by positivity, le_rfl⟩
@@ -200,8 +196,8 @@ theorem powFp_result (b : Build) (size : PowSize) {x e : ℚ} (x₃ : 1 / 2 ^ 64
     (hy : |powY b size x e rdB rdE| ≤ 745) :
     KernelResult (powFpValue b size x e rdB rdE) (powFpBound b size x e rdB rdE) (exp (e * log x)) ∧ |(e : ℝ) * log x| ≤ 747 := by
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
-  obtain ⟨d₁, n₁, b₀, b₁⟩ := reading_near b hB
-  obtain ⟨d₂, n₂, r₀, r₁⟩ := reading_near b hE
+  obtain ⟨d₁, n₁, b₀, b₁⟩ := reading_rel b hB
+  obtain ⟨d₂, n₂, r₀, r₁⟩ := reading_rel b hE
   have g : ((rdB.rel : ℚ) : ℝ) = 0 ∨ |(e : ℝ)| ≤ 2 ^ 40 := gate.imp_left fun h => by rw [h]; simp [Reading.rel]
   unfold powFpValue powFpBound
   unfold powY at hy ⊢
@@ -392,7 +388,7 @@ theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^
     exact exactPow_spec (by exact_mod_cast (by omega : 0 < B)) h
   · -- past 2^1000 nothing decides
     obtain ⟨ho, hrd⟩ := hdbl hb
-    obtain ⟨-, n₁, r₀, r₁⟩ := reading_near b hrd
+    obtain ⟨-, n₁, r₀, r₁⟩ := reading_rel b hrd
     obtain ⟨o₁, o₂⟩ := lnBase_near b h₂ h₆
     have near : |rd.double b x| ≤ 1001 := by
       have : |rd.double b x| ≤ |(x : ℝ)| + |rd.double b x - x| := by

@@ -172,7 +172,6 @@ theorem addBig (hx : x.Near v e) (hy : y.Near w f) {L V W E : ℝ} (hL : L ≤ |
   refine ⟨h₁, ?_⟩
   have s₁ := hx.hi_le hv
   have s₂ := hy.hi_le hw
-  have V₀ := (abs_nonneg v).trans hv
   rw [UU_val] at h₂
   calc _ = |((b.ddAddBig x y).val - (x.val + y.val)) + (x.val - v) + (y.val - w)| := by congr 1; ring
     _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
@@ -190,7 +189,6 @@ theorem addBigOne {t : ℝ} (hx : x.Near v e) (ht : IsDouble t) (hy : |t - w| �
   obtain ⟨h₁, h₂⟩ := b.ddAddBigOne_err hx.ok ht l₁ l₂
   refine ⟨h₁, ?_⟩
   have s₁ := hx.hi_le hv
-  have V₀ := (abs_nonneg v).trans hv
   rw [UU_val] at h₂
   calc _ = |((b.ddAddBigOne x t).val - (x.val + t)) + (x.val - v) + (t - w)| := by congr 1; ring
     _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)

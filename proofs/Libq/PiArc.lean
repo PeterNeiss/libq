@@ -66,8 +66,6 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     KernelResult (b.piArcDouble v (b.piArcConst N D))
       (b.piArcBound bound (b.piArcConst N D) (b.piArcDouble v (b.piArcConst N D))) (θ * D / (N * π)) := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos
-  have ηs : η ≤ 1e-12 * (U * U) := η_le_UU
-  have UU : U * U ≤ 1e-31 := UU_le
   obtain ⟨k₁, k₂, k₃, k₄⟩ := K
   have hc := piArcConst_rel b hN hD hN'
   set c := b.piArcConst N D
@@ -128,17 +126,16 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
   set q := b.rnd Bc
   have K₀ : (0 : ℝ) ≤ 1 + 1 / 2 ^ 50 := by norm_num
   have p₁ := prod_ge b 98 q₀ K₀
-  have p₁' : 0 ≤ b.prod 98 q (1 + 1 / 2 ^ 50) := prod_nonneg b 98 (mul_nonneg q₀ K₀)
+  have p₁' : 0 ≤ b.prod 98 q (1 + 1 / 2 ^ 50) := b.prod_nonneg 98 (mul_nonneg q₀ K₀)
   have y₀ := abs_nonneg y
   have p₂ := prod_ge b 99 (by norm_num : (0 : ℝ) ≤ 1 / 2 ^ 51) y₀
-  have p₂' : 0 ≤ b.prod 99 (1 / 2 ^ 51) |y| := prod_nonneg b 99 (by positivity)
+  have p₂' : 0 ≤ b.prod 99 (1 / 2 ^ 51) |y| := b.prod_nonneg 99 (by positivity)
   set P₁ := b.prod 98 q (1 + 1 / 2 ^ 50)
   set P₂ := b.prod 99 (1 / 2 ^ 51) |y|
   have s₀ := b.rnd_nonneg (add_nonneg p₁' p₂')
   have s₁ := rnd_ge b (add_nonneg p₁' p₂')
   set S := b.rnd (P₁ + P₂)
   have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
-  have τ₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
   have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
   have f₁ := rnd_ge b (by linarith : 0 ≤ S + 2 ^ (-500 : ℤ))
   have bd : b.piArcBound bound c y = b.rnd (S + 2 ^ (-500 : ℤ)) := by
@@ -156,14 +153,12 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
   have UBc : 0 ≤ U * Bc := by positivity
   have Uy₀ : 0 ≤ U * |y| := by positivity
   refine ⟨b.rnd_double _, ?_, ?_, ?_⟩
-  · calc (2 : ℝ) ^ (-500 : ℤ) = b.rnd (2 ^ (-500 : ℤ)) := (b.rnd_eq (isDouble_zpow (by norm_num))).symm
-      _ ≤ _ := b.rnd_mono (by linarith)
+  · exact b.zpow_le_rnd (by linarith)
   · nlinarith
   · have : U * vc ≤ 1.0000001 * (U * |y|) + 1.0000001 * (U * η) := by
       have := mul_le_mul_of_nonneg_left yv U₀.le
       linarith
     have : U * η ≤ η := by
-      have : U ≤ 1 := by rw [hU]; norm_num
       nlinarith
     nlinarith
 
@@ -178,19 +173,6 @@ theorem abs_arcFn_le (acos : Bool) (x : ℝ) : |arcFn acos x| ≤ π := by
   · simp only [ite_true]
     rw [abs_le]; constructor <;> linarith [arccos_nonneg x, arccos_le_pi x]
 
-theorem abs_atan2R_le (y x : ℝ) : |atan2R y x| ≤ π := by
-  have π₀ := pi_pos
-  have b₁ := neg_pi_div_two_lt_arctan (y / x); have b₂ := arctan_lt_pi_div_two (y / x)
-  unfold atan2R
-  split_ifs with h₁ h₂ h₃ h₄ h₅
-  · rw [abs_le]; constructor <;> linarith
-  · have : arctan (y / x) ≤ 0 := by
-      have := arctan_le_arctan_iff.2 (div_nonpos_of_nonneg_of_nonpos h₃ h₂.le); rwa [arctan_zero] at this
-    rw [abs_le]; constructor <;> linarith
-  · have : 0 ≤ arctan (y / x) := arctan_nonneg.2 (div_nonneg_of_nonpos (not_le.1 h₃).le h₂.le)
-    rw [abs_le]; constructor <;> linarith
-  all_goals rw [abs_le]; constructor <;> linarith
-
 theorem arcRun_arcsin (acos : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 1) : ArcRun (arcsinCore acos x) (arcFn acos x) where
   holds V h₁ h₂ := by have := (arcsinCore_spec h₁ h₂ hx acos).holds; unfold arcFn; exact this
   error V := by unfold arcsinCore; dsimp only; split_ifs <;> norm_num
@@ -202,7 +184,7 @@ theorem arcRun_atan {n d : ℤ} (hd : 0 < d) : ArcRun (atanCore n d) (arctan ((n
   error V := by unfold atanCore; norm_num
   scale V := by left; unfold atanCore; push_cast; rfl
   small := by
-    have := neg_pi_div_two_lt_arctan ((n : ℝ) / d); have := arctan_lt_pi_div_two ((n : ℝ) / d); have := pi_pos
+    have := neg_pi_div_two_lt_arctan ((n : ℝ) / d); have := arctan_lt_pi_div_two ((n : ℝ) / d)
     rw [abs_le]; constructor <;> linarith
 
 theorem arcRun_atan2 {yn yd xn xd : ℤ} (hy : 0 < yd) (hx : 0 < xd) :
@@ -210,7 +192,7 @@ theorem arcRun_atan2 {yn yd xn xd : ℤ} (hy : 0 < yd) (hx : 0 < xd) :
   holds V h₁ h₂ := (atan2Core_spec h₁ (by omega) (yn := yn) (xn := xn) hy hx).holds
   error V := by unfold atan2Core; dsimp only; split_ifs <;> norm_num
   scale V := by left; unfold atan2Core; dsimp only; split_ifs <;> push_cast <;> rfl
-  small := abs_atan2R_le _ _
+  small := atan2R_abs_le _ _
 
 /-! ## Niven's values -/
 
@@ -256,7 +238,6 @@ theorem atanHalf_spec {x h : ℚ} (e : atanHalf x = some h) : arctan x = h * π 
   · rw [arctan_neg, arctan_one]; ring
 
 theorem atan2Half_spec {y x h : ℚ} (e : atan2Half y x = some h) : atan2R y x = h * π := by
-  have π₀ := pi_pos
   unfold atan2Half at e
   by_cases hy : y = 0
   · simp only [hy, ite_true, Option.some.injEq] at e
@@ -313,8 +294,7 @@ theorem atan2Half_spec {y x h : ℚ} (e : atan2Half y x = some h) : atan2R y x =
 d/(n·π) ≥ 2^-(Down+3). -/
 theorem piArc_gap {θ : ℝ} {N D Down bits W : ℕ} (hN : 0 < N) (hD : 0 < D) (hDn : N < D * 2 ^ (Down + 1)) (hW : 3 ≤ W)
     (g : 1 / 2 ^ (bits + 2) ≤ |θ|) : 1 / 2 ^ (W + bits + Down + 2) ≤ |θ * D / (N * π)| := by
-  have π₁ := pi_lt_d2; have π₀ := pi_pos
-  have N₀ : (0 : ℝ) < N := by exact_mod_cast hN
+  have π₁ := pi_lt_d2
   have D₀ : (0 : ℝ) < D := by exact_mod_cast hD
   have Dn : (N : ℝ) ≤ D * 2 ^ (Down + 1) := by exact_mod_cast hDn.le
   rw [abs_div, abs_mul, abs_of_pos D₀, abs_of_pos (by positivity : (0 : ℝ) < N * π), le_div_iff₀ (by positivity)]
@@ -367,7 +347,7 @@ theorem ddInputBound_low (b : Build) (rd : DdReading) {B x s : ℝ} (hs : 0 ≤ 
       rcases rd.rel_cases with h | h
       · rw [h]; simp
       · rw [h]; positivity
-    have p := prod_nonneg b 33 (mul_nonneg (b.rnd_nonneg r₀) hs)
+    have p := b.prod_nonneg 33 (mul_nonneg (b.rnd_nonneg r₀) hs)
     have g := rnd_ge b (add_nonneg B₀ p)
     rw [U_val] at g; norm_num at g hB hη ⊢; linarith
 
@@ -385,9 +365,8 @@ structure ArcUnit (Amp Down N D : ℕ) : Prop where
 theorem piArcPair_result (b : Build) {v : DD ℝ} {bound θ : ℝ} (K : PairResult v bound θ) {N D : ℕ} (hN : 0 < N) (hD : 0 < D)
     (hN' : N < 2 ^ 53) (hD' : D < 2 ^ 53) : DdResult (piArcPairValue b v N D) (piArcPairBound b v bound N D) (θ * D / (N * π)) := by
   have N₁ : (N : ℝ) ≤ 2 ^ 53 := by exact_mod_cast hN'.le
-  have N₀ : (0 : ℝ) < N := by exact_mod_cast hN
   have D₀ : (1 : ℝ) ≤ D := by exact_mod_cast hD
-  have := pi_lt_d2; have := pi_pos
+  have := pi_lt_d2
   rw [mul_div_assoc]
   refine ddScaled_result b K.ok K.least K.close (ddOverPi_rel b hD hD' hN hN') ?_
   rw [div_le_div_iff₀ (by positivity) (by positivity)]
@@ -487,7 +466,7 @@ theorem ddAtan2_pair (b : Build) (size : DdAtanSize) {y x : ℚ} (y₀ : y = 0 �
   have rel : ∀ rd : DdReading, 0 ≤ ((rd.rel : ℚ) : ℝ) := fun rd => by rcases rd.rel_cases with h | h <;> rw [h] <;> positivity
   have g := (size.ge full).2.1
   have ry₀ := rel ry; have rx₀ := rel rx
-  have h₀ : 0 ≤ size.Angle full + ((ry.rel + rx.rel : ℚ) : ℝ) := by push_cast; have : (0 : ℝ) < 1 / 2 ^ 120 := by positivity
+  have h₀ : 0 ≤ size.Angle full + ((ry.rel + rx.rel : ℚ) : ℝ) := by push_cast
                                                                     linarith
   have r := rnd_ge b h₀
   have hη := η_le_200

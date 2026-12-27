@@ -75,16 +75,13 @@ theorem steps_err {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) (T : ℕ) :
 /-- The table's ln(j/32) is within a unit. -/
 theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : j ≤ 46) :
     |(tableLog S j : ℝ) - log (j / 32) * 2 ^ S| ≤ 1 := by
-  have j₀ : (0 : ℝ) < j := by exact_mod_cast (by omega : 0 < j)
   have j₁ : (22 : ℝ) ≤ j := by exact_mod_cast h₁
   have j₂ : (j : ℝ) ≤ 46 := by exact_mod_cast h₂
   have S₁ : (S : ℝ) ≤ 16384 := by exact_mod_cast (by omega : S ≤ 16384)
-  have S₀ : (0 : ℝ) ≤ S := by positivity
   have sum : |2 * (halfLog (S + 24) j : ℝ) - log (j / 32) * 2 ^ (S + 24)| ≤ 229800 := by
     unfold halfLog
     split_ifs with h
     · have e := steps_err (a := 32) (by norm_num) h (S + 24)
-      have : (32 : ℝ) ≤ j := by exact_mod_cast h
       refine e.trans ?_
       push_cast
       calc ((j : ℝ) - 32) * (S + 24 + 5) ≤ 14 * (16384 + 24 + 5) := by gcongr; linarith
@@ -110,7 +107,6 @@ theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : 
   constructor <;> linarith [near.1, near.2, sum.1, sum.2]
 
 theorem tableInv_err {S j : ℕ} (h₁ : 22 ≤ j) : |(tableInv S j : ℝ) - 32 / j * 2 ^ S| ≤ 0.51 := by
-  have j₁ : (22 : ℝ) ≤ j := by exact_mod_cast h₁
   have a := truncDiv_err (32 * 2 ^ (S + 24)) (d := j) (by omega)
   have b := nearDiv_err (truncDiv (32 * 2 ^ (S + 24)) j) (d := 2 ^ 24) (by norm_num)
   unfold tableInv
@@ -141,7 +137,6 @@ theorem logTerms_spec (S : ℕ) : logLastTerm S (logTerms S) ∧ logTerms S ≤ 
 /-- ln(1 + u)'s series in fixed point, for either sign of `u`. -/
 theorem seriesQ_log_err {S : ℕ} {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.025) (hx : (x : ℝ) = y * 2 ^ S) (n j : ℕ) :
     |(seriesQ (· + 1) x S n j : ℝ) - altSum (· + 1) y n j * 2 ^ S| ≤ 1.6 ∧ |altSum (· + 1) y n j| ≤ 1.03 := by
-  have s₁ : (0 : ℝ) < 2 ^ S := by positivity
   have one : ∀ j : ℕ, |(1 : ℝ) / ((j + 1 : ℕ) : ℝ)| ≤ 1 := fun j => by
     rw [abs_of_pos (by positivity)]
     exact div_le_one_of_le₀ (by exact_mod_cast (by omega : 1 ≤ j + 1)) (by positivity)
@@ -185,7 +180,6 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
   set A := ∑ i ∈ range (n + 1), (-y) ^ (i + 1) / ((i : ℝ) + 1)
   set q := |y| ^ (n + 2) with hq
   have q₀ : 0 ≤ q := by positivity
-  have n₀ : (0 : ℝ) ≤ n := by positivity
   have t₁ : |(-y) ^ (n + 1 + 1) / (((n + 1 : ℕ) : ℝ) + 1)| ≤ q / (n + 2) := by
     have e : ((n + 1 : ℕ) : ℝ) + 1 = n + 2 := by push_cast; ring
     rw [e, abs_div, abs_pow, abs_neg, abs_of_pos (by positivity : (0 : ℝ) < n + 2)]
@@ -218,7 +212,6 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
     rw [e]
     refine ((abs_add_le _ _).trans (add_le_add le_rfl (abs_add_le _ _))).trans ?_
     rw [abs_neg]
-    have : 0 ≤ q / (n + 2) := by positivity
     linarith
   calc _ ≤ q / (n + 2) * 11.8 * 2 ^ S := by gcongr
     _ = q / (n + 2) * 2 ^ S * 11.8 := by ring
@@ -229,9 +222,7 @@ set_option maxHeartbeats 1000000 in
 /-- **`log_series` is within 12 units**, for a mantissa within a unit. -/
 theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {M : ℝ} (h₁ : 0.7071 ≤ M) (h₂ : M ≤ 1.41422)
     (hm : |(m : ℝ) - M * 2 ^ S| ≤ 1) : |(logSeries S m : ℝ) - log M * 2 ^ S| ≤ 12 := by
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 hS
   have s₀ : (0 : ℝ) < 2 ^ S := by linarith
   -- the table's index
   have n₁ := nearDiv_err m (d := 2 ^ (S - 5)) (by positivity)
@@ -271,7 +262,6 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
   -- u against M·32/j − 1
   set w := M * (32 / j) - 1 with hw
   have inv₁ : 32 / (j : ℝ) ≤ 1.4546 := by rw [div_le_iff₀ (by linarith)]; linarith
-  have inv₀ : 0 < 32 / (j : ℝ) := by positivity
   have wj : w * j = 32 * M - j := by rw [hw]; field_simp
   have w₁ : |w| ≤ 0.02273 := by
     have : |w| * j ≤ 0.50001 := by
@@ -363,9 +353,7 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
   unfold logCore logExact Approx.Holds
   dsimp only
   set S := W + 8 + bits.size
-  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := by
-    calc (16777216 : ℝ) = 2 ^ 24 := by norm_num
-      _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by omega)
+  have s₁ : (16777216 : ℝ) ≤ 2 ^ S := le_two_pow 24 (by omega)
   have s₀ : (0 : ℝ) < 2 ^ S := by linarith
   have hx' : (0 : ℝ) < x := by exact_mod_cast hx
   have l₁ : ((2 : ℝ) ^ Int.log 2 x) ≤ x := by

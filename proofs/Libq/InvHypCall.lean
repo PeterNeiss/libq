@@ -34,16 +34,6 @@ noncomputable def atanhCall (x : ℚ) (bits deep mag W : ℕ) (quick : ℕ → Q
 
 /-! ## The integer path's last step -/
 
-theorem rat_far {x : ℚ} (h : x ≠ 0) {bits : ℕ} (hd : x.den ≤ 2 ^ bits) : 1 / 2 ^ bits ≤ |(x : ℝ)| := by
-  have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
-  have n := num_den x
-  have n₁ : (1 : ℝ) ≤ (x.num.natAbs : ℕ) := by
-    have : x.num.natAbs ≠ 0 := by simpa using h
-    exact_mod_cast Nat.one_le_iff_ne_zero.2 this
-  rw [div_le_iff₀ (by positivity)]
-  calc (1 : ℝ) ≤ |(x : ℝ)| * x.den := by rw [← n]; exact n₁
-    _ ≤ _ := by gcongr; exact_mod_cast hd
-
 /-- A function's value at least 2^-(bits + 2) from 0, and the cores within one unit at 2^-(V + 4): the last precision
 leaves an interval below the value and far below a notch. -/
 theorem ahyp_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits : ℕ} (hW : 16 ≤ W) (hb : bits ≤ 2048)
@@ -83,7 +73,6 @@ theorem decides_of_kernel (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ}
       calc |y| = |v - (v - y)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
     have : U * |y| ≤ 1.01 * bound := by
-      have : U * |y| ≤ U * (|v| + 1.2 * bound) := by have := U_pos; gcongr; linarith
       have : 0 < bound := lt_of_lt_of_le (by positivity) k₂
       rw [U_val] at *; linarith
     refine le_of_mul_le_mul_right ?_ f₀
@@ -114,7 +103,7 @@ theorem gap_mono {bits : ℕ} {t : ℝ} (h : 1 / 2 ^ (bits + 1) ≤ t) : 1 / 2 ^
   le_trans (by gcongr <;> norm_num) h
 
 theorem arsinh_gap {x : ℚ} (h : x ≠ 0) {bits : ℕ} (hd : x.den ≤ 2 ^ bits) : 1 / 2 ^ (bits + 2) ≤ |arsinh x| := by
-  have f := rat_far h hd
+  have f := inv_den_le h hd
   have pos : ∀ t : ℝ, 1 / 2 ^ bits ≤ t → 1 / 2 ^ (bits + 1) ≤ arsinh t := fun t ht => by
     have t₀ : 0 ≤ t := le_trans (by positivity) ht
     have a : log (1 + t) ≤ arsinh t := by
@@ -156,7 +145,7 @@ theorem arcosh_gap {x : ℚ} (x₁ : 1 ≤ x) (h : x ≠ 1) {bits : ℕ} (hd : x
   linarith
 
 theorem artanh_gap {x : ℚ} (h : x ≠ 0) (hx : |(x : ℝ)| < 1) {bits : ℕ} (hd : x.den ≤ 2 ^ bits) : 1 / 2 ^ (bits + 2) ≤ |artanh x| := by
-  have f := rat_far h hd
+  have f := inv_den_le h hd
   have pos : ∀ t : ℝ, 1 / 2 ^ bits ≤ t → t < 1 → 1 / 2 ^ (bits + 2) ≤ artanh t := fun t ht t₁ => by
     have t₀ : 0 ≤ t := le_trans (by positivity) ht
     rw [artanh_eq_half_log ⟨by linarith, t₁.le⟩]

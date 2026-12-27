@@ -25,16 +25,6 @@ def absDP : List ℚ → ℚ → ℚ
   | [], _ => 0
   | _ :: p, Z => absP p Z + Z * absDP p Z
 
-theorem absP_nonneg (p : List ℚ) {Z : ℚ} (hZ : 0 ≤ Z) : 0 ≤ absP p Z := by
-  induction p with
-  | nil => exact le_rfl
-  | cons a p ih => unfold absP; positivity
-
-theorem absDP_nonneg (p : List ℚ) {Z : ℚ} (hZ : 0 ≤ Z) : 0 ≤ absDP p Z := by
-  induction p with
-  | nil => exact le_rfl
-  | cons a p ih => unfold absDP; have := absP_nonneg p hZ; positivity
-
 theorem evalP_abs (p : List ℚ) {Z : ℚ} {x : ℝ} (hx : |x| ≤ Z) : |evalP p x| ≤ (absP p Z : ℚ) := by
   have hZ : (0 : ℝ) ≤ Z := (abs_nonneg x).trans hx
   induction p with
@@ -103,7 +93,6 @@ theorem cbrt_series {u : ℝ} (hu : |u| ≤ 416 / 100000) : |1 + u / 3 + u ^ 2 *
   have c := cbrtQ_cube u
   have t := cbrt_cube (1 + u)
   have u2 : u ^ 2 ≤ (416 / 100000) ^ 2 := by rw [← sq_abs]; gcongr
-  have u2' := sq_nonneg u
   set P := 1 + u / 3 + u ^ 2 * evalP cbrtQ u with hP
   set g := cbrt (1 + u)
   have P₁ : 0.99 ≤ P := by rw [hP]; nlinarith [q.1]

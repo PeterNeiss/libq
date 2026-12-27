@@ -139,7 +139,7 @@ theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ}
       rw [abs_mul]
       calc _ ≤ (U * |s.hi * w| + η) * |C| := by gcongr
         _ = U * (|s.hi| * |w * C|) + η * |C| := by rw [abs_mul, abs_mul]; ring
-        _ ≤ _ := by have := U_pos; gcongr
+        _ ≤ _ := by gcongr
     rw [e]
     refine (abs_add_le _ _).trans ?_
     rw [hU] at *; linarith
@@ -164,13 +164,11 @@ theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ}
   rw [← hτ, ← tan_eq_sin_div_cos] at q₁
   rw [← hτ] at q₂
   have iC : 1 / |C| ≤ 1.00201 * (1 + |τ|) := by rw [div_le_iff₀ Cp]; linarith
-  have aT₀ := abs_nonneg τ
   have grow : 1 + |τ| ≤ 1.0001 * (1 + |t|) := by
     have : |τ - t| ≤ 7.6001e-5 * (1.00201 * (1 + |τ|)) := by
       rw [τt, abs_div, div_eq_mul_one_div]; gcongr
     linarith
   set a := 1 + |t| with ha
-  have a₁ : 1 ≤ a := by linarith
   -- what the code leaves
   have n₁ := b.rnd_err (-t * c.hi + s.hi)
   set m₁ := b.rnd (-t * c.hi + s.hi)
@@ -191,8 +189,8 @@ theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ}
     have e : -t * c.lo + m₂ - Q = (m₂ - (m₁ + s.lo)) + (m₁ - (-t * c.hi + s.hi)) := by rw [hQ, hC]; unfold DD.val; ring
     rw [e]
     refine (abs_add_le _ _).trans ?_
-    have h₁ : U * |m₁ + s.lo| ≤ U * (7.6002e-5 * a) := by have := U_pos; gcongr
-    have h₂ : U * |-t * c.hi + s.hi| ≤ U * (7.6001e-5 * a) := by have := U_pos; gcongr
+    have h₁ : U * |m₁ + s.lo| ≤ U * (7.6002e-5 * a) := by gcongr
+    have h₂ : U * |-t * c.hi + s.hi| ≤ U * (7.6001e-5 * a) := by gcongr
     linarith
   have o₃ : |-t * c.lo + m₂| ≤ 7.6002e-5 * a := by
     have := abs_sub_abs_le_abs_sub (-t * c.lo + m₂) Q
@@ -244,7 +242,7 @@ theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ}
     have h := abs_add_le (t + (w * q + 0) - τ) (τ - Real.tan y)
     rw [show t + (w * q + 0) - τ + (τ - Real.tan y) = t + (w * q + 0) - Real.tan y by ring] at h
     have k : U * |w * q + 0| ≤ 8.6e-21 * a ^ 2 := by
-      calc _ ≤ U * (7.65e-5 * a) := by have := U_pos; gcongr
+      calc _ ≤ U * (7.65e-5 * a) := by gcongr
         _ ≤ 8.6e-21 * a := by rw [hU]; linarith
         _ ≤ _ := by gcongr
     rw [abs_zero, zero_add]
@@ -273,7 +271,6 @@ theorem quickTanBound_ge (b : Build) {T t : ℝ} (hT : 1.2e-19 ≤ T) :
   have T₀ : 0 ≤ T := by linarith
   have p₁ := rnd_ge b (by linarith : 0 ≤ 1 + |t|)
   set a := 1 + |t| with ha
-  have a₁ : 1 ≤ a := by linarith
   have p₂ : 0.99999 * a ≤ b.rnd a := by rw [hU] at p₁; linarith
   have Ta : 1.2e-19 ≤ T * a := by nlinarith
   have aa : T * a ≤ T * a ^ 2 := by gcongr; nlinarith
@@ -288,7 +285,6 @@ theorem quickTanBound_ge (b : Build) {T t : ℝ} (hT : 1.2e-19 ≤ T) :
   have g₀ : 0 ≤ g := by linarith
   have h₁ := rnd_ge b (mul_nonneg g₀ r₀)
   have h₂ : 0.99998 * (T * a) * (0.99999 * a) ≤ g * b.rnd a := by gcongr
-  have h₃ : 0.99998 * (T * a) * (0.99999 * a) = 0.99998 * 0.99999 * (T * a ^ 2) := by ring
   rw [hU] at h₁; linarith
 
 theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20) (hT : 1.2e-19 + 3.2e-21 * max 1 |x| ≤ T)
@@ -308,7 +304,6 @@ theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2
   set M := max 1 |x|
   obtain ⟨g₁, -⟩ := quickTanBound_ge b (T := T) (t := v.p) (by linarith)
   change b.ddTanReach T v.p ≤ _ at reach
-  have a₁ : 1 ≤ 1 + |v.p| := by linarith [abs_nonneg v.p]
   have eT : 6e-20 + 3.1e-21 * M ≤ T := by linarith
   have r : (6e-20 + 3.1e-21 * M) * (1 + |v.p|) ≤ 1e-9 := by
     have : (6e-20 + 3.1e-21 * M) * (1 + |v.p|) ≤ T * (1 + |v.p|) := by gcongr
@@ -373,7 +368,6 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
   have aa : a ≤ a ^ 2 := by nlinarith
   have Ta : 1.2e-19 * a ^ 2 ≤ T * a ^ 2 := by gcongr
   set G := b.quickTanBound T v.p with hG
-  have G₀ : 1e-19 ≤ G := by linarith
   refine quick_kernel_answer (c := tanCall x Mag E KMax W quick) (inside := false) (by simp) (narrow h₀ cx small) b hc
     (hdd h₀).1.lo_le (hdd h₀).1.hi_ge near ?_ ((near.pair b).trans ?_) (fun hd => ?_) h
   · rw [hU]; linarith
@@ -387,7 +381,6 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
     change b.rnd (G * -(3 / 2 * o.factor) + (1 / 2 - 1 / 2 ^ 40)) ≤ _
     rw [show G * -(3 / 2 * o.factor) = -(3 / 2 * (G * o.factor)) by ring] at r ⊢
     have k : 0.9998 * (T * a ^ 2) * o.factor ≤ G * o.factor := by gcongr
-    have k' : 0.98 * (T * a ^ 2) * o.factor ≤ 0.9803 * (G * o.factor) := by linarith
     rw [hU] at r
     linarith
 

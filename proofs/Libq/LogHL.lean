@@ -162,7 +162,6 @@ theorem atanhSum_rest {f : ℝ} (hf : |f| ≤ 0.1716) :
       ≤ (0.02944656 ^ 11 / 23 + 0.02944656 ^ 12 / 25 + 1.2072 * 0.02944656 ^ 13) * (2 * |f|) := by
   have h := log_sub_atanhSum 13 (x := f) (by linarith)
   set φ := |f| with hφ
-  have φ₀ : 0 ≤ φ := abs_nonneg f
   have φ₂ : φ ^ 2 ≤ 0.02944656 := by
     calc φ ^ 2 ≤ 0.1716 ^ 2 := by gcongr
       _ = _ := by norm_num
@@ -225,7 +224,6 @@ theorem log_move {f g : ℝ} (hf : |f| ≤ 0.1716) (hg : |g| ≤ 0.171574) (s : 
           exact this.ne')]
     congr 1
     have : 1 - f ≠ 0 := by linarith
-    have : 1 - g ≠ 0 := by linarith
     have : 1 + g ≠ 0 := by linarith
     rw [hδ]; field_simp; ring
   have q : |δ + 2 * (g - f)| ≤ 0.06069 * |g - f| := by
@@ -253,7 +251,6 @@ theorem log_move {f g : ℝ} (hf : |f| ≤ 0.1716) (hg : |g| ≤ 0.171574) (s : 
         _ ≤ _ := by gcongr; linarith
     rw [e] at l
     rw [abs_le]
-    have : 0 ≤ 1 / 10 ^ 10 * |g - f| := by positivity
     constructor <;> linarith
   rw [e, show log (1 + δ) + 2 * (g - f) = (log (1 + δ) - δ) + (δ + 2 * (g - f)) by ring]
   refine (abs_add_le _ _).trans ?_
@@ -332,8 +329,6 @@ theorem logSplit_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
       rw [hU] at h₁ h₂; linarith
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    have := abs_nonneg (g - f)
-    have : U * |n / d| ≤ U * (|g - f| * 1.4237 + 0.6 * η) := by gcongr
     rw [hU] at *; linarith
   have gfU : U * |g - f| ≤ 1e-15 * (U * φ) := by
     have h : 2.0013 * (U * φ) ≤ 1e-15 * φ := by rw [hU]; norm_num; linarith
@@ -348,7 +343,6 @@ theorem logSplit_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
   obtain ⟨G₁, G₂, E₀, E₁⟩ := tailBound_facts
   have G₁' : ((339 / 1000 : ℚ) : ℝ) ≤ ((tailBound.1 : ℚ) : ℝ) := by exact_mod_cast G₁
   have G₂' : ((tailBound.1 : ℚ) : ℝ) ≤ ((3394 / 10000 : ℚ) : ℝ) := by exact_mod_cast G₂
-  have E₀' : (0 : ℝ) ≤ ((tailBound.2 : ℚ) : ℝ) := by exact_mod_cast E₀
   have E₁' : ((tailBound.2 : ℚ) : ℝ) ≤ ((1 / 10 ^ 16 : ℚ) : ℝ) := by exact_mod_cast E₁
   have zv : ((zLog : ℚ) : ℝ) = 0.02944656 := by norm_num [zLog, fMax]
   have ff : f * f = φ ^ 2 := by rw [hφ, sq_abs, sq]
@@ -383,7 +377,6 @@ theorem logSplit_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
   set Q := polyFrom (fun k => ((tailA k : ℚ) : ℝ)) (φ ^ 2) 10 0
   set z := b.rnd (φ ^ 2)
   set H := b.horner b.tailCoef z 10 0
-  have hη'' : η ≤ 1e-20 := by rw [hU] at hη'; norm_num at hη' ⊢; linarith
   have z₂ : |z| ≤ 1.0001 * φ ^ 2 + η := by
     calc |z| = |(z - φ ^ 2) + φ ^ 2| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
@@ -397,11 +390,9 @@ theorem logSplit_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
   have p₂ : |P - 2 * f * φ ^ 2| ≤ 4.0003 * (U * (φ * φ ^ 2)) + 2 * η := by
     have e : P - 2 * f * φ ^ 2 = (P - 2 * f * z) + 2 * f * (z - φ ^ 2) := by ring
     have h₁ : |2 * f * (z - φ ^ 2)| ≤ 2 * (φ * (U * φ ^ 2 + η)) := by rw [abs_mul, abs_mul, abs_two, mul_assoc]; gcongr
-    have h₂ : U * |2 * f * z| ≤ U * (2 * (φ * (1.0001 * φ ^ 2 + η))) := by gcongr
     rw [e]
     refine (abs_add_le _ _).trans ?_
     rw [hU] at *; linarith
-  have Uφ₃ : 0 ≤ U * (φ * φ ^ 2) := by positivity
   have p₃ : |P| ≤ 2.0001 * (φ * φ ^ 2) + 2 * η := by
     calc |P| = |(P - 2 * f * φ ^ 2) + 2 * f * φ ^ 2| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
@@ -533,7 +524,6 @@ theorem logHL_err (b : Build) {x : ℝ} (h₀ : 0 < x) (hx : IsDouble x) (hL : |
   have d2 : IsDouble (2 * s.1) := by
     obtain ⟨M, t, hM, ht, e⟩ := df
     exact ⟨M, t + 1, hM, by omega, by rw [e, zpow_add₀ (by norm_num)]; ring⟩
-  have l₂ := log_two_gt_d9
   have k₂ : |(k : ℝ)| ≤ 1000000 := by
     have : |(k : ℝ) * log 2| ≤ |log x| + |log m| := by
       calc _ = |log x - log m| := by rw [ex]; congr 1; ring

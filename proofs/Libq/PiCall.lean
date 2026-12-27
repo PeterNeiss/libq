@@ -125,7 +125,6 @@ theorem piCast_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits : ℕ} (h
   refine decide_of_fp' b ho k₁ k₂ k₃ hj hh ne ?_
   rw [← hg]
   refine le_of_mul_le_mul_right ?_ f₀
-  have B₀ : 0 < bound := lt_of_lt_of_le (by positivity) k₂
   have tri : |y| ≤ |v| + |v - y| := by
     calc |y| = |v - (v - y)| := by congr 1; ring
       _ ≤ _ := abs_sub _ _
@@ -133,11 +132,8 @@ theorem piCast_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits : ℕ} (h
   have k₅' : (|v - y| + 1 / 2 ^ 55 * |v|) * o.factor ≤ 5 / 4 * bound * o.factor := by gcongr
   -- |v|·factor is at least about 9/20, so 2^-55·|v|·factor is past 2^-57
   have vf : 9 / 20 ≤ (|v| + |v - y|) * o.factor := le_trans big (by gcongr)
-  have vy : |v - y| * o.factor ≤ 5 / 4 * bound * o.factor := by nlinarith [abs_nonneg v]
   rcases le_total (bound * o.factor) (1 / 2 ^ 50) with c | c
-  · have : |v - y| * o.factor ≤ 1.2 / 2 ^ 50 := by nlinarith
-    have : 0.4499 ≤ |v| * o.factor := by norm_num at this ⊢; nlinarith
-    nlinarith
+  · nlinarith
   · nlinarith [abs_nonneg v, abs_nonneg (v - y)]
 
 set_option maxHeartbeats 1000000 in
@@ -241,7 +237,6 @@ theorem piCast_kernel (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja : ja ≠
       have : (2 : ℝ) ^ (-500 : ℤ) ≤ 2 ^ (-120 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       rwa [show (2 : ℝ) ^ (-120 : ℤ) = 1 / 2 ^ 120 by rw [zpow_neg, one_div]; rfl] at this
     have t₂ : 1 / 2 ^ 120 + 1e-20 * U * w ≤ 1 / 2 ^ 50 * w := by
-      have : 0.99 * (1 / 2 ^ 54) ≤ w := by linarith
       rw [hU]; nlinarith
     linarith
   · rw [av, hU]; rw [hU] at UW ηw; norm_num at d₁ ηw ⊢; linarith
@@ -325,20 +320,7 @@ theorem piCast_determinism {o : Out} (up : Bool) {num : ℤ} {den : ℕ} (hd : 0
       have B0 : b.piCastBound (0 : ℝ) = 0 := by
         unfold Machine.piCastBound; rw [abs_zero, mul_zero, b.rnd_eq isDouble_zero]
       rw [j0, v0, B0] at h
-      obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
-      have j₀ := fpDecide_zero b h₁
-      refine ⟨0, ?_⟩
-      have y0 : (piCastCall up Bits 0 den near W quick).y = 0 := by simp [piCastCall, piScaleValue]
-      have r : round o.mode (o.index (piCastCall up Bits 0 den near W quick).y) = 0 := by
-        rw [y0, o.index_eq, zero_mul]; exact_mod_cast round_int o.mode 0
-      unfold Call.tableEntry
-      rw [show (piCastCall up Bits 0 den near W quick).exact = some 0 by simp [piCastCall]]
-      dsimp only
-      have fin := o.finish_sound (inRange := false) (s := s) (y := (piCastCall up Bits 0 den near W quick).y) (by simp)
-        (by rw [r, ← j₀]; exact h₂)
-      rw [y0] at fin
-      simp only [Rat.cast_zero]
-      exact congrArg some fin.symm
+      exact zero_answer (by simp [piCastCall]) h
     · exact .inr (.inr ⟨hb, true, not_false, h⟩)
   have jn : dbl = true → ja ≠ 0 := fun h hj => by
     obtain ⟨hr, -, hB0, -⟩ := hints (.inl h)

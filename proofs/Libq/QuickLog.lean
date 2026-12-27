@@ -143,7 +143,6 @@ theorem quickLogTable_near (b : Build) {i : ℕ} (hi : i < 256) :
   have eh : (b.quickLogTable i).hi = (H : ℝ) / 2 ^ 42 := rfl
   set d := b.ofFixed (y - H * 2 ^ 110) 152
   have v := abs_sub_abs_le_abs_sub d.val (((y - H * 2 ^ 110 : ℤ) : ℝ) / 2 ^ 152)
-  have w := abs_sub_abs_le_abs_sub d.hi d.val
   have cut : |d.hi - ((y - H * 2 ^ 110 : ℤ) : ℝ) / 2 ^ 152| ≤ 5e-29 := by
     refine (abs_sub_le _ d.val _).trans ?_
     rw [hU] at near; norm_num at *; linarith
@@ -198,7 +197,6 @@ theorem quickLogRest {z : ℝ} (hz : IsDouble z) (z₁ : 11 / 16 ≤ z) (z₂ : 
       ∧ |z * ((n : ℝ) / 256) - 1| ≤ 0.006653 ∧ (n = 256 ∨ |z * ((n : ℝ) / 256) - 1| + 0.001 ≤ |log ((n : ℝ) / 256)|) := by
   have far : ∀ n : ℕ, 186 ≤ n → n ≤ 372 → (n ≤ 254 → 0.0078 ≤ |log ((n : ℝ) / 256)|) ∧ (257 ≤ n → 0.00389 ≤ |log ((n : ℝ) / 256)|) :=
     fun n h₁ _ => by
-    have h₁ : (186 : ℝ) ≤ n := by exact_mod_cast h₁
     have p : (0 : ℝ) < n / 256 := by positivity
     constructor <;> intro h
     · have h : (n : ℝ) ≤ 254 := by exact_mod_cast h
@@ -310,10 +308,8 @@ theorem quickLogTail_err (b : Build) {t : ℝ} (h : |t| ≤ 0.006653) :
   push_cast at w₁ w₂
   set g := b.horner b.quickLogCoef t 7 0
   set G := polyFrom (fun k => ((quickLogA k : ℚ) : ℝ)) t 7 0 with hG
-  have G₁ : |G| ≤ 0.3351 := (g₁.trans w₁).trans (by norm_num)
   have gG : |g - G| ≤ 0.674 * U := (g₂.trans w₂).trans (by norm_num)
   have g₃ : |g| ≤ 0.33511 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at gG; linarith
-  have t₀ := abs_nonneg t
   have t2 : |t * t| ≤ 4.42625e-5 := (abs_mul_le h h).trans (by norm_num)
   have z := b.rnd_err (t * t)
   set r := b.rnd (t * t)
@@ -326,7 +322,6 @@ theorem quickLogTail_err (b : Build) {t : ℝ} (h : |t| ≤ 0.006653) :
   have c₂ := abs_sub_abs_le_abs_sub (r * t) (t * t * t)
   have rp₁ : |rp - t * t * t| ≤ 5.8898e-7 * U := by
     have := abs_sub_le rp (r * t) (t * t * t)
-    have e : η ≤ 1e-20 * U := ηs.trans (by rw [hU]; norm_num)
     rw [hU] at *; linarith
   -- the terms left out
   have tail := abs_log_sub_add_sum_range_le (x := -t) (by rw [abs_neg]; linarith) 10
@@ -351,7 +346,6 @@ theorem quickLogTail_err (b : Build) {t : ℝ} (h : |t| ≤ 0.006653) :
   rw [split]
   have m₁ := abs_mul_le rp₁ g₃
   have m₂ := abs_mul_le T₃ gG
-  have m₃ := tail.trans tail'
   refine (abs_add_le _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
   rw [hU] at m₁ m₂; linarith
 
@@ -406,8 +400,6 @@ theorem quickLogExp_le {x : ℝ} (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1
   have P : (0 : ℝ) < 2 ^ e := by positivity
   rw [le_div_iff₀ P] at z₁
   rw [div_lt_iff₀ P] at z₂
-  have p₀ : (0 : ℝ) < 2 ^ 1000 := by positivity
-  have p₁ : (0 : ℝ) < 1 / 2 ^ 1000 := by positivity
   have up : (2 : ℝ) ^ e < 2 ^ (1001 : ℤ) := by
     have : (2 : ℝ) ^ (1001 : ℤ) = 2 * 2 ^ 1000 := by rw [show (1001 : ℤ) = 1 + (1000 : ℕ) by norm_num, zpow_add₀ (by norm_num), zpow_natCast, zpow_one]
     rw [this]; clear this; generalize (2 : ℝ) ^ 1000 = p at *; linarith
@@ -451,7 +443,6 @@ theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
   obtain ⟨l₁, l₂, -, l₄⟩ := quickLogTable_near b i₁
   obtain ⟨n₁, -⟩ := quickLogNum_range i₁
   have R₀ : (0 : ℝ) < (quickLogNum i : ℝ) / 256 := by
-    have : (0 : ℝ) < quickLogNum i := by exact_mod_cast (by omega : 0 < quickLogNum i)
     positivity
   have zp : 0 < z := by linarith
   -- ln x in the kernel's parts
@@ -473,7 +464,6 @@ theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
   set hi := (e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi with ehi
   set s := b.fastTwoSum hi t
   have s₄ := abs_add_le hi t
-  have sl : |s.lo| ≤ 7.8e-14 := by rw [hU] at s₃; linarith
   have e₁ : |(e : ℝ)| ≤ 1001 := by exact_mod_cast el
   have L₂ : |((quickLn2Lo : ℚ) : ℝ)| ≤ 5.5e-14 := by unfold quickLn2Lo; push_cast; norm_num [abs_le]
   have eL := abs_mul_le e₁ L₂

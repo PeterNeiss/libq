@@ -72,12 +72,10 @@ theorem tan_quot {s c S C e : ℝ} (h₁ : S ^ 2 + C ^ 2 = 1) (hs : |s - S| ≤ 
   refine ⟨hC, ?_, wide, ?_⟩
   · have a : D * (997 * |c|) * (1 + |t|) ≤ 998 * (e * (1 + |t|)) * (1 + |t|) := by gcongr
     have b : D * 0.998 ≤ D * (|c| * (1 + |t|)) := by gcongr
-    have : 0 ≤ e * (1 + |t|) ^ 2 := by positivity
     nlinarith
   · have a : D * (997 * |c|) * (1 + |t|) ≤ 998 * (e * (1 + |t|)) * (1 + |t|) := by gcongr
     have b : D * 0.998 ≤ D * (|c| * (1 + |t|)) := by gcongr
     have c' : e * (1 + |t|) * (1 + |t|) ≤ 1 / 1000 * (1 + |t|) := by gcongr
-    have : D ≤ 0.00101 * (1 + |t|) := by nlinarith
     linarith
 
 /-- tan moves by the argument's error times `1 + tan²`, where that is small. -/
@@ -88,7 +86,6 @@ theorem tan_move {x y : ℝ} (hc : cos x ≠ 0) (h : |y - x| * (1 + |tan x|) ≤
   have d₀ := abs_nonneg d
   have T₀ := abs_nonneg (tan x)
   have d₁ : |d| ≤ 1 / 256 := by nlinarith
-  have dT : |d| * |tan x| ≤ 1 / 256 := by nlinarith
   have sd : |sin d| ≤ |d| := abs_sin_le_abs
   have cd : 1 - d ^ 2 / 2 ≤ cos d := one_sub_sq_div_two_le_cos
   have dd : d ^ 2 ≤ 1 / 65536 := by rw [← sq_abs]; nlinarith
@@ -129,10 +126,8 @@ theorem coarse_spec {t : ℤ} {S err : ℕ} {y : ℝ} (h : |y * 2 ^ S - t| ≤ e
     (coarse t S err).Holds y ∧ (coarse t S err).error ≠ 2 ^ 64 - 1
       ∧ 2 * ((coarse t S err).error : ℝ) * 2 ^ (-(coarse t S err).scale) ≤ 2.001 * err * 2 ^ (-(S : ℤ)) := by
   set Z : ℝ := 2 ^ S with hZ
-  have Z₀ : 0 < Z := by positivity
   have Zz : (2 : ℝ) ^ (S : ℤ) = Z := zpow_natCast _ _
   have Zi : (2 : ℝ) ^ (-(S : ℤ)) = 1 / Z := by rw [zpow_neg, Zz, one_div]
-  have e₀ : (0 : ℝ) ≤ err := by positivity
   unfold coarse
   dsimp only
   split_ifs with sh
@@ -223,8 +218,6 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
         ≤ 51 * (1 + |tan y|) ^ 2 * 2 ^ (-(S : ℤ)) := by
   have E₁ : (es : ℝ) ≤ 20 := by exact_mod_cast h₁
   have E₂ : (ec : ℝ) ≤ 20 := by exact_mod_cast h₂
-  have es₀ : (0 : ℝ) ≤ es := by positivity
-  have ec₀ : (0 : ℝ) ≤ ec := by positivity
   set Z : ℝ := 2 ^ S with hZ
   set K : ℝ := 2 ^ KMax with hK
   have K₁ : 1 ≤ K := one_le_pow₀ (by norm_num)
@@ -299,19 +292,15 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     by_cases a : sn < 0 <;> by_cases b : cs < 0 <;> simp only [a, b, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
       eq_iff_iff, iff_true, iff_false, true_and, and_true, Approx.mk.injEq]
     · left
-      have := cpos.1 b; have := spos.1 a
       rw [abs_of_neg (cpos.1 b), abs_of_neg (spos.1 a)] at big
       rw [le_div_iff_of_neg (cpos.1 b)]; linarith
     · right; left
-      have := cpos.2 b; have := spos.1 a
       rw [abs_of_pos (cpos.2 b), abs_of_neg (spos.1 a)] at big
       rw [div_le_iff₀ (cpos.2 b)]; linarith
     · right; left
-      have := cpos.1 b; have := spos.2 a
       rw [abs_of_neg (cpos.1 b), abs_of_pos (spos.2 a)] at big
       rw [div_le_iff_of_neg (cpos.1 b)]; linarith
     · left
-      have := cpos.2 b; have := spos.2 a
       rw [abs_of_pos (cpos.2 b), abs_of_pos (spos.2 a)] at big
       rw [le_div_iff₀ (cpos.2 b)]; linarith
   · -- the quotient
@@ -356,7 +345,6 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     -- the quotient's error
     set M : ℕ := max es ec with hM
     have M₁ : (M : ℝ) ≤ 20 := by exact_mod_cast max_le h₁ h₂
-    have M₀ : (0 : ℝ) ≤ M := by positivity
     have Me : (es : ℝ) ≤ M := by exact_mod_cast le_max_left es ec
     have Mc : (ec : ℝ) ≤ M := by exact_mod_cast le_max_right es ec
     have scaled : ∀ (n : ℤ) (v m : ℝ), |v * Z - n| ≤ m → m ≤ M → |(n : ℝ) / Z - v| ≤ M / Z := fun n v m h h' => by
@@ -406,7 +394,6 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     set P : ℕ := 2 ^ (S - 8) with hP
     have PZ : (P : ℝ) * 256 = Z := by
       rw [hP, hZ, show S = S - 8 + 8 by omega, pow_add]; push_cast; norm_num
-    have P₁ : (4194304 : ℝ) ≤ P := by linarith
     have Pn : 0 < P := by positivity
     set a : ℕ := t.natAbs / P + 257 with ha
     have a₁ : 256 * (1 + |τ|) ≤ a := by
@@ -440,9 +427,6 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
       have : |τ - tan y| * Z ≤ 1.004 * (M * X) := by
         calc _ ≤ 1.004 * (M / Z * X) * Z := by gcongr
           _ = _ := by field_simp
-      have MX : 0.004 * (M * X) ≤ X := by
-        have : M * X ≤ 20 * X := by gcongr
-        linarith
       calc |tan y * Z - t| = |-((τ - tan y) * Z) - (t - τ * Z)| := by congr 1; ring
         _ ≤ |τ - tan y| * Z + |t - τ * Z| := (abs_sub _ _).trans (by rw [abs_neg, abs_mul, abs_of_pos Z₀])
         _ ≤ _ := by linarith
