@@ -11,6 +11,7 @@
   (was 582), `cbrt(8)` 245 (788), `pow(4, 1.5)` 136 (4,096).
 - The Lean proofs cover both: the new kernels' bounds, and that an exact result found in `double`s is the one the
   integer path finds.
+- The Lean proofs cover the integer path of `math::exp` of a multivector.
 
 ### Fixed
 

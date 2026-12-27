@@ -388,6 +388,13 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
   · rw [neg_mul, ← neg_sub', abs_neg]; exact sinCase
   · exact sinCase
 
+theorem quadrantQ_error (S : ℕ) (r q : ℤ) : (quadrantQ S r q).error = 20 ∨ (quadrantQ S r q).error = 18 := by
+  unfold quadrantQ
+  dsimp only
+  by_cases h : q % 4 % 2 = 1
+  · left; rw [ite_eq_left h]
+  · right; rw [ite_eq_right h]
+
 /-- **`trig_core` stays within its stated error** at every precision of at least 16 bits. -/
 theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift : ℤ) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ Mag) :
     (trigCore Mag shift x W).Holds (sin (x + shift * (π / 2))) := by
