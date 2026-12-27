@@ -536,6 +536,191 @@ namespace q::detail::gaexp
     }
   };
 
+  // The quick pass: log and √ of s + y where every blade squares to -1 and every input is a double, for notches past the
+  // double tier's. It works on pairs as exp's (geoalg_exp.hpp), with one rounding decision per part.
+  //
+  // log: v = ½·ln q, q = s² + z as a pair, whose low part joins the kernel's as q.Lo/q.Hi.
+  // θ = atan2(λ, s) = atan t + (π for s < 0), t = λ/s rounded: what t leaves, r = λ − t·s, moves atan t by
+  // (r/s)/(1 + t²) = r·s/q. A part is θ·yⱼ/λ. With one blade λ is y itself, and π takes its sign.
+  struct quick_logs
+  {
+    ddk::quick_parts V, Th;
+    ddk::dd          IL; // 1/λ, for two blades or more
+    bool             Ok; // t is in the kernel's reach: not for s = 0
+  };
+  // The bounds. Scalar: half the kernel's, which is its roundings. Blade: the kernel's 3.2·10^-22, and roundings at the
+  // size of its low part, 1.6·10^-7, and of the ratio's.
+  struct quick_log_bounds
+  {
+    static constexpr double Scalar = ddk::up(0.6 * ddk::quick_log::Abs), Blade = ddk::up(6e-22);
+  };
+  template <std::size_t N, ddk::dd_type D>
+  [[gnu::always_inline]] inline quick_logs quick_logs_of(double s, const std::array<double, N>& y, ddk::dd z, ddk::dd q) noexcept
+  {
+    root_and_inverse ri{{y[0], 0}, {1, 0}};
+    if constexpr (N > 1)
+      ri = sqrt_inv(z);
+    const double     iq{1 / q.Hi};
+    const double     t {ri.L.Hi / s};
+    const double     r {__builtin_fma(-t, s, ri.L.Hi) + ri.L.Lo};
+    ddk::quick_parts l {ddk::quick_log_of<D>(q.Hi, q.Lo * iq)};
+    ddk::quick_parts a {ddk::quick_atan_value<D>(t, 1)};
+    const double     ph{s < 0 ? (ri.L.Hi < 0 ? -fpk::pi_double : fpk::pi_double) : 0.0};
+    constexpr double pi_low{2 * fpk::half_pi_lo}; // π − pi_double
+    const double     pl{s < 0 ? (ri.L.Hi < 0 ? -pi_low : pi_low) : 0.0};
+    const ddk::dd    p {fpk::fast_two_sum(ph, a.P)};
+    a.P    = p.Hi;
+    a.Rest = __builtin_fma(r, s * iq, a.Rest + (p.Lo + pl));
+    return {{0.5 * l.P, 0.5 * l.A, l.E, 0.5 * l.Rest}, a, ri.IL, __builtin_fabs(t) <= 0x1p45};
+  }
+
+  // √x: with w = √((√q + |s|)/2), the scalar part w and the blades yⱼ/2w for s ≥ 0, else λ/2w and w·yⱼ/λ.
+  // Pairs all through, whose errors are a few U²: q's 5(N + 1)²·U² (quickSquares_near) halved, the root's 7U², the sum's
+  // and halving's 3U², halved with them, the second root's 24U² with its inverse, and the products' 6U² each.
+  template <std::size_t N>
+  inline constexpr double quick_sqrt_rel = (2.5 * (N + 1) * (N + 1) + 60) * fpk::unit_roundoff2;
+  struct quick_roots
+  {
+    ddk::dd W, IW2; // w and 1/2w
+  };
+  [[gnu::always_inline]] inline quick_roots quick_roots_of(double s, ddk::dd q) noexcept
+  {
+    const ddk::dd          m {sqrt_inv(q).L};
+    const ddk::dd          t {fpk::two_sum(m.Hi, __builtin_fabs(s))};
+    const ddk::dd          h {fpk::fast_two_sum(t.Hi, t.Lo + m.Lo)};
+    const root_and_inverse ri{sqrt_inv({0.5 * h.Hi, 0.5 * h.Lo})};
+    return {ri.L, {0.5 * ri.IL.Hi, 0.5 * ri.IL.Lo}};
+  }
+
+  // Whether the quick pass goes first, by the same rule as exp's: a notch holds 8 of each part's bound.
+  template <class F, closed_fn Fn, class L>
+  struct quick_closed
+  {
+    static constexpr double scalar_bound =
+      Fn == closed_fn::log ? quick_log_bounds::Scalar : quick_sqrt_rel<F::N> * L::sqrt_scalar_bound;
+    static constexpr double blade_bound =
+      Fn == closed_fn::log ? quick_log_bounds::Blade : quick_sqrt_rel<F::N> * L::sqrt_part_bound;
+    static constexpr bool domain = []
+    {
+      if constexpr (!(eng::fp_tier_available && F::has_scalar && F::all_neg && tier_facts<F>::exact_in))
+        return false;
+      else
+        return []<std::size_t... I>(std::index_sequence<I...>)
+        {
+          return ((eng::notch_q<num_t<std::tuple_element_t<I, typename F::DP>>> <= 0x1p290) && ...)
+              && L::max_q <= 0x1p600;
+        }(std::make_index_sequence<F::ND>{});
+    }();
+    template <std::size_t P>
+    static constexpr bool takes = []
+    {
+      using O = num_t<std::tuple_element_t<P, typename F::CP>>;
+      if constexpr (F::src[P].Kind == part_source::zero)
+        return true;
+      else if constexpr (!(eng::decides_parts<O> && ::q::detail::anchored<O>) && !part_dd<O>)
+        return false;
+      else
+        return (F::src[P].Kind == part_source::scalar ? scalar_bound : blade_bound)
+            <= 0.125 * (eng::notch_p<O> / eng::notch_q<O>);
+    }();
+    static constexpr bool ok = domain && []<std::size_t... P>(std::index_sequence<P...>)
+    {
+      return (takes<P> && ...);
+    }(std::make_index_sequence<F::NC>{});
+    // Whether part P's range holds every value, so its decision skips the range check (a clamp alone does not do that).
+    template <std::size_t P>
+    static constexpr bool inside = []
+    {
+      using O = num_t<std::tuple_element_t<P, typename F::CP>>;
+      const grid_number m{F::src[P].Kind == part_source::scalar ? scalar_bound_of<Fn, L> : part_bound_of_fn<Fn, L>};
+      return m <= upper_of<O> && lower_of<O> <= -m;
+    }();
+  };
+
+  template <class Domain, class CoDomain, closed_fn Fn, class Parts, ddk::dd_type D = ddk::dd>
+  [[gnu::always_inline]] inline bool closed_quick(const typename facts<Domain, CoDomain>::DP& px, Parts& out)
+  {
+    using F = facts<Domain, CoDomain>;
+    using L = log_facts<Domain>;
+    using C = quick_closed<F, Fn, L>;
+    constexpr std::size_t     N{F::N};
+    std::array<double, N>     y{};
+    std::array<double, N + 1> all{};
+    for_index<N>(
+      [&]<std::size_t J>()
+      {
+        const double r{eng::input_double(ynum<F, J>(px))};
+        y[J] = all[J] = F::dsign[J] < 0 ? -r : r;
+      });
+    const double s{all[N] = eng::input_double(anum<F>(px))};
+    const ddk::dd q{quick_squares(all)};
+    ddk::dd       z{0, 0};
+    if constexpr (N > 1)
+      z = quick_squares(y);
+    if (!(q.Hi > 0))
+      return false;
+    bool       done{true};
+    const auto each = [&](const auto& scalar, const auto& blade) // a part's value, from its yⱼ
+    {
+      for_index<F::NC>(
+        [&]<std::size_t Q>()
+        {
+          using O = num_t<std::tuple_element_t<Q, typename F::CP>>;
+          if constexpr (F::src[Q].Kind == part_source::zero)
+            std::get<Q>(out) = O(0_q);
+          else if constexpr (F::src[Q].Kind == part_source::scalar)
+            done = scalar.template operator()<O, C::template inside<Q>>(std::get<Q>(out)) && done;
+          else
+            done = blade.template operator()<O, C::template inside<Q>, F::osign[Q] < 0>(y[F::src[Q].Blade], std::get<Q>(out))
+                && done;
+        });
+    };
+    if constexpr (Fn == closed_fn::log)
+    {
+      const quick_logs v{quick_logs_of<N, D>(s, y, z, q)};
+      if (!v.Ok)
+        return false;
+      const ddk::dd th{v.Th.value()};
+      each([&]<class O, bool Inside>(O& o) { return quick_decide<O, Inside>(v.V, C::scalar_bound, o); },
+           [&]<class O, bool Inside, bool Neg>(double yj, O& o)
+           {
+             ddk::quick_parts w{v.Th};
+             if constexpr (N > 1)
+               w = quick_blade(yj, v.IL, th);
+             return quick_decide<O, Inside>(Neg ? negated(w) : w, C::blade_bound, o);
+           });
+    }
+    else
+    {
+      const quick_roots v     {quick_roots_of(s, q)};
+      const auto        decide = [&]<class O, bool Inside>(ddk::dd w, O& o)
+      {
+        return eng::dd_decide<O, Inside>(w, quick_sqrt_rel<N> * __builtin_fabs(w.Hi) + fpk::tiny, o);
+      };
+      ddk::dd scalar{v.W}, factor{v.IW2}, one{0, 0};
+      if constexpr (N == 1)
+      {
+        const ddk::dd o{quick_ratio(y[0], v.IW2)};
+        const bool    neg{y[0] < 0}, left{s < 0};
+        scalar = left ? (neg ? ddk::neg(o) : o) : v.W;
+        one    = left ? (neg ? ddk::neg(v.W) : v.W) : o;
+      }
+      else if (s < 0)
+      {
+        const root_and_inverse ri{sqrt_inv(z)};
+        scalar = ddk::mul(ri.L, v.IW2);
+        factor = ddk::mul(ri.IL, v.W);
+      }
+      each([&]<class O, bool Inside>(O& o) { return decide.template operator()<O, Inside>(scalar, o); },
+           [&]<class O, bool Inside, bool Neg>(double yj, O& o)
+           {
+             const ddk::dd w{N == 1 ? one : quick_ratio(yj, factor)};
+             return decide.template operator()<O, Inside>(Neg ? ddk::neg(w) : w, o);
+           });
+    }
+    return done;
+  }
+
   // Whether a call onto CoDomain has a tier: every part that takes a value within it, and the inputs.
   // log takes the dd tier's lean kernels, its full ones, or the one after the other; √ has no kernels to choose.
   template <class F, closed_fn Fn>
@@ -858,6 +1043,19 @@ namespace q::detail::gaexp
     }(std::make_index_sequence<std::tuple_size_v<CP>>{});
   }
 #endif
+  template <class Result, class Domain, class CoDomain, closed_fn Fn>
+  [[gnu::always_inline]] inline bool closed_try_quick(const Domain& x, std::optional<Result>& r)
+  {
+    using CP = typename facts<Domain, CoDomain>::CP;
+    return [&]<std::size_t... Q>(std::index_sequence<Q...>)
+    {
+      std::tuple<num_t<std::tuple_element_t<Q, CP>>...> out{};
+      if (!closed_quick<Domain, CoDomain, Fn>(parts_view(x), out))
+        return false;
+      r.emplace(CoDomain{part_of_number<std::tuple_element_t<Q, CP>>(std::get<Q>(out))...});
+      return true;
+    }(std::make_index_sequence<std::tuple_size_v<CP>>{});
+  }
   template <class Domain, class CoDomain, bool Named, closed_fn Fn>
   constexpr auto closed_run(const Domain& x)
   {
@@ -865,15 +1063,23 @@ namespace q::detail::gaexp
     using tiers = closed_tiers<facts<Domain, CoDomain>, Fn>;
     using lean  = dd_arithmetic<ddk::lean>;
     using full  = dd_arithmetic<ddk::full>;
-    if constexpr (tiers::fp_ok || tiers::dd_ok)
+    constexpr bool quick{!tiers::fp_ok && quick_closed<facts<Domain, CoDomain>, Fn, log_facts<Domain>>::ok};
+    if constexpr (quick || tiers::fp_ok || tiers::dd_ok)
       if !consteval
       {
         if (!eng::integer_only())
         {
           using result = decltype(closed_exact<Domain, CoDomain, Named, Fn>(x));
-          using first  = std::conditional_t<tiers::fp_ok, double_arithmetic<tiers::T>,
-                                           std::conditional_t<tiers::lean_ok, lean, full>>;
-          if (std::optional<result> r; closed_try<first, result, Domain, CoDomain, Fn>(x, r)) [[likely]]
+          using first  = std::conditional_t<quick, void, // the quick pass
+                                           std::conditional_t<tiers::fp_ok, double_arithmetic<tiers::T>,
+                                                              std::conditional_t<tiers::lean_ok, lean, full>>>;
+          std::optional<result> r;
+          bool                  done;
+          if constexpr (quick)
+            done = closed_try_quick<result, Domain, CoDomain, Fn>(x, r);
+          else
+            done = closed_try<first, result, Domain, CoDomain, Fn>(x, r);
+          if (done) [[likely]]
             return *r;
           return eng::cold_call(
             [&x]() -> result
