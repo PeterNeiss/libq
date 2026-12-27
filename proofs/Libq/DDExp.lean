@@ -376,7 +376,6 @@ theorem fullExpTail (b : Build) {z z' : ℝ} (hz : |z| ≤ (rExpDD : ℚ)) (hz' 
 theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.4619e-5) :
     (b.fullExpm r).Near (exp r.val - 1) (0.08 / 2 ^ 106) := by
   have hU := U_val
-  have hs := Build.η_le_slack
   have v₂ : |r.val ^ 2| ≤ 7.1604e-9 := by
     rw [abs_pow]; calc _ ≤ (8.4619e-5 : ℝ) ^ 2 := by gcongr
       _ ≤ _ := by norm_num
@@ -391,20 +390,9 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
   dsimp only
   set g := b.horner b.expCoef r.hi 4 4
   set G := polyFrom (fun k => ((expA k : ℚ) : ℝ)) r.val 4 4 with hG
-  have w : |b.rnd (r.hi * g) - r.val * G| ≤ 1.42e-5 / 2 ^ 53 := by
-    have e₁ := b.rnd_err (r.hi * g)
-    have g₃ : |g| ≤ 0.041669 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
-    have m₁ := abs_mul_le rh' g₃
-    have m₂ := abs_mul_le rh g₁
-    have m₃ := abs_mul_le rh' g₂
-    have split : b.rnd (r.hi * g) - r.val * G = (b.rnd (r.hi * g) - r.hi * g) + r.hi * (g - G) + (r.hi - r.val) * G := by ring
-    rw [split]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    tri
-  have i₁ : (b.ddInv 6).Near (1 / 6) (0.1667 / 2 ^ 105) := by
-    have := ddInv_near b (n := 6) (by norm_num); push_cast at this; exact this.le (by norm_num)
-  have i₂ : (b.ddInv 2).Near (1 / 2) (0.5001 / 2 ^ 105) := by
-    have := ddInv_near b (n := 2) (by norm_num); push_cast at this; exact this.le (by norm_num)
+  have w := tail_mul b rh' rh g₁ g₂ (W := 1.42e-5 / 2 ^ 53) (by norm_num)
+  have i₁ : (b.ddInv 6).Near (1 / 6) (0.1667 / 2 ^ 105) := ddInv_num b 6 (by norm_num)
+  have i₂ : (b.ddInv 2).Near (1 / 2) (0.5001 / 2 ^ 105) := ddInv_num b 2 (by norm_num)
   have u₁ := abs_mul_le hv g₁
   have s₁ := i₁.addBigOne b (b.rnd_double _) w (L := 0.1666) (V := 0.16667) (W := 3.6e-6) (E := 1.4201e-5 / 2 ^ 53)
     (by norm_num) (by norm_num) (u₁.trans (by norm_num)) (by norm_num) (by norm_num)
@@ -437,11 +425,7 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
       tri [abs_nonneg q.val]
     have k₄ : |q.hi| * |p₃.hi| ≤ |q.hi| * 0.50003 := by gcongr
     tri
-  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hr s₄.ok (Build.leads_of (by tri)) (by
-    have : |r.hi| ≤ |r.hi + y.hi| + |y.hi| := by
-      calc |r.hi| = |(r.hi + y.hi) - y.hi| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    tri)
+  obtain ⟨o₁, o₂⟩ := ddAddBig_tiny b hr s₄.ok y₁
   refine ⟨o₁, ?_⟩
   have S : 1 + r.val + r.val ^ 2 * (1 / 2 + r.val * (1 / 6 + r.val * G)) = ∑ m ∈ Finset.range 8, r.val ^ m / m.factorial := by
     rw [hG, polyFrom_eq]

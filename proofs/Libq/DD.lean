@@ -123,18 +123,9 @@ theorem sum_err_double {x y : ℝ} (hx : IsDouble x) (hy : IsDouble y) : IsDoubl
 
 /-- In the normal range the error is within `U` of the rounded value as well. -/
 theorem rnd_err_result {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) : |x - b.rnd x| ≤ U * |b.rnd x| := by
-  have hx₀ : x ≠ 0 := fun h => by
-    rw [h, abs_zero] at hx
-    exact absurd hx (not_le.2 (by positivity))
-  obtain ⟨k, hk, h₁, h₂⟩ := spacing x hx₀
-  obtain ⟨d, h₃⟩ := round_spacing hk h₁
+  obtain ⟨k, hk, low, d, dd, h₃⟩ := spacing_normal hx
   have e₁ : (2 : ℝ) ^ (52 + k) = 2 ^ 52 * 2 ^ k := by
     rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
-  have low : 2 ^ 52 * 2 ^ k ≤ |x| := by
-    rcases h₂ with h₂ | rfl
-    · exact h₂
-    · refine le_trans (le_of_eq ?_) hx
-      rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
   have dk : IsDouble (2 ^ (52 + k)) := isDouble_zpow (by omega)
   have low' : 2 ^ 52 * 2 ^ k ≤ |b.rnd x| := by
     rw [← e₁] at low ⊢
@@ -148,7 +139,7 @@ theorem rnd_err_result {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) : |x - b.rnd x
       rw [b.rnd_eq dk, b.rnd_neg] at this
       exact this.trans (neg_le_abs _)
   rw [abs_sub_comm]
-  refine ((b.rnd_nearest x _ d).trans h₃).trans ?_
+  refine ((b.rnd_nearest x _ dd).trans h₃).trans ?_
   rw [U_val]; linarith
 
 /-- A sum of two doubles rounds within `U` of itself and of its result, also in the subnormal range. -/

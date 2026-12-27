@@ -295,6 +295,51 @@ theorem signed_double {X m : ℝ} (h : IsDouble m) : IsDouble (Machine.signed X 
 
 theorem log1p_double (b : Build) (uh ul : ℝ) : IsDouble (b.log1p uh ul) := b.rnd_double _
 
+/-- The bound of a sharp form, whose error is relative, holds for it. -/
+theorem sharp_kernel (b : Build) {m y c d Rel : ℝ} (y₀ : 0 ≤ y) (m₀ : 0 ≤ m)
+    (e : |m - y| ≤ (2.11 * ((hlRel : ℚ) : ℝ) + c * U) * y + 100 * η) (c₀ : 0 ≤ c) (cd : c ≤ 1.15 * d) (d₁ : d ≤ 7)
+    (hR : 2 * ((hlRel : ℚ) : ℝ) + d * U ≤ 1.0001 * Rel) (d₀ : 5.41 ≤ d) :
+    2 ^ (-500 : ℤ) ≤ b.expBound Rel m ∧ U * |m| ≤ b.expBound Rel m ∧ |m - y| ≤ 1.187 * b.expBound Rel m := by
+  obtain ⟨R₀, R₁⟩ := hlRel_bounds
+  have U₀ := U_pos
+  have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  set R := ((hlRel : ℚ) : ℝ)
+  have cU : c * U ≤ 1.15 * (d * U) := by rw [← mul_assoc]; gcongr
+  have dU : 5.41 * U ≤ d * U := by gcongr
+  have dU' : d * U ≤ 7 * U := by gcongr
+  have small : (2.11 * R + c * U) * y ≤ 1e-9 * y := by gcongr; rw [U_val] at *; linarith
+  have Am : y ≤ 1.00001 * m + 101 * η := by have := (abs_le.1 e).1; linarith [η_pos]
+  obtain ⟨B₁, B₂⟩ := expBound_ge b (by linarith : 0 ≤ Rel) m₀
+  have s₁ : (2.11 * R + c * U) * y ≤ (2.11 * R + c * U) * (1.00001 * m + 101 * η) := by gcongr
+  have s₂ : (2.11 * R + c * U) * η ≤ 1 * η := by have := η_pos; gcongr; rw [U_val] at *; linarith
+  have s₃ : (2.11 * R + c * U) * m ≤ 1.1601 * Rel * m := by gcongr; linarith
+  have s₄ : 5 * U * m ≤ Rel * m := by gcongr; linarith
+  generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
+  refine ⟨B₁, by rw [abs_of_nonneg m₀]; linarith [η_pos], ?_⟩
+  linarith [η_pos]
+
+/-- The bound of a plain form, whose error has an absolute part too, holds for it. -/
+theorem plain_kernel (b : Build) {m y L A Rel Abs : ℝ} (y₀ : 0 ≤ y) (e : |m - y| ≤ 1.1701 * L * |m| + A) (L₀ : 5 * U ≤ L)
+    (L₁ : L ≤ 1 / 4000) (hR : L ≤ 1.001 * Rel) (hT : Rel ≤ 1 / 100) (A₁ : A ≤ 3 * U) (A₂ : A ≤ 1.01 * Abs) (hA : 1.5 * U ≤ Abs) :
+    2 ^ (-500 : ℤ) ≤ b.logAbsBound Rel Abs m ∧ U * |m| ≤ b.logAbsBound Rel Abs m
+      ∧ |m - y| ≤ 1.187 * b.logAbsBound Rel Abs m := by
+  have U₀ := U_pos
+  have m₀ := abs_nonneg m
+  have small : 1.1701 * L * |m| ≤ 0.001 * |m| := by gcongr; linarith
+  have pos : |m| ≤ m + 20 * U := by
+    have := (abs_le.1 e).1
+    rcases abs_cases m with ⟨h, -⟩ | ⟨h, -⟩ <;> linarith
+  obtain ⟨B₁, B₂⟩ := logAbsBound_ge b (by linarith : 0 ≤ Rel) hT (by linarith : U ≤ Abs) pos
+  have s₁ : L * |m| ≤ 1.001 * Rel * |m| := by gcongr
+  have s₂ : 5 * U * |m| ≤ L * |m| := by gcongr
+  have s₃ : Rel * |m| ≤ 1 / 100 * |m| := by gcongr
+  have s₄ : 0 ≤ U * |m| := by positivity
+  refine ⟨B₁, ?_, e.trans ?_⟩
+  all_goals
+    rcases le_total 0 m with h | h
+    · rw [abs_of_nonneg h] at *; linarith
+    · rw [abs_of_nonpos h] at *; linarith
+
 /-- **asinh on the double tier.** -/
 theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₀ : x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 2 ^ 64) : KernelResult (asinhFpValue b size x rd) (asinhFpBound b size x rd) (arsinh x) := by
@@ -326,8 +371,6 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
       simp only [Machine.asinhMag, Machine.asinhBound, ite_true]
       obtain ⟨R₀, R₁⟩ := hlRel_bounds
       have e := asinhSharp_err b Xd.abs big Xb
-      have hR := size.hAsinhRel
-      have md : IsDouble (b.asinhSharp |X|) := log1p_double b _ _
       -- the value is at least 0
       have m₀ : 0 ≤ b.asinhSharp |X| := by
         rcases big with h | h
@@ -347,50 +390,17 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
           have small : (2.11 * ((hlRel : ℚ) : ℝ) + 6.2 * U) * arsinh |X| ≤ 1e-9 * arsinh |X| := by
             gcongr; rw [U_val] at *; linarith
           norm_num at l ηs; linarith
-      set m := b.asinhSharp |X|
-      have Rp : 5 * U ≤ size.AsinhRel := by linarith
-      obtain ⟨B₁, B₂⟩ := expBound_ge b (by linarith : 0 ≤ size.AsinhRel) m₀
-      have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-      have Um : 5 * (U * m) ≤ size.AsinhRel * m := by rw [← mul_assoc]; gcongr
-      refine ⟨md, b.rnd_double _, B₁, by rw [abs_of_nonneg m₀]; tri, ?_⟩
-      -- the result against the value
-      have Am : arsinh |X| ≤ 1.00001 * m + 101 * η := by
-        have := (abs_le.1 e).1
-        have small : (2.11 * ((hlRel : ℚ) : ℝ) + 6.2 * U) * arsinh |X| ≤ 1e-9 * arsinh |X| := by
-          gcongr; rw [U_val] at *; linarith
-        tri
-      set R := ((hlRel : ℚ) : ℝ)
-      have s₁ : (2.11 * R + 6.2 * U) * arsinh |X| ≤ (2.11 * R + 6.2 * U) * (1.00001 * m + 101 * η) := by gcongr
-      have s₂ : (2.11 * R + 6.2 * U) * η ≤ 1 * η := by gcongr; tri
-      have s₃ : (2 * R + 5.41 * U) * m ≤ 1.0001 * size.AsinhRel * m := by gcongr
-      generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
-      tri
+      exact ⟨log1p_double b _ _, b.rnd_double _, sharp_kernel b A₀ m₀ e (by norm_num) (by norm_num) (by norm_num) size.hAsinhRel le_rfl⟩
     | false =>
       simp only [Machine.asinhMag, Machine.asinhBound, Bool.false_eq_true, ite_false]
-      have e := asinhPlain_err b size.h₁ size.h₂ Xd.abs X₀ Xb
-      obtain ⟨L₀, L₁⟩ := logRel_bounds size.h₁ size.h₂
+      obtain ⟨-, L₁⟩ := logRel_bounds size.h₁ size.h₂
       have L₂ := logRel_ge size.h₁ size.h₂
-      have hR := size.hAh; have hA := size.hAsinhAbs; have hT := size.hTop.1
-      have md : IsDouble (b.asinhPlain size.N |X|) := by
-        unfold Machine.asinhPlain; split_ifs; exacts [logValue_double b _ _, b.rnd_double _]
-      set m := b.asinhPlain size.N |X|
-      set L := ((logRel size.N : ℚ) : ℝ)
-      have m₀ := abs_nonneg m
-      have small : (1.1701 * L + U) * |m| ≤ 0.001 * |m| := by gcongr; rw [hU]; linarith
-      have pos : |m| ≤ m + 20 * U := by
-        have := (abs_le.1 e).1
-        rcases le_total 0 m with h | h
-        · rw [abs_of_nonneg h]; linarith
-        · rw [abs_of_nonpos h] at *; rw [U_val] at *; linarith
-      obtain ⟨B₁, B₂⟩ := logAbsBound_ge b (by linarith : 0 ≤ size.AhRel) hT (by linarith : U ≤ size.AsinhAbs) pos
-      have s₁ : (L + U) * |m| ≤ 1.001 * size.AhRel * |m| := by gcongr
-      have s₂ : 5 * U * |m| ≤ L * |m| := by gcongr
-      have s₃ : size.AhRel * |m| ≤ 1 / 100 * |m| := by gcongr
-      refine ⟨md, b.rnd_double _, B₁, ?_, e.trans ?_⟩
-      all_goals
-        rcases le_total 0 m with h | h
-        · rw [abs_of_nonneg h] at *; rw [U_val] at *; linarith
-        · rw [abs_of_nonpos h] at *; rw [U_val] at *; linarith
+      have hA := size.hAsinhAbs
+      refine ⟨by unfold Machine.asinhPlain; split_ifs; exacts [logValue_double b _ _, b.rnd_double _], b.rnd_double _,
+        plain_kernel b A₀ (L := ((logRel size.N : ℚ) : ℝ) + U) (A := 2.51 * U + 40 * η) ?_ (by linarith) (by rw [hU]; linarith)
+          size.hAh size.hTop.1 (by tri) (by tri) (by linarith)⟩
+      refine (asinhPlain_err b size.h₁ size.h₂ Xd.abs X₀ Xb).trans ?_
+      linarith [mul_nonneg U_pos.le (abs_nonneg (b.asinhPlain size.N |X|))]
   obtain ⟨k₁, k₂, k₃, k₄, k₅⟩ := K
   refine fp_result b (f := arsinh) hrd (signed_double k₁) k₂ k₃ (by rw [sa]; exact k₄) zero_le_one ?_ (by rw [se]; exact k₅) (fun n => ?_)
   · have : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
@@ -495,24 +505,10 @@ theorem acosh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
     | true =>
       simp only [Machine.acoshValue, Machine.acoshFpBound, ite_true]
       have e := acoshSharp_err b Xd X₁.le Xb
-      have vd : IsDouble (b.acoshSharp X) := log1p_double b _ _
       have small : (2.11 * ((hlRel : ℚ) : ℝ) + 6.6 * U) * arcosh X ≤ 1e-9 * arcosh X := by
         gcongr; rw [U_val] at *; linarith
-      have ηU : η ≤ 1e-6 * U := by rw [hU] at hη' ⊢; norm_num at hη' ⊢; linarith
-      have m₀ : 0 ≤ b.acoshSharp X := by have := (abs_le.1 e).1; linarith
-      set m := b.acoshSharp X
-      have Rp : 5 * U ≤ size.AcoshRel := by linarith
-      obtain ⟨B₁, B₂⟩ := expBound_ge b (by linarith : 0 ≤ size.AcoshRel) m₀
-      have Um : 5 * (U * m) ≤ size.AcoshRel * m := by rw [← mul_assoc]; gcongr
-      refine ⟨vd, b.rnd_double _, B₁, by rw [abs_of_nonneg m₀]; linarith, ?_⟩
-      have Am : arcosh X ≤ 1.00001 * m + 101 * η := by have := (abs_le.1 e).1; linarith
-      set R := ((hlRel : ℚ) : ℝ)
-      have s₁ : (2.11 * R + 6.6 * U) * arcosh X ≤ (2.11 * R + 6.6 * U) * (1.00001 * m + 101 * η) := by gcongr
-      have s₂ : (2.11 * R + 6.6 * U) * η ≤ 1 * η := by gcongr; rw [U_val] at *; linarith
-      have s₃ : (2 * R + 6.02 * U) * m ≤ 1.0001 * size.AcoshRel * m := by gcongr
-      have Rm : 0 ≤ R * m := by positivity
-      generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
-      linarith
+      have m₀ : 0 ≤ b.acoshSharp X := by have := (abs_le.1 e).1; rw [hU] at A₁ hη'; norm_num at A₁ hη' this ⊢; linarith
+      exact ⟨log1p_double b _ _, b.rnd_double _, sharp_kernel b A₀ m₀ e (by norm_num) (by norm_num) (by norm_num) hR (by norm_num)⟩
     | false =>
       simp only [Machine.acoshValue, Machine.acoshFpBound, Bool.false_eq_true, ite_false]
       obtain ⟨s₁, s₂, e⟩ := acoshPlain_err b size.h₁ size.h₂ Xd X₁ Xb
@@ -612,33 +608,15 @@ theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x :
   have X₀ := abs_nonneg X
   have far := Xd.abs.below_one np
   -- the kernel
-  have e := atanhValue_err b size.h₁ size.h₂ Xd.abs X₀ np
-  obtain ⟨L₀, L₁⟩ := logRel_bounds size.h₁ size.h₂
+  obtain ⟨-, L₁⟩ := logRel_bounds size.h₁ size.h₂
   have L₂ := logRel_ge size.h₁ size.h₂
-  have hR := size.hRel; have hA := size.hAtanhAbs; have hT := size.hTop.2
+  have hA := size.hAtanhAbs
   have md : IsDouble (b.atanhValue size.N |X|) := b.rnd_double _
-  have A₀ : 0 ≤ artanh |X| := artanh_nonneg X₀
   obtain ⟨se, sa⟩ := signed_err artanh_neg' X (b.atanhValue size.N |X|)
+  obtain ⟨B₁, K⟩ := plain_kernel b (artanh_nonneg X₀) ((atanhValue_err b size.h₁ size.h₂ Xd.abs X₀ np).trans_eq (add_assoc _ _ _))
+    L₂ (by linarith) size.hRel size.hTop.2 (by tri) (by tri) hA
   set m := b.atanhValue size.N |X|
-  set L := ((logRel size.N : ℚ) : ℝ)
-  have m₀ := abs_nonneg m
-  have small : 1.1701 * L * |m| ≤ 0.001 * |m| := by gcongr; linarith
-  have pos : |m| ≤ m + 20 * U := by
-    have := (abs_le.1 e).1
-    rcases le_total 0 m with h | h
-    · rw [abs_of_nonneg h]; linarith
-    · rw [abs_of_nonpos h] at *; rw [U_val] at *; linarith
-  obtain ⟨B₁, B₂⟩ := logAbsBound_ge b (by linarith : 0 ≤ size.Rel) hT (by linarith : U ≤ size.AtanhAbs) pos
   have Bd : IsDouble (b.logAbsBound size.Rel size.AtanhAbs m) := b.rnd_double _
-  have s₁ : L * |m| ≤ 1.001 * size.Rel * |m| := by gcongr
-  have s₂ : 5 * U * |m| ≤ L * |m| := by gcongr
-  have s₃ : size.Rel * |m| ≤ 1 / 100 * |m| := by gcongr
-  have K : U * |m| ≤ b.logAbsBound size.Rel size.AtanhAbs m ∧ |m - artanh (|X|)| ≤ 1.187 * b.logAbsBound size.Rel size.AtanhAbs m := by
-    refine ⟨?_, e.trans ?_⟩
-    all_goals
-      rcases le_total 0 m with h | h
-      · rw [abs_of_nonneg h] at *; rw [U_val] at *; linarith
-      · rw [abs_of_nonpos h] at *; rw [U_val] at *; linarith
   set B := b.logAbsBound size.Rel size.AtanhAbs m
   have t₀ : (0 : ℝ) < 2 ^ (-500 : ℤ) := by positivity
   have B₀ : 0 < B := lt_of_lt_of_le t₀ B₁

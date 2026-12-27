@@ -560,7 +560,6 @@ theorem leanLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
 theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0026121) :
     (b.fullAtanh s).Near (log ((1 + s.val) / (1 - s.val)) / 2) (0.035 / 2 ^ 106) := by
   have hU := U_val
-  have hsl := Build.η_le_slack
   have v₂ : |s.val ^ 2| ≤ 6.82307e-6 := by
     rw [abs_pow]; calc _ ≤ (0.0026121 : ℝ) ^ 2 := by gcongr
       _ ≤ _ := by norm_num
@@ -575,19 +574,9 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   set z := b.ddSqr s
   set g := b.horner b.atanhCoef z.hi 3 3
   set G := polyFrom (fun k => ((atanhA k : ℚ) : ℝ)) (s.val ^ 2) 3 3 with hG
-  have w : |b.rnd (z.hi * g) - s.val ^ 2 * G| ≤ 4.01e-6 / 2 ^ 53 := by
-    have e₁ := b.rnd_err (z.hi * g)
-    have g₃ : |g| ≤ 0.142861 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
-    have m₁ := abs_mul_le zh' g₃
-    have m₂ := abs_mul_le zh g₁
-    have m₃ := abs_mul_le zh' g₂
-    have split : b.rnd (z.hi * g) - s.val ^ 2 * G = (b.rnd (z.hi * g) - z.hi * g) + z.hi * (g - G) + (z.hi - s.val ^ 2) * G := by tri
-    rw [split]
-    tri
-  have i₁ : (b.ddInv 5).Near (1 / 5) (0.2001 / 2 ^ 105) := by
-    have := ddInv_near b (n := 5) (by norm_num); push_cast at this; exact this.le (by norm_num)
-  have i₂ : (b.ddInv 3).Near (1 / 3) (0.3334 / 2 ^ 105) := by
-    have := ddInv_near b (n := 3) (by norm_num); push_cast at this; exact this.le (by norm_num)
+  have w := tail_mul b zh' zh g₁ g₂ (W := 4.01e-6 / 2 ^ 53) (by norm_num)
+  have i₁ : (b.ddInv 5).Near (1 / 5) (0.2001 / 2 ^ 105) := ddInv_num b 5 (by norm_num)
+  have i₂ : (b.ddInv 3).Near (1 / 3) (0.3334 / 2 ^ 105) := ddInv_num b 3 (by norm_num)
   have u₁ := abs_mul_le v₂ g₁
   have s₁ := i₁.addBigOne b (b.rnd_double _) w (L := 0.2) (V := 0.2) (W := 9.8e-7) (E := 4.0101e-6 / 2 ^ 53)
     (by norm_num) (by norm_num) (u₁.trans (by norm_num)) (by norm_num) (by norm_num)
@@ -603,19 +592,10 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   have t₂ := t₁.mul b s₃ (E := 0.0045 / 2 ^ 106) (abs_mul_le hv v₂) a₃ (by norm_num)
   set y₁ := b.ddMul s z
   set y₂ := b.ddMul y₁ p₃
-  have H := abs_nonneg s.hi
   have hp : |s.hi| ≤ 0.0026122 := by have := hs.hi_le; rw [hU] at this; linarith
-  have y₃ : |y₂.hi| ≤ 1e-5 * |s.hi| + 20 * η := by
-    have k₁ := (ddMul_hi b hs hz.ok).1
-    have k₂ := (ddMul_hi b t₁.ok s₃.ok).1
-    have k₃ : |p₃.hi| ≤ 0.33335 := (s₃.hi_le a₃).trans (by norm_num)
-    have k₄ : |s.hi| * |z.hi| ≤ |s.hi| * 6.8231e-6 := by gcongr
-    have k₅ : |y₁.hi| * |p₃.hi| ≤ |y₁.hi| * 0.33335 := by gcongr
-    tri
-  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hs t₂.ok (Build.leads_of (by tri)) (by
-    have : |s.hi| ≤ |s.hi + y₂.hi| + |y₂.hi| := by
-      tri
-    tri)
+  have y₃ : |y₂.hi| ≤ 1e-5 * |s.hi| + 20 * η :=
+    ddMul_hi₃ b hs hz.ok s₃.ok (B := 0.33335) zh' ((s₃.hi_le a₃).trans (by norm_num)) (by norm_num) (by norm_num)
+  obtain ⟨o₁, o₂⟩ := ddAddBig_tiny b hs t₂.ok (by tri)
   refine ⟨o₁, ?_⟩
   have S : s.val + s.val * s.val ^ 2 * (1 / 3 + s.val ^ 2 * (1 / 5 + s.val ^ 2 * G)) = atanhSum 6 s.val := by
     rw [hG, polyFrom_eq]

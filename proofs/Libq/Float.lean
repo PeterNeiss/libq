@@ -225,19 +225,20 @@ theorem rnd_err (x : ℝ) : |b.rnd x - x| ≤ U * |x| + η := by
       rw [η, show (-1074 : ℤ) = -1075 + 1 by norm_num, zpow_add₀ (by norm_num)]; norm_num
     tri
 
+/-- A spacing of a normal x. -/
+theorem spacing_normal {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) :
+    ∃ k : ℤ, -1074 ≤ k ∧ 2 ^ 52 * 2 ^ k ≤ |x| ∧ ∃ d, IsDouble d ∧ |d - x| ≤ 2 ^ k / 2 := by
+  obtain ⟨k, hk, h₁, h₂⟩ := spacing x (fun h => absurd hx (by rw [h, abs_zero]; exact not_le.2 (by positivity)))
+  refine ⟨k, hk, ?_, _, round_spacing hk h₁⟩
+  rcases h₂ with h₂ | rfl
+  · exact h₂
+  · refine le_trans (le_of_eq ?_) hx
+    rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
+
 /-- Above the least normal double the error is relative. -/
 theorem rnd_err_normal {x : ℝ} (hx : 2 ^ (-1022 : ℤ) ≤ |x|) : |b.rnd x - x| ≤ U * |x| := by
-  have hx₀ : x ≠ 0 := fun h => by
-    rw [h, abs_zero] at hx
-    exact absurd hx (not_le.2 (by positivity))
-  obtain ⟨k, hk, h₁, h₂⟩ := spacing x hx₀
-  obtain ⟨d, h₃⟩ := round_spacing hk h₁
-  refine ((b.rnd_nearest x _ d).trans h₃).trans ?_
-  have : 2 ^ 52 * 2 ^ k ≤ |x| := by
-    rcases h₂ with h₂ | rfl
-    · exact h₂
-    · refine le_trans (le_of_eq ?_) hx
-      rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
+  obtain ⟨k, -, h, d, dd, h₃⟩ := spacing_normal hx
+  refine ((b.rnd_nearest x _ dd).trans h₃).trans ?_
   rw [U_val]; linarith
 
 /-- Rounding keeps what lies past a power of two there. -/

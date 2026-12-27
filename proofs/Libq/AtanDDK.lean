@@ -368,7 +368,6 @@ theorem fullAtanTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (tAtan ^ 2 : ℚ
 theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| ≤ 0.0078127) :
     (b.fullAtanSeries t).Near (arctan t.val) (0.271 / 2 ^ 106) := by
   have hU := U_val
-  have hsl := Build.η_le_slack
   have v₂ : |t.val ^ 2| ≤ 2.44204e-4 := by
     rw [abs_pow]; calc _ ≤ (0.0078127 : ℝ) ^ 2 := by gcongr
       _ ≤ _ := by norm_num
@@ -383,21 +382,10 @@ theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| �
   set z := b.ddSqr t
   set g := b.horner b.fullAtanCoef z.hi 4 4
   set G := polyFrom (fun k => ((fullA k : ℚ) : ℝ)) (t.val ^ 2) 4 4 with hG
-  have w : |b.rnd (z.hi * g) - t.val ^ 2 * G| ≤ 1.09e-4 / 2 ^ 53 := by
-    have e₁ := b.rnd_err (z.hi * g)
-    have g₃ : |g| ≤ 0.111135 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
-    have m₁ := abs_mul_le zh' g₃
-    have m₂ := abs_mul_le zh g₁
-    have m₃ := abs_mul_le zh' g₂
-    have split : b.rnd (z.hi * g) - t.val ^ 2 * G = (b.rnd (z.hi * g) - z.hi * g) + z.hi * (g - G) + (z.hi - t.val ^ 2) * G := by tri
-    rw [split]
-    tri
-  have i₇ : (b.ddInv 7).Near (1 / 7) (0.143 / 2 ^ 105) := by
-    have := ddInv_near b (n := 7) (by norm_num); push_cast at this; exact this.le (by norm_num)
-  have i₅ : (b.ddInv 5).Near (1 / 5) (0.2001 / 2 ^ 105) := by
-    have := ddInv_near b (n := 5) (by norm_num); push_cast at this; exact this.le (by norm_num)
-  have i₃ : (b.ddInv 3).Near (1 / 3) (0.3334 / 2 ^ 105) := by
-    have := ddInv_near b (n := 3) (by norm_num); push_cast at this; exact this.le (by norm_num)
+  have w := tail_mul b zh' zh g₁ g₂ (W := 1.09e-4 / 2 ^ 53) (by norm_num)
+  have i₇ : (b.ddInv 7).Near (1 / 7) (0.143 / 2 ^ 105) := ddInv_num b 7 (by norm_num)
+  have i₅ : (b.ddInv 5).Near (1 / 5) (0.2001 / 2 ^ 105) := ddInv_num b 5 (by norm_num)
+  have i₃ : (b.ddInv 3).Near (1 / 3) (0.3334 / 2 ^ 105) := ddInv_num b 3 (by norm_num)
   have u₁ := abs_mul_le v₂ g₁
   have s₁ := i₇.neg.addBigOne b (b.rnd_double _) w (L := 0.1428) (V := 0.143) (W := 2.714e-5) (E := 1.0901e-4 / 2 ^ 53)
     (by norm_num) (by norm_num) (u₁.trans (by norm_num)) (by norm_num) (by norm_num)
@@ -422,19 +410,10 @@ theorem fullAtanSeries_err (b : Build) {t : DD ℝ} (ht : t.Ok) (hv : |t.val| �
   have t₂ := t₁.mul b s₅ (E := 0.2237 / 2 ^ 106) v₃ a₅ (by norm_num)
   set y₁ := b.ddMul t z
   set y₂ := b.ddMul y₁ p₃
-  have H := abs_nonneg t.hi
   have hp : |t.hi| ≤ 0.015628 := by have := ht.hi_le; rw [hU] at this; linarith
-  have y₃ : |y₂.hi| ≤ 1e-4 * |t.hi| + 20 * η := by
-    have k₁ := (ddMul_hi b ht hz.ok).1
-    have k₂ := (ddMul_hi b t₁.ok s₅.ok).1
-    have k₃ : |p₃.hi| ≤ 0.33339 := (s₅.hi_le a₅).trans (by norm_num)
-    have k₄ : |t.hi| * |z.hi| ≤ |t.hi| * 2.44205e-4 := by gcongr
-    have k₅ : |y₁.hi| * |p₃.hi| ≤ |y₁.hi| * 0.33339 := by gcongr
-    tri
-  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err ht t₂.ok (Build.leads_of (by tri)) (by
-    have : |t.hi| ≤ |t.hi + y₂.hi| + |y₂.hi| := by
-      tri
-    tri)
+  have y₃ : |y₂.hi| ≤ 1e-4 * |t.hi| + 20 * η :=
+    ddMul_hi₃ b ht hz.ok s₅.ok (B := 0.33339) zh' ((s₅.hi_le a₅).trans (by norm_num)) (by norm_num) (by norm_num)
+  obtain ⟨o₁, o₂⟩ := ddAddBig_tiny b ht t₂.ok y₃
   refine ⟨o₁, ?_⟩
   have S : t.val + t.val * t.val ^ 2 * (-(1 / 3) + t.val ^ 2 * (1 / 5 + t.val ^ 2 * (-(1 / 7) + t.val ^ 2 * G)))
       = atanSum 8 t.val := by

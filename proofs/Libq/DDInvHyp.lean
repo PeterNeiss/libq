@@ -210,23 +210,16 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
       ∧ |D.val - (n.val + ((b.logPoint (b.rnd (n.hi / d.hi)) : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale (b.rnd (n.hi / d.hi)) * d.val)|
         ≤ 11.3 / 2 ^ 106 * n.hi := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
-  have one := isDouble_one
   have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have np : 0 < n.hi := by linarith
   obtain ⟨r₀, rG, m₀, m₁, X₁⟩ := ddRatio_point b n₁ n₂ d₁ d₂
   set r := b.rnd (n.hi / d.hi) with hr
   obtain ⟨f₁, f₂, j₁, j₂, j₃⟩ := logScale_spec b (by linarith : 0 < r)
-  obtain ⟨l₁, l₂, l₃⟩ := logTable_near b (j := (b.logPoint r).toNat) (by omega) (by omega)
-  have jz : (((b.logPoint r).toNat : ℕ) : ℝ) = ((b.logPoint r : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg (by omega)
-  rw [jz] at l₁ l₂ l₃
   have P₀ : (0 : ℝ) < 2 ^ Machine.logScale r := by positivity
   set m := Machine.logScale r with hm
   set c := ((b.logPoint r : ℤ) : ℝ) / 128 with hc
   have c₁ : 0.75 ≤ c := by
     have : (96 : ℝ) ≤ (b.logPoint r : ℤ) := by exact_mod_cast j₁
-    rw [hc]; linarith
-  have c₂ : c ≤ 1.5 := by
-    have : ((b.logPoint r : ℤ) : ℝ) ≤ 192 := by exact_mod_cast j₂
     rw [hc]; linarith
   -- C·d against n, in units of n's high part
   have dC : IsDouble (c * 2 ^ m) := by
@@ -280,9 +273,7 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have ul := u₁.small
   rw [u₂, ← sub_eq_add_neg, hU] at uh
   rw [hU] at ul
-  have ud : |n.hi - p.hi| ≤ |X - G| + |p.hi - X| := by
-    calc |n.hi - p.hi| = |-(X - G) + -(p.hi - X)| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_neg, abs_neg])
+  have ud : |n.hi - p.hi| ≤ |X - G| + |p.hi - X| := by rw [abs_sub_comm X G]; exact abs_sub_le _ _ _ |>.trans (by rw [abs_sub_comm X])
   have e₄ := (b.sum_err u₁.lo (b.rnd_double _ : IsDouble E₁)).1
   rw [hU] at e₄
   have e₅ := abs_add_le u.lo E₁
@@ -313,9 +304,7 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have g₃ : |H₁| ≤ |n.lo + w| + |H₁ - (n.lo + w)| := abs_left_le _ _
   have vh := v₁.hi_le
   have vl := v₁.small
-  have pu : |p.hi| ≤ X + |p.hi - X| := by
-    calc |p.hi| = |X + (p.hi - X)| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_of_pos X₀])
+  have pu : |p.hi| ≤ X + |p.hi - X| := (abs_left_le _ X).trans (by rw [abs_of_pos X₀])
   have vu : |v.val| ≤ G + |p.hi| := by
     rw [v₂]; exact (abs_add_le _ _).trans (by rw [abs_of_pos np])
   rw [hU] at vh vl

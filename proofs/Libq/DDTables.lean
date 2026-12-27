@@ -208,6 +208,11 @@ theorem ddInv_near (b : Build) {n : ℕ} (hn : 0 < n) : (b.ddInv n).Near (1 / n)
     generalize 1 / (2 : ℝ) ^ 272 = c at *
     linarith
 
+theorem ddInv_num (b : Build) (n : ℕ) [n.AtLeastTwo] {e : ℝ} (h : 1 / (OfNat.ofNat n : ℝ) / 2 ^ 105 + 1 / 2 ^ 200 ≤ e) :
+    (b.ddInv (OfNat.ofNat n)).Near (1 / (OfNat.ofNat n : ℝ)) e := by
+  have := ddInv_near b (n := OfNat.ofNat n) (Nat.pos_of_neZero n)
+  rw [Nat.cast_ofNat] at this; exact this.le h
+
 /-- An entry of the two tables of powers of 2. -/
 theorem root_near (b : Build) {k j : ℕ} (hj : j ≤ 2 ^ k) :
     (b.ofFixed (rootTwo k j) 136).Near (exp (j / 2 ^ k * log 2)) (2.01 / 2 ^ 105) ∧ 1 ≤ exp (j / 2 ^ k * log 2)
