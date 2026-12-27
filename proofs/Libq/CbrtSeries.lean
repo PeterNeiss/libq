@@ -6,8 +6,8 @@ public import Libq.Poly
 /-!
 # The series of ∛(1 + u)
 
-The eight terms that the double-double ∛ takes (`lean_cbrt_c`, include/q/math/detail/dd.hpp): their cube is 1 + u up to u⁹,
-which bounds what the sum leaves out.
+The eight terms that the double-double ∛ takes (`lean_cbrt_c`, include/q/math/detail/dd.hpp):
+their cube is 1 + u up to u⁹, which bounds what the sum leaves out.
 -/
 
 @[expose] public section
@@ -56,7 +56,8 @@ def cbrtQ : List ℚ := [-1 / 9, 5 / 81, -10 / 243, 22 / 729, -154 / 6561, 374 /
 /-- What the cube of the eight terms has past 1 + u, over u⁹. -/
 def cbrtRest : List ℚ :=
   [-21505 / 531441, 4301 / 531441, -1564 / 531441, 13685 / 14348907, 0, -21505 / 43046721, 894608 / 1162261467,
-    -1062347 / 1162261467, 3437005 / 3486784401, -132262075 / 282429536481, 71203055 / 282429536481, -38700398 / 282429536481,
+    -1062347 / 1162261467, 3437005 / 3486784401, -132262075 / 282429536481, 71203055 / 282429536481,
+      -38700398 / 282429536481,
     548523734 / 7625597484987, -88471570 / 2541865828329, 326960150 / 22876792454961, -817400375 / 205891132094649]
 
 set_option maxHeartbeats 1000000 in
@@ -68,7 +69,8 @@ theorem cbrtQ_cube (u : ℝ) : (1 + u / 3 + u ^ 2 * evalP cbrtQ u) ^ 3 = 1 + u +
 /-- The reduced argument's range: half a step over the table's point, and the point's rounding. -/
 def cbrtR : ℚ := 416 / 100000
 
-theorem cbrtQ_facts : absP cbrtQ cbrtR ≤ 1114 / 10000 ∧ absDP cbrtQ cbrtR ≤ 621 / 10000 ∧ absP cbrtRest cbrtR ≤ 406 / 10000 := by
+theorem cbrtQ_facts :
+    absP cbrtQ cbrtR ≤ 1114 / 10000 ∧ absDP cbrtQ cbrtR ≤ 621 / 10000 ∧ absP cbrtRest cbrtR ≤ 406 / 10000 := by
   decide +kernel
 
 theorem cbrtR_val : ((cbrtR : ℚ) : ℝ) = 416 / 100000 := by norm_num [cbrtR]
@@ -85,7 +87,8 @@ theorem cbrtQ_move {u v : ℝ} (hu : |u| ≤ 416 / 100000) (hv : |v| ≤ 416 / 1
   push_cast at this; exact h.trans (by gcongr)
 
 /-- **∛(1 + u) against the eight terms**, for |u| ≤ 0.00416. -/
-theorem cbrt_series {u : ℝ} (hu : |u| ≤ 416 / 100000) : |1 + u / 3 + u ^ 2 * evalP cbrtQ u - cbrt (1 + u)| ≤ 6 / 10 ^ 24 := by
+theorem cbrt_series {u : ℝ} (hu : |u| ≤ 416 / 100000) :
+    |1 + u / 3 + u ^ 2 * evalP cbrtQ u - cbrt (1 + u)| ≤ 6 / 10 ^ 24 := by
   obtain ⟨u₁, u₂⟩ := abs_le.1 hu
   have q := abs_le.1 (cbrtQ_abs hu)
   have R := evalP_abs cbrtRest (Z := cbrtR) (by rw [cbrtR_val]; exact hu)

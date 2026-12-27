@@ -123,7 +123,8 @@ noncomputable def arcC (b : Build) (dh : ℝ) : ℝ :=
   let t := b.rnd (dh * dh)
   b.rnd (dh * t) * b.horner b.leanAsinCoef t 5 0
 
-/-- `leanAsinCoef`'s polynomial with N of its terms, at the rounded square t of d: 4 for the quick kernel, 5 for the lean one. -/
+/-- `leanAsinCoef`'s polynomial with N of its terms, at the rounded square t of d: 4 for the quick kernel,
+5 for the lean one. -/
 theorem leanAsin_horner (b : Build) {N : ℕ} (hN : N = 4 ∨ N = 5) {t z : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 2.9929e-4)
     (tz' : |t - z| ≤ 2.9931e-4 * U) :
     |b.horner b.leanAsinCoef t N 0 - polyFrom (fun k => ((asinA k : ℚ) : ℝ)) z N 0| ≤ 0.334 * U
@@ -142,7 +143,8 @@ set_option maxHeartbeats 1000000 in
 d³·P(d²) as computed, against asin D. The last term is what the shorter polynomial leaves out. -/
 theorem arcTail_parts (b : Build) {N : ℕ} (hN : N = 4 ∨ N = 5) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.0173) (dl₁ : |dl| ≤ 1e-12)
     (hD : |dh + dl - D| ≤ 2.3e-22) :
-    |dh + b.rnd (dl * (1 / 2 * b.rnd (dh * dh)) + dl) + b.rnd (dh * b.rnd (dh * dh)) * b.horner b.leanAsinCoef (b.rnd (dh * dh)) N 0
+    |dh + b.rnd (dl * (1 / 2 * b.rnd (dh * dh)) + dl)
+      + b.rnd (dh * b.rnd (dh * dh)) * b.horner b.leanAsinCoef (b.rnd (dh * dh)) N 0
           - arcsin D|
         ≤ 3.46e-6 * U + 1.3e-24 + 0.3755 * (|dl| * dh ^ 4) + 1.0003 * |dh + dl - D|
           + |dh ^ 3 * (evalP leanP (dh * dh) - polyFrom (fun k => ((asinA k : ℚ) : ℝ)) (dh * dh) N 0)|
@@ -188,7 +190,8 @@ theorem arcTail_parts (b : Build) {N : ℕ} (hN : N = 4 ∨ N = 5) {dh dl D : �
       _ ≤ _ := by linarith [pow_nonneg (abs_nonneg dh) 3]
   -- the mathematics
   have D₁ : |dh + dl| ≤ 0.01731 := by tri
-  have sh₁ := asin_shift (x := dh + dl) (e := D - (dh + dl)) (by linarith) (by rw [abs_sub_comm]; norm_num at *; linarith)
+  have sh₁ :=
+    asin_shift (x := dh + dl) (e := D - (dh + dl)) (by linarith) (by rw [abs_sub_comm]; norm_num at *; linarith)
   rw [show dh + dl + (D - (dh + dl)) = D by ring] at sh₁
   have g₁ : 0.9998 ≤ √(1 - (dh + dl) ^ 2) := le_sqrt_of_sq_le (by nlinarith [abs_nonneg (dh + dl), sq_abs (dh + dl)])
   have sh₁' : |arcsin D - arcsin (dh + dl)| ≤ 1.0003 * |dh + dl - D| := by
@@ -223,7 +226,8 @@ theorem arcTail_parts (b : Build) {N : ℕ} (hN : N = 4 ∨ N = 5) {dh dl D : �
     have a₃ := abs_mul_le (abs_mul_le dh₁ tz') hP
     have a₄ := abs_mul_le d3 he
     tri
-  rw [show dh + F + p5 * h - arcsin D = (F - dl * (1 + dh ^ 2 / 2)) + (p5 * h - dh ^ 3 * P) - (arcsin D - arcsin (dh + dl))
+  rw [show dh + F + p5 * h - arcsin D
+    = (F - dl * (1 + dh ^ 2 / 2)) + (p5 * h - dh ^ 3 * P) - (arcsin D - arcsin (dh + dl))
       - (arcsin (dh + dl) - arcsin dh - dl / √(1 - dh ^ 2)) - (dl / √(1 - dh ^ 2) - dl * (1 + dh ^ 2 / 2))
       - (arcsin dh - (dh + dh ^ 3 * evalP leanP (dh ^ 2))) - dh ^ 3 * (evalP leanP z - P) by rw [← zsq]; ring]
   have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : ℝ, |x₁ + x₂ - x₃ - x₄ - x₅ - x₆ - x₇|

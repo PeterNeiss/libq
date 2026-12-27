@@ -6,9 +6,10 @@ public import Libq.SqrtCall
 /-!
 # The double tier's results of asinh, acosh and atanh
 
-The kernels' values with the bounds of `fp_attempt` (include/q/math/detail/tiers.hpp), which add the input's rounding times
-the slope. Next to 1 that is only the first order of what the input moves acosh and atanh by: a reading is within half of
-what the bound counts, which covers the rest of acosh; for atanh a result that decides lies far enough from its pole.
+The kernels' values with the bounds of `fp_attempt` (include/q/math/detail/tiers.hpp), which add the input's rounding
+times the slope. Next to 1 that is only the first order of what the input moves acosh and atanh by:
+a reading is within half of what the bound counts, which covers the rest of acosh; for atanh a result that decides lies
+far enough from its pole.
 -/
 
 @[expose] public section
@@ -32,7 +33,8 @@ theorem arsinh_move (x y : ℝ) : |arsinh x - arsinh y| ≤ |x - y| := by
 
 /-- acosh moves by at most twice its first order, and by that alone where the input's error is far below X − 1. -/
 theorem arcosh_move {X x D : ℝ} (hX : 1 < X) (hx : 1 ≤ x) (hD : |X - x| ≤ D) (small : 2100 * D ≤ √(X ^ 2 - 1)) :
-    |arcosh X - arcosh x| ≤ 2.01 * D / √(X ^ 2 - 1) ∧ (D ≤ 1e-6 * (X - 1) → |arcosh X - arcosh x| ≤ 1.01 * D / √(X ^ 2 - 1)) := by
+    |arcosh X - arcosh x| ≤ 2.01 * D / √(X ^ 2 - 1)
+      ∧ (D ≤ 1e-6 * (X - 1) → |arcosh X - arcosh x| ≤ 1.01 * D / √(X ^ 2 - 1)) := by
   have rX : 0 < X ^ 2 - 1 := by nlinarith
   have rx : 0 ≤ x ^ 2 - 1 := by nlinarith
   have S₀ : 0 < √(X ^ 2 - 1) := sqrt_pos.2 rX
@@ -95,7 +97,8 @@ theorem arcosh_move {X x D : ℝ} (hX : 1 < X) (hx : 1 ≤ x) (hD : |X - x| ≤ 
       linarith
 
 /-- atanh's move, where the input's error is a part `κ` of the distance to the pole. -/
-theorem artanh_move {X x D κ : ℝ} (hX : |X| < 1) (hx : |x| < 1) (hD : |X - x| ≤ D) (small : D ≤ 1 / 1000) (hκ : D ≤ κ * (1 - |X|))
+theorem artanh_move {X x D κ : ℝ} (hX : |X| < 1) (hx : |x| < 1) (hD : |X - x| ≤ D) (small : D ≤ 1 / 1000)
+    (hκ : D ≤ κ * (1 - |X|))
     (κ₁ : κ < 1) : |artanh X - artanh x| ≤ 1 / 2 * (D / (1 - |X|) / (1 - κ) + 1.0011 * D / (1 + |X|)) := by
   have main : ∀ {X x : ℝ}, 0 ≤ X → X < 1 → |x| < 1 → |X - x| ≤ D → D ≤ κ * (1 - X) →
       |artanh X - artanh x| ≤ 1 / 2 * (D / (1 - X) / (1 - κ) + 1.0011 * D / (1 + X)) := fun {X x} X₀ X₁ hx hD hκ => by
@@ -145,7 +148,8 @@ theorem artanh_move {X x D κ : ℝ} (hX : |X| < 1) (hx : |x| < 1) (hD : |X - x|
   rcases le_total 0 X with h | h
   · rw [abs_of_nonneg h] at *; exact main h hX hx hD hκ
   · rw [abs_of_nonpos h] at *
-    have := main (X := -X) (x := -x) (by linarith) hX (by rwa [abs_neg]) (by rw [← abs_neg]; convert hD using 2; ring) hκ
+    have := main (X := -X) (x := -x) (by linarith) hX (by rwa [abs_neg])
+      (by rw [← abs_neg]; convert hD using 2; ring) hκ
     rw [artanh_neg', artanh_neg', ← abs_neg] at this
     convert this using 2; ring
 
@@ -189,7 +193,8 @@ structure AHypSize extends LogSize where
   hAcoshRel : 2 * ((hlRel : ℚ) : ℝ) + 6.02 * U ≤ 1.0001 * AcoshRel
 
 /-- The start of both bounds: the relative part of the logarithm and the absolute part, rounded. -/
-theorem prodAdd_ge (b : Build) (n : ℕ) {R A v : ℝ} (hR : 0 ≤ R) (hR' : R ≤ 1 / 100) (hA : U ≤ A) (hv : |v| ≤ v + 20 * U) :
+theorem prodAdd_ge (b : Build) (n : ℕ) {R A v : ℝ} (hR : 0 ≤ R) (hR' : R ≤ 1 / 100) (hA : U ≤ A)
+    (hv : |v| ≤ v + 20 * U) :
     0 ≤ b.rnd (b.prod n R v + A) ∧ 0.99995 * (R * v + A) ≤ b.rnd (b.prod n R v + A) ∧ U / 2 ≤ R * v + A := by
   have p := (abs_le.1 (b.prod_err n R v)).1
   have Rv : |R * v| ≤ R * v + 0.2 * U := by
@@ -214,7 +219,8 @@ theorem logAbsBound_ge (b : Build) {R A v : ℝ} (hR : 0 ≤ R) (hR' : R ≤ 1 /
   · have s := rnd_ge b (by linarith : (0 : ℝ) ≤ Q + 2 ^ (-500 : ℤ))
     tri
 
-theorem acoshBound_ge (b : Build) {R A C v s : ℝ} (hR : 0 ≤ R) (hR' : R ≤ 1 / 100) (hA : U ≤ A) (hC : 0 ≤ C) (hs : 0 < s)
+theorem acoshBound_ge (b : Build) {R A C v s : ℝ} (hR : 0 ≤ R) (hR' : R ≤ 1 / 100) (hA : U ≤ A) (hC : 0 ≤ C)
+    (hs : 0 < s)
     (hv : |v| ≤ v + 20 * U) :
     2 ^ (-500 : ℤ) ≤ b.acoshBound R A C v s ∧ 0.9999 * (R * v + A + C / s) ≤ b.acoshBound R A C v s := by
   have e := tiny_eq
@@ -263,7 +269,8 @@ theorem log1p_zero (b : Build) : b.log1p 0 0 = 0 := by
   rw [t₁]; dsimp only; rw [hl]; simp [z]
 
 /-- What the tiers read, as doubles within four roundings. -/
-theorem reading_near4 (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) : |rd.double b x - x| ≤ 4.01 * U * |rd.double b x| := by
+theorem reading_near4 (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) :
+    |rd.double b x - x| ≤ 4.01 * U * |rd.double b x| := by
   cases rd with
   | exact => change |(x : ℝ) - x| ≤ _; rw [sub_self, abs_zero]; have := U_pos; positivity
   | index p q j =>
@@ -277,7 +284,8 @@ theorem reading_near4 (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) : |rd
 noncomputable def asinhFpValue (b : Build) (size : AHypSize) (x : ℚ) (rd : Reading) : ℝ :=
   Machine.signed (rd.double b x) (b.asinhMag size.sharp size.N |rd.double b x|)
 noncomputable def asinhFpBound (b : Build) (size : AHypSize) (x : ℚ) (rd : Reading) : ℝ :=
-  b.fpInputBound rd (b.asinhBound size.sharp size.AsinhRel size.AhRel size.AsinhAbs (b.asinhMag size.sharp size.N |rd.double b x|))
+  b.fpInputBound rd
+    (b.asinhBound size.sharp size.AsinhRel size.AhRel size.AsinhAbs (b.asinhMag size.sharp size.N |rd.double b x|))
     (rd.double b x) 1
 
 /-- The sign does not matter to an odd function's error. -/
@@ -317,8 +325,10 @@ theorem sharp_kernel (b : Build) {m y c d Rel : ℝ} (y₀ : 0 ≤ y) (m₀ : 0 
   linarith [η_pos]
 
 /-- The bound of a plain form, whose error has an absolute part too, holds for it. -/
-theorem plain_kernel (b : Build) {m y L A Rel Abs : ℝ} (y₀ : 0 ≤ y) (e : |m - y| ≤ 1.1701 * L * |m| + A) (L₀ : 5 * U ≤ L)
-    (L₁ : L ≤ 1 / 4000) (hR : L ≤ 1.001 * Rel) (hT : Rel ≤ 1 / 100) (A₁ : A ≤ 3 * U) (A₂ : A ≤ 1.01 * Abs) (hA : 1.5 * U ≤ Abs) :
+theorem plain_kernel (b : Build) {m y L A Rel Abs : ℝ} (y₀ : 0 ≤ y) (e : |m - y| ≤ 1.1701 * L * |m| + A)
+    (L₀ : 5 * U ≤ L)
+    (L₁ : L ≤ 1 / 4000) (hR : L ≤ 1.001 * Rel) (hT : Rel ≤ 1 / 100) (A₁ : A ≤ 3 * U) (A₂ : A ≤ 1.01 * Abs)
+    (hA : 1.5 * U ≤ Abs) :
     2 ^ (-500 : ℤ) ≤ b.logAbsBound Rel Abs m ∧ U * |m| ≤ b.logAbsBound Rel Abs m
       ∧ |m - y| ≤ 1.187 * b.logAbsBound Rel Abs m := by
   have U₀ := U_pos
@@ -339,7 +349,8 @@ theorem plain_kernel (b : Build) {m y L A Rel Abs : ℝ} (y₀ : 0 ≤ y) (e : |
     · rw [abs_of_nonpos h] at *; linarith
 
 /-- **asinh on the double tier.** -/
-theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₀ : x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|)
+theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x)
+    (x₀ : x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 2 ^ 64) : KernelResult (asinhFpValue b size x rd) (asinhFpBound b size x rd) (arsinh x) := by
   have hU := U_val
   have ηs := small_facts
@@ -371,7 +382,8 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
       have m₀ : 0 ≤ b.asinhSharp |X| := by
         rcases big with h | h
         · rw [h]
-          have z : b.rnd (b.rnd (0 * 0) / b.rnd (1 + b.root (b.rnd (0 * 0 + 1)))) = 0 := by simp [b.rnd_eq isDouble_zero]
+          have z : b.rnd (b.rnd (0 * 0) / b.rnd (1 + b.root (b.rnd (0 * 0 + 1)))) = 0 := by
+            simp [b.rnd_eq isDouble_zero]
           have t : b.twoSum 0 0 = ⟨0, 0⟩ := by simp [Machine.twoSum, b.rnd_eq isDouble_zero]
           unfold Machine.asinhSharp; dsimp only; rw [z, t]; exact (log1p_zero b).ge
         · have l : 1 / 2 ^ 102 ≤ arsinh |X| := by
@@ -386,19 +398,22 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
           have small : (2.11 * ((hlRel : ℚ) : ℝ) + 6.2 * U) * arsinh |X| ≤ 1e-9 * arsinh |X| := by
             gcongr; rw [U_val] at *; linarith
           norm_num at l ηs; linarith
-      exact ⟨log1p_double b _ _, b.rnd_double _, sharp_kernel b A₀ m₀ e (by norm_num) (by norm_num) (by norm_num) size.hAsinhRel le_rfl⟩
+      exact ⟨log1p_double b _ _, b.rnd_double _,
+        sharp_kernel b A₀ m₀ e (by norm_num) (by norm_num) (by norm_num) size.hAsinhRel le_rfl⟩
     | false =>
       simp only [Machine.asinhMag, Machine.asinhBound, Bool.false_eq_true, ite_false]
       obtain ⟨-, L₁⟩ := logRel_bounds size.h₁ size.h₂
       have L₂ := logRel_ge size.h₁ size.h₂
       have hA := size.hAsinhAbs
       refine ⟨by unfold Machine.asinhPlain; split_ifs; exacts [logValue_double b _ _, b.rnd_double _], b.rnd_double _,
-        plain_kernel b A₀ (L := ((logRel size.N : ℚ) : ℝ) + U) (A := 2.51 * U + 40 * η) ?_ (by linarith) (by rw [hU]; linarith)
+        plain_kernel b A₀ (L := ((logRel size.N : ℚ) : ℝ) + U) (A := 2.51 * U + 40 * η) ?_ (by linarith)
+          (by rw [hU]; linarith)
           size.hAh size.hTop.1 (by tri) (by tri) (by linarith)⟩
       refine (asinhPlain_err b size.h₁ size.h₂ Xd.abs X₀ Xb).trans ?_
       linarith [mul_nonneg U_pos.le (abs_nonneg (b.asinhPlain size.N |X|))]
   obtain ⟨k₁, k₂, k₃, k₄, k₅⟩ := K
-  refine fp_result b (f := arsinh) hrd (signed_double k₁) k₂ k₃ (by rw [sa]; exact k₄) zero_le_one ?_ (by rw [se]; exact k₅) (fun n => ?_)
+  refine fp_result b (f := arsinh) hrd (signed_double k₁) k₂ k₃ (by rw [sa]; exact k₄) zero_le_one ?_
+    (by rw [se]; exact k₅) (fun n => ?_)
   · have := Build.η_le_500
     rw [mul_one]; linarith
   · refine (arsinh_move _ _).trans (n.trans ?_)
@@ -406,14 +421,16 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
 
 /-! ## acosh -/
 
-theorem acoshSlope_near (b : Build) {X : ℝ} (hX : IsDouble X) (h : 1 < X) (h' : X ≤ 2 ^ 100) : Rel (b.acoshSlope X) (1 / √(X ^ 2 - 1)) 4 := by
+theorem acoshSlope_near (b : Build) {X : ℝ} (hX : IsDouble X) (h : 1 < X) (h' : X ≤ 2 ^ 100) :
+    Rel (b.acoshSlope X) (1 / √(X ^ 2 - 1)) 4 := by
   have X₁ := hX.past_one h
   have lu : (1 : ℝ) / 2 ^ 250 ≤ U := by rw [U_val]; norm_num
   have p := (Rel.refl (by linarith : 0 < X - 1)).rnd b (by norm_num) (low_900 (by linarith))
   have q := (Rel.refl (by linarith : 0 < X + 1)).rnd b (by norm_num) (low_900 (low_one (by linarith)))
   have e : (X - 1) * (X + 1) = X ^ 2 - 1 := by ring
   have big : 1 / 2 ^ 250 ≤ (X - 1) * (X + 1) := by nlinarith
-  have r := ((p.mul q (by norm_num) (by norm_num)).rnd b (by norm_num) (low_900 big)).root b (by norm_num) (low_1800 big)
+  have r :=
+    ((p.mul q (by norm_num) (by norm_num)).rnd b (by norm_num) (low_900 big)).root b (by norm_num) (low_1800 big)
   rw [e] at r
   have S₀ : 0 < √(X ^ 2 - 1) := r.pos
   have top : √(X ^ 2 - 1) ≤ 2 ^ 100 := sqrt_le_iff.2 ⟨by positivity, by
@@ -435,10 +452,12 @@ theorem acoshPlain_nonneg (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9
 /-- Where `1 − 1/x²`, or the slope's `x² − 1`, gives no number: the code's bound is infinite there, or none. -/
 def acoshPole (sharp : Bool) (rd : Reading) (X : ℝ) : Prop := ¬(1 < X ∨ (X = 1 ∧ sharp = true ∧ rd = .exact))
 
-noncomputable def acoshFpValue (b : Build) (size : AHypSize) (x : ℚ) (rd : Reading) : ℝ := b.acoshValue size.sharp size.N (rd.double b x)
+noncomputable def acoshFpValue (b : Build) (size : AHypSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.acoshValue size.sharp size.N (rd.double b x)
 noncomputable def acoshAttemptBound (b : Build) (size : AHypSize) (x : ℚ) (rd : Reading) : ℝ :=
   let X := rd.double b x
-  b.fpInputBound rd (b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X (acoshFpValue b size x rd)) X
+  b.fpInputBound rd
+    (b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X (acoshFpValue b size x rd)) X
     (b.acoshSlope X)
 
 /-- **acosh on the double tier.** -/
@@ -495,7 +514,8 @@ theorem acosh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
   have K : IsDouble v ∧ IsDouble (b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X v)
       ∧ 2 ^ (-500 : ℤ) ≤ b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X v
       ∧ U * |v| ≤ b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X v
-      ∧ |v - arcosh X| ≤ 1.187 * b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X v := by
+      ∧ |v - arcosh X|
+        ≤ 1.187 * b.acoshFpBound size.sharp size.AcoshRel size.AhRel size.AcoshAbs size.AcoshRoot X v := by
     rw [hv]
     cases hs : size.sharp with
     | true =>
@@ -504,7 +524,8 @@ theorem acosh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
       have small : (2.11 * ((hlRel : ℚ) : ℝ) + 6.6 * U) * arcosh X ≤ 1e-9 * arcosh X := by
         gcongr; rw [U_val] at *; linarith
       have m₀ : 0 ≤ b.acoshSharp X := by have := (abs_le.1 e).1; rw [hU] at A₁ hη'; norm_num at A₁ hη' this ⊢; linarith
-      exact ⟨log1p_double b _ _, b.rnd_double _, sharp_kernel b A₀ m₀ e (by norm_num) (by norm_num) (by norm_num) hR (by norm_num)⟩
+      exact ⟨log1p_double b _ _, b.rnd_double _,
+        sharp_kernel b A₀ m₀ e (by norm_num) (by norm_num) (by norm_num) hR (by norm_num)⟩
     | false =>
       simp only [Machine.acoshValue, Machine.acoshFpBound, Bool.false_eq_true, ite_false]
       obtain ⟨s₁, s₂, e⟩ := acoshPlain_err b size.h₁ size.h₂ Xd X₁ Xb
@@ -519,9 +540,11 @@ theorem acosh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
       have sp : 0 < s := by linarith
       have small : (1.1701 * L + U) * |m| ≤ 0.001 * |m| := by gcongr; rw [hU]; linarith
       -- next to 1 the root's part is far below the value itself
-      have pos : |m| ≤ m + 20 * U := (acoshPlain_nonneg b size.h₁ size.h₂ Xd X₁.le).trans (by rw [hU] at hη' ⊢; norm_num at hη' ⊢; linarith)
+      have pos : |m| ≤ m + 20 * U :=
+        (acoshPlain_nonneg b size.h₁ size.h₂ Xd X₁.le).trans (by rw [hU] at hη' ⊢; norm_num at hη' ⊢; linarith)
       have Cs : 2 * U / s ≤ size.AcoshRoot / s := by gcongr
-      obtain ⟨B₁, B₂⟩ := acoshBound_ge b (by linarith : 0 ≤ size.AhRel) hT (by linarith : U ≤ size.AcoshAbs) (by linarith : 0 ≤ size.AcoshRoot) sp pos
+      obtain ⟨B₁, B₂⟩ := acoshBound_ge b (by linarith : 0 ≤ size.AhRel) hT (by linarith : U ≤ size.AcoshAbs)
+        (by linarith : 0 ≤ size.AcoshRoot) sp pos
       have r₁ : (L + U) * |m| ≤ 1.001 * size.AhRel * |m| := by gcongr
       have r₂ : 5 * U * |m| ≤ L * |m| := by gcongr
       have r₃ : size.AhRel * |m| ≤ 1 / 100 * |m| := by gcongr
@@ -564,7 +587,8 @@ theorem acosh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
 
 /-! ## atanh -/
 
-theorem atanhSlope_near (b : Build) {X : ℝ} (hX : IsDouble X) (h : |X| < 1) : Rel (b.atanhSlope X) (1 / ((1 - X) * (1 + X))) 5 := by
+theorem atanhSlope_near (b : Build) {X : ℝ} (hX : IsDouble X) (h : |X| < 1) :
+    Rel (b.atanhSlope X) (1 / ((1 - X) * (1 + X))) 5 := by
   have U₀ := U_pos
   have Xa := hX.abs.below_one h
   obtain ⟨a₁, a₂⟩ := abs_le.1 Xa
@@ -587,8 +611,8 @@ noncomputable def atanhAttemptBound (b : Build) (size : AHypSize) (x : ℚ) (rd 
   b.fpInputBound rd (b.logAbsBound size.Rel size.AtanhAbs (b.atanhValue size.N |X|)) X (b.atanhSlope X)
 
 set_option maxHeartbeats 1000000 in
-/-- **atanh on the double tier keeps its bound where it decides.** An input that is no double exactly needs a notch of at
-most 1 (`near_pole_ok`). -/
+/-- **atanh on the double tier keeps its bound where it decides.** An input that is no double exactly needs a notch of
+at most 1 (`near_pole_ok`). -/
 theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x : ℚ} {rd : Reading} (hrd : rd.Fits x)
     (x₀ : |(x : ℝ)| < 1) (fine : rd = .exact ∨ o.p ≤ o.q) (np : ¬atanhPole (rd.double b x)) {j : ℤ}
     (hj : b.fpDecide o (atanhFpValue b size x rd) (atanhAttemptBound b size x rd) = some j) :
@@ -609,7 +633,8 @@ theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x :
   have hA := size.hAtanhAbs
   have md : IsDouble (b.atanhValue size.N |X|) := b.rnd_double _
   obtain ⟨se, sa⟩ := signed_err artanh_neg' X (b.atanhValue size.N |X|)
-  obtain ⟨B₁, K⟩ := plain_kernel b (artanh_nonneg X₀) ((atanhValue_err b size.h₁ size.h₂ Xd.abs X₀ np).trans_eq (add_assoc _ _ _))
+  obtain ⟨B₁, K⟩ :=
+    plain_kernel b (artanh_nonneg X₀) ((atanhValue_err b size.h₁ size.h₂ Xd.abs X₀ np).trans_eq (add_assoc _ _ _))
     L₂ (by linarith) size.hRel size.hTop.2 (by tri) (by tri) hA
   set m := b.atanhValue size.N |X|
   have Bd : IsDouble (b.logAbsBound size.Rel size.AtanhAbs m) := b.rnd_double _
@@ -634,11 +659,13 @@ theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x :
     have h₄ : 1e30 * η ≤ 2 ^ (-500 : ℤ) := by
       have : η ≤ 2 ^ (-575 : ℤ) * 2 ^ (-500 : ℤ) := by
         unfold η; rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-      have c : (2 : ℝ) ^ (-575 : ℤ) ≤ 1e-30 := (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-575 : ℤ) ≤ 2 ^ (-100 : ℤ)).trans (by norm_num)
+      have c : (2 : ℝ) ^ (-575 : ℤ) ≤ 1e-30 :=
+        (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-575 : ℤ) ≤ 2 ^ (-100 : ℤ)).trans (by norm_num)
       have : (2 : ℝ) ^ (-575 : ℤ) * 2 ^ (-500 : ℤ) ≤ 1e-30 * 2 ^ (-500 : ℤ) := by gcongr
       linarith
     norm_num at h₃; linarith
-  refine fp_result b (f := artanh) hrd (signed_double md) Bd B₁ (by rw [sa]; exact K.1) l₀.le (by linarith) (by rw [se]; exact K.2) (fun _ => ?_)
+  refine fp_result b (f := artanh) hrd (signed_double md) Bd B₁ (by rw [sa]; exact K.1) l₀.le (by linarith)
+    (by rw [se]; exact K.2) (fun _ => ?_)
   -- the input's part, where the result decides
   change |artanh X - artanh x| ≤ 1.1 * (1 / 2 ^ 50 * |X| * sp) + 0.005 * B
   by_cases ex : rd = .exact

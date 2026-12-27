@@ -90,7 +90,8 @@ theorem abs_le_of_signs {n : ℕ} {d t : ℝ} (h₁ : 0 ≤ (-1) ^ n * d) (h₂ 
   rw [pow_succ] at h₂
   rcases neg_one_pow_eq_or ℝ n with e | e <;> rw [e] at h₁ h₂ <;> rw [abs_le] <;> constructor <;> linarith
 
-theorem sin_sub_sinSum (n : ℕ) (x : ℝ) : |Real.sin x - sinSum (n + 1) x| ≤ |x| ^ (2 * n + 3) / (2 * n + 3).factorial := by
+theorem sin_sub_sinSum (n : ℕ) (x : ℝ) :
+    |Real.sin x - sinSum (n + 1) x| ≤ |x| ^ (2 * n + 3) / (2 * n + 3).factorial := by
   have pos : ∀ x : ℝ, 0 ≤ x → |Real.sin x - sinSum (n + 1) x| ≤ x ^ (2 * n + 3) / (2 * n + 3).factorial :=
     fun x hx => by
       refine abs_le_of_signs ((sum_signs n).2 x hx) ?_
@@ -108,7 +109,8 @@ theorem sin_sub_sinSum (n : ℕ) (x : ℝ) : |Real.sin x - sinSum (n + 1) x| ≤
     rw [abs_of_nonpos hx]
     rwa [Real.sin_neg, e, ← neg_add', abs_neg, ← sub_eq_add_neg] at h
 
-theorem cos_sub_cosSum (n : ℕ) (x : ℝ) : |Real.cos x - cosSum (n + 1) x| ≤ |x| ^ (2 * n + 2) / (2 * n + 2).factorial := by
+theorem cos_sub_cosSum (n : ℕ) (x : ℝ) :
+    |Real.cos x - cosSum (n + 1) x| ≤ |x| ^ (2 * n + 2) / (2 * n + 2).factorial := by
   have pos : ∀ x : ℝ, 0 ≤ x → |Real.cos x - cosSum (n + 1) x| ≤ x ^ (2 * n + 2) / (2 * n + 2).factorial :=
     fun x hx => by
       refine abs_le_of_signs ((sum_signs n).1 x hx) ?_

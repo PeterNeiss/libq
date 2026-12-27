@@ -5,9 +5,9 @@ public import Libq.Determinism
 /-!
 # A function of one input on the double tier
 
-What every such function shares: how the tier reads the input, the precisions of the integer path, and that the integer
-path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound. `Tiers.lean` adds the
-double-double tier.
+What every such function shares: how the tier reads the input, the precisions of the integer path,
+and that the integer path decides wherever a kernel's result does, if its interval is narrow against the kernel's bound.
+`Tiers.lean` adds the double-double tier.
 -/
 
 @[expose] public section
@@ -107,7 +107,8 @@ theorem round_err (m : Mode) (x : ℝ) : |x - round m x| ≤ 1 := by
 theorem fpDecide_bound (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
     (hr : U * |v| ≤ bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) : bound * o.factor ≤ 0.8 := by
   have b₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
-  have e₁ := b.fpDecide_sound h hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
+  have e₁ :=
+    b.fpDecide_sound h hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
   have e₂ := b.fpDecide_sound h hv hb hr (y := v + 5 / 4 * bound)
     (by rw [sub_add_cancel_left, abs_neg, abs_of_pos (by positivity)]) hj
   have r₁ := abs_le.1 (round_err o.mode (o.index (v - 5 / 4 * bound)))
@@ -117,7 +118,8 @@ theorem fpDecide_bound (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv :
   linarith [r₁.1, r₂.2]
 
 /-- A rounding to nearest, and a floor, stay within half an integer and one. -/
-theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : ℝ} (h : round m x = round m y) : |x - y| ≤ 1 := by
+theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : ℝ} (h : round m x = round m y) :
+    |x - y| ≤ 1 := by
   rcases hm with hm | rfl
   · have half : ∀ x : ℝ, |x - round m x| ≤ 1 / 2 := fun x => by
       have f₁ := Int.floor_le x; have f₂ := Int.lt_floor_add_one x
@@ -138,12 +140,14 @@ theorem round_same {m : Mode} (hm : m.isNearest = true ∨ m = .floor) {x y : �
     rw [abs_le]; constructor <;> linarith
 
 /-- More closely: the interval lies within one step of the index, where a directed mode decides as the floor does. -/
-theorem fpDecide_bound' (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v) (hb : 2 ^ (-500 : ℤ) ≤ bound)
+theorem fpDecide_bound' (b : Build) {o : Out} (h : o.Small) {v bound : ℝ} (hv : IsDouble v)
+    (hb : 2 ^ (-500 : ℤ) ≤ bound)
     (hr : U * |v| ≤ bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) : bound * o.factor ≤ 0.4 := by
   have b₀ : 0 < bound := lt_of_lt_of_le (by positivity) hb
   have key : ∀ o' : Out, o'.Small → o'.factor = o.factor → (o'.mode.isNearest = true ∨ o'.mode = .floor) →
       (∃ j, b.fpDecide o' v bound = some j) → bound * o.factor ≤ 0.4 := fun o' h' hf hm ⟨j, hj⟩ => by
-    have e₁ := b.fpDecide_sound h' hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
+    have e₁ :=
+      b.fpDecide_sound h' hv hb hr (y := v - 5 / 4 * bound) (by rw [sub_sub_cancel, abs_of_pos (by positivity)]) hj
     have e₂ := b.fpDecide_sound h' hv hb hr (y := v + 5 / 4 * bound)
       (by rw [sub_add_cancel_left, abs_neg, abs_of_pos (by positivity)]) hj
     have s := (abs_le.1 (round_same hm (e₁.symm.trans e₂))).1
@@ -220,15 +224,16 @@ theorem exists_deep (W extra : ℕ) : ∃ V ∈ precisions W extra, W + min extr
   · exact ⟨W + min extra 2048, by simp, le_rfl⟩
   · exact ⟨4 * W, by simp, by omega⟩
 
-/-- A kernel's result that decides leaves room around the true value, 5/4 of its bound from the kernel's, so an interval of
-the integer path that fits there decides as well. -/
+/-- A kernel's result that decides leaves room around the true value, 5/4 of its bound from the kernel's,
+so an interval of the integer path that fits there decides as well. -/
 theorem decide_of_fp' (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv : IsDouble v)
     (hb : 2 ^ (-500 : ℤ) ≤ bound) (hr : U * |v| ≤ bound) {j : ℤ}
     (hj : b.fpDecide o v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
     (hn : |v - y| + 2 * a.error * 2 ^ (-a.scale) ≤ 5 / 4 * bound) : (o.decide a).isSome := by
   obtain ⟨l₁, l₂⟩ := ha.le
   -- both ends are values that the kernel's result decides too
-  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j := fun n h => by
+  have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j :=
+    fun n h => by
     rw [o.exactIndex_eq]
     refine (b.fpDecide_sound ho hv hb hr ?_ hj).symm
     tri

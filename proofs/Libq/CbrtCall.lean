@@ -65,7 +65,8 @@ noncomputable def ddCbrtBound (b : Build) (size : DdCbrtSize) (x : ℚ) (rd : Dd
   b.ddInputBound rd (b.ddRootBound (size.Rel full) |v.hi|) X.hi |if X.hi = 0 then 0 else b.rnd (v.hi / X.hi)|
 
 /-- Roots of the same sign, the argument's relative error a third as large. -/
-theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε : ε ≤ 1 / 1000) : |cbrt s - cbrt t| ≤ 0.34 * ε * |cbrt t| := by
+theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε : ε ≤ 1 / 1000) :
+    |cbrt s - cbrt t| ≤ 0.34 * ε * |cbrt t| := by
   have T : 0 < |t| := abs_pos.2 t₀
   have ε₀ : 0 ≤ ε := nonneg_of_mul_nonneg_left ((abs_nonneg _).trans h) T
   set a := cbrt s
@@ -91,7 +92,8 @@ theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε
     _ ≤ _ := by gcongr
 
 /-- **cbrt's double-double attempts keep their bound**, at 0 and from 2^-256 to 2^400 in magnitude. -/
-theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
+theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddCbrtValue b x rd full) (ddCbrtBound b size x rd full) (cbrt x) := by
   have hU := U_val
@@ -250,8 +252,8 @@ theorem cbrtExact_zero : cbrtExact 0 = some 0 := by
   have z : iroot 3 0 = 0 := by unfold iroot; rfl
   unfold cbrtExact; simp [z]
 
-/-- **cbrt stores the same result in every build**, for `x` 0 or from 2^-256 to 2^400 in magnitude, and on the double tier
-from 2^-64 to 2^64. The tiers are as in `trig_determinism`. -/
+/-- **cbrt stores the same result in every build**, for `x` 0 or from 2^-256 to 2^400 in magnitude,
+and on the double tier from 2^-64 to 2^64. The tiers are as in `trig_determinism`. -/
 theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
     {bits W : ℕ} (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
@@ -262,7 +264,8 @@ theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (cbrtCall x bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (cbrtFpValue b size x rd) (cbrtFpBound b size x rd)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full) = some s))
+      ∨ (dd = true ∧ ∃ full,
+        b.ddAnswer o false lo hi margin (ddCbrtValue b x ddRd full) (ddCbrtBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) : (cbrtCall x bits W quick).result o fast b₁ = (cbrtCall x bits W quick).result o fast b₂ := by
   -- at 0 the double tier's answer is the exact one
   wlog xn : dbl = true → x ≠ 0 generalizing dbl
@@ -281,7 +284,8 @@ theorem cbrt_determinism {o : Out} {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |
     · exact .inr (.inr h)
   refine rootLike_determinism (c := cbrtCall x bits W quick) rfl hW hf' (fun V => ⟨cbrtCore_holds x V, rfl, rfl⟩)
     (fun r h => cbrtExact_spec h) hq (dbl := dbl)
-    (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => cbrtFpValue b size x rd) (bound := fun b => cbrtFpBound b size x rd)
+    (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => cbrtFpValue b size x rd)
+      (bound := fun b => cbrtFpBound b size x rd)
     (fun h b => ?_) (dd := dd) (fun h => (hdd h).1) (ddv := fun b => ddCbrtValue b x ddRd)
     (ddb := fun b => ddCbrtBound b ddSize x ddRd) (fun h b full => ddCbrt_result b ddSize x₀ x₁ (hdd h).2 full) hf b₁ b₂
   · change 1 / 2 ^ 64 ≤ |cbrt (x : ℝ)|

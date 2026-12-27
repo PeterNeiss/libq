@@ -107,13 +107,15 @@ theorem sqrtQ_err {x : ℚ} (hx : 0 ≤ x) (S : ℕ) : (sqrtQ x S : ℝ) ≤ √
 /-- Each series is within 5.3 units for an argument of either sign within half a unit of `y`, `|y| ≤ 0.51`. -/
 theorem seriesQ_half_err {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.51)
     (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1 / 2) (n j : ℕ) : |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 5.3 :=
-  seriesQ_near h₀ hS hy hxy (altSum_abs_le h₀ hy (A := 2.05) (by norm_num) (by norm_num)) (by norm_num) (by norm_num) n j
+  seriesQ_near h₀ hS hy hxy (altSum_abs_le h₀ hy (A := 2.05) (by norm_num) (by norm_num)) (by norm_num)
+    (by norm_num) n j
 
 /-- What a sum leaves out after n terms, where the rest falls geometrically. -/
 theorem hasSum_tail_le {f : ℕ → ℝ} {s : ℝ} (h : HasSum f s) (n : ℕ) {A q : ℝ} (q₀ : 0 ≤ q) (q₁ : q < 1)
     (hf : ∀ k, |f (k + n)| ≤ A * q ^ k) : |s - ∑ i ∈ range n, f i| ≤ A * (1 - q)⁻¹ := by
   rw [← ((hasSum_nat_add_iff' n).2 h).tsum_eq]
-  exact tsum_of_norm_bounded ((hasSum_geometric_of_lt_one q₀ q₁).mul_left A) fun k => by rw [Real.norm_eq_abs]; exact hf k
+  exact tsum_of_norm_bounded ((hasSum_geometric_of_lt_one q₀ q₁).mul_left A) fun k => by
+    rw [Real.norm_eq_abs]; exact hf k
 
 /-- C and S as one series in z, for either sign. -/
 theorem gaCos_hasSum (z : ℝ) : HasSum (fun k => (-z) ^ k / (2 * k).factorial) (gaCos z) := by
@@ -134,7 +136,8 @@ theorem gaSin_hasSum (z : ℝ) : HasSum (fun k => (-z) ^ k / (2 * k + 1).factori
     have := (sqrt_pos.2 h).ne'
     rw [pow_succ, pow_mul, sq_sqrt h.le, neg_pow]
     field_simp
-  · have p : 0 < -z := by rcases lt_trichotomy z 0 with h' | h' | h' <;> [linarith; exact absurd h' h₀; exact absurd h' h]
+  · have p : 0 < -z := by
+      rcases lt_trichotomy z 0 with h' | h' | h' <;> [linarith; exact absurd h' h₀; exact absurd h' h]
     have := (sqrt_pos.2 p).ne'
     convert (Real.hasSum_sinh √(-z)).div_const √(-z) using 2 with k
     rw [pow_succ, pow_mul, sq_sqrt p.le]
@@ -172,7 +175,8 @@ theorem gaSin_tail {z : ℝ} (hz : |z| ≤ 0.51) {n : ℕ} (hn : 1 ≤ n) :
 
 /-- What a series whose length is for `(4/5)²` leaves out, at scale `2^S`. -/
 theorem omitted_le {z : ℝ} (hz : |z| ≤ 0.51) {off S : ℕ} (h₂ : 2 ≤ off) (h₃ : off ≤ 3) :
-    1.06 * (|z| ^ (seriesTerms (4 / 5) off S + 1) / (2 * seriesTerms (4 / 5) off S + off).factorial) * 2 ^ S ≤ 0.25 := by
+    1.06 * (|z| ^ (seriesTerms (4 / 5) off S + 1) / (2 * seriesTerms (4 / 5) off S + off).factorial) * 2 ^ S
+      ≤ 0.25 := by
   have h := seriesTerms_spec (R := 4 / 5) (by norm_num) (by norm_num) h₂ S
   generalize seriesTerms (4 / 5) off S = n at *
   have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
@@ -191,7 +195,8 @@ theorem omitted_le {z : ℝ} (hz : |z| ≤ 0.51) {off S : ℕ} (h₂ : 2 ≤ off
 theorem gaSeries_err {S : ℕ} (hS : 26 ≤ S) {z : ℝ} (hz : |z| ≤ 0.51) {zq : ℤ} (hq : |(zq : ℝ) - z * 2 ^ S| ≤ 1 / 2) :
     |(seriesQ (fun k => (2 * k).factorial) zq S (seriesTerms (4 / 5) 2 S) 0 : ℝ) - gaCos z * 2 ^ S| ≤ 9
       ∧ |(seriesQ (fun k => (2 * k + 1).factorial) zq S (seriesTerms (4 / 5) 3 S) 0 : ℝ) - gaSin z * 2 ^ S| ≤ 9 := by
-  have near : ∀ (den : ℕ → ℕ) (n : ℕ) (y : ℝ), (∀ k, 0 < den k) → |y - ∑ i ∈ range (n + 1), (-z) ^ i / den i| * 2 ^ S ≤ 0.25
+  have near : ∀ (den : ℕ → ℕ) (n : ℕ) (y : ℝ), (∀ k, 0 < den k)
+    → |y - ∑ i ∈ range (n + 1), (-z) ^ i / den i| * 2 ^ S ≤ 0.25
       → |(seriesQ den zq S n 0 : ℝ) - y * 2 ^ S| ≤ 9 := fun den n y h₀ h => by
     have e := seriesQ_half_err h₀ (by omega : 10 ≤ S) hz hq n 0
     rw [altSum_eq] at e
@@ -199,8 +204,10 @@ theorem gaSeries_err {S : ℕ} (hS : 26 ≤ S) {z : ℝ} (hz : |z| ≤ 0.51) {zq
     rw [← abs_of_pos (by positivity : (0 : ℝ) < 2 ^ S), ← abs_mul, sub_mul] at h
     tri
   refine ⟨near _ _ _ (fun _ => Nat.factorial_pos _) ?_, near _ _ _ (fun _ => Nat.factorial_pos _) ?_⟩
-  · exact (mul_le_mul_of_nonneg_right (gaCos_tail hz (Nat.succ_pos _)) (by positivity)).trans (omitted_le hz le_rfl (by norm_num))
-  · exact (mul_le_mul_of_nonneg_right (gaSin_tail hz (Nat.succ_pos _)) (by positivity)).trans (omitted_le hz (by norm_num) le_rfl)
+  · exact (mul_le_mul_of_nonneg_right (gaCos_tail hz (Nat.succ_pos _)) (by positivity)).trans
+      (omitted_le hz le_rfl (by norm_num))
+  · exact (mul_le_mul_of_nonneg_right (gaSin_tail hz (Nat.succ_pos _)) (by positivity)).trans
+      (omitted_le hz (by norm_num) le_rfl)
 
 /-! ## A quotient by λ ≥ 0.7 -/
 
@@ -234,7 +241,8 @@ theorem toNat_cast {n : ℤ} (h : 0 ≤ n) : ((n.toNat : ℕ) : ℝ) = n := by
 /-- `λ` past ½: from a square past ½. -/
 theorem lam_ge {w : ℝ} (h : 1 / 2 ≤ w) : 0.7071 ≤ √w := le_sqrt_of_sq_le (by linarith)
 
-theorem gaTrig_err {MagL S : ℕ} (hM : 1 ≤ MagL) (hS : 26 ≤ S) {z : ℚ} (hz : (1 / 2 : ℝ) ≤ z) (hL : √(z : ℝ) ≤ 2 ^ MagL) :
+theorem gaTrig_err {MagL S : ℕ} (hM : 1 ≤ MagL) (hS : 26 ≤ S) {z : ℚ} (hz : (1 / 2 : ℝ) ≤ z)
+    (hL : √(z : ℝ) ≤ 2 ^ MagL) :
     let T := S + MagL + 4
     let lam := sqrtQ z T
     let s := quadrantQ S (restQ S T lam) (quarterQ T lam)
@@ -299,7 +307,8 @@ theorem gaTrig_err {MagL S : ℕ} (hM : 1 ≤ MagL) (hS : 26 ≤ S) {z : ℚ} (h
 /-- `exp_fixed`'s three results. -/
 theorem expFixed_form (K S : ℕ) (t : ℤ) :
     expFixed K S 1 t = ⟨1, -(K + 2), 0⟩ ∨ expFixed K S 1 t = ⟨1, S + 2, 1⟩
-      ∨ ∃ k : ℤ, k = expSteps S t ∧ k ≤ K ∧ (expFixed K S 1 t).scale = S - k ∧ (expFixed K S 1 t).error = 12 + 2 * k.natAbs := by
+      ∨ ∃ k : ℤ, k = expSteps S t ∧ k ≤ K ∧ (expFixed K S 1 t).scale = S - k
+        ∧ (expFixed K S 1 t).error = 12 + 2 * k.natAbs := by
   unfold expFixed
   dsimp only
   split_ifs with h₁ h₂
@@ -515,7 +524,8 @@ theorem gaPair_err {MagL H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (hH : H �
   · have a : (2 : ℝ) ^ (S - 1) + 1 ≤ zq := by exact_mod_cast c₂
     have hz : (1 / 2 : ℝ) ≤ z := by nlinarith [(abs_le.1 r).2]
     obtain ⟨hc, c₉, hs⟩ := gaTrig_err hM (by omega : 26 ≤ S) hz (hL (by linarith))
-    have e₁₈ := quadrantQ_error S (restQ S (S + MagL + 4) (sqrtQ z (S + MagL + 4))) (quarterQ (S + MagL + 4) (sqrtQ z (S + MagL + 4)))
+    have e₁₈ := quadrantQ_error S (restQ S (S + MagL + 4) (sqrtQ z (S + MagL + 4)))
+      (quarterQ (S + MagL + 4) (sqrtQ z (S + MagL + 4)))
     generalize quadrantQ S _ (quarterQ (S + MagL + 4) (sqrtQ z (S + MagL + 4)) + 1) = c at *
     generalize quadrantQ S _ (quarterQ (S + MagL + 4) (sqrtQ z (S + MagL + 4))) = w at *
     generalize truncDiv (w.value * 2 ^ S) _ = v at *
@@ -573,7 +583,8 @@ theorem gaScale_err {KE S : ℕ} (h₂ : 2 ≤ KE) (hK : KE ≤ 2000) (hS : KE +
       unfold Approx.Holds at hold
       rw [hn, zpow_add₀ (by norm_num), zpow_natCast, zpow_natCast] at hold
       have v : |(e.value : ℝ) / 2 ^ n - exp x * 2 ^ S| ≤ e.error / 2 ^ n := by
-        have : (e.value : ℝ) / 2 ^ n - exp x * 2 ^ S = -((exp x * (2 ^ S * 2 ^ n) - e.value) / 2 ^ n) := by field_simp; ring
+        have : (e.value : ℝ) / 2 ^ n - exp x * 2 ^ S = -((exp x * (2 ^ S * 2 ^ n) - e.value) / 2 ^ n) := by
+          field_simp; ring
         rw [this, abs_neg, abs_div, abs_of_pos n₀]; gcongr
       have q : (e.error : ℝ) / 2 ^ n ≤ ((e.error / 2 ^ n : ℕ) : ℝ) + 1 := by
         have := (Nat.lt_div_mul_add (a := e.error) (b := 2 ^ n) (by positivity)).le
@@ -614,7 +625,8 @@ theorem gaScale_err {KE S : ℕ} (h₂ : 2 ≤ KE) (hK : KE ≤ 2000) (hS : KE +
 theorem product_near {s A B a b da db KA KB : ℝ} (s₀ : 0 < s) (ha : |a - A * s| ≤ 1.5 * da) (hb : |b - B * s| ≤ db)
     (hA : |A| ≤ KA / 4) (hB : |B| ≤ KB / 4) (small : 1.5 * da ≤ s / 100000) (hd : 9 ≤ db) (hK : 4 ≤ KA) :
     |a * b / s - A * B * s| ≤ 0.4 * (da * KB + db * KA) := by
-  have e : a * b / s - A * B * s = A * (b - B * s) + B * (a - A * s) + (a - A * s) / s * (b - B * s) := by field_simp; ring
+  have e : a * b / s - A * B * s = A * (b - B * s) + B * (a - A * s) + (a - A * s) / s * (b - B * s) := by
+    field_simp; ring
   have q : |(a - A * s) / s| ≤ 1 / 100000 := by
     rw [abs_div, abs_of_pos s₀, div_le_iff₀ s₀]; linarith
   have KB₀ : 0 ≤ KB / 4 := (abs_nonneg _).trans hB
@@ -622,7 +634,7 @@ theorem product_near {s A B a b da db KA KB : ℝ} (s₀ : 0 < s) (ha : |a - A *
   have t₂ : |B * (a - A * s)| ≤ KB / 4 * (1.5 * da) := by rw [abs_mul]; gcongr
   have t₃ : |(a - A * s) / s * (b - B * s)| ≤ 1 / 100000 * db := by rw [abs_mul]; gcongr
   rw [e]
-  refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
+  refine (abs_add_three _ _ _).trans ?_
   have : 0 ≤ da * KB := by tri
   nlinarith
 
@@ -719,7 +731,8 @@ theorem gaPart_err {MagY MagL KE H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (
     generalize E * gaSin z = P at *
     set D : ℝ := e.2 * 2 ^ H + p.es * 2 ^ KE with hD
     have m : |w * yq / 2 ^ S - P * y * 2 ^ S| ≤ 0.43 * D * (1.01 * 2 ^ MagY) + 2 ^ KE * 2 ^ H / 16 * (1 / 2) := by
-      have : w * yq / 2 ^ S - P * y * 2 ^ S = (w - P * 2 ^ S) * (yq / 2 ^ S) + P * (yq - y * 2 ^ S) := by field_simp; ring
+      have : w * yq / 2 ^ S - P * y * 2 ^ S = (w - P * 2 ^ S) * (yq / 2 ^ S) + P * (yq - y * 2 ^ S) := by
+        field_simp; ring
       rw [this]
       refine (abs_add_le _ _).trans ?_
       rw [abs_mul, abs_mul]; gcongr
@@ -754,7 +767,8 @@ theorem approxWithin_holds {v : ℤ} {S : ℕ} {e : ℚ} (e₀ : 0 ≤ e) {t : �
       push_cast at d
       have q : |(v : ℝ) / 2 ^ n - t * (2 ^ S / 2 ^ n)| ≤ ((e / 2 ^ n : ℚ) : ℝ) := by
         push_cast
-        rw [show (v : ℝ) / 2 ^ n - t * (2 ^ S / 2 ^ n) = (v - t * 2 ^ S) / 2 ^ n by ring, abs_div, abs_of_pos p₀]; gcongr
+        rw [show (v : ℝ) / 2 ^ n - t * (2 ^ S / 2 ^ n)
+          = (v - t * 2 ^ S) / 2 ^ n by ring, abs_div, abs_of_pos p₀]; gcongr
       have f := fl (e / 2 ^ n) (by positivity)
       rw [zpow_sub₀ (by norm_num), zpow_natCast, zpow_natCast, abs_sub_comm]
       push_cast at f ⊢

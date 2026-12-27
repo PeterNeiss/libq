@@ -7,7 +7,8 @@ public import Libq.QuickAHyp
 # The quick kernels of asin and acos
 
 `quick_arc_value` (include/q/math/detail/dd.hpp) of a double x: θ = jπ/128 from the first bits of the smaller of x² and
-1 − x², the root of 1 − x² with one step of Newton, and asin x = θ + asin d, d = x·cos θ − w·sin θ, whose high part is exact.
+1 − x², the root of 1 − x² with one step of Newton, and asin x = θ + asin d, d
+  = x·cos θ − w·sin θ, whose high part is exact.
 In every build the parts lie within `1.6·10^-21` of the value, their roundings included.
 -/
 
@@ -19,7 +20,8 @@ open Real
 /-! ## The code -/
 
 /-- `QuickAsinStep`: for each of 32 parts of an octave of m² from 2^-13 to ½, the j whose angle is nearest asin m. -/
-def quickAsinStep : List ℕ := [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+def quickAsinStep : List ℕ :=
+  [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2,
   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
@@ -59,7 +61,8 @@ def quickArcSum (n side : α) (d : DD α) : QuickParts α :=
   let q := b.twoProd n b.ddPiStep.hi
   let v := b.fastTwoSum q.hi (side * d.hi)
   let e := b.rnd (d.lo * (1 / 2 * t) + d.lo)
-  ⟨v.hi, side * b.rnd (d.hi * t), b.horner b.leanAsinCoef t 4 0, b.rnd (v.lo + b.rnd (q.lo + b.rnd (n * b.ddPiStep.lo + side * e)))⟩
+  ⟨v.hi, side * b.rnd (d.hi * t), b.horner b.leanAsinCoef t 4 0,
+    b.rnd (v.lo + b.rnd (q.lo + b.rnd (n * b.ddPiStep.lo + side * e)))⟩
 /-- `quick_arc_value`, with the table of sines as an argument. -/
 def quickArcWith (sine : ℤ → DD α) (acos : Bool) (x : α) : QuickParts α :=
   let p := b.twoProd x x
@@ -93,7 +96,8 @@ set_option maxHeartbeats 40000000 in
 theorem quickStepOk_all : ∀ i < 385, quickStepOk i = true := by decide +kernel
 
 theorem partEnds {M : ℝ} (M₀ : 0 ≤ M) (M₁ : M ≤ 0.51) :
-    quickAsinPart M < 385 ∧ (M < 1 / 8192 → partLow (quickAsinPart M) = 0) ∧ ((partLow (quickAsinPart M) : ℚ) : ℝ) ≤ M * (1 - 1 / 10 ^ 9)
+    quickAsinPart M < 385 ∧ (M < 1 / 8192 → partLow (quickAsinPart M) = 0)
+      ∧ ((partLow (quickAsinPart M) : ℚ) : ℝ) ≤ M * (1 - 1 / 10 ^ 9)
       ∧ M ≤ ((partEnd (quickAsinPart M) : ℚ) : ℝ) := by
   unfold partEnd
   unfold quickAsinPart
@@ -154,7 +158,8 @@ theorem partEnds {M : ℝ} (M₀ : 0 ≤ M) (M₁ : M ≤ 0.51) :
       push_cast; linarith
 
 /-- **The table's step**: with m² between a part's ends, asin m is within 0.0165 of jπ/128. -/
-theorem quick_step_angle {i : ℕ} (hi : i < 385) {m : ℝ} (m₀ : 0 ≤ m) (h₁ : (partLow i : ℝ) ≤ m ^ 2) (h₂ : m ^ 2 ≤ partHigh i) :
+theorem quick_step_angle {i : ℕ} (hi : i < 385) {m : ℝ} (m₀ : 0 ≤ m) (h₁ : (partLow i : ℝ) ≤ m ^ 2)
+    (h₂ : m ^ 2 ≤ partHigh i) :
     quickAsinStep.getD i 0 ≤ 32 ∧ |arcsin m - quickAsinStep.getD i 0 * (π / 128)| ≤ 0.0165
       ∧ (quickAsinStep.getD i 0 = 1 → 0.01235 ≤ m) := by
   have c := quickStepOk_all i hi
@@ -171,7 +176,8 @@ theorem quick_step_angle {i : ℕ} (hi : i < 385) {m : ℝ} (m₀ : 0 ≤ m) (h�
     rw [Rat.cast_pow] at a; rw [Rat.cast_zero] at a₀
     have := abs_le_of_sq_le_sq' (h₂.trans a) a₀
     refine this.2.trans (le_of_eq ?_)
-    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_min, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat]
+    simp only
+      [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_min, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat]
     norm_num [sinErr]
   · have k : ((((sinApprox j + sinErr) * (1 - (165 / 10000) ^ 2 / 2 + 5 * (165 / 10000) ^ 4 / 96)
         - (sinApprox (64 - j) - sinErr) * (165 / 10000 - (165 / 10000) ^ 3 / 6) : ℚ)) : ℝ) ≤ m := by
@@ -188,7 +194,8 @@ theorem quick_step_angle {i : ℕ} (hi : i < 385) {m : ℝ} (m₀ : 0 ≤ m) (h�
     norm_num at this ⊢; linarith
 
 /-- The products sin u·cos v and cos u·sin v are each larger than their difference, sin(u − v). -/
-theorem products_apart {m : ℝ} {k : ℕ} (m₀ : 0 ≤ m) (hm : m ^ 2 ≤ 0.51) (k₀ : k ≠ 0) (k₁ : k ≤ 32) (h : |arcsin m - k * (π / 128)| ≤ 0.0165)
+theorem products_apart {m : ℝ} {k : ℕ} (m₀ : 0 ≤ m) (hm : m ^ 2 ≤ 0.51) (k₀ : k ≠ 0) (k₁ : k ≤ 32)
+    (h : |arcsin m - k * (π / 128)| ≤ 0.0165)
     (one : k = 1 → 0.01235 ≤ m) :
     |sin (arcsin m - k * (π / 128))| + 1e-5 ≤ m * cos (k * (π / 128))
       ∧ |sin (arcsin m - k * (π / 128))| + 1e-5 ≤ √(1 - m ^ 2) * sin (k * (π / 128)) := by
@@ -259,7 +266,8 @@ theorem newton_second {y W ρ : ℝ} (y₀ : 0 < y) (W₀ : 0 ≤ W) (hρ : ρ =
   have : 0 < y * y * y := by positivity
   linarith
 
-/-- The sizes of what the root leaves: next to |x| = 1 the square's low part is at most (1 − |x|)², elsewhere half a last bit. -/
+/-- The sizes of what the root leaves: next to |x| = 1 the square's low part is at most (1 − |x|)²,
+elsewhere half a last bit. -/
 theorem arcRoot_sizes {y ρ e : ℝ} (y₀ : 0 < y) (yt : y ≤ 1.01)
     (near : e ≤ 7.46e-9 → 1.999999 * e ≤ y * y ∧ y * y ≤ 2.000001 * e ∧ |ρ| ≤ e ^ 2 + 3.03 * U * (y * y))
     (far : 7.46e-9 ≤ e → 1.49196e-8 ≤ y * y) (all : |ρ| ≤ 0.5001 * U + 3.03 * U * (y * y)) :
@@ -342,7 +350,8 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     have h' : h = ⟨0, 0⟩ := by change b.fastTwoSum 1 (-p.hi) = _; rw [p']; exact eh
     have w' : w = ⟨0, 0⟩ := by change b.quickArcRoot h.hi (b.rnd (h.lo - p.lo)) = _; rw [p', h']; exact ew
     rw [p', h', w', show x ^ 2 = 1 by rw [sq]; exact xx]
-    refine ⟨by norm_num, by simp [U₀.le], le_rfl, by simp; positivity, isDouble_zero, le_rfl, by norm_num, by simp; norm_num, by simp; norm_num, by simp; positivity⟩
+    refine ⟨by norm_num, by simp [U₀.le], le_rfl, by simp; positivity, isDouble_zero, le_rfl, by norm_num,
+      by simp; norm_num, by simp; norm_num, by simp; positivity⟩
   have far := hx.abs.below_one h1
   have a₀ := abs_nonneg x
   set e := 1 - |x| with he
@@ -440,7 +449,8 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     tri
   have Uy : U * (y * y) ≤ 1.2e-16 * (y * y) := by gcongr; rw [hU]; norm_num
   obtain ⟨q₃, q₃'⟩ := abs_le.1 (y₁.trans (by linarith : 2.01 * U * h.hi ≤ 2.5e-16 * h.hi))
-  have near' : e ≤ 7.46e-9 → 1.999999 * e ≤ y * y ∧ y * y ≤ 2.000001 * e ∧ |ρ| ≤ e ^ 2 + 3.03 * U * (y * y) := fun g => by
+  have near' : e ≤ 7.46e-9 → 1.999999 * e ≤ y * y ∧ y * y ≤ 2.000001 * e ∧ |ρ| ≤ e ^ 2 + 3.03 * U * (y * y) :=
+    fun g => by
     obtain ⟨d₁, d₂, d₃⟩ := dbl (by linarith)
     have g₂ : e ^ 2 ≤ 7.46e-9 * e := by rw [sq]; gcongr
     exact ⟨by tri [d₁, g₂, q₂, q₂', q₃, q₃', uh, h₂, H₀], by tri [d₂, q₂, q₂', q₃, q₃', uh, h₂, H₀, e₀, U₀], by tri⟩
@@ -468,7 +478,8 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     have t₁ := abs_add_le (g₁ - (h.hi - y * y)) (g₂ - (h.lo - p.lo))
     rw [show g₁ - (h.hi - y * y) + (g₂ - (h.lo - p.lo)) = g₁ + g₂ - (h.hi - y * y + (h.lo - p.lo)) by ring] at t₁
     have t₂ := abs_sub (g₁ + g₂ - (h.hi - y * y + (h.lo - p.lo))) (ρ - (h.hi - y * y + (h.lo - p.lo)))
-    rw [show g₁ + g₂ - (h.hi - y * y + (h.lo - p.lo)) - (ρ - (h.hi - y * y + (h.lo - p.lo))) = g₁ + g₂ - ρ by ring] at t₂
+    rw [show g₁ + g₂ - (h.hi - y * y + (h.lo - p.lo)) - (ρ - (h.hi - y * y + (h.lo - p.lo)))
+      = g₁ + g₂ - ρ by ring] at t₂
     linarith
   have ρK : |ρ| ≤ K := by
     have : η ≤ 0.00001 * U := by rw [hU]; linarith
@@ -485,11 +496,13 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     push Not at hc
     have := mul_self_lt_mul_self y₂.le hc
     norm_num at y5 this; linarith
-  have quot := ahyp_quot_err b (n := r) (n₀ := ρ) (d₀ := 2 * y) (τ := 1 / 2 ^ 1000) (e := 2.01 * (U * K) / (2 * y)) (q := K / (2 * y))
+  have quot := ahyp_quot_err b (n := r) (n₀ := ρ) (d₀ := 2 * y) (τ := 1 / 2 ^ 1000) (e := 2.01 * (U * K) / (2 * y))
+    (q := K / (2 * y))
     (by calc (2 : ℝ) ^ (-900 : ℤ) ≤ 2 ^ (-28 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
           _ = 1 / 2 ^ 28 := by norm_num
           _ ≤ _ := by linarith) (by positivity)
-    (by have h₁ : (1 : ℝ) / 2 ^ 1000 ≤ 1 / 2 ^ 100 := one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
+    (by have h₁ : (1 : ℝ) / 2 ^ 1000 ≤ 1 / 2 ^ 100 :=
+          one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
         refine h₁.trans ?_
         rw [hU]; norm_num at y6 ⊢; linarith)
     (by rw [div_mul_cancel₀ _ y2.ne']; exact rn) (by rw [div_mul_cancel₀ _ y2.ne']; exact ρK)
@@ -524,7 +537,8 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
 /-! ## The step -/
 
 theorem part_step {M m : ℝ} (m₀ : 0 ≤ m) (M₀ : 0 ≤ M) (hM : |M - m ^ 2| ≤ 2.01 * U) (half : m ^ 2 ≤ 1 / 2 + 2 * U) :
-    quickAsinStep.getD (quickAsinPart M) 0 ≤ 32 ∧ |arcsin m - quickAsinStep.getD (quickAsinPart M) 0 * (π / 128)| ≤ 0.0165
+    quickAsinStep.getD (quickAsinPart M) 0 ≤ 32
+      ∧ |arcsin m - quickAsinStep.getD (quickAsinPart M) 0 * (π / 128)| ≤ 0.0165
       ∧ (quickAsinStep.getD (quickAsinPart M) 0 = 1 → 0.01235 ≤ m) := by
   obtain ⟨h₁, h₂⟩ := abs_le.1 hM
   obtain ⟨p₁, p₂, p₃, p₄⟩ := partEnds M₀ (by tri)
@@ -532,7 +546,8 @@ theorem part_step {M m : ℝ} (m₀ : 0 ≤ m) (M₀ : 0 ≤ M) (hM : |M - m ^ 2
   · rcases lt_or_ge M (1 / 8192) with h | h
     · rw [p₂ h, Rat.cast_zero]; positivity
     · tri
-  · have e : ((partHigh (quickAsinPart M) : ℚ) : ℝ) = min ((partEnd (quickAsinPart M) : ℚ) : ℝ) (1 / 2) * (1 + 1 / 10 ^ 9) := by
+  · have e : ((partHigh (quickAsinPart M) : ℚ) : ℝ)
+      = min ((partEnd (quickAsinPart M) : ℚ) : ℝ) (1 / 2) * (1 + 1 / 10 ^ 9) := by
       unfold partHigh; push_cast; rfl
     have l : (1 : ℝ) / 8192 ≤ ((partEnd (quickAsinPart M) : ℚ) : ℝ) := by
       have : (1 : ℚ) / 8192 ≤ partEnd (quickAsinPart M) := by
@@ -546,11 +561,13 @@ theorem part_step {M m : ℝ} (m₀ : 0 ≤ m) (M₀ : 0 ≤ M) (hM : |M - m ^ 2
     rcases min_choice ((partEnd (quickAsinPart M) : ℚ) : ℝ) (1 / 2) with h | h <;> rw [h] <;> norm_num at l ⊢ <;> tri
 
 /-- **|j|** ≤ 64, its angle within 0.0165 of asin |x|, and the two products of d apart from their difference. -/
-theorem quickArcSize_spec {x P H : ℝ} (h : |x| ≤ 1) (P₀ : 0 ≤ P) (hP : |P - x ^ 2| ≤ U) (H₀ : 0 ≤ H) (hH : |H - (1 - x ^ 2)| ≤ 2.01 * U) :
+theorem quickArcSize_spec {x P H : ℝ} (h : |x| ≤ 1) (P₀ : 0 ≤ P) (hP : |P - x ^ 2| ≤ U) (H₀ : 0 ≤ H)
+    (hH : |H - (1 - x ^ 2)| ≤ 2.01 * U) :
     quickArcSize P H ≤ 64 ∧ |arcsin |x| - quickArcSize P H * (π / 128)| ≤ 0.0165
       ∧ (quickArcSize P H = 0 ∨ quickArcSize P H = 64 ∨
         (|sin (arcsin |x| - quickArcSize P H * (π / 128))| + 1e-5 ≤ |x| * cos (quickArcSize P H * (π / 128))
-          ∧ |sin (arcsin |x| - quickArcSize P H * (π / 128))| + 1e-5 ≤ √(1 - x ^ 2) * sin (quickArcSize P H * (π / 128))))
+          ∧ |sin (arcsin |x| - quickArcSize P H * (π / 128))| + 1e-5
+            ≤ √(1 - x ^ 2) * sin (quickArcSize P H * (π / 128))))
       ∧ (√(1 - x ^ 2) < 0.01235 → quickArcSize P H = 64) := by
   have a₀ := abs_nonneg x
   have xx : |x| ^ 2 = x ^ 2 := sq_abs x
@@ -607,10 +624,13 @@ theorem quickArcSize_spec {x P H : ℝ} (h : |x| ≤ 1) (P₀ : 0 ≤ P) (hP : |
 
 set_option maxHeartbeats 4000000 in
 /-- **d = x·cos θ − w·sin θ** in two parts, the first an exact difference. -/
-theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1) {w : DD ℝ} (wd : IsDouble w.hi) (w₀ : 0 ≤ w.hi)
-    (w₁ : w.hi ≤ 1) (we : |w.hi + w.lo - √(1 - x ^ 2)| ≤ 2.2e-22) (wl : |w.lo| ≤ 1e-12) {j : ℤ} {θ : ℝ} (hθ : θ = j * (π / 128))
+theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1) {w : DD ℝ} (wd : IsDouble w.hi)
+    (w₀ : 0 ≤ w.hi)
+    (w₁ : w.hi ≤ 1) (we : |w.hi + w.lo - √(1 - x ^ 2)| ≤ 2.2e-22) (wl : |w.lo| ≤ 1e-12) {j : ℤ} {θ : ℝ}
+    (hθ : θ = j * (π / 128))
     (ang : |sin (arcsin x - θ)| ≤ 0.0165)
-    (apart : j = 0 ∨ |j| = 64 ∨ (|sin (arcsin x - θ)| + 1e-5 ≤ |x * cos θ| ∧ |sin (arcsin x - θ)| + 1e-5 ≤ |√(1 - x ^ 2) * sin θ|)) :
+    (apart : j = 0 ∨ |j| = 64
+      ∨ (|sin (arcsin x - θ)| + 1e-5 ≤ |x * cos θ| ∧ |sin (arcsin x - θ)| + 1e-5 ≤ |√(1 - x ^ 2) * sin θ|)) :
     let d := b.quickArcD x w (b.sinTable j) (b.sinTable (j + 64))
     IsDouble d.hi ∧ IsDouble d.lo ∧ |d.hi| ≤ 0.01651 ∧ |d.lo| ≤ 1.0001 * |w.lo| + 7 * U
       ∧ |d.hi + d.lo - sin (arcsin x - θ)| ≤ 2.3e-22 ∧ (|j| = 64 → |d.hi| ≤ 1.001 * w.hi) := by
@@ -720,8 +740,10 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
     have k₂ : |w.hi * (s.val - sin θ)| ≤ 1 * 3e-32 := abs_mul_le wa sv
     have k₃ : |w.lo * (s.hi - sin θ)| ≤ 1e-12 * (1.001 * U) := abs_mul_le wl s₃
     have k₄ : |(w.hi + w.lo - W) * sin θ| ≤ 2.2e-22 * 1 := abs_mul_le we (abs_sin_le_one θ)
-    have split : p.hi - r.hi + z₅ - D = (z₅ - (z₂ - z₄)) + (z₂ - (x * c.lo + z₁)) + (z₁ - (p.lo - r.lo)) - (z₄ - (w.hi * s.lo + z₃))
-        - (z₃ - w.lo * s.hi) + (p.hi + p.lo - x * c.hi) - (r.hi + r.lo - w.hi * s.hi) + x * (c.val - cos θ) - w.hi * (s.val - sin θ)
+    have split : p.hi - r.hi + z₅ - D
+      = (z₅ - (z₂ - z₄)) + (z₂ - (x * c.lo + z₁)) + (z₁ - (p.lo - r.lo)) - (z₄ - (w.hi * s.lo + z₃))
+        - (z₃ - w.lo * s.hi) + (p.hi + p.lo - x * c.hi) - (r.hi + r.lo - w.hi * s.hi)
+          + x * (c.val - cos θ) - w.hi * (s.val - sin θ)
         - w.lo * (s.hi - sin θ) - (w.hi + w.lo - W) * sin θ := by rw [De]; unfold DD.val; ring
     rw [split]
     have tri : ∀ c₁ c₂ c₃ c₄ c₅ c₆ c₇ c₈ c₉ d₁ d₂ : ℝ, |c₁ + c₂ + c₃ - c₄ - c₅ + c₆ - c₇ + c₈ - c₉ - d₁ - d₂|
@@ -741,7 +763,8 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
 
 /-- **The tail**: d.hi + e + d.hi·t·P(t) against asin D, P one term shorter than the lean kernel's. `T` bounds what the
 low part's slope leaves out. -/
-theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) (dl₁ : |dl| ≤ 1e-12) (T : |dl| * dh ^ 4 ≤ 4.1e-22)
+theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) (dl₁ : |dl| ≤ 1e-12)
+    (T : |dl| * dh ^ 4 ≤ 4.1e-22)
     (hD : |dh + dl - D| ≤ 2.3e-22) :
     let t := b.rnd (dh * dh)
     let h := b.horner b.leanAsinCoef t 4 0
@@ -750,7 +773,8 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
   obtain ⟨h₁, h₂, h₃, h₄⟩ := arcTail_parts b (.inl rfl) (dh₁.trans (by norm_num)) dl₁ hD
   have e5 := polyFrom_getD leanP (dh * dh) 0
   rw [show leanP.length = 5 by rfl, Nat.sub_zero, List.drop_zero] at e5
-  rw [show dh ^ 3 * (evalP leanP (dh * dh) - polyFrom (fun k => ((asinA k : ℚ) : ℝ)) (dh * dh) 4 0) = 63 / 2816 * dh ^ 11 by
+  rw [show dh ^ 3 * (evalP leanP (dh * dh) - polyFrom (fun k => ((asinA k : ℚ) : ℝ)) (dh * dh) 4 0)
+    = 63 / 2816 * dh ^ 11 by
     rw [← e5, polyFrom_eq, polyFrom_eq]; norm_num [Finset.sum_range_succ, asinA, leanP]; ring] at h₁
   have cut : |63 / 2816 * dh ^ 11| ≤ 5.6e-22 := by
     rw [abs_mul, abs_pow, abs_of_pos (by norm_num)]
@@ -760,8 +784,10 @@ theorem quickArcTail_err (b : Build) {dh dl D : ℝ} (dh₁ : |dh| ≤ 0.01651) 
   exact ⟨h₁.trans (by tri), h₂.trans (by norm_num), h₃.trans (by tri), h₄.trans (by tri)⟩
 
 /-- **nπ/128 + side·asin D** in parts, for an integer |n| ≤ 128. -/
-theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ} (hs : side = 1 ∨ side = -1) {d : DD ℝ} (d₁ : IsDouble d.hi)
-    (dh₁ : |d.hi| ≤ 0.01651) (dl₁ : |d.lo| ≤ 1e-12) (T : |d.lo| * d.hi ^ 4 ≤ 4.1e-22) (hD : |d.hi + d.lo - D| ≤ 2.3e-22) :
+theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ} (hs : side = 1 ∨ side = -1) {d : DD ℝ}
+    (d₁ : IsDouble d.hi)
+    (dh₁ : |d.hi| ≤ 0.01651) (dl₁ : |d.lo| ≤ 1e-12) (T : |d.lo| * d.hi ^ 4 ≤ 4.1e-22)
+    (hD : |d.hi + d.lo - D| ≤ 2.3e-22) :
     (b.quickArcSum (n : ℝ) side d).Near (n * (π / 128) + side * arcsin D) 1.45e-21 7.7e-7 := by
   have hU := U_val
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
@@ -773,7 +799,8 @@ theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ}
   have na : |(n : ℝ)| ≤ 128 := by rw [← Int.cast_abs]; exact_mod_cast hn
   have eq : b.quickArcSum (n : ℝ) side d = ⟨(b.fastTwoSum (b.twoProd (n : ℝ) b.ddPiStep.hi).hi (side * d.hi)).hi,
       side * b.rnd (d.hi * b.rnd (d.hi * d.hi)), b.horner b.leanAsinCoef (b.rnd (d.hi * d.hi)) 4 0,
-      b.rnd ((b.fastTwoSum (b.twoProd (n : ℝ) b.ddPiStep.hi).hi (side * d.hi)).lo + b.rnd ((b.twoProd (n : ℝ) b.ddPiStep.hi).lo
+      b.rnd ((b.fastTwoSum (b.twoProd (n : ℝ) b.ddPiStep.hi).hi (side * d.hi)).lo
+        + b.rnd ((b.twoProd (n : ℝ) b.ddPiStep.hi).lo
         + b.rnd (n * b.ddPiStep.lo + side * b.rnd (d.lo * (1 / 2 * b.rnd (d.hi * d.hi)) + d.lo))))⟩ := rfl
   rw [eq]
   clear eq
@@ -816,9 +843,11 @@ theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ}
   obtain ⟨e₁, m₁⟩ := rnd_bound b (x := n * PS.lo + side * e) (X := 1.02e-12) (by
     have := abs_add_le ((n : ℝ) * PS.lo) (side * e); norm_num at *; linarith)
   set z₁ := b.rnd (n * PS.lo + side * e)
-  obtain ⟨e₂, m₂⟩ := rnd_bound b (x := q.lo + z₁) (X := 1.03e-12) (by have := abs_add_le q.lo z₁; norm_num at *; linarith)
+  obtain ⟨e₂, m₂⟩ :=
+    rnd_bound b (x := q.lo + z₁) (X := 1.03e-12) (by have := abs_add_le q.lo z₁; norm_num at *; linarith)
   set z₂ := b.rnd (q.lo + z₁)
-  obtain ⟨e₃, m₃⟩ := rnd_bound b (x := v.lo + z₂) (X := 1.04e-12) (by have := abs_add_le v.lo z₂; norm_num at *; linarith)
+  obtain ⟨e₃, m₃⟩ :=
+    rnd_bound b (x := v.lo + z₂) (X := 1.04e-12) (by have := abs_add_le v.lo z₂; norm_num at *; linarith)
   set z₃ := b.rnd (v.lo + z₂)
   have c₁ : |side * p5 * h| ≤ 7.6e-7 := by rw [mul_assoc, abs_mul, sa, one_mul]; exact t₃
   have rest : |side * p5 * h + z₃| ≤ 7.6001e-7 := by have := abs_add_le (side * p5 * h) z₃; norm_num at *; linarith
@@ -827,7 +856,8 @@ theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ}
   change |v.hi + (side * p5 * h + z₃) - (n * (π / 128) + side * arcsin D)| + U * (|z₃| + |side * p5 * h + z₃|) ≤ _
   have total : |v.hi + (side * p5 * h + z₃) - (n * (π / 128) + side * arcsin D)| ≤ 1.331e-21 := by
     have split : v.hi + (side * p5 * h + z₃) - (n * (π / 128) + side * arcsin D) = side * (d.hi + e + p5 * h - arcsin D)
-        + (z₃ - (v.lo + z₂)) + (z₂ - (q.lo + z₁)) + (z₁ - (n * PS.lo + side * e)) + (q.val - n * PS.hi) + n * (PS.val - π / 128) := by tri
+        + (z₃ - (v.lo + z₂)) + (z₂ - (q.lo + z₁)) + (z₁ - (n * PS.lo + side * e)) + (q.val - n * PS.hi)
+          + n * (PS.val - π / 128) := by tri
     rw [split]
     have k₆ : |(n : ℝ) * (PS.val - π / 128)| ≤ 128 * 1e-33 := abs_mul_le na P₄
     have k₁ : |side * (d.hi + e + p5 * h - arcsin D)| ≤ 1.33e-21 := by rw [abs_mul, sa, one_mul]; exact t₁
@@ -837,7 +867,8 @@ theorem quickArcSum_near (b : Build) {n : ℤ} (hn : |n| ≤ 128) {side D : ℝ}
 /-! ## The kernel -/
 
 /-- What the root's rest leaves out of asin's slope: the root is at least 0.01235, or d is the root itself. -/
-theorem arc_slope {y l dh dl W : ℝ} (y₀ : 0 ≤ y) (y₁ : y ≤ 1) (yl : |l| * y ≤ 1.52 * U * y ^ 2 + 0.51 * U) (hl : |l| ≤ 3e-13)
+theorem arc_slope {y l dh dl W : ℝ} (y₀ : 0 ≤ y) (y₁ : y ≤ 1) (yl : |l| * y ≤ 1.52 * U * y ^ 2 + 0.51 * U)
+    (hl : |l| ≤ 3e-13)
     (hW : |y + l - W| ≤ 2.2e-22) (dh₁ : |dh| ≤ 0.01651) (dl₁ : |dl| ≤ 1.0001 * |l| + 7 * U)
     (edge : W < 0.01235 → |dh| ≤ 1.001 * y) : |dl| * dh ^ 4 ≤ 4.1e-22 := by
   have hU := U_val; have U₀ := U_pos
@@ -874,7 +905,8 @@ theorem quickArc_near (b : Build) (acos : Bool) {x : ℝ} (hx : IsDouble x) (h :
         -(quickArcSize (b.twoProd x x).hi (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi : ℤ)
         else quickArcSize (b.twoProd x x).hi (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi) else (if x < 0 then
         -(quickArcSize (b.twoProd x x).hi (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi : ℤ)
-        else quickArcSize (b.twoProd x x).hi (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi) : ℤ)) : ℝ) (if acos then -1 else 1)
+        else quickArcSize (b.twoProd x x).hi
+          (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi) : ℤ)) : ℝ) (if acos then -1 else 1)
       (b.quickArcD x (b.quickArcRoot (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi
           (b.rnd ((b.fastTwoSum 1 (-(b.twoProd x x).hi)).lo - (b.twoProd x x).lo)))
         (b.sinTable (if x < 0 then -(quickArcSize (b.twoProd x x).hi (b.fastTwoSum 1 (-(b.twoProd x x).hi)).hi : ℤ)
@@ -889,8 +921,10 @@ theorem quickArc_near (b : Build) (acos : Bool) {x : ℝ} (hx : IsDouble x) (h :
   clear P₀ hP H₀ hH
   set j : ℤ := if x < 0 then -(k : ℤ) else k with hj
   -- with x's sign
-  have key : |arcsin x - j * (π / 128)| ≤ 0.0165 ∧ (j = 0 ∨ |j| = 64 ∨ (|sin (arcsin x - j * (π / 128))| + 1e-5 ≤ |x * cos (j * (π / 128))|
-      ∧ |sin (arcsin x - j * (π / 128))| + 1e-5 ≤ |√(1 - x ^ 2) * sin (j * (π / 128))|)) ∧ (√(1 - x ^ 2) < 0.01235 → |j| = 64) := by
+  have key : |arcsin x - j * (π / 128)| ≤ 0.0165
+    ∧ (j = 0 ∨ |j| = 64 ∨ (|sin (arcsin x - j * (π / 128))| + 1e-5 ≤ |x * cos (j * (π / 128))|
+      ∧ |sin (arcsin x - j * (π / 128))| + 1e-5 ≤ |√(1 - x ^ 2) * sin (j * (π / 128))|))
+        ∧ (√(1 - x ^ 2) < 0.01235 → |j| = 64) := by
     by_cases c : x < 0
     · have jk : j = -(k : ℤ) := by rw [hj]; simp [c]
       have e : arcsin x - (j : ℝ) * (π / 128) = -(arcsin |x| - k * (π / 128)) := by
@@ -918,14 +952,16 @@ theorem quickArc_near (b : Build) (acos : Bool) {x : ℝ} (hx : IsDouble x) (h :
   obtain ⟨ang, apart, edge⟩ := key
   have ja : |j| ≤ 64 := by rw [hj]; split_ifs <;> [rw [abs_neg]; skip] <;> rw [abs_of_nonneg (by positivity)] <;> omega
   clear_value j w
-  obtain ⟨d₁, -, d₃, d₄, d₅, d₆⟩ := quickArcD_err b hx h wd w₀ w₁ we (wl.trans (by norm_num)) (j := j) rfl (abs_sin_le_abs.trans ang) apart
+  obtain ⟨d₁, -, d₃, d₄, d₅, d₆⟩ :=
+    quickArcD_err b hx h wd w₀ w₁ we (wl.trans (by norm_num)) (j := j) rfl (abs_sin_le_abs.trans ang) apart
   set d := b.quickArcD x w (b.sinTable j) (b.sinTable (j + 64))
   have T := arc_slope w₀ w₁ wy wl we d₃ d₄ (fun h => d₆ (edge h))
   have dl₁ : |d.lo| ≤ 1e-12 := by tri
   have aD : arcsin (sin (arcsin x - j * (π / 128))) = arcsin x - j * (π / 128) := by
     have := pi_gt_three
     exact arcsin_sin (by tri) (by tri)
-  have go := fun (n : ℤ) (hn : |n| ≤ 128) (side : ℝ) (hs : side = 1 ∨ side = -1) => quickArcSum_near b hn hs d₁ d₃ dl₁ T d₅
+  have go :=
+    fun (n : ℤ) (hn : |n| ≤ 128) (side : ℝ) (hs : side = 1 ∨ side = -1) => quickArcSum_near b hn hs d₁ d₃ dl₁ T d₅
   cases acos with
   | false =>
     simp only [Bool.false_eq_true, ite_false]

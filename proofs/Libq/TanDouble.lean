@@ -5,8 +5,8 @@ public import Libq.Tan
 /-!
 # tan of the double tier
 
-`trig_k::tan` and `fp_attempt_tan` (include/q/math/detail/fp.hpp, tiers.hpp): the quotient of the sin and cos polynomials.
-Next to a pole its bound says nothing, but there no result decides.
+`trig_k::tan` and `fp_attempt_tan` (include/q/math/detail/fp.hpp, tiers.hpp): the quotient of the sin and cos
+polynomials. Next to a pole its bound says nothing, but there no result decides.
 -/
 
 @[expose] public section
@@ -79,7 +79,8 @@ theorem rest_slope {r : ℝ} (hr : |r| ≤ rTrig) : |r| ≤ 1.5711 * (|sin r| * 
     have s : 0 ≤ sin r := sin_nonneg_of_nonneg_of_le_pi h (by rw [rTrig_val] at hr; linarith [pi_gt_three])
     rw [abs_of_nonneg s]; exact pos r h hr
   · rw [e] at hr ⊢
-    have s : 0 ≤ sin (-r) := sin_nonneg_of_nonneg_of_le_pi (by linarith) (by rw [rTrig_val] at hr; linarith [pi_gt_three])
+    have s : 0 ≤ sin (-r) :=
+      sin_nonneg_of_nonneg_of_le_pi (by linarith) (by rw [rTrig_val] at hr; linarith [pi_gt_three])
     have := pos (-r) (by linarith) hr
     rw [sin_neg] at s this; rw [cos_neg] at this
     rw [abs_of_nonpos (by linarith)]; exact this
@@ -155,7 +156,8 @@ theorem tanPoly_rel (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC :
   have eC := cosPolyErr_le hC.1 hC.2
   have u₀ : (0 : ℚ) < u := by unfold u; norm_num
   have α₀ : 0 ≤ α := by
-    have : (0 : ℚ) ≤ sinPolyErr NS / sinMin + u := by have := div_nonneg eS.1 (by linarith [sm.1] : (0 : ℚ) ≤ sinMin); linarith
+    have : (0 : ℚ) ≤ sinPolyErr NS / sinMin + u := by
+      have := div_nonneg eS.1 (by linarith [sm.1] : (0 : ℚ) ≤ sinMin); linarith
     have : (0 : ℝ) ≤ ((sinPolyErr NS / sinMin + u : ℚ) : ℝ) := by exact_mod_cast this
     rw [hα]; linarith
   have β₀ : 0 ≤ β := by
@@ -184,8 +186,8 @@ theorem tanPoly_rel (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC :
   · have h₂ : β * |cos r| ≤ 0.0014 * |cos r| := by gcongr
     tri [le_abs_self (cos r)]
 
-/-- **The quotient of the polynomials** at a rest r, for k quadrants: its error against tan of the angle y that they give,
-relative by `P`, the errors of both polynomials. For an odd k, r is not next to a pole (`far`). -/
+/-- **The quotient of the polynomials** at a rest r, for k quadrants: its error against tan of the angle y that they
+give, relative by `P`, the errors of both polynomials. For an odd k, r is not next to a pole (`far`). -/
 theorem tan_quotient (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10) {r : ℝ} (r₁ : |r| ≤ rTrig)
     {k : ℤ} (far : k % 2 = 1 → 1 / 2 ^ 120 ≤ |sin r|) {t : ℝ}
     (tv : t = if k % 2 = 1 then b.rnd (-b.cosPoly NC r / b.sinPoly NS r) else b.rnd (b.sinPoly NS r / b.cosPoly NC r)) :
@@ -219,7 +221,8 @@ theorem tan_quotient (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC 
         have : η ≤ 1e-6 * U * |sin r| := by
           have h₁ := η_le_200; have h₂ := far odd; rw [hU]; norm_num at h₁ h₂ ⊢; linarith
         linarith
-      obtain ⟨-, d⟩ := quot_err (n := -c) (N := -cos r) (h := 0) (by rw [add_zero, abs_neg, ← neg_sub', abs_neg]; exact c₁) s₂ S₀ β₀
+      obtain ⟨-, d⟩ :=
+        quot_err (n := -c) (N := -cos r) (h := 0) (by rw [add_zero, abs_neg, ← neg_sub', abs_neg]; exact c₁) s₂ S₀ β₀
         (by have := U_pos; linarith) (by rw [hU]; norm_num; linarith) le_rfl
       rw [← T₁, zero_div, add_zero] at d
       set T := Real.tan y
@@ -295,7 +298,8 @@ theorem tan_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 �
         _ ≤ _ := by linarith [(by positivity : (0 : ℝ) < 2 ^ (-109 : ℤ))]
     exact h₁.trans A₁
   set t := b.tan NS NC x with ht
-  have tv : t = if k % 2 = 1 then b.rnd (-b.cosPoly NC r / b.sinPoly NS r) else b.rnd (b.sinPoly NS r / b.cosPoly NC r) := rfl
+  have tv : t = if k % 2
+    = 1 then b.rnd (-b.cosPoly NC r / b.sinPoly NS r) else b.rnd (b.sinPoly NS r / b.cosPoly NC r) := rfl
   -- −c/s: s is not near 0, as the quotient is not near the bound's limit
   have far : k % 2 = 1 → 1 / 2 ^ 120 ≤ |sin r| := fun odd => by
     obtain ⟨α, -, -, α₁, -, -, -, s₁, -, -, c₀⟩ := tanPoly_rel b hS hC r₁
@@ -330,7 +334,8 @@ theorem tan_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 �
   have η₁ : η ≤ 1e-9 * A := by norm_num at ηA ⊢; linarith
   have AT : A * |T| ≤ 1.0028 / 4096 := by
     have h₁ : A * |T| ≤ A * (1.0027 * |t| + 5 * η) := by gcongr
-    have h₂ : A * η ≤ A * 1e-9 := by gcongr; exact η₁.trans (by have := A₂.trans (by norm_num : (1 : ℝ) / 2 ^ 80 ≤ 1); linarith)
+    have h₂ : A * η ≤ A * 1e-9 := by
+      gcongr; exact η₁.trans (by have := A₂.trans (by norm_num : (1 : ℝ) / 2 ^ 80 ≤ 1); linarith)
     have h₄ : A * |t| ≤ 1 / 4096 := near
     norm_num at *; linarith
   have small : |x - y| * (1 + |T|) ≤ 1 / 256 := by
@@ -445,7 +450,8 @@ structure TanSize where
   hAbsX : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX
 
 /-- `fp_attempt_tan`: the value and its bound. -/
-noncomputable def tanValue (b : Build) (size : TanSize) (x : ℚ) (rd : Reading) : ℝ := b.tan size.NS size.NC (rd.double b x)
+noncomputable def tanValue (b : Build) (size : TanSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.tan size.NS size.NC (rd.double b x)
 noncomputable def tanAttemptBound (b : Build) (size : TanSize) (x : ℚ) (rd : Reading) : ℝ :=
   let t := tanValue b size x rd
   b.fpInputBound rd (b.tanBound size.Rel size.AbsX t (rd.double b x)) (rd.double b x) (b.tanSlope 47 t)
@@ -454,9 +460,10 @@ theorem sq_sum_le (a c : ℝ) : (1 + (a + c)) ^ 2 ≤ 3 * (1 + a ^ 2 + c ^ 2) :=
   linarith only [sq_nonneg (1 - a), sq_nonneg (1 - c), sq_nonneg (a - c)]
 
 set_option maxHeartbeats 1000000 in
-/-- **The double tier's result keeps its bound where it decides.** An input that is no double exactly needs a notch of at
-most 1 (`near_pole_ok`). -/
-theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {rd : Reading}
+/-- **The double tier's result keeps its bound where it decides.** An input that is no double exactly needs a notch of
+at most 1 (`near_pole_ok`). -/
+theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20)
+    {rd : Reading}
     (hrd : rd.Fits x) (fine : rd = .exact ∨ o.p ≤ o.q) (np : ¬b.tanPole size.NS (rd.double b x)) {j : ℤ}
     (hj : b.fpDecide o (tanValue b size x rd) (tanAttemptBound b size x rd) = some j) :
     KernelResult (tanValue b size x rd) (tanAttemptBound b size x rd) (Real.tan x) ∧ Real.cos x ≠ 0

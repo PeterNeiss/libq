@@ -41,7 +41,8 @@ theorem cbrt_cube (x : ℝ) : cbrt x ^ 3 = x := by
   unfold cbrt
   split_ifs with h
   · exact_mod_cast rpow_inv_natCast_pow h (n := 3) (by norm_num)
-  · have : ((-x) ^ ((3 : ℝ)⁻¹)) ^ 3 = -x := by exact_mod_cast rpow_inv_natCast_pow (by linarith : 0 ≤ -x) (n := 3) (by norm_num)
+  · have : ((-x) ^ ((3 : ℝ)⁻¹)) ^ 3 = -x := by
+      exact_mod_cast rpow_inv_natCast_pow (by linarith : 0 ≤ -x) (n := 3) (by norm_num)
     rw [neg_pow, this]; ring
 
 theorem cube_inj {a c : ℝ} (h : a ^ 3 = c ^ 3) : a = c := (Odd.strictMono_pow (by decide : Odd 3)).injective h
@@ -61,7 +62,8 @@ theorem cbrt_abs (x : ℝ) : |cbrt x| = cbrt |x| := by
 /-! ## The core is within its unit -/
 
 /-- The floor of a root, divided by the denominator: the floor of the whole. -/
-theorem floor_root {N n r d : ℕ} (hN : N ≠ 0) (h : IsRoot N n r) (hd : 0 < d) {t : ℝ} (t₀ : 0 ≤ t) (ht : (t * d) ^ N = n) :
+theorem floor_root {N n r d : ℕ} (hN : N ≠ 0) (h : IsRoot N n r) (hd : 0 < d) {t : ℝ} (t₀ : 0 ≤ t)
+    (ht : (t * d) ^ N = n) :
     ((r / d : ℕ) : ℝ) ≤ t ∧ t < ((r / d : ℕ) : ℝ) + 1 := by
   have d₀ : (0 : ℝ) < d := by exact_mod_cast hd
   have td : 0 ≤ t * d := by positivity
@@ -160,14 +162,15 @@ theorem cbrtExact_spec {x r : ℚ} (h : cbrtExact x = some r) : cbrt x = r := by
 
 /-! ## The frame -/
 
-/-- **Determinism** of a function whose core is within one unit at every precision: 4W bits decide where a tier does, if the
-double tier's bound leaves a small part of the value's last bit. -/
+/-- **Determinism** of a function whose core is within one unit at every precision: 4W bits decide where a tier does,
+if the double tier's bound leaves a small part of the value's last bit. -/
 theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extra : ℕ} {quick : ℕ → Quick}
     (hs : c.steps = steps run quick (precisions W extra)) (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     (core : ∀ V, (run V).Holds c.y ∧ (run V).error = 1 ∧ (run V).scale = (V + 2 : ℕ))
     (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (ho : dbl = true → o.Small) (away : dbl = true → c.exact = none → 1 / 2 ^ 64 ≤ |c.y|) {value bound : Build → ℝ}
+    {dbl : Bool} (ho : dbl = true → o.Small) (away : dbl = true → c.exact = none → 1 / 2 ^ 64 ≤ |c.y|)
+    {value bound : Build → ℝ}
     (kernel : dbl = true → ∀ b, KernelResult (value b) (bound b) c.y
       ∧ |value b - c.y| + 0.075 * (U * |value b|) ≤ 5 / 4 * bound b)
     {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
@@ -179,7 +182,8 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   have f₀ := o.factor_pos
   obtain ⟨hh, er, sc⟩ := core (4 * W)
-  have step : (⟨run (4 * W), (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
+  have step :
+    (⟨run (4 * W), (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
       ∈ c.steps := by rw [hs]; exact List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩
   have ne : (run (4 * W)).error ≠ 2 ^ 64 - 1 := by rw [er]; norm_num
   -- the width of its interval, against the notch and alone

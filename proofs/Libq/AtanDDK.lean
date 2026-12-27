@@ -5,8 +5,8 @@ public import Libq.AtanDD
 /-!
 # The kernels of the double-double tier for atan and atan2
 
-`lean::angle` and `full::angle` (include/q/math/detail/dd.hpp): the base from the table plus or minus atan t, within each
-kernel's bound.
+`lean::angle` and `full::angle` (include/q/math/detail/dd.hpp): the base from the table plus or minus atan t,
+within each kernel's bound.
 -/
 
 @[expose] public section
@@ -38,8 +38,8 @@ def tLean : ℚ := 7813 / 1000000
 
 theorem tLean_val : ((tLean ^ 2 : ℚ) : ℝ) = (7813 / 1000000) ^ 2 := by norm_num [tLean]
 
-/-- **th³·P(th²)**, the tail of the lean and of the quick kernel, against th − atan th: with 5 or with 4 coefficients after
-the first. -/
+/-- **th³·P(th²)**, the tail of the lean and of the quick kernel, against th − atan th: with 5 or with 4 coefficients
+after the first. -/
 theorem atanTail_parts (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) {N : ℕ} (hN : N = 4 ∨ N = 5) :
     |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) N 1 - (th - arctan th)|
         ≤ 7.065e-23 + (0.007813 : ℝ) ^ (2 * (N + 1) + 1) / (2 * (N + 1) + 1)
@@ -57,8 +57,10 @@ theorem atanTail_parts (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) {N : ℕ} 
     rw [show ((10001 / 10000 * u : ℚ) : ℝ) = 10001 / 10000 * U by rw [Rat.cast_mul, u_cast]; norm_num]
     rw [U_val] at *; linarith
   obtain ⟨g₁, g₂⟩ := horner_le (horner_err b (c := b.leanAtanCoef) (a := leanA) (e := fun k => coefErr (2 * k + 1))
-    (by positivity) (by unfold u; norm_num) (fun k => coefErr_nonneg _) tt z₂ N 1 (fun i hi => leanAtanCoef_err b (by omega)))
-    (333347 / 1000000) (66672 / 100000) (by rcases hN with rfl | rfl <;> decide +kernel) (a' := 0.333347) (e' := 0.66672)
+    (by positivity) (by unfold u; norm_num) (fun k => coefErr_nonneg _) tt z₂ N 1
+      (fun i hi => leanAtanCoef_err b (by omega)))
+    (333347 / 1000000) (66672 / 100000) (by rcases hN with rfl | rfl <;> decide +kernel) (a' := 0.333347)
+      (e' := 0.66672)
   -- the series: th − atan th = th³·P(th²) and the terms left out
   have S : |th * (th * th) * polyFrom (fun k => ((leanA k : ℚ) : ℝ)) (th * th) N 1 - (th - arctan th)|
       ≤ (0.007813 : ℝ) ^ (2 * (N + 1) + 1) / (2 * (N + 1) + 1) := by
@@ -285,13 +287,15 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
     have sh₁ : 0.0075 ≤ s.hi := by
       rw [s₃]
       have r := abs_le.1 (b.rnd_err (base.hi + side * th))
-      have : |base.hi + side * th| ≤ 3.2 := by have := abs_add_le base.hi (side * th); rw [abs_of_nonneg (by linarith : 0 ≤ base.hi)] at this; linarith
+      have : |base.hi + side * th| ≤ 3.2 := by
+        have := abs_add_le base.hi (side * th); rw [abs_of_nonneg (by linarith : 0 ≤ base.hi)] at this; linarith
       have := U_le (abs_nonneg (base.hi + side * th))
       linarith [(abs_le.1 st).1]
     have sh₂ : s.hi ≤ 3.2 := by
       rw [s₃]
       have r := abs_le.1 (b.rnd_err (base.hi + side * th))
-      have : |base.hi + side * th| ≤ 3.1575 := by have := abs_add_le base.hi (side * th); rw [abs_of_nonneg (by linarith : 0 ≤ base.hi)] at this; linarith
+      have : |base.hi + side * th| ≤ 3.1575 := by
+        have := abs_add_le base.hi (side * th); rw [abs_of_nonneg (by linarith : 0 ≤ base.hi)] at this; linarith
       have := U_le (abs_nonneg (base.hi + side * th))
       linarith [r.2, (abs_le.1 st).2]
     have sl : |s.lo| ≤ U * 3.2 := by
@@ -329,7 +333,8 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
       have : s.hi + s.lo = base.hi + side * th := s₂
       unfold DD.val; linear_combination this
     rw [e]
-    have k₁ := abs_add_le ((Z - (Y + side * X)) + (Y - (s.lo + base.lo)) + (base.val - B)) (side * (th + X - arctan t.val))
+    have k₁ :=
+      abs_add_le ((Z - (Y + side * X)) + (Y - (s.lo + base.lo)) + (base.val - B)) (side * (th + X - arctan t.val))
     rw [hU] at inner Z₁
     tri
 
@@ -446,21 +451,26 @@ theorem fastTwoSum_crude (b : Build) {x y X Y : ℝ} (hx : |x| ≤ X) (hy : |y| 
   unfold Machine.fastTwoSum; dsimp only
   have s₁ := rnd_crude b (x := x + y) (X := X + Y) ((abs_add_le _ _).trans (by linarith))
   have s₂ := rnd_crude b (x := b.rnd (x + y) - x) (X := 3 * X + 2 * Y + η) ((abs_sub _ _).trans (by linarith))
-  have s₃ := rnd_crude b (x := y - b.rnd (b.rnd (x + y) - x)) (X := 6 * X + 5 * Y + 3 * η) ((abs_sub _ _).trans (by linarith))
+  have s₃ :=
+    rnd_crude b (x := y - b.rnd (b.rnd (x + y) - x)) (X := 6 * X + 5 * Y + 3 * η) ((abs_sub _ _).trans (by linarith))
   tri
 
 theorem ddMul_crude (b : Build) {x y : DD ℝ} {X Y : ℝ} (x₁ : |x.hi| ≤ X) (x₂ : |x.lo| ≤ X) (y₁ : |y.hi| ≤ Y)
-    (y₂ : |y.lo| ≤ Y) : |(b.ddMul x y).hi| ≤ 500 * (X * Y) + 300 * η ∧ |(b.ddMul x y).lo| ≤ 500 * (X * Y) + 300 * η := by
+    (y₂ : |y.lo| ≤ Y) :
+    |(b.ddMul x y).hi| ≤ 500 * (X * Y) + 300 * η ∧ |(b.ddMul x y).lo| ≤ 500 * (X * Y) + 300 * η := by
   have m₁ := abs_mul_le x₁ y₁
   have m₂ := abs_mul_le x₁ y₂
   have m₃ := abs_mul_le x₂ y₁
   unfold Machine.ddMul Machine.twoProd; dsimp only
   have p₁ := rnd_crude b m₁
-  have p₂ := rnd_crude b (x := x.hi * y.hi - b.rnd (x.hi * y.hi)) (X := 3 * (X * Y) + η) ((abs_sub _ _).trans (by linarith))
+  have p₂ :=
+    rnd_crude b (x := x.hi * y.hi - b.rnd (x.hi * y.hi)) (X := 3 * (X * Y) + η) ((abs_sub _ _).trans (by linarith))
   have q₁ := prod_crude b 20 m₂
   have q₂ := prod_crude b 21 m₃
-  have r₁ := rnd_crude b (x := b.prod 20 x.hi y.lo + b.prod 21 x.lo y.hi) (X := 4 * (X * Y) + 2 * η) ((abs_add_le _ _).trans (by linarith))
-  have r₂ := rnd_crude b (x := b.rnd (x.hi * y.hi - b.rnd (x.hi * y.hi)) + b.rnd (b.prod 20 x.hi y.lo + b.prod 21 x.lo y.hi))
+  have r₁ := rnd_crude b (x := b.prod 20 x.hi y.lo + b.prod 21 x.lo y.hi) (X := 4 * (X * Y) + 2 * η)
+    ((abs_add_le _ _).trans (by linarith))
+  have r₂ :=
+    rnd_crude b (x := b.rnd (x.hi * y.hi - b.rnd (x.hi * y.hi)) + b.rnd (b.prod 20 x.hi y.lo + b.prod 21 x.lo y.hi))
     (X := 14 * (X * Y) + 8 * η) ((abs_add_le _ _).trans (by linarith))
   obtain ⟨f₁, f₂⟩ := fastTwoSum_crude b p₁ r₂
   tri
@@ -472,7 +482,8 @@ theorem ddSqr_crude (b : Build) {x : DD ℝ} {X : ℝ} (x₁ : |x.hi| ≤ X) (x�
   have m₁ := abs_mul_le x₁ x₁
   unfold Machine.ddSqr Machine.twoProd; dsimp only
   have p₁ := rnd_crude b m₁
-  have p₂ := rnd_crude b (x := x.hi * x.hi - b.rnd (x.hi * x.hi)) (X := 3 * (X * X) + η) ((abs_sub _ _).trans (by linarith))
+  have p₂ :=
+    rnd_crude b (x := x.hi * x.hi - b.rnd (x.hi * x.hi)) (X := 3 * (X * X) + η) ((abs_sub _ _).trans (by linarith))
   have d₁ := rnd_crude b (x := 2 * x.hi) (X := 2 * X) (by rw [abs_mul, abs_two]; linarith)
   have m₂ : |b.rnd (2 * x.hi) * x.lo| ≤ 4 * (X * X) + η := by
     rw [abs_mul]
@@ -485,7 +496,8 @@ theorem ddSqr_crude (b : Build) {x : DD ℝ} {X : ℝ} (x₁ : |x.hi| ≤ X) (x�
   tri
 
 theorem ddAddBig_crude (b : Build) {x y : DD ℝ} {X Y : ℝ} (x₁ : |x.hi| ≤ X) (x₂ : |x.lo| ≤ X) (y₁ : |y.hi| ≤ Y)
-    (y₂ : |y.lo| ≤ Y) : |(b.ddAddBig x y).hi| ≤ 500 * (X + Y) + 300 * η ∧ |(b.ddAddBig x y).lo| ≤ 500 * (X + Y) + 300 * η := by
+    (y₂ : |y.lo| ≤ Y) :
+    |(b.ddAddBig x y).hi| ≤ 500 * (X + Y) + 300 * η ∧ |(b.ddAddBig x y).lo| ≤ 500 * (X + Y) + 300 * η := by
   unfold Machine.ddAddBig; dsimp only
   obtain ⟨s₁, s₂⟩ := fastTwoSum_crude b x₁ y₁
   have r₁ := rnd_crude b (x := x.lo + y.lo) (X := X + Y) ((abs_add_le _ _).trans (by linarith))
@@ -511,7 +523,8 @@ theorem ddInv_parts (b : Build) {n : ℕ} (hn : 0 < n) : |(b.ddInv n).hi| ≤ 2 
   have h₂ := h.ok.small
   tri
 
-theorem fullAtanSeries_double (b : Build) (t : DD ℝ) : IsDouble (b.fullAtanSeries t).hi ∧ IsDouble (b.fullAtanSeries t).lo := by
+theorem fullAtanSeries_double (b : Build) (t : DD ℝ) :
+    IsDouble (b.fullAtanSeries t).hi ∧ IsDouble (b.fullAtanSeries t).lo := by
   unfold Machine.fullAtanSeries Machine.ddAddBig Machine.fastTwoSum; exact ⟨b.rnd_double _, b.rnd_double _⟩
 
 /-- **atan of a tiny t**: the full kernel's sum stays below 2^-126. -/
@@ -541,7 +554,8 @@ theorem fullAtanSeries_tiny (b : Build) {t : DD ℝ} (h₁ : |t.hi| ≤ 1 / 2 ^ 
     norm_num; linarith
   obtain ⟨g₁, g₂⟩ := fullAtanTail_err b (z := 0) (z' := z.hi) (by rw [abs_zero]; exact_mod_cast hR) zh
   set g := b.horner b.fullAtanCoef z.hi 4 4
-  have g₃ : |g| ≤ 1 := by have := abs_sub_abs_le_abs_sub g (polyFrom (fun k => ((fullA k : ℚ) : ℝ)) 0 4 4); rw [U_val] at g₂; linarith
+  have g₃ : |g| ≤ 1 := by
+    have := abs_sub_abs_le_abs_sub g (polyFrom (fun k => ((fullA k : ℚ) : ℝ)) 0 4 4); rw [U_val] at g₂; linarith
   have w₁ := rnd_crude b (x := z.hi * g) (X := τ) (by rw [abs_mul]; nlinarith [abs_nonneg g, abs_nonneg z.hi])
   obtain ⟨i₁, i₂⟩ := ddInv_parts b (n := 7) (by norm_num)
   obtain ⟨j₁, j₂⟩ := ddInv_parts b (n := 5) (by norm_num)
@@ -597,7 +611,8 @@ theorem timesSign_double {x : DD ℝ} {side : ℝ} (hs : side = 1 ∨ side = -1)
   rw [mul_comm x.hi, mul_comm x.lo]
   exact ⟨side_double hs h₁, side_double hs h₂⟩
 
-theorem timesSign_ok {x : DD ℝ} {side : ℝ} (hs : side = 1 ∨ side = -1) (h : x.Ok) : (Machine.ddTimesSign x side).Ok := by
+theorem timesSign_ok {x : DD ℝ} {side : ℝ} (hs : side = 1 ∨ side = -1) (h : x.Ok) :
+    (Machine.ddTimesSign x side).Ok := by
   obtain ⟨p₁, p₂, -⟩ := timesSign_parts (x := x) hs
   obtain ⟨d₁, d₂⟩ := timesSign_double (x := x) hs h.hi h.lo
   exact ⟨d₁, d₂, by rw [p₁, p₂]; exact h.small⟩
@@ -649,8 +664,8 @@ theorem ddAddBig_small (b : Build) {x y : DD ℝ} {Y : ℝ} (hx : x.Ok) (x₁ : 
   rw [e₂] at sRU
   tri
 
-/-- **The full kernel**: base ± atan t, for a double-double t with |t| ≤ 0.0078127 and any base of the table, or a t below
-2^-135 and a base past atan(1/64). -/
+/-- **The full kernel**: base ± atan t, for a double-double t with |t| ≤ 0.0078127 and any base of the table,
+or a t below 2^-135 and a base past atan(1/64). -/
 theorem fullAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 1 ∨ side = -1)
     (bOk : base.Ok) (hb : |base.val - B| ≤ 3.2 / 2 ^ 105) (hB : 0 ≤ B) (hB' : B ≤ 3.1416)
     (ht : (t.Ok ∧ |t.val| ≤ 0.0078127 ∧ (base = ⟨0, 0⟩ ∨ 0.0156 ≤ B))

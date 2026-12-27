@@ -8,8 +8,8 @@ public import Mathlib.Tactic.GCongr
 /-!
 # Horner's rule and its error
 
-`horner` and `horner_error` (include/q/math/detail/fp.hpp): the polynomial `Σ a_k z^k` from its highest coefficient down,
-one fma per step, and a bound of its error that is computed along the same steps, in exact rationals.
+`horner` and `horner_error` (include/q/math/detail/fp.hpp): the polynomial `Σ a_k z^k` from its highest coefficient
+down, one fma per step, and a bound of its error that is computed along the same steps, in exact rationals.
 -/
 
 @[expose] public section

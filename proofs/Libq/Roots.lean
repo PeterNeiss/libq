@@ -6,8 +6,8 @@ public import Mathlib.Data.Nat.Size
 /-!
 # Integer roots
 
-`isqrt` and `icbrt` (include/q/math/detail/adaptive.hpp) give the floor of √n and of ∛n, at every size: Newton's iteration
-from above, seeded from the root of the top bits, and a digit-by-digit ∛ for one word.
+`isqrt` and `icbrt` (include/q/math/detail/adaptive.hpp) give the floor of √n and of ∛n, at every size:
+Newton's iteration from above, seeded from the root of the top bits, and a digit-by-digit ∛ for one word.
 -/
 
 @[expose] public section
@@ -162,7 +162,8 @@ theorem isqrt64_spec {t r : ℕ} (h : IsRoot 2 t r) : isqrt64 t = r := by
       _ ≤ (2 ^ ((t.size + 1) / 2)) ^ 2 := by rw [← pow_mul]; exact Nat.pow_le_pow_right (by norm_num) (by omega)
       _ ≤ _ := Nat.pow_le_pow_left (by omega) 2
 
-theorem icbrtLoop_spec {n : ℕ} (k : ℕ) {y t : ℕ} (h₁ : y ^ 3 * 2 ^ (3 * k) + t = n) (h₂ : n < (y + 1) ^ 3 * 2 ^ (3 * k)) :
+theorem icbrtLoop_spec {n : ℕ} (k : ℕ) {y t : ℕ} (h₁ : y ^ 3 * 2 ^ (3 * k) + t = n)
+    (h₂ : n < (y + 1) ^ 3 * 2 ^ (3 * k)) :
     IsRoot 3 n (icbrtLoop k y t) := by
   induction k generalizing y t with
   | zero => unfold icbrtLoop; exact ⟨by simp at h₁; omega, by simpa using h₂⟩
@@ -232,7 +233,8 @@ theorem iroot128_spec {N t : ℕ} (hN : N = 2 ∨ N = 3) : IsRoot N t (iroot128 
   rw [rootLoop_spec hN hr (seed_ge (irootShift_dvd hN) hr top)]
   exact hr
 
-theorem rootSteps_ge {N n r : ℕ} (hN : N = 2 ∨ N = 3) (h : IsRoot N n r) (bw k : ℕ) {bits x : ℕ} (r₀ : 0 < r) (hx : r ≤ x) :
+theorem rootSteps_ge {N n r : ℕ} (hN : N = 2 ∨ N = 3) (h : IsRoot N n r) (bw k : ℕ) {bits x : ℕ} (r₀ : 0 < r)
+    (hx : r ≤ x) :
     r ≤ rootSteps N n bw k bits x := by
   induction k generalizing bits x with
   | zero => exact hx

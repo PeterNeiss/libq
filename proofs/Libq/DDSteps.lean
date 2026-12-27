@@ -80,7 +80,7 @@ theorem mul (hx : x.Near v e) (hy : y.Near w f) {V W E : ℝ} (hv : |v| ≤ V) (
   have move : |x.val * y.val - v * w| ≤ e * W + V * f + e * f := by
     calc _ = |(x.val - v) * w + v * (y.val - w) + (x.val - v) * (y.val - w)| := by congr 1; ring
       _ ≤ |(x.val - v) * w| + |v * (y.val - w)| + |(x.val - v) * (y.val - w)| :=
-        (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+        abs_add_three _ _ _
       _ ≤ _ := by rw [abs_mul, abs_mul, abs_mul]; gcongr; exacts [hx.err, hy.err, hx.err, hy.err]
   tri
 
@@ -97,7 +97,8 @@ theorem sqr (hx : x.Near v e) {V E : ℝ} (hv : |v| ≤ V)
       _ = 1.000002000001 * ((V + e) * (V + e)) := by ring
       _ ≤ _ := by gcongr; norm_num
   have move : |x.val * x.val - v ^ 2| ≤ 2 * (e * V) + e * e :=
-    (abs_of_add (2 * ((x.val - v) * v)) ((x.val - v) * (x.val - v)) (by ring)).trans (by rw [abs_mul, abs_mul, abs_mul, abs_two]; gcongr <;> exact hx.err)
+    (abs_of_add (2 * ((x.val - v) * v)) ((x.val - v) * (x.val - v)) (by ring)).trans
+      (by rw [abs_mul, abs_mul, abs_mul, abs_two]; gcongr <;> exact hx.err)
   tri
 
 /-- A second operand below half of the first. -/
@@ -120,7 +121,7 @@ theorem addBig (hx : x.Near v e) (hy : y.Near w f) {L V W E : ℝ} (hL : L ≤ |
   have s₂ := hy.hi_le hw
   rw [UU_val] at h₂
   calc _ = |((b.ddAddBig x y).val - (x.val + y.val)) + (x.val - v) + (y.val - w)| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+    _ ≤ _ := abs_add_three _ _ _
     _ ≤ _ := by tri [hx.err, hy.err]
 
 /-- `add_dominant(dd, double)`, the double within `f` of `w`. -/
@@ -134,7 +135,7 @@ theorem addBigOne {t : ℝ} (hx : x.Near v e) (ht : IsDouble t) (hy : |t - w| �
   have s₁ := hx.hi_le hv
   rw [UU_val] at h₂
   calc _ = |((b.ddAddBigOne x t).val - (x.val + t)) + (x.val - v) + (t - w)| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+    _ ≤ _ := abs_add_three _ _ _
     _ ≤ _ := by tri [hx.err]
 
 end DD.Near

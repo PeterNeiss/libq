@@ -77,7 +77,8 @@ theorem sqrt_determinism {o : Out} {x : ℚ} (hx : 0 ≤ x) (x₀ : x = 0 ∨ 1 
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (sqrtCall x near W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ (b.fpDecide o (b.root (rd.double b x)) (sqrtFpBound b rel x rd)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (b.ddSqrt (b.ddRead x ddRd)) (ddSqrtBound b ddRel x ddRd) = some s))
+      ∨ (dd = true
+        ∧ b.ddAnswer o false lo hi margin (b.ddSqrt (b.ddRead x ddRd)) (ddSqrtBound b ddRel x ddRd) = some s))
     (b₁ b₂ : Build) : (sqrtCall x near W quick).result o fast b₁ = (sqrtCall x near W quick).result o fast b₂ := by
   -- at 0 the double tier's answer is the exact one
   wlog xn : dbl = true → x ≠ 0 generalizing dbl
@@ -96,9 +97,11 @@ theorem sqrt_determinism {o : Out} {x : ℚ} (hx : 0 ≤ x) (x₀ : x = 0 ∨ 1 
     · exact .inr (.inr h)
   refine rootLike_determinism (c := sqrtCall x near W quick) rfl hW hf' (sqrtCore_unit hx rfl)
     (fun r h => sqrtExact_spec hx h) hq (dbl := dbl)
-    (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => b.root (rd.double b x)) (bound := fun b => sqrtFpBound b rel x rd)
+    (fun h => (hdbl h).1) (fun h _ => ?_) (value := fun b => b.root (rd.double b x))
+      (bound := fun b => sqrtFpBound b rel x rd)
     (fun h b => ?_) (dd := dd) (fun h => (hdd h).1) (ddv := fun b _ => b.ddSqrt (b.ddRead x ddRd))
-    (ddb := fun b _ => ddSqrtBound b ddRel x ddRd) (fun h b _ => ddSqrt_result b hd x₀ x₁ (hdd h).2) (fun b s h => ?_) b₁ b₂
+    (ddb := fun b _ => ddSqrtBound b ddRel x ddRd) (fun h b _ => ddSqrt_result b hd x₀ x₁ (hdd h).2)
+      (fun b s h => ?_) b₁ b₂
   · change 1 / 2 ^ 64 ≤ |√(x : ℝ)|
     rw [abs_of_nonneg (sqrt_nonneg _)]
     have := (hdbl h).2.2.1.resolve_left (xn h)
@@ -122,7 +125,8 @@ noncomputable def hypotCall (x y : ℚ) (near W : ℕ) (quick : ℕ → Quick) :
 noncomputable def hypotFpValue (b : Build) (x y : ℚ) (rx ry : Reading) : ℝ := b.hypot (rx.double b x) (ry.double b y)
 noncomputable def hypotFpBound (b : Build) (rel : ℝ) (x y : ℚ) (rx ry : Reading) : ℝ :=
   b.hypotBound rel rx.rel ry.rel (rx.double b x) (ry.double b y) (hypotFpValue b x y rx ry)
-noncomputable def ddHypotValue (b : Build) (x y : ℚ) (rx ry : DdReading) : DD ℝ := b.ddHypot (b.ddRead x rx) (b.ddRead y ry)
+noncomputable def ddHypotValue (b : Build) (x y : ℚ) (rx ry : DdReading) : DD ℝ :=
+  b.ddHypot (b.ddRead x rx) (b.ddRead y ry)
 noncomputable def ddHypotAttemptBound (b : Build) (rel : ℝ) (x y : ℚ) (rx ry : DdReading) : ℝ :=
   b.ddHypotBound rel rx.rel ry.rel (b.ddRead (x : ℝ) rx).hi (b.ddRead (y : ℝ) ry).hi (ddHypotValue b x y rx ry).hi
 
@@ -160,27 +164,33 @@ theorem ddRead_size (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x₀
     rw [f] at e
     tri
 
-/-- **hypot stores the same result in every build**, for inputs that are 0 or from 2^-256 up in magnitude, and on the double
-tier from 2^-64. -/
-theorem hypot_determinism {o : Out} {x y : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (y₀ : y = 0 ∨ 1 / 2 ^ 256 ≤ |(y : ℝ)|)
+/-- **hypot stores the same result in every build**, for inputs that are 0 or from 2^-256 up in magnitude,
+and on the double tier from 2^-64. -/
+theorem hypot_determinism {o : Out} {x y : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (y₀ : y = 0 ∨ 1 / 2 ^ 256 ≤ |(y : ℝ)|)
     {near W : ℕ} (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} {rel : ℝ} (hr : 2 * U ≤ rel) {rx ry : Reading}
-    (hdbl : dbl = true → o.Small ∧ rx.Fits x ∧ ry.Fits y ∧ (x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|) ∧ (y = 0 ∨ 1 / 2 ^ 64 ≤ |(y : ℝ)|))
+    (hdbl : dbl = true
+      → o.Small ∧ rx.Fits x ∧ ry.Fits y ∧ (x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|) ∧ (y = 0 ∨ 1 / 2 ^ 64 ≤ |(y : ℝ)|))
     {dd : Bool} {ddRel : ℝ} (hd : 13 / 2 ^ 106 ≤ ddRel) {dx dy : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ dx.Fits x ∧ dy.Fits y)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (hypotCall x y near W quick).tableEntry o n = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (hypotFpValue b x y rx ry) (hypotFpBound b rel x y rx ry)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ b.ddAnswer o false lo hi margin (ddHypotValue b x y dx dy) (ddHypotAttemptBound b ddRel x y dx dy) = some s))
-    (b₁ b₂ : Build) : (hypotCall x y near W quick).result o fast b₁ = (hypotCall x y near W quick).result o fast b₂ := by
+      ∨ (dbl = true
+        ∧ (b.fpDecide o (hypotFpValue b x y rx ry) (hypotFpBound b rel x y rx ry)).bind (o.finish false) = some s)
+      ∨ (dd = true
+        ∧ b.ddAnswer o false lo hi margin (ddHypotValue b x y dx dy) (ddHypotAttemptBound b ddRel x y dx dy) = some s))
+    (b₁ b₂ : Build) :
+    (hypotCall x y near W quick).result o fast b₁ = (hypotCall x y near W quick).result o fast b₂ := by
   have nn : (0 : ℚ) ≤ x ^ 2 + y ^ 2 := by positivity
   have e : √((x : ℝ) ^ 2 + (y : ℝ) ^ 2) = √((x ^ 2 + y ^ 2 : ℚ) : ℝ) := by push_cast; rfl
   refine rootLike_determinism (c := hypotCall x y near W quick) rfl hW hf' (sqrtCore_unit nn e)
     (fun r h => by change √((x : ℝ) ^ 2 + (y : ℝ) ^ 2) = r; rw [e]; exact sqrtExact_spec nn h) hq (dbl := dbl)
     (fun h => (hdbl h).1) (fun h hz => ?_) (value := fun b => hypotFpValue b x y rx ry)
     (bound := fun b => hypotFpBound b rel x y rx ry) (fun h b => ?_) (dd := dd) (fun h => (hdd h).1)
-    (ddv := fun b _ => ddHypotValue b x y dx dy) (ddb := fun b _ => ddHypotAttemptBound b ddRel x y dx dy) (fun h b _ => ?_)
+    (ddv := fun b _ => ddHypotValue b x y dx dy) (ddb := fun b _ => ddHypotAttemptBound b ddRel x y dx dy)
+      (fun h b _ => ?_)
     (fun b s h => ?_) b₁ b₂
   · -- not both are 0
     change 1 / 2 ^ 64 ≤ |√((x : ℝ) ^ 2 + (y : ℝ) ^ 2)|

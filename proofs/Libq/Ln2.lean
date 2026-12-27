@@ -26,7 +26,8 @@ theorem log_sub_atanhSum (n : ℕ) {x : ℝ} (hx : |x| < 1) :
   have h₁ := abs_log_sub_add_sum_range_le hx (2 * n)
   have h₂ := abs_log_sub_add_sum_range_le (x := -x) (by rwa [abs_neg]) (2 * n)
   rw [abs_neg, sub_neg_eq_add] at h₂
-  have e : 2 * atanhSum n x = (∑ i ∈ range (2 * n), x ^ (i + 1) / (i + 1)) - ∑ i ∈ range (2 * n), (-x) ^ (i + 1) / (i + 1) := by
+  have e : 2 * atanhSum n x
+    = (∑ i ∈ range (2 * n), x ^ (i + 1) / (i + 1)) - ∑ i ∈ range (2 * n), (-x) ^ (i + 1) / (i + 1) := by
     induction n with
     | zero => simp [atanhSum]
     | succ n ih =>

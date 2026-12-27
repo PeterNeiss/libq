@@ -22,11 +22,13 @@ def ln2Full : ℚ := 0x162e42fefa39ef / 2 ^ 53
 
 /-- `exp_k::exp2`. -/
 def Machine.exp2Value {α : Type} [Field α] [LinearOrder α] (b : Machine α) (N : ℕ) (x : α) : α :=
-  b.rnd (b.horner (fun k => (((expFit N).at k : ℚ) : α)) (b.rnd (b.rnd (x - b.nint x) * (ln2Full : α))) N 0 * 2 ^ b.nint x)
+  b.rnd (b.horner (fun k => (((expFit N).at k : ℚ) : α)) (b.rnd (b.rnd (x - b.nint x) * (ln2Full : α))) N 0
+    * 2 ^ b.nint x)
 
 /-- `exp_k::Rel2`, before `up`. -/
 def expRel2 (N : ℕ) : ℚ :=
-  (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 * (14144 / 10000) + dyadic (expFit N).err + (u + 5 / 4 / 2 ^ 55) * rExp
+  (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 * (14144 / 10000) + dyadic (expFit N).err
+    + (u + 5 / 4 / 2 ^ 55) * rExp
 
 theorem expRel2_facts {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) : 3 / 2 * u ≤ expRel2 N ∧ expRel2 N ≤ 1 / 5500 := by
   interval_cases N <;> decide +kernel
@@ -53,7 +55,8 @@ theorem exp2Value_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
       _ ≤ _ := by norm_num
   have fε : |f * (((ln2Full : ℚ) : ℝ) - log 2)| ≤ 1 / 2 * (1.25 * 0.6932 / 2 ^ 55) := by
     rw [abs_mul]
-    have : |((ln2Full : ℚ) : ℝ) - log 2| ≤ 1.25 * 0.6932 / 2 ^ 55 := by rw [c, abs_le]; norm_num; constructor <;> linarith
+    have : |((ln2Full : ℚ) : ℝ) - log 2| ≤ 1.25 * 0.6932 / 2 ^ 55 := by
+      rw [c, abs_le]; norm_num; constructor <;> linarith
     gcongr
   set ρ := b.rnd (f * (ln2Full : ℚ))
   have r₃ : |ρ - f * log 2| ≤ 0.3466 * (U + 1.25 / 2 ^ 55) := by tri
@@ -122,7 +125,8 @@ namespace Machine
 variable {α : Type} [Field α] [LinearOrder α] (b : Machine α)
 
 /-- `exp2` over a set: e^y with y = x·ln 2. -/
-def ddExp2 (full : Bool) (x : DD α) : DD α := if full then b.fullExp (b.ddMul x b.ddLn2) else b.leanExp (b.ddMul x b.ddLn2)
+def ddExp2 (full : Bool) (x : DD α) : DD α :=
+  if full then b.fullExp (b.ddMul x b.ddLn2) else b.leanExp (b.ddMul x b.ddLn2)
 
 /-- `exp2_rel(x)·v + tiny`: `L` is the double 0.6932, and `C` what the product with ln 2 adds for each unit of |y|. -/
 def ddExp2Bound (Rel Red L C x v : α) : α :=
@@ -184,7 +188,8 @@ theorem ddExpKernel_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ
     have r₀ : (0 : ℝ) ≤ 3 / 2 ^ 106 * max 1 |x.hi| := by positivity
     have Ke : K = size.Rel true + size.Red true * max 1 |x.hi| := rfl
     refine ⟨k₁, k₂, k₃.trans ?_,
-      by rw [Ke]; linarith only [s₂, r, r₀, (by norm_num : (19.4 : ℝ) / 2 ^ 106 ≤ 19.41 / 2 ^ 106)], le_trans (by positivity) s₃, le_trans (by positivity) s₂, k₄⟩
+      by rw [Ke]; linarith only [s₂, r, r₀, (by norm_num : (19.4 : ℝ) / 2 ^ 106 ≤ 19.41 / 2 ^ 106)],
+      le_trans (by positivity) s₃, le_trans (by positivity) s₂, k₄⟩
     have v₀ : 0 ≤ (b.fullExp x).hi := le_trans (by positivity) k₂
     refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
     rw [Ke]; linarith
@@ -272,7 +277,8 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
   · -- the kernel at y, and y against x·ln 2
     set d := 7.1 / 2 ^ 106 * |X.hi| + 8 * η with hd
     have move : |exp y.val - exp (log 2 * X.val)| ≤ exp y.val * (1.001 * d) := by
-      have := exp_mul_move (c := 1) (x := log 2 * X.val) (x' := y.val) zero_le_one le_rfl m₅ (by rw [hd]; norm_num at m₇ ⊢; linarith)
+      have := exp_mul_move (c := 1) (x := log 2 * X.val) (x' := y.val) zero_le_one le_rfl m₅
+        (by rw [hd]; norm_num at m₇ ⊢; linarith)
       simpa using this
     have ηv : η ≤ 1e-9 * v.hi := by
       have e : η * 2 ^ 60 = 2 ^ (-1015 : ℤ) := by
@@ -307,11 +313,13 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
   · unfold Machine.ddExp2Bound
     dsimp only
     have rel : 0.9999 * (size.exp.Rel full + size.exp.Red full * M) - 3 * η
-          ≤ (if size.exp.Red full = 0 then size.exp.Rel full else b.rnd (size.exp.Rel full + b.prod 31 (size.exp.Red full) M))
+          ≤ (if size.exp.Red full
+            = 0 then size.exp.Rel full else b.rnd (size.exp.Rel full + b.prod 31 (size.exp.Red full) M))
         ∧ 0 ≤ (if size.exp.Red full = 0 then size.exp.Rel full
           else b.rnd (size.exp.Rel full + b.prod 31 (size.exp.Red full) M)) := relPart_ge b k₆ k₅ (by linarith)
     obtain ⟨e₁, e₂⟩ := rel
-    set R := if size.exp.Red full = 0 then size.exp.Rel full else b.rnd (size.exp.Rel full + b.prod 31 (size.exp.Red full) M)
+    set R := if size.exp.Red full
+      = 0 then size.exp.Rel full else b.rnd (size.exp.Rel full + b.prod 31 (size.exp.Red full) M)
     have a₁ := prod_ge b 35 C₀ y₀
     have big : 1000 * η ≤ 1e-6 * K' := by norm_num at hη' K₂ ⊢; linarith
     have s₀ : 0 ≤ R + b.prod 35 size.C Y := by rw [hU] at a₁; linarith
@@ -411,7 +419,8 @@ theorem exp2Core_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) (x : ℚ) :
     have f₀ : 0 ≤ (x : ℝ) - k := by linarith
     -- r against f·ln 2
     have e₄ : |(r : ℝ) - (x - k) * log 2 * D| ≤ 2.4 := by
-      have e : (r : ℝ) - (x - k) * log 2 * D = (r - t * L / D) + ((t - (x - k) * D) * L + (x - k) * D * (L - log 2 * D)) / D := by
+      have e : (r : ℝ) - (x - k) * log 2 * D
+        = (r - t * L / D) + ((t - (x - k) * D) * L + (x - k) * D * (L - log 2 * D)) / D := by
         field_simp; ring
       have La : |(L : ℝ)| ≤ 0.69315 * D := by
         have := abs_sub_abs_le_abs_sub (L : ℝ) (log 2 * D)
@@ -455,7 +464,8 @@ theorem exp2Core_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) (x : ℚ) :
     refine ⟨?_, le_rfl, ?_, ?_⟩
     · unfold Approx.Holds; dsimp only
       rw [value _ _ id]
-      have : exp ((x - k) * log 2 - log 2) * 2 ^ (k + 1) * 2 ^ ((S : ℤ) - (k + 1)) = exp ((x - k) * log 2 - log 2) * D := by
+      have : exp ((x - k) * log 2 - log 2) * 2 ^ (k + 1) * 2 ^ ((S : ℤ) - (k + 1))
+        = exp ((x - k) * log 2 - log 2) * D := by
         rw [mul_assoc, ← zpow_add₀ (by norm_num)]; congr 1; rw [hD, ← zpow_natCast]; congr 1; ring
       rw [this, abs_sub_comm]; exact g₁.trans (by norm_num)
     · rw [value _ _ id]

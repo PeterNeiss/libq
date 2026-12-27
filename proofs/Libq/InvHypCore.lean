@@ -10,8 +10,8 @@ public import Mathlib.Analysis.SpecialFunctions.Artanh
 /-!
 # The inverse hyperbolics' integer core
 
-`ahyp_core` (include/q/math/detail/cores.hpp): asinh, acosh and atanh as logarithms in fixed point, with `log_fixed`, the
-logarithm of a value that is known within some units, and `rsqrt_q`, 1/√m by multiplications.
+`ahyp_core` (include/q/math/detail/cores.hpp): asinh, acosh and atanh as logarithms in fixed point, with `log_fixed`,
+the logarithm of a value that is known within some units, and `rsqrt_q`, 1/√m by multiplications.
 -/
 
 @[expose] public section
@@ -156,7 +156,8 @@ theorem logFixed_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {a da : ℕ
       push Not at hc
       have := mul_lt_mul_of_pos_right hc s₀
       linarith
-    have s := logSeries_err' hS hS' (m := (m : ℤ)) (by rw [Int.cast_natCast]; exact h₁) (by rw [Int.cast_natCast]; exact h₂) M₀ near
+    have s := logSeries_err' hS hS' (m := (m : ℤ)) (by rw [Int.cast_natCast]; exact h₁)
+      (by rw [Int.cast_natCast]; exact h₂) M₀ near
     have l := ln2Q_err (W := S) (by omega)
     have A₀ : 0 < A := by rw [hM, le_div_iff₀ p] at M₀
                           linarith
@@ -348,7 +349,8 @@ theorem rsqrtQ_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M * 2
       _ = _ := (one_mul _).symm
   have P₀ : (0 : ℝ) < 4 / 2 ^ S := by positivity
   obtain ⟨p, hp⟩ : ∃ p : ℝ, p = 4 / 2 ^ S := ⟨_, rfl⟩
-  have key : ∀ k : ℕ, 1.51 * |((rsqrtStep S m)^[k] (rsqrtSeed S m) : ℝ) * √M / 2 ^ S - 1| ≤ (1 / 2) ^ (29 * 2 ^ k) + p := fun k => by
+  have key : ∀ k : ℕ, 1.51 * |((rsqrtStep S m)^[k] (rsqrtSeed S m) : ℝ) * √M / 2 ^ S - 1|
+    ≤ (1 / 2) ^ (29 * 2 ^ k) + p := fun k => by
     induction k with
     | zero =>
       have h := rsqrtSeed_err hS hm M₀ M₁
@@ -362,7 +364,8 @@ theorem rsqrtQ_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M * 2
       set y := (rsqrtStep S m)^[k] (rsqrtSeed S m)
       set ρ := |(y : ℝ) * √M / 2 ^ S - 1|
       set q : ℝ := (1 / 2) ^ (29 * 2 ^ k) with hq
-      have q₁ : q ≤ (1 / 2) ^ 29 := pow_le_pow_of_le_one (by norm_num) (by norm_num) (by nlinarith [Nat.one_le_two_pow (n := k)])
+      have q₁ : q ≤ (1 / 2) ^ 29 :=
+        pow_le_pow_of_le_one (by norm_num) (by norm_num) (by nlinarith [Nat.one_le_two_pow (n := k)])
       rw [← hp] at P₀ P₁
       norm_num at q₁ P₁
       have h := rsqrtStep_err hm M₀ M₁ (le_refl ρ) (by norm_num; linarith)
@@ -393,7 +396,8 @@ theorem rsqrtQ_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M * 2
 theorem ahypScale_ge (bits mag W : ℕ) : W + 12 ≤ ahypScale bits mag W ∧ 2 * bits + mag < 2 ^ (2 * bits + mag).size
     ∧ ahypScale bits mag W = W + 12 + (2 * bits + mag).size := ⟨by unfold ahypScale; omega, Nat.lt_size_self _, rfl⟩
 
-theorem ahypScale_le {bits mag W : ℕ} (hb : 2 * bits + mag ≤ 2 ^ 12) (hW : W ≤ 4096) : ahypScale bits mag W ≤ 2 ^ 14 := by
+theorem ahypScale_le {bits mag W : ℕ} (hb : 2 * bits + mag ≤ 2 ^ 12) (hW : W ≤ 4096) :
+    ahypScale bits mag W ≤ 2 ^ 14 := by
   have : (2 * bits + mag).size ≤ 13 := Nat.size_le.2 (by omega)
   unfold ahypScale; omega
 
@@ -426,7 +430,8 @@ theorem arsinh_split {A : ℝ} (hA : 0 ≤ A) (h : ℕ) :
 
 set_option maxHeartbeats 1000000 in
 /-- The argument of asinh's logarithm, (|x| + √(x² + 1))/2^h, within 11 units, and the exponent h. -/
-theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : |(a : ℝ) - A * 2 ^ S| ≤ 1 / 2) {mag : ℕ} (A₁ : A ≤ 2 ^ mag) :
+theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : |(a : ℝ) - A * 2 ^ S| ≤ 1 / 2) {mag : ℕ}
+    (A₁ : A ≤ 2 ^ mag) :
     let c := a * a / 2 ^ S + 2 ^ S
     let h := (c.size - 1 - S) / 2
     let v := a / 2 ^ h + c / 2 ^ (2 * h) * rsqrtQ S (c / 2 ^ (2 * h)) / 2 ^ S
@@ -442,8 +447,10 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
   set q := ((a * a / 2 ^ S : ℕ) : ℝ)
   -- c against (A² + 1)·2^S
   have aa : |(a : ℝ) * a / 2 ^ S - A ^ 2 * 2 ^ S| ≤ A + 0.001 := by
-    have e : (a : ℝ) * a / 2 ^ S - A ^ 2 * 2 ^ S = (a - A * 2 ^ S) * (2 * A) + (a - A * 2 ^ S) ^ 2 / 2 ^ S := by field_simp; ring
-    have h₁ : |(a - A * 2 ^ S) * (2 * A)| ≤ 1 / 2 * (2 * A) := by rw [abs_mul, abs_of_nonneg (by linarith : 0 ≤ 2 * A)]; gcongr
+    have e : (a : ℝ) * a / 2 ^ S - A ^ 2 * 2 ^ S = (a - A * 2 ^ S) * (2 * A) + (a - A * 2 ^ S) ^ 2 / 2 ^ S := by
+      field_simp; ring
+    have h₁ : |(a - A * 2 ^ S) * (2 * A)| ≤ 1 / 2 * (2 * A) := by
+      rw [abs_mul, abs_of_nonneg (by linarith : 0 ≤ 2 * A)]; gcongr
     have h₂ : |(a - A * 2 ^ S) ^ 2 / 2 ^ S| ≤ 0.001 := by
       rw [abs_div, abs_of_pos P, div_le_iff₀ P, abs_pow]
       calc |(a : ℝ) - A * 2 ^ S| ^ 2 ≤ (1 / 2) ^ 2 := by gcongr
@@ -492,7 +499,8 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
   have Tp : 0 < T := by positivity
   have TT : T * T = C / 2 ^ (2 * h) := by rw [hT, HH, div_mul_div_comm, mul_self_sqrt (by linarith)]
   have Mn : |M * 2 ^ S - T * T * 2 ^ S| ≤ 1.21 * (T * T) + 1 := by
-    have e : M * 2 ^ S - T * T * 2 ^ S = (m - c / 2 ^ (2 * h)) + (c - C * 2 ^ S) / 2 ^ (2 * h) := by rw [TT, mM]; field_simp; ring
+    have e : M * 2 ^ S - T * T * 2 ^ S = (m - c / 2 ^ (2 * h)) + (c - C * 2 ^ S) / 2 ^ (2 * h) := by
+      rw [TT, mM]; field_simp; ring
     have h₁ : |(c - C * 2 ^ S) / 2 ^ (2 * h)| ≤ 1.21 * (T * T) := by
       rw [abs_div, abs_of_pos Q, TT, ← mul_div_assoc]; gcongr; exact cC.trans AC
     have h₂ : |(m : ℝ) - c / 2 ^ (2 * h)| ≤ 1 := by rw [abs_le]; constructor <;> linarith
@@ -532,7 +540,8 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
   obtain ⟨b₁, b₂⟩ := natDiv_near a (d := 2 ^ h) (by positivity)
   push_cast at b₁ b₂
   have first : |((a / 2 ^ h : ℕ) : ℝ) - A / 2 ^ h * 2 ^ S| ≤ 1.5 := by
-    have e : ((a / 2 ^ h : ℕ) : ℝ) - A / 2 ^ h * 2 ^ S = (((a / 2 ^ h : ℕ) : ℝ) - a / 2 ^ h) + (a - A * 2 ^ S) / 2 ^ h := by
+    have e : ((a / 2 ^ h : ℕ) : ℝ) - A / 2 ^ h * 2 ^ S
+      = (((a / 2 ^ h : ℕ) : ℝ) - a / 2 ^ h) + (a - A * 2 ^ S) / 2 ^ h := by
       field_simp; ring
     have h₁ : |(a - A * 2 ^ S) / 2 ^ h| ≤ 1 / 2 := by
       rw [abs_div, abs_of_pos H, div_le_iff₀ H]; linarith
@@ -540,11 +549,13 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
     rw [e]; refine (abs_add_le _ _).trans ?_; linarith
   have total : |(v : ℝ) - (A + √C) / 2 ^ h * 2 ^ S| ≤ 11 := by
     have e : (v : ℝ) - (A + √C) / 2 ^ h * 2 ^ S = (((a / 2 ^ h : ℕ) : ℝ) - A / 2 ^ h * 2 ^ S)
-        + (((m * rsqrtQ S m / 2 ^ S : ℕ) : ℝ) - m * y / 2 ^ S) + (m * y / 2 ^ S - √M * 2 ^ S) + (√M * 2 ^ S - T * 2 ^ S) := by
+        + (((m * rsqrtQ S m / 2 ^ S : ℕ) : ℝ) - m * y / 2 ^ S) + (m * y / 2 ^ S - √M * 2 ^ S)
+          + (√M * 2 ^ S - T * 2 ^ S) := by
       rw [vm, hT]; push_cast; ring
     have h₂ : |((m * rsqrtQ S m / 2 ^ S : ℕ) : ℝ) - m * y / 2 ^ S| ≤ 1 := by rw [abs_le]; constructor <;> linarith
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    refine (abs_add_le _ _).trans
+      ((add_le_add (abs_add_three _ _ _) le_rfl).trans ?_)
     linarith
   have AT : A / 2 ^ h ≤ T := by rw [hT]; gcongr; exact le_sqrt_of_sq_le (by rw [hC]; linarith)
   refine ⟨total, ?_, ?_, ?_⟩
@@ -647,13 +658,15 @@ theorem coreSpec_of {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag �
     rw [zpow_neg, zpow_natCast, hS, ← div_eq_mul_inv, div_le_div_iff₀ (by positivity) (by positivity), one_mul]
     have : 2 * e * 2 ^ (W + 4) ≤ 2 ^ (W + 12 + (2 * bits + mag).size) := by
       have split : 2 ^ (W + 12 + (2 * bits + mag).size) = 256 * 2 ^ (2 * bits + mag).size * 2 ^ (W + 4) := by
-        rw [show W + 12 + (2 * bits + mag).size = 8 + (2 * bits + mag).size + (W + 4) by ring, pow_add, pow_add]; norm_num
+        rw [show W + 12 + (2 * bits + mag).size
+          = 8 + (2 * bits + mag).size + (W + 4) by ring, pow_add, pow_add]; norm_num
       rw [split]
       exact Nat.mul_le_mul_right _ (by omega)
     exact_mod_cast this
 
 /-- **asinh's core.** -/
-theorem asinhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hW : 16 ≤ W) (hW' : W ≤ 4096) {x : ℚ}
+theorem asinhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hW : 16 ≤ W) (hW' : W ≤ 4096)
+    {x : ℚ}
     (hx : |(x : ℝ)| ≤ 2 ^ mag) : CoreSpec (asinhCore bits mag x W) (arsinh x) W := by
   obtain ⟨g₁, g₂, -⟩ := ahypScale_ge bits mag W
   have hS' := ahypScale_le hb' hW'
@@ -674,10 +687,13 @@ theorem asinhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
   have le := logFixed_error (k := 2) t₃ 30
   obtain ⟨-, e⟩ := arsinh_split A₀ h
   have n := ln2Q_err (W := S) (by omega)
-  have near : |(((logFixed S v 30).1 + h * ln2Q S : ℤ) : ℝ) - arsinh |(x : ℝ)| * 2 ^ S| ≤ ((logFixed S v 30).2 + h + 1 : ℕ) := by
+  have near : |(((logFixed S v 30).1 + h * ln2Q S : ℤ) : ℝ) - arsinh |(x : ℝ)| * 2 ^ S|
+    ≤ ((logFixed S v 30).2 + h + 1 : ℕ) := by
     rw [e]; push_cast
-    have d : ((logFixed S v 30).1 : ℝ) + h * (ln2Q S : ℝ) - (log ((|(x : ℝ)| + √(1 + |(x : ℝ)| ^ 2)) / 2 ^ h) + h * log 2) * 2 ^ S
-        = ((logFixed S v 30).1 - log ((|(x : ℝ)| + √(1 + |(x : ℝ)| ^ 2)) / 2 ^ h) * 2 ^ S) + h * (ln2Q S - log 2 * 2 ^ S) := by ring
+    have d : ((logFixed S v 30).1 : ℝ)
+      + h * (ln2Q S : ℝ) - (log ((|(x : ℝ)| + √(1 + |(x : ℝ)| ^ 2)) / 2 ^ h) + h * log 2) * 2 ^ S
+        = ((logFixed S v 30).1 - log ((|(x : ℝ)| + √(1 + |(x : ℝ)| ^ 2)) / 2 ^ h) * 2 ^ S)
+          + h * (ln2Q S - log 2 * 2 ^ S) := by ring
     have : |(h : ℝ) * ((ln2Q S : ℝ) - log 2 * 2 ^ S)| ≤ h * 1 := by
       rw [abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ h)]; gcongr
     rw [d]; exact (abs_add_le _ _).trans (by linarith)
@@ -689,7 +705,8 @@ theorem asinhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
   · rw [abs_of_nonneg (by exact_mod_cast not_lt.1 hn : (0 : ℝ) ≤ x)] at near; exact near
 
 /-- **acosh's core.** -/
-theorem acoshCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hW : 16 ≤ W) (hW' : W ≤ 4096) {x : ℚ}
+theorem acoshCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hW : 16 ≤ W) (hW' : W ≤ 4096)
+    {x : ℚ}
     (x₁ : 1 ≤ x) (hx : (x : ℝ) ≤ 2 ^ mag) : CoreSpec (acoshCore bits mag x W) (arcosh x) W := by
   obtain ⟨g₁, g₂, -⟩ := ahypScale_ge bits mag W
   have hS' := ahypScale_le hb' hW'
@@ -724,7 +741,8 @@ theorem acoshCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
     have h₂ : (x : ℝ) * 2 ^ S ≤ 2 ^ mag * 2 ^ S := by gcongr
     have h₃ : 1 * 2 ^ S ≤ (2 : ℝ) ^ mag * 2 ^ S := by gcongr; exact one_le_pow₀ (by norm_num)
     have : (((a + q : ℕ)) : ℝ) < 2 ^ (S + (mag + 1) + 1) := by
-      have e : (2 : ℝ) ^ (S + (mag + 1) + 1) = 4 * (2 ^ mag * 2 ^ S) := by rw [pow_add, pow_add, pow_add]; norm_num; ring
+      have e : (2 : ℝ) ^ (S + (mag + 1) + 1) = 4 * (2 ^ mag * 2 ^ S) := by
+        rw [pow_add, pow_add, pow_add]; norm_num; ring
       push_cast; rw [e]; linarith
     exact_mod_cast this
   have big : 1000 * 2 ≤ 2 ^ S := le_trans (by norm_num) (pow_le_pow_right₀ (by norm_num) hS : 2 ^ 24 ≤ 2 ^ S)
@@ -737,7 +755,8 @@ theorem artanh_neg' (x : ℝ) : artanh (-x) = -artanh x := by
   rw [← log_inv, ← sqrt_inv, inv_div, sub_neg_eq_add, ← sub_eq_add_neg]
 
 /-- **atanh's core.** -/
-theorem atanhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hW : 16 ≤ W) (hW' : W ≤ 4096) {x : ℚ}
+theorem atanhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + mag ≤ 2 ^ 12) (hW : 16 ≤ W) (hW' : W ≤ 4096)
+    {x : ℚ}
     (hx : |x| < 1) (hd : x.den ≤ 2 ^ bits) : CoreSpec (atanhCore bits mag x W) (artanh x) W := by
   obtain ⟨g₁, g₂, -⟩ := ahypScale_ge bits mag W
   have hS' := ahypScale_le hb' hW'

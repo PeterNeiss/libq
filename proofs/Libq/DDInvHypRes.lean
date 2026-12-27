@@ -44,9 +44,11 @@ theorem ddLogPlus_ge (b : Build) (size : DdLogSize) (full : Bool) {K v : ℝ} (h
   refine ⟨?_, b.rnd_nonneg (by linarith)⟩
   rw [UU_val] at ηs; rw [U_val] at a₁ a₂ a₃; norm_num at A₀ ηs ⊢; linarith
 
-noncomputable def ddAsinhValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ := b.ddAsinh full (b.ddRead x rd)
+noncomputable def ddAsinhValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
+  b.ddAsinh full (b.ddRead x rd)
 noncomputable def ddAsinhBound (b : Build) (size : DdAHypSize) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
-  b.ddInputBound rd (b.ddLogPlus (size.Abs full) (size.Per full) size.KAsinh (ddAsinhValue b x rd full).hi) (b.ddRead (x : ℝ) rd).hi 1
+  b.ddInputBound rd (b.ddLogPlus (size.Abs full) (size.Per full) size.KAsinh (ddAsinhValue b x rd full).hi)
+    (b.ddRead (x : ℝ) rd).hi 1
 
 theorem ddSigned_val {x m : DD ℝ} : (Machine.ddSigned x m).val = if x.hi < 0 then -m.val else m.val := by
   unfold Machine.ddSigned; split_ifs <;> simp [Machine.ddNeg, DD.val]; ring
@@ -81,13 +83,16 @@ theorem ddSigned_err {f : ℝ → ℝ} (odd : ∀ x, f (-x) = -f x) {X m : DD �
   · rw [abs_of_nonpos (DD.val_nonpos o h.le), odd, ← abs_neg]; congr 1; ring
   · rw [abs_of_nonneg (DD.val_nonneg o (not_lt.1 h))]
 
-theorem ddLogK_near (b : Build) (size : DdLogSize) {X : DD ℝ} (r₁ : X.Ok) (lo : 1 / 2 ^ 100 ≤ X.hi) (hi : X.hi ≤ 2 ^ 100)
-    (full : Bool) : (b.ddLogK full X).Ok ∧ |(b.ddLogK full X).val - log X.val| ≤ size.Abs full + size.Per full * |(b.ddLogK full X).hi| :=
+theorem ddLogK_near (b : Build) (size : DdLogSize) {X : DD ℝ} (r₁ : X.Ok) (lo : 1 / 2 ^ 100 ≤ X.hi)
+    (hi : X.hi ≤ 2 ^ 100)
+    (full : Bool) : (b.ddLogK full X).Ok
+      ∧ |(b.ddLogK full X).val - log X.val| ≤ size.Abs full + size.Per full * |(b.ddLogK full X).hi| :=
   ddLog_near b size r₁ lo hi full
 
 set_option maxHeartbeats 2000000 in
 /-- **asinh on the double-double tier**, from 0 or 2^-256 up to 2^64 in magnitude. -/
-theorem ddAsinh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 64)
+theorem ddAsinh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
+    (x₁ : |(x : ℝ)| ≤ 2 ^ 64)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddAsinhValue b x rd full) (ddAsinhBound b size x rd full) (arsinh x) := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
@@ -107,20 +112,24 @@ theorem ddAsinh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : x = 0 �
     norm_num at r₃ ⊢; nlinarith [abs_nonneg (x : ℝ)]
   have S₁ : √(1 + a.val ^ 2) ≤ 1 + a.val := sqrt_le_iff.2 ⟨by rw [av]; positivity, by nlinarith [abs_nonneg X.val]⟩
   have S₀ : 1 ≤ √(1 + a.val ^ 2) := one_le_sqrt.2 (by nlinarith)
-  obtain ⟨k₁, k₂⟩ := ddLogK_near b size.toDdLogSize w.ok (by linarith) (by rw [av] at S₁ w₄; norm_num at Xb; linarith) full
+  obtain ⟨k₁, k₂⟩ :=
+    ddLogK_near b size.toDdLogSize w.ok (by linarith) (by rw [av] at S₁ w₄; norm_num at Xb; linarith) full
   have ml := w.log (by norm_num)
   have e : arsinh a.val = log (√(1 + a.val ^ 2) + a.val) := by unfold arsinh; rw [add_comm]
   obtain ⟨A₀, P₀⟩ := size.nonneg full
   have hK := size.hAsinh
-  have v := ddLogPlus_ge b size.toDdLogSize full (v := (ddAsinhValue b x rd full).hi) (by linarith [(by positivity : (0 : ℝ) ≤ 17 / 2 ^ 106)])
+  have v := ddLogPlus_ge b size.toDdLogSize full (v := (ddAsinhValue b x rd full).hi)
+    (by linarith [(by positivity : (0 : ℝ) ≤ 17 / 2 ^ 106)])
   have vh : |(ddAsinhValue b x rd full).hi| = |(b.ddLogK full (b.ddAsinhArg a)).hi| := ddSigned_hi
   rw [← vh] at k₂
   have Pv : 0 ≤ size.Per full * |(ddAsinhValue b x rd full).hi| := mul_nonneg P₀ (abs_nonneg _)
-  refine dd_result b hrd (f := arsinh) (ddSigned_ok k₁) (A := size.Abs full + size.Per full * |(ddAsinhValue b x rd full).hi| + 13.02 * (U * U))
+  refine dd_result b hrd (f := arsinh) (ddSigned_ok k₁)
+    (A := size.Abs full + size.Per full * |(ddAsinhValue b x rd full).hi| + 13.02 * (U * U))
     (by positivity) ?_ ?_ zero_le_one ?_ (fun h => ?_)
   · change |(Machine.ddSigned X (b.ddLogK full (b.ddAsinhArg a))).val - _| ≤ _
     rw [ddSigned_err arsinh_neg o, ← av, e]
-    calc _ = |((b.ddLogK full (b.ddAsinhArg a)).val - log (b.ddAsinhArg a).val) + (log (b.ddAsinhArg a).val - log (√(1 + a.val ^ 2) + a.val))| := by
+    calc _ = |((b.ddLogK full (b.ddAsinhArg a)).val - log (b.ddAsinhArg a).val)
+           + (log (b.ddAsinhArg a).val - log (√(1 + a.val ^ 2) + a.val))| := by
           congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by linarith
@@ -132,10 +141,12 @@ theorem ddAsinh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : x = 0 �
     linarith
 
 
-noncomputable def ddAcoshValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ := b.ddAcosh full (b.ddRead x rd)
+noncomputable def ddAcoshValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
+  b.ddAcosh full (b.ddRead x rd)
 noncomputable def ddAcoshBound (b : Build) (size : DdAHypSize) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
   let X := b.ddRead (x : ℝ) rd
-  b.ddInputBound rd (b.ddLogPlus (size.Abs full) (size.Per full) size.KAcosh (ddAcoshValue b x rd full).hi) X.hi (b.acoshSlope X.hi)
+  b.ddInputBound rd (b.ddLogPlus (size.Abs full) (size.Per full) size.KAcosh (ddAcoshValue b x rd full).hi) X.hi
+    (b.acoshSlope X.hi)
 /-- Where the code's slope is infinite or no number: a high part below 1, or 1 with an inexact reading. -/
 def ddAcoshFar (b : Build) (x : ℚ) (rd : DdReading) : Prop :=
   ¬(1 < (b.ddRead (x : ℝ) rd).hi ∨ ((b.ddRead (x : ℝ) rd).hi = 1 ∧ rd.rel = 0))
@@ -161,9 +172,11 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
     have xe : X = ⟨x, 0⟩ := by rw [hX, ex]; rfl
     have x1 : (x : ℝ) = 1 := by rw [xe] at X₁; exact X₁
     rw [xe, x1, ddAcoshArg_one]
-    obtain ⟨k₁, k₂⟩ := ddLogK_near b size.toDdLogSize (DD.Ok.of isDouble_one) (by simp [DD.of]; norm_num) (by simp [DD.of]; norm_num) full
+    obtain ⟨k₁, k₂⟩ := ddLogK_near b size.toDdLogSize (DD.Ok.of isDouble_one) (by simp [DD.of]; norm_num)
+      (by simp [DD.of]; norm_num) full
     simp only [DD.of] at k₁ k₂
-    have v := ddLogPlus_ge b size.toDdLogSize full (K := size.KAcosh) (v := (b.ddLogK full ⟨1, 0⟩).hi) (by linarith [(by positivity : (0 : ℝ) ≤ 23 / 2 ^ 106)])
+    have v := ddLogPlus_ge b size.toDdLogSize full (K := size.KAcosh) (v := (b.ddLogK full ⟨1, 0⟩).hi)
+      (by linarith [(by positivity : (0 : ℝ) ≤ 23 / 2 ^ 106)])
     rw [ex]
     simp only [Machine.ddInputBound, DdReading.rel, ite_true, arcosh_zero]
     have one : (⟨1, 0⟩ : DD ℝ).val = 1 := by simp [DD.val]
@@ -189,15 +202,18 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
       have : (2 : ℝ) * (2 ^ 64 * 1.01 * 1.0000001) * 1.0000002 ≤ 2 ^ 100 := by norm_num
       nlinarith) full
   have ml := w.log (by norm_num)
-  have v := ddLogPlus_ge b size.toDdLogSize full (K := size.KAcosh) (v := (b.ddLogK full (b.ddAcoshArg X)).hi) (by linarith [(by positivity : (0 : ℝ) ≤ 23 / 2 ^ 106)])
+  have v := ddLogPlus_ge b size.toDdLogSize full (K := size.KAcosh) (v := (b.ddLogK full (b.ddAcoshArg X)).hi)
+    (by linarith [(by positivity : (0 : ℝ) ≤ 23 / 2 ^ 106)])
   -- the slope at the high part, against the one at the value
   have sl := acoshSlope_near b o.hi X₁ (by norm_num at xb ⊢; linarith)
   obtain ⟨l₁, l₂⟩ := sl.bounds (by norm_num)
   have l₀ := sl.pos' (by norm_num)
-  refine dd_result b hrd (f := arcosh) k₁ (A := size.Abs full + size.Per full * |(b.ddLogK full (b.ddAcoshArg X)).hi| + 10.02 * (U * U))
+  refine dd_result b hrd (f := arcosh) k₁
+    (A := size.Abs full + size.Per full * |(b.ddLogK full (b.ddAcoshArg X)).hi| + 10.02 * (U * U))
     (by positivity) ?_ ?_ l₀.le ?_ (fun h => ?_)
   · rw [show arcosh X.val = log (X.val + √(X.val ^ 2 - 1)) from rfl]
-    calc _ = |((b.ddLogK full (b.ddAcoshArg X)).val - log (b.ddAcoshArg X).val) + (log (b.ddAcoshArg X).val - log (X.val + √(X.val ^ 2 - 1)))| := by
+    calc _ = |((b.ddLogK full (b.ddAcoshArg X)).val - log (b.ddAcoshArg X).val)
+           + (log (b.ddAcoshArg X).val - log (X.val + √(X.val ^ 2 - 1)))| := by
           congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by linarith
@@ -217,7 +233,8 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
     rw [UU_val] at ηs; norm_num at ηs A₀ t ⊢; linarith [v.1]
   · -- the reading is far below x − 1, where the slope's first order bounds the move
     have Pv : 0 ≤ size.Per full * |(b.ddLogK full (b.ddAcoshArg X)).hi| := mul_nonneg P₀ (abs_nonneg _)
-    have Aq : 0 ≤ size.Abs full + size.Per full * |(b.ddLogK full (b.ddAcoshArg X)).hi| + 10.02 * (U * U) := by positivity
+    have Aq : 0 ≤ size.Abs full + size.Per full * |(b.ddLogK full (b.ddAcoshArg X)).hi| + 10.02 * (U * U) := by
+      positivity
     rcases rd.rel_cases with r0 | r0
     · have : X.val = x := by
         have := (abs_nonneg _).trans h
@@ -245,14 +262,16 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
     refine (m D₁).trans ?_
     -- the root at the value against the one at the high part
     have T : 0.707 * √(X.hi ^ 2 - 1) ≤ √(X.val ^ 2 - 1) := by
-      rw [show 0.707 * √(X.hi ^ 2 - 1) = √(0.707 ^ 2 * (X.hi ^ 2 - 1)) by rw [sqrt_mul (by norm_num), sqrt_sq (by norm_num)]]
+      rw [show 0.707 * √(X.hi ^ 2 - 1)
+        = √(0.707 ^ 2 * (X.hi ^ 2 - 1)) by rw [sqrt_mul (by norm_num), sqrt_sq (by norm_num)]]
       refine sqrt_le_sqrt ?_
       nlinarith
     have S₀ : 0 < √(X.hi ^ 2 - 1) := sqrt_pos.2 (by nlinarith)
     have e₁ : 1.01 * D / √(X.val ^ 2 - 1) ≤ 1.01 * D / (0.707 * √(X.hi ^ 2 - 1)) := by gcongr
     have e₂ : D ≤ 37.5 / 2 ^ 106 * (1.0000003 * X.hi) := by
       change 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ _; rw [xa]; gcongr; linarith
-    have e₃ : 1.01 * D / (0.707 * √(X.hi ^ 2 - 1)) ≤ 1.01 * (37.5 / 2 ^ 106 * (1.0000003 * X.hi)) / (0.707 * √(X.hi ^ 2 - 1)) := by gcongr
+    have e₃ : 1.01 * D / (0.707 * √(X.hi ^ 2 - 1))
+      ≤ 1.01 * (37.5 / 2 ^ 106 * (1.0000003 * X.hi)) / (0.707 * √(X.hi ^ 2 - 1)) := by gcongr
     have e₄ : 0.9999999 * (1 / √(X.hi ^ 2 - 1)) ≤ b.acoshSlope X.hi := l₁
     have Xh : |X.hi| = X.hi := abs_of_pos (by linarith)
     rw [Xh]
@@ -262,7 +281,8 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
       have : X.hi * (1 / √(X.hi ^ 2 - 1)) * √(X.hi ^ 2 - 1) = X.hi := by field_simp
       push_cast
       nlinarith [this, (by linarith : (0 : ℝ) ≤ X.hi)]
-    have e₆ : ((1 / 2 ^ 100 : ℚ) : ℝ) * X.hi * (0.9999999 * (1 / √(X.hi ^ 2 - 1))) ≤ ((1 / 2 ^ 100 : ℚ) : ℝ) * X.hi * b.acoshSlope X.hi := by
+    have e₆ : ((1 / 2 ^ 100 : ℚ) : ℝ) * X.hi * (0.9999999 * (1 / √(X.hi ^ 2 - 1)))
+      ≤ ((1 / 2 ^ 100 : ℚ) : ℝ) * X.hi * b.acoshSlope X.hi := by
       exact mul_le_mul_of_nonneg_left e₄ (by push_cast; positivity)
     linarith
 
@@ -274,12 +294,14 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
       ∧ |v.hi| ≤ 2 * |(b.ddHalf X v).hi| + 2 * η := by
   have half : ∀ {t : ℝ}, IsDouble t → |b.rnd (t * (1 / 2)) - t * (1 / 2)| ≤ η := fun ht => by
     have := b.rnd_mul_zpow ht (-1); rwa [zpow_neg_one, ← one_div] at this
-  have shape : ∀ c : ℝ, (c = 1 / 2 ∨ c = -1 / 2) → ∀ t : ℝ, IsDouble t → |b.rnd (t * c) - t * c| ≤ η ∧ |b.rnd (t * c)| = |b.rnd (t * (1 / 2))| := by
+  have shape : ∀ c : ℝ, (c = 1 / 2 ∨ c = -1 / 2) → ∀ t : ℝ, IsDouble t
+    → |b.rnd (t * c) - t * c| ≤ η ∧ |b.rnd (t * c)| = |b.rnd (t * (1 / 2))| := by
     intro c hc t ht
     rcases hc with rfl | rfl
     · exact ⟨half ht, rfl⟩
     · have e : t * (-1 / 2) = -(t * (1 / 2)) := by ring
-      rw [e, b.rnd_neg, abs_neg, show -b.rnd (t * (1 / 2)) - -(t * (1 / 2)) = -(b.rnd (t * (1 / 2)) - t * (1 / 2)) by ring, abs_neg]
+      rw [e, b.rnd_neg, abs_neg, show -b.rnd (t * (1 / 2)) - -(t * (1 / 2))
+        = -(b.rnd (t * (1 / 2)) - t * (1 / 2)) by ring, abs_neg]
       exact ⟨half ht, rfl⟩
   set c : ℝ := if X.hi < 0 then -1 / 2 else 1 / 2 with hc
   have hc' : c = 1 / 2 ∨ c = -1 / 2 := by rw [hc]; split_ifs <;> simp
@@ -295,12 +317,14 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
       have dh : IsDouble (v.hi * c) := by
         rcases hc' with h | h <;> rw [h]
         · have := o.hi.mul_zpow_big big (m := -1) (by norm_num); rwa [zpow_neg_one, ← one_div] at this
-        · have := (o.hi.mul_zpow_big big (m := -1) (by norm_num)).neg; rw [zpow_neg_one] at this; convert this using 1; ring
+        · have :=
+            (o.hi.mul_zpow_big big (m := -1) (by norm_num)).neg; rw [zpow_neg_one] at this; convert this using 1; ring
       rw [b.rnd_eq dh]
       refine ⟨dh, b.rnd_double _, ?_⟩
       change |b.rnd (v.lo * c)| ≤ U * |v.hi * c|
       have du : IsDouble (U * |v.hi * c|) := by
-        rw [abs_mul, ca, show U * (|v.hi| * (1 / 2)) = |v.hi| * 2 ^ (-54 : ℤ) by unfold U; rw [zpow_neg, zpow_neg]; norm_num; ring]
+        rw [abs_mul, ca, show U * (|v.hi| * (1 / 2)) = |v.hi| * 2 ^ (-54 : ℤ) by
+          unfold U; rw [zpow_neg, zpow_neg]; norm_num; ring]
         exact o.hi.abs.mul_zpow_big (by rwa [abs_abs]) (by norm_num)
       have l := o.small
       have lc : |v.lo * c| ≤ U * |v.hi * c| := by rw [abs_mul, abs_mul, ca, ← mul_assoc]; gcongr
@@ -314,7 +338,8 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
       have l := o.small
       have hb : |v.lo| ≤ |v.hi| := by rw [U_val] at l; linarith [abs_nonneg v.hi]
       have η₁ : η ≤ 2 ^ (-901 : ℤ) := by unfold η; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-      have e : (2 : ℝ) ^ (-900 : ℤ) = 2 * 2 ^ (-901 : ℤ) := by rw [show (-900 : ℤ) = 1 + -901 by norm_num, zpow_add₀ (by norm_num)]; norm_num
+      have e : (2 : ℝ) ^ (-900 : ℤ) = 2 * 2 ^ (-901 : ℤ) := by
+        rw [show (-900 : ℤ) = 1 + -901 by norm_num, zpow_add₀ (by norm_num)]; norm_num
       have tiny : (2 : ℝ) ^ (-900 : ℤ) ≤ 2 ^ (-500 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       refine ⟨b.rnd_double _, b.rnd_double _, ?_, ?_⟩
       · have a := abs_sub_abs_le_abs_sub (b.rnd (v.hi * c)) (v.hi * c)
@@ -328,8 +353,10 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
     rw [abs_sub_comm] at a
     rw [abs_mul, ca] at a; linarith
 
-theorem ddAtanhBound_ge (b : Build) (size : DdLogSize) (full : Bool) {K R C v : ℝ} (hK : 0 ≤ K) (hR : 0 ≤ R) (hC : 1 ≤ C) :
-    0.999 * (1 / 2 * (size.Abs full + size.Per full * |2 * v| + K + R)) ≤ b.ddAtanhBound (size.Abs full) (size.Per full) K R C v := by
+theorem ddAtanhBound_ge (b : Build) (size : DdLogSize) (full : Bool) {K R C v : ℝ} (hK : 0 ≤ K) (hR : 0 ≤ R)
+    (hC : 1 ≤ C) :
+    0.999 * (1 / 2 * (size.Abs full + size.Per full * |2 * v| + K + R))
+      ≤ b.ddAtanhBound (size.Abs full) (size.Per full) K R C v := by
   obtain ⟨A₀, P₀⟩ := size.nonneg full
   have hη := η_pos; have ηs := η_le_UU
   have p := mul_nonneg P₀ (abs_nonneg (2 * v))
@@ -355,10 +382,12 @@ theorem ddAtanhBound_ge (b : Build) (size : DdLogSize) (full : Bool) {K R C v : 
   norm_num at A₀ ηs; linarith
 
 
-noncomputable def ddAtanhValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ := b.ddAtanh full (b.ddRead x rd)
+noncomputable def ddAtanhValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
+  b.ddAtanh full (b.ddRead x rd)
 noncomputable def ddAtanhAttemptBound (b : Build) (size : DdAHypSize) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
   let X := b.ddRead (x : ℝ) rd
-  b.ddInputBound rd (b.ddAtanhBound (size.Abs full) (size.Per full) size.KAtanh size.RAtanh size.CAtanh (ddAtanhValue b x rd full).hi)
+  b.ddInputBound rd
+    (b.ddAtanhBound (size.Abs full) (size.Per full) size.KAtanh size.RAtanh size.CAtanh (ddAtanhValue b x rd full).hi)
     X.hi (b.atanhSlope X.hi)
 /-- A reading whose high part reaches ±1: there the code's slope is infinite. -/
 def ddAtanhFar (b : Build) (x : ℚ) (rd : DdReading) : Prop := 1 ≤ |(b.ddRead (x : ℝ) rd).hi|
@@ -440,12 +469,14 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
   obtain ⟨h₁, h₂, h₃⟩ := ddHalf_spec b (X := X) k₁
   set R := b.ddHalf X v
   -- the quotient's logarithm against atanh |x|
-  have lq : |log ((b.ddAddOne a 1).val / (b.ddAddOne (Machine.ddNeg a) 1).val) - log ((1 + α) / (1 - α))| ≤ 8.13 * (U * U) := by
+  have lq : |log ((b.ddAddOne a 1).val / (b.ddAddOne (Machine.ddNeg a) 1).val) - log ((1 + α) / (1 - α))|
+    ≤ 8.13 * (U * U) := by
     have p₁ := N.log (by norm_num); have p₂ := D.log (by norm_num)
     have n₀ : 0 < (b.ddAddOne a 1).val := by linarith
     have d₀ : 0 < (b.ddAddOne (Machine.ddNeg a) 1).val := by linarith [N.pos, D.pos]
     rw [log_div n₀.ne' d₀.ne', log_div (by linarith) (by linarith)]
-    exact (abs_of_sub (log (b.ddAddOne a 1).val - log (1 + α)) (log (b.ddAddOne (Machine.ddNeg a) 1).val - log (1 - α)) (by ring)).trans (by linarith)
+    exact (abs_of_sub (log (b.ddAddOne a 1).val - log (1 + α)) (log (b.ddAddOne (Machine.ddNeg a) 1).val
+      - log (1 - α)) (by ring)).trans (by linarith)
   have at₀ : artanh α = 1 / 2 * log ((1 + α) / (1 - α)) := by
     rw [artanh_eq_half_log ⟨by linarith, by linarith⟩]
   -- what the value is within, for the value read
@@ -460,10 +491,11 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
   have close : |R.val - artanh X.val| ≤ 1 / 2 * (Av + 20.13 * (U * U)) + 2 * η := by
     rw [← sgn, at₀]
     set c : ℝ := if X.hi < 0 then -1 / 2 else 1 / 2
-    have e : R.val - c * (1 / 2 * log ((1 + α) / (1 - α))) * 2 = (R.val - c * v.val) + c * (v.val - log ((b.ddAddOne a 1).val / (b.ddAddOne (Machine.ddNeg a) 1).val))
+    have e : R.val - c * (1 / 2 * log ((1 + α) / (1 - α))) * 2
+      = (R.val - c * v.val) + c * (v.val - log ((b.ddAddOne a 1).val / (b.ddAddOne (Machine.ddNeg a) 1).val))
         + c * (log ((b.ddAddOne a 1).val / (b.ddAddOne (Machine.ddNeg a) 1).val) - log ((1 + α) / (1 - α))) := by ring
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+    refine (abs_add_three _ _ _).trans ?_
     rw [abs_mul, abs_mul, cs]
     rw [UU_val] at *; linarith
   -- the bound
@@ -521,7 +553,8 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
     have D₀ : 0 ≤ D := by positivity
     have Dh : D ≤ 37.5 * 1.0000003 / 2 ^ 106 * h := by
       rw [hD]
-      calc 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * (1.0000001 * (1.0000001 * h)) := by gcongr; rw [hα'] at xa; linarith
+      calc 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * (1.0000001 * (1.0000001 * h)) := by
+             gcongr; rw [hα'] at xa; linarith
         _ ≤ _ := by have := abs_nonneg X.hi; rw [← hh] at this; nlinarith
     have Dκ : D ≤ 1e-9 * (1 - |X.val|) := by
       rw [hα']
@@ -535,7 +568,8 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
     -- both sides over the slope's denominator
     have p₁ : 0 < 1 - α := by linarith
     have p₂ : (1 - h) / 2 ≤ 1 - α := f₁
-    have p₃ : 0.9999999 * (1 + h) ≤ 1 + α := by have := (abs_le.1 ao.hi_near).2; rw [ah, abs_of_nonneg α₀, hU] at this; linarith
+    have p₃ : 0.9999999 * (1 + h) ≤ 1 + α := by
+      have := (abs_le.1 ao.hi_near).2; rw [ah, abs_of_nonneg α₀, hU] at this; linarith
     have p₄ : 0 < 1 - h := by have := abs_nonneg X.hi; nlinarith
     have k₀ : D / (1 - α) / (1 - 1e-9) ≤ D * 2.0000001 / (1 - h) := by
       rw [div_div, div_le_div_iff₀ (by positivity) p₄]
@@ -550,33 +584,39 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
     have k₂' : 1 / 2 * (D * 2.0000001 / (1 - h) + 1.0012 * D / (1 + h)) ≤ 2.0001 * (D / ((1 - h) * (1 + h))) := by
       have n₁ : 1 - h ≠ 0 := p₄.ne'
       have n₂ : 1 + h ≠ 0 := by have := abs_nonneg X.hi; rw [← hh] at this; linarith
-      have e : 1 / 2 * (D * 2.0000001 / (1 - h) + 1.0012 * D / (1 + h)) = D / ((1 - h) * (1 + h)) * (1 / 2 * (2.0000001 * (1 + h) + 1.0012 * (1 - h))) := by
+      have e : 1 / 2 * (D * 2.0000001 / (1 - h) + 1.0012 * D / (1 + h))
+        = D / ((1 - h) * (1 + h)) * (1 / 2 * (2.0000001 * (1 + h) + 1.0012 * (1 - h))) := by
         field_simp
       rw [e, mul_comm (2.0001 : ℝ)]
       gcongr
       have := abs_nonneg X.hi; rw [← hh] at this; linarith
     have k₃ : D / ((1 - h) * (1 + h)) ≤ 37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h))) := by
       rw [mul_one_div]; gcongr
-    have k₄ : 37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h))) ≤ 0.58601 * ((((1 / 2 ^ 100 : ℚ) : ℝ)) * h * sp) := by
+    have k₄ : 37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h)))
+      ≤ 0.58601 * ((((1 / 2 ^ 100 : ℚ) : ℝ)) * h * sp) := by
       have : h * (0.9999999 * (1 / ((1 - h) * (1 + h)))) ≤ h * sp := by gcongr
       push_cast
-      have e : 37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h))) = 37.5 * 1.0000003 / 2 ^ 106 / 0.9999999 * (h * (0.9999999 * (1 / ((1 - h) * (1 + h))))) := by
+      have e : 37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h)))
+        = 37.5 * 1.0000003 / 2 ^ 106 / 0.9999999 * (h * (0.9999999 * (1 / ((1 - h) * (1 + h))))) := by
         field_simp
       rw [e]
       have : 0 ≤ h * (0.9999999 * (1 / ((1 - h) * (1 + h)))) := by positivity
       nlinarith
-    have k₅ : 1 / 2 * (D / (1 - α) / (1 - 1e-9) + 1.0011 * D / (1 + α)) ≤ 1 / 2 * (D * 2.0000001 / (1 - h) + 1.0012 * D / (1 + h)) := by
+    have k₅ : 1 / 2 * (D / (1 - α) / (1 - 1e-9) + 1.0011 * D / (1 + α))
+      ≤ 1 / 2 * (D * 2.0000001 / (1 - h) + 1.0012 * D / (1 + h)) := by
       gcongr
     push_cast at k₄ ⊢
     rw [← hh]
     have z : 0 ≤ 1 / 2 ^ 100 * h * sp := by have := abs_nonneg X.hi; rw [← hh] at this; positivity
     calc _ ≤ _ := k₅
       _ ≤ _ := k₂'
-      _ ≤ 2.0001 * (37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h)))) := mul_le_mul_of_nonneg_left k₃ (by norm_num)
+      _ ≤ 2.0001 * (37.5 * 1.0000003 / 2 ^ 106 * h * (1 / ((1 - h) * (1 + h)))) :=
+        mul_le_mul_of_nonneg_left k₃ (by norm_num)
       _ ≤ 2.0001 * (0.58601 * (1 / 2 ^ 100 * h * sp)) := mul_le_mul_of_nonneg_left k₄ (by norm_num)
       _ ≤ _ := by linarith
   -- together
-  have hrel : 0 ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| * sp := mul_nonneg (mul_nonneg (by rcases rd.rel_cases with r0 | r0 <;> rw [r0] <;> norm_num) (abs_nonneg _)) l₀.le
+  have hrel : 0 ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| * sp :=
+    mul_nonneg (mul_nonneg (by rcases rd.rel_cases with r0 | r0 <;> rw [r0] <;> norm_num) (abs_nonneg _)) l₀.le
   have e₂ := η_le_200
   have η₂ : η ≤ 1e-9 / 2 ^ 106 := by norm_num at e₂ ⊢; linarith
   have hK' : 8 / 2 ^ 106 ≤ size.KAtanh := hK
@@ -593,8 +633,10 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
     _ ≤ _ := by
       have Rh := abs_nonneg R.hi
       have PR₀ : 0 ≤ size.Per full * |R.hi| := mul_nonneg P₀ Rh
-      have t₁ : 1.188 * (B + ((rd.rel : ℚ) : ℝ) * |X.hi| * sp) ≤ 1.2 * b.ddInputBound rd B X.hi sp := by linarith only [tot]
-      have t₂ : 1.188 * (0.999 * (1 / 2 * (size.Abs full + 2 * (size.Per full * |R.hi|) + size.KAtanh + size.RAtanh))) ≤ 1.188 * B := by
+      have t₁ : 1.188 * (B + ((rd.rel : ℚ) : ℝ) * |X.hi| * sp) ≤ 1.2 * b.ddInputBound rd B X.hi sp := by
+        linarith only [tot]
+      have t₂ : 1.188 * (0.999 * (1 / 2 * (size.Abs full + 2 * (size.Per full * |R.hi|) + size.KAtanh + size.RAtanh)))
+        ≤ 1.188 * B := by
         linarith only [B₀]
       linarith only [close, mv, t₁, t₂, PR, Pη, hK', hR', A₀', η₂, hη, hrel, PR₀]
 

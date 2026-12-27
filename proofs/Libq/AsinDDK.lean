@@ -140,7 +140,8 @@ theorem sqrt_move {s q : ℝ} (s₀ : 0 ≤ s) (q₀ : 0 < q) : |√s - √q| �
     _ = |s - q| := by rw [← e, abs_mul, abs_of_nonneg (by linarith : 0 ≤ √s + √q)]
 
 /-- **The root w = √(1 − a²)** within 2^-75: past a.hi² ≥ 1/2 the square is within 6.1·U² and 1 − a² ≥ 0.49·U. -/
-theorem arcRoot_err (b : Build) {a : DD ℝ} (o : a.Ok) (n : a.Ones) (h₀ : 0 ≤ a.hi) (h₁ : a.hi < 1 ∨ (a.hi = 1 ∧ a.lo = 0)) :
+theorem arcRoot_err (b : Build) {a : DD ℝ} (o : a.Ok) (n : a.Ones) (h₀ : 0 ≤ a.hi)
+    (h₁ : a.hi < 1 ∨ (a.hi = 1 ∧ a.lo = 0)) :
     (b.ddSqrt (arcSquare b a)).Ok ∧ 0 ≤ (b.ddSqrt (arcSquare b a)).hi
       ∧ |(b.ddSqrt (arcSquare b a)).val - √(1 - a.val ^ 2)| ≤ 1 / 2 ^ 75 := by
   have hU := U_val
@@ -361,7 +362,8 @@ theorem arcD_err (b : Build) {a w s c : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (
   have x₆ : |w.lo * s.lo| ≤ 1.0012 * (U * U) := by rw [abs_mul]; nlinarith [abs_nonneg w.lo, abs_nonneg s.lo]
   -- the exact sum before the roundings
   have T_eq : a.val * c.val - w.val * s.val = (d.hi + d.lo) + (p1.lo - p2.lo) + (a.hi * c.lo + a.lo * c.hi)
-      - (w.hi * s.lo + w.lo * s.hi) + (a.lo * c.lo - w.lo * s.lo) + ((a.hi * c.hi - p1.val) - (w.hi * s.hi - p2.val)) := by tri
+      - (w.hi * s.lo + w.lo * s.hi) + (a.lo * c.lo - w.lo * s.lo)
+        + ((a.hi * c.hi - p1.val) - (w.hi * s.hi - p2.val)) := by tri
   -- d.hi is small, and so d.lo
   have dsum : |d.hi + d.lo| ≤ 0.01721 := by tri
   have dh : |d.hi| ≤ 0.0173 := by

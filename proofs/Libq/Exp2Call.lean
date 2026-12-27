@@ -16,12 +16,14 @@ open Real
 
 /-- At a whole number the first precision of the integer path has the exact power, so what the code recognises there
 (`known_powers`) is an answer from the table, as `exp2_determinism` asks. -/
-theorem exp2_known {o : Out} {x : ℚ} {k : ℤ} (hx : x = k) {Mag E KMax W : ℕ} (h₁ : k ≤ KMax) (h₂ : -((W + 8 + KMax + 2 : ℕ) : ℤ) ≤ k)
+theorem exp2_known {o : Out} {x : ℚ} {k : ℤ} (hx : x = k) {Mag E KMax W : ℕ} (h₁ : k ≤ KMax)
+    (h₂ : -((W + 8 + KMax + 2 : ℕ) : ℤ) ≤ k)
     (quick : ℕ → Quick) : (exp2Call x Mag E KMax W quick).tableEntry o 1 = some (o.correct (exp (log 2 * x))) := by
   have core : exp2Core KMax x W = ⟨1, -k, 0⟩ := by
     unfold exp2Core
     dsimp only
-    rw [hx, Int.floor_intCast, ite_eq_right (by omega), ite_eq_right (by push_cast at h₂ ⊢; omega), ite_eq_left (by simp)]
+    rw [hx, Int.floor_intCast, ite_eq_right (by omega), ite_eq_right (by push_cast at h₂ ⊢; omega),
+      ite_eq_left (by simp)]
   have y : exp (log 2 * (x : ℝ)) = ((1 : ℤ) : ℝ) * 2 ^ (-(-k)) := by
     rw [hx, Rat.cast_intCast, mul_comm, exp_int_mul_log_two, neg_neg, Int.cast_one, one_mul]
   unfold Call.tableEntry exp2Call Out.firstSlot steps precisions
@@ -45,12 +47,14 @@ theorem exp2_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 1000) {Mag E 
           (ddExp2AttemptBound b ddSize x t.ddRd full) = some s)
       ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (b.quickExp2Parts (x : ℝ))))
           (b.ddExpBound qRel 0 x (b.quickExp2Parts (x : ℝ)).p) = some s
-        ∨ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExp2Parts (x : ℝ)).p) (b.quickExp2Parts (x : ℝ)) = some s)))
+        ∨ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExp2Parts (x : ℝ)).p) (b.quickExp2Parts (x : ℝ))
+          = some s)))
     (b₁ b₂ : Build) :
     (exp2Call x Mag E KMax W quick).result o fast b₁ = (exp2Call x Mag E KMax W quick).result o fast b₂ := by
   have kernel : t.dbl = true → ∀ b, KernelResult (b.exp2Value size.N (t.rd.double b x)) (exp2AttemptBound b size x t.rd)
       (exp (log 2 * x)) := fun hb b => exp2_kernel b size hx (t.hdbl hb).2
-  refine one_input_quick t (inRange := false) (by simp) kernel (fun hb b full => ddExp2_result b ddSize hx (t.hdd hb).2.1 full)
+  refine one_input_quick t (inRange := false) (by simp) kernel
+    (fun hb b full => ddExp2_result b ddSize hx (t.hdd hb).2.1 full)
     (fun r h => by simp [exp2Call] at h) (fun s h j hj => ?_) (fun _ => ?_) (inside := inside) hin (qu := qu)
     (v := fun b => b.quickExp2Parts (x : ℝ)) (qMargin := qMargin)
     (qBound := fun b => b.ddExpBound qRel 0 x (b.quickExp2Parts (x : ℝ)).p)
@@ -84,14 +88,16 @@ theorem exp2_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 1000) {Mag E 
         _ = 2 ^ (6 + -((V + 8 + KMax : ℕ) : ℤ)) := by rw [zpow_add₀ (by norm_num)]
         _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
     calc _ = 2 * (2 ^ (-(exp2Core KMax x V).scale) * ((exp2Core KMax x V).error : ℝ)) := by ring
-      _ ≤ 2 * (21 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp (log 2 * x)) := mul_le_mul_of_nonneg_left (h₄ V₂) (by norm_num)
+      _ ≤ 2 * (21 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp (log 2 * x)) :=
+        mul_le_mul_of_nonneg_left (h₄ V₂) (by norm_num)
       _ = 42 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp (log 2 * x) := by ring
       _ ≤ _ := by gcongr
   · obtain ⟨h₀, hc, dx, h₁, h₂⟩ := hqu hb
     refine ⟨h₀, hc, fun b => ?_⟩
     obtain ⟨k₁, -, k₃, -, k₅, k₆, k₇⟩ := quickExp2_all b dx hx
     rw [mul_comm] at k₅
-    obtain ⟨n, low, k₁, k₂⟩ := quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExp2Parts (x : ℝ)) (x := x)
+    obtain ⟨n, low, k₁, k₂⟩ :=
+      quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExp2Parts (x : ℝ)) (x := x)
     refine ⟨_, _, n, k₁, k₂, fun hd => ?_⟩
     obtain ⟨f₁, f₂⟩ := h₂ hd
     exact expPartsLimit_le b low o.factor_pos.le f₁ f₂

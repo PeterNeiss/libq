@@ -6,8 +6,9 @@ public import Libq.LogKernel
 /-!
 # log of the integer path
 
-`log_core` (include/q/math/detail/cores.hpp) with `log_exact`, `log_series` and `log_table` (adaptive.hpp): its result is
-within the error that it states. The table has 24 guard bits at every precision; this is proved up to 2^14 bits.
+`log_core` (include/q/math/detail/cores.hpp) with `log_exact`, `log_series` and `log_table` (adaptive.hpp):
+its result is within the error that it states. The table has 24 guard bits at every precision;
+this is proved up to 2^14 bits.
 -/
 
 @[expose] public section
@@ -187,7 +188,8 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
       _ = _ := by ring
   have unit : q / (n + 2) * 2 ^ S ≤ 1 / 8 := by
     have l' : ((1 / 40 : ℝ)) ^ (n + 2) / ((n + 2 : ℕ) : ℝ) < 1 / 2 ^ (S + 3) := by
-      have : (((1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half last)
+      have : (((1 / 40 : ℚ) ^ (n + 2) / ((n + 2 : ℕ) : ℚ) : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
+        Rat.cast_lt.2 (of_half last)
       push_cast at this ⊢; exact this
     push_cast at l'
     calc _ ≤ (1 / 40 : ℝ) ^ (n + 2) / (n + 2) * 2 ^ S := by rw [hq]; gcongr; linarith
@@ -356,11 +358,13 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
   have q₂ : 1.4142135 * 2 ^ S ≤ (q : ℝ) + 1 := by nlinarith [(Nat.cast_nonneg q : (0 : ℝ) ≤ q)]
   -- whichever exponent, the mantissa lies from √½ to √2
   have done : ∀ e : ℤ, 0.7071 ≤ (x : ℝ) / 2 ^ e → (x : ℝ) / 2 ^ e ≤ 1.41422 →
-      |log x * 2 ^ ((S : ℕ) : ℤ) - ((logSeries S (toScale x (S - e)) + e * ln2Q S : ℤ) : ℝ)| ≤ ((15 + e.natAbs + 1 : ℕ) : ℝ) :=
+      |log x * 2 ^ ((S : ℕ) : ℤ) - ((logSeries S (toScale x (S - e)) + e * ln2Q S : ℤ) : ℝ)|
+        ≤ ((15 + e.natAbs + 1 : ℕ) : ℝ) :=
     fun e a b => by
     have p : (0 : ℝ) < 2 ^ e := by positivity
     have t := toScale_err x (S - e)
-    have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e) = x / 2 ^ e * 2 ^ S := by rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
+    have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e) = x / 2 ^ e * 2 ^ S := by
+      rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
     rw [sc] at t
     have s := logSeries_err (by omega : 24 ≤ S) hS a b (t.trans (by norm_num))
     have l := ln2Q_err (W := S) (by omega)
@@ -378,7 +382,8 @@ theorem logCore_holds {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 8 + bits.size ≤
     linarith
   have t := abs_le.1 (toScale_err x (S - e₀))
   have p : (0 : ℝ) < 2 ^ e₀ := by positivity
-  have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e₀) = x / 2 ^ e₀ * 2 ^ S := by rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
+  have sc : (x : ℝ) * 2 ^ ((S : ℤ) - e₀) = x / 2 ^ e₀ * 2 ^ S := by
+    rw [zpow_sub₀ (by norm_num), zpow_natCast]; field_simp
   rw [sc] at t
   have two : (2 : ℝ) ^ (e₀ + 1) = 2 ^ e₀ * 2 := by rw [zpow_add₀ (by norm_num)]; norm_num
   have M₁ : 1 ≤ (x : ℝ) / 2 ^ e₀ := by rw [le_div_iff₀ p]; linarith
@@ -409,7 +414,8 @@ theorem logExact_spec {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {x : ℚ} (
   rw [e, zpow_natCast] at h
   rwa [abs_sub_comm]
 
-theorem logExact_error {bits : ℕ} {x : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (S : ℕ) :
+theorem logExact_error {bits : ℕ} {x : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ))
+    (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (S : ℕ) :
     (logExact S x).2 ≤ 17 + bits := by
   have l : Int.log 2 x ≤ bits := by
     have := (Int.zpow_log_le_self (b := 2) (by norm_num) hx)

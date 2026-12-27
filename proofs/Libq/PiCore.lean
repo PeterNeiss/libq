@@ -54,7 +54,8 @@ theorem piReduce_spec {num : ℤ} {den : ℕ} (hd : 0 < den) {S P : ℕ} (hP : S
     have : |(A : ℝ)| * |(piQ P : ℝ) - π * 2 ^ P| ≤ den / 2 * 1 := mul_le_mul Aa pq (abs_nonneg _) (by positivity)
     rw [show P - S + 2 = m + 1 by omega, pow_succ]
     nlinarith [pow_pos (two_pos (α := ℝ)) m]
-  exact (abs_of_add ((nearDiv (A * piQ P) (den * 2 ^ m) : ℝ) - A * piQ P / (den * 2 ^ m)) ((A : ℝ) * piQ P / (den * 2 ^ m) - A * (π * 2 ^ P) / (den * 2 ^ m)) (by ring)).trans (add_le_add n e)
+  exact (abs_of_add ((nearDiv (A * piQ P) (den * 2 ^ m) : ℝ) - A * piQ P / (den * 2 ^ m)) ((A : ℝ)
+    * piQ P / (den * 2 ^ m) - A * (π * 2 ^ P) / (den * 2 ^ m)) (by ring)).trans (add_le_add n e)
 
 /-! ## sin and cos -/
 
@@ -119,7 +120,8 @@ theorem piQ_pos (T : ℕ) : 0 < piQ T := by
 /-- **`pi_scale_core`** within 2 units at scale W + 2 for |t| ≤ 2^Bits: an interval of width 2^-W. -/
 theorem piScaleCore_spec (up : Bool) {Bits : ℕ} {num : ℤ} {den : ℕ} (hd : 0 < den)
     (ht : |(num / den : ℝ)| ≤ 2 ^ Bits) (W : ℕ) :
-    (piScaleCore up Bits num den W).Holds (piScaleValue up (num / den)) ∧ (piScaleCore up Bits num den W).error ≠ 2 ^ 64 - 1
+    (piScaleCore up Bits num den W).Holds (piScaleValue up (num / den))
+      ∧ (piScaleCore up Bits num den W).error ≠ 2 ^ 64 - 1
       ∧ 2 * ((piScaleCore up Bits num den W).error : ℝ) * 2 ^ (-(piScaleCore up Bits num den W).scale) = 1 / 2 ^ W := by
   have π₁ := pi_gt_three; have π₂ := pi_lt_d2
   set S := W + 2
@@ -143,7 +145,8 @@ theorem piScaleCore_spec (up : Bool) {Bits : ℕ} {num : ℤ} {den : ℕ} (hd : 
           rw [eT, ht']; field_simp
         rw [e] at dv
         have m : |t * 2 ^ S * ((piQ T : ℝ) / 2 ^ T) - t * π * 2 ^ S| ≤ 1 / 16 := by
-          rw [show t * 2 ^ S * ((piQ T : ℝ) / 2 ^ T) - t * π * 2 ^ S = t * 2 ^ S * (((piQ T : ℝ) - π * 2 ^ T) / 2 ^ T) by
+          rw [show t * 2 ^ S * ((piQ T : ℝ) / 2 ^ T) - t * π * 2 ^ S
+            = t * 2 ^ S * (((piQ T : ℝ) - π * 2 ^ T) / 2 ^ T) by
             field_simp]
           rw [abs_mul, abs_mul, abs_div, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ T),
             abs_of_pos (by positivity : (0 : ℝ) < 2 ^ S), T₂]
@@ -328,7 +331,8 @@ theorem piArcCore_spec {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {Am
   have val : |(a.value : ℝ)| ≤ 4 * 2 ^ s := by
     have := abs_sub_abs_le_abs_sub (a.value : ℝ) (θ * 2 ^ s)
     rw [abs_sub_comm (a.value : ℝ)] at this
-    have : |θ * 2 ^ s| ≤ π * 2 ^ s := by rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ s)]; gcongr; exact R.small
+    have : |θ * 2 ^ s| ≤ π * 2 ^ s := by
+      rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ s)]; gcongr; exact R.small
     have : π * 2 ^ s ≤ 3.15 * 2 ^ s := by gcongr
     have : (64 : ℝ) ≤ 2 ^ s := le_two_pow 6 (by omega)
     linarith
@@ -393,7 +397,7 @@ theorem piArcCore_spec {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {Am
     calc _ = |((truncDiv (a.value * D * 2 ^ T) (N * (piQ T).toNat) : ℝ) - a.value * (D / N) * (2 ^ T / piQ T))
           + ((a.value : ℝ) * (D / N) * (2 ^ T / piQ T) - a.value * (D / N) / π)
           + ((a.value : ℝ) * (D / N) / π - θ * D / (N * π) * 2 ^ s)| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+      _ ≤ _ := abs_add_three _ _ _
       _ ≤ 1 + 0.01 + a.error * 2 ^ Amp / 3 := by linarith
       _ ≤ _ := by have : (0 : ℝ) ≤ a.error * 2 ^ Amp := by positivity
                   linarith

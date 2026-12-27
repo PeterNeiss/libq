@@ -147,7 +147,8 @@ theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| 
     obtain ⟨-, l₁⟩ := rnd_bound b (x := p5 * b.horner b.leanAsinCoef t 5 0 + b.rnd (dl * (1 / 2 * t) + dl))
       (X := 0.0000502 * |dh|) (by
       have := abs_add_le (p5 * b.horner b.leanAsinCoef t 5 0) (b.rnd (dl * (1 / 2 * t) + dl)); tri [abs_nonneg dh])
-    have e : b.rnd (arcC b dh + arcE b dh dl) = b.rnd (p5 * b.horner b.leanAsinCoef t 5 0 + b.rnd (dl * (1 / 2 * t) + dl)) := rfl
+    have e : b.rnd (arcC b dh + arcE b dh dl)
+      = b.rnd (p5 * b.horner b.leanAsinCoef t 5 0 + b.rnd (dl * (1 / 2 * t) + dl)) := rfl
     rw [e]; tri [abs_nonneg dh]
 
 /-! ## The sums -/
@@ -172,7 +173,8 @@ theorem arcSum_err (b : Build) {k : ℕ} (hk : k ≤ 128) {n side dh e c : ℝ} 
   obtain ⟨sa, ss⟩ := side_cases hs
   obtain ⟨Ph, Pl, P₁, P₂, P₃, P₄⟩ := piStep_facts b
   set PS := b.ddPiStep
-  have kd : IsDouble n := by rw [hn]; simpa using isDouble_int (n := k) (by rw [abs_of_nonneg (by positivity)]; norm_cast; omega)
+  have kd : IsDouble n := by
+    rw [hn]; simpa using isDouble_int (n := k) (by rw [abs_of_nonneg (by positivity)]; norm_cast; omega)
   have k₀ : 0 ≤ n := by rw [hn]; positivity
   have k₁ : n ≤ 128 := by rw [hn]; exact_mod_cast hk
   have sd := side_double hs hd
@@ -277,7 +279,8 @@ theorem arcSum_err (b : Build) {k : ℕ} (hk : k ≤ 128) {n side dh e c : ℝ} 
 /-! ## The kernel -/
 
 /-- d.hi, and the last sums with the sign. -/
-noncomputable def arcDh (b : Build) (a w s c : DD ℝ) : ℝ := (b.twoSum (b.twoProd a.hi c.hi).hi (-(b.twoProd w.hi s.hi).hi)).hi
+noncomputable def arcDh (b : Build) (a w s c : DD ℝ) : ℝ :=
+  (b.twoSum (b.twoProd a.hi c.hi).hi (-(b.twoProd w.hi s.hi).hi)).hi
 noncomputable def arcFinal (b : Build) (acos : Bool) (sign : ℝ) (j : ℕ) (dh e c : ℝ) : DD ℝ :=
   let side : ℝ := if acos then -sign else 1
   let n : ℝ := if acos then 64 - sign * j else j
@@ -371,7 +374,8 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
   have Dsin : D = sin (α - θ) := by rw [hD, sin_sub, sin_arcsin (by linarith) A₁, cos_arcsin]
   have D₁ : |D| ≤ 0.017101 := by rw [Dsin]; exact (abs_sin_le_abs).trans jθ
   have TD : |(A * cj.val - w.val * sj.val) - D| ≤ 2.66e-23 := by
-    have e : (A * cj.val - w.val * sj.val) - D = A * (cj.val - cos θ) - w.val * (sj.val - sin θ) - (w.val - W) * sin θ := by tri
+    have e : (A * cj.val - w.val * sj.val) - D
+      = A * (cj.val - cos θ) - w.val * (sj.val - sin θ) - (w.val - W) * sin θ := by tri
     rw [e]
     have k₁ : |A * (cj.val - cos θ)| ≤ 1 * (1.0001 / 2 ^ 105) := by
       rw [abs_mul, abs_of_nonneg A₀]; exact mul_le_mul A₁ cN.err (abs_nonneg _) (by norm_num)

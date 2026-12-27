@@ -5,8 +5,8 @@ public import Libq.CbrtDD
 /-!
 # The full kernel of cbrt
 
-`full::cbrt_value` (include/q/math/detail/dd.hpp): one Newton step from the lean kernel's high part y. The residual y³ − x
-cancels down to the last bits, where the double-double sum keeps its low parts.
+`full::cbrt_value` (include/q/math/detail/dd.hpp): one Newton step from the lean kernel's high part y.
+The residual y³ − x cancels down to the last bits, where the double-double sum keeps its low parts.
 -/
 
 @[expose] public section
@@ -15,7 +15,8 @@ namespace Libq
 open Real
 
 /-- The high part of a double-double sum whose high parts cancel. -/
-theorem ddAdd_hi_cancel (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (h₁ : |x.hi + y.hi| ≤ |x.hi|) (h₂ : |x.hi + y.hi| ≤ |y.hi|) :
+theorem ddAdd_hi_cancel (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (h₁ : |x.hi + y.hi| ≤ |x.hi|)
+    (h₂ : |x.hi + y.hi| ≤ |y.hi|) :
     |(b.ddAdd x y).hi - (x.val + y.val)|
       ≤ 1.001 * (U * |x.val + y.val|) + 1.01 * (U * U) * (|x.hi| + |y.hi|) + 5 * (U * U * |x.hi + y.hi|) + 8 * η := by
   have hU := U_val
@@ -75,7 +76,8 @@ theorem ddAdd_hi_cancel (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (h₁
 theorem isDouble_ulp {x : ℝ} (h : IsDouble x) (hx : 2 ^ (-950 : ℤ) ≤ |x|) : IsDouble (U * |x|) := by
   obtain ⟨M, t, hM, -, rfl⟩ := h
   have e : U * |(M : ℝ) * 2 ^ t| = ((|M| : ℤ) : ℝ) * 2 ^ (t - 53) := by
-    rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ t), Int.cast_abs, zpow_sub₀ (by norm_num), U_val]; norm_num; ring
+    rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ t), Int.cast_abs, zpow_sub₀ (by norm_num),
+      U_val]; norm_num; ring
   rw [e]
   refine ⟨|M|, t - 53, by rwa [abs_abs], ?_, rfl⟩
   by_contra hc
@@ -255,7 +257,8 @@ theorem fullCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
     constructor <;> linarith [a.1, a.2, xhl.1, xhl.2]
   have can := ddAdd_hi_cancel b m₁ o.neg (by change |m.hi + -x.hi| ≤ _; linarith [mhl.1])
     (by change |m.hi + -x.hi| ≤ |-x.hi|; rw [abs_neg]; linarith [xhl.1])
-  change |(b.ddAdd m (Machine.ddNeg x)).hi - (m.val + (Machine.ddNeg x).val)| ≤ 1.001 * (U * |m.val + (Machine.ddNeg x).val|)
+  change |(b.ddAdd m (Machine.ddNeg x)).hi - (m.val + (Machine.ddNeg x).val)|
+    ≤ 1.001 * (U * |m.val + (Machine.ddNeg x).val|)
     + 1.01 * (U * U) * (|m.hi| + |-x.hi|) + 5 * (U * U * |m.hi + -x.hi|) + 8 * η at can
   have nv : (Machine.ddNeg x).val = -x.val := by unfold Machine.ddNeg DD.val; ring
   rw [nv, ← sub_eq_add_neg, abs_neg] at can
@@ -291,7 +294,8 @@ theorem fullCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
       _ ≤ 3 * (U * (1.000003 * |c| ^ 2)) + 1e-8 * (U * U * |c| ^ 2) := by gcongr
       _ ≤ _ := by linarith
   have f₂ : |d₁ * y| ≤ 3.0001 * |c| ^ 2 :=
-    (abs_of_add (3 * (y * y)) ((d₁ - 3 * y) * y) (by ring)).trans (by rw [abs_mul 3, yy, abs_of_pos (by norm_num : (0 : ℝ) < 3)]; linarith)
+    (abs_of_add (3 * (y * y)) ((d₁ - 3 * y) * y) (by ring)).trans
+      (by rw [abs_mul 3, yy, abs_of_pos (by norm_num : (0 : ℝ) < 3)]; linarith)
   have f₃ : |d - 3 * y ^ 2| ≤ 6.0003 * (U * |c| ^ 2) := by
     have : U * |d₁ * y| ≤ U * (3.0001 * |c| ^ 2) := by gcongr
     exact (abs_of_add (d - d₁ * y) ((d₁ - 3 * y) * y) (by ring)).trans (by linarith)
@@ -361,7 +365,7 @@ theorem fullCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
       have : K = y ^ 3 - c ^ 3 := by rw [hK, cc]
       rw [this]; field_simp; ring
     rw [e]
-    refine ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)).trans ?_
+    refine ((abs_add_le _ _).trans (add_le_add (abs_add_three _ _ _) le_rfl)).trans ?_
     have r₁ : U * |-E / d| ≤ U * (1.0014 * (U * |c|)) := by gcongr
     have η₁ := ηc 1 (by norm_num)
     rw [pow_one] at η₁

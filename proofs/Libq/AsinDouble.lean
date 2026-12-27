@@ -55,7 +55,8 @@ def asinLoRel (N : ℕ) : ℚ := asinHornerErr N + dyadic (asinFit N).err + u
 def asinW (N : ℕ) : ℚ := asinHornerErr0 N + dyadic (asinFit N).err + 2 * u
 def asinHiRel (N : ℕ) : ℚ := 2 * asinW N + u + 111 / 100 * (u / 2) / (5235 / 10000)
 def asinAcosRel (N : ℕ) : ℚ :=
-  max (asinLoRel N / 2 + u + 111 / 100 * (u / 2) / (10471 / 10000)) (max (asinW N) (asinW N / 2 + u + 111 / 100 * u / (20943 / 10000)))
+  max (asinLoRel N / 2 + u + 111 / 100 * (u / 2) / (10471 / 10000))
+    (max (asinW N) (asinW N / 2 + u + 111 / 100 * u / (20943 / 10000)))
 
 /-! ## How arcsin moves -/
 
@@ -79,8 +80,10 @@ theorem arcsin_chord {X x : ℝ} (X₀ : 0 ≤ X) (X₁ : X < 1) (hx : X ≤ x) 
   -- the chord of sin from α to π/2 lies under it
   have ch : (β - α) / L * (1 - X) ≤ x - X := by
     have cc := strictConcaveOn_sin_Icc.concaveOn
-    have h := cc.2 (show α ∈ Set.Icc 0 π from ⟨α₀, by linarith⟩) (show π / 2 ∈ Set.Icc 0 π from ⟨by linarith, by linarith⟩)
-      (show 0 ≤ (π / 2 - β) / L from div_nonneg (by linarith) L₀.le) (show 0 ≤ (β - α) / L from div_nonneg (by linarith) L₀.le)
+    have h :=
+      cc.2 (show α ∈ Set.Icc 0 π from ⟨α₀, by linarith⟩) (show π / 2 ∈ Set.Icc 0 π from ⟨by linarith, by linarith⟩)
+      (show 0 ≤ (π / 2 - β) / L from div_nonneg (by linarith) L₀.le)
+        (show 0 ≤ (β - α) / L from div_nonneg (by linarith) L₀.le)
       (by field_simp; ring)
     simp only [smul_eq_mul] at h
     have e : (π / 2 - β) / L * α + (β - α) / L * (π / 2) = β := by field_simp; ring
@@ -152,7 +155,8 @@ theorem asinConst_facts {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) :
       ∧ nonnegQ (addP (asinFit N).poly [-1 / 2]) 4 0 1 2 = true := by
   interval_cases N <;> decide +kernel
 
-theorem hornerBound_fst (a e : ℕ → ℚ) (Z D : ℚ) (n j : ℕ) : (hornerBound a e Z D n j).1 = (hornerBound a e Z 0 n j).1 := by
+theorem hornerBound_fst (a e : ℕ → ℚ) (Z D : ℚ) (n j : ℕ) :
+    (hornerBound a e Z D n j).1 = (hornerBound a e Z 0 n j).1 := by
   induction n generalizing j with
   | zero => rfl
   | succ n ih =>
@@ -166,7 +170,8 @@ theorem hornerBound_fst (a e : ℕ → ℚ) (Z D : ℚ) (n j : ℕ) : (hornerBou
 theorem asinPoly_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z z' : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 1 / 4) {D : ℚ}
     (D₀ : 0 ≤ D) (hz : |z' - z| ≤ D * (1 / 4)) :
     |evalP (asinFit N).poly z| ≤ (asinHornerMag N : ℝ)
-      ∧ |b.asinPoly N z' - evalP (asinFit N).poly z| ≤ ((hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 : ℝ) := by
+      ∧ |b.asinPoly N z' - evalP (asinFit N).poly z|
+        ≤ ((hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 : ℝ) := by
   have zz : |z| ≤ ((1 / 4 : ℚ) : ℝ) := by rw [abs_of_nonneg z₀]; push_cast; exact z₁
   have zz' : |z' - z| ≤ (D : ℝ) * ((1 / 4 : ℚ) : ℝ) := by push_cast; exact hz
   obtain ⟨m, e⟩ := horner_err b (c := fun k => (((asinFit N).at k : ℚ) : ℝ)) (a := (asinFit N).at) (e := fun _ => 0)
@@ -180,7 +185,8 @@ theorem asinPoly_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z
 
 /-- The fit is past 1/2 on [0, 1/4], and so is Horner's value. -/
 theorem asinPoly_pos (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {z z' : ℝ} (z₀ : 0 ≤ z) (z₁ : z ≤ 1 / 4) {D : ℚ}
-    (D₀ : 0 ≤ D) (hz : |z' - z| ≤ D * (1 / 4)) (hD : (hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 ≤ 1 / 4) :
+    (D₀ : 0 ≤ D) (hz : |z' - z| ≤ D * (1 / 4))
+    (hD : (hornerBound (asinFit N).at (fun _ => 0) (1 / 4) D N 0).2 ≤ 1 / 4) :
     1 / 4 ≤ b.asinPoly N z' := by
   have c := (asinConst_facts h₁ h₂).2.2.2.2.2.2.2.2
   obtain ⟨q₁, q₂⟩ := quarter z₀ z₁
@@ -264,7 +270,8 @@ theorem arcsin_le_sixth {s : ℝ} (s₀ : 0 ≤ s) (s₁ : s ≤ 1 / 2) : arcsin
 /-- **`asin_k::w`**: asin √u for u = (1 − a)/2, from the rounded root and the fit at u. -/
 theorem asinHalf_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {a : ℝ} (ha : IsDouble a) (a₀ : 1 / 2 ≤ a)
     (a₁ : a ≤ 1) :
-    0 ≤ b.asinHalf N a ∧ |b.asinHalf N a - arcsin √((1 - a) / 2)| ≤ 1.15 * (asinW N : ℝ) * arcsin √((1 - a) / 2) + 3 * η := by
+    0 ≤ b.asinHalf N a
+      ∧ |b.asinHalf N a - arcsin √((1 - a) / 2)| ≤ 1.15 * (asinW N : ℝ) * arcsin √((1 - a) / 2) + 3 * η := by
   have hU := U_val; have hη := η_pos
   obtain ⟨-, -, f₃, f₄, f₅, -, -, -⟩ := asinConst_facts h₁ h₂
   have f₃' : (0 : ℝ) ≤ (asinHornerErr0 N : ℝ) := by exact_mod_cast f₃
@@ -525,7 +532,8 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
       (show 0 ≤ arccos x by linarith)
     have tot : |b.rnd (-2 * w + (piDouble : ℝ)) - arccos x| ≤ (U * (1.0001 * arccos x) + η)
         + (2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U) := by
-      calc _ = |(b.rnd (-2 * w + (piDouble : ℝ)) - (-2 * w + (piDouble : ℝ))) + ((-2 * w + (piDouble : ℝ)) - arccos x)| := by
+      calc _ = |(b.rnd (-2 * w + (piDouble : ℝ)) - (-2 * w + (piDouble : ℝ)))
+             + ((-2 * w + (piDouble : ℝ)) - arccos x)| := by
             congr 1; ring
         _ ≤ _ := abs_add_le _ _
         _ ≤ _ := by
@@ -603,11 +611,13 @@ theorem AsinSize.ge (size : AsinSize) : 3 * U ≤ size.Rel ∧ 1.99 * U ≤ size
 /-- Where the reading leaves [−1, 1], or reaches ±1 inexactly: the code's slope is no number or infinite there. -/
 def asinPole (rd : Reading) (X : ℝ) : Prop := ¬(|X| < 1 ∨ (|X| = 1 ∧ rd = .exact))
 
-noncomputable def asinFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ := b.asinValue size.N (rd.double b x)
+noncomputable def asinFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.asinValue size.N (rd.double b x)
 noncomputable def asinAttemptBound (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
   let X := rd.double b x
   b.fpInputBound rd (b.relBound 92 size.Rel (b.asinAbs size.N |X|)) X (b.asinSlope X)
-noncomputable def acosFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ := b.acosValue size.N (rd.double b x)
+noncomputable def acosFpValue (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
+  b.acosValue size.N (rd.double b x)
 noncomputable def acosAttemptBound (b : Build) (size : AsinSize) (x : ℚ) (rd : Reading) : ℝ :=
   let X := rd.double b x
   b.fpInputBound rd (b.relBound 93 size.AcosRel (acosFpValue b size x rd)) X (b.asinSlope X)

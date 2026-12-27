@@ -33,7 +33,8 @@ theorem exp_mul_move {c x x' X : ℝ} (hc : 0 ≤ c) (hc' : c ≤ 1) (h : |x' - 
 /-- A kernel of relative bound `Rel`, with the bound `Rel·v + tiny` and the slope |v|. -/
 theorem expLike_fp (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {c v Rel : ℝ} (hc : 0 ≤ c) (hc' : c ≤ 1)
     (hv : IsDouble v) (v₀ : 0 ≤ v) (hx : |rd.double b x| ≤ 1100) (rU : 1.4 * U ≤ Rel)
-    (close : |v - exp (c * rd.double b x)| ≤ 1.162 * (Rel * v) + 4 * η) (top : exp (c * rd.double b x) ≤ 1.001 * v + 4 * η) :
+    (close : |v - exp (c * rd.double b x)| ≤ 1.162 * (Rel * v) + 4 * η)
+    (top : exp (c * rd.double b x) ≤ 1.001 * v + 4 * η) :
     KernelResult v (b.fpInputBound rd (b.expBound Rel v) (rd.double b x) |v|) (exp (c * x)) := by
   have R₀ : 0 ≤ Rel := le_trans (by have := U_pos; positivity) rU
   obtain ⟨t₁, t₂⟩ := expBound_ge b R₀ v₀
@@ -72,8 +73,10 @@ theorem relTiny_ge (b : Build) (n : ℕ) {R v : ℝ} (hR : 0 ≤ R) (hv : 0 ≤ 
   tri
 
 /-- A kernel within `1.011·K·v + η` of e^(c·X), `K` its relative bound, and a computed bound of at least `0.999·K·v`. -/
-theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K B : ℝ} {v : DD ℝ} (hc : 0 ≤ c) (hc' : c ≤ 1)
-    (hX : |(b.ddRead (x : ℝ) rd).hi| ≤ 1100) (hv : v.Ok) (v₀ : 2 ^ (-1015 : ℤ) ≤ v.hi) (K₀ : 19 / 2 ^ 106 ≤ K) (K₁ : K ≤ 1e-3)
+theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K B : ℝ} {v : DD ℝ} (hc : 0 ≤ c)
+    (hc' : c ≤ 1)
+    (hX : |(b.ddRead (x : ℝ) rd).hi| ≤ 1100) (hv : v.Ok) (v₀ : 2 ^ (-1015 : ℤ) ≤ v.hi) (K₀ : 19 / 2 ^ 106 ≤ K)
+    (K₁ : K ≤ 1e-3)
     (close : |v.val - exp (c * (b.ddRead (x : ℝ) rd).val)| ≤ 1.011 * K * v.hi + η)
     (hB : 0.999 * (K * v.hi) + 980 * η ≤ B) :
     DdResult v (b.ddInputBound rd B (b.ddRead (x : ℝ) rd).hi |v.hi|) (exp (c * x)) := by
@@ -113,13 +116,14 @@ theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K
 
 /-! ## The integer path -/
 
-/-- An interval of the integer path narrow enough: 60 bits of the result for the double tier, and `KMax + W + 60` for the
-double-double one. -/
+/-- An interval of the integer path narrow enough: 60 bits of the result for the double tier,
+and `KMax + W + 60` for the double-double one. -/
 theorem resolves_rel {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
     (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) y) {a : Approx} {KMax : ℕ} (y₀ : 0 < y)
     (top : y ≤ 2 ^ (KMax + 1)) (h₁ : a.Holds y) (h₂ : a.error ≠ 2 ^ 64 - 1)
     (h₃ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-60 : ℤ) * y)
-    (h₄ : t.dd = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) * y) : t.Resolves y bound a := by
+    (h₄ : t.dd = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) * y) :
+    t.Resolves y bound a := by
   refine .inr ⟨h₁, h₂, fun hb b => h₃.trans ?_, fun hb => ?_⟩
   · obtain ⟨-, k₂, k₃, k₄⟩ := kernel hb b
     have : U * y ≤ 1.01 * bound b := by tri

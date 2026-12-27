@@ -42,7 +42,8 @@ def fullTrig (cosine : Bool) (x : DD α) : DD α :=
 end Machine
 
 /-- The last coefficients' Horner errors, at an argument within `2·U` of the square. -/
-theorem fullTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
+theorem fullTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ))
+    (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
     (|polyFrom (fun k => ((sinA k : ℚ) : ℝ)) z 3 3| ≤ 0.0001985
       ∧ |b.horner b.sinCoef z' 3 3 - polyFrom (fun k => ((sinA k : ℚ) : ℝ)) z 3 3| ≤ 0.000397 * U)
     ∧ (|polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 4 3| ≤ 0.001389
@@ -58,7 +59,8 @@ theorem fullTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz
 
 /-- A product's high part against those of its factors. -/
 theorem ddMul_hi (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) :
-    |(b.ddMul x y).hi| ≤ 1.0001 * (|x.hi| * |y.hi|) + 9 * η ∧ 0.9999 * (|x.hi| * |y.hi|) - 9 * η ≤ |(b.ddMul x y).hi| := by
+    |(b.ddMul x y).hi| ≤ 1.0001 * (|x.hi| * |y.hi|) + 9 * η
+      ∧ 0.9999 * (|x.hi| * |y.hi|) - 9 * η ≤ |(b.ddMul x y).hi| := by
   obtain ⟨h₁, h₂⟩ := b.ddMul_err hx hy
   have a₁ := h₁.hi_le
   have a₂ := h₁.val_le
@@ -80,7 +82,8 @@ theorem ddMul_hi (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) :
   tri
 
 /-- A tail g ≈ G times the argument that it was evaluated at. -/
-theorem tail_mul (b : Build) {z g Z G A B P E W : ℝ} (hz : |z| ≤ A) (hZ : |z - Z| ≤ B) (hG : |G| ≤ P) (hg : |g - G| ≤ E * U)
+theorem tail_mul (b : Build) {z g Z G A B P E W : ℝ} (hz : |z| ≤ A) (hZ : |z - Z| ≤ B) (hG : |G| ≤ P)
+    (hg : |g - G| ≤ E * U)
     (h : (A * (P + E / 2 ^ 53) + A * E) / 2 ^ 53 + B * P + 1 / 2 ^ 200 ≤ W) : |b.rnd (z * g) - Z * G| ≤ W := by
   have e₁ := b.rnd_err (z * g)
   have m₁ := abs_mul_le hz (by tri : |g| ≤ P + E * U)
@@ -94,7 +97,8 @@ theorem tail_mul (b : Build) {z g Z G A B P E W : ℝ} (hz : |z| ≤ A) (hZ : |z
   linarith
 
 /-- x·y·p for a small y. -/
-theorem ddMul_hi₃ (b : Build) {x y p : DD ℝ} (hx : x.Ok) (hy : y.Ok) (hp : p.Ok) {A B C : ℝ} (h₁ : |y.hi| ≤ A) (h₂ : |p.hi| ≤ B)
+theorem ddMul_hi₃ (b : Build) {x y p : DD ℝ} (hx : x.Ok) (hy : y.Ok) (hp : p.Ok) {A B C : ℝ} (h₁ : |y.hi| ≤ A)
+    (h₂ : |p.hi| ≤ B)
     (h₃ : B ≤ 1) (h : 1.0003 * (A * B) ≤ C) : |(b.ddMul (b.ddMul x y) p).hi| ≤ C * |x.hi| + 20 * η := by
   have k₁ := (ddMul_hi b hx hy).1
   have k₂ := (ddMul_hi b (b.ddMul_err hx hy).1 hp).1
@@ -193,7 +197,8 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
       calc _ ≤ (0.012281 : ℝ) ^ (2 * 5 + 3) / ((2 * 5 + 3).factorial : ℝ) := by gcongr
         _ ≤ _ := by norm_num [Nat.factorial]
     have split : o.val - sin r.val = (o.val - (r.val + y₂.val))
-        + (y₂.val - r.val * r.val ^ 2 * (-(1 / 6) + r.val ^ 2 * (1 / 120 + r.val ^ 2 * G))) - (sin r.val - sinSum 6 r.val) := by
+        + (y₂.val - r.val * r.val ^ 2 * (-(1 / 6) + r.val ^ 2 * (1 / 120 + r.val ^ 2 * G)))
+          - (sin r.val - sinSum 6 r.val) := by
       rw [← S]; ring
     rw [split]
     refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
@@ -209,7 +214,8 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
         _ ≤ _ := by norm_num [Nat.factorial]
     have e := c₄.err
     rw [S] at e
-    have split : (b.ddMul z q₃).val - (cos r.val - 1) = ((b.ddMul z q₃).val - (cosSum 7 r.val - 1)) - (cos r.val - cosSum 7 r.val) := by
+    have split : (b.ddMul z q₃).val - (cos r.val - 1)
+      = ((b.ddMul z q₃).val - (cosSum 7 r.val - 1)) - (cos r.val - cosSum 7 r.val) := by
       ring
     rw [split]
     refine (abs_sub _ _).trans ?_
@@ -218,7 +224,7 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
     have k₁ := o₁.val_le
     have k₂ : |r.hi| ≤ |o.val| + (|o.val - (r.val + y₂.val)| + |r.lo| + |y₂.val|) := by
       calc |r.hi| = |o.val - ((o.val - (r.val + y₂.val)) + r.lo + y₂.val)| := by unfold DD.val; congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (add_le_add le_rfl ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)))
+        _ ≤ _ := (abs_sub _ _).trans (add_le_add le_rfl (abs_add_three _ _ _))
     have k₃ := hr.small
     have k₄ := t₂.ok.val_le
     rw [UU_val] at o₂
@@ -276,7 +282,7 @@ theorem fullRotate_err (b : Build) {x y cm sr q : DD ℝ} {A B C S H : ℝ} (hx 
     have e₁ := hp.err
     have e₂ := hq.err
     calc _ = |(o.val - (p.val + q.val)) + (p.val - A * C) + (q.val - B * S)| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+      _ ≤ _ := abs_add_three _ _ _
       _ ≤ _ := by linarith
   have o₄ : |o.hi| ≤ 0.01237 := ((⟨o₁, o₃⟩ : o.Near _ _).hi_le v₁).trans (by norm_num)
   have last : Leads x.hi o.hi ∧ |x.hi| + |o.hi| ≤ 1000 * |x.hi + o.hi| + Build.slack := by
@@ -292,7 +298,7 @@ theorem fullRotate_err (b : Build) {x y cm sr q : DD ℝ} {A B C S H : ℝ} (hx 
   rw [UU_val] at r₂
   have e := hx.err
   calc _ = |((b.ddAddBig x o).val - (x.val + o.val)) + (x.val - A) + (o.val - (A * C + B * S))| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+    _ ≤ _ := abs_add_three _ _ _
     _ ≤ _ := by linarith
 
 /-- **The full kernel**: within `183·U²` and the reduction's error, in every build. -/
@@ -328,7 +334,8 @@ theorem fullTrig_err (b : Build) (cosine : Bool) {x : DD ℝ} (hx : x.Ok) (hx' :
     have q' := ddMul_hi b b₁.ok k₁.ok
     obtain ⟨o₁, o₂⟩ := fullRotate_err b a₁ (abs_sin_le_one a) (abs_cos_le_one a) (a₂.imp (fun h => h.1) id) (hi0 b₁ b₂)
       k₂ C₁ S₁ q q'.1 q'.2 k₃ k₄
-    have e : b.fullTrig false x = b.ddAddBig (b.sinTable n) (b.ddAdd (b.ddMul (b.sinTable n) c) (b.ddMul (b.sinTable (n + 64)) s)) := rfl
+    have e : b.fullTrig false x
+      = b.ddAddBig (b.sinTable n) (b.ddAdd (b.ddMul (b.sinTable n) c) (b.ddMul (b.sinTable (n + 64)) s)) := rfl
     rw [e]
     refine ⟨o₁, ?_⟩
     simp only [Bool.false_eq_true, ite_false, zero_mul]

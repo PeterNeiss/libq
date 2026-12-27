@@ -172,7 +172,8 @@ def tanCore (Mag KMax : ℕ) (x : ℚ) (W : ℕ) : Approx :=
   tanQuotient (W + KMax + 14) KMax sn.value cs.value sn.error cs.error
 
 /-- The code's bound `(M + 1)·a²/2^16` for `a` from `1 + |t|` in 1/256. -/
-theorem units_bound {a M : ℕ} {t : ℝ} (t₀ : 0 ≤ t) (M₁ : (M : ℝ) ≤ 20) (a₁ : 256 * (1 + t) ≤ a) (a₂ : (a : ℝ) ≤ 256 * (1.004 + t)) :
+theorem units_bound {a M : ℕ} {t : ℝ} (t₀ : 0 ≤ t) (M₁ : (M : ℝ) ≤ 20) (a₁ : 256 * (1 + t) ≤ a)
+    (a₂ : (a : ℝ) ≤ 256 * (1.004 + t)) :
     (M + 1) * (1 + t) ^ 2 ≤ ((a * a * (M + 1) / 2 ^ 16 : ℕ) : ℝ) + 1
       ∧ ((a * a * (M + 1) / 2 ^ 16 : ℕ) : ℝ) ≤ 21.2 * (1 + t) ^ 2 := by
   have h := Nat.lt_div_mul_add (a := a * a * (M + 1)) (b := 2 ^ 16) (by norm_num)
@@ -259,7 +260,8 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
         have : 0 < sin y * Z := by linarith [(abs_le.1 hs).1]
         by_contra hc; push Not at hc; nlinarith
     rw [tan_eq_sin_div_cos]
-    by_cases a : sn < 0 <;> by_cases b : cs < 0 <;> simp only [a, b, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
+    by_cases a : sn < 0 <;> by_cases b : cs
+      < 0 <;> simp only [a, b, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
       eq_iff_iff, iff_true, iff_false, true_and, and_true, Approx.mk.injEq]
     · left
       rw [abs_of_neg (cpos.1 b), abs_of_neg (spos.1 a)] at big

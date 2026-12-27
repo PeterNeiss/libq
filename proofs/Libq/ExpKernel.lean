@@ -61,7 +61,8 @@ theorem evalP_map_range (f : ℕ → ℚ) (n : ℕ) (x : ℝ) :
   induction n generalizing f with
   | zero => simp [evalP]
   | succ n ih =>
-    rw [List.range_succ_eq_map, List.map_cons, List.map_map, evalP, ih, Finset.sum_range_succ', Finset.mul_sum, add_comm]
+    rw [List.range_succ_eq_map, List.map_cons, List.map_map, evalP, ih, Finset.sum_range_succ', Finset.mul_sum,
+      add_comm]
     simp only [pow_zero, one_mul, Function.comp]
     congr 1
     refine Finset.sum_congr rfl fun k _ => ?_
@@ -107,7 +108,8 @@ theorem expFit_err {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : 
     rw [expTaylor, evalP_map_range]
     refine Finset.sum_congr rfl fun k _ => ?_
     push_cast; ring
-  have rem : |r| ^ (N + 6) * (((N + 6).succ : ℕ) / ((N + 6).factorial * ((N + 6 : ℕ) : ℝ))) ≤ ((expRemainder N : ℚ) : ℝ) := by
+  have rem : |r| ^ (N + 6) * (((N + 6).succ : ℕ) / ((N + 6).factorial * ((N + 6 : ℕ) : ℝ)))
+    ≤ ((expRemainder N : ℚ) : ℝ) := by
     rw [expRemainder, Nat.succ_eq_add_one, Rat.cast_mul, Rat.cast_pow]; push_cast; gcongr
   rw [← e] at t
   have t := abs_le.1 (t.trans rem)
@@ -123,7 +125,8 @@ theorem expFit_err {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : 
 
 /-- `exp_k::Rel`, before `up`. -/
 def expRel (N : ℕ) : ℚ :=
-  (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 * (14144 / 10000) + dyadic (expFit N).err + u * rExp + 1100 / 2 ^ 86
+  (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 * (14144 / 10000) + dyadic (expFit N).err + u * rExp
+    + 1100 / 2 ^ 86
 
 theorem expRel_facts {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) :
     (hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 ≤ 1 / 10000 ∧ 3 / 2 * u ≤ expRel N ∧ expRel N ≤ 1 / 5000 := by
@@ -132,7 +135,8 @@ theorem expRel_facts {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) :
 /-- The computed polynomial against exp at the argument it is given. -/
 theorem expHorner_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : |r| ≤ rExp) :
     |b.horner (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0 - exp r|
-      ≤ ((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) + 1.15 * ((dyadic (expFit N).err : ℚ) : ℝ) * exp r := by
+      ≤ ((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ)
+        + 1.15 * ((dyadic (expFit N).err : ℚ) : ℝ) * exp r := by
   obtain ⟨-, h⟩ := horner_err b (c := fun k => (((expFit N).at k : ℚ) : ℝ)) (a := (expFit N).at) (e := fun _ => 0)
     (by unfold rExp; norm_num) le_rfl (fun _ => le_rfl) hr (z' := r) (by simp) N 0 (fun i _ => by simp)
   have e := polyFrom_getD (expFit N).poly r 0
@@ -190,12 +194,14 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
     have one : |1 - 6497320848556798 / 4503599627370496 * L| ≤ 1 / 2 ^ 50 := by
       rw [hHi, hLo] at l₁ l₂; rw [abs_le]; norm_num at *; constructor <;> linarith
     have e : 6497320848556798 / 4503599627370496 * (x - k * L)
-        = -(t - x * (6497320848556798 / 4503599627370496)) + (t - k) + k * (1 - 6497320848556798 / 4503599627370496 * L) := by
+        = -(t - x * (6497320848556798 / 4503599627370496)) + (t - k)
+          + k * (1 - 6497320848556798 / 4503599627370496 * L) := by
       ring
     have a : |6497320848556798 / 4503599627370496 * (x - k * L)| ≤ 0.50000001 := by
       rw [e]
       calc _ ≤ |-(t - x * (6497320848556798 / 4503599627370496))| + |t - k|
-            + |k * (1 - 6497320848556798 / 4503599627370496 * L)| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
+            + |k * (1 - 6497320848556798 / 4503599627370496 * L)| :=
+              (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
         _ ≤ 1 / 2 ^ 36 + 1 / 2 + 94549 * (1 / 2 ^ 50) := by rw [abs_neg, abs_mul]; gcongr
         _ ≤ _ := by norm_num
     tri
@@ -230,7 +236,8 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
         rw [Int.cast_abs]; norm_num at small ⊢; linarith
       exact_mod_cast this
   rw [first]
-  have w₀ : -(k : ℝ) * (ln2Lo : ℚ) + (-(k : ℝ) * (ln2Hi : ℚ) + x) = (x - k * L) + k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ)) := by
+  have w₀ : -(k : ℝ) * (ln2Lo : ℚ) + (-(k : ℝ) * (ln2Hi : ℚ) + x)
+    = (x - k * L) + k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ)) := by
     ring
   rw [w₀]
   set δ := k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))

@@ -6,9 +6,9 @@ public import Libq.DDInvHypRes
 /-!
 # atan and atan2 of the double-double tier
 
-`atan_reduce`, `lean::angle`, `full::angle`, `kernels::atan` and `kernels::atan2` (include/q/math/detail/dd.hpp): with c = j/64
-nearest n/d, atan(n/d) = atan c + atan t, t = (n − c·d)/(d + c·n), and the angle of the octant is the table's base plus or
-minus atan t.
+`atan_reduce`, `lean::angle`, `full::angle`, `kernels::atan` and `kernels::atan2` (include/q/math/detail/dd.hpp):
+with c = j/64 nearest n/d, atan(n/d) = atan c + atan t, t = (n − c·d)/(d + c·n), and the angle of the octant is the
+table's base plus or minus atan t.
 -/
 
 @[expose] public section
@@ -36,7 +36,8 @@ def angleTable (oct j : ℕ) : DD α := b.ofFixed (angleFixed oct j) 136
 /-- `atan_reduce`'s step: j, the nearest integer to 64·q0. -/
 def atanStep (q0 : α) : ℤ := b.nint (b.rnd (q0 * 64))
 
-/-- `atan_reduce`'s t = (n − c·d)/(d + c·n), c = j/64: the high parts' products exact, the low parts summed in double. -/
+/-- `atan_reduce`'s t = (n − c·d)/(d + c·n), c = j/64: the high parts' products exact, the low parts summed in double.
+-/
 def ddAtanT (n d : DD α) (j : ℤ) : DD α :=
   let c : α := (j : α) / 64
   let p := b.twoProd c d.hi
@@ -62,7 +63,8 @@ def leanAngle (t base : DD α) (side : α) : DD α :=
   b.fastTwoSum s.hi (b.rnd (b.rnd (s.lo + base.lo)
     + side * b.rnd (t.lo - b.prod 64 (b.rnd (th * zh)) (b.horner b.leanAtanCoef zh 5 1))))
 
-/-- `full::angle`: atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))) in double-double but for T, T = 1/9 − z/11 + z²/13 − z³/15. -/
+/-- `full::angle`: atan t = t + t·z·(−1/3 + z·(1/5 + z·(−1/7 + z·T))) in double-double but for T,
+T = 1/9 − z/11 + z²/13 − z³/15. -/
 def fullAngle (t base : DD α) (side : α) : DD α :=
   let z := b.ddSqr t
   let p := b.ddAddBigOne (ddNeg (b.ddInv 7)) (b.rnd (z.hi * b.horner b.fullAtanCoef z.hi 4 4))
@@ -92,7 +94,8 @@ def ddAtan2 (full : Bool) (y x : DD α) : DD α :=
   let n := if ax.hi < ay.hi then ax else ay
   let d := if ax.hi < ay.hi then ay else ax
   if d.hi = 0 then ⟨0, 0⟩
-  else ddTimesSign (b.ddOctant full n d (b.rnd (n.hi / d.hi)) (2 * (if x.hi < 0 then 1 else 0) + (if ax.hi < ay.hi then 1 else 0)))
+  else ddTimesSign
+    (b.ddOctant full n d (b.rnd (n.hi / d.hi)) (2 * (if x.hi < 0 then 1 else 0) + (if ax.hi < ay.hi then 1 else 0)))
     sign
 
 end Machine
@@ -131,19 +134,22 @@ theorem angleTable_near (b : Build) {oct j : ℕ} (hj : j ≤ 64) :
     split_ifs
     · linarith
     · push_cast
-      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136) - ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
+      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136)
+             - ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
             congr 1; ring_nf
         _ ≤ _ := abs_sub _ _
         _ ≤ 1 + (0 + 5) := add_le_add h135 e
         _ = 6 := by norm_num
     · push_cast
-      calc _ = |((piQ 136 : ℝ) - π * 2 ^ 136) - ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
+      calc _ = |((piQ 136 : ℝ) - π * 2 ^ 136)
+             - ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
             congr 1; ring_nf
         _ ≤ _ := abs_sub _ _
         _ ≤ 1 + (0 + 5) := add_le_add p₂ e
         _ = 6 := by norm_num
     · push_cast
-      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136) + ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
+      calc _ = |((piQ 135 : ℝ) - π / 2 * 2 ^ 136)
+             + ((atanFixed 136 ((j : ℤ) * 2 ^ 130) : ℝ) - arctan ((j : ℝ) / 64) * 2 ^ 136)| := by
             congr 1; ring_nf
         _ ≤ _ := abs_add_le _ _
         _ ≤ 1 + (0 + 5) := add_le_add h135 e
@@ -263,7 +269,8 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
     (b.fastTwoSum (b.fastTwoSum d.hi (b.twoProd c n.hi).hi).hi (b.rnd ((b.fastTwoSum d.hi (b.twoProd c n.hi).hi).lo
       + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))).Ok
     ∧ |(b.fastTwoSum (b.fastTwoSum d.hi (b.twoProd c n.hi).hi).hi (b.rnd ((b.fastTwoSum d.hi (b.twoProd c n.hi).hi).lo
-      + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))).val - (d.val + c * n.val)| ≤ 11.1 * (U * U) * d.hi
+      + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))).val - (d.val + c * n.val)|
+        ≤ 11.1 * (U * U) * d.hi
     ∧ 0.999 * d.hi ≤ (b.fastTwoSum (b.fastTwoSum d.hi (b.twoProd c n.hi).hi).hi (b.rnd ((b.fastTwoSum d.hi
       (b.twoProd c n.hi).hi).lo + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))).hi
     ∧ (b.fastTwoSum (b.fastTwoSum d.hi (b.twoProd c n.hi).hi).hi (b.rnd ((b.fastTwoSum d.hi (b.twoProd c n.hi).hi).lo
@@ -343,7 +350,8 @@ theorem tiny670 : (1 : ℝ) / 2 ^ 670 ≤ 1 / 10 ^ 200 := by
 of the high parts, and a little. -/
 theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 / 2 ^ 260 ≤ |y.hi|) (y₁ : |y.hi| ≤ 2 ^ 400)
     (xy : |x.hi| ≤ |y.hi|) :
-    |(b.ddDiv x y).hi| ≤ 20 * (|x.hi| / |y.hi|) + 1 / 10 ^ 190 ∧ |(b.ddDiv x y).lo| ≤ 20 * (|x.hi| / |y.hi|) + 1 / 10 ^ 190 := by
+    |(b.ddDiv x y).hi| ≤ 20 * (|x.hi| / |y.hi|) + 1 / 10 ^ 190
+      ∧ |(b.ddDiv x y).lo| ≤ 20 * (|x.hi| / |y.hi|) + 1 / 10 ^ 190 := by
   have U₀ := U_pos; have hη := η_pos
   set Y := |y.hi| with hY
   have Y₀ : 0 < Y := lt_of_lt_of_le (by positivity) y₀
@@ -487,7 +495,8 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
     (denLo : 0.999 * h ≤ den.hi) (denHi : den.hi ≤ 2.01 * h)
     (zero : num.hi = 0 ∨ (2 : ℝ) ^ (-400 : ℤ) ≤ |num.hi| ∨ P) :
     |(b.ddDiv num den).val - Nt / Dt| ≤ 12 * (U * U) ∧ ((b.ddDiv num den).Ok ∨ (IsDouble (b.ddDiv num den).hi
-      ∧ IsDouble (b.ddDiv num den).lo ∧ |(b.ddDiv num den).hi| ≤ 1 / 2 ^ 135 ∧ |(b.ddDiv num den).lo| ≤ 1 / 2 ^ 135 ∧ P)) := by
+      ∧ IsDouble (b.ddDiv num den).lo ∧ |(b.ddDiv num den).hi| ≤ 1 / 2 ^ 135 ∧ |(b.ddDiv num den).lo| ≤ 1 / 2 ^ 135
+        ∧ P)) := by
   have U₀ := U_pos
   have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   have h₀ : 0 < h := lt_of_lt_of_le (by positivity) h₁
@@ -567,7 +576,8 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
       unfold Machine.ddDiv Machine.fastTwoSum; exact ⟨b.rnd_double _, b.rnd_double _⟩
     refine ⟨?_, .inr ⟨dbl.1, dbl.2, m₁.trans tiny, m₂.trans tiny, hP⟩⟩
     have tv : |(b.ddDiv num den).val| ≤ 2 * (1 / 2 ^ 135) := by
-      unfold DD.val; have := abs_add_le (b.ddDiv num den).hi (b.ddDiv num den).lo; linarith [m₁.trans tiny, m₂.trans tiny]
+      unfold DD.val; have :=
+        abs_add_le (b.ddDiv num den).hi (b.ddDiv num den).lo; linarith [m₁.trans tiny, m₂.trans tiny]
     have tsb : |Nt / Dt| ≤ 9.3 * (U * U) := by
       rw [abs_div, abs_of_pos Dt₀, div_le_iff₀ Dt₀]
       have k₁ : |num.val| ≤ 0.001 * (U * U) * h := by
@@ -621,7 +631,8 @@ theorem atanT_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {j : ℤ} (
   obtain ⟨numOk, numE⟩ := atanNum_err b hn hd cd c₀ c₁ n₀ nd d₁' small'
   obtain ⟨denOk, denE, denLo, denHi⟩ := atanDen_err b hn hd cd c₀ c₁ n₀ nd d₁'
   have key : b.ddAtanT n d j = b.ddDiv (b.twoSum (b.twoSum n.hi (-(b.twoProd c d.hi).hi)).hi
-      (b.rnd ((b.twoSum n.hi (-(b.twoProd c d.hi).hi)).lo + b.rnd (n.lo - b.rnd ((b.twoProd c d.hi).lo + b.prod 62 c d.lo)))))
+      (b.rnd ((b.twoSum n.hi (-(b.twoProd c d.hi).hi)).lo
+        + b.rnd (n.lo - b.rnd ((b.twoProd c d.hi).lo + b.prod 62 c d.lo)))))
       (b.fastTwoSum (b.fastTwoSum d.hi (b.twoProd c n.hi).hi).hi (b.rnd ((b.fastTwoSum d.hi (b.twoProd c n.hi).hi).lo
         + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))) := rfl
   rw [key]

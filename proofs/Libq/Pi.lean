@@ -56,13 +56,15 @@ theorem atanSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (atanSum n) (∑ k ∈ ra
 
 /-- A partial sum errs by at most the first term left out. -/
 theorem atan_sub_atanSum (n : ℕ) {x : ℝ} (hx : 0 ≤ x) : |arctan x - atanSum n x| ≤ x ^ (2 * n + 1) / (2 * n + 1) := by
-  have geo : ∀ y : ℝ, (1 + y ^ 2)⁻¹ - ∑ k ∈ range n, (-y ^ 2) ^ k = (-1) ^ n * (y ^ (2 * n) * (1 + y ^ 2)⁻¹) := fun y => by
+  have geo : ∀ y : ℝ, (1 + y ^ 2)⁻¹ - ∑ k ∈ range n, (-y ^ 2) ^ k = (-1) ^ n * (y ^ (2 * n) * (1 + y ^ 2)⁻¹) :=
+    fun y => by
     have h₀ : (1 + y ^ 2) ≠ 0 := by positivity
     have h := mul_neg_geom_sum (-y ^ 2) n
     have e : (∑ k ∈ range n, (-y ^ 2) ^ k) = (1 - (-y ^ 2) ^ n) * (1 + y ^ 2)⁻¹ := by
       rw [← h]; field_simp; ring
     rw [e, neg_pow, ← pow_mul]; ring
-  have d₁ : ∀ y, HasDerivAt (fun y => (-1) ^ n * (arctan y - atanSum n y)) (y ^ (2 * n) * (1 + y ^ 2)⁻¹) y := fun y => by
+  have d₁ : ∀ y, HasDerivAt (fun y => (-1) ^ n * (arctan y - atanSum n y)) (y ^ (2 * n) * (1 + y ^ 2)⁻¹) y :=
+    fun y => by
     have h := ((hasDerivAt_arctan' y).sub (atanSum_deriv n y)).const_mul ((-1 : ℝ) ^ n)
     rw [geo, ← mul_assoc, ← pow_add, Even.neg_one_pow ⟨n, rfl⟩, one_mul] at h
     exact h

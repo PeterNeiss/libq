@@ -17,14 +17,17 @@ open Real
 theorem hyp_move (cosine : Bool) {a x d : ℝ} (h : |a - x| ≤ d) (hd : d ≤ 1 / 1000) :
     |hyp cosine a - hyp cosine x| ≤ cosh a * (1.001 * d) := by
   have m₁ := exp_mul_move (c := 1) zero_le_one le_rfl h hd
-  have m₂ := exp_mul_move (c := 1) (x := -x) (x' := -a) zero_le_one le_rfl (by rw [← abs_neg]; convert h using 2; ring) hd
+  have m₂ :=
+    exp_mul_move (c := 1) (x := -x) (x' := -a) zero_le_one le_rfl (by rw [← abs_neg]; convert h using 2; ring) hd
   simp only [one_mul] at m₁ m₂
   unfold hyp
   split_ifs
-  · rw [cosh_eq, cosh_eq, show (exp a + exp (-a)) / 2 - (exp x + exp (-x)) / 2 = ((exp a - exp x) + (exp (-a) - exp (-x))) / 2 by ring,
+  · rw [cosh_eq, cosh_eq, show (exp a + exp (-a)) / 2 - (exp x + exp (-x)) / 2
+      = ((exp a - exp x) + (exp (-a) - exp (-x))) / 2 by ring,
       abs_div, abs_two]
     linarith [abs_add_le (exp a - exp x) (exp (-a) - exp (-x))]
-  · rw [sinh_eq, sinh_eq, cosh_eq, show (exp a - exp (-a)) / 2 - (exp x - exp (-x)) / 2 = ((exp a - exp x) - (exp (-a) - exp (-x))) / 2 by ring,
+  · rw [sinh_eq, sinh_eq, cosh_eq, show (exp a - exp (-a)) / 2 - (exp x - exp (-x)) / 2
+      = ((exp a - exp x) - (exp (-a) - exp (-x))) / 2 by ring,
       abs_div, abs_two]
     linarith [abs_sub (exp a - exp x) (exp (-a) - exp (-x))]
 
@@ -48,7 +51,8 @@ theorem tanh_move {a x d : ℝ} (h : |a - x| ≤ d) (hd : d ≤ 1 / 1000) : |tan
     have m₁ := abs_exp_sub_one_le (h.trans hd)
     have m₂ := abs_exp_sub_one_le (d := -(a - x)) (by rw [abs_neg]; exact h.trans hd)
     rw [abs_neg] at m₂
-    rw [sinh_eq, show (exp (a - x) - exp (-(a - x))) / 2 = ((exp (a - x) - 1) - (exp (-(a - x)) - 1)) / 2 by ring, abs_div, abs_two]
+    rw [sinh_eq, show (exp (a - x) - exp (-(a - x))) / 2
+      = ((exp (a - x) - 1) - (exp (-(a - x)) - 1)) / 2 by ring, abs_div, abs_two]
     linarith [abs_sub (exp (a - x) - 1) (exp (-(a - x)) - 1)]
   rw [e, abs_div, abs_of_pos (by linarith : 0 < cosh a * cosh x)]
   exact (div_le_self (abs_nonneg _) c).trans s
@@ -79,8 +83,10 @@ theorem hypBound_ge (b : Build) {Rel Abs : ℝ} (v : ℝ) (hR : 0 ≤ Rel) (hA :
     rw [U_val] at *; linarith
 
 /-- sinh or cosh from a value within 1.187 of its bound, and the input's rounding times |v| + 1. -/
-theorem hyp_fp (b : Build) (cosine : Bool) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {v B : ℝ} (hv : IsDouble v) (hB : IsDouble B)
-    (h₀ : 2 ^ (-500 : ℤ) ≤ B) (hU : U * |v| ≤ B) (hx : |rd.double b x| ≤ 1100) (close : |v - hyp cosine (rd.double b x)| ≤ 1.187 * B) :
+theorem hyp_fp (b : Build) (cosine : Bool) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {v B : ℝ} (hv : IsDouble v)
+    (hB : IsDouble B)
+    (h₀ : 2 ^ (-500 : ℤ) ≤ B) (hU : U * |v| ≤ B) (hx : |rd.double b x| ≤ 1100)
+    (close : |v - hyp cosine (rd.double b x)| ≤ 1.187 * B) :
     KernelResult v (b.fpInputBound rd B (rd.double b x) (b.rnd (|v| + 1))) (hyp cosine x) := by
   have hη := η_pos
   have v₀ := abs_nonneg v
@@ -120,7 +126,8 @@ theorem hyp_fp (b : Build) (cosine : Bool) {x : ℚ} {rd : Reading} (hrd : rd.Fi
       _ ≤ _ := by have : 0 ≤ X * b.rnd (|v| + 1) := by positivity
                   linarith
 
-/-- The sizes of `exp_k`'s hyperbolics at the output's target, and their constants. `sharp` says which form sinh takes. -/
+/-- The sizes of `exp_k`'s hyperbolics at the output's target, and their constants. `sharp` says which form sinh takes.
+-/
 structure HypSize where
   N : ℕ
   NS : ℕ
@@ -154,7 +161,8 @@ noncomputable def hypAttemptBound (b : Build) (size : HypSize) (cosine : Bool) (
   b.fpInputBound rd (if cosine then b.expBound size.CoshRel |v| else if size.sharp then b.expBound size.SinhRel |v|
     else b.hypBound size.SinhRel size.SinhAbs v) (rd.double b x) (b.rnd (|v| + 1))
 
-theorem hyp_kernel (b : Build) (size : HypSize) (cosine : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {rd : Reading} (hrd : rd.Fits x) :
+theorem hyp_kernel (b : Build) (size : HypSize) (cosine : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {rd : Reading}
+    (hrd : rd.Fits x) :
     KernelResult (hypValue b size cosine (rd.double b x)) (hypAttemptBound b size cosine x rd) (hyp cosine x) := by
   obtain ⟨d, r⟩ := reading_le b hrd hx
   have r : |rd.double b x| ≤ 701 := by linarith
@@ -292,10 +300,12 @@ theorem ddHypRel_ge (b : Build) {Rel Red C K M : ℝ} (h₁ : 0 ≤ Rel) (h₂ :
 
 noncomputable def ddHypValue (b : Build) (cosine : Bool) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
   b.ddHyp (b.ddExpK full) cosine (b.ddRead x rd)
-noncomputable def ddHypAttemptBound (b : Build) (size : DdHypSize) (cosine : Bool) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
+noncomputable def ddHypAttemptBound (b : Build) (size : DdHypSize) (cosine : Bool) (x : ℚ) (rd : DdReading)
+    (full : Bool) : ℝ :=
   let X := b.ddRead x rd
   let v := ddHypValue b cosine x rd full
-  b.ddInputBound rd (b.ddHypBound cosine (size.exp.Rel full) (size.exp.Red full) size.C size.K X.hi v.hi) X.hi (b.rnd (|v.hi| + 1))
+  b.ddInputBound rd (b.ddHypBound cosine (size.exp.Rel full) (size.exp.Red full) size.C size.K X.hi v.hi) X.hi
+    (b.rnd (|v.hi| + 1))
 
 theorem DdExpSize.nonneg (size : DdExpSize) (full : Bool) : 0 ≤ size.Rel full ∧ 0 ≤ size.Red full := by
   have := U_pos
@@ -405,7 +415,8 @@ theorem ddHyp_result (b : Build) (size : DdHypSize) (cosine : Bool) {x : ℚ} (h
       _ ≤ _ := by have : 0 ≤ ρ * b.rnd (|v.hi| + 1) := by positivity
                   linarith
 
-noncomputable def ddTanhValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ := b.ddTanh (b.ddExpK full) (b.ddRead x rd)
+noncomputable def ddTanhValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
+  b.ddTanh (b.ddExpK full) (b.ddRead x rd)
 noncomputable def ddTanhAttemptBound (b : Build) (size : DdHypSize) (x : ℚ) (rd : DdReading) (full : Bool) : ℝ :=
   let X := b.ddRead x rd
   b.ddInputBound rd (b.ddTanhBound (size.exp.Rel full) (size.exp.Red full) size.C size.K X.hi) X.hi 1
@@ -433,7 +444,8 @@ theorem ddTanh_result (b : Build) (size : DdHypSize) {x : ℚ} (hx : |(x : ℝ)|
     have a₂ := rnd_ge b s₀
     have a₃ := b.rnd_nonneg s₀
     have a₄ := rnd_ge b (mul_nonneg a₃ (by linarith [size.hK] : 0 ≤ size.K))
-    have a₅ : b.rnd (b.prod 38 R (1 / 2) + size.C) * 1 * (1 - U) ≤ b.rnd (b.prod 38 R (1 / 2) + size.C) * size.K * (1 - U) := by
+    have a₅ : b.rnd (b.prod 38 R (1 / 2) + size.C) * 1 * (1 - U)
+      ≤ b.rnd (b.prod 38 R (1 / 2) + size.C) * size.K * (1 - U) := by
       gcongr
       · rw [U_val]; norm_num
       · exact size.hK
@@ -477,9 +489,10 @@ theorem standIn_store_neg {o : Out} {KMax : ℕ} {y : ℝ} (hK : o.policy = .wra
   cases hp : o.policy <;> simp_all
 
 set_option maxHeartbeats 1000000 in
-/-- **sinh and cosh store the same result in every build**, for `|x| ≤ 700`, under exp's conditions on the output, here at
-both of its ends for sinh. -/
-theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {E KMax W : ℕ} (hE : 1 ≤ E) (hE' : E ≤ 32)
+/-- **sinh and cosh store the same result in every build**, for `|x| ≤ 700`, under exp's conditions on the output,
+here at both of its ends for sinh. -/
+theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {E KMax W : ℕ} (hE : 1 ≤ E)
+    (hE' : E ≤ 32)
     (hd : x.den ≤ 2 ^ (64 * E)) (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     (hK : o.policy = .wrap → |hyp cosine x| < 2 ^ KMax)
     (hK₁ : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
@@ -506,7 +519,8 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
       change b.ddAnswer o false t.lo t.hi t.margin (b.ddHyp (b.ddExpK full) cosine (b.ddRead x t.ddRd)) _ = _ at h
       rw [z] at h
       cases h
-  have kernel : t.dbl = true → ∀ b, KernelResult (hypValue b size cosine (t.rd.double b x)) (hypAttemptBound b size cosine x t.rd)
+  have kernel : t.dbl = true
+    → ∀ b, KernelResult (hypValue b size cosine (t.rd.double b x)) (hypAttemptBound b size cosine x t.rd)
       (hyp cosine x) := fun hb b => hyp_kernel b size cosine hx (t.hdbl hb).2
   have hx₁ : |(x : ℝ)| ≤ 1024 := by linarith
   refine one_input_at t (by simp) kernel (fun hb b full => ddHyp_result b ddSize cosine (near hb) (t.hdd hb).2.1 full)
@@ -521,7 +535,8 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
         simpa [Out.settle, Out.decide, ha] using hj
       rw [← e, ha]
       have sign : (0 ≤ x.num) ↔ (0 : ℝ) ≤ x := by rw [Rat.num_nonneg]; exact_mod_cast Iff.rfl
-      change o.store (o.exactIndex (if cosine = true ∨ 0 ≤ x.num then 1 else -1) (-(KMax + 2))) = o.correct (hyp cosine x)
+      change o.store (o.exactIndex (if cosine = true ∨ 0 ≤ x.num then 1 else -1) (-(KMax + 2)))
+        = o.correct (hyp cosine x)
       by_cases hs : cosine = true ∨ 0 ≤ x.num
       · have p : 0 ≤ hyp cosine x := by
           unfold hyp; split_ifs with hc
@@ -545,7 +560,8 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
     have V₁ : W + 128 ≤ V := by split_ifs at hV' <;> omega
     rcases hypCore_spec cosine KMax (by omega : 16 ≤ V) hx₁ with ⟨ha, -⟩ | ⟨h₁, h₂, h₃⟩
     · left; rw [ha]; simp [Out.decide]
-    have err : 2 * ((hypCore cosine KMax x V).error : ℝ) * 2 ^ (-(hypCore cosine KMax x V).scale) ≤ 400 * 2 ^ (-((V + 10 : ℕ) : ℤ)) := by
+    have err : 2 * ((hypCore cosine KMax x V).error : ℝ) * 2 ^ (-(hypCore cosine KMax x V).scale)
+      ≤ 400 * 2 ^ (-((V + 10 : ℕ) : ℤ)) := by
       rw [h₃]
       have : ((hypCore cosine KMax x V).error : ℝ) ≤ 200 := by exact_mod_cast h₂
       gcongr; linarith

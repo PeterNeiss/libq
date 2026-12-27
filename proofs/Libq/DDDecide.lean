@@ -53,7 +53,8 @@ structure DdConsts (o : Out) (lo hi margin : ℝ) : Prop where
   lo_le : lo + 256 ≤ o.first
   hi_ge : o.last + 256 ≤ hi
   most_le : Machine.ddMost lo hi ≤ 2 ^ 95
-  margin_ge : 0.99 * ((if o.Dyadic then 0 else Machine.ddMost lo hi / 2 ^ 100) + (Machine.ddMost lo hi * U + 2) * (2 * U)) ≤ margin
+  margin_ge : 0.99
+    * ((if o.Dyadic then 0 else Machine.ddMost lo hi / 2 ^ 100) + (Machine.ddMost lo hi * U + 2) * (2 * U)) ≤ margin
 
 /-! ## The factor -/
 
@@ -64,7 +65,8 @@ theorem partDD_pow (b : Build) (a : ℕ) : b.partDD (2 ^ a) = ⟨2 ^ a, 0⟩ := 
   · obtain ⟨s₁, s₂⟩ := intDD_spec b (n := ((2 ^ a : ℕ) : ℤ)) (by rw [Nat.abs_cast]; exact_mod_cast h.le)
     have hi : (b.intDD ((2 ^ a : ℕ) : ℤ)).hi = 2 ^ a := by
       change b.rnd _ = _
-      have : (((((2 ^ a : ℕ) : ℤ) - ((2 ^ a : ℕ) : ℤ) % 2 ^ 32 : ℤ) : ℝ) + ((((2 ^ a : ℕ) : ℤ) % 2 ^ 32 : ℤ) : ℝ)) = 2 ^ a := by
+      have : (((((2 ^ a : ℕ) : ℤ) - ((2 ^ a : ℕ) : ℤ) % 2 ^ 32 : ℤ) : ℝ) + ((((2 ^ a : ℕ) : ℤ) % 2 ^ 32 : ℤ) : ℝ))
+        = 2 ^ a := by
         push_cast; ring
       rw [this]; exact b.rnd_eq pa
     have lo : (b.intDD ((2 ^ a : ℕ) : ℤ)).lo = 0 := by
@@ -92,7 +94,8 @@ theorem log2_lt_of_pow {n k : ℕ} (h : n < 2 ^ k) (hn : 0 < n) : n.log2 < k := 
 
 /-- On a dyadic notch the factor is exact; else it is within `26·U²`. -/
 theorem ddFactor_spec (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2 ^ 256) :
-    (b.ddFactor o).Ok ∧ |(b.ddFactor o).val - o.factor| ≤ 25.7 / 2 ^ 106 * o.factor ∧ (o.Dyadic → (b.ddFactor o).hi = o.factor)
+    (b.ddFactor o).Ok ∧ |(b.ddFactor o).val - o.factor| ≤ 25.7 / 2 ^ 106 * o.factor
+      ∧ (o.Dyadic → (b.ddFactor o).hi = o.factor)
       ∧ 2 ^ (-256 : ℤ) ≤ o.factor ∧ o.factor ≤ 2 ^ (256 : ℤ) := by
   obtain ⟨a₁, a₂⟩ := partDD_spec b o.q
   obtain ⟨c₁, c₂⟩ := partDD_spec b o.p
@@ -102,7 +105,8 @@ theorem ddFactor_spec (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q <
   have qb : (o.q : ℝ) ≤ 2 ^ 256 := by exact_mod_cast q₁.le
   have f₀ := o.factor_pos
   have qa : |(o.q : ℝ)| = o.q := abs_of_pos (by linarith)
-  obtain ⟨r₁, r₂⟩ := ratio_near b (n := o.q) (d := o.p) (e := 2) (f := 2) (g := 4) a₁ c₁ (.inr (by rw [qa]; exact qr)) pr pb
+  obtain ⟨r₁, r₂⟩ :=
+    ratio_near b (n := o.q) (d := o.p) (e := 2) (f := 2) (g := 4) a₁ c₁ (.inr (by rw [qa]; exact qr)) pr pb
     (by rw [qa]; exact a₂) c₂ (by norm_num) (by norm_num) (by norm_num)
   refine ⟨r₁, ?_, fun hd => ?_, ?_, ?_⟩
   · change |(b.ddFactor o).val - o.factor| ≤ _ * |o.factor| at r₂
@@ -172,20 +176,23 @@ theorem bound_small (b : Build) {o : Out} {inRange : Bool} {lo hi margin c bound
     have h₄ : |1 - d| ≤ 0.491 := by tri
     tri
 
-/-- A pair as the operations leave it, or one so far below every notch that its parts' ratio does not matter: halving may
-round a low part next to the least doubles. -/
+/-- A pair as the operations leave it, or one so far below every notch that its parts' ratio does not matter:
+halving may round a low part next to the least doubles. -/
 def DD.Fair (x : DD ℝ) : Prop :=
   x.Ok ∨ (IsDouble x.hi ∧ IsDouble x.lo ∧ |x.hi| ≤ 2 ^ (-500 : ℤ) ∧ |x.lo| ≤ 2 ^ (-500 : ℤ))
 instance {x : DD ℝ} : Coe x.Ok x.Fair := ⟨.inl⟩
 
 /-- The product of so small a pair and a factor of at most 2^257. -/
-theorem ddMul_tiny (b : Build) {x y : DD ℝ} (h₁ : |x.hi| ≤ 2 ^ (-500 : ℤ)) (h₂ : |x.lo| ≤ 2 ^ (-500 : ℤ)) (h₃ : |y.hi| ≤ 2 ^ (257 : ℤ))
-    (h₄ : |y.lo| ≤ 2 ^ (257 : ℤ)) : |(b.ddMul x y).hi| ≤ 1 / 2 ^ 200 ∧ |(b.ddMul x y).lo| ≤ 1 / 2 ^ 200 ∧ |x.val * y.val| ≤ 1 / 2 ^ 200 := by
+theorem ddMul_tiny (b : Build) {x y : DD ℝ} (h₁ : |x.hi| ≤ 2 ^ (-500 : ℤ)) (h₂ : |x.lo| ≤ 2 ^ (-500 : ℤ))
+    (h₃ : |y.hi| ≤ 2 ^ (257 : ℤ))
+    (h₄ : |y.lo| ≤ 2 ^ (257 : ℤ)) :
+    |(b.ddMul x y).hi| ≤ 1 / 2 ^ 200 ∧ |(b.ddMul x y).lo| ≤ 1 / 2 ^ 200 ∧ |x.val * y.val| ≤ 1 / 2 ^ 200 := by
   obtain ⟨ε, hε⟩ : ∃ ε : ℝ, ε = 1 / 2 ^ 240 := ⟨_, rfl⟩
   have le : (2 : ℝ) ^ (-500 : ℤ) * 2 ^ (257 : ℤ) ≤ ε := by
     have e : (1 : ℝ) / 2 ^ 240 = 2 ^ (-240 : ℤ) := by rw [zpow_neg, one_div]; rfl
     rw [hε, e, ← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-  have pr : ∀ {p q : ℝ}, |p| ≤ 2 ^ (-500 : ℤ) → |q| ≤ 2 ^ (257 : ℤ) → |p * q| ≤ ε := fun hp hq => (abs_mul_le hp hq).trans le
+  have pr : ∀ {p q : ℝ}, |p| ≤ 2 ^ (-500 : ℤ) → |q| ≤ 2 ^ (257 : ℤ) → |p * q| ≤ ε :=
+    fun hp hq => (abs_mul_le hp hq).trans le
   have ηε : η ≤ ε := by
     have e : (1 : ℝ) / 2 ^ 240 = 2 ^ (-240 : ℤ) := by rw [zpow_neg, one_div]; rfl
     rw [hε, e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -223,7 +230,8 @@ theorem ddMul_tiny (b : Build) {x y : DD ℝ} (h₁ : |x.hi| ≤ 2 ^ (-500 : ℤ
     refine a₇.trans ?_; norm_num; linarith
   · have e : x.val * y.val = x.hi * y.hi + x.hi * y.lo + x.lo * y.hi + x.lo * y.lo := by unfold DD.val; ring
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    refine (abs_add_le _ _).trans
+      ((add_le_add (abs_add_three _ _ _) le_rfl).trans ?_)
     have := pr h₁ h₄; have := pr h₂ h₃; have := pr h₂ h₄
     linarith
 
@@ -247,7 +255,8 @@ theorem ddFactor_ge (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2
   linarith
 
 /-- The computed value index, as near as the margin counts it up to an index of `m`, whatever `m` is. -/
-theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2 ^ 256) {v : DD ℝ} (hv : v.Fair) {m : ℝ}
+theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2 ^ 256) {v : DD ℝ} (hv : v.Fair)
+    {m : ℝ}
     (m₀ : 0 ≤ m) : ∃ δ, |(b.ddValueIndex o v).val - v.val * o.factor| ≤ δ ∧ IsDouble (b.ddValueIndex o v).hi
       ∧ |(b.ddValueIndex o v).lo| ≤ U * |(b.ddValueIndex o v).hi| + U ∧
       (|(b.ddValueIndex o v).hi| ≤ 1.001 * m + 1 / 2 → δ ≤ 3 / 4 * (if o.Dyadic then 0 else m / 2 ^ 100) + U / 4)
@@ -296,12 +305,14 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
       · rw [U_val]; tri
       · change |b.rnd (v.hi * f)| ≤ _; tri
     · have sb : |s.hi| ≤ 2 ^ (257 : ℤ) ∧ |s.lo| ≤ 2 ^ (257 : ℤ) := by
-        have e : (2 : ℝ) ^ (257 : ℤ) = 2 * 2 ^ (256 : ℤ) := by rw [show (257 : ℤ) = 256 + 1 by norm_num, zpow_add_one₀ (by norm_num)]; ring
+        have e : (2 : ℝ) ^ (257 : ℤ) = 2 * 2 ^ (256 : ℤ) := by
+          rw [show (257 : ℤ) = 256 + 1 by norm_num, zpow_add_one₀ (by norm_num)]; ring
         have l := s₁.small
         rw [U_val] at l
         rw [e]; constructor <;> linarith
       obtain ⟨t₁, t₂, t₃⟩ := ddMul_tiny b v₁ v₂ sb.1 sb.2
-      change ∃ δ, |(b.ddMul v s).val - v.val * f| ≤ δ ∧ IsDouble (b.ddMul v s).hi ∧ |(b.ddMul v s).lo| ≤ U * |(b.ddMul v s).hi| + U ∧
+      change ∃ δ, |(b.ddMul v s).val - v.val * f| ≤ δ ∧ IsDouble (b.ddMul v s).hi
+        ∧ |(b.ddMul v s).lo| ≤ U * |(b.ddMul v s).hi| + U ∧
         (|(b.ddMul v s).hi| ≤ 1.001 * m + 1 / 2 → δ ≤ 3 / 4 * (m / 2 ^ 100) + U / 4)
         ∧ (|v.val * f| ≤ m + 0.412 → |(b.ddMul v s).hi| ≤ 1.001 * m + 1 / 2)
       have t₄ := t₁.trans small₁; have t₅ := t₂.trans small₁; have t₆ := t₃.trans small₁
@@ -354,7 +365,8 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
   · obtain ⟨t₁, t₂⟩ := b.ddMul_err hv s₁
     change (b.ddMul v s).Ok at t₁
     change |(b.ddMul v s).val - v.val * s.val| ≤ _ at t₂
-    change ∃ δ, |(b.ddMul v s).val - v.val * f| ≤ δ ∧ IsDouble (b.ddMul v s).hi ∧ |(b.ddMul v s).lo| ≤ U * |(b.ddMul v s).hi| + U ∧
+    change ∃ δ, |(b.ddMul v s).val - v.val * f| ≤ δ ∧ IsDouble (b.ddMul v s).hi
+      ∧ |(b.ddMul v s).lo| ≤ U * |(b.ddMul v s).hi| + U ∧
       (|(b.ddMul v s).hi| ≤ 1.001 * m + 1 / 2 → δ ≤ 3 / 4 * (m / 2 ^ 100) + U / 4)
       ∧ (|v.val * f| ≤ m + 0.412 → |(b.ddMul v s).hi| ≤ 1.001 * m + 1 / 2)
     have hv₁ := hv.hi_le
@@ -383,10 +395,11 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
       tri [abs_nonneg (b.ddMul v s).hi]
     · tri [abs_nonneg (v.val * f), abs_nonneg (b.ddMul v s).val]
 
-/-- **The decision on a kernel's result**: what it decides is the rounded index of every value within 2^-54 of a notch of
-the true one. -/
+/-- **The decision on a kernel's result**: what it decides is the rounded index of every value within 2^-54 of a notch
+of the true one. -/
 theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} (h : DdConsts o lo hi margin) {v : DD ℝ}
-    {bound y : ℝ} (hv : v.Fair) (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y) {j : ℤ}
+    {bound y : ℝ} (hv : v.Fair) (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y)
+    {j : ℤ}
     (hj : b.ddTry o inRange lo hi margin v bound = some j) {y' : ℝ} (near : |o.index y' - o.index y| ≤ U / 2) :
     Build.DdInput o margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) bound (b.ddValueIndex o v).hi (b.ddValueIndex o v).lo
       (if o.Dyadic then 0 else Machine.ddMost lo hi / 2 ^ 100) (Machine.ddMost lo hi * U) y' := by
@@ -455,13 +468,15 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
 
 /-- What it decides is right, for the true value and for every one as near as that. -/
 theorem ddTry_sound (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} (h : DdConsts o lo hi margin) {v : DD ℝ}
-    {bound y : ℝ} (hv : v.Fair) (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y) {j : ℤ}
+    {bound y : ℝ} (hv : v.Fair) (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y)
+    {j : ℤ}
     (hj : b.ddTry o inRange lo hi margin v bound = some j) {y' : ℝ} (near : |o.index y' - o.index y| ≤ U / 2) :
     j = round o.mode (o.index y') := b.ddDecide_sound (ddTry_input b h hv b₀ hy hr hj near) hj
 
 /-- **The integer path decides too**, at a precision whose interval is below 2^-54 of a notch, where every value as near
 as that to the true one rounds to one index. -/
-theorem decide_of_near {o : Out} {y : ℝ} {j : ℤ} (sound : ∀ y', |o.index y' - o.index y| ≤ U / 2 → j = round o.mode (o.index y'))
+theorem decide_of_near {o : Out} {y : ℝ} {j : ℤ}
+    (sound : ∀ y', |o.index y' - o.index y| ≤ U / 2 → j = round o.mode (o.index y'))
     {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1) (hn : 2 * a.error * 2 ^ (-a.scale) * o.factor ≤ U / 2) :
     (o.decide a).isSome := by
   obtain ⟨l₁, l₂⟩ := ha.le
@@ -479,7 +494,8 @@ theorem decide_of_near {o : Out} {y : ℝ} {j : ℤ} (sound : ∀ y', |o.index y
   split_ifs <;> simp_all
 
 theorem decide_of_dd (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} (h : DdConsts o lo hi margin) {v : DD ℝ}
-    {bound y : ℝ} (hv : v.Fair) (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y) {j : ℤ}
+    {bound y : ℝ} (hv : v.Fair) (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y)
+    {j : ℤ}
     (hj : b.ddTry o inRange lo hi margin v bound = some j) {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1)
     (hn : 2 * a.error * 2 ^ (-a.scale) * o.factor ≤ U / 2) : (o.decide a).isSome :=
   decide_of_near (fun _ near => ddTry_sound b h hv b₀ hy hr hj near) ha he hn
@@ -522,7 +538,8 @@ theorem quickIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q
 theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} (h : QuickConsts o lo hi margin)
     {v : DD ℝ} {bound y : ℝ} (d₁ : IsDouble v.hi) (d₂ : IsDouble v.lo) (hl : 5 * U * |v.lo| ≤ bound)
     (hy : |v.val - y| ≤ 1.2 * bound) (hr : inRange = true → o.Holds y) {j : ℤ}
-    (hj : b.ddTry o inRange lo hi margin (b.quickPair o v) bound = some j) {y' : ℝ} (near : |o.index y' - o.index y| ≤ U / 2) :
+    (hj : b.ddTry o inRange lo hi margin (b.quickPair o v) bound = some j) {y' : ℝ}
+    (near : |o.index y' - o.index y| ≤ U / 2) :
     ∃ ε W, Build.DdInput o margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) bound (b.ddValueIndex o (b.quickPair o v)).hi
       (b.ddValueIndex o (b.quickPair o v)).lo ε W y' := by
   obtain ⟨p₁, q₁, l₁, l₂⟩ := h
@@ -556,7 +573,8 @@ theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : �
           - (o.index y' - o.index y) := by unfold DD.val; ring
     change |b.rnd (v.hi * f) + b.rnd (v.lo * f) - o.index y'| ≤ _
     rw [split]
-    refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    refine (abs_sub _ _).trans
+      ((add_le_add (abs_add_three _ _ _) le_rfl).trans ?_)
     tri
 
 /-! ## Past an end -/
@@ -571,7 +589,8 @@ theorem round_above {m : Mode} {x : ℝ} {n : ℤ} (h : n + 1 ≤ x) : n < round
 /-- Where a computed index lies past the range by more than its own errors, the true one is past the output's end. -/
 theorem past_end {o : Out} {lo hi t I : ℝ} (hlo : lo + 256 ≤ o.first) (hhi : o.last + 256 ≤ hi)
     (near : |t - I| ≤ 100 + U * |t|) (b : Build)
-    (h : t < b.rnd (lo - b.rnd (Machine.ddMost lo hi / 2 ^ 50)) ∨ b.rnd (hi + b.rnd (Machine.ddMost lo hi / 2 ^ 50)) < t) :
+    (h : t < b.rnd (lo - b.rnd (Machine.ddMost lo hi / 2 ^ 50))
+      ∨ b.rnd (hi + b.rnd (Machine.ddMost lo hi / 2 ^ 50)) < t) :
     (t < lo ∧ I < o.first - 2) ∨ (¬t < lo ∧ o.last + 2 < I) := by
   have hr : (o.first : ℝ) ≤ o.last := by exact_mod_cast o.hr
   have m₁ : -lo ≤ Machine.ddMost lo hi := le_max_left _ _
@@ -600,11 +619,14 @@ theorem past_end {o : Out} {lo hi t I : ℝ} (hlo : lo + 256 ≤ o.first) (hhi :
     rcases abs_cases t with ⟨a, _⟩ | ⟨a, _⟩ <;> rw [a] at n₁ n₂ <;> tri
 
 /-- Where `ddPast` answers, the rounded index lies past an end, and it stores that end. -/
-theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2 ^ 256) (hlo : lo + 256 ≤ o.first)
+theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2 ^ 256)
+    (hlo : lo + 256 ≤ o.first)
     (hhi : o.last + 256 ≤ hi) {v : DD ℝ}
     (hidx : |b.rnd (b.ddValueIndex o v).val| ≤ 2 ^ 100 → |(b.ddValueIndex o v).val - v.val * o.factor| ≤ 1)
-    {bound y : ℝ} (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) {s : Stored} (hs : b.ddPast o lo hi v bound = some s) :
-    o.policy = .clamp ∧ ((s = .slot o.first ∧ o.index y < o.first - 2) ∨ (s = .slot o.last ∧ o.last + 2 < o.index y)) := by
+    {bound y : ℝ} (b₀ : 0 ≤ bound) (hy : |v.val - y| ≤ 1.2 * bound) {s : Stored}
+    (hs : b.ddPast o lo hi v bound = some s) :
+    o.policy = .clamp
+      ∧ ((s = .slot o.first ∧ o.index y < o.first - 2) ∨ (s = .slot o.last ∧ o.last + 2 < o.index y)) := by
   unfold Machine.ddPast at hs
   dsimp only at hs
   split at hs
@@ -634,7 +656,8 @@ theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) 
       calc _ ≤ 1.2 * bound * o.factor := by gcongr
         _ = _ := by ring
     have := abs_add_le ((b.ddValueIndex o v).val - v.val * o.factor) (v.val * o.factor - o.index y)
-    have := abs_add_le (b.rnd (b.ddValueIndex o v).val - (b.ddValueIndex o v).val) ((b.ddValueIndex o v).val - o.index y)
+    have := abs_add_le (b.rnd (b.ddValueIndex o v).val - (b.ddValueIndex o v).val)
+      ((b.ddValueIndex o v).val - o.index y)
     rw [show (b.ddValueIndex o v).val - v.val * o.factor + (v.val * o.factor - o.index y)
       = (b.ddValueIndex o v).val - o.index y by ring] at *
     rw [show b.rnd (b.ddValueIndex o v).val - (b.ddValueIndex o v).val + ((b.ddValueIndex o v).val - o.index y)
@@ -654,7 +677,8 @@ theorem decide_past {o : Out} {y : ℝ} (hp : o.policy = .clamp) (h : o.index y 
   obtain ⟨l₁, l₂⟩ := ha.le
   have f₀ := o.factor_pos
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) →
-      (o.index y < o.first - 2 → o.exactIndex n a.scale < o.first) ∧ (o.last + 2 < o.index y → o.last < o.exactIndex n a.scale) :=
+      (o.index y < o.first - 2 → o.exactIndex n a.scale < o.first)
+        ∧ (o.last + 2 < o.index y → o.last < o.exactIndex n a.scale) :=
     fun n h' => by
       have d : |o.index ((n : ℝ) * 2 ^ (-a.scale)) - o.index y| ≤ 1 / 2 := by
         rw [o.index_eq, o.index_eq, ← sub_mul, abs_mul, abs_of_pos f₀]

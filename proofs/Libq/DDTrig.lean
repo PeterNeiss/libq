@@ -83,7 +83,8 @@ theorem pi_parts : Parts (piPart 0 : ℚ) (piPart 1 : ℚ) (piPart 2 : ℚ) (piP
   · norm_num [piPart]
   · norm_num [piPart]
   · have e := piQ_parts
-    have e' : |((piQ 160 : ℤ) : ℝ) / 2 ^ 160 / 128 - ((piPart 0 : ℚ) + (piPart 1 : ℚ) + (piPart 2 : ℚ) + (piPart 3 : ℚ))|
+    have e' : |((piQ 160 : ℤ) : ℝ) / 2 ^ 160 / 128
+      - ((piPart 0 : ℚ) + (piPart 1 : ℚ) + (piPart 2 : ℚ) + (piPart 3 : ℚ))|
         ≤ 1 / 2 ^ 139 := by have := (Rat.cast_le (K := ℝ)).2 e; push_cast at this; exact this
     have p := piQ_err 160
     have P : (0 : ℝ) < 2 ^ 160 := by positivity
@@ -101,7 +102,8 @@ theorem pi_parts : Parts (piPart 0 : ℚ) (piPart 1 : ℚ) (piPart 2 : ℚ) (piP
   · tri
 
 /-- A product of two integers times a power of two, where both are short. -/
-theorem short_double {k m : ℤ} {e : ℤ} (h : |k| * |m| ≤ 2 ^ 53) (he : -1074 ≤ e) : IsDouble ((k : ℝ) * (m * 2 ^ e)) := by
+theorem short_double {k m : ℤ} {e : ℤ} (h : |k| * |m| ≤ 2 ^ 53) (he : -1074 ≤ e) :
+    IsDouble ((k : ℝ) * (m * 2 ^ e)) := by
   have := isDouble_of_le (m := k * m) (by rwa [abs_mul]) he
   push_cast at this
   rwa [mul_assoc] at this
@@ -190,7 +192,8 @@ theorem cosSum_polyFrom (N : ℕ) (r : ℝ) : polyFrom (fun k => ((cosA k : ℚ)
   rw [← sq, ← pow_mul]; ring
 
 /-- The tails' Horner errors, at the rounded square. -/
-theorem sinTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
+theorem sinTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ))
+    (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
     (|polyFrom (fun k => ((sinA k : ℚ) : ℝ)) z 3 1| ≤ 0.16667
       ∧ |b.horner b.sinCoef z' 3 1 - polyFrom (fun k => ((sinA k : ℚ) : ℝ)) z 3 1| ≤ 0.33334 * U)
     ∧ (|polyFrom (fun k => ((sinA k : ℚ) : ℝ)) z 3 3| ≤ 0.0001985
@@ -204,7 +207,8 @@ theorem sinTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz'
   exact ⟨horner_le h₁ (16667 / 100000) (33334 / 100000) (by decide +kernel),
     horner_le h₃ (1985 / 10000000) (397 / 1000000) (by decide +kernel)⟩
 
-theorem cosTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
+theorem cosTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ))
+    (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
     (|polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 3 2| ≤ 0.041667
       ∧ |b.horner b.cosCoef z' 3 2 - polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 3 2| ≤ 0.083335 * U)
     ∧ (|polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 4 3| ≤ 0.001389
@@ -230,7 +234,7 @@ theorem sin_add_small {p l : ℝ} : |sin (p + l) - (sin p + l)| ≤ |l| * (p ^ 2
   have a₁ := abs_mul_le s₂ c₁
   have a₂ := abs_mul_le c₂ s₃
   rw [e]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+  refine (abs_add_three _ _ _).trans ?_
   have L := abs_nonneg l
   have P := abs_nonneg p
   have sq : |l| ^ 2 = l ^ 2 := sq_abs l
@@ -375,7 +379,8 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
     have m₅ := abs_mul_le zz g₃
     have s₁ : |c * g - p * p * (p * p) * G| ≤ |(c - z * z) * g| + |(z - p * p) * z * g| + |p * p * (z - p * p) * g|
         + |p * p * (p * p) * (g - G)| :=
-      (abs_of_add ((c - z * z) * g + (z - p * p) * z * g + p * p * (z - p * p) * g) (p * p * (p * p) * (g - G)) (by ring)).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
+      (abs_of_add ((c - z * z) * g + (z - p * p) * z * g + p * p * (z - p * p) * g) (p * p * (p * p)
+        * (g - G)) (by ring)).trans (add_le_add (abs_add_three _ _ _) le_rfl)
     have s₂ : |c * g| ≤ |(c - z * z) * g| + |z * z * g| := abs_of_add ((c - z * z) * g) (z * z * g) (by ring)
     rw [hU] at *
     constructor <;> linarith
@@ -583,7 +588,7 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
   have m₁ := abs_mul_le x₂ h₄
   have m₂ := abs_mul_le y₂ h₂'
   have m₃ : |(x.val - A) * (1 + h + tc)| ≤ 1.0001 / 2 ^ 105 * 1.0001 := by
-    refine abs_mul_le hx.err ((abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_))
+    refine abs_mul_le hx.err ((abs_add_three _ _ _).trans ?_)
     rw [abs_one]; linarith
   have m₄ : |(y.val - B) * (rh + ts)| ≤ 1.0001 / 2 ^ 105 * 0.0123 := by
     refine abs_mul_le hy.err ((abs_add_le _ _).trans ?_); linarith

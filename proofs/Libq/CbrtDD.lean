@@ -111,7 +111,8 @@ theorem cbrtOf_near (b : Build) {n d : ℕ} (hd : 0 < d) (h : d ≤ n) :
     _ ≤ _ := by rw [UU_val]; norm_num at *; linarith
 
 /-- The table's point: |f·c − 1| stays within `cbrtR` for f in its step. -/
-theorem cbrtNum_facts : ∀ i < 128, 1025 ≤ cbrtNum i ∧ cbrtNum i ≤ 2048 ∧ (1 - 405 / 100000 : ℚ) ≤ (1 + i / 128) * (cbrtNum i / 2 ^ 11)
+theorem cbrtNum_facts :
+    ∀ i < 128, 1025 ≤ cbrtNum i ∧ cbrtNum i ≤ 2048 ∧ (1 - 405 / 100000 : ℚ) ≤ (1 + i / 128) * (cbrtNum i / 2 ^ 11)
     ∧ (1 + (i + 1) / 128) * (cbrtNum i / 2 ^ 11) ≤ (1 + 405 / 100000 : ℚ) := by
   decide +kernel
 
@@ -137,12 +138,14 @@ theorem cbrtTables_near (b : Build) {i : ℕ} (hi : i < 128) {r : ℤ} (hr : r =
   have γ₂ : γ ≤ 1.2597 := cube_le (by
     rw [cbrt_cube, div_le_iff₀ (by linarith)]; norm_num; linarith)
   -- ∛(2^r), exact for r = 0
-  have two : (b.cbrtTable2 r).Ok ∧ |(b.cbrtTable2 r).val - cbrt (2 ^ r)| ≤ 2.02 * (U * U) * cbrt (2 ^ r) ∧ 1 ≤ cbrt (2 ^ r)
+  have two : (b.cbrtTable2 r).Ok ∧ |(b.cbrtTable2 r).val - cbrt (2 ^ r)| ≤ 2.02 * (U * U) * cbrt (2 ^ r)
+    ∧ 1 ≤ cbrt (2 ^ r)
       ∧ cbrt ((2 : ℝ) ^ r) ≤ 1.5875 := by
     unfold Machine.cbrtTable2
     rcases hr with rfl | rfl | rfl
     · simp only [ite_true, zpow_zero, cbrt_one]
-      refine ⟨⟨by simpa using isDouble_int (n := 1) (by norm_num), isDouble_zero, by simp [U_pos.le]⟩, ?_, le_rfl, by norm_num⟩
+      refine ⟨⟨by simpa using isDouble_int (n := 1) (by norm_num), isDouble_zero, by simp [U_pos.le]⟩, ?_, le_rfl, by
+        norm_num⟩
       simp [DD.val]; positivity
     · have h := cbrtOf_near b (n := 2) (d := 1) (by norm_num) (by norm_num)
       simp only [Nat.cast_ofNat, Nat.cast_one, div_one] at h
@@ -178,7 +181,7 @@ theorem cbrtTables_near (b : Build) {i : ℕ} (hi : i < 128) {r : ℤ} (hr : r =
   have p₁ : |(A.val - γ) * B.val| ≤ 2.02 * (U * U) * γ * (1.0000001 * δ) := by rw [abs_mul]; gcongr
   have p₂ : |γ * (B.val - δ)| ≤ γ * (2.02 * (U * U) * δ) := by rw [abs_mul, abs_of_pos γ₀]; gcongr
   rw [e, τe]
-  refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
+  refine (abs_add_three _ _ _).trans ?_
   tri
 
 /-! ## The sum -/
@@ -200,11 +203,13 @@ theorem cbrtCoef_err (b : Build) {k : ℕ} (hk : k < 7) :
 /-- The polynomial as the code has it, at an argument within the range. -/
 theorem cbrtHorner_err (b : Build) {v : ℝ} (hv : |v| ≤ 416 / 100000) :
     |b.horner b.cbrtCoef v 7 0 - evalP cbrtQ v| ≤ 23 / 100 * U := by
-  obtain ⟨-, h⟩ := horner_err b (c := b.cbrtCoef) (a := (cbrtQ.getD · 0)) (e := fun _ => 1001 / 1000 * u) (Z := cbrtR) (Dz := 0)
+  obtain ⟨-, h⟩ :=
+    horner_err b (c := b.cbrtCoef) (a := (cbrtQ.getD · 0)) (e := fun _ => 1001 / 1000 * u) (Z := cbrtR) (Dz := 0)
     (by unfold cbrtR; norm_num) le_rfl (fun _ => by unfold u; norm_num) (z := v) (z' := v) (by rw [cbrtR_val]; exact hv)
     (by simp) 7 0 (fun i hi => by rw [zero_add]; exact cbrtCoef_err b hi)
   have e := polyFrom_getD cbrtQ v 0
-  have c : ((( hornerBound (cbrtQ.getD · 0) (fun _ => 1001 / 1000 * u) cbrtR 0 7 0).2 : ℚ) : ℝ) ≤ ((23 / 100 * u : ℚ) : ℝ) := by
+  have c : ((( hornerBound (cbrtQ.getD · 0) (fun _ => 1001 / 1000 * u) cbrtR 0 7 0).2 : ℚ) : ℝ)
+    ≤ ((23 / 100 * u : ℚ) : ℝ) := by
     exact_mod_cast cbrtHorner_facts
   push_cast at c; rw [u_cast] at c
   have e' : polyFrom (fun k => ((cbrtQ.getD k 0 : ℚ) : ℝ)) v 7 0 = evalP cbrtQ v := e
@@ -243,7 +248,8 @@ theorem cbrtTail_err (b : Build) {uh ul δ q : ℝ} (du : IsDouble uh) (u₁ : |
   set Q' := evalP cbrtQ (uh + δ)
   have uθ : |uh * (6004799503160661 / 18014398509481984)| ≤ 0.0013834 := by tri
   have uθ' : |uh * (6004799503160661 / 324518553658426726783156020576256)| ≤ 0.00070 * U := by tri
-  have st : ∀ {x y c : ℝ}, |x - y| ≤ U * |y| + η → |y| ≤ c → |x| ≤ c + (U * c + η) ∧ |x - y| ≤ U * c + η := fun {x y c} h hc => by
+  have st : ∀ {x y c : ℝ}, |x - y| ≤ U * |y| + η → |y| ≤ c → |x| ≤ c + (U * c + η) ∧ |x - y| ≤ U * c + η :=
+    fun {x y c} h hc => by
     have : U * |y| ≤ U * c := by gcongr
     have := abs_left_le x y
     constructor <;> linarith
@@ -348,10 +354,12 @@ theorem cbrtTail_err (b : Build) {uh ul δ q : ℝ} (du : IsDouble uh) (u₁ : |
         + (ul - δ) * (2 * uh * q + 6004799503160661 / 18014398509481984) + δ * (2 * uh * (q - Q))
         - δ * (1 / 3 - 6004799503160661 / 18014398509481984)
         - uh * (1 / 3 - 6004799503160661 / 18014398509481984 - 6004799503160661 / 324518553658426726783156020576256)
-        + (th.hi + th.lo - uh * (6004799503160661 / 18014398509481984)) + (uh * uh + 2 * δ * uh) * (Q - Q') - δ * δ * Q' := by tri
+        + (th.hi + th.lo - uh * (6004799503160661 / 18014398509481984))
+          + (uh * uh + 2 * δ * uh) * (Q - Q') - δ * δ * Q' := by tri
   rw [e]
   have many : ∀ a b c d e f g h i j k l m : ℝ, |a + b + c + d + e + f + g + h - i - j + k + l - m|
-      ≤ |a| + |b| + |c| + |d| + |e| + |f| + |g| + |h| + |i| + |j| + |k| + |l| + |m| := fun a b c d e f g h i j k l m => by
+      ≤ |a| + |b| + |c| + |d| + |e| + |f| + |g| + |h| + |i| + |j| + |k| + |l| + |m| :=
+        fun a b c d e f g h i j k l m => by
     have h₁ := abs_sub (a + b + c + d + e + f + g + h - i - j + k + l) m
     have h₂ := abs_add_le (a + b + c + d + e + f + g + h - i - j + k) l
     have h₃ := abs_add_le (a + b + c + d + e + f + g + h - i - j) k
@@ -383,7 +391,8 @@ theorem leanCbrtCore_err (b : Build) {t f : DD ℝ} {c τ : ℝ} (ot : t.Ok) (τ
   have ηs : η ≤ 1e-9 * (U * U) := by have := η_le_200; rw [UU_val]; norm_num at this ⊢; linarith
   have Uv : U ≤ 1.2e-16 := by rw [hU]; norm_num
   have UU : U * U ≤ 1.2e-16 * U := by gcongr
-  have st : ∀ {x y c : ℝ}, |x - y| ≤ U * |y| + η → |y| ≤ c → |x| ≤ c + (U * c + η) ∧ |x - y| ≤ U * c + η := fun {x y c} h hc => by
+  have st : ∀ {x y c : ℝ}, |x - y| ≤ U * |y| + η → |y| ≤ c → |x| ≤ c + (U * c + η) ∧ |x - y| ≤ U * c + η :=
+    fun {x y c} h hc => by
     have : U * |y| ≤ U * c := by gcongr
     have := abs_left_le x y
     constructor <;> linarith
@@ -420,13 +429,15 @@ theorem leanCbrtCore_err (b : Build) {t f : DD ℝ} {c τ : ℝ} (ot : t.Ok) (τ
   rw [uδ] at g w₁
   rw [show 1 + ((f.hi + f.lo) * c - 1) = (f.hi + f.lo) * c by ring] at g
   have dt : IsDouble ((thirdHi : ℚ) : ℝ) := by
-    rw [third_facts.1, show (6004799503160661 : ℝ) / 18014398509481984 = ((6004799503160661 : ℤ) : ℝ) * 2 ^ (-54 : ℤ) by norm_num]
+    rw [third_facts.1, show (6004799503160661 : ℝ) / 18014398509481984 = ((6004799503160661 : ℤ) : ℝ) * 2 ^ (-54 : ℤ) by
+      norm_num]
     exact isDouble_of_le (by norm_num) (by norm_num)
   obtain ⟨h₁, -, -, -, -⟩ := b.twoProd_spec uhd dt
   set q := b.horner b.cbrtCoef uh 7 0
   set th := b.twoProd uh ((thirdHi : ℚ) : ℝ)
   change |b.cbrtTail uh ul q th| ≤ _ at w₂
-  change ∃ S Y, _ ∧ _ ∧ _ ∧ b.fastTwoSum _ (b.rnd (_ + b.rnd (_ + b.rnd (t.lo + b.rnd (t.hi * b.cbrtTail uh ul q th + _))))) = _ ∧ _
+  change ∃ S Y, _ ∧ _ ∧ _
+    ∧ b.fastTwoSum _ (b.rnd (_ + b.rnd (_ + b.rnd (t.lo + b.rnd (t.hi * b.cbrtTail uh ul q th + _))))) = _ ∧ _
   set w := b.cbrtTail uh ul q th
   set u := (f.hi + f.lo) * c - 1
   -- the table's product, and its product with the high part
@@ -505,8 +516,10 @@ theorem leanCbrtCore_err (b : Build) {t f : DD ℝ} {c τ : ℝ} (ot : t.Ok) (τ
   -- the pieces of the difference
   set Z := cbrt ((f.hi + f.lo) * c)
   set E := u / 3 + u ^ 2 * evalP cbrtQ u with hE
-  have e : s.hi + Y - τ * Z = (t.val - τ) * (1 + th.hi + w) + τ * (w - (E - th.hi)) + τ * (1 + u / 3 + u ^ 2 * evalP cbrtQ u - Z)
-      - t.lo * w + (Y - (s.lo + v₄)) + (v₄ - (h.lo + v₃)) + (v₃ - (t.lo + v₂)) + (v₂ - (t.hi * w + v₁')) + (v₁' - t.lo * th.hi)
+  have e : s.hi + Y - τ * Z
+    = (t.val - τ) * (1 + th.hi + w) + τ * (w - (E - th.hi)) + τ * (1 + u / 3 + u ^ 2 * evalP cbrtQ u - Z)
+      - t.lo * w + (Y - (s.lo + v₄)) + (v₄ - (h.lo + v₃)) + (v₃ - (t.lo + v₂)) + (v₂ - (t.hi * w + v₁'))
+        + (v₁' - t.lo * th.hi)
       + (h.hi + h.lo - t.hi * th.hi) := by
     have : s.hi = t.hi + h.hi - s.lo := by linarith
     rw [this, hE]; unfold DD.val; ring
@@ -563,7 +576,8 @@ theorem isDouble_scale {x : ℝ} (h : IsDouble x) {k : ℤ} (hx : 1 ≤ |x * 2 ^
   have : |(M : ℝ)| * 2 ^ (t + k) ≤ 2 ^ 53 * 2 ^ (-54 : ℤ) := by gcongr
   norm_num at this; linarith
 
-theorem cbrt_zpow (k : ℤ) : cbrt ((2 : ℝ) ^ (3 * k)) = 2 ^ k := cbrt_eq (by rw [← zpow_natCast, ← zpow_mul, mul_comm k]; norm_num)
+theorem cbrt_zpow (k : ℤ) : cbrt ((2 : ℝ) ^ (3 * k)) = 2 ^ k :=
+  cbrt_eq (by rw [← zpow_natCast, ← zpow_mul, mul_comm k]; norm_num)
 
 /-- ∛ of nearby arguments near 1. -/
 theorem cbrt_near {s t : ℝ} (hs : 0.9 ≤ s) (ht : 0.9 ≤ t) : |cbrt s - cbrt t| ≤ |s - t| := by
@@ -634,7 +648,8 @@ theorem leanCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
     exact_mod_cast this
   obtain ⟨n₁, n₂, n₃, n₄⟩ := cbrtNum_facts i i₃
   have n₃' : ((1 - 405 / 100000 : ℚ) : ℝ) ≤ (((1 + i / 128) * (cbrtNum i / 2 ^ 11) : ℚ) : ℝ) := by exact_mod_cast n₃
-  have n₄' : (((1 + (i + 1) / 128) * (cbrtNum i / 2 ^ 11) : ℚ) : ℝ) ≤ ((1 + 405 / 100000 : ℚ) : ℝ) := by exact_mod_cast n₄
+  have n₄' : (((1 + (i + 1) / 128) * (cbrtNum i / 2 ^ 11) : ℚ) : ℝ) ≤ ((1 + 405 / 100000 : ℚ) : ℝ) := by
+    exact_mod_cast n₄
   push_cast at n₃' n₄'
   have N₁ : (1025 : ℝ) ≤ cbrtNum i := by exact_mod_cast n₁
   set k : ℝ := cbrtNum i / 2 ^ 11 with hk
@@ -739,7 +754,7 @@ theorem leanCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
         _ ≤ 1e-9 * U * (τ * 2 ^ (e / 3)) := by gcongr
         _ = _ := by ring
     rw [e₂]
-    refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
+    refine (abs_add_three _ _ _).trans ?_
     tri
   · rw [v₂]
     have : (2 : ℝ) ^ (-300 : ℤ) ≤ 0.98 * 2 ^ (-240 : ℤ) := by

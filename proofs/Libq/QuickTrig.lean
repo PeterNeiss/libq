@@ -124,7 +124,8 @@ theorem quickSteps_near (b : Build) {x : ℝ} (hx : |x| ≤ 2 ^ 20) :
 
 /-- The first difference of a reduction, x − k·c₀, cancels by a factor of 2 at most on either side: exact. -/
 theorem first_double {x C c₀ : ℝ} {k : ℤ} (hx : IsDouble x) (C₀ : 0 < C) (q : |x - k * C| ≤ 1 / 2 * C + 2 * U * |x|)
-    (s₁ : C / 4294967296 ≤ C - c₀) (s₂ : C - c₀ ≤ C / 536870912) (d₀ : IsDouble ((k : ℝ) * c₀)) : IsDouble (x - k * c₀) := by
+    (s₁ : C / 4294967296 ≤ C - c₀) (s₂ : C - c₀ ≤ C / 536870912) (d₀ : IsDouble ((k : ℝ) * c₀)) :
+    IsDouble (x - k * c₀) := by
   by_cases hk₀ : k = 0
   · rw [hk₀]; simpa using hx
   have N₁ : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk₀
@@ -281,7 +282,7 @@ theorem quickRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
       + k * (C - ((piPart 0 : ℚ) + (piPart 1 : ℚ) + (quickPart : ℚ))) := by rw [s₂]; ring
   have v₁ : |s.val| ≤ 0.012281 := by
     rw [sum]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+    refine (abs_add_three _ _ _).trans ?_
     rw [neg_mul, abs_neg] at g₁
     tri
   have h₃ := s₁.hi_le
@@ -304,7 +305,8 @@ theorem quickRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
 
 /-! ## The polynomials -/
 
-theorem quickTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ)) (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
+theorem quickTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (rDD ^ 2 : ℚ))
+    (hz' : |z' - z| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)) :
     |polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 3 1| ≤ 0.50001
       ∧ |b.horner b.cosCoef z' 3 1 - polyFrom (fun k => ((cosA k : ℚ) : ℝ)) z 3 1| ≤ 0.50003 * U := by
   have hR : (0 : ℚ) ≤ rDD ^ 2 := by unfold rDD; norm_num
@@ -440,7 +442,8 @@ theorem quickTrig_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble x) (h
   set a := b.quickSteps x * (π / 128) + (if cosine then 1 else 0) * (π / 2) with ha
   obtain ⟨p₁, p₂⟩ := quickSin_err b r₂ r₅
   obtain ⟨q₁, q₂⟩ := quickCos_err b r₂ r₅
-  obtain ⟨o₁, o₂, o₃, o₄, -⟩ := quickRotate_all b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
+  obtain ⟨o₁, o₂, o₃, o₄, -⟩ :=
+    quickRotate_all b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
   refine ⟨o₁, o₂, o₃, ?_⟩
   have e : x + (if cosine then 1 else 0) * (π / 2) = a + (x - b.quickSteps x * (π / 128)) := by rw [ha]; ring
   rw [e]
@@ -472,7 +475,8 @@ theorem quickTrigParts_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble 
   obtain ⟨t₁, t₂, t₃⟩ := trigTable_near b cosine (b.quickSteps x)
   obtain ⟨-, p₂⟩ := quickSin_err b r₂ r₅
   obtain ⟨-, q₂⟩ := quickCos_err b r₂ r₅
-  obtain ⟨-, -, -, -, o₅, o₆⟩ := quickRotate_all b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
+  obtain ⟨-, -, -, -, o₅, o₆⟩ :=
+    quickRotate_all b t₁ t₂ (abs_sin_le_one _) (abs_cos_le_one _) (t₃.imp (·.1) id) r₁ r₂ p₂ q₂
   change |v.r| ≤ _ at o₅
   change |v.a| ≤ _ at o₆
   change |v.e| ≤ _ at q₂
@@ -482,7 +486,8 @@ theorem quickTrigParts_err (b : Build) (cosine : Bool) {x : ℝ} (hx : IsDouble 
   have l := b.rnd_err (v.a * v.e + v.r)
   refine ⟨k₁, t₁.ok.hi, b.rnd_double _, by linarith, ?_⟩
   set y := sin (x + (if cosine then 1 else 0) * (π / 2))
-  have e : v.p + (v.a * v.e + v.r) - y = (v.p + b.rnd (v.a * v.e + v.r) - y) - (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r)) := by ring
+  have e : v.p + (v.a * v.e + v.r) - y
+    = (v.p + b.rnd (v.a * v.e + v.r) - y) - (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r)) := by ring
   rw [e]
   tri
 

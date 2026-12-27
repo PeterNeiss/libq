@@ -14,8 +14,8 @@ result where the kernels keep their bounds and the integer path decides whatever
 
 namespace Libq
 
-/-- Determinism from one fact on each answer: it comes from the table, or from a decided attempt that is proved, where the
-integer path decides too. -/
+/-- Determinism from one fact on each answer: it comes from the table, or from a decided attempt that is proved,
+where the integer path decides too. -/
 theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
     (from_ : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s) ∨ ∃ a : Attempt, a.Proved o c.y
@@ -31,7 +31,8 @@ theorem determinism_of {c : Call} {o : Out} {fast : Build → Option Stored} (ex
     split_ifs at h with h'
     · rw [List.mem_singleton.1 h]; exact h'.choose_spec
     · cases h
-  refine determinism (attempts := attempts) ⟨fun b s h => ?_, exact_eq, cores, fun b a h => (mem h).1, fun b a h _ => (mem h).2.1⟩ b₁ b₂
+  refine determinism (attempts := attempts)
+    ⟨fun b s h => ?_, exact_eq, cores, fun b a h => (mem h).1, fun b a h _ => (mem h).2.1⟩ b₁ b₂
   rcases from_ b s h with h' | ⟨a, h₁, h₂, j, h₃, h₄⟩
   · exact .inl h'
   · right
@@ -65,11 +66,13 @@ theorem no_more {A B C : Prop} (h : A ∨ B ∨ C) : A ∨ B ∨ C ∨ False := 
 
 /-- An answer past an end, as `determinism_of` takes it. -/
 theorem past_answer {c : Call} {o : Out} (narrow : c.exact = none → c.Narrow o) {s : Stored}
-    (h : o.policy = .clamp ∧ ((s = .slot o.first ∧ o.index c.y < o.first - 2) ∨ (s = .slot o.last ∧ o.last + 2 < o.index c.y)))
+    (h : o.policy = .clamp
+      ∧ ((s = .slot o.first ∧ o.index c.y < o.first - 2) ∨ (s = .slot o.last ∧ o.last + 2 < o.index c.y)))
     (b : Build) : ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
   obtain ⟨hp, h⟩ := h
-  have ends : (s = .slot o.first ∧ round o.mode (o.index c.y) < o.first) ∨ (s = .slot o.last ∧ o.last < round o.mode (o.index c.y)) :=
+  have ends : (s = .slot o.first ∧ round o.mode (o.index c.y) < o.first)
+    ∨ (s = .slot o.last ∧ o.last < round o.mode (o.index c.y)) :=
     h.imp (fun h => ⟨h.1, round_below (by linarith [h.2])⟩) (fun h => ⟨h.1, round_above (by linarith [h.2])⟩)
   refine ⟨.past (round o.mode (o.index c.y)), ⟨by simp [Attempt.inRange], rfl⟩, fun hz => ?_, _, rfl, ?_⟩
   · obtain ⟨s', hs, hf, hd⟩ := narrow hz
@@ -84,8 +87,10 @@ theorem past_answer {c : Call} {o : Out} (narrow : c.exact = none → c.Narrow o
     · rw [ite_eq_right (by simp [Attempt.inRange]; omega), ite_eq_left hp, ite_eq_right (by omega)]
 
 /-- An answer of the double-double tier. -/
-theorem dd_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y) {b : Build} {lo hi margin : ℝ}
-    (hd : DdConsts o lo hi margin) {v : DD ℝ} {bound : ℝ} (k : DdResult v bound c.y) (narrow : c.exact = none → c.Narrow o)
+theorem dd_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y) {b : Build}
+    {lo hi margin : ℝ}
+    (hd : DdConsts o lo hi margin) {v : DD ℝ} {bound : ℝ} (k : DdResult v bound c.y)
+    (narrow : c.exact = none → c.Narrow o)
     {s : Stored} (h : b.ddAnswer o inRange lo hi margin v bound = some s) :
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
@@ -109,7 +114,8 @@ theorem dd_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
     rw [hU]; split_ifs <;> norm_num
   · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
     have input := ddTry_input b hd k₁ k₂ k₃ hr h₁ (y' := c.y) (by rw [sub_self, abs_zero]; have := U_pos; positivity)
-    refine ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) bound (b.ddValueIndex o v).hi (b.ddValueIndex o v).lo,
+    refine ⟨.dd inRange lo hi margin (b.rnd (3 / 2
+      * (b.ddFactor o).hi)) bound (b.ddValueIndex o v).hi (b.ddValueIndex o v).lo,
       ⟨hr, _, _, input⟩, fun hz => ?_, j, h₁, h₂⟩
     obtain ⟨s, hs, hf, hd'⟩ := narrow hz
     refine .inl ⟨s, hs, settles hf ?_⟩
@@ -118,7 +124,8 @@ theorem dd_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
     · exact decide_of_dd b hd k₁ k₂ k₃ hr h₁ h₃ h₄ h₅
 
 /-- The answer of an attempt whose value is left as it is (`quickPair`). -/
-theorem quick_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y) (narrow : c.exact = none → c.Narrow o)
+theorem quick_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
+    (narrow : c.exact = none → c.Narrow o)
     (b : Build) {lo hi margin : ℝ} (h : QuickConsts o lo hi margin) (hlo : lo + 256 ≤ o.first) (hhi : o.last + 256 ≤ hi)
     {v : DD ℝ} {bound : ℝ} (d₁ : IsDouble v.hi) (d₂ : IsDouble v.lo) (hl : 5 * U * |v.lo| ≤ bound)
     (hy : |v.val - c.y| ≤ 1.2 * bound) {s : Stored}
@@ -139,11 +146,13 @@ theorem quick_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
   · have e : b.quickPair o v = v := ite_eq_left hdy
     rw [e] at hs
     refine past_answer narrow (ddPast_sound b h.p_lt h.q_lt hlo hhi (fun _ => ?_) b₀ hy hs) b
-    exact (quickIndex_near b h.p_lt h.q_lt hdy d₁ d₂).2.trans (by have := η_le_200; have := η_pos; norm_num at *; linarith)
+    exact (quickIndex_near b h.p_lt h.q_lt hdy d₁ d₂).2.trans
+      (by have := η_le_200; have := η_pos; norm_num at *; linarith)
   · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 hs
     have input := fun {y'} near => quickTry_input b h d₁ d₂ hl hy hr h₁ (y' := y') near
     refine ⟨.dd inRange lo hi margin (b.rnd (3 / 2 * (b.ddFactor o).hi)) bound (b.ddValueIndex o (b.quickPair o v)).hi
-      (b.ddValueIndex o (b.quickPair o v)).lo, ⟨hr, input (by rw [sub_self, abs_zero]; have := U_pos; positivity)⟩, fun hz => ?_,
+      (b.ddValueIndex o (b.quickPair o v)).lo, ⟨hr, input (by rw [sub_self, abs_zero]; have := U_pos; positivity)⟩,
+        fun hz => ?_,
       j, h₁, h₂⟩
     obtain ⟨s, hs, hf, hd⟩ := narrow hz
     refine .inl ⟨s, hs, settles hf ?_⟩
@@ -154,7 +163,8 @@ theorem quick_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
       exact b.ddDecide_sound i h₁
 
 /-- `dd_decide_parts` on a dyadic notch, and what follows its index. -/
-def Machine.partsAnswer {α : Type} [Field α] [LinearOrder α] [FloorRing α] (b : Machine α) (o : Out) (inRange : Bool) (limit : α)
+def Machine.partsAnswer {α : Type} [Field α] [LinearOrder α] [FloorRing α] (b : Machine α) (o : Out) (inRange : Bool)
+    (limit : α)
     (v : QuickParts α) : Option Stored :=
   if o.Dyadic then (b.partsDecide o inRange (o.q / o.p) limit v).bind (o.finish inRange) else none
 
@@ -164,11 +174,15 @@ theorem partsDecide_pos {b : Build} {o : Out} {inRange : Bool} {f limit : ℝ} {
   dsimp only at h
   split_ifs at h <;> exact lt_of_le_of_lt (abs_nonneg _) (by assumption)
 
-/-- The answer of an attempt on a kernel's parts: `E` is the kernel's error with the roundings at the size of its rest. -/
-theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y) (narrow : c.exact = none → c.Narrow o)
-    (b : Build) {limit E : ℝ} {v : QuickParts ℝ} (dp : IsDouble v.p) (da : IsDouble v.a) (dr : IsDouble v.r) (he : |v.e| ≤ 2 ^ 100)
+/-- The answer of an attempt on a kernel's parts: `E` is the kernel's error with the roundings at the size of its rest.
+-/
+theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
+    (narrow : c.exact = none → c.Narrow o)
+    (b : Build) {limit E : ℝ} {v : QuickParts ℝ} (dp : IsDouble v.p) (da : IsDouble v.a) (dr : IsDouble v.r)
+    (he : |v.e| ≤ 2 ^ 100)
     (hy : |v.p + (v.a * v.e + v.r) - c.y| + U * (|v.r| + |v.a * v.e + v.r|) ≤ E)
-    (hl : limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored} (hs : b.partsAnswer o inRange limit v = some s) :
+    (hl : limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored}
+    (hs : b.partsAnswer o inRange limit v = some s) :
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
   have f₀ := o.factor_pos
@@ -180,7 +194,8 @@ theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
   have hU := U_val
   have E₀ : 0 ≤ E * o.factor := mul_nonneg (le_trans (by positivity) hy) f₀.le
   -- for a true value next to it too: the integer path's interval
-  have input : ∀ {y' : ℝ}, |o.index y' - o.index c.y| ≤ U / 2 → Build.PartsInput o o.factor limit v (E * o.factor + U / 2) y' :=
+  have input : ∀ {y' : ℝ}, |o.index y' - o.index c.y| ≤ U / 2
+    → Build.PartsInput o o.factor limit v (E * o.factor + U / 2) y' :=
     fun {y'} near => by
     refine ⟨?_, dp, da, dr, ?_, he, by rw [hU]; linarith, by rw [hU]; linarith⟩
     · obtain ⟨hp, hq⟩ := hd
@@ -254,8 +269,8 @@ theorem every_tier {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true �
   every_tier_and hr exact_eq cores ho double hd ddk (more := fun _ _ => False) (fun _ _ h => h.elim)
     (fun b s h => (hf b s h).imp id (.imp id .inl)) b₁ b₂
 
-/-- **Determinism of a function whose kernels hold everywhere.** `deep` and `narrow` say that some precision of the integer
-path decides where a tier does, and `more` as in `every_tier_and`. -/
+/-- **Determinism of a function whose kernels hold everywhere.** `deep` and `narrow` say that some precision of the
+integer path decides where a tier does, and `more` as in `every_tier_and`. -/
 theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y)
     {dbl : Bool} (ho : dbl = true → o.Small) {value bound : Build → ℝ}
     (kernel : dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
@@ -263,7 +278,8 @@ theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
     {ddb : Build → Bool → ℝ} (ddk : dd = true → ∀ b full, DdResult (ddv b full) (ddb b full) c.y)
     (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
-    (deep : dbl = true → c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j → ∃ s ∈ c.steps,
+    (deep : dbl = true → c.exact = none → ∀ (b : Build) (j : ℤ), b.fpDecide o (value b) (bound b) = some j
+      → ∃ s ∈ c.steps,
       s.refuse = false ∧ (o.decide s.approx).isSome)
     (narrow : dd = true → c.exact = none → c.Narrow o)
     {more : Build → Stored → Prop} (hm : ∀ b s, more b s → ∃ a : Attempt, a.Proved o c.y
@@ -275,7 +291,8 @@ theorem one_input {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
       ∨ more b s)
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   refine every_tier_and hr exact_eq cores ho (value := value) (bound := bound) (pole := fun _ => False)
-    (fun hb b j _ hj => ⟨kernel hb b, fun hz => .inl (deep hb hz b j hj)⟩) hd (ddv := ddv) (ddb := ddb) (far := fun _ _ => False)
+    (fun hb b j _ hj => ⟨kernel hb b, fun hz => .inl (deep hb hz b j hj)⟩) hd (ddv := ddv) (ddb := ddb)
+      (far := fun _ _ => False)
     (fun hb b full _ => ⟨ddk hb b full, narrow hb⟩) hm (fun b s h => ?_) b₁ b₂
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
   · exact .inl h
@@ -299,7 +316,8 @@ theorem tiny_η : 1000 * η ≤ 1 / 2 ^ 500 := by
   exact Build.η_le_500
 
 /-- What `dd_attempt` adds to a kernel's bound: the input's rounding times the slope. Nothing for an exact input. -/
-def Machine.ddInputBound {α : Type} [Field α] [LinearOrder α] (b : Machine α) (rd : DdReading) (bound x slope : α) : α :=
+def Machine.ddInputBound {α : Type} [Field α] [LinearOrder α] (b : Machine α) (rd : DdReading) (bound x slope : α) :
+    α :=
   if rd.rel = 0 then bound else b.rnd (bound + b.prod 33 (b.rnd ((rd.rel : α) * |x|)) slope)
 
 theorem DdReading.rel_cases (rd : DdReading) : rd.rel = 0 ∨ ((rd.rel : ℚ) : ℝ) = 1 / 2 ^ 100 := by
@@ -402,7 +420,8 @@ theorem fpInputBound_ge (b : Build) (rd : Reading) {B x slope : ℝ} (hB : IsDou
       _ ≤ _ := b.rnd_mono (by linarith)
 
 /-- The double-double tier's result from a kernel's at the double-double that it reads. -/
-theorem dd_result (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {f : ℝ → ℝ} {v : DD ℝ} {A B slope : ℝ} (hv : v.Ok)
+theorem dd_result (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {f : ℝ → ℝ} {v : DD ℝ} {A B slope : ℝ}
+    (hv : v.Ok)
     (A₀ : 0 ≤ A) (close : |v.val - f (b.ddRead x rd).val| ≤ A) (hB : 0.98 * A ≤ B) (hs : 0 ≤ slope)
     (hη : 500 * η * (1 + slope) ≤ B)
     (move : |(b.ddRead (x : ℝ) rd).val - x| ≤ ((rd.rel : ℚ) : ℝ) * |(b.ddRead (x : ℝ) rd).hi| →
@@ -434,14 +453,15 @@ def TierUse.Answers {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) (c : Call)
     ∨ (t.dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish inRange) = some s)
     ∨ (t.dd = true ∧ ∃ full, b.ddAnswer o inRange t.lo t.hi t.margin (ddv b full) (ddb b full) = some s)
 
-/-- The core's result at precision `V` decides outright, or is an interval whose width is far below what the tiers leave. -/
+/-- The core's result at precision `V` decides outright, or is an interval whose width is far below what the tiers
+leave. -/
 def TierUse.Resolves {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) (y : ℝ) (bound : Build → ℝ) (a : Approx) : Prop :=
   (o.decide a).isSome ∨ (a.Holds y ∧ a.error ≠ 2 ^ 64 - 1
     ∧ (t.dbl = true → ∀ b, 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 0.05 * bound b)
     ∧ (t.dd = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ U / 2))
 
-/-- What a quick kernel's parts are to the true value `y`: doubles whose rest is at most `L`, off by at most `E` with the
-roundings at the size of the rest. -/
+/-- What a quick kernel's parts are to the true value `y`: doubles whose rest is at most `L`,
+off by at most `E` with the roundings at the size of the rest. -/
 structure QuickParts.Near (v : QuickParts ℝ) (y E L : ℝ) : Prop where
   p : IsDouble v.p
   a : IsDouble v.a
@@ -453,7 +473,8 @@ structure QuickParts.Near (v : QuickParts ℝ) (y E L : ℝ) : Prop where
 /-- The parts' sum as a pair. -/
 def Machine.pairOf {α : Type} [Field α] (b : Machine α) (v : QuickParts α) : DD α := ⟨v.p, b.rnd (v.a * v.e + v.r)⟩
 
-theorem QuickParts.Near.pair {v : QuickParts ℝ} {y E L : ℝ} (h : v.Near y E L) (b : Build) : |(b.pairOf v).val - y| ≤ E + η := by
+theorem QuickParts.Near.pair {v : QuickParts ℝ} {y E L : ℝ} (h : v.Near y E L) (b : Build) :
+    |(b.pairOf v).val - y| ≤ E + η := by
   have r := b.rnd_err (v.a * v.e + v.r)
   have e := h.err
   have t := abs_add_le (v.p + (v.a * v.e + v.r) - y) (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r))
@@ -464,11 +485,13 @@ theorem QuickParts.Near.pair {v : QuickParts ℝ} {y E L : ℝ} (h : v.Near y E 
 
 /-- An answer of a quick kernel, as a pair or in parts. -/
 theorem quick_kernel_answer {c : Call} {o : Out} {inside : Bool} (hin : inside = true → o.Holds c.y)
-    (narrow : c.exact = none → c.Narrow o) (b : Build) {lo hi qMargin qBound limit E L : ℝ} (h : QuickConsts o lo hi qMargin)
+    (narrow : c.exact = none → c.Narrow o) (b : Build) {lo hi qMargin qBound limit E L : ℝ}
+    (h : QuickConsts o lo hi qMargin)
     (hlo : lo + 256 ≤ o.first) (hhi : o.last + 256 ≤ hi) {v : QuickParts ℝ} (near : v.Near c.y E L)
     (h₁ : 5.01 * U * L + 10 * η ≤ qBound) (h₂ : |(b.pairOf v).val - c.y| ≤ 1.2 * qBound)
     (h₃ : o.Dyadic → limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored}
-    (hs : b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.pairOf v)) qBound = some s ∨ b.partsAnswer o inside limit v = some s) :
+    (hs : b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.pairOf v)) qBound = some s
+      ∨ b.partsAnswer o inside limit v = some s) :
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
   rcases hs with hs | hs
@@ -483,12 +506,13 @@ theorem quick_kernel_answer {c : Call} {o : Out} {inside : Bool} (hin : inside =
       exact hd
     exact parts_answer hin narrow b near.p near.a near.r near.e near.err (h₃ hd) hs
 
-/-- **Determinism of a function with a quick kernel**, for one precision of the integer path that resolves what the kernels
-decide. `qu` says that the quick kernel goes first, with the parts `v` and what the code takes for their bound; `inside` that
-it and the double-double kernels skip the range check. -/
+/-- **Determinism of a function with a quick kernel**, for one precision of the integer path that resolves what the
+kernels decide. `qu` says that the quick kernel goes first, with the parts `v` and what the code takes for their bound;
+`inside` that it and the double-double kernels skip the range check. -/
 theorem one_input_quick {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {inRange : Bool}
     (hr : inRange = true → o.Holds c.y) {value bound : Build → ℝ}
-    {ddv : Build → Bool → DD ℝ} {ddb : Build → Bool → ℝ} (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
+    {ddv : Build → Bool → DD ℝ} {ddb : Build → Bool → ℝ}
+    (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
     (ddk : t.dd = true → ∀ b full, DdResult (ddv b full) (ddb b full) c.y)
     (exact_eq : ∀ r, c.exact = some r → c.y = r)
     (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
@@ -512,7 +536,8 @@ theorem one_input_quick {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o 
     · exact .inr ⟨h₁, h₂, h₃ hb⟩
   refine one_input hr (fun h => (t.hdbl h).1) kernel (dd := false) (lo := t.lo) (hi := t.hi)
     (margin := t.margin) (by simp) (ddv := ddv) (ddb := ddb) (by simp) exact_eq cores (fun hb hz b j hj => ?_) (by simp)
-    (more := fun b s => (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddv b full) (ddb b full) = some s)
+    (more := fun b s =>
+      (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddv b full) (ddb b full) = some s)
       ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (v b))) (qBound b) = some s
         ∨ b.partsAnswer o inside (limit b) (v b) = some s))) (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
   · obtain ⟨s, hs, h₀, h⟩ := last hz
@@ -556,7 +581,8 @@ theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne :
   have f₀ := o.factor_pos
   set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
   obtain ⟨l₁, l₂⟩ := hh.le
-  have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
+  have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) :=
+    fun n h => by
     rw [o.exactIndex_eq, o.index_eq, o.index_eq]
     set y' := (n : ℝ) * 2 ^ (-a.scale)
     have d : |y' * o.factor - y * o.factor| ≤ 0.001 := by
@@ -594,7 +620,8 @@ theorem width_le {W s : ℕ} {f k : ℝ} {t : ℤ} (hf : f ≤ 2 ^ ((W : ℤ) - 
     _ ≤ _ := by gcongr <;> [norm_num; omega]
 
 /-- An error that grows with 2^s, at the scale 2^(n + s) that makes room for it. -/
-theorem width_split {e n s k : ℕ} (h : 2 * e ≤ k * 2 ^ s) : 2 * (e : ℝ) * 2 ^ (-((n + s : ℕ) : ℤ)) ≤ k * 2 ^ (-(n : ℤ)) := by
+theorem width_split {e n s k : ℕ} (h : 2 * e ≤ k * 2 ^ s) :
+    2 * (e : ℝ) * 2 ^ (-((n + s : ℕ) : ℤ)) ≤ k * 2 ^ (-(n : ℤ)) := by
   have h' : 2 * (e : ℝ) ≤ k * 2 ^ s := by exact_mod_cast h
   calc _ ≤ k * 2 ^ s * (2 : ℝ) ^ (-((n + s : ℕ) : ℤ)) := by gcongr
     _ = k * (2 ^ (s : ℤ) * 2 ^ (-((n + s : ℕ) : ℤ))) := by rw [zpow_natCast]; ring
@@ -609,8 +636,8 @@ theorem width_lt {n s : ℕ} (h : n + 9 ≤ s) : 400 * (2 : ℝ) ^ (-(s : ℤ)) 
   rw [zpow_neg, zpow_natCast, ← div_eq_mul_inv, div_lt_div_iff₀ (by positivity) P]
   linarith
 
-/-- For functions with a relative error that also reach 0: an interval of at most 2^-59.6 of a notch resolves them, if it
-keeps the value's sign where the double tier is in use. -/
+/-- For functions with a relative error that also reach 0: an interval of at most 2^-59.6 of a notch resolves them,
+if it keeps the value's sign where the double tier is in use. -/
 theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
     (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) y) {a : Approx} (hh : a.Holds y)
     (ne : a.error ≠ 2 ^ 64 - 1) (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 40 / 2 ^ 65)

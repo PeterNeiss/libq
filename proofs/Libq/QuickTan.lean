@@ -5,8 +5,8 @@ public import Libq.TanCall
 /-!
 # The quick kernel of tan, and the call with it
 
-`quick_tan_value` (include/q/math/detail/dd.hpp): a double t next to the quotient of the quick sine and cosine, and what it
-leaves, which the decision divides by the cosine.
+`quick_tan_value` (include/q/math/detail/dd.hpp): a double t next to the quotient of the quick sine and cosine,
+and what it leaves, which the decision divides by the cosine.
 -/
 
 @[expose] public section
@@ -161,7 +161,8 @@ theorem quickTanOf_near (b : Build) {s c : DD ℝ} {y e : ℝ}
     have e : -t * c.hi + s.hi = t * c.lo - (t * C - s.hi) := by rw [hC]; unfold DD.val; ring
     rw [e]; refine (abs_sub _ _).trans ?_; linarith
   have o₂ : |m₁ + s.lo| ≤ 7.6002e-5 * a := by
-    have e : m₁ + s.lo = (m₁ - (-t * c.hi + s.hi)) + t * c.lo + (s.lo - (t * C - s.hi)) := by rw [hC]; unfold DD.val; ring
+    have e : m₁ + s.lo = (m₁ - (-t * c.hi + s.hi)) + t * c.lo + (s.lo - (t * C - s.hi)) := by
+      rw [hC]; unfold DD.val; ring
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) (abs_sub _ _)).trans ?_)
     rw [hU] at *; linarith
@@ -255,7 +256,8 @@ theorem quickTanBound_ge (b : Build) {T t : ℝ} (hT : 1.2e-19 ≤ T) :
   have h₂ : 0.99998 * (T * a) * (0.99999 * a) ≤ g * b.rnd a := by gcongr
   tri
 
-theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20) (hT : 1.2e-19 + 3.2e-21 * max 1 |x| ≤ T)
+theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20)
+    (hT : 1.2e-19 + 3.2e-21 * max 1 |x| ≤ T)
     (near : ¬quickTanFar b T x) :
     let v := b.quickTanParts x
     let E := 0.98 * (T * (1 + |v.p|) ^ 2)
@@ -276,7 +278,8 @@ theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2
   have r : (6e-20 + 3.1e-21 * M) * (1 + |v.p|) ≤ 1e-9 := by
     have : (6e-20 + 3.1e-21 * M) * (1 + |v.p|) ≤ T * (1 + |v.p|) := by gcongr
     norm_num at reach g₁; linarith
-  obtain ⟨h₁, h₂, h₃⟩ := quickTanOf_near b (s := b.quickTrig false x) (c := b.quickTrig true x) (y := x) (e := 6e-20 + 3.1e-21 * M)
+  obtain ⟨h₁, h₂, h₃⟩ :=
+    quickTanOf_near b (s := b.quickTrig false x) (c := b.quickTrig true x) (y := x) (e := 6e-20 + 3.1e-21 * M)
     s₃ c₃ s₄ c₄ (by linarith) (by norm_num at m ⊢; linarith) c₀ r
   change |Real.tan x| ≤ 1.001 * (1 + |v.p|) at h₂
   refine ⟨h₁, ?_, ⟨h₃.p, h₃.a, h₃.r, h₃.e, h₃.rest, h₃.err.trans ?_⟩⟩
@@ -288,9 +291,10 @@ theorem quickTan_near (b : Build) {x T : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2
     gcongr
     linarith
 
-/-- **tan with the quick kernel** stores the same result in every build: `tan_determinism` for a double x, which goes to the
-quick kernel first where `qu` holds, with the code's bound `T` next to 0. -/
-theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {Mag E KMax W : ℕ} (hMag : 1 ≤ Mag)
+/-- **tan with the quick kernel** stores the same result in every build: `tan_determinism` for a double x,
+which goes to the quick kernel first where `qu` holds, with the code's bound `T` next to 0. -/
+theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {Mag E KMax W : ℕ}
+    (hMag : 1 ≤ Mag)
     (hx' : |(x : ℝ)| ≤ 2 ^ Mag) (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
     (hK' : o.index (-2 ^ KMax) ≤ (o.first : ℝ) - 1)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
@@ -308,7 +312,8 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
       ∨ (qu = true ∧ ¬quickTanFar b T x
         ∧ (b.ddAnswer o false lo hi qMargin (b.quickPair o (b.pairOf (b.quickTanParts (x : ℝ))))
             (b.quickTanBound T (b.quickTanParts (x : ℝ)).p) = some s
-          ∨ b.partsAnswer o false (b.quickTanLimit T o.factor (b.quickTanParts (x : ℝ)).p) (b.quickTanParts (x : ℝ)) = some s)))
+          ∨ b.partsAnswer o false (b.quickTanLimit T o.factor (b.quickTanParts (x : ℝ)).p) (b.quickTanParts (x : ℝ))
+            = some s)))
     (b₁ b₂ : Build) :
     (tanCall x Mag E KMax W quick).result o fast b₁ = (tanCall x Mag E KMax W quick).result o fast b₂ := by
   have hf' : ∀ b s, fast b = some s → (∃ n, (tanCall x Mag E KMax W quick).tableEntry o n = some s)
@@ -319,7 +324,8 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
       ∨ (qu = true ∧ ¬quickTanFar b T x
         ∧ (b.ddAnswer o false lo hi qMargin (b.quickPair o (b.pairOf (b.quickTanParts (x : ℝ))))
             (b.quickTanBound T (b.quickTanParts (x : ℝ)).p) = some s
-          ∨ b.partsAnswer o false (b.quickTanLimit T o.factor (b.quickTanParts (x : ℝ)).p) (b.quickTanParts (x : ℝ)) = some s)) := hf
+          ∨ b.partsAnswer o false (b.quickTanLimit T o.factor (b.quickTanParts (x : ℝ)).p) (b.quickTanParts (x : ℝ))
+            = some s)) := hf
   refine tan_determinism_and hw hx hMag hx' hE hW hK hK' hq size hdbl ddSize hdd (fun narrow b s h => ?_) hf' b₁ b₂
   obtain ⟨hb, far, h⟩ := h
   obtain ⟨h₀, hc, dx, hT⟩ := hqu hb
@@ -341,7 +347,8 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
     have r := (abs_le.1 (b.rnd_err (G * -(3 / 2 * o.factor) + (1 / 2 - 1 / 2 ^ 40)))).2
     have n := abs_add_le (G * -(3 / 2 * o.factor)) (1 / 2 - 1 / 2 ^ 40)
     have GF : 0 ≤ G * o.factor := mul_nonneg (by linarith) f₀.le
-    rw [show G * -(3 / 2 * o.factor) = -(3 / 2 * (G * o.factor)) by ring, abs_neg, abs_of_nonneg (mul_nonneg (by norm_num) GF),
+    rw [show G * -(3 / 2 * o.factor)
+      = -(3 / 2 * (G * o.factor)) by ring, abs_neg, abs_of_nonneg (mul_nonneg (by norm_num) GF),
       abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2 - 1 / 2 ^ 40)] at n
     change b.rnd (G * -(3 / 2 * o.factor) + (1 / 2 - 1 / 2 ^ 40)) ≤ _
     rw [show G * -(3 / 2 * o.factor) = -(3 / 2 * (G * o.factor)) by ring] at r ⊢

@@ -71,7 +71,8 @@ end Machine
 theorem ln2Q_parts : |(ln2Q 160 : ℚ) / 2 ^ 160 / 4096 - (lnPart 0 + lnPart 1 + lnPart 2 + lnPart 3)| ≤ 1 / 2 ^ 127 := by
   decide +kernel
 
-theorem ln_parts : Parts (lnPart 0 : ℚ) (lnPart 1 : ℚ) (lnPart 2 : ℚ) (lnPart 3 : ℚ) (log 2 / 4096) (1.001 / 2 ^ 127) := by
+theorem ln_parts :
+    Parts (lnPart 0 : ℚ) (lnPart 1 : ℚ) (lnPart 2 : ℚ) (lnPart 3 : ℚ) (log 2 / 4096) (1.001 / 2 ^ 127) := by
   have h₁ := log_two_gt_d9
   have h₂ := log_two_lt_d9
   refine ⟨by linarith, by linarith, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -81,7 +82,8 @@ theorem ln_parts : Parts (lnPart 0 : ℚ) (lnPart 1 : ℚ) (lnPart 2 : ℚ) (lnP
   · norm_num [lnPart]
   · norm_num [lnPart]
   · norm_num [lnPart]
-  · have e' : |((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096 - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ))|
+  · have e' : |((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096
+      - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ))|
         ≤ 1 / 2 ^ 127 := by have := (Rat.cast_le (K := ℝ)).2 ln2Q_parts; push_cast at this; exact this
     have p := ln2Q_err (W := 160) (by norm_num)
     have q : |log 2 / 4096 - ((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096| ≤ 1 / 2 ^ 160 := by tri
@@ -95,7 +97,8 @@ theorem ln_parts : Parts (lnPart 0 : ℚ) (lnPart 1 : ℚ) (lnPart 2 : ℚ) (lnP
 
 /-- **The reduced argument**: within `3.02·U²·max(1, |x|)` of x − k·ln 2/4096. -/
 theorem expRest_dd (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
-    (b.ddExpRest x).Ok ∧ |(b.ddExpRest x).val - (x.val - b.ddExpSteps x * (log 2 / 4096))| ≤ 3.02 / 2 ^ 106 * max 1 |x.hi|
+    (b.ddExpRest x).Ok
+      ∧ |(b.ddExpRest x).val - (x.val - b.ddExpSteps x * (log 2 / 4096))| ≤ 3.02 / 2 ^ 106 * max 1 |x.hi|
       ∧ |(b.ddExpRest x).hi| ≤ 8.4619e-5 ∧ |(b.ddExpRest x).val| ≤ 8.4619e-5 ∧ |b.ddExpSteps x| ≤ 4142500 := by
   have h₁ := log_two_gt_d9
   have h₂ := log_two_lt_d9
@@ -112,13 +115,15 @@ theorem expRest_dd (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
   have q := b.quotient_near (X := x.hi) C₀ inv
   change |x.hi - ((b.ddExpSteps x : ℤ) : ℝ) * (log 2 / 4096)| ≤ _ at q
   set k := b.ddExpSteps x with hk
-  change |x.hi - (k : ℝ) * (log 2 / 4096)| ≤ 1 / 2 * (log 2 / 4096) + 4 * U * ((|(k : ℝ)| + 1 / 2) * (log 2 / 4096)) at q
+  change |x.hi - (k : ℝ) * (log 2 / 4096)|
+    ≤ 1 / 2 * (log 2 / 4096) + 4 * U * ((|(k : ℝ)| + 1 / 2) * (log 2 / 4096)) at q
   have m₁ := le_max_left 1 |x.hi|
   have m₂ := le_max_right 1 |x.hi|
   have K : |(k : ℝ)| ≤ 5909.4 * |x.hi| + 0.501 := by
     have s := abs_sub_abs_le_abs_sub ((k : ℝ) * (log 2 / 4096)) x.hi
     rw [abs_sub_comm, abs_mul, abs_of_pos C₀] at s
-    have : |(k : ℝ)| * (log 2 / 4096) ≤ |x.hi| + 1 / 2 * (log 2 / 4096) + 4 * U * ((|(k : ℝ)| + 1 / 2) * (log 2 / 4096)) := by
+    have : |(k : ℝ)| * (log 2 / 4096)
+      ≤ |x.hi| + 1 / 2 * (log 2 / 4096) + 4 * U * ((|(k : ℝ)| + 1 / 2) * (log 2 / 4096)) := by
       linarith
     have n := abs_nonneg (k : ℝ)
     rw [hU] at this
@@ -209,10 +214,12 @@ theorem expTable_dd (b : Build) (k : ℤ) : ∃ τ : ℝ, 1 ≤ τ ∧ τ ≤ 2 
     have m₂ := abs_mul_le (by rw [abs_of_pos (exp_pos _)] : |A| ≤ A) e₂
     have m₃ := abs_mul_le e₁ e₂
     have e : (b.ddExpTable k).val - A * C = ((b.ddExpTable k).val - (b.expTable i).val * (b.expTable' j).val)
-        + ((b.expTable i).val - A) * C + A * ((b.expTable' j).val - C) + ((b.expTable i).val - A) * ((b.expTable' j).val - C) := by tri
+        + ((b.expTable i).val - A) * C + A * ((b.expTable' j).val - C)
+          + ((b.expTable i).val - A) * ((b.expTable' j).val - C) := by tri
     have AC₁ : A + C ≤ A * C + 1 := by nlinarith
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    refine (abs_add_le _ _).trans
+      ((add_le_add (abs_add_three _ _ _) le_rfl).trans ?_)
     rw [UU_val] at o₂
     change |(b.ddExpTable k).val - (b.expTable i).val * (b.expTable' j).val| ≤ _ at o₂
     tri
@@ -229,7 +236,8 @@ def rExpDD : ℚ := 8462 / 100000000
 
 theorem expCoef_err (b : Build) {k : ℕ} (hk : k < 10) :
     |b.expCoef k - (expA k : ℚ)| ≤ (coefErr k.factorial : ℚ) * |((expA k : ℚ) : ℝ)| := by
-  have h := coef_err b 0 (Nat.factorial_pos k) (lt_of_le_of_lt (Nat.factorial_le (by omega : k ≤ 19)) (by decide +kernel))
+  have h :=
+    coef_err b 0 (Nat.factorial_pos k) (lt_of_le_of_lt (Nat.factorial_le (by omega : k ≤ 19)) (by decide +kernel))
   rw [pow_zero] at h
   unfold expA Machine.expCoef; push_cast; exact h
 
@@ -354,7 +362,8 @@ theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' :
     refine abs_mul_le ?_ e₁; linarith
   have m₃ := abs_mul_le he ex
   have split : s.hi + b.rnd (t.hi * tp + a₂) - τ * exp r.val
-      = (b.rnd (t.hi * tp + a₂) - (t.hi * tp + a₂)) + (a₂ - (t.lo * r.hi + a₁)) + (a₁ - (s.lo + a₀)) + (a₀ - (p.lo + t.lo))
+      = (b.rnd (t.hi * tp + a₂) - (t.hi * tp + a₂)) + (a₂ - (t.lo * r.hi + a₁)) + (a₁ - (s.lo + a₀))
+        + (a₀ - (p.lo + t.lo))
         + (p.val - t.hi * r.hi) - t.lo * tp + t.val * (tp - (exp r.val - 1 - r.hi)) + (t.val - τ) * exp r.val := by tri
   rw [split]
   have tri : ∀ c₁ c₂ c₃ c₄ c₅ c₆ c₇ c₈ : ℝ, |c₁ + c₂ + c₃ + c₄ + c₅ - c₆ + c₇ + c₈|
@@ -365,7 +374,8 @@ theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' :
 
 /-! ## The full kernel -/
 
-theorem fullExpTail (b : Build) {z z' : ℝ} (hz : |z| ≤ (rExpDD : ℚ)) (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (rExpDD : ℚ)) :
+theorem fullExpTail (b : Build) {z z' : ℝ} (hz : |z| ≤ (rExpDD : ℚ))
+    (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (rExpDD : ℚ)) :
     |polyFrom (fun k => ((expA k : ℚ) : ℝ)) z 4 4| ≤ 0.041668
       ∧ |b.horner b.expCoef z' 4 4 - polyFrom (fun k => ((expA k : ℚ) : ℝ)) z 4 4| ≤ 0.083338 * U := by
   have h := horner_err b (c := b.expCoef) (a := expA) (e := fun k => coefErr k.factorial) (by unfold rExpDD; norm_num)
@@ -427,7 +437,8 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
     tri
   obtain ⟨o₁, o₂⟩ := ddAddBig_tiny b hr s₄.ok y₁
   refine ⟨o₁, ?_⟩
-  have S : 1 + r.val + r.val ^ 2 * (1 / 2 + r.val * (1 / 6 + r.val * G)) = ∑ m ∈ Finset.range 8, r.val ^ m / m.factorial := by
+  have S : 1 + r.val + r.val ^ 2 * (1 / 2 + r.val * (1 / 6 + r.val * G))
+    = ∑ m ∈ Finset.range 8, r.val ^ m / m.factorial := by
     rw [hG, polyFrom_eq]
     norm_num [Finset.sum_range_succ, Nat.factorial, expA]; ring
   have t₁ := exp_bound (x := r.val) (by linarith) (n := 8) (by norm_num)
@@ -560,7 +571,8 @@ theorem leanExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) 
   obtain ⟨r₁, -, r₃, -, -⟩ := expRest_dd b hx hx'
   obtain ⟨τ, t₁, -, t₃, t₄, t₅⟩ := expTable_dd b (b.ddExpSteps x)
   obtain ⟨X, Y, h₁, h₂, h₃, h₄, h₅⟩ := leanExpCore_err b r₁ r₃ t₃ t₁ t₄
-  obtain ⟨v₁, v₂, v₃, v₄⟩ := expScaled_err b hx hx' h₁ h₂ h₃ h₄ t₁ t₅ (by have := U_pos; positivity) (by rw [U_val]; norm_num) h₅
+  obtain ⟨v₁, v₂, v₃, v₄⟩ :=
+    expScaled_err b hx hx' h₁ h₂ h₃ h₄ t₁ t₅ (by have := U_pos; positivity) (by rw [U_val]; norm_num) h₅
   refine ⟨v₁, v₂, v₃.trans ?_, v₄⟩
   have : 0 ≤ (b.ddScale (b.leanExpCore (b.ddExpRest x) (b.ddExpTable (b.ddExpSteps x))) (b.ddExpSteps x / 4096)).hi :=
     le_trans (by positivity) v₂

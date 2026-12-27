@@ -5,8 +5,8 @@ public import Libq.Sqrt
 /-!
 # cbrt on the double tier
 
-`pow_k::cbrt` (include/q/math/detail/fp.hpp): ∛|x| = e^(ln|x|/3), with the logarithm as a double or, for fine outputs, as a
-pair that a third as a pair multiplies.
+`pow_k::cbrt` (include/q/math/detail/fp.hpp): ∛|x| = e^(ln|x|/3), with the logarithm as a double or, for fine outputs,
+as a pair that a third as a pair multiplies.
 -/
 
 @[expose] public section
@@ -48,7 +48,8 @@ theorem third_facts : ((thirdHi : ℚ) : ℝ) = 6004799503160661 / 1801439850948
     ∧ ((thirdLo : ℚ) : ℝ) = 6004799503160661 / 324518553658426726783156020576256 := by
   constructor <;> norm_num [thirdHi, thirdLo]
 
-theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h₂ : M ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 < a)
+theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h₂ : M ≤ 9) {a : ℝ} (ha : IsDouble a)
+    (a₀ : 0 < a)
     (hL : |log a| ≤ 1000) :
     |(b.cbrtExponent fine M a).2| ≤ 4 * (U * |(b.cbrtExponent fine M a).1|) + 20 * η
       ∧ |(b.cbrtExponent fine M a).1 + (b.cbrtExponent fine M a).2 - log a / 3|
@@ -124,7 +125,8 @@ theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h
     set q := b.rnd (p₁ + p₂)
     have e₅ := b.rnd_err (d + q)
     set r := b.rnd (d + q)
-    have f₂ : |h * (6004799503160661 / 324518553658426726783156020576256)| = |h| * (6004799503160661 / 324518553658426726783156020576256) := by
+    have f₂ : |h * (6004799503160661 / 324518553658426726783156020576256)|
+      = |h| * (6004799503160661 / 324518553658426726783156020576256) := by
       rw [abs_mul, abs_of_pos c₂]
     have f₃ : |lo * (6004799503160661 / 18014398509481984)| = |lo| * (6004799503160661 / 18014398509481984) := by
       rw [abs_mul, abs_of_pos c₁]
@@ -147,10 +149,12 @@ theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h
     have RL : R * |L| ≤ R * (3.0004 * |y| + 66 * η) := by gcongr; tri
     have Rη : R * η ≤ 1e-9 * η := by gcongr; rw [hU] at R₁; linarith
     have e : y + r - L / 3 = (r - (d + q)) + (d - (h * (6004799503160661 / 18014398509481984) - y)) + (q - (p₁ + p₂))
-        + (p₁ - h * (6004799503160661 / 324518553658426726783156020576256)) + (p₂ - lo * (6004799503160661 / 18014398509481984))
+        + (p₁ - h * (6004799503160661 / 324518553658426726783156020576256))
+          + (p₂ - lo * (6004799503160661 / 18014398509481984))
         - h * (1 / 3 - 6004799503160661 / 18014398509481984 - 6004799503160661 / 324518553658426726783156020576256)
         - lo * (1 / 3 - 6004799503160661 / 18014398509481984) + (h + lo - L) / 3 := by ring
-    have k₁ : |h * (1 / 3 - 6004799503160661 / 18014398509481984 - 6004799503160661 / 324518553658426726783156020576256)|
+    have k₁ : |h
+      * (1 / 3 - 6004799503160661 / 18014398509481984 - 6004799503160661 / 324518553658426726783156020576256)|
         ≤ |h| * (1 / 649037107316853453566312041152512) := by
       rw [abs_mul]; gcongr; norm_num [abs_le]
     have k₂ : |lo * (1 / 3 - 6004799503160661 / 18014398509481984)| ≤ |lo| * (1 / 54043195528445952) := by
@@ -197,7 +201,8 @@ theorem slopeBound_ge (b : Build) {B X v : ℝ} (dB : IsDouble B) (hB : 0 ≤ B)
   have a₄ := prod_ge b 12 A₀ Q₀
   have a₅ := rnd_ge b (add_nonneg hB p₀)
   have AQ : 0.9999999 * (1 / 2 ^ 50 * |X|) * (0.9999999 * |v / X|) ≤ A * Q := by gcongr
-  have e : 0.9999999 * (1 / 2 ^ 50 * |X|) * (0.9999999 * |v / X|) = 0.99999980000001 * (1 / 2 ^ 50 * |v|) := by rw [← q]; ring
+  have e : 0.9999999 * (1 / 2 ^ 50 * |X|) * (0.9999999 * |v / X|) = 0.99999980000001 * (1 / 2 ^ 50 * |v|) := by
+    rw [← q]; ring
   rw [e] at AQ
   constructor
   · calc B = b.rnd B := (b.rnd_eq dB).symm
@@ -220,7 +225,8 @@ noncomputable def cbrtFpBound (b : Build) (size : PowSize) (x : ℚ) (rd : Readi
 /-- **cbrt on the double tier**, for |x| from 2^-64 to 2^64. -/
 theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₀ : 1 / 2 ^ 64 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 2 ^ 64) : KernelResult (cbrtFpValue b size x rd) (cbrtFpBound b size x rd) (cbrt x)
-      ∧ |cbrtFpValue b size x rd - cbrt x| + 0.075 * (U * |cbrtFpValue b size x rd|) ≤ 5 / 4 * cbrtFpBound b size x rd := by
+      ∧ |cbrtFpValue b size x rd - cbrt x| + 0.075 * (U * |cbrtFpValue b size x rd|)
+        ≤ 5 / 4 * cbrtFpBound b size x rd := by
   have hU := U_val
   have ηs := small_facts
   obtain ⟨dX, n, r₀, r₁⟩ := reading_rel b hrd
@@ -266,8 +272,10 @@ theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd :
       = if rd.double b x < 0 then -b.cbrtMag fine N M |rd.double b x| else b.cbrtMag fine N M |rd.double b x| := by
     unfold cbrtFpValue Machine.cbrtValue; rw [ite_eq_right X₀]
   have BX : cbrtFpBound b ⟨fine, N, M, R, Q, ⟨n₁, n₂⟩, ⟨m₁, m₂⟩, hR, hQ, top⟩ x rd
-      = b.fpInputBound rd (b.powBound R Q (b.cbrtMag fine N M |rd.double b x|) (b.cbrtExponent fine M |rd.double b x|).1)
-        (rd.double b x) |b.rnd (cbrtFpValue b ⟨fine, N, M, R, Q, ⟨n₁, n₂⟩, ⟨m₁, m₂⟩, hR, hQ, top⟩ x rd / rd.double b x)| := by
+      = b.fpInputBound rd
+        (b.powBound R Q (b.cbrtMag fine N M |rd.double b x|) (b.cbrtExponent fine M |rd.double b x|).1)
+        (rd.double b x) |b.rnd
+          (cbrtFpValue b ⟨fine, N, M, R, Q, ⟨n₁, n₂⟩, ⟨m₁, m₂⟩, hR, hQ, top⟩ x rd / rd.double b x)| := by
     unfold cbrtFpBound Machine.cbrtBound; dsimp only; rw [ite_eq_right X₀, ite_eq_right X₀]
   set v := cbrtFpValue b ⟨fine, N, M, R, Q, ⟨n₁, n₂⟩, ⟨m₁, m₂⟩, hR, hQ, top⟩ x rd
   set B := cbrtFpBound b ⟨fine, N, M, R, Q, ⟨n₁, n₂⟩, ⟨m₁, m₂⟩, hR, hQ, top⟩ x rd
@@ -281,10 +289,12 @@ theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd :
   have w₁ : |w.1| ≤ 20 := by
     have : |w.1| ≤ abs (log |X|) / 3 + |w.2| + abs (w.1 + w.2 - log |X| / 3) := by
       calc |w.1| = abs (log |X| / 3 - w.2 + (w.1 + w.2 - log |X| / 3)) := by congr 1; ring
-        _ ≤ abs (log |X| / 3) + |w.2| + abs (w.1 + w.2 - log |X| / 3) := (abs_add_le _ _).trans (add_le_add (abs_sub _ _) le_rfl)
+        _ ≤ abs (log |X| / 3) + |w.2| + abs (w.1 + w.2 - log |X| / 3) :=
+          (abs_add_le _ _).trans (add_le_add (abs_sub _ _) le_rfl)
         _ = _ := by rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 3)]
     rw [hU] at lo₁; norm_num at ηs Qy ⊢; linarith
-  have val : |m - exp (w.1 + w.2)| ≤ 1.162 * (R * m) + 4 * η ∧ 0 ≤ m ∧ exp (w.1 + w.2) ≤ 1.001 * m + 4 * η ∧ IsDouble m := by
+  have val : |m - exp (w.1 + w.2)| ≤ 1.162 * (R * m) + 4 * η ∧ 0 ≤ m ∧ exp (w.1 + w.2) ≤ 1.001 * m + 4 * η
+    ∧ IsDouble m := by
     cases fine
     · have z : w.2 = 0 := by rw [hw]; unfold Machine.cbrtExponent; rw [ite_eq_right (by simp)]
       have hm' : m = b.expValue N w.1 := by rw [hm]; unfold Machine.cbrtMag; dsimp only; rw [ite_eq_right (by simp)]
@@ -332,7 +342,8 @@ theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd :
       have : ρ = 1 / 2 ^ 50 := by
         change ((Reading.rel (.index p q j) : ℚ) : ℝ) = _; rw [Reading.rel]; push_cast; rfl
       rw [this, ← vm]
-      have := slopeBound_ge b (B := b.powBound R Q m w.1) (X := X) (v := v) (b.rnd_double _) B₀ (le_trans (by norm_num) X₁)
+      have := slopeBound_ge b (B := b.powBound R Q m w.1) (X := X) (v := v) (b.rnd_double _) B₀
+        (le_trans (by norm_num) X₁)
         (X₂.trans (by norm_num)) (by rw [vm]; exact m₃)
       rw [vm] at this ⊢
       exact this

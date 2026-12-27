@@ -122,8 +122,8 @@ theorem IsDouble.sub_int {x : ℝ} (h : IsDouble x) {n : ℤ} (hn : |x - n| ≤ 
         exact Int.abs_lt_one_iff.1 (by exact_mod_cast h₆)
       rw [h₅, Int.cast_zero, sub_zero]; exact ⟨m, -k, hm, he, rfl⟩
 
-/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, whether the product at a numbered place
-in the code is fused into the sum after it, and `std::sqrt`. -/
+/-- What the code's arithmetic needs: the rounding of every operation, `nearbyint`, whether the product at a numbered
+place in the code is fused into the sum after it, and `std::sqrt`. -/
 structure Machine (α : Type) where
   rnd : α → α
   nint : α → ℤ

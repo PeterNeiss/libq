@@ -5,8 +5,8 @@ public import Libq.InvHypDouble
 /-!
 # asinh, acosh and atanh on the double-double tier
 
-`kernels::asinh`, `acosh` and `atanh` (include/q/math/detail/dd.hpp): logarithms of x + √(x² ± 1), and of a quotient that
-`log_reduce(n, d)` takes apart without dividing first.
+`kernels::asinh`, `acosh` and `atanh` (include/q/math/detail/dd.hpp): logarithms of x + √(x² ± 1),
+and of a quotient that `log_reduce(n, d)` takes apart without dividing first.
 -/
 
 @[expose] public section
@@ -52,7 +52,8 @@ def ddAtanh (full : Bool) (x : DD α) : DD α :=
 
 /-- The bounds: the logarithm's plus its argument's error, and atanh's of twice the value, halved. -/
 def ddLogPlus (Abs Per K v : α) : α := b.rnd (b.ddLogBound Abs Per v + K)
-def ddAtanhBound (Abs Per K R C v : α) : α := b.rnd (b.rnd (b.rnd (b.rnd (b.ddLogBound Abs Per (2 * v) + K) + R) * (1 / 2)) * C)
+def ddAtanhBound (Abs Per K R C v : α) : α :=
+  b.rnd (b.rnd (b.rnd (b.rnd (b.ddLogBound Abs Per (2 * v) + K) + R) * (1 / 2)) * C)
 end Machine
 
 /-! ## The arguments -/
@@ -76,7 +77,8 @@ theorem ddAsinhArg_err (b : Build) {a : DD ℝ} (o : a.Ok) (a₀ : 0 ≤ a.hi) (
   · linarith
 
 /-- What is known of an argument past 1. -/
-theorem past_one_bounds {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : 1 + 2 * U ≤ x.hi ∧ 0.49999 * (x.hi - 1) ≤ x.val - 1 ∧ x.val ≤ 1.0000001 * x.hi
+theorem past_one_bounds {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) :
+    1 + 2 * U ≤ x.hi ∧ 0.49999 * (x.hi - 1) ≤ x.val - 1 ∧ x.val ≤ 1.0000001 * x.hi
     ∧ 0.9999999 * x.hi ≤ x.val := by
   have p := o.hi.past_one h
   have l := abs_le.1 o.small
@@ -84,7 +86,8 @@ theorem past_one_bounds {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : 1 + 2 * U ≤ x
   tri
 
 /-- x + √(x² − 1) past 1, within 10·U² of itself. -/
-theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelDD (b.ddAcoshArg x) (x.val + √(x.val ^ 2 - 1)) 10 := by
+theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) :
+    RelDD (b.ddAcoshArg x) (x.val + √(x.val ^ 2 - 1)) 10 := by
   have one := isDouble_one
   have U₀ := U_pos
   obtain ⟨p₁, p₂, p₃, p₄⟩ := past_one_bounds o h
@@ -95,7 +98,8 @@ theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelD
   have P : RelDD (b.ddAddBigOne x (-1)) (x.val - 1) 6.05 := by
     rw [b.ddAddBigOne_eq o one.neg (lead na)]
     rcases le_total x.hi 2 with h2 | h2
-    · obtain ⟨c₁, c₂⟩ := b.ddAddOne_cancel o one.neg (by rw [xa]; linarith) (by rw [xa]; linarith) (by rw [na]; norm_num)
+    · obtain ⟨c₁, c₂⟩ :=
+        b.ddAddOne_cancel o one.neg (by rw [xa]; linarith) (by rw [xa]; linarith) (by rw [na]; norm_num)
         (by rw [xa, abs_of_pos (by linarith)]; linarith) (by rw [na, abs_of_pos (by linarith)]; linarith)
       refine ⟨c₁, by linarith, ?_⟩
       rw [c₂, show x.val + -1 - (x.val - 1) = 0 by ring, abs_zero]
@@ -122,7 +126,8 @@ theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelD
   have S₀ := R.pos
   have Sx : √(x.val ^ 2 - 1) ≤ x.val := sqrt_le_iff.2 ⟨by linarith, by linarith⟩
   have rh := (R.bounds (by norm_num)).2.2.1
-  refine (RelDD.addPos b o R.ok (by linarith) (by linarith) (by linarith) (k := 6.9) (by norm_num) ?_).mono (by norm_num)
+  refine (RelDD.addPos b o R.ok (by linarith) (by linarith) (by linarith) (k := 6.9) (by norm_num) ?_).mono
+    (by norm_num)
   rw [sub_self, abs_zero, zero_add]
   refine R.err.trans ?_
   tri
@@ -141,8 +146,8 @@ theorem ddAcoshArg_one (b : Build) : b.ddAcoshArg ⟨1, 0⟩ = ⟨1, 0⟩ := by
 
 /-! ## The quotient's logarithm -/
 
-/-- What `log_reduce(n, d)` picks by the quotient r of the high parts: r nearly n/d, the exponent m in range, and the table's
-point c, so that c·2^m·d is near n. -/
+/-- What `log_reduce(n, d)` picks by the quotient r of the high parts: r nearly n/d, the exponent m in range,
+and the table's point c, so that c·2^m·d is near n. -/
 theorem ddRatio_point (b : Build) {n d : DD ℝ} (n₁ : 0.99 ≤ n.hi) (n₂ : n.hi ≤ 2.01) (d₁ : 1 / 2 ^ 56 ≤ d.hi)
     (d₂ : d.hi ≤ 1.01 * n.hi) :
     let r := b.rnd (n.hi / d.hi)
@@ -158,7 +163,8 @@ theorem ddRatio_point (b : Build) {n d : DD ℝ} (n₁ : 0.99 ≤ n.hi) (n₂ : 
       _ ≤ _ := by gcongr
   have re := b.rnd_err_normal (x := n.hi / d.hi) (by
     rw [abs_of_pos q₀]
-    exact (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-1 : ℤ)).trans (by norm_num at q₁ ⊢; linarith))
+    exact (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-1 : ℤ)).trans
+      (by norm_num at q₁ ⊢; linarith))
   rw [abs_of_pos q₀] at re
   intro r
   change |r - _| ≤ _ at re
@@ -205,9 +211,11 @@ theorem ddRatio_point (b : Build) {n d : DD ℝ} (n₁ : 0.99 ≤ n.hi) (n₂ : 
 theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n₁ : 0.99 ≤ n.hi) (n₂ : n.hi ≤ 2.01)
     (d₁ : 1 / 2 ^ 56 ≤ d.hi) (d₂ : d.hi ≤ 1.01 * n.hi) :
     ∃ N D : DD ℝ, b.ddRatioRest n d = b.ddDiv N D ∧ N.Ok ∧ D.Ok
-      ∧ |N.val - (n.val - ((b.logPoint (b.rnd (n.hi / d.hi)) : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale (b.rnd (n.hi / d.hi)) * d.val)|
+      ∧ |N.val - (n.val
+        - ((b.logPoint (b.rnd (n.hi / d.hi)) : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale (b.rnd (n.hi / d.hi)) * d.val)|
         ≤ 9.2 / 2 ^ 106 * n.hi
-      ∧ |D.val - (n.val + ((b.logPoint (b.rnd (n.hi / d.hi)) : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale (b.rnd (n.hi / d.hi)) * d.val)|
+      ∧ |D.val - (n.val
+        + ((b.logPoint (b.rnd (n.hi / d.hi)) : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale (b.rnd (n.hi / d.hi)) * d.val)|
         ≤ 11.3 / 2 ^ 106 * n.hi := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
   have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
@@ -273,7 +281,8 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have ul := u₁.small
   rw [u₂, ← sub_eq_add_neg, hU] at uh
   rw [hU] at ul
-  have ud : |n.hi - p.hi| ≤ |X - G| + |p.hi - X| := by rw [abs_sub_comm X G]; exact abs_sub_le _ _ _ |>.trans (by rw [abs_sub_comm X])
+  have ud : |n.hi - p.hi| ≤ |X - G| + |p.hi - X| := by
+    rw [abs_sub_comm X G]; exact abs_sub_le _ _ _ |>.trans (by rw [abs_sub_comm X])
   have e₄ := (b.sum_err u₁.lo (b.rnd_double _ : IsDouble E₁)).1
   rw [hU] at e₄
   have e₅ := abs_add_le u.lo E₁
@@ -323,7 +332,8 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
     norm_num at η' ⊢; linarith))
   set D := b.fastTwoSum v.hi H₂
   have DSg : |D.val - Sg| ≤ 11.3 / 2 ^ 106 * G := by
-    have e : D.val - Sg = (H₂ - (v.lo + H₁)) + (H₁ - (n.lo + w)) + (w - (p.lo + pr)) + (pr - t) + (p.hi + p.lo - X) := by
+    have e : D.val - Sg
+      = (H₂ - (v.lo + H₁)) + (H₁ - (n.lo + w)) + (w - (p.lo + pr)) + (pr - t) + (p.hi + p.lo - X) := by
       rw [D₂, hSg]; linarith
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add
@@ -337,7 +347,8 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
 
 set_option maxHeartbeats 4000000 in
 /-- **`log_reduce(n, d)`**: the logarithm of n/d without its quotient, within 12·U² past the kernel's bound. -/
-theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n₁ : 0.99 ≤ n.hi) (n₂ : n.hi ≤ 2.01)
+theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n₁ : 0.99 ≤ n.hi)
+    (n₂ : n.hi ≤ 2.01)
     (d₁ : 1 / 2 ^ 56 ≤ d.hi) (d₂ : d.hi ≤ 1.01 * n.hi) (full : Bool) :
     (b.ddRatioLog full n d).Ok ∧ |(b.ddRatioLog full n d).val - log (n.val / d.val)|
       ≤ size.Abs full + size.Per full * |(b.ddRatioLog full n d).hi| + 12 / 2 ^ 106 := by
@@ -348,9 +359,11 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   set r := b.rnd (n.hi / d.hi) with hr
   obtain ⟨f₁, f₂, j₁, j₂, j₃⟩ := logScale_spec b (by linarith : 0 < r)
   obtain ⟨l₁, l₂, l₃⟩ := logTable_near b (j := (b.logPoint r).toNat) (by omega) (by omega)
-  have jz : (((b.logPoint r).toNat : ℕ) : ℝ) = ((b.logPoint r : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg (by omega)
+  have jz : (((b.logPoint r).toNat : ℕ) : ℝ) = ((b.logPoint r : ℤ) : ℝ) := by
+    exact_mod_cast Int.toNat_of_nonneg (by omega)
   rw [jz] at l₁ l₂ l₃
-  have shape : b.ddRatioLog full n d = if full then b.fullLogOf (Machine.logScale r) (b.ddRatioRest n d) (b.logTable (b.logPoint r).toNat)
+  have shape : b.ddRatioLog full n d
+    = if full then b.fullLogOf (Machine.logScale r) (b.ddRatioRest n d) (b.logTable (b.logPoint r).toNat)
     else b.leanLogOf (Machine.logScale r) (b.ddRatioRest n d) (b.logTable (b.logPoint r).toNat) := rfl
   have P₀ : (0 : ℝ) < 2 ^ Machine.logScale r := by positivity
   set m := Machine.logScale r with hm

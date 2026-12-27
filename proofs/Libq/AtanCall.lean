@@ -99,29 +99,34 @@ theorem atan2_gap {y x : ℚ} (hne : ¬(y = 0 ∧ 0 ≤ x)) {by' bx : ℕ} (hd :
 
 /-! ## The two functions -/
 
-/-- **atan stores the same result in every build**, for x held as n/d with `x.den ≤ 2^bits` (`input_bits`). The double
-tier reads any x; the double-double tier one that is 0 or from 2^-256 to 2^380 in magnitude, a double with the quick kernel
-where `qk` holds, or with its parts where `pk` does, and there up to 2^45. `inside` says that this tier skips the range check,
-`inRange` that the double one does. -/
+/-- **atan stores the same result in every build**, for x held as n/d with `x.den ≤ 2^bits` (`input_bits`).
+The double tier reads any x; the double-double tier one that is 0 or from 2^-256 to 2^380 in magnitude,
+a double with the quick kernel where `qk` holds, or with its parts where `pk` does, and there up to 2^45.
+`inside` says that this tier skips the range check, `inRange` that the double one does. -/
 theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.first ≤ o.index (-2) ∧ o.index 2 ≤ o.last)
     {x : ℚ} {n d : ℤ} (hx : (x : ℝ) = n / d) (d₀ : 0 < d)
-    {bits W : ℕ} (hb : bits ≤ 2048) (hd : x.den ≤ 2 ^ bits) (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
+    {bits W : ℕ} (hb : bits ≤ 2048) (hd : x.den ≤ 2 ^ bits) (hW : 16 ≤ W) (hW' : W ≤ 1024)
+    (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dbl : Bool} (size : AtanSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdAtanSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) ∧ |(x : ℝ)| ≤ 2 ^ 380)
-    {qk : Bool} {qMargin qBound : ℝ} (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ |(x : ℝ)| ≤ 2 ^ 45
+    {qk : Bool} {qMargin qBound : ℝ}
+    (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ |(x : ℝ)| ≤ 2 ^ 45
       ∧ 3e-22 ≤ qBound)
     {pk : Bool} {limit : ℝ} (hpk : pk = true → dd = true ∧ IsDouble (x : ℝ) ∧ |(x : ℝ)| ≤ 2 ^ 45
       ∧ limit ≤ 1 / 2 - 1.0002 * (3.1e-22 * o.factor) - 1.01 / 2 ^ 41)
     {inside : Bool} (hin : inside = true → o.Holds (arctan (x : ℝ)))
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n', (atanCall x n d bits W quick).tableEntry o n' = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (atanFpValue b size x rd) (atanFpBound b size x rd)).bind (o.finish inRange) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddAtanValue b x ddRd full) (ddAtanBound b ddSize x ddRd full) = some s)
+      ∨ (dbl = true
+        ∧ (b.fpDecide o (atanFpValue b size x rd) (atanFpBound b size x rd)).bind (o.finish inRange) = some s)
+      ∨ (dd = true ∧ ∃ full,
+        b.ddAnswer o inside lo hi margin (ddAtanValue b x ddRd full) (ddAtanBound b ddSize x ddRd full) = some s)
       ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickAtan (x : ℝ))) qBound = some s)
       ∨ (pk = true ∧ b.partsAnswer o inside limit (b.quickAtanParts (x : ℝ)) = some s))
-    (b₁ b₂ : Build) : (atanCall x n d bits W quick).result o fast b₁ = (atanCall x n d bits W quick).result o fast b₂ := by
+    (b₁ b₂ : Build) :
+    (atanCall x n d bits W quick).result o fast b₁ = (atanCall x n d bits W quick).result o fast b₂ := by
   have holds : inRange = true → o.Holds (atanCall x n d bits W quick).y := fun hi => by
     have a := abs_lt.1 (show |arctan (x : ℝ)| < 2 by
       have : |arctan (x : ℝ)| < π / 2 := by
@@ -151,14 +156,16 @@ theorem atan_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
     · -- the quick one as a pair
       obtain ⟨h₀, hc, h₁, h₂, h₃⟩ := hqk hb
       obtain ⟨k₁, k₂, k₃, k₄⟩ := quickAtan_err b h₁ h₂
-      refine quick_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge k₁ k₂
+      refine quick_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b hc (hdd h₀).1.lo_le
+        (hdd h₀).1.hi_ge k₁ k₂
         ?_ ?_ hs
       · rw [U_val] at *; linarith
       · change |(b.quickAtan (x : ℝ)).val - arctan x| ≤ _; linarith
     · -- and in parts
       obtain ⟨h₀, h₁, h₂, h₃⟩ := hpk hb
       obtain ⟨k₁, k₂, k₃, k₄, -, k₅⟩ := quickAtanParts_err b h₁ h₂
-      exact parts_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b k₁ k₂ k₃ (k₄.trans (by norm_num)) k₅ h₃ hs
+      exact parts_answer (c := atanCall x n d bits W quick) hin (fun _ => narrow) b k₁ k₂ k₃
+        (k₄.trans (by norm_num)) k₅ h₃ hs
   rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
   · exact .inl h
   · exact .inr (.inl ⟨hb, id, h⟩)
@@ -181,13 +188,18 @@ theorem atan2_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.
       ∧ |(y : ℝ)| ≤ 2 ^ 380 ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) ∧ |(x : ℝ)| ≤ 2 ^ 380)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n', (atan2Call y x yn yd xn xd bits W quick).tableEntry o n' = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx)).bind (o.finish inRange) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inRange lo hi margin (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full) = some s))
+      ∨ (dbl = true
+        ∧ (b.fpDecide o (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx)).bind (o.finish inRange)
+          = some s)
+      ∨ (dd = true ∧ ∃ full,
+        b.ddAnswer o inRange lo hi margin (ddAtan2Value b y x dy dx full) (ddAtan2Bound b ddSize dy dx full) = some s))
     (b₁ b₂ : Build) :
-    (atan2Call y x yn yd xn xd bits W quick).result o fast b₁ = (atan2Call y x yn yd xn xd bits W quick).result o fast b₂ := by
+    (atan2Call y x yn yd xn xd bits W quick).result o fast b₁
+      = (atan2Call y x yn yd xn xd bits W quick).result o fast b₂ := by
   refine ahyp_frame (c := atan2Call y x yn yd xn xd bits W quick) (inRange := inRange) rfl hW hb hf'
     (fun V hV => by
-      have := atan2Core_spec (mem_precisions hW hV) ((mem_precisions_le hW' hV).trans (by norm_num)) (yn := yn) (xn := xn)
+      have := atan2Core_spec (mem_precisions hW hV) ((mem_precisions_le hW' hV).trans (by norm_num)) (yn := yn)
+        (xn := xn)
         yd₀ xd₀
       change CoreSpec _ (atan2R (y : ℝ) x) V
       rwa [hy, hx])

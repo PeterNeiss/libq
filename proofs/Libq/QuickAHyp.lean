@@ -6,9 +6,9 @@ public import Libq.QuickLog
 /-!
 # The quick kernels of asinh, acosh and atanh
 
-`quick_ahyp_value` and `quick_atanh_value` (include/q/math/detail/dd.hpp) of a double: the logarithm's argument as W·(1 + δ),
-W a double and δ from one division, and `quick_log_of` of both. In every build the parts lie within `5·10^-21` of the value, their
-roundings included; most of it is acosh next to 1.
+`quick_ahyp_value` and `quick_atanh_value` (include/q/math/detail/dd.hpp) of a double: the logarithm's argument as W·(1
++ δ), W a double and δ from one division, and `quick_log_of` of both. In every build the parts lie within `5·10^-21` of
+the value, their roundings included; most of it is acosh next to 1.
 -/
 
 @[expose] public section
@@ -60,7 +60,8 @@ end Machine
 
 /-! ## The argument -/
 
-theorem log_mul_one_add {W D : ℝ} (hW : 0 < W) (hD : |D| ≤ 1 / 10) : |log (W * (1 + D)) - (log W + D)| ≤ 1.12 * D ^ 2 := by
+theorem log_mul_one_add {W D : ℝ} (hW : 0 < W) (hD : |D| ≤ 1 / 10) :
+    |log (W * (1 + D)) - (log W + D)| ≤ 1.12 * D ^ 2 := by
   obtain ⟨d₁, d₂⟩ := abs_le.1 hD
   have h := abs_log_sub_add_sum_range_le (x := -D) (by rw [abs_neg]; linarith) 1
   rw [abs_neg, sub_neg_eq_add] at h
@@ -106,16 +107,18 @@ theorem ahyp_quot_err (b : Build) {n n₀ d₀ τ e q : ℝ} (hd : 2 ^ (-900 : �
       _ ≤ 1.0012 * (U * q * (d₀ * d)) := by gcongr; norm_num
       _ = _ := by ring
   have h₃ : |n₀ / d₀| ≤ q := by rw [abs_div, abs_of_pos d₀p, div_le_iff₀ d₀p]; exact hq
-  have h₄ : |n / d - n₀ / d₀| ≤ 1.00001 * e + 1.0012 * U * q := by rw [split]; exact (abs_sub _ _).trans (add_le_add h₁ h₂)
+  have h₄ : |n / d - n₀ / d₀| ≤ 1.00001 * e + 1.0012 * U * q := by
+    rw [split]; exact (abs_sub _ _).trans (add_le_add h₁ h₂)
   have h₅ := b.rnd_err (n / d)
   tri
 
 set_option maxHeartbeats 1000000 in
-/-- **The root's argument**: with N = h + l and y the root of h rounded, `W` and `δ` give ln(√N + a). `Q` bounds what the
-parts leave against y·W, and `E` the square that one step of Newton drops. -/
+/-- **The root's argument**: with N = h + l and y the root of h rounded, `W` and `δ` give ln(√N + a).
+`Q` bounds what the parts leave against y·W, and `E` the square that one step of Newton drops. -/
 theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDouble a) (hN : 0 < N)
     (base : |h.hi + (h.lo + pl) - N| ≤ 2 * η) (y₀ : 1 / 2 ^ 30 ≤ b.root h.hi) (w₁ : 1 ≤ b.rnd (a + b.root h.hi))
-    (small : |h.hi - b.root h.hi * b.root h.hi| + |h.lo + pl| ≤ Q * (b.root h.hi * b.rnd (a + b.root h.hi))) (hQ : Q ≤ 1e-12)
+    (small : |h.hi - b.root h.hi * b.root h.hi| + |h.lo + pl| ≤ Q * (b.root h.hi * b.rnd (a + b.root h.hi)))
+    (hQ : Q ≤ 1e-12)
     (E₀ : 0 ≤ E) (second : (|h.hi - b.root h.hi * b.root h.hi| + |h.lo + pl| + 2 * η) ^ 2
       ≤ E * (2 * b.root h.hi * b.root h.hi ^ 2 * b.rnd (a + b.root h.hi))) :
     let w := b.quickRootArg a h pl
@@ -190,7 +193,8 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
     rw [show n - (l * (2 * y) + r) + (r - ρ) = n - n₀ by rw [hn₀]; ring] at t
     have t₂ := abs_sub_abs_le_abs_sub (l * (2 * y) + r) n₀
     rw [show l * (2 * y) + r - n₀ = r - ρ by rw [hn₀]; ring] at t₂
-    have t₃ : U * |l * (2 * y) + r| ≤ U * ((Q + 2 * U + 1e-44) * (y * W) + (2.01 * (U * B) + 7 * η)) := by gcongr; linarith
+    have t₃ : U * |l * (2 * y) + r| ≤ U * ((Q + 2 * U + 1e-44) * (y * W) + (2.01 * (U * B) + 7 * η)) := by
+      gcongr; linarith
     have t₄ : U * (2.01 * (U * B) + 7 * η) ≤ 1e-9 * (U * B) + η := by tri
     have t₅ : U * (1e-44 * (y * W)) ≤ 1e-50 * (y * W) := by tri
     have x₁ : 0 ≤ U * (Q * (y * W)) := by positivity
@@ -201,10 +205,12 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
       _ = 1 / 2 ^ 30 := by norm_num
       _ ≤ _ := by linarith
   have τs : (1 : ℝ) / 2 ^ 1000 ≤ U * (2 * y * W) / 1000 := by
-    have h₁ : (1 : ℝ) / 2 ^ 1000 ≤ 1 / 2 ^ 100 := one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
+    have h₁ : (1 : ℝ) / 2 ^ 1000 ≤ 1 / 2 ^ 100 :=
+      one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
     refine h₁.trans ?_
     rw [hU]; norm_num at yW' ⊢; linarith
-  have quot := ahyp_quot_err b (n := n) (n₀ := n₀) (e := 1.51 * U * Q + 1.005 * U ^ 2 + 1e-43) (q := Q / 2 + U + 1e-44) d₀ (by positivity) τs
+  have quot := ahyp_quot_err b (n := n) (n₀ := n₀) (e := 1.51 * U * Q + 1.005 * U ^ 2 + 1e-43)
+    (q := Q / 2 + U + 1e-44) d₀ (by positivity) τs
     (n₃.trans (by linarith)) (n₂.trans (by linarith))
   set δ := b.rnd (n / b.rnd (2 * y * W + 1 / 2 ^ 1000))
   -- against the logarithm
@@ -240,7 +246,8 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
   · have t := abs_sub_abs_le_abs_sub δ (n₀ / (2 * y * W))
     tri
   · have t := abs_add_le (δ - n₀ / (2 * y * W)) ((n₀ / (2 * y * W) - D) - (log (S + a) - (log W + D)))
-    rw [show δ - n₀ / (2 * y * W) + ((n₀ / (2 * y * W) - D) - (log (S + a) - (log W + D))) = log W + δ - log (S + a) by ring] at t
+    rw [show δ - n₀ / (2 * y * W) + ((n₀ / (2 * y * W) - D) - (log (S + a) - (log W + D)))
+      = log W + δ - log (S + a) by ring] at t
     tri
 
 /-- The square of a rounded root. -/
@@ -275,7 +282,8 @@ theorem arg_top {a y W : ℝ} (a₁ : a ≤ 2 ^ 500) (y₁ : y ≤ 1.01 * (a + 1
 
 /-- What acosh's parts leave, against y·W: `l` is the square's low part, `B` what the root leaves with it. -/
 theorem acosh_sizes {x y W B l e : ℝ} (e₀ : 2 * U ≤ x - 1) (y₀ : 0 < y) (W₁ : x ≤ W) (B₀ : 0 ≤ B)
-    (e₁ : e ≤ 1e-20 * (U * (y * y))) (T : B + 2 * η ≤ 3.0101 * U * (y * y) + l) (yx : y ≤ 1.001 * x) (l₁ : l ≤ U * (x * x) + e)
+    (e₁ : e ≤ 1e-20 * (U * (y * y))) (T : B + 2 * η ≤ 3.0101 * U * (y * y) + l) (yx : y ≤ 1.001 * x)
+    (l₁ : l ≤ U * (x * x) + e)
     (one : x ≤ 2 → 1.9999 * (x - 1) ≤ y * y ∧ y * y ≤ 2.00001 * ((x - 1) + (x - 1) ^ 2) ∧ l ≤ (x - 1) ^ 2 + e)
     (two : 2 ≤ x → x * x ≤ 2 * (y * y)) :
     B + 2 * η ≤ 8.1e-13 * (y * W) ∧ (B + 2 * η) ^ 2 ≤ 2.3e-21 * (2 * y * y ^ 2 * W) := by
@@ -366,7 +374,8 @@ theorem quickAsinhArg_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ 
   have T : |h.hi - y * y| + |h.lo + p.lo| + 2 * η ≤ 4.03 * U * (y * y) := by tri
   have yW : y * y ≤ y * W := by gcongr
   have N₀ : 0 < 1 + a ^ 2 := by positivity
-  obtain ⟨w₁, w₂, w₃⟩ := quickRootArg_err b (a := a) (N := 1 + a ^ 2) (pl := p.lo) (Q := 4.03 * U) (E := 8.2 * U ^ 2) (h := h) ha N₀
+  obtain ⟨w₁, w₂, w₃⟩ :=
+    quickRootArg_err b (a := a) (N := 1 + a ^ 2) (pl := p.lo) (Q := 4.03 * U) (E := 8.2 * U ^ 2) (h := h) ha N₀
     (by rw [show h.hi + (h.lo + p.lo) - (1 + a ^ 2) = p.hi + p.lo - a * a by linarith]; linarith)
     (le_trans (by norm_num) y₃) (by rw [← hy, ← hW]; linarith)
     (by rw [← hy, ← hW]
@@ -395,8 +404,8 @@ theorem quickAsinhArg_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ 
     rw [hU]; norm_num
 
 set_option maxHeartbeats 1000000 in
-/-- **acosh's argument.** Next to 1 the square's low part is at most (x − 1)², elsewhere half a last bit; both against the root
-of 2(x − 1). -/
+/-- **acosh's argument.** Next to 1 the square's low part is at most (x − 1)², elsewhere half a last bit;
+both against the root of 2(x − 1). -/
 theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) (x₁ : x ≤ 2 ^ 500) :
     let w := b.quickAcoshArg x
     IsDouble w.hi ∧ 1 ≤ w.hi ∧ w.hi ≤ 2 ^ 510 ∧ |w.lo| ≤ 1e-12 ∧ |log w.hi + w.lo - arcosh x| ≤ 2.31e-21 := by
@@ -407,7 +416,8 @@ theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ 
     have o := b.rnd_eq isDouble_one
     have n := b.rnd_eq isDouble_one.neg
     have ez : b.quickAcoshArg 1 = ⟨1, 0⟩ := by
-      simp [Machine.quickAcoshArg, Machine.quickRootArg, Machine.twoProd, Machine.fastTwoSum, Machine.twoSum, b.root_eq, z, o, n]
+      simp [Machine.quickAcoshArg, Machine.quickRootArg, Machine.twoProd, Machine.fastTwoSum, Machine.twoSum, b.root_eq,
+        z, o, n]
     intro w
     rw [show w = ⟨1, 0⟩ from ez]
     refine ⟨isDouble_one, le_rfl, one_le_pow₀ (by norm_num), by norm_num, ?_⟩
@@ -420,7 +430,8 @@ theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ 
   rw [abs_of_nonneg (a := x * x) (by linarith)] at p₄ p₅
   have P₁ : 1 ≤ (b.twoProd x x).hi := by
     have := b.rnd_mono xx; rwa [b.rnd_eq isDouble_one] at this
-  obtain ⟨h₁, h₂, h₃⟩ := b.fastTwoSum_spec p₁ isDouble_one.neg (.inl (by rw [abs_neg, abs_one, abs_of_pos (lt_of_lt_of_le one_pos P₁)]; exact P₁))
+  obtain ⟨h₁, h₂, h₃⟩ := b.fastTwoSum_spec p₁ isDouble_one.neg
+    (.inl (by rw [abs_neg, abs_one, abs_of_pos (lt_of_lt_of_le one_pos P₁)]; exact P₁))
   have near : ∀ d, IsDouble d → |(b.twoProd x x).hi - x * x| ≤ |d - x * x| := b.rnd_nearest (x * x)
   have mono : ∀ d, IsDouble d → d ≤ x * x → d ≤ (b.twoProd x x).hi := fun d hd h => by
     have := b.rnd_mono h; rwa [b.rnd_eq hd] at this
@@ -493,7 +504,8 @@ theorem quickAcoshArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ 
     linarith
   have main := acosh_sizes (e := 2 * η) ε₀ y₂ W₁ T₀ (by linarith) T yx p₅ one two
   have N₀ : 0 < x ^ 2 - 1 := by nlinarith
-  obtain ⟨w₁, w₂, w₃⟩ := quickRootArg_err b (a := x) (N := x ^ 2 - 1) (pl := p.lo) (Q := 8.1e-13) (E := 2.3e-21) (h := h) hx N₀
+  obtain ⟨w₁, w₂, w₃⟩ :=
+    quickRootArg_err b (a := x) (N := x ^ 2 - 1) (pl := p.lo) (Q := 8.1e-13) (E := 2.3e-21) (h := h) hx N₀
     (by rw [show h.hi + (h.lo + p.lo) - (x ^ 2 - 1) = p.hi + p.lo - x * x by linarith]; linarith)
     y₀ W₀ (by linarith [main.1]) (by norm_num) (by norm_num) main.2
   intro w
@@ -523,7 +535,8 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
   obtain ⟨x₁, x₂⟩ := abs_le.1 far
   have one := isDouble_one
   have side : ∀ z, IsDouble z → |z| ≤ 1 - U → (b.fastTwoSum 1 z).hi + (b.fastTwoSum 1 z).lo = 1 + z ∧
-      |(b.fastTwoSum 1 z).lo| ≤ U * (b.fastTwoSum 1 z).hi ∧ U / 1.01 ≤ (b.fastTwoSum 1 z).hi ∧ (b.fastTwoSum 1 z).hi ≤ 2.01 := by
+      |(b.fastTwoSum 1 z).lo| ≤ U * (b.fastTwoSum 1 z).hi ∧ U / 1.01 ≤ (b.fastTwoSum 1 z).hi
+        ∧ (b.fastTwoSum 1 z).hi ≤ 2.01 := by
     intro z hz zb
     obtain ⟨o, v, e⟩ := b.fastTwoSum_spec one hz (.inl (by rw [abs_one]; linarith))
     obtain ⟨z₁, z₂⟩ := abs_le.1 zb
@@ -538,8 +551,10 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
   clear side
   intro w
   have ew : w = ⟨b.rnd ((b.fastTwoSum 1 x).hi / (b.fastTwoSum 1 (-x)).hi),
-      b.rnd (b.rnd (b.rnd ((b.fastTwoSum 1 x).hi - b.rnd ((b.fastTwoSum 1 x).hi / (b.fastTwoSum 1 (-x)).hi) * (b.fastTwoSum 1 (-x)).hi)
-        + b.rnd ((b.fastTwoSum 1 x).lo - b.rnd ((b.fastTwoSum 1 x).hi / (b.fastTwoSum 1 (-x)).hi) * (b.fastTwoSum 1 (-x)).lo))
+      b.rnd (b.rnd (b.rnd ((b.fastTwoSum 1 x).hi
+        - b.rnd ((b.fastTwoSum 1 x).hi / (b.fastTwoSum 1 (-x)).hi) * (b.fastTwoSum 1 (-x)).hi)
+        + b.rnd ((b.fastTwoSum 1 x).lo
+          - b.rnd ((b.fastTwoSum 1 x).hi / (b.fastTwoSum 1 (-x)).hi) * (b.fastTwoSum 1 (-x)).lo))
         / (b.fastTwoSum 1 x).hi)⟩ := rfl
   rw [ew]
   dsimp only
@@ -630,14 +645,17 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
   · tri
   · tri
   · tri
-  · rw [artanh_eq_half_log ⟨by linarith, by linarith⟩, show 2 * (1 / 2 * log ((1 + x) / (1 - x))) = log ((1 + x) / (1 - x)) by ring, R]
+  · rw [artanh_eq_half_log ⟨by linarith, by linarith⟩, show 2 * (1 / 2 * log ((1 + x) / (1 - x)))
+      = log ((1 + x) / (1 - x)) by ring, R]
     have t := abs_add_le (δ - ρ / nh) ((ρ / nh - ρ / m) - (log (q * (1 + ρ / m)) - (log q + ρ / m)))
-    rw [show δ - ρ / nh + ((ρ / nh - ρ / m) - (log (q * (1 + ρ / m)) - (log q + ρ / m))) = log q + δ - log (q * (1 + ρ / m)) by ring] at t
+    rw [show δ - ρ / nh + ((ρ / nh - ρ / m) - (log (q * (1 + ρ / m)) - (log q + ρ / m)))
+      = log q + δ - log (q * (1 + ρ / m)) by ring] at t
     tri
 
 /-! ## The parts -/
 
-theorem ahypLog_near (b : Build) {W δ y : ℝ} (hW : IsDouble W) (W₀ : 1 / 2 ^ 60 ≤ W) (W₁ : W ≤ 2 ^ 510) (hδ : |δ| ≤ 1e-12)
+theorem ahypLog_near (b : Build) {W δ y : ℝ} (hW : IsDouble W) (W₀ : 1 / 2 ^ 60 ≤ W) (W₁ : W ≤ 2 ^ 510)
+    (hδ : |δ| ≤ 1e-12)
     (h : |log W + δ - y| ≤ 2.31e-21) : (b.quickLogOf W δ).Near y 4.9e-21 2.24e-5 := by
   obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩ := quickLogOf_near b hW
     (le_trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))) W₀)
@@ -656,7 +674,8 @@ theorem QuickParts.Near.neg {v : QuickParts ℝ} {y E L : ℝ} (h : v.Near y E L
   · change |-1 * v.a * v.e + -1 * v.r| ≤ L
     rw [e₁, abs_neg]; exact h.rest
   · change |-1 * v.p + (-1 * v.a * v.e + -1 * v.r) - -y| + U * (|-1 * v.r| + |-1 * v.a * v.e + -1 * v.r|) ≤ E
-    rw [e₁, abs_neg, show -1 * v.p + -(v.a * v.e + v.r) - -y = -(v.p + (v.a * v.e + v.r) - y) by ring, abs_neg, neg_one_mul, abs_neg]
+    rw [e₁, abs_neg, show -1 * v.p + -(v.a * v.e + v.r) - -y
+      = -(v.p + (v.a * v.e + v.r) - y) by ring, abs_neg, neg_one_mul, abs_neg]
     exact h.err
 
 /-- **asinh's kernel**, in every build. -/
@@ -690,7 +709,9 @@ theorem quickAtanh_near (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) :
     b.rnd ((b.quickLogOf (b.quickAtanhArg x).hi (b.quickAtanhArg x).lo).a / 2),
     (b.quickLogOf (b.quickAtanhArg x).hi (b.quickAtanhArg x).lo).e,
     b.rnd ((b.quickLogOf (b.quickAtanhArg x).hi (b.quickAtanhArg x).lo).r / 2)⟩ : QuickParts ℝ).Near _ _ _
-  have e₀ := (quickLogOf_near b w₁ (le_trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))) w₂)
+  have e₀ :=
+    (quickLogOf_near b w₁
+      (le_trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))) w₂)
     (w₃.trans (pow_le_pow_right₀ (by norm_num) (by norm_num))) w₄).2.2.2.1
   set v := b.quickLogOf (b.quickAtanhArg x).hi (b.quickAtanhArg x).lo
   have half : ∀ z, IsDouble z → |b.rnd (z / 2) - z / 2| ≤ η := fun z hz => by
@@ -711,15 +732,16 @@ theorem quickAtanh_near (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) :
   · change |A * v.e + R| ≤ _
     tri
   · change |P + (A * v.e + R) - artanh x| + U * (|R| + |A * v.e + R|) ≤ _
-    have t := abs_add_le ((P - v.p / 2) + (A * v.e + R - (v.a * v.e + v.r) / 2)) ((v.p + (v.a * v.e + v.r) - 2 * artanh x) / 2)
+    have t :=
+      abs_add_le ((P - v.p / 2) + (A * v.e + R - (v.a * v.e + v.r) / 2)) ((v.p + (v.a * v.e + v.r) - 2 * artanh x) / 2)
     rw [show (P - v.p / 2) + (A * v.e + R - (v.a * v.e + v.r) / 2) + (v.p + (v.a * v.e + v.r) - 2 * artanh x) / 2
       = P + (A * v.e + R) - artanh x by ring, h2] at t
     tri
 
 /-! ## In a call -/
 
-/-- What a call of a quick kernel needs: a double x, the constants of its decision, a bound of at least `B` for the kernel's
-pair, and for its parts the limit that leaves room for the error `E`. -/
+/-- What a call of a quick kernel needs: a double x, the constants of its decision, a bound of at least `B` for the
+kernel's pair, and for its parts the limit that leaves room for the error `E`. -/
 structure QuickUse (o : Out) (x : ℚ) (lo hi margin qBound limit B E : ℝ) : Prop where
   consts : QuickConsts o lo hi margin
   double : IsDouble (x : ℝ)
@@ -727,10 +749,13 @@ structure QuickUse (o : Out) (x : ℚ) (lo hi margin qBound limit B E : ℝ) : P
   limit : o.Dyadic → limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41
 
 /-- The answer `s`, from the pair or from the parts. -/
-def Build.QuickAnswers (b : Build) (o : Out) (inside : Bool) (lo hi margin qBound limit : ℝ) (v : QuickParts ℝ) (s : Stored) : Prop :=
-  b.ddAnswer o inside lo hi margin (b.quickPair o (b.pairOf v)) qBound = some s ∨ b.partsAnswer o inside limit v = some s
+def Build.QuickAnswers (b : Build) (o : Out) (inside : Bool) (lo hi margin qBound limit : ℝ) (v : QuickParts ℝ)
+    (s : Stored) : Prop :=
+  b.ddAnswer o inside lo hi margin (b.quickPair o (b.pairOf v)) qBound = some s
+    ∨ b.partsAnswer o inside limit v = some s
 
-theorem QuickUse.answer {c : Call} {o : Out} {inside : Bool} (hin : inside = true → o.Holds c.y) (narrow : c.exact = none → c.Narrow o)
+theorem QuickUse.answer {c : Call} {o : Out} {inside : Bool} (hin : inside = true → o.Holds c.y)
+    (narrow : c.exact = none → c.Narrow o)
     {b : Build} {x : ℚ} {lo hi margin qMargin qBound limit B E L : ℝ} (hd : DdConsts o lo hi margin)
     (h : QuickUse o x lo hi qMargin qBound limit B E) {v : QuickParts ℝ} (near : v.Near c.y E L)
     (h₁ : 5.01 * U * L + 1e-50 ≤ B) (h₂ : E + 1e-50 ≤ 1.2 * B) {s : Stored}
@@ -738,6 +763,7 @@ theorem QuickUse.answer {c : Call} {o : Out} {inside : Bool} (hin : inside = tru
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
   have hB := h.bound
-  exact quick_kernel_answer hin narrow b h.consts hd.lo_le hd.hi_ge near (by tri) ((near.pair b).trans (by tri)) h.limit hs
+  exact quick_kernel_answer hin narrow b h.consts hd.lo_le hd.hi_ge near (by tri)
+    ((near.pair b).trans (by tri)) h.limit hs
 
 end Libq

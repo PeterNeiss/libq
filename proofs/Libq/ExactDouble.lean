@@ -8,10 +8,10 @@ public import Libq.PowCall
 /-!
 # Exact roots and powers in doubles
 
-`double_cbrt`, `double_hypot` and `double_pow` (include/q/math/detail/tiers.hpp) look for an exact result in doubles, where a
-rounded value next to it decides nothing under a directed mode. What they answer is the true value, and the integer path
-finds the same exact result (`cbrt_known`, `hypot_known`, `pow_known`): an answer from the table, as the determinism
-theorems ask.
+`double_cbrt`, `double_hypot` and `double_pow` (include/q/math/detail/tiers.hpp) look for an exact result in doubles,
+where a rounded value next to it decides nothing under a directed mode. What they answer is the true value,
+and the integer path finds the same exact result (`cbrt_known`, `hypot_known`, `pow_known`): an answer from the table,
+as the determinism theorems ask.
 -/
 
 @[expose] public section
@@ -61,7 +61,8 @@ def doublePower : ℕ → ℕ → α → α → Option α
 def doublePow (x : α) (e : ℚ) : Option α :=
   if 0 < x ∧ ExactRange x ∧ |e| ≤ 1024 then
     (b.doubleRoots 10 x e).bind fun s =>
-      (if s.2 < 0 then (if b.ExactProduct (b.rnd (1 / s.1)) s.1 1 then some (b.rnd (1 / s.1)) else none) else some s.1).bind
+      (if s.2 < 0 then (if b.ExactProduct (b.rnd (1 / s.1)) s.1 1 then some (b.rnd (1
+        / s.1)) else none) else some s.1).bind
         fun r => (b.doublePower 21 s.2.natAbs r 1).bind fun y => if ExactRange y then some y else none
   else none
 
@@ -99,7 +100,8 @@ theorem exact_product (b : Build) {x y p : ℝ} {i j k : ℕ} (hx : IsDouble x) 
   exact sub_eq_zero.1 ((m₁.sub m₂).eq_zero_of_rnd b le_rfl h)
 
 /-- A square against its own rounding. -/
-theorem exact_square (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 300 ≤ |x|) (h : b.ExactProduct x x (b.rnd (x * x))) :
+theorem exact_square (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 300 ≤ |x|)
+    (h : b.ExactProduct x x (b.rnd (x * x))) :
     b.rnd (x * x) = x * x := by
   have m := (hx.mult_of_le x₀).mul (hx.mult_of_le x₀)
   exact (sub_eq_zero.1 ((m.sub (b.rnd_mult' m (by norm_num))).eq_zero_of_rnd b (by norm_num) h)).symm
@@ -147,9 +149,10 @@ theorem cbrtExact_cube (r : ℚ) : cbrtExact (r ^ 3) = some r := by
   · rw [q, abs_of_nonneg (not_lt.1 fun k => h (neg.2 k))]
 
 set_option exponentiation.threshold 700 in
-/-- **What `double_cbrt` answers** is the integer path's exact result, for any candidate whose square is a double (the code
-rounds the float root to 20 bits). -/
-theorem cbrt_known (b : Build) {o : Out} {x : ℚ} (hx : IsDouble (x : ℝ)) {y v : ℝ} (hy : IsDouble y) (hy' : IsDouble (y * y))
+/-- **What `double_cbrt` answers** is the integer path's exact result, for any candidate whose square is a double (the
+code rounds the float root to 20 bits). -/
+theorem cbrt_known (b : Build) {o : Out} {x : ℚ} (hx : IsDouble (x : ℝ)) {y v : ℝ} (hy : IsDouble y)
+    (hy' : IsDouble (y * y))
     (h : b.doubleCbrt y x = some v) (bits W : ℕ) (quick : ℕ → Quick) :
     (cbrtCall x bits W quick).tableEntry o 0 = some (o.correct v) := by
   unfold Machine.doubleCbrt at h
@@ -238,7 +241,8 @@ theorem hypot_known (b : Build) {o : Out} {x y : ℚ} (hx : IsDouble (x : ℝ)) 
     refine b.rnd_mono (le_sqrt_of_sq_le (le_trans (le_of_eq ?_) S₁))
     rw [div_pow, ← pow_mul]; norm_num
   have dr : IsDouble (b.root S) := by rw [b.root_eq]; exact b.rnd_double _
-  have sq := exact_product b dr dr ds (root.trans (le_abs_self _)) (root.trans (le_abs_self _)) (S₁.trans (le_abs_self _))
+  have sq :=
+    exact_product b dr dr ds (root.trans (le_abs_self _)) (root.trans (le_abs_self _)) (S₁.trans (le_abs_self _))
     (by norm_num) (by norm_num) s
   obtain ⟨r, hr⟩ := dr.rat
   refine ⟨r, hr.trans h, ?_, ?_⟩
@@ -278,7 +282,8 @@ theorem exactRoot_pow {q : ℕ} (hq : q ≠ 0) (R : ℕ) : exactRoot (R ^ q) q =
   rw [r, ite_eq_left rfl]
 
 /-- An exact power is found where its parts fit. -/
-theorem exactPow_isSome {PL : ℕ} {x e ρ : ℚ} (ρ₀ : 0 < ρ) (h : x = ρ ^ e.den) (s₁ : e.den.size ≤ 31) (s₂ : e.num.natAbs.size ≤ 31)
+theorem exactPow_isSome {PL : ℕ} {x e ρ : ℚ} (ρ₀ : 0 < ρ) (h : x = ρ ^ e.den) (s₁ : e.den.size ≤ 31)
+    (s₂ : e.num.natAbs.size ≤ 31)
     (s₃ : ρ ≠ 1 → e.num.natAbs * (ρ.num.natAbs.size + ρ.den.size) ≤ 64 * PL - 8) : (exactPow PL x e).isSome := by
   unfold exactPow
   by_cases h₁ : e = 0 ∨ x = 1
@@ -321,7 +326,8 @@ theorem power_sizes {ρ : ℚ} (ρ₀ : 0 < ρ) (ρ₁ : ρ ≠ 1) {m : ℕ} (d 
     obtain ⟨M, hM⟩ := d.mult_of_le (v₀.trans (le_abs_self _))
     have e : ρ ^ m = (M : ℚ) / ((2 ^ 353 : ℤ) : ℚ) := by
       have : ((ρ ^ m : ℚ) : ℝ) = ((M / ((2 ^ 353 : ℤ) : ℚ) : ℚ) : ℝ) := by
-        rw [hM, zpow_neg, zpow_natCast]; rw [Rat.cast_div, Rat.cast_intCast, Rat.cast_intCast, Int.cast_pow, Int.cast_ofNat, div_eq_mul_inv]
+        rw [hM, zpow_neg, zpow_natCast]; rw
+          [Rat.cast_div, Rat.cast_intCast, Rat.cast_intCast, Int.cast_pow, Int.cast_ofNat, div_eq_mul_inv]
       exact_mod_cast this
     have dv := Rat.den_dvd M (2 ^ 353)
     rw [Rat.divInt_eq_div, ← e, Rat.den_pow] at dv
@@ -365,10 +371,12 @@ theorem isDouble_least : IsDouble (1 / 2 ^ 300 : ℝ) := by
 theorem isDouble_most : IsDouble (2 ^ 300 : ℝ) := by rw [← zpow_natCast]; exact isDouble_zpow (by norm_num)
 
 /-- The square roots: k of them make the exponent whole. -/
-theorem doubleRoots_spec (b : Build) : ∀ (n : ℕ) {x : ℝ} {e : ℚ} {s : ℝ × ℤ}, IsDouble x → 1 / 2 ^ 300 ≤ x → x ≤ 2 ^ 300 →
+theorem doubleRoots_spec (b : Build) :
+    ∀ (n : ℕ) {x : ℝ} {e : ℚ} {s : ℝ × ℤ}, IsDouble x → 1 / 2 ^ 300 ≤ x → x ≤ 2 ^ 300 →
     b.doubleRoots n x e = some s →
     IsDouble s.1 ∧ 1 / 2 ^ 300 ≤ s.1 ∧ s.1 ≤ 2 ^ 300 ∧ ∃ k ≤ n, s.1 ^ 2 ^ k = x ∧ e * 2 ^ k = s.2 := by
-  have whole : ∀ {x : ℝ} {e : ℚ} {s : ℝ × ℤ} {n : ℕ}, IsDouble x → 1 / 2 ^ 300 ≤ x → x ≤ 2 ^ 300 → e.den = 1 → (x, e.num) = s →
+  have whole : ∀ {x : ℝ} {e : ℚ} {s : ℝ × ℤ} {n : ℕ}, IsDouble x → 1 / 2 ^ 300 ≤ x → x ≤ 2 ^ 300 → e.den = 1
+    → (x, e.num) = s →
       IsDouble s.1 ∧ 1 / 2 ^ 300 ≤ s.1 ∧ s.1 ≤ 2 ^ 300 ∧ ∃ k ≤ n, s.1 ^ 2 ^ k = x ∧ e * 2 ^ k = s.2 := by
     rintro x e s n hx x₀ x₁ he rfl
     refine ⟨hx, x₀, x₁, 0, Nat.zero_le _, by simp, ?_⟩
@@ -404,7 +412,8 @@ theorem doubleRoots_spec (b : Build) : ∀ (n : ℕ) {x : ℝ} {e : ℚ} {s : �
     · rw [← a₅, pow_succ]; ring
 
 /-- Below 1 the power only falls. -/
-theorem doublePower_le (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, m < 2 ^ n → IsDouble x → IsDouble y → 0 ≤ x → x ≤ 1 → 0 ≤ y →
+theorem doublePower_le (b : Build) :
+    ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, m < 2 ^ n → IsDouble x → IsDouble y → 0 ≤ x → x ≤ 1 → 0 ≤ y →
     y ≤ 1 → b.doublePower n m x y = some v → v ≤ y ∧ (m ≠ 0 → v ≤ x) := by
   have times : ∀ {x y p : ℝ}, IsDouble x → IsDouble y → 0 ≤ x → x ≤ 1 → 0 ≤ y → y ≤ 1 → b.exactTimes x y = some p →
       IsDouble p ∧ 0 ≤ p ∧ p ≤ x ∧ p ≤ y := by
@@ -446,16 +455,19 @@ theorem doublePower_le (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, m < 
       obtain ⟨d₁, d₂⟩ := ih (by omega) c₁ a₁ c₂ (c₃.trans x₁) a₂ (a₃.trans y₁) h₄
       exact ⟨d₁.trans a₃, fun _ => (d₂ last).trans c₃⟩
 
-theorem exactTimes_eq (b : Build) {x y p : ℝ} (hx : IsDouble x) (hy : IsDouble y) (x₀ : 1 / 2 ^ 300 ≤ x) (y₀ : 1 / 2 ^ 300 ≤ y)
+theorem exactTimes_eq (b : Build) {x y p : ℝ} (hx : IsDouble x) (hy : IsDouble y) (x₀ : 1 / 2 ^ 300 ≤ x)
+    (y₀ : 1 / 2 ^ 300 ≤ y)
     (h : b.exactTimes x y = some p) (p₀ : 1 / 2 ^ 300 ≤ p) : p = x * y := by
   unfold Machine.exactTimes at h
   split_ifs at h with c
   obtain rfl := Option.some.inj h
-  exact (exact_product b hx hy (b.rnd_double _) (x₀.trans (le_abs_self _)) (y₀.trans (le_abs_self _)) (p₀.trans (le_abs_self _))
+  exact (exact_product b hx hy (b.rnd_double _) (x₀.trans (le_abs_self _)) (y₀.trans (le_abs_self _))
+    (p₀.trans (le_abs_self _))
     (by norm_num) (by norm_num) c).symm
 
 theorem doublePower_spec (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, m < 2 ^ n → IsDouble x → IsDouble y →
-    0 < x ∧ x ≤ 1 ∧ 0 < y ∧ y ≤ 1 ∨ 1 ≤ x ∧ 1 ≤ y → 1 / 2 ^ 300 ≤ v → b.doublePower n m x y = some v → v = y * x ^ m := by
+    0 < x ∧ x ≤ 1 ∧ 0 < y ∧ y ≤ 1 ∨ 1 ≤ x ∧ 1 ≤ y → 1 / 2 ^ 300 ≤ v → b.doublePower n m x y = some v
+      → v = y * x ^ m := by
   have small : (1 : ℝ) / 2 ^ 300 ≤ 1 := by rw [div_le_one (by positivity)]; exact one_le_pow₀ (by norm_num)
   have t : (0 : ℝ) < 1 / 2 ^ 300 := by positivity
   intro n
@@ -498,8 +510,10 @@ theorem doublePower_spec (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, m 
       refine ⟨b.rnd_double _, b.rnd_nonneg (by positivity), fun c₁ d₁ => ?_, fun c₁ d₁ => ?_⟩
       · rw [← b.rnd_eq one]; exact b.rnd_mono ((mul_le_of_le_one_left d₀.le c₁).trans d₁)
       · rw [← b.rnd_eq one]; exact b.rnd_mono (one_le_mul_of_one_le_of_one_le c₁ d₁)
-    have flip : 0 < y ∧ y ≤ 1 ∧ 0 < x ∧ x ≤ 1 ∨ 1 ≤ y ∧ 1 ≤ x := side.imp (fun s => ⟨s.2.2.1, s.2.2.2, s.1, s.2.1⟩) And.symm
-    have twice : 0 < x ∧ x ≤ 1 ∧ 0 < x ∧ x ≤ 1 ∨ 1 ≤ x ∧ 1 ≤ x := side.imp (fun s => ⟨s.1, s.2.1, s.1, s.2.1⟩) (fun s => ⟨s.1, s.1⟩)
+    have flip : 0 < y ∧ y ≤ 1 ∧ 0 < x ∧ x ≤ 1 ∨ 1 ≤ y ∧ 1 ≤ x :=
+      side.imp (fun s => ⟨s.2.2.1, s.2.2.2, s.1, s.2.1⟩) And.symm
+    have twice : 0 < x ∧ x ≤ 1 ∧ 0 < x ∧ x ≤ 1 ∨ 1 ≤ x ∧ 1 ≤ x :=
+      side.imp (fun s => ⟨s.1, s.2.1, s.1, s.2.1⟩) (fun s => ⟨s.1, s.1⟩)
     have dy' : IsDouble y' ∧ 0 ≤ y' ∧ (y ≤ 1 → x ≤ 1 → y' ≤ 1) ∧ (1 ≤ y → 1 ≤ x → 1 ≤ y') := by
       split_ifs at h₁ with odd
       · exact times flip h₁
@@ -529,7 +543,8 @@ theorem doublePower_spec (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, m 
       congr 2; omega
 
 /-- The loop's value is a double of the sign of its factors. -/
-theorem doublePower_double (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, IsDouble x → IsDouble y → b.doublePower n m x y = some v →
+theorem doublePower_double (b : Build) :
+    ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, IsDouble x → IsDouble y → b.doublePower n m x y = some v →
     IsDouble v := by
   have times : ∀ {x y p : ℝ}, b.exactTimes x y = some p → IsDouble p := by
     intro x y p h
@@ -550,7 +565,8 @@ theorem doublePower_double (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, 
     · obtain rfl := Option.some.inj h₂; obtain rfl := Option.some.inj h₁; exact hy
     · obtain ⟨x', h₃, h₄⟩ := Option.bind_eq_some_iff.1 h₂; obtain rfl := Option.some.inj h₁; exact ih (times h₃) hy h₄
 
-theorem doublePower_nonneg (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, 0 ≤ x → 0 ≤ y → b.doublePower n m x y = some v → 0 ≤ v := by
+theorem doublePower_nonneg (b : Build) :
+    ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, 0 ≤ x → 0 ≤ y → b.doublePower n m x y = some v → 0 ≤ v := by
   have times : ∀ {x y p : ℝ}, 0 ≤ x → 0 ≤ y → b.exactTimes x y = some p → 0 ≤ p := by
     intro x y p hx hy h
     unfold Machine.exactTimes at h
@@ -568,7 +584,8 @@ theorem doublePower_nonneg (b : Build) : ∀ (n : ℕ) {m : ℕ} {x y v : ℝ}, 
     · obtain rfl := Option.some.inj h₂; exact times hy hx h₁
     · obtain ⟨x', h₃, h₄⟩ := Option.bind_eq_some_iff.1 h₂; exact ih (times hx hx h₃) (times hy hx h₁) h₄
     · obtain rfl := Option.some.inj h₂; obtain rfl := Option.some.inj h₁; exact hy
-    · obtain ⟨x', h₃, h₄⟩ := Option.bind_eq_some_iff.1 h₂; obtain rfl := Option.some.inj h₁; exact ih (times hx hx h₃) hy h₄
+    · obtain ⟨x', h₃, h₄⟩ := Option.bind_eq_some_iff.1 h₂; obtain rfl :=
+        Option.some.inj h₁; exact ih (times hx hx h₃) hy h₄
 
 set_option exponentiation.threshold 700 in
 /-- **What `double_pow` answers** is the integer path's exact result, which holds 32 limbs or more (`pow_limbs`). -/
@@ -593,7 +610,8 @@ theorem pow_known (b : Build) {o : Out} {x e : ℚ} (hx : IsDouble (x : ℝ)) {v
       have i₀ : 1 / 2 ^ 300 ≤ b.rnd (1 / r) := by
         rw [← b.rnd_eq isDouble_least]; exact b.rnd_mono (one_div_le_one_div_of_le r₀ r₂)
       have one : (1 : ℝ) / 2 ^ 0 ≤ |1| := by norm_num
-      have inv := exact_product b (b.rnd_double _) dr isDouble_one (i₀.trans (le_abs_self _)) (r₁.trans (le_abs_self _)) one
+      have inv :=
+        exact_product b (b.rnd_double _) dr isDouble_one (i₀.trans (le_abs_self _)) (r₁.trans (le_abs_self _)) one
         (by norm_num) (by norm_num) p
       refine ⟨b.rnd_double _, lt_of_lt_of_le t i₀, ?_⟩
       rw [eq_inv_of_mul_eq_one_left inv, inv_pow, ← zpow_natCast, ← zpow_neg]; congr 1; omega
@@ -626,7 +644,8 @@ theorem pow_known (b : Build) {o : Out} {x e : ℚ} (hx : IsDouble (x : ℝ)) {v
   obtain ⟨q, hq⟩ := dr.rat
   have q₀ : 0 < q := by rw [← hq] at r₀; exact_mod_cast r₀
   have ed : e = (m : ℚ) / ((2 ^ k : ℤ) : ℚ) := by push_cast; rw [← em]; field_simp
-  obtain ⟨u, hu⟩ : e.den ∣ 2 ^ k := by have := Rat.den_dvd m (2 ^ k); rw [Rat.divInt_eq_div, ← ed] at this; exact_mod_cast this
+  obtain ⟨u, hu⟩ : e.den ∣ 2 ^ k := by
+    have := Rat.den_dvd m (2 ^ k); rw [Rat.divInt_eq_div, ← ed] at this; exact_mod_cast this
   have num : m = e.num * u := by
     have a : (m : ℚ) = e.num * u := by
       have hu' : (2 : ℚ) ^ k = e.den * u := by exact_mod_cast hu
@@ -644,7 +663,8 @@ theorem pow_known (b : Build) {o : Out} {x e : ℚ} (hx : IsDouble (x : ℝ)) {v
     have qm : q ^ m = (q ^ u) ^ e.num := by rw [num, mul_comm, zpow_mul, zpow_natCast]
     rcases Int.natAbs_eq e.num with sg | sg
     · have p : (q ^ u) ^ e.num.natAbs = q ^ m := by rw [qm, ← zpow_natCast, ← sg]
-      exact power_sizes (by positivity) ne (by rw [p, ← yq]; exact dy) (by rw [p, ← yq]; exact rg.1) (by rw [p, ← yq]; exact rg.2)
+      exact power_sizes (by positivity) ne (by rw [p, ← yq]; exact dy) (by rw [p, ← yq]; exact rg.1)
+        (by rw [p, ← yq]; exact rg.2)
     · have p : ((q ^ u)⁻¹) ^ e.num.natAbs = q ^ m := by rw [qm, inv_pow, ← zpow_natCast, ← zpow_neg, ← sg]
       have z := power_sizes (ρ := (q ^ u)⁻¹) (by positivity) (by simpa using ne) (by rw [p, ← yq]; exact dy)
         (by rw [p, ← yq]; exact rg.1) (by rw [p, ← yq]; exact rg.2)

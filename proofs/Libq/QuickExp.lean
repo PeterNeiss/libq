@@ -6,9 +6,9 @@ public import Libq.QuickTrig
 /-!
 # The quick kernel of exp
 
-`quick_exp_value` (include/q/math/detail/dd.hpp) of a double x, |x| ≤ 700: the reduced argument and e^r − 1 in double, the
-two table entries' product with its error, and the sum of the two parts as it is. In every build the value lies within
-`6·10^-20` of itself.
+`quick_exp_value` (include/q/math/detail/dd.hpp) of a double x, |x| ≤ 700: the reduced argument and e^r − 1 in double,
+the two table entries' product with its error, and the sum of the two parts as it is. In every build the value lies
+within `6·10^-20` of itself.
 -/
 
 @[expose] public section
@@ -73,7 +73,8 @@ end Machine
 
 /-- k is within half a step of 4096·x/ln 2, and a little. -/
 theorem quickExpSteps_near (b : Build) {x : ℝ} (hx' : |x| ≤ 700) :
-    |x - b.quickExpSteps x * (log 2 / 4096)| ≤ 1 / 2 * (log 2 / 4096) + 2 * U * |x| ∧ |((b.quickExpSteps x : ℤ) : ℝ)| ≤ 4137001 := by
+    |x - b.quickExpSteps x * (log 2 / 4096)| ≤ 1 / 2 * (log 2 / 4096) + 2 * U * |x|
+      ∧ |((b.quickExpSteps x : ℤ) : ℝ)| ≤ 4137001 := by
   have h₁ := log_two_gt_d9
   have h₂ := log_two_lt_d9
   have hU := U_val
@@ -112,7 +113,8 @@ theorem quickLn_near : |log 2 / 4096 - ((lnPart 0 : ℚ) + (quickLn : ℚ))| ≤
 
 /-- **The reduced argument**: one rounding, at its own size. -/
 theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) :
-    |b.quickExpRest x| ≤ 8.4615e-5 ∧ |b.quickExpRest x - (x - b.quickExpSteps x * (log 2 / 4096))| ≤ 8.4615e-5 * U + 1.3e-23
+    |b.quickExpRest x| ≤ 8.4615e-5
+      ∧ |b.quickExpRest x - (x - b.quickExpSteps x * (log 2 / 4096))| ≤ 8.4615e-5 * U + 1.3e-23
       ∧ |b.quickExpSteps x| ≤ 4142500 := by
   have h₁ := log_two_gt_d9
   have h₂ := log_two_lt_d9
@@ -140,7 +142,8 @@ theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 
     dsimp only
     rw [← hk, show -(k : ℝ) * (lnPart 0 : ℚ) + x = x - k * (lnPart 0 : ℚ) by ring, b.rnd_eq e₀]
   have c₀ : |(k : ℝ) * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ)))| ≤ 4137001 * 2.9e-30 := abs_mul_le K parts
-  have e : -(k : ℝ) * (quickLn : ℚ) + (x - k * (lnPart 0 : ℚ)) = (x - k * C) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) := by ring
+  have e : -(k : ℝ) * (quickLn : ℚ) + (x - k * (lnPart 0 : ℚ))
+    = (x - k * C) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) := by ring
   rw [shape, e]
   have v := abs_add_le (x - k * C) (k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))))
   have f := b.rnd_err ((x - k * C) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))))
@@ -180,8 +183,8 @@ theorem quickExpm_err (b : Build) {p : ℝ} (hp : |p| ≤ 8.4615e-5) :
   · tri
   · tri
 
-/-- **From k and the rest r** of x = k·ln 2/4096 + r, in every build: two doubles, the second one small, and their sum's error,
-both against the first. -/
+/-- **From k and the rest r** of x = k·ln 2/4096 + r, in every build: two doubles, the second one small,
+and their sum's error, both against the first. -/
 theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e-5)
     (r₂ : |r - (x - k * (log 2 / 4096))| ≤ 8.4615e-5 * U + 2.9e-21) (k₁ : |k| ≤ 4145000) :
     let v := b.quickExpOf (b.expTable (k / 64 % 64).toNat) (b.expTable' (k % 64).toNat) (k / 4096) r
@@ -241,7 +244,8 @@ theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e
       _ ≤ U * (1.000005 * (A * B)) := by gcongr
       _ = _ := by ring
   have q₄ : |A * B - (a.hi * c.hi + a.hi * c.lo + a.lo * c.hi)| ≤ 30 * (U * U) * (A * B) := by
-    have e : A * B - (a.hi * c.hi + a.hi * c.lo + a.lo * c.hi) = a.lo * c.lo - (a.val - A) * B - a.val * (c.val - B) := by
+    have e : A * B - (a.hi * c.hi + a.hi * c.lo + a.lo * c.hi)
+      = a.lo * c.lo - (a.val - A) * B - a.val * (c.val - B) := by
       unfold DD.val; ring
     have w₁ : |a.lo * c.lo| ≤ U * U * (1.000005 * (A * B)) := by
       rw [abs_mul]
@@ -251,7 +255,8 @@ theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e
     have w₂ : |(a.val - A) * B| ≤ 8.05 / 2 ^ 106 :=
       (abs_mul_le a₁.err (by rw [abs_of_pos (exp_pos _)]; exact c₃ : |B| ≤ 2)).trans (by norm_num)
     have w₃ : |a.val * (c.val - B)| ≤ 8.05 / 2 ^ 106 := (abs_mul_le
-      ((a₁.val_le (V := 2) (by rw [abs_of_pos (exp_pos _)]; exact a₃)).trans (by norm_num : _ ≤ (2.001 : ℝ))) c₁.err).trans
+      ((a₁.val_le (V :=
+        2) (by rw [abs_of_pos (exp_pos _)]; exact a₃)).trans (by norm_num : _ ≤ (2.001 : ℝ))) c₁.err).trans
         (by norm_num)
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add (abs_sub _ _) le_rfl).trans ?_)
@@ -319,7 +324,8 @@ theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e
     have e : (2 : ℝ) ^ (-1012 : ℤ) = 2 ^ 63 * η := by
       unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
     rw [e] at E₁; norm_num at E₁; linarith
-  have p₆ : |p.hi| ≤ 1.00001 * S := by have := abs_sub_abs_le_abs_sub p.hi S; rw [abs_of_pos S₀] at this; rw [hU] at pS; linarith
+  have p₆ : |p.hi| ≤ 1.00001 * S := by
+    have := abs_sub_abs_le_abs_sub p.hi S; rw [abs_of_pos S₀] at this; rw [hU] at pS; linarith
   -- the low sums
   have l₁ := b.rnd_err (al * c.hi + p.lo)
   have l₁' := abs_add_le (al * c.hi) p.lo
@@ -375,7 +381,8 @@ theorem quickExpOf_all (b : Build) {x r : ℝ} {k : ℤ} (r₁ : |r| ≤ 8.4615e
 /-- **The quick kernel of e^x.** -/
 theorem quickExp_all (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) :
     IsDouble (b.quickExp x).hi ∧ IsDouble (b.quickExp x).lo ∧ 2 ^ (-1015 : ℤ) ≤ (b.quickExp x).hi
-      ∧ |(b.quickExp x).lo| ≤ 8.47e-5 * (b.quickExp x).hi ∧ |(b.quickExp x).val - exp x| ≤ 6.5e-20 * (b.quickExp x).hi + 30 * η
+      ∧ |(b.quickExp x).lo| ≤ 8.47e-5 * (b.quickExp x).hi
+        ∧ |(b.quickExp x).val - exp x| ≤ 6.5e-20 * (b.quickExp x).hi + 30 * η
       ∧ |(b.quickExpParts x).r| ≤ 3.1 * U * (b.quickExp x).hi + 11 * η ∧ |(b.quickExpParts x).e| ≤ 8.462e-5 :=
   let ⟨r₁, r₂, k₁⟩ := quickExpRest_err b hx hx'
   quickExpOf_all b r₁ (r₂.trans (by gcongr; norm_num)) (k₁.trans (by norm_num))
@@ -435,7 +442,8 @@ theorem quickExp2Rest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤
   have e₂ := abs_sub_abs_le_abs_sub (b.rnd (d * ((ln2Double : ℚ) : ℝ))) (d * ((ln2Double : ℚ) : ℝ))
   refine ⟨by tri, ?_, kb⟩
   have split : b.rnd (d * ((ln2Double : ℚ) : ℝ)) - (x * log 2 - k * (log 2 / 4096))
-      = (b.rnd (d * ((ln2Double : ℚ) : ℝ)) - d * ((ln2Double : ℚ) : ℝ)) + d * (((ln2Double : ℚ) : ℝ) - log 2) := by rw [hd]; ring
+      = (b.rnd (d * ((ln2Double : ℚ) : ℝ)) - d * ((ln2Double : ℚ) : ℝ)) + d * (((ln2Double : ℚ) : ℝ) - log 2) := by
+        rw [hd]; ring
   rw [split]
   refine (abs_add_le _ _).trans ?_
   have := abs_mul_le d₁ near₂
@@ -460,7 +468,8 @@ theorem quickExpOf_parts (b : Build) {v : QuickParts ℝ} {y : ℝ} (av : v.a = 
   have ae : |v.a * v.e| ≤ v.p * 8.462e-5 := by rw [av, abs_mul, abs_of_pos p₀]; gcongr
   have l := b.rnd_err (v.a * v.e + v.r)
   refine ⟨k₁, by rw [av]; exact k₁, rd, by linarith, k₃, ?_⟩
-  have e : v.p + (v.a * v.e + v.r) - y = (v.p + b.rnd (v.a * v.e + v.r) - y) - (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r)) := by ring
+  have e : v.p + (v.a * v.e + v.r) - y
+    = (v.p + b.rnd (v.a * v.e + v.r) - y) - (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r)) := by ring
   rw [e]
   tri
 

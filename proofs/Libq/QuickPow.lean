@@ -6,9 +6,10 @@ public import Libq.QuickLog
 /-!
 # The quick kernel of pow
 
-`quick_pow_value` (include/q/math/detail/dd.hpp) of doubles x > 0 and e: ln x in the parts of its quick kernel, e times the
-high part error-free, and `quick_exp_value` from the step that the whole exponent rounds to. The rest of the logarithm keeps
-its size times e, so the error grows with |e|: `1.04·10^-19 + 1.01·10^-20·|e|` of the value, in every build.
+`quick_pow_value` (include/q/math/detail/dd.hpp) of doubles x > 0 and e: ln x in the parts of its quick kernel,
+e times the high part error-free, and `quick_exp_value` from the step that the whole exponent rounds to.
+The rest of the logarithm keeps its size times e, so the error grows with |e|: `1.04·10^-19 + 1.01·10^-20·|e|` of the
+value, in every build.
 -/
 
 @[expose] public section
@@ -40,11 +41,13 @@ end Machine
 /-! ## The exponent -/
 
 /-- **The exponent's rest**: against e·ln x less k steps of ln 2/4096. -/
-theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| ≤ 2 ^ 33) {l : QuickParts ℝ} (lp : IsDouble l.p)
+theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| ≤ 2 ^ 33) {l : QuickParts ℝ}
+    (lp : IsDouble l.p)
     (l₁ : |l.a * l.e| ≤ 2.22e-5) (l₂ : |l.r| ≤ 1.1e-7) (l₃ : |l.p + (l.a * l.e + l.r) - y| ≤ 8e-23)
     (hY : |b.quickPowY e l| ≤ 700) :
     let k := b.quickExpSteps (b.quickPowY e l)
-    |b.quickPowRest e l k| ≤ 8.4615e-5 ∧ |b.quickPowRest e l k + k * (log 2 / 4096) - e * y| ≤ 1.93e-20 + 1.002e-20 * |e|
+    |b.quickPowRest e l k| ≤ 8.4615e-5
+      ∧ |b.quickPowRest e l k + k * (log 2 / 4096) - e * y| ≤ 1.93e-20 + 1.002e-20 * |e|
       ∧ |k| ≤ 4145000 := by
   have hU := U_val; have hη := η_pos
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
@@ -113,9 +116,11 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
   have kp : |(k : ℝ) * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ)))| ≤ 4137001 * 2.9e-30 := abs_mul_le K parts
   have a₁ : |-(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi| ≤ 8.6248e-5 + 2.23112e-5 * |e| := by
     have split : -(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi = (e * y - k * C) + k * ((quickLn : ℚ) : ℝ)
-        + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) + (e * (l.p + w) - e * y) - e * w - h.lo + (h.hi + h.lo - e * l.p) := by ring
+        + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) + (e * (l.p + w) - e * y) - e * w - h.lo
+          + (h.hi + h.lo - e * l.p) := by ring
     rw [split]
-    have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : ℝ, |x₁ + x₂ + x₃ + x₄ - x₅ - x₆ + x₇| ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| + |x₇| :=
+    have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ : ℝ, |x₁ + x₂ + x₃ + x₄ - x₅ - x₆ + x₇|
+      ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| + |x₇| :=
       fun x₁ x₂ x₃ x₄ x₅ x₆ x₇ => by
         have := abs_add_le x₁ x₂; have := abs_add_le (x₁ + x₂) x₃; have := abs_add_le (x₁ + x₂ + x₃) x₄
         have := abs_sub (x₁ + x₂ + x₃ + x₄) x₅; have := abs_sub (x₁ + x₂ + x₃ + x₄ - x₅) x₆
@@ -130,8 +135,10 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
     linarith)
   set B := b.rnd (-(k : ℝ) * ((quickLn : ℚ) : ℝ) + yl)
   have sum : |A + B - (e * y - k * C)| ≤ 9.7701e-21 + 9.9892e-21 * |e| := by
-    have split : A + B - (e * y - k * C) = (A - (-(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi)) + (B - (-(k : ℝ) * ((quickLn : ℚ) : ℝ) + yl))
-        + (yl - (e * w + h.lo)) + (h.hi + h.lo - e * l.p) + (e * (l.p + w) - e * y) + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) := by ring
+    have split : A + B - (e * y - k * C)
+      = (A - (-(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi)) + (B - (-(k : ℝ) * ((quickLn : ℚ) : ℝ) + yl))
+        + (yl - (e * w + h.lo)) + (h.hi + h.lo - e * l.p) + (e * (l.p + w) - e * y)
+          + k * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ))) := by ring
     rw [split]
     have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ : ℝ, |x₁ + x₂ + x₃ + x₄ + x₅ + x₆| ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| :=
       fun x₁ x₂ x₃ x₄ x₅ x₆ => by
@@ -152,7 +159,8 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
 /-! ## The kernel -/
 
 /-- **The quick kernel of x^e**, in every build. -/
-theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) (he : IsDouble e)
+theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000)
+    (he : IsDouble e)
     (e₁ : |e| ≤ 2 ^ 33) (hY : |b.quickPowY e (b.quickLogParts x)| ≤ 700) :
     0 ≤ (b.quickPowParts x e).p ∧ (b.quickPowParts x e).Near (exp (e * log x))
       ((1.04e-19 + 1.01e-20 * |e|) * (b.quickPowParts x e).p + 40 * η) (8.5e-5 * (b.quickPowParts x e).p + 11 * η) := by
@@ -194,7 +202,8 @@ theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 
   tri
 
 /-- Where the code takes the kernel's answer, the exponent is within `ddPow_result`'s range. -/
-theorem quickPow_range (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) (he : IsDouble e)
+theorem quickPow_range (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000)
+    (he : IsDouble e)
     (e₁ : |e| ≤ 2 ^ 33) (hY : |b.quickPowY e (b.quickLogParts x)| ≤ 700) : |e * log x| ≤ 702 := by
   obtain ⟨l₁, -, -, -, l₅, l₆, l₇⟩ := quickLogParts_near b hx x₀ x₁
   obtain ⟨r₁, r₂, k₁⟩ := quickPowRest_err b he e₁ l₁ l₅ l₆ l₇ hY

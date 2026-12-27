@@ -77,16 +77,19 @@ theorem arc_determinism (acos : Bool) {o : Out} {inRange : Bool}
     {dbl : Bool} (size : AsinSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
     {dd : Bool} (ddSize : DdAsinSize) {ddRd : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ (x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|))
-    {qu : Bool} {qMargin qBound limit : ℝ} (hqu : qu = true → dd = true ∧ QuickUse o x lo hi qMargin qBound limit 1.5e-21 1.45e-21)
+    {qu : Bool} {qMargin qBound limit : ℝ}
+    (hqu : qu = true → dd = true ∧ QuickUse o x lo hi qMargin qBound limit 1.5e-21 1.45e-21)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (arcCall acos x bits W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬asinPole rd (rd.double b x)
         ∧ (b.fpDecide o (if acos then acosFpValue b size x rd else asinFpValue b size x rd)
-          (if acos then acosAttemptBound b size x rd else asinAttemptBound b size x rd)).bind (o.finish inRange) = some s)
+          (if acos then acosAttemptBound b size x rd else asinAttemptBound b size x rd)).bind (o.finish inRange)
+            = some s)
       ∨ (dd = true ∧ ∃ full, ¬ddAsinFar b x ddRd
         ∧ b.ddAnswer o inRange lo hi margin (ddArcValue b acos x ddRd full) (ddArcBound b ddSize x ddRd full) = some s)
       ∨ (qu = true ∧ b.QuickAnswers o inRange lo hi qMargin qBound limit (b.quickArcParts acos (x : ℝ)) s))
-    (b₁ b₂ : Build) : (arcCall acos x bits W quick).result o fast b₁ = (arcCall acos x bits W quick).result o fast b₂ := by
+    (b₁ b₂ : Build) :
+    (arcCall acos x bits W quick).result o fast b₁ = (arcCall acos x bits W quick).result o fast b₂ := by
   have holds : inRange = true → o.Holds (arcCall acos x bits W quick).y := fun hi => by
     have π₁ := pi_lt_d2
     have a : (if acos then -4 else -2 : ℝ) ≤ arcFn acos x ∧ arcFn acos x ≤ (if acos then 4 else 2) := by
@@ -136,8 +139,10 @@ theorem arc_determinism (acos : Bool) {o : Out} {inRange : Bool}
       · simpa using acos_result b size (hdbl h).2 x₁ np)
     (fun h => (hdd h).1) (far := fun b _ => ddAsinFar b x ddRd)
     (fun h b full nf => ddArc_result b ddSize acos (hdd h).2.2 x₁ (hdd h).2.1 nf full)
-    (more := fun b s => qu = true ∧ b.QuickAnswers o inRange lo hi qMargin qBound limit (b.quickArcParts acos (x : ℝ)) s)
-    (fun narrow b s h => (hqu h.1).2.answer holds (fun _ => narrow) (hdd (hqu h.1).1).1 (quickArc_near b acos (hqu h.1).2.double x₁)
+    (more := fun b s =>
+      qu = true ∧ b.QuickAnswers o inRange lo hi qMargin qBound limit (b.quickArcParts acos (x : ℝ)) s)
+    (fun narrow b s h =>
+      (hqu h.1).2.answer holds (fun _ => narrow) (hdd (hqu h.1).1).1 (quickArc_near b acos (hqu h.1).2.double x₁)
       (by rw [U_val]; norm_num) (by norm_num) h.2)
     hf (fun hi => holds hi) b₁ b₂
 

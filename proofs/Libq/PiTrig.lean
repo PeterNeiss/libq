@@ -304,7 +304,8 @@ theorem isDouble_two_mul_nat {B : ℕ} (h : B < 2 ^ 52) : IsDouble (2 * (B : ℝ
 
 /-- r as a pair, against the reduced angle π·rem/(2B): within 2^-100·|r| and a few least doubles, and |r| ≤ 1. -/
 theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52) (hr : 2 * |rem| ≤ B) :
-    (b.piTrigPairR rem B).Ok ∧ |(b.piTrigPairR rem B).val - π * rem / (2 * B)| ≤ 1 / 2 ^ 100 * |(b.piTrigPairR rem B).hi| + 8 * η
+    (b.piTrigPairR rem B).Ok
+      ∧ |(b.piTrigPairR rem B).val - π * rem / (2 * B)| ≤ 1 / 2 ^ 100 * |(b.piTrigPairR rem B).hi| + 8 * η
       ∧ |(b.piTrigPairR rem B).hi| ≤ 1 := by
   have hU := U_val
   have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
@@ -382,7 +383,8 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
   · rw [hU] at h₂; norm_num at *; linarith
   · tri
 
-theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : ℤ) {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52)
+theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : ℤ) {B : ℕ} (hB : 0 < B)
+    (hB' : B < 2 ^ 52)
     (full : Bool) :
     DdResult (b.piTrigPair full cosine (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
       (b.piTrigPairBound (size.Abs full) size.Red (piQuarter ja B).2 (B : ℝ)) (piTrigValue cosine (ja / B)) := by
@@ -432,14 +434,19 @@ theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : 
   have rel : ((DdReading.rel (.ratio 0 1) : ℚ) : ℝ) = 1 / 2 ^ 100 := by norm_num [DdReading.rel]
   rw [mul_one, rel] at total
   set A := b.ddInputBound (.ratio 0 1) (b.ddTrigBound (size.Abs full) size.Red r.hi) r.hi 1
-  have move : |sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ |r.val - ρ| := by
-    convert abs_sin_sub_sin_le (r.val + (if odd then 1 else 0) * (π / 2)) (ρ + (if odd then 1 else 0) * (π / 2)) using 2; ring
+  have move : |sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))|
+    ≤ |r.val - ρ| := by
+    convert abs_sin_sub_sin_le (r.val + (if odd then 1 else 0) * (π / 2))
+      (ρ + (if odd then 1 else 0) * (π / 2)) using 2; ring
   have close : |v.val - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ 1.2 * A :=
-    (abs_of_add (v.val - sin (r.val + (if odd then 1 else 0) * (π / 2))) (sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))) (by ring)).trans (by tri)
+    (abs_of_add (v.val - sin (r.val + (if odd then 1 else 0) * (π / 2))) (sin (r.val + (if odd then 1 else 0) * (π / 2))
+      - sin (ρ + (if odd then 1 else 0) * (π / 2))) (by ring)).trans (by tri)
   have quarter : sin (ρ + (if odd then 1 else 0) * (π / 2)) = if n % 4 % 2 = 1 then cos ρ else sin ρ := by
     by_cases h : n % 4 % 2 = 1
-    · rw [show odd = true from hodd.trans (decide_eq_true h), ite_eq_left h, ite_eq_left rfl, one_mul, sin_add_pi_div_two]
-    · rw [show odd = false from hodd.trans (decide_eq_false h), ite_eq_right h, ite_eq_right (by simp), zero_mul, add_zero]
+    · rw [show odd
+        = true from hodd.trans (decide_eq_true h), ite_eq_left h, ite_eq_left rfl, one_mul, sin_add_pi_div_two]
+    · rw [show odd
+        = false from hodd.trans (decide_eq_false h), ite_eq_right h, ite_eq_right (by simp), zero_mul, add_zero]
   rw [quarter] at close
   have A₁ : 0 ≤ A := by tri
   generalize (if n % 4 % 2 = 1 then cos ρ else sin ρ) = Y at close ⊢
@@ -636,10 +643,10 @@ noncomputable def piTrigFpValue (b : Build) (size : TrigSize) (cosine : Bool) (j
 noncomputable def piTrigFpBound (b : Build) (size : TrigSize) (cosine : Bool) (ja : ℤ) (B : ℕ) : ℝ :=
   b.piTrigBound size.Rel (piTrigFpValue b size cosine ja B) (b.piTrigR (piQuarter ja B).2 B)
 
-/-- **sin and cos of an angle with a factor of π store the same result in every build**, for t = num/den with
-den ≤ 2^near (`input_bits` and the factor's bits; the deep step adds 2·near − 16). The double tier and the double-double one
-read t as j·A/B with 0 < B < 2^52 and |j·A| < 2^52 (`pi_scaled::ints`, which keeps the int64 reduction exact). `inRange` as
-in `trig_determinism`: both skip the range check where the output holds every value. -/
+/-- **sin and cos of an angle with a factor of π store the same result in every build**, for t = num/den with den ≤
+2^near (`input_bits` and the factor's bits; the deep step adds 2·near − 16). The double tier and the double-double one
+read t as j·A/B with 0 < B < 2^52 and |j·A| < 2^52 (`pi_scaled::ints`, which keeps the int64 reduction exact).
+`inRange` as in `trig_determinism`: both skip the range check where the output holds every value. -/
 theorem piTrig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     (hr : inRange = true → o.first ≤ o.index (-1) ∧ o.index 1 ≤ o.last) {num : ℤ} {den : ℕ} (hd : 0 < den) {near W : ℕ}
     (hden : den ≤ 2 ^ near) (hnb : near ≤ 1032) (hW : 16 ≤ W) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
@@ -655,7 +662,8 @@ theorem piTrig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
           (b.piTrigPair full cosine (piQuarter ja B).1 (piQuarter ja B).2 (B : ℝ))
           (b.piTrigPairBound (ddSize.Abs full) ddSize.Red (piQuarter ja B).2 (B : ℝ)) = some s))
     (b₁ b₂ : Build) :
-    (piTrigCall cosine num den near W quick).result o fast b₁ = (piTrigCall cosine num den near W quick).result o fast b₂ := by
+    (piTrigCall cosine num den near W quick).result o fast b₁
+      = (piTrigCall cosine num den near W quick).result o fast b₂ := by
   have core : ∀ V ∈ precisions W (2 * near - 16), CoreSpec (piTrigCore cosine num den V)
       (piTrigCall cosine num den near W quick).y (V + 0) := fun V hV => piTrigCore_spec cosine hd (mem_precisions hW hV)
   have holdsOut : inRange = true → o.Holds (piTrigCall cosine num den near W quick).y := fun hi =>

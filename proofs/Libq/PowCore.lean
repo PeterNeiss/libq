@@ -6,8 +6,8 @@ public import Libq.LogCore
 /-!
 # pow's integer core
 
-`pow_core` (include/q/math/detail/cores.hpp): e·ln b in fixed point, then `exp_fixed`; and `exact_pow`, whose result is the
-true value.
+`pow_core` (include/q/math/detail/cores.hpp): e·ln b in fixed point, then `exp_fixed`; and `exact_pow`,
+whose result is the true value.
 -/
 
 @[expose] public section
@@ -109,7 +109,8 @@ theorem exactPow_spec {PL : ℕ} {x e r : ℚ} (hx : 0 < x) (h : exactPow PL x e
 
 /-! ## The core -/
 
-/-- What a precision gives for the value `y`: a stand-in past `2^KMax`, one below the scale, or a value within its error. -/
+/-- What a precision gives for the value `y`: a stand-in past `2^KMax`, one below the scale,
+or a value within its error. -/
 def PowCase (KMax W : ℕ) (a : Approx) (y : ℝ) : Prop :=
   a = ⟨1, -(KMax + 2), 0⟩ ∧ 2 ^ KMax ≤ y
     ∨ a = ⟨1, (W + 12 + KMax : ℕ) + 2, 1⟩ ∧ y ≤ 2 ^ (-((W + 12 + KMax : ℕ) + 2 : ℤ))
@@ -117,8 +118,10 @@ def PowCase (KMax W : ℕ) (a : Approx) (y : ℝ) : Prop :=
       ∧ 2 ^ (-a.scale) ≤ 1.5 * 2 ^ (-((W + 12 + KMax : ℕ) : ℤ)) * y
 
 /-- **`pow_core`** up to |e·ln b| = 2^16. -/
-theorem powCore_spec {MagE KMax bits W : ℕ} (hW : 16 ≤ W) (hb : 1 ≤ bits) (hS : W + 12 + KMax + MagE + bits.size ≤ 2 ^ 14)
-    {x e : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (he : |(e : ℝ)| ≤ 2 ^ MagE)
+theorem powCore_spec {MagE KMax bits W : ℕ} (hW : 16 ≤ W) (hb : 1 ≤ bits)
+    (hS : W + 12 + KMax + MagE + bits.size ≤ 2 ^ 14)
+    {x e : ℚ} (hx : 0 < x) (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ))
+    (he : |(e : ℝ)| ≤ 2 ^ MagE)
     (hy : |(e : ℝ) * log x| ≤ 65536) : PowCase KMax W (powCore MagE KMax bits x e W) (exp (e * log x)) := by
   unfold PowCase
   unfold powCore

@@ -5,9 +5,9 @@ public import Libq.SqrtCall
 /-!
 # sqrt decided in integers
 
-`exact_sqrt` (include/q/math/detail/tiers.hpp): the result's index is the root of a fraction X = i·N/D, or half of it for a
-mode to the nearest. A rounded root is at most one off ⌊√X⌋, and the remainder X − ⌊√X⌋² tells which and whether the root is
-exact. So the answer is the correctly rounded one, and the same in every build.
+`exact_sqrt` (include/q/math/detail/tiers.hpp): the result's index is the root of a fraction X = i·N/D,
+or half of it for a mode to the nearest. A rounded root is at most one off ⌊√X⌋, and the remainder X − ⌊√X⌋² tells which
+and whether the root is exact. So the answer is the correctly rounded one, and the same in every build.
 -/
 
 @[expose] public section
@@ -48,7 +48,8 @@ def ExactSqrtFits (dyadic : Bool) (i N D : ℕ) : Prop :=
 /-! ## The root -/
 
 /-- From a guess at most one off, up only where the code looks for it. -/
-theorem exactSqrt_step {dyadic : Bool} {t n x : ℤ} (n₀ : 0 ≤ n) (n₁ : n ≤ 2 ^ 53) (lo : n * n ≤ x) (hi : x < (n + 1) * (n + 1))
+theorem exactSqrt_step {dyadic : Bool} {t n x : ℤ} (n₀ : 0 ≤ n) (n₁ : n ≤ 2 ^ 53) (lo : n * n ≤ x)
+    (hi : x < (n + 1) * (n + 1))
     (t₁ : t ≤ n + 1) (t₀ : if dyadic then n ≤ t else n - 1 ≤ t) (tp : 0 ≤ t) :
     let r := Int.bmod (x - t * t) (2 ^ 64)
     let v := if r < 0 then (t - 1, r + (2 * (t - 1) + 1)) else (t, r)
@@ -252,7 +253,8 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
   · have e : x = n * n := by exact_mod_cast (by linarith : (x : ℤ) = n * n)
     have r : ((i * N : ℕ) : ℝ) / D = (n : ℝ) * n := by
       rw [div_eq_iff D₀.ne', ← dm, Nat.dvd_iff_mod_eq_zero.1 w.2, e]; push_cast; ring
-    rw [r, sqrt_mul_self (by positivity), show (n : ℝ) = ((n : ℤ) : ℝ) by push_cast; rfl, round_root_whole m (by positivity)]
+    rw [r, sqrt_mul_self (by positivity), show (n : ℝ)
+      = ((n : ℤ) : ℝ) by push_cast; rfl, round_root_whole m (by positivity)]
     simp only [w, and_self, decide_true]
   · have strict : ((n * n * D : ℕ) : ℝ) < ((i * N : ℕ) : ℝ) := by
       have : n * n * D < i * N := by
@@ -280,7 +282,8 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
 
 /-- The core's interval decides where every value next to the true one rounds the same way. -/
 theorem decide_const {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1) {j : ℤ}
-    (h : ∀ y' : ℝ, |y' - y| ≤ 2 * (a.error : ℝ) * 2 ^ (-a.scale) → round o.mode (o.index y') = j) : (o.decide a).isSome := by
+    (h : ∀ y' : ℝ, |y' - y| ≤ 2 * (a.error : ℝ) * 2 ^ (-a.scale) → round o.mode (o.index y') = j) :
+    (o.decide a).isSome := by
   obtain ⟨l₁, l₂⟩ := hh.le
   have lo := h (((a.value - a.error : ℤ) : ℝ) * 2 ^ (-a.scale))
     (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
@@ -322,10 +325,11 @@ theorem sqrt_index (o : Out) {x X : ℝ} (hx : 0 ≤ x) (hX : X = (if o.mode.isN
     rw [o.index_eq]
     split_ifs <;> ring
 
-/-- **`exact_sqrt` stores the same result as the integer path**, for x held as the index i, where i·N/D is x·(q/p)², or four
-times that for a mode to the nearest. Some precision V of the integer path resolves a root that is no fraction: M is a bound
-of √X. -/
-theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x) (hr : inRange = true → o.Holds √(x : ℝ)) {near W : ℕ}
+/-- **`exact_sqrt` stores the same result as the integer path**, for x held as the index i, where i·N/D is x·(q/p)²,
+or four times that for a mode to the nearest. Some precision V of the integer path resolves a root that is no fraction:
+M is a bound of √X. -/
+theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x) (hr : inRange = true → o.Holds √(x : ℝ))
+    {near W : ℕ}
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     {dyadic : Bool} {i N D : ℕ} (fits : ExactSqrtFits dyadic i N D)
     (hX : ((i * N : ℕ) : ℝ) / D = (if o.mode.isNearest then 4 else 1) * x * o.factor ^ 2)
@@ -340,7 +344,8 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
   have right : ∀ b : Build, b.exactSqrtIndex o.mode dyadic i N D = round o.mode (o.index √(x : ℝ)) := fun b => by
     rw [exactSqrtIndex_eq b o.mode fits, e₁, e₂]
   have D₀ : (0 : ℝ) < D := by exact_mod_cast fits.2.1
-  have resolves : (sqrtCall x near W quick).exact = none → o.Resolves (sqrtCall x near W quick).steps √(x : ℝ) := fun hz => by
+  have resolves : (sqrtCall x near W quick).exact = none → o.Resolves (sqrtCall x near W quick).steps √(x : ℝ) :=
+    fun hz => by
     refine .inl ⟨⟨sqrtCore x V, (quick V).quick, (quick V).K, (quick V).Q, (quick V).shift, false⟩,
       List.mem_map.2 ⟨V, hV, rfl⟩, settles rfl ?_⟩
     obtain ⟨hh, er, sc⟩ := sqrtCore_unit hx rfl V
@@ -377,7 +382,8 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       have e : X - n * n = ((i * N - n * n * D : ℤ) : ℝ) / D := by rw [eX]; push_cast; field_simp
       rw [e]; refine unit _ ?_; rw [← e]; nlinarith
     have up : 1 / D ≤ (n + 1) * (n + 1) - X := by
-      have e : (n + 1) * (n + 1) - X = (((n + 1) * (n + 1) * D - i * N : ℤ) : ℝ) / D := by rw [eX]; push_cast; field_simp
+      have e : (n + 1) * (n + 1) - X = (((n + 1) * (n + 1) * D - i * N : ℤ) : ℝ) / D := by
+        rw [eX]; push_cast; field_simp
       rw [e]; refine unit _ ?_; rw [← e]; nlinarith
     set δ : ℝ := 1 / (8 * D * (M + 1)) with hδ
     have δD : δ * (8 * (M + 1)) = 1 / D := by rw [hδ]; field_simp

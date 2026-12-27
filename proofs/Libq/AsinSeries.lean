@@ -9,9 +9,9 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 # The series of arcsin
 
 arcsin x = Σ c_k·x^(2k+1), c_k = C(2k, k)/(4^k·(2k + 1)): a partial sum of M terms is within 1.155·x^(2M+1)/(2M + 1)
-below arcsin x for 0 ≤ x ≤ 1/2. Its derivative is the partial sum P of the binomial series of 1/√(1 − z), z = x², and
-1 − (1 − z)·P(z)² is a polynomial with z^M as a factor, bounded in the kernel (`binFacts M`); so 1/√(1 − z) − P(z) lies in
-[0, 1.155·z^M].
+below arcsin x for 0 ≤ x ≤ 1/2. Its derivative is the partial sum P of the binomial series of 1/√(1 − z), z = x²,
+and 1 − (1 − z)·P(z)² is a polynomial with z^M as a factor, bounded in the kernel (`binFacts M`);
+so 1/√(1 − z) − P(z) lies in [0, 1.155·z^M].
 
 The kernel checks the signs of polynomials over the integers (`nonnegQ`): with rational coefficients every step would
 reduce a fraction, three times slower.
@@ -69,7 +69,8 @@ theorem evalZ_weigh {w : ℤ} (hw : (w : ℝ) ≠ 0) (p : List ℤ) (X : ℝ) :
   | cons a p ih =>
     simp only [weigh, evalZ, List.length_cons]
     push_cast
-    have : (↑a * ↑w ^ p.length + X * evalZ (weigh w p) X) * ↑w = ↑a * ↑w ^ p.length * w + X * (evalZ (weigh w p) X * w) := by tri
+    have : (↑a * ↑w ^ p.length + X * evalZ (weigh w p) X) * ↑w
+      = ↑a * ↑w ^ p.length * w + X * (evalZ (weigh w p) X * w) := by tri
     rw [this, ih]
     field_simp
     ring

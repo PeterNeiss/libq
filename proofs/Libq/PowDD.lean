@@ -35,7 +35,8 @@ end Machine
 
 /-- A double-double product against the true one, the factors' errors included. -/
 theorem ddExponent_err (b : Build) {l e : DD ℝ} (ol : l.Ok) (oe : e.Ok) {ℓ δ : ℝ} (hl : |l.val - ℓ| ≤ δ) :
-    (b.ddMul l e).Ok ∧ |(b.ddMul l e).val - e.val * ℓ| ≤ 8.03 * (U * U) * |(b.ddMul l e).hi| + 1.0001 * (|e.hi| * δ) + 20 * η
+    (b.ddMul l e).Ok
+      ∧ |(b.ddMul l e).val - e.val * ℓ| ≤ 8.03 * (U * U) * |(b.ddMul l e).hi| + 1.0001 * (|e.hi| * δ) + 20 * η
       ∧ |e.val * ℓ| ≤ 1.0001 * |(b.ddMul l e).hi| + 1.0001 * (|e.hi| * δ) + 20 * η
       ∧ |l.hi| * |e.hi| ≤ 1.0001 * |(b.ddMul l e).hi| + 9 * η := by
   have hU := U_val
@@ -108,9 +109,11 @@ noncomputable def ddPowLog (b : Build) (X : DD ℝ) (full : Bool) : DD ℝ := if
 noncomputable def ddPowY (b : Build) (X E : DD ℝ) (full : Bool) : DD ℝ := b.ddMul (ddPowLog b X full) E
 noncomputable def ddPowValue (b : Build) (X E : DD ℝ) (full : Bool) : DD ℝ :=
   if full then b.fullExp (ddPowY b X E full) else b.leanExp (ddPowY b X E full)
-noncomputable def ddPowAttemptBound (b : Build) (es : DdExpSize) (ls : DdLogSize) (rb re : ℝ) (X E : DD ℝ) (full : Bool) : ℝ :=
+noncomputable def ddPowAttemptBound (b : Build) (es : DdExpSize) (ls : DdLogSize) (rb re : ℝ) (X E : DD ℝ)
+    (full : Bool) : ℝ :=
   b.ddPowBound (b.ddExpRel (es.Rel full) (es.Red full) (ddPowY b X E full).hi)
-    (b.ddLogBound (ls.Abs full) (ls.Per full) (ddPowLog b X full).hi) rb re (ddPowValue b X E full).hi (ddPowY b X E full).hi E.hi
+    (b.ddLogBound (ls.Abs full) (ls.Per full) (ddPowLog b X full).hi) rb re (ddPowValue b X E full).hi
+      (ddPowY b X E full).hi E.hi
 
 /-- `exp_rel` as the code rounds it. -/
 theorem ddExpRel_ge (b : Build) (es : DdExpSize) (full : Bool) {x : ℝ} (hR : 0 ≤ es.Red full) (hA : 0 ≤ es.Rel full) :
@@ -145,9 +148,11 @@ theorem ddExp_total {V hi K M Y T : ℝ} (hv : |V| ≤ 1.001 * hi) (h₀ : 2 ^ (
 
 set_option maxHeartbeats 1000000 in
 /-- **pow's double-double attempts keep their bound** where they answer: |y| ≤ 700. -/
-theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool} (top : ls.Abs full ≤ 1 / 2 ^ 74 ∧ ls.Per full ≤ 1 / 2 ^ 100)
+theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
+    (top : ls.Abs full ≤ 1 / 2 ^ 74 ∧ ls.Per full ≤ 1 / 2 ^ 100)
     {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64) (he : |(e : ℝ)| ≤ 2 ^ 62)
-    {rdB rdE : DdReading} (hB : rdB.Fits x) (hE : rdE.Fits e) (hy : |(ddPowY b (b.ddRead x rdB) (b.ddRead e rdE) full).hi| ≤ 700) :
+    {rdB rdE : DdReading} (hB : rdB.Fits x) (hE : rdE.Fits e)
+    (hy : |(ddPowY b (b.ddRead x rdB) (b.ddRead e rdE) full).hi| ≤ 700) :
     DdResult (ddPowValue b (b.ddRead x rdB) (b.ddRead e rdE) full)
       (ddPowAttemptBound b es ls rdB.rel rdE.rel (b.ddRead x rdB) (b.ddRead e rdE) full) (exp (e * log x))
     ∧ |(e : ℝ) * log x| ≤ 702 := by
@@ -235,7 +240,8 @@ theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
   have i₂ : 0 ≤ re * |Y.hi| := mul_nonneg re₀.1 L₀
   set J := |E.hi| * δ + 8 / 2 ^ 106 * |Y.hi| + rb * |E.hi| + re * |Y.hi| with hJ
   have YT : |Y.val - e * log x| ≤ 1.01 * J + 25 * η :=
-    (abs_of_add (Y.val - E.val * log X.val) (E.val * log X.val - e * log x) (by ring)).trans (by rw [UU_val] at y₁; rw [hJ]; linarith)
+    (abs_of_add (Y.val - E.val * log X.val) (E.val * log X.val - e * log x) (by ring)).trans
+      (by rw [UU_val] at y₁; rw [hJ]; linarith)
   have Dδ : |E.hi| * δ ≤ 1 / 1900 := by
     have e : |E.hi| * δ = |E.hi| * A + Q * (|l.hi| * |E.hi|) := by rw [hδ]; ring
     have a₁ : |E.hi| * A ≤ 2 ^ 63 * (1 / 2 ^ 74) := by gcongr; exact top.1
@@ -258,7 +264,8 @@ theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
   have Elb : |E.hi| * (0.99999 * δ) ≤ |E.hi| * b.ddLogBound A Q l.hi := by gcongr
   have KJ : 10 / 2 ^ 106 ≤ K + J := by norm_num at K₀ ⊢; linarith
   have ηK : 1000 * η ≤ 1e-6 * K := by norm_num at K₀ ηs ⊢; linarith
-  have g := ddPowBound_ge b (v := V.hi) (y := Y.hi) (e := E.hi) (S := K + J) e₂ lb₀ rb₀.1 re₀.1 KJ (by rw [hJ]; linarith)
+  have g :=
+    ddPowBound_ge b (v := V.hi) (y := Y.hi) (e := E.hi) (S := K + J) e₂ lb₀ rb₀.1 re₀.1 KJ (by rw [hJ]; linarith)
   rw [Va] at g
   have Kv : 0 ≤ K * V.hi := mul_nonneg (le_trans (by positivity) K₀) V₀.le
   have ηv : 1000 * η * V.hi ≤ 1e-6 * K * V.hi := by gcongr

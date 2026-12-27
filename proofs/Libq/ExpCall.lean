@@ -59,7 +59,8 @@ noncomputable def ddExpAttemptBound (b : Build) (size : DdExpSize) (x : ℚ) (rd
   b.ddInputBound rd (b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi) X.hi |v.hi|
 
 /-- The relative bound of the double-double kernel at `x`. -/
-noncomputable def DdExpSize.rel (size : DdExpSize) (full : Bool) (x : ℝ) : ℝ := size.Rel full + size.Red full * max 1 |x|
+noncomputable def DdExpSize.rel (size : DdExpSize) (full : Bool) (x : ℝ) : ℝ :=
+  size.Rel full + size.Red full * max 1 |x|
 
 /-- The two kernels of exp at any pair up to 701. -/
 theorem ddExp_near (b : Build) (size : DdExpSize) {X : DD ℝ} (r₁ : X.Ok) (X₁ : |X.hi| ≤ 701) (full : Bool) :
@@ -89,7 +90,8 @@ theorem ddExp_near (b : Build) (size : DdExpSize) {X : DD ℝ} (r₁ : X.Ok) (X�
     have v₀ : 0 ≤ (b.fullExp X).hi := le_trans (by positivity) k₂
     have r : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
     have p₀ : (0 : ℝ) ≤ 3 / 2 ^ 106 * M := by positivity
-    refine ⟨k₁, k₂, k₃.trans (add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl), le_trans (by positivity) s₃, ?_, K₁, by linarith⟩
+    refine ⟨k₁, k₂, k₃.trans (add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl), le_trans (by positivity) s₃, ?_,
+      K₁, by linarith⟩
     · linarith
     · norm_num at p₀ s₂ r ⊢; linarith
 
@@ -122,7 +124,8 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
   have base : 0.999 * (K * v.hi) + 990 * η ≤ b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi := by
     unfold Machine.ddExpBound
     rw [← hM]
-    have rel : 0.9999 * K - 3 * η ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M))
+    have rel : 0.9999 * K - 3 * η
+      ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M))
         ∧ 0 ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M)) := by
       split_ifs with h
       · rw [hK, h, zero_mul, add_zero]; exact ⟨by tri, A₀⟩
@@ -187,7 +190,8 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
     exact (abs_of_add (v.val - exp X.val) (exp X.val - exp x) (by ring)).trans (by tri)
 
 /-- The quick kernels of exp and exp2 as `one_input_quick` asks for them, with the code's bound of a pair. -/
-theorem quickExpOf_near (b : Build) {v : QuickParts ℝ} {x y qRel : ℝ} (h₁ : 6e-20 ≤ qRel) (av : v.a = v.p) (rd : IsDouble v.r)
+theorem quickExpOf_near (b : Build) {v : QuickParts ℝ} {x y qRel : ℝ} (h₁ : 6e-20 ≤ qRel) (av : v.a = v.p)
+    (rd : IsDouble v.r)
     (k₁ : IsDouble v.p) (k₃ : 2 ^ (-1015 : ℤ) ≤ v.p) (k₅ : |(b.pairOf v).val - y| ≤ 6.5e-20 * v.p + 30 * η)
     (k₆ : |v.r| ≤ 3.1 * U * v.p + 11 * η) (k₇ : |v.e| ≤ 8.462e-5) :
     v.Near y (8.4e-20 * v.p + 40 * η) (8.4621e-5 * v.p + 11 * η) ∧ 0 ≤ v.p
@@ -213,7 +217,8 @@ def Machine.expPartsLimit {α : Type} [Field α] [LinearOrder α] (b : Machine �
   b.rnd (v * -qc + (1 / 2 - 1 / 2 ^ 40))
 
 /-- It leaves the bound that `parts_answer` asks for, of a kernel within `K` relatively. -/
-theorem partsLimit_le (b : Build) {v f qc K : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (K₀ : 0 ≤ K) (h : 1.07 * K * f ≤ qc) :
+theorem partsLimit_le (b : Build) {v f qc K : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (K₀ : 0 ≤ K)
+    (h : 1.07 * K * f ≤ qc) :
     b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((K * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
   have ηs : η ≤ 1 / 2 ^ 200 := by tri
   have ηf : η * f ≤ 1 / 10 ^ 20 := by
@@ -234,10 +239,10 @@ theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 �
   partsLimit_le b v₀ f₀ f₁ (by norm_num) (le_trans (by norm_num; linarith) h)
 
 set_option maxHeartbeats 1000000 in
-/-- **exp stores the same result in every build**, for `|x| ≤ 700`: every output whose first point past its end is at most
-`2^KMax` (or that wraps, where `2^KMax` is past every result), on the tiers as in `trig_determinism`. The quick kernel's
-relative bound is `qRel`, and in parts the code takes the limit from a product of e^x's high part and a constant `qc`
-(`expPartsLimit`). -/
+/-- **exp stores the same result in every build**, for `|x| ≤ 700`: every output whose first point past its end is at
+most `2^KMax` (or that wraps, where `2^KMax` is past every result), on the tiers as in `trig_determinism`.
+The quick kernel's relative bound is `qRel`, and in parts the code takes the limit from a product of e^x's high part and
+a constant `qc` (`expPartsLimit`). -/
 theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KMax W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag)
     (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : o.policy = .wrap → exp x < 2 ^ KMax)
     (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
@@ -297,13 +302,15 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
     · left; rw [ha]; simp [Out.decide]
     have rel := h₄ (by nlinarith [log_two_gt_d9, neg_abs_le (x : ℝ), (KMax.cast_nonneg : (0 : ℝ) ≤ KMax)])
     -- the error grows with the bits n = V + KMax, and 2^j makes room for it
-    have width : ∀ j : ℕ, 4 * (V + KMax) + 6024 ≤ 2 ^ j → 2 * ((expCore KMax x V).error : ℝ) * 2 ^ (-(expCore KMax x V).scale)
+    have width : ∀ j : ℕ, 4 * (V + KMax) + 6024 ≤ 2 ^ j
+      → 2 * ((expCore KMax x V).error : ℝ) * 2 ^ (-(expCore KMax x V).scale)
         ≤ 2 ^ ((j : ℤ) - (V + KMax + 7 : ℕ)) * exp x := fun j hj => by
       have err : 2 * ((expCore KMax x V).error : ℝ) ≤ 2 ^ j := by
         exact_mod_cast (by omega : 2 * (expCore KMax x V).error ≤ 2 ^ j)
       calc _ ≤ 2 ^ j * (1.5 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x) := by gcongr
         _ = 1.5 / 2 * (2 ^ (j : ℤ) * 2 ^ (-((V + KMax + 7 : ℕ) : ℤ))) * exp x := by
-          rw [show -((V + 8 + KMax : ℕ) : ℤ) = -((V + KMax + 7 : ℕ) : ℤ) - 1 by push_cast; ring, zpow_sub_one₀ (by norm_num),
+          rw [show -((V + 8 + KMax : ℕ) : ℤ)
+            = -((V + KMax + 7 : ℕ) : ℤ) - 1 by push_cast; ring, zpow_sub_one₀ (by norm_num),
             zpow_natCast]; ring
         _ ≤ 1 * (2 ^ (j : ℤ) * 2 ^ (-((V + KMax + 7 : ℕ) : ℤ))) * exp x := by gcongr; norm_num
         _ = _ := by rw [one_mul, ← zpow_add₀ (by norm_num), sub_eq_add_neg]
@@ -320,7 +327,8 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
   · obtain ⟨h₀, hc, dx, h₁, h₂⟩ := hqu hb
     refine ⟨h₀, hc, fun b => ?_⟩
     obtain ⟨k₁, -, k₃, -, k₅, k₆, k₇⟩ := quickExp_all b dx hx
-    obtain ⟨n, low, k₁, k₂⟩ := quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExpParts (x : ℝ)) (x := x)
+    obtain ⟨n, low, k₁, k₂⟩ :=
+      quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExpParts (x : ℝ)) (x := x)
     refine ⟨_, _, n, k₁, k₂, fun hd => ?_⟩
     obtain ⟨f₁, f₂⟩ := h₂ hd
     exact expPartsLimit_le b low o.factor_pos.le f₁ f₂

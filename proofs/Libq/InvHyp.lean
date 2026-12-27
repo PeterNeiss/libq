@@ -7,8 +7,9 @@ public import Libq.InvHypCore
 /-!
 # asinh, acosh and atanh on the double tier
 
-`log_k::asinh`, `acosh` and `atanh` (include/q/math/detail/fp.hpp). The plain forms are sums of logarithms; the sharp ones
-of asinh and acosh are ln(1 + u) with u as a pair of doubles, so that small results keep their relative error.
+`log_k::asinh`, `acosh` and `atanh` (include/q/math/detail/fp.hpp). The plain forms are sums of logarithms;
+the sharp ones of asinh and acosh are ln(1 + u) with u as a pair of doubles, so that small results keep their relative
+error.
 -/
 
 @[expose] public section
@@ -219,7 +220,8 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
   have parts : |v.hi + p - A| ≤ 2.0602 * (R * A) + 4.002 * (U * A) + 70 * η := by
     have e : v.hi + p - A = (p - (v.lo + y)) + (v.val - log w.hi) + (y - q) - (log (1 + q) - q) := by tri
     rw [e]
-    refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+    refine (abs_sub _ _).trans
+      ((add_le_add (abs_add_three _ _ _) le_rfl).trans ?_)
     tri
   have last : |v.hi + p| ≤ 1.0001 * A + 70 * η :=
     (abs_of_add A (v.hi + p - A) (by ring)).trans (by rw [abs_of_nonneg A₀]; linarith)
@@ -233,7 +235,8 @@ theorem rnd_ge_one (b : Build) {x : ℝ} (h : 1 ≤ x) : 1 ≤ b.rnd x := by
   calc (1 : ℝ) = b.rnd 1 := (b.rnd_eq isDouble_one).symm
     _ ≤ _ := b.rnd_mono h
 
-theorem logRel_bounds {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) : 0 ≤ ((logRel N : ℚ) : ℝ) ∧ ((logRel N : ℚ) : ℝ) ≤ 1 / 5000 := by
+theorem logRel_bounds {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) :
+    0 ≤ ((logRel N : ℚ) : ℝ) ∧ ((logRel N : ℚ) : ℝ) ≤ 1 / 5000 := by
   obtain ⟨a, -, c⟩ := logRel_facts h₁ h₂
   have d := (atanhFit_facts h₁ h₂).2.1
   have z : (0 : ℚ) ≤ u + 2 * u / (1 - zLog) + 2 * u + 3 / 2 ^ 86 := by decide +kernel
@@ -258,7 +261,8 @@ theorem logValue_nonneg (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) 
   · rw [abs_of_nonpos h] at *; tri
 
 /-- A sum of two logarithms that are at least 0. -/
-theorem logSum_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x y : ℝ} (hx : IsDouble x) (hy : IsDouble y) (x₁ : 1 ≤ x) (y₁ : 1 ≤ y) :
+theorem logSum_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x y : ℝ} (hx : IsDouble x) (hy : IsDouble y)
+    (x₁ : 1 ≤ x) (y₁ : 1 ≤ y) :
     |b.rnd (b.logValue N x + b.logValue N y) - (log x + log y)|
       ≤ (1.1701 * ((logRel N : ℚ) : ℝ) + U) * |b.rnd (b.logValue N x + b.logValue N y)| + 40 * η := by
   have e₁ := logValue_err b h₁ h₂ hx (by linarith)
@@ -278,7 +282,8 @@ theorem logSum_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x y 
   tri
 
 /-- **asinh's plain form.** -/
-theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a ≤ 2 ^ 100) :
+theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a)
+    (a₁ : a ≤ 2 ^ 100) :
     |b.asinhPlain N a - arsinh a|
       ≤ (1.1701 * ((logRel N : ℚ) : ℝ) + U) * |b.asinhPlain N a| + 2.51 * U + 40 * η := by
   obtain ⟨L₀, L₁⟩ := logRel_bounds h₁ h₂
@@ -330,7 +335,8 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     exact (abs_of_add (v - (log a + log w)) (log w - log (1 + √(1 + q))) (by ring)).trans (by linarith)
 
 /-- **acosh's plain form**, past 1: its root is the larger part of its error next to 1. -/
-theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x : ℝ} (hx : IsDouble x) (x₀ : 1 < x) (x₁ : x ≤ 2 ^ 100) :
+theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x : ℝ} (hx : IsDouble x) (x₀ : 1 < x)
+    (x₁ : x ≤ 2 ^ 100) :
     1.7e-8 ≤ b.acoshRoot x ∧ b.acoshRoot x ≤ 1.0001 ∧ |b.acoshPlain N x - arcosh x|
       ≤ (1.1701 * ((logRel N : ℚ) : ℝ) + U) * |b.acoshPlain N x| + 1.51 * U + 2.02 * U / b.acoshRoot x + 50 * η := by
   have hU := U_val
@@ -461,7 +467,8 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
   exact (abs_of_add (v - (log x + log g)) (log g - log (1 + σ)) (by ring)).trans (by linarith)
 
 /-- **atanh** below 1. -/
-theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a < 1) :
+theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a)
+    (a₁ : a < 1) :
     |b.atanhValue N a - artanh a| ≤ 1.1701 * ((logRel N : ℚ) : ℝ) * |b.atanhValue N a| + 1.51 * U + 20 * η := by
   obtain ⟨L₀, L₁⟩ := logRel_bounds h₁ h₂
   have hη := η_pos
@@ -471,9 +478,11 @@ theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
   have d : Rel (b.rnd (1 - a)) (1 - a) (0 + 1.001) := by
     rcases le_total (1 / 2) a with h | h
     · have ex : b.rnd (1 - a) = 1 - a := b.rnd_eq (one.sub_of_le ha (by
-        rw [abs_of_pos (by linarith), abs_one]; linarith) (by rw [abs_of_pos (by linarith), abs_of_nonneg a₀]; linarith))
+        rw [abs_of_pos (by linarith), abs_one]; linarith) (by
+          rw [abs_of_pos (by linarith), abs_of_nonneg a₀]; linarith))
       rw [ex]; exact (Rel.refl (by linarith)).mono (by norm_num)
-    · exact (Rel.refl (by linarith : 0 < 1 - a)).rnd b (by norm_num) (low_900 (le_trans (by norm_num) (by linarith : 1 / 2 ≤ 1 - a)))
+    · exact (Rel.refl (by linarith : 0 < 1 - a)).rnd b (by norm_num)
+        (low_900 (le_trans (by norm_num) (by linarith : 1 / 2 ≤ 1 - a)))
   have big : 1 ≤ (1 + a) / (1 - a) := by rw [le_div_iff₀ (by linarith)]; linarith
   have q := (n.div d (by norm_num) (by norm_num)).rnd b (by norm_num) (low_900 (low_one big))
   have l := (q.log (by norm_num)).trans (by gcongr; norm_num : _ ≤ 3.01 * U)
@@ -494,9 +503,10 @@ theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     tri
   have Lv : L * (1 / 2 * |v|) ≤ L * (|m| + η) := by gcongr
   have Lη : L * η ≤ 1 / 5000 * η := by gcongr
-  have e : m - 1 / 2 * log ((1 + a) / (1 - a)) = (m - 1 / 2 * v) + 1 / 2 * (v - log w) + 1 / 2 * (log w - log ((1 + a) / (1 - a))) := by ring
+  have e : m - 1 / 2 * log ((1 + a) / (1 - a))
+    = (m - 1 / 2 * v) + 1 / 2 * (v - log w) + 1 / 2 * (log w - log ((1 + a) / (1 - a))) := by ring
   rw [e]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+  refine (abs_add_three _ _ _).trans ?_
   rw [abs_mul, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
   tri
 
@@ -566,7 +576,8 @@ theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨
   have T₁ : 1 ≤ T := one_le_sqrt.2 s₁
   have num := (Rel.refl aa₀).rnd b (by norm_num) (low_900 aa₁)
   have c := (Rel.refl (by linarith : 0 < a * a + 1)).rnd b (by norm_num) (low_900 (low_one s₁))
-  have d := ((c.root b (by norm_num) (low_1800 (low_one s₁))).add_left zero_le_one).rnd b (by norm_num) (low_900 (low_one (by linarith)))
+  have d := ((c.root b (by norm_num) (low_1800 (low_one s₁))).add_left zero_le_one).rnd b (by norm_num)
+    (low_900 (low_one (by linarith)))
   rw [← hT] at d
   -- t = √(1 + a²) − 1
   have te : a * a / (1 + T) = T - 1 := by rw [div_eq_iff (by linarith)]; linarith
@@ -601,7 +612,8 @@ theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨
     rw [div_eq_iff (by linarith), hE]; nlinarith
   rw [id₁] at share
   have E₀ : 0 < E := by linarith
-  have s := sharp_end (S := 4.51 * U * ((T - 1) / E)) (k := 1.1275) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁ A (by norm_num)
+  have s :=
+    sharp_end (S := 4.51 * U * ((T - 1) / E)) (k := 1.1275) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁ A (by norm_num)
     (by positivity) (u := a + t) (by
       have e₁ : a + t - (E - 1) = t - (T - 1) := by rw [hE]; ring
       have e₂ : 4.51 * U * ((T - 1) / E) * E = 4.51 * U * (T - 1) := by field_simp
@@ -662,7 +674,8 @@ theorem acoshSharp_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) 
     rcases le_total x 2 with h | h
     · -- x − 1 is exact
       have ex : b.rnd (x - 1) = x - 1 := b.rnd_eq (hx.sub_of_le one (by
-        rw [abs_of_pos (by linarith), abs_of_pos (by linarith)]; linarith) (by rw [abs_of_pos (by linarith), abs_one]; linarith))
+        rw [abs_of_pos (by linarith), abs_of_pos (by linarith)]; linarith) (by
+          rw [abs_of_pos (by linarith), abs_one]; linarith))
       rw [ex, sum]
       have c := ((Rel.refl rr).rnd b (by norm_num) (low_900 big)).root b (by norm_num) (low_1800 big)
       rw [← hS] at c
@@ -680,7 +693,8 @@ theorem acoshSharp_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) 
       have c := (((y.mul y (by norm_num) (by norm_num)).add ((y.add y).mono (by norm_num))).rnd b (by norm_num)
         (low_900 (by rw [sum]; exact big))).root b (by norm_num) (low_1800 (by rw [sum]; exact big))
       rw [sum, ← hS] at c
-      refine ⟨1.001, 2.507, by norm_num, by norm_num, by norm_num, y.err.trans (by gcongr; norm_num), (y.pos' (by norm_num)).le,
+      refine ⟨1.001, 2.507,
+        by norm_num, by norm_num, by norm_num, y.err.trans (by gcongr; norm_num), (y.pos' (by norm_num)).le,
         c.mono (by norm_num), ?_, by norm_num⟩
       -- the logarithm is past 1.14 there
       have S₂ : 1.73 ≤ S := le_sqrt_of_sq_le (by norm_num; nlinarith)
@@ -711,7 +725,8 @@ theorem acoshSharp_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) 
   rw [wv] at e
   have E₁ : 1 ≤ x + S := by linarith
   have E₀ : 0 < x + S := by linarith
-  have s := sharp_end (S := U * ((j * (x - 1) + k * S) / (x + S))) (k := 1.54) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁
+  have s :=
+    sharp_end (S := U * ((j * (x - 1) + k * S) / (x + S))) (k := 1.54) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁
     (rfl : arcosh x = log (x + S)) (by norm_num) (by positivity) (u := y + t) (by
       have e₁ : y + t - (x + S - 1) = (y - (x - 1)) + (t - S) := by ring
       have e₂ : U * ((j * (x - 1) + k * S) / (x + S)) * (x + S) = j * U * (x - 1) + k * U * S := by field_simp

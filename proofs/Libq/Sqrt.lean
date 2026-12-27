@@ -74,7 +74,8 @@ theorem two_five_hundred : (2 : ℝ) ^ (-500 : ℤ) ≤ 1 / 2 ^ 250 := by
   rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
 
 /-- **sqrt on the double tier**, for `x` from 2^-64 to 2^64. -/
-theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x X re : ℝ} (x₀ : 1 / 2 ^ 64 ≤ x) (x₁ : x ≤ 2 ^ 64)
+theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x X re : ℝ} (x₀ : 1 / 2 ^ 64 ≤ x)
+    (x₁ : x ≤ 2 ^ 64)
     (near : |X - x| ≤ re * |X|) (r₀ : 0 ≤ re) (r₁ : re ≤ 1 / 2 ^ 50) :
     KernelResult (b.root X) (b.sqrtBound rel re X (b.root X)) √x
       ∧ |b.root X - √x| + 0.075 * (U * |b.root X|) ≤ 5 / 4 * b.sqrtBound rel re X (b.root X) := by
@@ -198,9 +199,11 @@ theorem hypot_move (a c d e : ℝ) : |√(a ^ 2 + c ^ 2) - √(d ^ 2 + e ^ 2)| �
 
 /-- **hypot on the double tier**, for inputs that are 0 or at least 2^-65 in magnitude. -/
 theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx ry : ℝ} (hx : |X - x| ≤ rx * |X|)
-    (hy : |Y - y| ≤ ry * |Y|) (rx₀ : 0 ≤ rx) (ry₀ : 0 ≤ ry) (nx : X = 0 ∨ 1 / 2 ^ 65 ≤ |X|) (ny : Y = 0 ∨ 1 / 2 ^ 65 ≤ |Y|) :
+    (hy : |Y - y| ≤ ry * |Y|) (rx₀ : 0 ≤ rx) (ry₀ : 0 ≤ ry) (nx : X = 0 ∨ 1 / 2 ^ 65 ≤ |X|)
+    (ny : Y = 0 ∨ 1 / 2 ^ 65 ≤ |Y|) :
     KernelResult (b.hypot X Y) (b.hypotBound rel rx ry X Y (b.hypot X Y)) √(x ^ 2 + y ^ 2)
-      ∧ |b.hypot X Y - √(x ^ 2 + y ^ 2)| + 0.075 * (U * |b.hypot X Y|) ≤ 5 / 4 * b.hypotBound rel rx ry X Y (b.hypot X Y) := by
+      ∧ |b.hypot X Y - √(x ^ 2 + y ^ 2)| + 0.075 * (U * |b.hypot X Y|)
+        ≤ 5 / 4 * b.hypotBound rel rx ry X Y (b.hypot X Y) := by
   have hU := U_val
   have hη := η_pos
   have ηs := small_facts
@@ -397,7 +400,8 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
   have H₀ : 0 < (b.fastTwoSum y q).hi := by linarith
   have total : |(b.fastTwoSum y q).val - √x.val| ≤ 5.15 * (U * U * S) := by
     rw [o₂]
-    exact (abs_of_add (y + (x.hi + x.lo - y * y) / (2 * y) - √x.val) (q - (x.hi + x.lo - y * y) / (2 * y)) (by ring)).trans (by tri)
+    exact (abs_of_add (y
+      + (x.hi + x.lo - y * y) / (2 * y) - √x.val) (q - (x.hi + x.lo - y * y) / (2 * y)) (by ring)).trans (by tri)
   refine ⟨o₁, H₀, total.trans (by tri), ?_⟩
   have a := (abs_le.1 total).1
   have c := o₁.val_le
@@ -418,7 +422,8 @@ theorem ddRead_zero (b : Build) {rd : DdReading} (h : rd.Fits 0) : (b.ddRead ((0
 /-- What is read of an input from 2^-256 up. -/
 theorem ddRead_tiny (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x₀ : 1 / 2 ^ 256 ≤ (x : ℝ)) :
     (b.ddRead (x : ℝ) rd).Ok ∧ |(b.ddRead (x : ℝ) rd).val - x| ≤ ((rd.rel : ℚ) : ℝ) * (b.ddRead (x : ℝ) rd).hi
-      ∧ 0.999 * x ≤ (b.ddRead (x : ℝ) rd).hi ∧ (b.ddRead (x : ℝ) rd).hi ≤ 1.001 * x ∧ 0.999 * x ≤ (b.ddRead (x : ℝ) rd).val
+      ∧ 0.999 * x ≤ (b.ddRead (x : ℝ) rd).hi ∧ (b.ddRead (x : ℝ) rd).hi ≤ 1.001 * x
+        ∧ 0.999 * x ≤ (b.ddRead (x : ℝ) rd).val
       ∧ 2 ^ (-600 : ℤ) ≤ (b.ddRead (x : ℝ) rd).hi := by
   obtain ⟨r₁, r₂, r₃⟩ := ddRead_near b h
   have hU := U_val
@@ -484,7 +489,8 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
     have v := r₁.val_le
     rw [abs_of_pos X₀, hU] at v
     have e : ((2 : ℝ) ^ (201 : ℤ)) ^ 2 = 2 ^ 400 * 4 := by
-      rw [← zpow_natCast, ← zpow_natCast (2 : ℝ) 400, ← zpow_mul, show (4 : ℝ) = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
+      rw [← zpow_natCast, ← zpow_natCast (2 : ℝ) 400, ← zpow_mul, show (4 : ℝ)
+        = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
       congr 1
     rw [e]
     generalize (2 : ℝ) ^ 400 = P at *
@@ -607,7 +613,8 @@ theorem ddSqr_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X = ⟨0, 0⟩ ∨ 2 
   rw [abs_of_pos pos, hU] at c; linarith
 
 /-- **hypot on the double-double tier**, for inputs that are 0 or from 2^-256 to 2^400 in magnitude. -/
-theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X Y : DD ℝ} (oX : X.Ok) (oY : Y.Ok) {x y rx ry : ℝ}
+theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X Y : DD ℝ} (oX : X.Ok) (oY : Y.Ok)
+    {x y rx ry : ℝ}
     (hx : |X.val - x| ≤ rx * |X.hi|) (hy : |Y.val - y| ≤ ry * |Y.hi|) (rx₀ : 0 ≤ rx) (ry₀ : 0 ≤ ry)
     (nx : X = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |X.hi|) (ny : Y = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |Y.hi|) :
     DdResult (b.ddHypot X Y) (b.ddHypotBound rel rx ry X.hi Y.hi (b.ddHypot X Y).hi) √(x ^ 2 + y ^ 2) := by
@@ -643,7 +650,8 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
     set u := b.ddAdd A B
     set t := X.val ^ 2 + Y.val ^ 2 with ht
     have tp : 0 < t := lt_of_lt_of_le (by positivity) t₁
-    have hi : ∀ {Z : DD ℝ} {z : ℝ}, Z.Ok → 0 ≤ z → |Z.val - z| ≤ 6.1 * (U * U) * z → Z.hi ≤ 1.00001 * z := fun {Z z} o z₀ h => by
+    have hi : ∀ {Z : DD ℝ} {z : ℝ}, Z.Ok → 0 ≤ z → |Z.val - z| ≤ 6.1 * (U * U) * z → Z.hi ≤ 1.00001 * z :=
+      fun {Z z} o z₀ h => by
       have c := o.hi_le
       have e : |Z.val| ≤ 1.000001 * z :=
         (abs_of_add z (Z.val - z) (by ring)).trans (by rw [abs_of_nonneg z₀]; rw [hU] at h; linarith)
@@ -687,7 +695,8 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
   have g₄ := b.rnd_nonneg (add_nonneg g₀ s₁)
   have rv : 13 / 2 ^ 106 * v.hi ≤ rel * v.hi := by gcongr
   refine ⟨o, g₄, ?_⟩
-  calc |v.val - √(x ^ 2 + y ^ 2)| = |(v.val - √(X.val ^ 2 + Y.val ^ 2)) + (√(X.val ^ 2 + Y.val ^ 2) - √(x ^ 2 + y ^ 2))| := by
+  calc |v.val - √(x ^ 2 + y ^ 2)|
+         = |(v.val - √(X.val ^ 2 + Y.val ^ 2)) + (√(X.val ^ 2 + Y.val ^ 2) - √(x ^ 2 + y ^ 2))| := by
         congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ _ := by rw [UU_val] at e; tri

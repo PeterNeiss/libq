@@ -64,7 +64,8 @@ theorem expValue_rel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
   have E₁ := range x x₁
   have E₂ := range (-x) (by linarith)
   have small : 4 * η ≤ 0.004 * (U * 2 ^ (-1012 : ℤ)) := by
-    have e₁ : 4 * η = 2 ^ (-1073 : ℤ) := by unfold η; rw [show (4 : ℝ) = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
+    have e₁ : 4 * η = 2 ^ (-1073 : ℤ) := by
+      unfold η; rw [show (4 : ℝ) = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
     have e₂ : U * 2 ^ (-1012 : ℤ) = 2 ^ (-1065 : ℤ) := by unfold U; rw [← zpow_add₀ (by norm_num)]; norm_num
     have e₃ : (2 : ℝ) ^ (-1073 : ℤ) = 1 / 256 * 2 ^ (-1065 : ℤ) := by
       rw [show (1 / 256 : ℝ) = 2 ^ (-8 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
@@ -159,7 +160,8 @@ theorem coshValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     rw [split]
     refine (abs_add_le _ _).trans ?_
     rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
-    have := (abs_add_le ((b.rnd (e + i) - (e + i)) + (e - exp x)) (i - exp (-x))).trans (add_le_add (abs_add_le _ _) le_rfl)
+    have := (abs_add_le ((b.rnd (e + i) - (e + i)) + (e - exp x)) (i - exp (-x))).trans
+      (add_le_add (abs_add_le _ _) le_rfl)
     tri
   · have h := half (e - i)
     have m : |e - i| ≤ 2 * |sinh x| + (|e - exp x| + |i - exp (-x)|) := by
@@ -171,10 +173,12 @@ theorem coshValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     rw [split]
     refine (abs_add_le _ _).trans ?_
     rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
-    have := (abs_sub ((b.rnd (e - i) - (e - i)) + (e - exp x)) (i - exp (-x))).trans (add_le_add (abs_add_le _ _) le_rfl)
+    have := (abs_sub ((b.rnd (e - i) - (e - i)) + (e - exp x)) (i - exp (-x))).trans
+      (add_le_add (abs_add_le _ _) le_rfl)
     tri
 
-/-- **tanh in double**: e^2x's error moves it by at most half of that, absolutely; the two sums and the quotient round. -/
+/-- **tanh in double**: e^2x's error moves it by at most half of that, absolutely; the two sums and the quotient round.
+-/
 theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 350) :
     |b.tanhValue N x - tanh x| ≤ 0.501 * (1.17 * ((expRel N : ℚ) : ℝ)) + 3.01 * U * |b.tanhValue N x| + 2 * η
       ∧ |b.tanhValue N x| ≤ 1.001 := by
@@ -194,7 +198,8 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   have one := isDouble_one
   have T : tanh x = (E - 1) / (E + 1) := by
     have q : exp x * exp (-x) = 1 := by rw [← exp_add]; simp
-    rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, hE, exp_add, div_div_div_cancel_right₀ (by norm_num), div_eq_div_iff (by positivity) (by positivity)]
+    rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, hE, exp_add, div_div_div_cancel_right₀ (by norm_num),
+      div_eq_div_iff (by positivity) (by positivity)]
     linear_combination (-2 * exp x) * q
   -- the two sums and the quotient
   have n₁ := (b.sum_err ed one.neg).1
@@ -253,14 +258,16 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
 def sinhA (k : ℕ) : ℚ := 1 / (2 * k + 3).factorial
 /-- `z_sinh`. -/
 def zSinh : ℚ := 4805 / 10000
-def sinhHorner (NS : ℕ) : ℚ × ℚ := hornerBound sinhA (fun k => coefErr (2 * k + 3).factorial) zSinh (10001 / 10000 * u) NS 0
+def sinhHorner (NS : ℕ) : ℚ × ℚ :=
+  hornerBound sinhA (fun k => coefErr (2 * k + 3).factorial) zSinh (10001 / 10000 * u) NS 0
 /-- `sinh_poly_rel`, before `up`. -/
 def sinhPolyRel (NS : ℕ) : ℚ :=
   zSinh * (2 * u * (sinhHorner NS).1 + (sinhHorner NS).2) + zSinh ^ (NS + 1) / (2 * NS + 3).factorial * (101 / 100) + u
 
 /-- The targets that take the sharp form have 6 to 9 terms. -/
 theorem sinhHorner_facts {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) : 0 ≤ (sinhHorner NS).2 ∧ (sinhHorner NS).2 ≤ 1 / 10 ^ 15
-    ∧ 0 ≤ (sinhHorner NS).1 ∧ (sinhHorner NS).1 ≤ 18 / 100 ∧ zSinh ^ (NS + 1) / (2 * NS + 3).factorial ≤ 1 / 10 ^ 14 := by
+    ∧ 0 ≤ (sinhHorner NS).1 ∧ (sinhHorner NS).1 ≤ 18 / 100
+      ∧ zSinh ^ (NS + 1) / (2 * NS + 3).factorial ≤ 1 / 10 ^ 14 := by
   interval_cases NS <;> decide +kernel
 
 theorem sinhPolyRel_le {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9) : sinhPolyRel NS ≤ 1 / 10 ^ 12 := by
@@ -280,11 +287,13 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   have f₁ := c f₁; have f₂ := c f₂; have f₃ := c f₃; have f₄ := c f₄; have f₅ := c f₅
   push_cast at f₁ f₂ f₃ f₄ f₅
   rw [zv] at f₅
-  obtain ⟨g₁, g₂⟩ := horner_err b (c := b.sinhCoef) (a := sinhA) (e := fun k => coefErr (2 * k + 3).factorial) (Z := zSinh)
+  obtain ⟨g₁, g₂⟩ :=
+    horner_err b (c := b.sinhCoef) (a := sinhA) (e := fun k => coefErr (2 * k + 3).factorial) (Z := zSinh)
     (Dz := 10001 / 10000 * u) (by unfold zSinh; norm_num) (by unfold u; norm_num) (fun k => coefErr_nonneg _)
     (z := a * a) (z' := b.rnd (a * a)) (by rw [zv]; linarith)
     (z₁.trans (by rw [zv]; push_cast; rw [u_cast]; rw [hU] at *; linarith)) NS 0 (fun i hi => by
-      have h := coef_err b 0 (Nat.factorial_pos (2 * i + 3)) (lt_of_le_of_lt (Nat.factorial_le (by omega : 2 * i + 3 ≤ 20)) (by decide +kernel))
+      have h := coef_err b 0 (Nat.factorial_pos (2 * i + 3))
+        (lt_of_le_of_lt (Nat.factorial_le (by omega : 2 * i + 3 ≤ 20)) (by decide +kernel))
       rw [pow_zero] at h
       rw [zero_add]; unfold sinhA Machine.sinhCoef; push_cast at h ⊢; exact h)
   change _ ≤ (((sinhHorner NS).1 : ℚ) : ℝ) at g₁
@@ -346,7 +355,7 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
   have q : |k * g - a * (a * a) * G| ≤ a * (0.4805 * (2.002 * U * (P + H) + H)) + η := by
     have e : k * g - a * (a * a) * G = (k - a * z) * g + a * (z - a * a) * g + a * (a * a) * (g - G) := by ring
     rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
+    refine (abs_add_three _ _ _).trans ?_
     have : 0 ≤ U * a * (P + H) := by positivity
     have : 0 ≤ a * H := by positivity
     have : η * (P + H) ≤ η * 1 := by gcongr; norm_num at f₂ f₄; linarith
@@ -378,8 +387,10 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
       rw [hρ]; linarith
     _ = _ := by ring
 
-/-- The plain form from ln 2 on, relatively: cosh is at most 5/3 of sinh there. (`ln2_full` lies 2.3·10^-17 below ln 2.) -/
-theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {a : ℝ} (ha : IsDouble a) (a₁ : ((ln2Full : ℚ) : ℝ) ≤ a)
+/-- The plain form from ln 2 on, relatively: cosh is at most 5/3 of sinh there. (`ln2_full` lies 2.3·10^-17 below ln 2.)
+-/
+theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {a : ℝ} (ha : IsDouble a)
+    (a₁ : ((ln2Full : ℚ) : ℝ) ≤ a)
     (a₂ : a ≤ 701) : |b.sinhPlain N a - sinh a| ≤ (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * sinh a + η := by
   have c : ((ln2Full : ℚ) : ℝ) = 6243314768165359 / 9007199254740992 := by norm_num [ln2Full]
   rw [c] at a₁
@@ -433,17 +444,21 @@ theorem sinhPlain_far (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   tri
 
 /-- **The sharp sinh in double**, relatively. -/
-theorem sinhSharp_err (b : Build) {N NS : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) (h₃ : 6 ≤ NS) (h₄ : NS ≤ 9) {x : ℝ} (hx : IsDouble x)
+theorem sinhSharp_err (b : Build) {N NS : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) (h₃ : 6 ≤ NS) (h₄ : NS ≤ 9) {x : ℝ}
+    (hx : IsDouble x)
     (hx' : |x| ≤ 701) : |b.sinhSharp N NS x - sinh x|
-      ≤ max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * |sinh x| + 3 * η := by
+      ≤ max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * |sinh x|
+        + 3 * η := by
   set K := max (1.1 * ((sinhPolyRel NS : ℚ) : ℝ)) (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U)
   have c : ((ln2Full : ℚ) : ℝ) ≤ 0.69315 := by norm_num [ln2Full]
-  have main : |(if |x| < ((ln2Full : ℚ) : ℝ) then b.sinhSeries NS |x| else b.sinhPlain N |x|) - sinh (|x|)| ≤ K * sinh |x| + 3 * η := by
+  have main : |(if |x| < ((ln2Full : ℚ) : ℝ) then b.sinhSeries NS |x| else b.sinhPlain N |x|) - sinh (|x|)|
+    ≤ K * sinh |x| + 3 * η := by
     split_ifs with h
     · refine (sinhSeries_err b h₃ h₄ (abs_nonneg x) (h.le.trans c)).trans ?_
       gcongr; exact le_max_left _ _
     · refine (sinhPlain_far b h₁ h₂ hx.abs (not_lt.1 h) hx').trans ?_
-      have : (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * sinh |x| ≤ K * sinh |x| := by gcongr; exact le_max_right _ _
+      have : (1.17 * ((expRel N : ℚ) : ℝ) * 1.6684 + 1.3344 * U) * sinh |x| ≤ K * sinh |x| := by
+        gcongr; exact le_max_right _ _
       tri
   have sa : |sinh x| = sinh |x| := abs_sinh x
   unfold Machine.sinhSharp

@@ -8,8 +8,8 @@ public import Mathlib.Tactic.IntervalCases
 /-!
 # sin and cos of the double tier
 
-`trig_k` and `reduce_quadrant` (include/q/math/detail/fp.hpp), for arguments up to 2^20 and every polynomial size that the
-tier uses: in every build the value lies within its bound of sin or cos. So `fp_decide` may take it.
+`trig_k` and `reduce_quadrant` (include/q/math/detail/fp.hpp), for arguments up to 2^20 and every polynomial size that
+the tier uses: in every build the value lies within its bound of sin or cos. So `fp_decide` may take it.
 -/
 
 @[expose] public section
@@ -150,7 +150,8 @@ theorem sinPoly_err (b : Build) {N : ℕ} (h₁ : 1 ≤ N) (h₂ : N ≤ 9) {r :
     rw [← sq, ← pow_mul, pow_succ]; ring
   obtain ⟨n, rfl⟩ : ∃ n, N = n + 1 := ⟨N - 1, by omega⟩
   have t := sin_sub_sinSum n r
-  have t' : |r| ^ (2 * n + 3) / (2 * n + 3).factorial ≤ |r| * (((zTrig : ℚ) : ℝ) ^ (n + 1) / (2 * n + 3).factorial) := by
+  have t' : |r| ^ (2 * n + 3) / (2 * n + 3).factorial
+    ≤ |r| * (((zTrig : ℚ) : ℝ) ^ (n + 1) / (2 * n + 3).factorial) := by
     rw [show 2 * n + 3 = 2 * (n + 1) + 1 by ring, pow_succ, pow_mul, mul_comm, mul_div_assoc]
     have : |r| ^ 2 ≤ ((zTrig : ℚ) : ℝ) := by rw [sq, ← abs_mul]; exact hz
     gcongr
@@ -240,7 +241,8 @@ theorem IsDouble.multiple {x : ℝ} (h : IsDouble x) (hx : 1 / 2 ≤ |x|) : ∃ 
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega), mul_assoc, ← zpow_add₀ (by norm_num)]
   congr 2; ring
 
-/-- **The reduction**: for `|x|` up to 2^20 and a little more, `r` is `x - k·π/2` up to one rounding and `|k|·2^-109`. -/
+/-- **The reduction**: for `|x|` up to 2^20 and a little more, `r` is `x - k·π/2` up to one rounding and `|k|·2^-109`.
+-/
 theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 20 + 1) :
     |b.reduced x| ≤ rTrig ∧ |x - b.quarter x * (π / 2)| ≤ rTrig
       ∧ |b.reduced x - (x - b.quarter x * (π / 2))|
@@ -285,7 +287,8 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
     have a : |5734161139222659 / 9007199254740992 * (x - k * H)| ≤ 0.50000001 := by
       rw [e]
       calc _ ≤ |-(t - x * (5734161139222659 / 9007199254740992))| + |t - k|
-            + |k * (1 - 5734161139222659 / 9007199254740992 * H)| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
+            + |k * (1 - 5734161139222659 / 9007199254740992 * H)| :=
+              (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
         _ ≤ |t - x * (5734161139222659 / 9007199254740992)| + 1 / 2 + 2 ^ 20 * (1 / 4503599627370496) := by
           rw [abs_neg, abs_mul]; gcongr
         _ ≤ _ := by tri
@@ -321,7 +324,7 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
         have : -(k : ℝ) * (piHalfHi : ℚ) + x
             = (x - k * H) + k * (H - (piHalfHi : ℚ) - (piHalfLo : ℚ)) + k * ((piHalfLo : ℚ) : ℝ) := by ring
         rw [this]
-        refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
+        refine (abs_add_three _ _ _).trans ?_
         linarith
       rw [e] at small ⊢
       refine isDouble_of_le ?_ (by norm_num)
@@ -522,9 +525,9 @@ theorem trigBound_ge (b : Build) {Rel AbsX v x : ℝ} (hR : 0 ≤ Rel) (hA : 0 �
       ∧ 0.99 * (Rel * |v| + AbsX * max 1 |x| + 2 ^ (-500 : ℤ)) ≤ b.trigBound Rel AbsX v x :=
   prodSum_ge b 10 11 hR (abs_nonneg v) hA (by positivity)
 
-/-- **The kernels of sin and cos keep their bounds**: the value and bound of `fp_attempt` at the double `x'` read for the
-input `x`. `cos` is `sin` a quarter turn on (`shift` 1).
-`Rel` and `AbsX` are the code's constants; `Check.lean` compares them with `trigRel`. -/
+/-- **The kernels of sin and cos keep their bounds**: the value and bound of `fp_attempt` at the double `x'` read for
+the input `x`. `cos` is `sin` a quarter turn on (`shift` 1). `Rel` and `AbsX` are the code's constants;
+`Check.lean` compares them with `trigRel`. -/
 theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 ≤ NC ∧ NC ≤ 10)
     (shift : ℤ) {x x' : ℝ} (hx : IsDouble x') (hx' : |x'| ≤ 2 ^ 20 + 1) {Rel AbsX : ℝ}
     (hRel : ((trigRel NS NC : ℚ) : ℝ) ≤ 1.001 * Rel) (hA : 1.2 * 2 ^ (-109 : ℤ) ≤ AbsX) {bound : ℝ}
@@ -572,7 +575,8 @@ theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 
         ≤ |v - sin (x' + shift * (π / 2))| + 1 / 2 ^ 50 * |x'| := by
       have h := abs_sin_sub_sin_le (x' + shift * (π / 2)) (x + shift * (π / 2))
       rw [add_sub_add_right_eq_sub] at h
-      exact (abs_of_add (v - sin (x' + shift * (π / 2))) (sin (x' + shift * (π / 2)) - sin (x + shift * (π / 2))) (by ring)).trans (by linarith)
+      exact (abs_of_add (v - sin (x' + shift * (π / 2))) (sin (x' + shift * (π / 2))
+        - sin (x + shift * (π / 2))) (by ring)).trans (by linarith)
     have X₀ : 0 ≤ 1 / 2 ^ 50 * |x'| := by positivity
     have q₁ := (abs_le.1 (b.prod_err 12 (1 / 2 ^ 50) |x'|)).1
     rw [abs_of_nonneg X₀] at q₁

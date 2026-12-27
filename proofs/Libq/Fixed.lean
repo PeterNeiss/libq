@@ -86,7 +86,8 @@ theorem altSum_eq (den : ℕ → ℕ) (y : ℝ) (n j : ℕ) :
     · simp
 
 /-- With falling terms it stays between 0 and its first term. -/
-theorem altSum_mem {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {y : ℝ} (hy : 0 ≤ y) (hy' : y ≤ 1) (n j : ℕ) :
+theorem altSum_mem {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {y : ℝ} (hy : 0 ≤ y) (hy' : y ≤ 1)
+    (n j : ℕ) :
     0 ≤ altSum den y n j ∧ altSum den y n j ≤ 1 / den j := by
   have d₀ : ∀ k, (0 : ℝ) < den k := fun k => by exact_mod_cast h₀ k
   induction n generalizing j with
@@ -132,16 +133,19 @@ theorem seriesQ_near {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {S : ℕ} (hS
       tri
     -- the product against the exact one
     have m : |p * x / 2 ^ S - B * y * 2 ^ S| ≤ E * (Y + d / 1024) + A * d := by
-      rw [show p * x / 2 ^ S - B * y * 2 ^ S = ((p - B * 2 ^ S) * x + B * (x - y * 2 ^ S) * 2 ^ S) / 2 ^ S by field_simp; ring,
+      rw [show p * x / 2 ^ S - B * y * 2 ^ S
+        = ((p - B * 2 ^ S) * x + B * (x - y * 2 ^ S) * 2 ^ S) / 2 ^ S by field_simp; ring,
         abs_div, abs_of_pos s₁, div_le_iff₀ s₁]
-      calc _ ≤ |(p - B * 2 ^ S) * x| + |B * (x - y * 2 ^ S)| * 2 ^ S := (abs_add_le _ _).trans (by rw [abs_mul _ (2 ^ S), abs_of_pos s₁])
+      calc _ ≤ |(p - B * 2 ^ S) * x| + |B * (x - y * 2 ^ S)| * 2 ^ S :=
+             (abs_add_le _ _).trans (by rw [abs_mul _ (2 ^ S), abs_of_pos s₁])
         _ ≤ E * ((Y + d / 1024) * 2 ^ S) + A * d * 2 ^ S := by gcongr <;> exact abs_mul_le ‹_› ‹_›
         _ = _ := by ring
     rw [show (1 / den j - B * y) * 2 ^ S = 2 ^ S / den j - B * y * 2 ^ S by ring]
     tri
 
 /-- The sum's size, for an argument of any sign. -/
-theorem altSum_abs_le {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {y Y A : ℝ} (hy : |y| ≤ Y) (hA : 1 + A * Y ≤ A) (A₁ : 1 ≤ A) (n j : ℕ) :
+theorem altSum_abs_le {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {y Y A : ℝ} (hy : |y| ≤ Y) (hA : 1 + A * Y ≤ A) (A₁ : 1 ≤ A)
+    (n j : ℕ) :
     |altSum den y n j| ≤ A := by
   have one : ∀ j, |(1 : ℝ) / den j| ≤ 1 := fun j => by
     rw [abs_of_nonneg (by positivity)]
@@ -154,7 +158,8 @@ theorem altSum_abs_le {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {y Y A : ℝ
 theorem seriesQ_err {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) (mono : Monotone den) {S : ℕ} (hS : 10 ≤ S) {x : ℤ} {y : ℝ}
     (hy : 0 ≤ y) (hy' : y ≤ 0.63) (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1) (n j : ℕ) :
     |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 7 := by
-  refine seriesQ_near h₀ hS (A := 1) ((abs_of_nonneg hy).trans_le hy') hxy (fun n j => ?_) (by norm_num) (by norm_num) n j
+  refine seriesQ_near h₀ hS (A := 1) ((abs_of_nonneg hy).trans_le hy') hxy (fun n j => ?_) (by norm_num)
+    (by norm_num) n j
   obtain ⟨a, b⟩ := altSum_mem h₀ mono hy (by linarith) n j
   exact (abs_of_nonneg a).trans_le (b.trans (div_le_one_of_le₀ (by exact_mod_cast h₀ j) (by positivity)))
 
@@ -288,7 +293,8 @@ theorem trig_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : ℝ} (
 /-! ## The core -/
 
 /-- **The series of a quadrant stay within their stated error**, for a rest `ρ` read within 0.6 units. -/
-theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.786) {r : ℤ} (h₂ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6) (q : ℤ) :
+theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.786) {r : ℤ} (h₂ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6)
+    (q : ℤ) :
     (quadrantQ S r q).Holds (sin (ρ + q * (π / 2))) := by
   unfold quadrantQ Approx.Holds
   dsimp only
@@ -322,7 +328,8 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
     rwa [show R * 2 ^ S * (R * 2 ^ S) / 2 ^ S = R ^ 2 * 2 ^ S by field_simp] at h
   set z := truncDiv (r * r) (2 ^ S)
   -- the first omitted term, at scale S
-  have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 := fun off n h => by
+  have omitted : ∀ off n, lastTerm (4 / 5) off S n → |R| ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S ≤ 1 / 8 :=
+    fun off n h => by
     have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
       have : (((4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
         Rat.cast_lt.2 (of_half h)
@@ -352,7 +359,8 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
         (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
       _ ≤ _ := by rw [abs_mul, abs_mul, abs_of_pos s₀]; linarith
   have sinCase : |sin ρ * 2 ^ S
-      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S) : ℝ)| ≤ 18 := by
+      - (truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S) : ℝ)|
+        ≤ 18 := by
     have h := seriesQ_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _)
       (fun a b h => Nat.factorial_le (by omega)) (by omega) y₀ y₁ z₁ (seriesTerms (4 / 5) 3 S) 0
     have o := omitted 3 _ (seriesTerms_spec (by norm_num) (by norm_num) (by norm_num) S)
@@ -405,7 +413,8 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
       rw [Rat.cast_def x]; push_cast; field_simp
     rw [this] at h; linarith
   obtain ⟨h₁, h₂⟩ := trig_reduce (S := W + 10) hMag (by omega) hx hq
-  have h := quadrantQ_holds (by omega) h₁ h₂ (quarterQ (W + 10 + Mag + 4) (nearDiv (x.num * 2 ^ (W + 10 + Mag + 4)) x.den) + shift)
+  have h := quadrantQ_holds (by omega) h₁ h₂
+    (quarterQ (W + 10 + Mag + 4) (nearDiv (x.num * 2 ^ (W + 10 + Mag + 4)) x.den) + shift)
   unfold trigCore
   dsimp only
   convert h using 2

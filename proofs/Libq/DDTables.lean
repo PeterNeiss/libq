@@ -85,7 +85,8 @@ theorem ofFixed_err (b : Build) (y : ℤ) {S : ℕ} (hS : S ≤ 1000) :
     have h₁ : ((rest * 2 ^ 105 : ℕ) : ℝ) ≤ (A : ℝ) := by exact_mod_cast small
     have h₂ : d.val - A / 2 ^ S = -((rest : ℝ) / 2 ^ S) := by
       rw [d₂, cut, cut]
-      have : (A : ℝ) = ((top * 2 ^ (n - 53) : ℕ) : ℝ) + ((next * 2 ^ (n - 106) : ℕ) : ℝ) + rest := by exact_mod_cast total
+      have : (A : ℝ) = ((top * 2 ^ (n - 53) : ℕ) : ℝ) + ((next * 2 ^ (n - 106) : ℕ) : ℝ) + rest := by
+        exact_mod_cast total
       rw [this]; ring
     rw [h₂, abs_neg, abs_of_nonneg (by positivity)]
     push_cast at h₁
@@ -232,11 +233,13 @@ theorem sinSum_cast (n : ℕ) (x : ℚ) : ((sinSum n x : ℚ) : ℝ) = sinSum n 
   unfold sinSum; push_cast; rfl
 
 /-- The angle jπ/128 as the table takes it. -/
-theorem angle_near (j : ℕ) (hj : j ≤ 64) : |((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128)| ≤ 1 / 2 ^ 150 := by
+theorem angle_near (j : ℕ) (hj : j ≤ 64) :
+    |((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128)| ≤ 1 / 2 ^ 150 := by
   have h := piQ_err 150
   have P : (0 : ℝ) < 2 ^ 150 := by positivity
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
-  have e : ((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128) = (j / 128) * ((piQ 150 - π * 2 ^ 150) / 2 ^ 150) := by
+  have e : ((((piQ 150 * j : ℚ) / (2 ^ 150 * 128) : ℚ)) : ℝ) - j * (π / 128)
+    = (j / 128) * ((piQ 150 - π * 2 ^ 150) / 2 ^ 150) := by
     push_cast; field_simp
   rw [e, abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ j / 128), abs_div, abs_of_pos P]
   calc _ ≤ 1 * (1 / (2 : ℝ) ^ 150) := by gcongr; linarith
@@ -277,7 +280,7 @@ theorem sinEntry_near (b : Build) {j : ℕ} (hj : j ≤ 64) :
   rw [abs_sub_comm] at s₁
   calc _ = |(((⌊sinSum 24 x * 2 ^ 140⌋ : ℤ) : ℝ) / 2 ^ 140 - sinSum 24 (x : ℝ)) + (sinSum 24 (x : ℝ) - sin x)
         + (sin (x : ℝ) - sin (j * (π / 128)))| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+    _ ≤ _ := abs_add_three _ _ _
     _ ≤ 1 / 2 ^ 140 + 1 / 2 ^ 150 + 1 / 2 ^ 150 := by linarith
     _ ≤ _ := by norm_num
 
@@ -309,7 +312,8 @@ theorem sinTable_near (b : Build) (n : ℤ) : (b.sinTable n).Near (sin (n * (π 
     have h₁ := Int.emod_nonneg n (by norm_num : (256 : ℤ) ≠ 0)
     refine ⟨(n % 256).toNat, rfl, by omega, ?_⟩
     have c : (((n % 256).toNat : ℕ) : ℝ) = ((n % 256 : ℤ) : ℝ) := by exact_mod_cast Int.toNat_of_nonneg h₁
-    have d : (n : ℝ) = ((n % 256 : ℤ) : ℝ) + ((n / 256 : ℤ) : ℝ) * 256 := by exact_mod_cast (Int.emod_add_ediv_mul n 256).symm
+    have d : (n : ℝ) = ((n % 256 : ℤ) : ℝ) + ((n / 256 : ℤ) : ℝ) * 256 := by
+      exact_mod_cast (Int.emod_add_ediv_mul n 256).symm
     rw [c, d, ← sin_add_int_mul_two_pi (((n % 256 : ℤ) : ℝ) * (π / 128)) (n / 256)]
     congr 1; ring
   have near := fun {k : ℕ} (h : k ≤ 64) => sinEntry_near b h

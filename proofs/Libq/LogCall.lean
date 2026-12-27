@@ -6,9 +6,9 @@ public import Libq.Tiers
 /-!
 # log stores the same result in every build
 
-A call of `math::log`, with the kernels of both tiers and the integer path: no open hypothesis. There is no deep step: for
-an input of 64 bits a result is at least 2^-65 from 0, or 0, and the cap's precision resolves that. Where the double-double
-tier decides, the cap decides by that tier's margin alone.
+A call of `math::log`, with the kernels of both tiers and the integer path: no open hypothesis. There is no deep step:
+for an input of 64 bits a result is at least 2^-65 from 0, or 0, and the cap's precision resolves that.
+Where the double-double tier decides, the cap decides by that tier's margin alone.
 -/
 
 @[expose] public section
@@ -269,7 +269,8 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
 resolves the notch with 8 bits to spare (`start_bits`), on the tiers as in `trig_determinism`; for the double one the
 input's denominator has 64 bits. -/
 theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 ≤ bits) (hb' : bits ≤ 1024)
-    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
+    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ))
+    (x₄ : (x : ℝ) ≤ 2 ^ 64)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     (t : TierUse o x W) (hd : t.dbl = true → x.den < 2 ^ 64) (size : LogSize) (ddSize : DdLogSize)
@@ -282,7 +283,8 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
           (o.finish false) = some s)
       ∨ (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddLogValue b x t.ddRd full)
           (ddLogAttemptBound b ddSize x t.ddRd full) = some s)
-      ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (b.quickLogParts (x : ℝ)))) qBound = some s
+      ∨ (qu = true
+        ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (b.quickLogParts (x : ℝ)))) qBound = some s
         ∨ b.partsAnswer o inside limit (b.quickLogParts (x : ℝ)) = some s))) (b₁ b₂ : Build) :
     (logCall x bits W quick).result o fast b₁ = (logCall x bits W quick).result o fast b₂ := by
   have kernel : t.dbl = true → ∀ b, KernelResult (b.logValue size.N (t.rd.double b x)) (logAttemptBound b size x t.rd)
@@ -304,7 +306,8 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
   have holds : ∀ V, 16 ≤ V → V ≤ 4096 → (logCore bits x V).Holds (log x) := fun V h h' =>
     logCore_holds h (by omega) hx
   refine one_input_quick t (inRange := false) (by simp) kernel
-    (fun hb b full => ddLog_result b ddSize x₃ x₄ (t.hdd hb).2.1 full) (fun r h => ?_) (fun s h j hj => ?_) (fun hz => ?_)
+    (fun hb b full => ddLog_result b ddSize x₃ x₄ (t.hdd hb).2.1 full) (fun r h => ?_) (fun s h j hj => ?_)
+      (fun hz => ?_)
     (inside := inside) hin (qu := qu) (v := fun b => b.quickLogParts (x : ℝ)) (qMargin := qMargin)
     (qBound := fun _ => qBound) (limit := fun _ => limit) (fun hb => ?_) hf b₁ b₂
   · unfold logCall at h ⊢
@@ -322,7 +325,8 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
     have er : a.error ≤ 17 + bits := logExact_error hx x₁ x₂ _
     have f₀ := o.factor_pos.le
     have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := width_split (k := 40) (by omega)
-    refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by omega) ?_ (fun hb => ?_)
+    refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by omega) ?_
+      (fun hb => ?_)
     · calc _ ≤ 40 * (2 : ℝ) ^ (-((4 * W + 8 : ℕ) : ℤ)) * o.factor := by gcongr
         _ ≤ 40 * (2 : ℝ) ^ (-65 : ℤ) := width_le hf' (by norm_num) (by omega)
         _ ≤ _ := by norm_num
@@ -331,7 +335,8 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
         _ ≤ _ := log_far hx h1 (hd hb)
   · obtain ⟨h₀, hc, dx, h₁, h₂⟩ := hqu hb
     refine ⟨h₀, hc, fun b => ?_⟩
-    obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆⟩ := quickLogParts_err b dx (le_trans (by gcongr <;> norm_num) x₃) (x₄.trans (by gcongr <;> norm_num))
+    obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆⟩ :=
+      quickLogParts_err b dx (le_trans (by gcongr <;> norm_num) x₃) (x₄.trans (by gcongr <;> norm_num))
     have near : (b.quickLogParts (x : ℝ)).Near (log x) 2.6e-21 2.24e-5 := ⟨k₁, k₂, k₃, k₄.trans (by norm_num), k₅, k₆⟩
     exact ⟨_, _, near, by tri, (near.pair b).trans (by tri), h₂⟩
 

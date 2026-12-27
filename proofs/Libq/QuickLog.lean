@@ -6,9 +6,9 @@ public import Libq.QuickTrig
 /-!
 # The quick kernel of log
 
-`quick_log_value` (include/q/math/detail/dd.hpp) of a double x > 0: x = 2^e·z with z in [11/16, 11/8), a factor R near 1/z
-from a table, and t = z·R − 1, which is a double. ln x = (e·ln 2 − ln R) + ln(1 + t), and the first sum's high part is exact.
-In every build the parts' sum lies within `8·10^-23`.
+`quick_log_value` (include/q/math/detail/dd.hpp) of a double x > 0: x = 2^e·z with z in [11/16, 11/8),
+a factor R near 1/z from a table, and t = z·R − 1, which is a double. ln x = (e·ln 2 − ln R) + ln(1 + t),
+and the first sum's high part is exact. In every build the parts' sum lies within `8·10^-23`.
 -/
 
 @[expose] public section
@@ -72,7 +72,8 @@ end Machine
 theorem quickLogNum_low : ∀ i < 160, (quickLogNum i = 256 ∨ 257 ≤ quickLogNum i) ∧ quickLogNum i ≤ 372
     ∧ |((352 + i) * quickLogNum i : ℤ) - 131072| ≤ 374 ∧ |((353 + i) * quickLogNum i : ℤ) - 131072| ≤ 374 := by
   decide +kernel
-theorem quickLogNum_high : ∀ i < 256, 160 ≤ i → (quickLogNum i = 256 ∨ quickLogNum i ≤ 254) ∧ 186 ≤ quickLogNum i ∧ 2 ∣ quickLogNum i
+theorem quickLogNum_high :
+    ∀ i < 256, 160 ≤ i → (quickLogNum i = 256 ∨ quickLogNum i ≤ 254) ∧ 186 ≤ quickLogNum i ∧ 2 ∣ quickLogNum i
     ∧ |((96 + i) * quickLogNum i : ℤ) - 65536| ≤ 436 ∧ |((97 + i) * quickLogNum i : ℤ) - 65536| ≤ 436 := by
   decide +kernel
 
@@ -102,7 +103,8 @@ theorem quickLogTable_near (b : Build) {i : ℕ} (hi : i < 256) :
     unfold quickLogFixed
     split_ifs with h
     · rw [h]; norm_num
-    have hold := logCore_holds (bits := 8) (W := 140) (by norm_num) (by decide) (x := (quickLogNum i : ℚ) / 256) (by positivity)
+    have hold :=
+      logCore_holds (bits := 8) (W := 140) (by norm_num) (by decide) (x := (quickLogNum i : ℚ) / 256) (by positivity)
     have sc : (logCore 8 ((quickLogNum i : ℚ) / 256) 140).scale = (152 : ℕ) := rfl
     have er : (logCore 8 ((quickLogNum i : ℚ) / 256) 140).error ≤ 18 := by
       have q₁ : (186 : ℚ) ≤ quickLogNum i := by exact_mod_cast n₁
@@ -186,8 +188,10 @@ theorem quickLogExp_spec {x : ℝ} (hx : 0 < x) : 11 / 16 ≤ x / 2 ^ quickLogEx
 theorem quickLogRest {z : ℝ} (hz : IsDouble z) (z₁ : 11 / 16 ≤ z) (z₂ : z < 11 / 8) :
     let n := quickLogNum (quickLogStep z)
     quickLogStep z < 256 ∧ IsDouble (z * ((n : ℝ) / 256) - 1) ∧ IsDouble (-1 / 2 * (z * ((n : ℝ) / 256) - 1))
-      ∧ |z * ((n : ℝ) / 256) - 1| ≤ 0.006653 ∧ (n = 256 ∨ |z * ((n : ℝ) / 256) - 1| + 0.001 ≤ |log ((n : ℝ) / 256)|) := by
-  have far : ∀ n : ℕ, 186 ≤ n → n ≤ 372 → (n ≤ 254 → 0.0078 ≤ |log ((n : ℝ) / 256)|) ∧ (257 ≤ n → 0.00389 ≤ |log ((n : ℝ) / 256)|) :=
+      ∧ |z * ((n : ℝ) / 256) - 1| ≤ 0.006653
+        ∧ (n = 256 ∨ |z * ((n : ℝ) / 256) - 1| + 0.001 ≤ |log ((n : ℝ) / 256)|) := by
+  have far : ∀ n : ℕ, 186 ≤ n → n ≤ 372
+    → (n ≤ 254 → 0.0078 ≤ |log ((n : ℝ) / 256)|) ∧ (257 ≤ n → 0.00389 ≤ |log ((n : ℝ) / 256)|) :=
     fun n h₁ _ => by
     have p : (0 : ℝ) < n / 256 := by positivity
     constructor <;> intro h
@@ -200,7 +204,8 @@ theorem quickLogRest {z : ℝ} (hz : IsDouble z) (z₁ : 11 / 16 ≤ z) (z₂ : 
         rw [inv_div, div_le_div_iff₀ (by linarith) (by norm_num)]; linarith
       refine le_trans ?_ (le_abs_self _); norm_num at *; linarith
   -- a multiple of 2^k of at most 2^52·2^k
-  have dbl : ∀ (k : ℤ) (y : ℝ), -1000 ≤ k → Mult k y → |y| ≤ 2 ^ 53 * 2 ^ k → IsDouble y ∧ IsDouble (-1 / 2 * y) := fun k y hk m h => by
+  have dbl : ∀ (k : ℤ) (y : ℝ), -1000 ≤ k → Mult k y → |y| ≤ 2 ^ 53 * 2 ^ k → IsDouble y ∧ IsDouble (-1 / 2 * y) :=
+    fun k y hk m h => by
     refine ⟨m.double (by omega) h, ?_⟩
     have two : (2 : ℝ) ^ k = 2 * 2 ^ (k - 1) := by rw [zpow_sub₀ (by norm_num), zpow_one]; ring
     have half : Mult (k - 1) (-1 / 2 * y) := by
@@ -287,7 +292,8 @@ theorem quickLogTail_err (b : Build) {t : ℝ} (h : |t| ≤ 0.006653) :
       ∧ |b.rnd (b.rnd (t * t) * t) * b.horner b.quickLogCoef t 7 0| ≤ 1e-7 := by
   have hU := U_val
   have ht : |t| ≤ ((6653 / 1000000 : ℚ) : ℝ) := by push_cast; norm_num at h ⊢; exact h
-  obtain ⟨g₁, g₂⟩ := horner_err b (c := b.quickLogCoef) (a := quickLogA) (e := fun _ => u) (Dz := 0) (z' := t) (by norm_num) le_rfl
+  obtain ⟨g₁, g₂⟩ :=
+    horner_err b (c := b.quickLogCoef) (a := quickLogA) (e := fun _ => u) (Dz := 0) (z' := t) (by norm_num) le_rfl
     (fun _ => by unfold u; norm_num) ht (by simp) 7 0 (fun i hi => quickLogCoef_err b (by omega))
   have v : (hornerBound quickLogA (fun _ => u) (6653 / 1000000) 0 7 0).1 ≤ 3351 / 10000
       ∧ (hornerBound quickLogA (fun _ => u) (6653 / 1000000) 0 7 0).2 ≤ 6740 / 10000 * u := by decide +kernel
@@ -331,7 +337,8 @@ theorem quickLogTail_err (b : Build) {t : ℝ} (h : |t| ≤ 0.006653) :
   rw [split]
   have m₁ := abs_mul_le rp₁ g₃
   have m₂ := abs_mul_le T₃ gG
-  refine (abs_add_le _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
+  refine (abs_add_le _ _).trans
+    ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
   rw [hU] at m₁ m₂; linarith
 
 /-! ## The kernel -/
@@ -339,7 +346,8 @@ theorem quickLogTail_err (b : Build) {t : ℝ} (h : |t| ≤ 0.006653) :
 /-- The high part e·ln 2 − ln R is exact: 0, or larger than t. -/
 theorem quickLogBase (b : Build) {e : ℤ} (he : |e| ≤ 1001) {i : ℕ} (hi : i < 256) {t : ℝ} (ht : |t| ≤ 0.006653)
     (far : quickLogNum i = 256 ∨ |t| + 0.001 ≤ |log ((quickLogNum i : ℝ) / 256)|) :
-    b.rnd ((e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi) = (e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi
+    b.rnd ((e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi)
+      = (e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi
       ∧ Leads ((e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi) t
       ∧ |(e : ℝ) * ((quickLn2Hi : ℚ) : ℝ) + (b.quickLogTable i).hi| ≤ 700 := by
   obtain ⟨-, l₂, l₃, l₄⟩ := quickLogTable_near b hi
@@ -382,18 +390,22 @@ theorem quickLogExp_le {x : ℝ} (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1
   rw [le_div_iff₀ P] at z₁
   rw [div_lt_iff₀ P] at z₂
   have up : (2 : ℝ) ^ e < 2 ^ (1001 : ℤ) := by
-    have : (2 : ℝ) ^ (1001 : ℤ) = 2 * 2 ^ 1000 := by rw [show (1001 : ℤ) = 1 + (1000 : ℕ) by norm_num, zpow_add₀ (by norm_num), zpow_natCast, zpow_one]
+    have : (2 : ℝ) ^ (1001 : ℤ) = 2 * 2 ^ 1000 := by
+      rw [show (1001 : ℤ) = 1 + (1000 : ℕ) by norm_num, zpow_add₀ (by norm_num), zpow_natCast, zpow_one]
     rw [this]; clear this; generalize (2 : ℝ) ^ 1000 = p at *; linarith
   have lo : (2 : ℝ) ^ (-1001 : ℤ) < 2 ^ e := by
     have : (2 : ℝ) ^ (-1001 : ℤ) = 1 / 2 * (1 / 2 ^ 1000) := by
-      rw [show (-1001 : ℤ) = -1 + -(1000 : ℕ) by norm_num, zpow_add₀ (by norm_num), zpow_neg, zpow_neg, zpow_natCast, zpow_one, one_div, one_div]
+      rw [show (-1001 : ℤ)
+        = -1 + -(1000 : ℕ) by
+          norm_num, zpow_add₀ (by norm_num), zpow_neg, zpow_neg, zpow_natCast, zpow_one, one_div, one_div]
     rw [this]; clear this; generalize (1 : ℝ) / 2 ^ 1000 = p at *; linarith
   have := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 up
   have := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 lo
   rw [abs_le]; constructor <;> omega
 
 /-- **The quick kernel in parts**, in every build: doubles, and their exact sum's error against ln x + δ. -/
-theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) (hδ : |δ| ≤ 1e-12) :
+theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000)
+    (hδ : |δ| ≤ 1e-12) :
     let v := b.quickLogOf x δ
     IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2 ∧ |v.a * v.e| ≤ 2.22e-5 ∧ |v.r| ≤ 1.1e-7
       ∧ |v.p + (v.a * v.e + v.r) - (log x + δ)| ≤ 8e-23 := by
@@ -424,8 +436,10 @@ theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
     positivity
   have zp : 0 < z := by linarith
   -- ln x in the kernel's parts
-  have lx : log x = e * log 2 + (log (1 + (z * ((quickLogNum i : ℝ) / 256) - 1)) - log ((quickLogNum i : ℝ) / 256)) := by
-    rw [show x = 2 ^ e * z by rw [hz]; field_simp, log_mul P.ne' zp.ne', log_zpow, add_sub_cancel, log_mul zp.ne' R₀.ne']; ring
+  have lx : log x
+    = e * log 2 + (log (1 + (z * ((quickLogNum i : ℝ) / 256) - 1)) - log ((quickLogNum i : ℝ) / 256)) := by
+    rw [show x
+      = 2 ^ e * z by rw [hz]; field_simp, log_mul P.ne' zp.ne', log_zpow, add_sub_cancel, log_mul zp.ne' R₀.ne']; ring
   rw [ev]
   unfold Machine.quickLogAt
   dsimp only
@@ -444,7 +458,8 @@ theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
   have e₁ : |(e : ℝ)| ≤ 1001 := by exact_mod_cast el
   have L₂ : |((quickLn2Lo : ℚ) : ℝ)| ≤ 5.5e-14 := by unfold quickLn2Lo; push_cast; norm_num [abs_le]
   have eL := abs_mul_le e₁ L₂
-  have eN : |(e : ℝ) * (((quickLn2Hi : ℚ) : ℝ) + ((quickLn2Lo : ℚ) : ℝ) - log 2)| ≤ 1001 * 3e-31 := abs_mul_le e₁ quickLn2_near
+  have eN : |(e : ℝ) * (((quickLn2Hi : ℚ) : ℝ) + ((quickLn2Lo : ℚ) : ℝ) - log 2)| ≤ 1001 * 3e-31 :=
+    abs_mul_le e₁ quickLn2_near
   -- the low part
   have q₁ := b.rnd_err ((b.quickLogTable i).lo + s.lo)
   have q₂ := abs_add_le (b.quickLogTable i).lo s.lo
@@ -473,8 +488,7 @@ theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
       + ((b.quickLogTable i).hi + (b.quickLogTable i).lo + log ((quickLogNum i : ℝ) / 256)) := by tri
   rw [split]
   refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add
-    ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)) le_rfl)) le_rfl))
-    le_rfl).trans ?_)
+    ((abs_add_le _ _).trans (add_le_add (abs_add_three _ _ _) le_rfl)) le_rfl)) le_rfl)) le_rfl).trans ?_)
   tri
 
 theorem quickLogParts_near (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) :

@@ -6,8 +6,8 @@ public import Mathlib.Data.Int.Log
 /-!
 # log of the double tier
 
-`log_k::value` (include/q/math/detail/fp.hpp) for positive doubles, at every polynomial size that the tier uses: in every
-build the value lies within its bound of log.
+`log_k::value` (include/q/math/detail/fp.hpp) for positive doubles, at every polynomial size that the tier uses:
+in every build the value lies within its bound of log.
 -/
 
 @[expose] public section
@@ -76,7 +76,8 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
   have c₂ := nonnegOn_sound cert.2 (x := f ^ 2) (by simpa using z₀) z₁
   simp only [evalP_addP, evalP_scaleP] at c₁ c₂
   obtain ⟨g₁, g₂, g₃, -⟩ := atanhFit_facts h₁ h₂
-  have g₁' : ((5 / 4 * zLog ^ (2 * N + 4) : ℚ) : ℝ) ≤ ((5 / 1000 * dyadic (atanhFit N).err : ℚ) : ℝ) := by exact_mod_cast g₁
+  have g₁' : ((5 / 4 * zLog ^ (2 * N + 4) : ℚ) : ℝ) ≤ ((5 / 1000 * dyadic (atanhFit N).err : ℚ) : ℝ) := by
+    exact_mod_cast g₁
   have g₂' : (0 : ℝ) < (dyadic (atanhFit N).err : ℚ) := by exact_mod_cast g₂
   have g₃' : ((dyadic (atanhFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast g₃
   have eT : ∀ M, 2 * atanhSum M f = 2 * f * evalP (atanhTaylor M) (f ^ 2) := fun M => by
@@ -122,7 +123,8 @@ theorem atanhFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {f : ℝ} (hf :
   set E := ((dyadic (atanhFit N).err : ℚ) : ℝ)
   set T := evalP (atanhTaylor (2 * N + 4)) (f ^ 2)
   set p := evalP (atanhFit N).poly (f ^ 2)
-  have tr : |L - 2 * f * T| ≤ 2 * |f| * (5 / 1000 * E) := t.trans (rem.trans (mul_le_mul_of_nonneg_left g₁' (by positivity)))
+  have tr : |L - 2 * f * T| ≤ 2 * |f| * (5 / 1000 * E) :=
+    t.trans (rem.trans (mul_le_mul_of_nonneg_left g₁' (by positivity)))
   have small : 2 * |f| * (5 / 1000 * E) ≤ |L| * (5 / 1000 * E) := mul_le_mul_of_nonneg_right range.1 (by positivity)
   have ET : 0 ≤ E * T := by linarith
   have T₀ : 0 ≤ T := nonneg_of_mul_nonneg_right ET g₂'
@@ -216,7 +218,8 @@ theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
     have c : 0 ≤ n := by exact_mod_cast this
     rw [abs_le]; constructor <;> omega
   -- the quotient, within 2U of itself
-  obtain ⟨d₁, d₂⟩ := b.rnd_between (x := m + 1) ((zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)).trans (by linarith))
+  obtain ⟨d₁, d₂⟩ :=
+    b.rnd_between (x := m + 1) ((zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)).trans (by linarith))
   set d := b.rnd (m + 1) with hd
   have d₀ : 1.7 ≤ d := by rw [hU] at d₁; linarith
   set g := (m - 1) / (m + 1) with hg
@@ -333,7 +336,8 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   have E₀ : (0 : ℝ) ≤ ((logHornerErr N : ℚ) : ℝ) := by exact_mod_cast (logRel_facts h₁ h₂).1
   have E₁ : ((logHornerErr N : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast (logRel_facts h₁ h₂).2.1
   have D₀ : (0 : ℝ) < (dyadic (atanhFit N).err : ℚ) := by exact_mod_cast (atanhFit_facts h₁ h₂).2.1
-  have D₁ : ((dyadic (atanhFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast (atanhFit_facts h₁ h₂).2.2.1
+  have D₁ : ((dyadic (atanhFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by
+    exact_mod_cast (atanhFit_facts h₁ h₂).2.2.1
   push_cast at E₁ D₁
   set h := b.horner (fun k => (((atanhFit N).at k : ℚ) : ℝ)) (b.rnd (f * f)) N 0
   set P := evalP (atanhFit N).poly (f ^ 2)
@@ -382,7 +386,8 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     rw [logRel]
     have : ((logHornerErr N + dyadic (atanhFit N).err + u + 2 * u / (1 - zLog) + 2 * u + 3 / 2 ^ 86 : ℚ) : ℝ)
         = ((logHornerErr N : ℚ) : ℝ) + ((dyadic (atanhFit N).err : ℚ) : ℝ)
-          + ((u + 2 * u / (1 - zLog) + 2 * u : ℚ) : ℝ) + 3 * (1 / 77371252455336267181195264) := by push_cast; norm_num; ring
+          + ((u + 2 * u / (1 - zLog) + 2 * u : ℚ) : ℝ) + 3 * (1 / 77371252455336267181195264) := by
+            push_cast; norm_num; ring
     rw [this]
     rw [Rat.cast_mul, u_cast] at z'
     tri
@@ -452,7 +457,8 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
       rw [e]
       have : |X| * (1.1545 * (E + D) + 3.08 * U) ≤ |X| * 0.0005 := by gcongr; rw [hU] at *; linarith
       tri
-    have total : |v - X| ≤ |X| * (1.1545 * (E + D) + 5.083 * U + 2.9 * (1 / 77371252455336267181195264)) + 4 * η := by tri
+    have total : |v - X| ≤ |X| * (1.1545 * (E + D) + 5.083 * U + 2.9 * (1 / 77371252455336267181195264)) + 4 * η := by
+      tri
     have tR : |v - X| ≤ |X| * (1.155 * R) + 4 * η := by
       refine total.trans ?_
       gcongr; linarith [U_pos]

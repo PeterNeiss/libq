@@ -6,8 +6,8 @@ public import Libq.QuickLog
 /-!
 # The quick kernels of log2 and log10, and their calls
 
-`quick_logb_value` (include/q/math/detail/dd.hpp): the parts of `quick_log_value` times 1/ln B. The product of the high part
-is error-free, and the last product stays with the decision, so only the rest rounds.
+`quick_logb_value` (include/q/math/detail/dd.hpp): the parts of `quick_log_value` times 1/ln B.
+The product of the high part is error-free, and the last product stays with the decision, so only the rest rounds.
 -/
 
 @[expose] public section
@@ -16,7 +16,8 @@ namespace Libq
 open Real
 
 /-- `quick_logb_value`, from log's parts. -/
-def Machine.quickLogBOf {α : Type} [Field α] [LinearOrder α] (b : Machine α) (c : DD α) (v : QuickParts α) : QuickParts α :=
+def Machine.quickLogBOf {α : Type} [Field α] [LinearOrder α] (b : Machine α) (c : DD α) (v : QuickParts α) :
+    QuickParts α :=
   let p := b.twoProd v.p c.hi
   ⟨p.hi, b.rnd (v.a * c.hi), v.e, b.rnd (v.r * c.hi + b.rnd (v.p * c.lo + p.lo))⟩
 def Machine.quickLogBParts {α : Type} [Field α] [LinearOrder α] [FloorSemiring α] (b : Machine α) (ten : Bool) (x : α) :
@@ -33,8 +34,10 @@ theorem lnB_ten_ge : 2.30258 ≤ lnB true := by
   norm_num at *; linarith
 
 /-- **log2 and log10**, for a double x: the roundings at the size of t²/2 make nearly all of the bound. -/
-theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) :
-    (b.quickLogBParts ten x).Near (log x / lnB ten) (if ten then 3.4e-21 else 1.1e-20) (if ten then 9.8e-6 else 3.23e-5) := by
+theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x)
+    (x₁ : x ≤ 2 ^ 1000) :
+    (b.quickLogBParts ten x).Near (log x / lnB ten) (if ten then 3.4e-21 else 1.1e-20)
+      (if ten then 9.8e-6 else 3.23e-5) := by
   have hU := U_val
   have hη := η_pos
   have ηs : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
@@ -118,12 +121,14 @@ set_option maxHeartbeats 1000000 in
 /-- **log2 and log10 store the same result in every build**, under the conditions of `log_determinism`; `qu`
 says that the quick kernel of a double goes first. -/
 theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 ≤ bits) (hb' : bits ≤ 1024)
-    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
+    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ))
+    (x₄ : (x : ℝ) ≤ 2 ^ 64)
     (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
     (t : TierUse o x W) (hd : t.dbl = true → x.den < 2 ^ 64) (size : LogBSize ten) (ddSize : DdLogBSize ten)
     {inside : Bool} (hin : inside = true → o.Holds (log x / lnB ten)) {qu : Bool} {qMargin qBound limit : ℝ}
-    (hqu : qu = true → t.dd = true ∧ QuickConsts o t.lo t.hi qMargin ∧ IsDouble (x : ℝ) ∧ (if ten then 6e-21 else 1.9e-20) ≤ qBound
+    (hqu : qu = true
+      → t.dd = true ∧ QuickConsts o t.lo t.hi qMargin ∧ IsDouble (x : ℝ) ∧ (if ten then 6e-21 else 1.9e-20) ≤ qBound
       ∧ (o.Dyadic → limit ≤ 1 / 2 - 1.0002 * ((if ten then 3.4e-21 else 1.1e-20) * o.factor) - 1.01 / 2 ^ 41))
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (logBCall ten x bits W quick).tableEntry o n = some s)
@@ -131,10 +136,13 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
           (o.finish false) = some s)
       ∨ (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddLogBValue b ten x t.ddRd full)
           (ddLogBAttemptBound b ddSize x t.ddRd full) = some s)
-      ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (b.quickLogBParts ten (x : ℝ)))) qBound = some s
+      ∨ (qu = true
+        ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (b.quickLogBParts ten (x : ℝ)))) qBound
+          = some s
         ∨ b.partsAnswer o inside limit (b.quickLogBParts ten (x : ℝ)) = some s))) (b₁ b₂ : Build) :
     (logBCall ten x bits W quick).result o fast b₁ = (logBCall ten x bits W quick).result o fast b₂ := by
-  have kernel : t.dbl = true → ∀ b, KernelResult (b.logBValue ten size.N (t.rd.double b x)) (logBAttemptBound b size x t.rd)
+  have kernel : t.dbl = true
+    → ∀ b, KernelResult (b.logBValue ten size.N (t.rd.double b x)) (logBAttemptBound b size x t.rd)
       (log x / lnB ten) := fun hb b => logB_kernel b size x₃ x₄ (t.hdbl hb).2
   obtain ⟨l₁, l₂, -⟩ := lnB_range ten
   have lp : 0 < lnB ten := by linarith
@@ -143,8 +151,10 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
   have holds : ∀ V, 16 ≤ V → V ≤ 4096 → (logBCore ten bits x V).Holds (log x / lnB ten) := fun V h h' =>
     logBCore_holds ten h (by omega) hb hx x₁ x₂
   have top : ∀ V ∈ precisions W bits, V ≤ 4096 := fun V h => mem_precisions_le hW' h
-  refine one_input_quick t (inRange := false) (by simp) kernel (fun hb b full => ddLogB_result b ddSize x₃ x₄ (t.hdd hb).2.1 full)
-    (fun r h => ?_) (fun s h j hj => ?_) (fun hz => ?_) (inside := inside) hin (qu := qu) (v := fun b => b.quickLogBParts ten (x : ℝ))
+  refine one_input_quick t (inRange := false) (by simp) kernel
+    (fun hb b full => ddLogB_result b ddSize x₃ x₄ (t.hdd hb).2.1 full)
+    (fun r h => ?_) (fun s h j hj => ?_) (fun hz => ?_) (inside := inside) hin (qu := qu)
+      (v := fun b => b.quickLogBParts ten (x : ℝ))
     (qMargin := qMargin) (qBound := fun _ => qBound) (limit := fun _ => limit) (fun hb => ?_) hf b₁ b₂
   · -- a power of B
     obtain ⟨k, hk, rfl⟩ := Option.map_eq_some_iff.1 (show (logBExact ten x).map (fun k : ℤ => (k : ℚ)) = some r from h)
@@ -166,7 +176,8 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
     have ae : a.error = 2 * (logExact (4 * W + 10 + bits.size) x).2 + 2 + bits := rfl
     have f₀ := o.factor_pos.le
     have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 78 * 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := width_split (k := 78) (by omega)
-    refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
+    refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_
+      (fun hb => ?_)
     · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * o.factor := by gcongr
         _ ≤ 78 * (2 : ℝ) ^ (-67 : ℤ) := width_le hf' (by norm_num) (by omega)
         _ ≤ _ := by norm_num
@@ -178,7 +189,8 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
         _ ≤ _ := far
   · obtain ⟨h₀, hc, dx, h₁, h₂⟩ := hqu hb
     clear hW' hf' hq x₁ x₂ hf
-    have near := fun b : Build => quickLogBParts_near b ten dx (le_trans (by gcongr <;> norm_num) x₃) (x₄.trans (by gcongr <;> norm_num))
+    have near := fun b : Build =>
+      quickLogBParts_near b ten dx (le_trans (by gcongr <;> norm_num) x₃) (x₄.trans (by gcongr <;> norm_num))
     refine ⟨h₀, hc, fun b => ⟨_, _, near b, ?_, ((near b).pair b).trans ?_, h₂⟩⟩
     · refine le_trans ?_ h₁
       rw [U_val]; split_ifs <;> norm_num at * <;> tri

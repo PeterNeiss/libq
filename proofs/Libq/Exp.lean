@@ -43,7 +43,8 @@ theorem expPoly_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r 
   obtain ⟨g₁, g₂, g₃⟩ := exp_range r₁
   obtain ⟨-, e₂, e₃, -⟩ := expFit_facts h₁ h₂
   set q := b.horner (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0
-  have f₁' : (((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast f₁
+  have f₁' : (((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by
+    exact_mod_cast f₁
   have e₂' : (0 : ℝ) < (dyadic (expFit N).err : ℚ) := by exact_mod_cast e₂
   have e₃' : ((dyadic (expFit N).err : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast e₃
   have a₀ : (0 : ℝ) ≤ ((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) := by
@@ -115,7 +116,8 @@ theorem expValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
     have : ((expRel N : ℚ) : ℝ) ≤ ((1 / 5000 : ℚ) : ℝ) := by exact_mod_cast (expRel_facts h₁ h₂).2.2
     push_cast at this; linarith
   rw [rel] at R₁ ⊢
-  exact expPoly_err b h₁ h₂ (r₁.trans (by rw [rExp_val]; norm_num)) r₃ dl R₁ (by rw [← exp_int_mul_log_two, ← exp_add]; congr 1; ring)
+  exact expPoly_err b h₁ h₂ (r₁.trans (by rw [rExp_val]; norm_num)) r₃ dl R₁
+    (by rw [← exp_int_mul_log_two, ← exp_add]; congr 1; ring)
 
 /-- The bound as the code rounds it. -/
 theorem expBound_ge (b : Build) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
@@ -136,7 +138,8 @@ theorem expBound_ge (b : Build) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
     tri
 
 /-- **The kernel of exp keeps its bound**, at the double `x'` read for the input `x`. -/
-theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x' : ℝ} (hx : IsDouble x') (hx' : |x'| ≤ 701) {Rel : ℝ}
+theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x' : ℝ} (hx : IsDouble x') (hx' : |x'| ≤ 701)
+    {Rel : ℝ}
     (hRel : ((expRel N : ℚ) : ℝ) ≤ 1.001 * Rel) {bound : ℝ}
     (hb : (x' = x ∧ bound = b.expBound Rel (b.expValue N x'))
       ∨ (|x' - x| ≤ 1 / 2 ^ 50 * |x'| ∧ bound = b.slopeBound (b.expBound Rel (b.expValue N x')) x' (b.expValue N x'))) :
@@ -219,8 +222,8 @@ def expTerms (S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => expLastTerm
 /-- The power of 2 that an argument `t` at scale `2^S` leaves out: `t/ln 2` to the nearest. -/
 def expSteps (S : ℕ) (t : ℤ) : ℤ := nearDiv (truncDiv (t * log2eQ S) (2 ^ S)) (2 ^ S)
 
-/-- `exp_fixed` of `t` at scale `2^S`, within `dt` units: values past `2^KMax` get a stand-in far above the output, values
-below `2^-(S+1)` an interval from 0. -/
+/-- `exp_fixed` of `t` at scale `2^S`, within `dt` units: values past `2^KMax` get a stand-in far above the output,
+values below `2^-(S+1)` an interval from 0. -/
 def expFixed (KMax S dt : ℕ) (t : ℤ) : Approx :=
   let k := expSteps S t
   if (KMax : ℤ) < k then ⟨1, -(KMax + 2), 0⟩
@@ -312,7 +315,8 @@ theorem expSeries_run {S : ℕ} {t : ℤ} {ρ dr : ℝ} (hρ : |ρ| ≤ 0.35) (h
     have h := exp_bound (x := r) (by linarith) (n := n + 1) (by omega)
     rw [← tail] at h
     have l' : ((9 / 25 : ℝ)) ^ (n + 1) / (n + 1).factorial < 1 / 2 ^ (S + 3) := by
-      have : (((9 / 25 : ℚ) ^ (n + 1) / (n + 1).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) := Rat.cast_lt.2 (of_half last)
+      have : (((9 / 25 : ℚ) ^ (n + 1) / (n + 1).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
+        Rat.cast_lt.2 (of_half last)
       push_cast at this; exact this
     have two : (((n + 1).succ : ℕ) : ℝ) / ((n + 1).factorial * ((n + 1 : ℕ) : ℝ)) ≤ 2 * (1 / (n + 1).factorial) := by
       rw [div_le_iff₀ (by positivity)]
@@ -346,8 +350,8 @@ theorem expSeries_run {S : ℕ} {t : ℤ} {ρ dr : ℝ} (hρ : |ρ| ≤ 0.35) (h
   rw [abs_mul, abs_mul, abs_of_pos D₀]
   linarith
 
-/-- **The reduction**, for an argument within `dt` units of `x`, `|x| ≤ 2^16`: `k` is the integer nearest x/ln 2, and the
-rest is as near as `dt + |k|` units. -/
+/-- **The reduction**, for an argument within `dt` units of `x`, `|x| ≤ 2^16`: `k` is the integer nearest x/ln 2,
+and the rest is as near as `dt + |k|` units. -/
 theorem expSteps_spec {S : ℕ} (hS : 24 ≤ S) {x : ℝ} (hx : |x| ≤ 65536) {dt : ℝ} (hd : dt ≤ 300) {t : ℤ}
     (e₁ : |(t : ℝ) - x * 2 ^ S| ≤ dt) :
     |(expSteps S t : ℝ) - x * (1 / log 2)| ≤ 0.5044 ∧ |x - expSteps S t * log 2| ≤ 0.35
@@ -528,7 +532,8 @@ theorem expCore_spec (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x 
   have e : ((x.num * 2 ^ (W + 8 + KMax) : ℤ) : ℝ) / x.den = x * 2 ^ (W + 8 + KMax) := by
     rw [Rat.cast_def x]; push_cast; field_simp
   rw [e] at h
-  rcases expFixed_spec (by omega : KMax + 24 ≤ W + 8 + KMax) hx (dt := 1) (by norm_num) (h.trans (by norm_num)) with h | ⟨h₁, h₂, h₃, h₄, h₅⟩
+  rcases expFixed_spec (by omega : KMax + 24 ≤ W + 8 + KMax) hx (dt := 1) (by norm_num) (h.trans (by norm_num)) with h |
+    ⟨h₁, h₂, h₃, h₄, h₅⟩
   · exact .inl h
   · exact .inr ⟨h₁, le_trans h₂ (by omega), h₃, h₄, fun h => h₅ (by push_cast; exact h)⟩
 

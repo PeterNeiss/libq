@@ -5,8 +5,9 @@ public import Libq.LogB
 /-!
 # The sum of two levels
 
-`lg_sum_core` (include/q/units/levels.hpp): lg(10^x + 10^y) = max(x, y) + lg(1 + 10^-|x-y|). `units::power_sum` has no fast
-tier, so every build runs this integer path, and `decide_sound` (Decide.lean) makes its answers the correctly rounded ones.
+`lg_sum_core` (include/q/units/levels.hpp): lg(10^x + 10^y) = max(x, y) + lg(1 + 10^-|x-y|).
+`units::power_sum` has no fast tier, so every build runs this integer path, and `decide_sound` (Decide.lean) makes its
+answers the correctly rounded ones.
 -/
 
 @[expose] public section
@@ -31,7 +32,8 @@ def lgSumCore (x y : ℚ) (W : ℕ) : Approx :=
 noncomputable def lgSum (x y : ℝ) : ℝ := log ((10 : ℝ) ^ x + (10 : ℝ) ^ y) / log 10
 
 theorem lgSum_eq (x y : ℝ) : lgSum x y = max x y + log (1 + exp (-(|x - y| * log 10))) / log 10 := by
-  have key : ∀ a c : ℝ, c ≤ a → log ((10 : ℝ) ^ a + (10 : ℝ) ^ c) / log 10 = a + log (1 + exp (-((a - c) * log 10))) / log 10 :=
+  have key : ∀ a c : ℝ, c ≤ a
+    → log ((10 : ℝ) ^ a + (10 : ℝ) ^ c) / log 10 = a + log (1 + exp (-((a - c) * log 10))) / log 10 :=
     fun a c _ => by
     have e : (10 : ℝ) ^ a + (10 : ℝ) ^ c = (10 : ℝ) ^ a * (1 + exp (-((a - c) * log 10))) := by
       rw [rpow_def_of_pos (by norm_num), rpow_def_of_pos (by norm_num), mul_add, mul_one, ← exp_add]; congr 2; ring
@@ -94,7 +96,8 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
   have x₂ : exp (-(d * log 10)) ≤ 1 := exp_le_one_iff.2 (by nlinarith)
   unfold rescaleTo
   dsimp only
-  rcases expFixed_cases (KMax := 1) (S := S) (dt := k + 3) (by omega) x₁ (by omega) arg with ⟨-, h⟩ | ⟨h₁, h₂⟩ | ⟨h₁, h₂, -, -, h₅⟩
+  rcases expFixed_cases (KMax := 1) (S := S) (dt := k + 3) (by omega) x₁ (by omega) arg with ⟨-, h⟩ | ⟨h₁, h₂⟩ |
+    ⟨h₁, h₂, -, -, h₅⟩
   · norm_num at h; linarith
   · rw [h₁]
     dsimp only
@@ -145,7 +148,8 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
       · have := Nat.div_le_self g.error (2 ^ n)
         omega
 
-/-- **`lg_sum_core` stays within its stated error**, for levels up to 290 apart (2900 dB) and precisions up to 2^14 bits. -/
+/-- **`lg_sum_core` stays within its stated error**, for levels up to 290 apart (2900 dB) and precisions up to 2^14
+bits. -/
 theorem lgSumCore_holds {x y : ℚ} (h : |(x : ℝ) - y| ≤ 290) {W : ℕ} (hW : 16 ≤ W) (hW' : W + 16 ≤ 2 ^ 14) :
     (lgSumCore x y W).Holds (lgSum x y) := by
   have dq : ((|x - y| : ℚ) : ℝ) = |(x : ℝ) - y| := by push_cast; rfl

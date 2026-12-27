@@ -74,12 +74,13 @@ theorem tanCore_deep {Mag E KMax W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (hE
     gcongr
 
 set_option maxHeartbeats 1000000 in
-/-- **tan stores the same result in every build**, for `|x| ≤ 2^20` and every output that does not wrap (the code takes no
-other), whose first points past its ends are at most `2^KMax` in magnitude. An input that the double tier does not read
-exactly needs a notch of at most 1 there (`near_pole_ok`). The tiers are as in `trig_determinism`; they leave a call to the
-integer path at a pole of their quotient, and the double-double one where its bound is infinite. `more` are the answers of a
-further attempt with its own proof. -/
-theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {Mag E KMax W : ℕ} (hMag : 1 ≤ Mag)
+/-- **tan stores the same result in every build**, for `|x| ≤ 2^20` and every output that does not wrap (the code takes
+no other), whose first points past its ends are at most `2^KMax` in magnitude. An input that the double tier does not
+read exactly needs a notch of at most 1 there (`near_pole_ok`). The tiers are as in `trig_determinism`;
+they leave a call to the integer path at a pole of their quotient, and the double-double one where its bound is
+infinite. `more` are the answers of a further attempt with its own proof. -/
+theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {Mag E KMax W : ℕ}
+    (hMag : 1 ≤ Mag)
     (hx' : |(x : ℝ)| ≤ 2 ^ Mag) (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
     (hK' : o.index (-2 ^ KMax) ≤ (o.first : ℝ) - 1)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
@@ -89,7 +90,8 @@ theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : 
     {more : Build → Stored → Prop} (hm : (dd = true → Real.cos x ≠ 0 → 1 + |Real.tan x| ≤ 2 ^ 67 →
         (tanCall x Mag E KMax W quick).exact = none → (tanCall x Mag E KMax W quick).Narrow o)
       → ∀ b s, more b s → ∃ a : Attempt, a.Proved o (tanCall x Mag E KMax W quick).y
-        ∧ ((tanCall x Mag E KMax W quick).exact = none → o.Resolves (tanCall x Mag E KMax W quick).steps (tanCall x Mag E KMax W quick).y)
+        ∧ ((tanCall x Mag E KMax W quick).exact = none
+          → o.Resolves (tanCall x Mag E KMax W quick).steps (tanCall x Mag E KMax W quick).y)
         ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (tanCall x Mag E KMax W quick).tableEntry o n = some s)
@@ -116,7 +118,8 @@ theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : 
       _ = 51 * (1 + |Real.tan x|) ^ 2 * (2 ^ (-((W + KMax + 206 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9)) := by ring
       _ ≤ 51 * (2 ^ 67) ^ 2 * 2 ^ (-215 : ℤ) := by gcongr
       _ ≤ _ := by rw [U_val]; norm_num
-  refine every_tier_and (inRange := false) (by simp) (fun r h => ?_) (fun s h j hj => ?_) (dbl := dbl) (fun h => (hdbl h).1)
+  refine every_tier_and (inRange := false) (by simp) (fun r h => ?_) (fun s h j hj => ?_) (dbl := dbl)
+    (fun h => (hdbl h).1)
     (value := fun b => tanValue b size x rd) (bound := fun b => tanAttemptBound b size x rd)
     (pole := fun b => b.tanPole size.NS (rd.double b x)) (fun hb b j np hj => ?_) (dd := dd) (fun h => (hdd h).1)
     (ddv := fun b => ddTanValue b x ddRd) (ddb := fun b => ddTanAttemptBound b ddSize x ddRd)
@@ -157,11 +160,13 @@ theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : 
     obtain ⟨k, cx, small⟩ := ddTan_result b ddSize hx hrd full near
     exact ⟨k, narrow hb cx small⟩
 
-/-- **tan stores the same result in every build**, for `|x| ≤ 2^20` and every output that does not wrap (the code takes no
-other), whose first points past its ends are at most `2^KMax` in magnitude. An input that the double tier does not read
-exactly needs a notch of at most 1 there (`near_pole_ok`). The tiers are as in `trig_determinism`; they leave a call to the
-integer path at a pole of their quotient, and the double-double one where its bound is infinite. -/
-theorem tan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {Mag E KMax W : ℕ} (hMag : 1 ≤ Mag)
+/-- **tan stores the same result in every build**, for `|x| ≤ 2^20` and every output that does not wrap (the code takes
+no other), whose first points past its ends are at most `2^KMax` in magnitude. An input that the double tier does not
+read exactly needs a notch of at most 1 there (`near_pole_ok`). The tiers are as in `trig_determinism`;
+they leave a call to the integer path at a pole of their quotient, and the double-double one where its bound is
+infinite. -/
+theorem tan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {Mag E KMax W : ℕ}
+    (hMag : 1 ≤ Mag)
     (hx' : |(x : ℝ)| ≤ 2 ^ Mag) (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
     (hK' : o.index (-2 ^ KMax) ≤ (o.first : ℝ) - 1)
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
@@ -176,7 +181,8 @@ theorem tan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : |(x 
         ∧ b.ddAnswer o false lo hi margin (ddTanValue b x ddRd full) (ddTanAttemptBound b ddSize x ddRd full) = some s))
     (b₁ b₂ : Build) :
     (tanCall x Mag E KMax W quick).result o fast b₁ = (tanCall x Mag E KMax W quick).result o fast b₂ :=
-  tan_determinism_and hw hx hMag hx' hE hW hK hK' hq size hdbl ddSize hdd (more := fun _ _ => False) (fun _ _ _ h => h.elim)
+  tan_determinism_and hw hx hMag hx' hE hW hK hK' hq size hdbl ddSize hdd (more := fun _ _ => False)
+    (fun _ _ _ h => h.elim)
     (fun b s h => (hf b s h).imp id (.imp id .inl)) b₁ b₂
 
 end Libq

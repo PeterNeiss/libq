@@ -131,13 +131,14 @@ theorem pairExponent_err (b : Build) (n : ℕ) {l : DD ℝ} (o : l.Ok) {L R e : 
   have Rh : R * |e * h| ≤ R * (1.001 * |y| + 2 * η) := by gcongr
   have Rη : R * η ≤ 1 * η := by gcongr; rw [hU] at R₁; linarith
   calc |y + ylo - e * L| = |(ylo - (d + P)) + (d - (e * h - y)) + (P - e * lo) + e * (h + lo - L)| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
+    _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_three _ _ _) le_rfl)
     _ ≤ _ := by tri
 
 /-- `pow_k::YRel`, before `up`, of the two forms. -/
 def powYRel (fine : Bool) (M : ℕ) : ℚ := if fine then hlRel + 8 * u ^ 2 else logRel M + 2 * u
 
-theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h₂ : M ≤ 9) {x e : ℝ} (hx : IsDouble x) (x₀ : 0 < x)
+theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h₂ : M ≤ 9) {x e : ℝ} (hx : IsDouble x)
+    (x₀ : 0 < x)
     (hL : |log x| ≤ 300000) :
     |(b.powExponent fine M x e).2| ≤ 4 * (U * |(b.powExponent fine M x e).1|) + 10 * η
       ∧ |(b.powExponent fine M x e).1 + (b.powExponent fine M x e).2 - e * log x|
@@ -204,7 +205,8 @@ theorem log_round {x x' r : ℝ} (hx : 0 < x) (hx' : 0 < x') (h : |x' - x| ≤ r
   tri
 
 /-- The exponent e·ln x at the doubles that the tier reads against the exact one. -/
-theorem powInput_move {x x' e e' rb re : ℝ} (hx : 0 < x) (hx' : 0 < x') (hb : |x' - x| ≤ rb * x') (he : |e' - e| ≤ re * |e'|)
+theorem powInput_move {x x' e e' rb re : ℝ} (hx : 0 < x) (hx' : 0 < x') (hb : |x' - x| ≤ rb * x')
+    (he : |e' - e| ≤ re * |e'|)
     (b₀ : 0 ≤ rb) (b₁ : rb ≤ 1 / 2 ^ 50) (r₀ : 0 ≤ re) (r₁ : re ≤ 1 / 2 ^ 50) :
     |e' * log x' - e * log x| ≤ 1.0012 * (rb * |e'|) + re * |e' * log x'| := by
   have m := log_round hx hx' hb (b₁.trans (by norm_num))
@@ -231,7 +233,8 @@ theorem exp_sub_one_le_500 {d : ℝ} (hd : |d| ≤ 1 / 500) : |exp d - 1| ≤ 1.
   tri
 
 /-- A value near e^Y against e^T. -/
-theorem exp_total {v Y T R X : ℝ} (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η) (h₂ : exp Y ≤ 1.001 * v + 4 * η)
+theorem exp_total {v Y T R X : ℝ} (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η)
+    (h₂ : exp Y ≤ 1.001 * v + 4 * η)
     (hX : |Y - T| ≤ X) (X₁ : X ≤ 1 / 500) : |v - exp T| ≤ 1.162 * (R * v) + 1.0031 * (X * v) + 5 * η := by
   have hη := η_pos
   have m := exp_sub_one_le_500 (d := T - Y) (by rw [abs_sub_comm]; exact hX.trans X₁)
@@ -359,8 +362,10 @@ theorem powYRel_nonneg (fine : Bool) {M : ℕ} (m₁ : 2 ≤ M) (m₂ : M ≤ 9)
       unfold logRel; positivity
   exact_mod_cast this
 
-/-- **The kernel of pow keeps its bound**, at the doubles `x'` and `e'` read for `x` and `e`, unless it answers `false`: where
-|y| passes 745. (Past 709 the code's value is infinite and decides nothing; here it is finite and too large to decide.) -/
+/-- **The kernel of pow keeps its bound**, at the doubles `x'` and `e'` read for `x` and `e`, unless it answers `false`:
+where
+|y| passes 745.
+  (Past 709 the code's value is infinite and decides nothing; here it is finite and too large to decide.) -/
 theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 < x) (dx : IsDouble x') (hx' : 0 < x')
     (hb : |x' - x| ≤ rb * x') (he : |e' - e| ≤ re * |e'|) (b₀ : 0 ≤ rb) (b₁ : rb ≤ 1 / 2 ^ 50) (r₀ : 0 ≤ re)
     (r₁ : re ≤ 1 / 2 ^ 50) (hbe : rb * |e'| ≤ 1.001 / 2 ^ 10) (hL : |log x'| ≤ 300000) (hE : |e'| ≤ 2 ^ 400)
@@ -391,7 +396,8 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
   have Q₀ : 0 ≤ Q := by linarith
   set w := b.powExponent fine M x' e' with hw
   set v := b.powValue fine N M x' e' with hv
-  have val : |v - exp (w.1 + w.2)| ≤ 1.162 * (R * v) + 4 * η ∧ 0 ≤ v ∧ exp (w.1 + w.2) ≤ 1.001 * v + 4 * η ∧ IsDouble v := by
+  have val : |v - exp (w.1 + w.2)| ≤ 1.162 * (R * v) + 4 * η ∧ 0 ≤ v ∧ exp (w.1 + w.2) ≤ 1.001 * v + 4 * η
+    ∧ IsDouble v := by
     have R₀ : 0 ≤ R := le_trans (by positivity) R₁
     cases fine
     · have z : w.2 = 0 := by rw [hw]; unfold Machine.powExponent; rw [ite_eq_right (by simp)]

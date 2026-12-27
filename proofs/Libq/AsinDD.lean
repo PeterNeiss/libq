@@ -73,7 +73,8 @@ def ddArcFull (acos : Bool) (x : DD α) : DD α :=
   if acos then b.ddAtan2 true w x else b.ddAtan2 true x w
 
 /-- `Set::arc_value` of either set. -/
-def ddArc [FloorSemiring α] (full acos : Bool) (x : DD α) : DD α := if full then b.ddArcFull acos x else b.ddArcLean acos x
+def ddArc [FloorSemiring α] (full acos : Bool) (x : DD α) : DD α :=
+  if full then b.ddArcFull acos x else b.ddArcLean acos x
 
 end Machine
 
@@ -115,7 +116,8 @@ def stepOk (k : ℕ) : Bool :=
   let S := sinApprox j
   let C := sinApprox (64 - j)
   let δ := stepDelta
-  j ≤ 32 && 0 ≤ C - sinErr && stepHigh k ≤ min ((S - sinErr) * (1 - δ ^ 2 / 2)) (S - sinErr) + (C - sinErr) * (δ - δ ^ 3 / 6)
+  j ≤ 32 && 0 ≤ C - sinErr && stepHigh k
+    ≤ min ((S - sinErr) * (1 - δ ^ 2 / 2)) (S - sinErr) + (C - sinErr) * (δ - δ ^ 3 / 6)
     && (S + sinErr) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96) - (C - sinErr) * (δ - δ ^ 3 / 6) ≤ stepLow k
 
 set_option maxHeartbeats 4000000 in
@@ -197,7 +199,8 @@ theorem step_angle {k : ℕ} (hk : k < 92) {m : ℝ} (h₁ : (stepLow k : ℝ) �
       Rat.cast_ofNat] at this
     convert this using 3 <;> norm_num [stepDelta, sinErr]
   · have := (Rat.cast_le (K := ℝ)).2 dn
-    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat] at this
+    simp only
+      [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat] at this
     convert this using 3 <;> norm_num [stepDelta, sinErr]
 
 end Libq

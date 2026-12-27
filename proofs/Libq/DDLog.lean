@@ -6,9 +6,9 @@ public import Libq.LogKernel
 /-!
 # ln of the double-double tier
 
-`log_reduce`, `lean::log_of` and `full::log_of` (include/q/math/detail/dd.hpp): x = 2^m·f with f in [0.75, 1.5), c = j/128
-the table point nearest f, and ln x = m·ln 2 + ln c + 2·atanh s with s = (f − c)/(f + c). In every build the values lie
-within the kernels' bounds, which grow with |m|.
+`log_reduce`, `lean::log_of` and `full::log_of` (include/q/math/detail/dd.hpp): x = 2^m·f with f in [0.75, 1.5),
+c = j/128 the table point nearest f, and ln x = m·ln 2 + ln c + 2·atanh s with s = (f − c)/(f + c).
+In every build the values lie within the kernels' bounds, which grow with |m|.
 -/
 
 @[expose] public section
@@ -242,7 +242,8 @@ theorem logRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (x₀ : 0 < x.hi) :
     have h₃ : |S| * 1.49 ≤ |S| * D.val := by gcongr; exact Dv.1
     norm_num at t₂; linarith
   have key : |S * (φ + c) - (φ - c)| ≤ 0.104 / 2 ^ 106 := by
-    have e : S * (φ + c) - (φ - c) = (S * D.val - N.val) - S * (D.val - (f.val + c)) - S * (f.val - φ) + (f.val - φ) := by tri
+    have e : S * (φ + c) - (φ - c)
+      = (S * D.val - N.val) - S * (D.val - (f.val + c)) - S * (f.val - φ) + (f.val - φ) := by tri
     have h₁ : |S * (D.val - (f.val + c))| ≤ 0.00263 * (2.01 * (1 / 2 ^ 106) * (d + c)) := abs_mul_le Sb q₂
     have h₂ : |S * (f.val - φ)| ≤ 0.00263 * η := abs_mul_le Sb φf
     rw [e]
@@ -264,7 +265,8 @@ theorem atanhCoef_err (b : Build) {k : ℕ} (hk : k < 10) :
   rw [pow_zero] at h
   unfold atanhA Machine.atanhCoef; push_cast at h ⊢; exact h
 
-theorem atanhTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (sLog ^ 2 : ℚ)) (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (sLog ^ 2 : ℚ)) :
+theorem atanhTail_err (b : Build) {z z' : ℝ} (hz : |z| ≤ (sLog ^ 2 : ℚ))
+    (hz' : |z' - z| ≤ ((2 * u : ℚ) : ℝ) * (sLog ^ 2 : ℚ)) :
     (|polyFrom (fun k => ((atanhA k : ℚ) : ℝ)) z 3 1| ≤ 0.333335
       ∧ |b.horner b.atanhCoef z' 3 1 - polyFrom (fun k => ((atanhA k : ℚ) : ℝ)) z 3 1| ≤ 0.66668 * U)
     ∧ (|polyFrom (fun k => ((atanhA k : ℚ) : ℝ)) z 3 3| ≤ 0.14286
@@ -288,8 +290,10 @@ theorem atanh_terms_lip {x y : ℝ} (hx : |x| ≤ 0.002613) (hy : |y| ≤ 0.0026
                                           _ = _ := by norm_num
   have xy : |x * y| ≤ 6.827769e-6 := (abs_mul_le hx hy).trans (by norm_num)
   have e : x ^ 3 / 3 + x ^ 5 / 5 + x ^ 7 / 7 - (y ^ 3 / 3 + y ^ 5 / 5 + y ^ 7 / 7)
-      = (x - y) * ((x ^ 2 + x * y + y ^ 2) / 3 + (x ^ 2 * x ^ 2 + x ^ 2 * (x * y) + x ^ 2 * y ^ 2 + x * y * y ^ 2 + y ^ 2 * y ^ 2) / 5
-        + (x ^ 2 * x ^ 2 * x ^ 2 + x ^ 2 * x ^ 2 * (x * y) + x ^ 2 * x ^ 2 * y ^ 2 + x ^ 2 * (x * y) * y ^ 2 + x ^ 2 * y ^ 2 * y ^ 2
+      = (x - y) * ((x ^ 2 + x * y + y ^ 2) / 3
+        + (x ^ 2 * x ^ 2 + x ^ 2 * (x * y) + x ^ 2 * y ^ 2 + x * y * y ^ 2 + y ^ 2 * y ^ 2) / 5
+        + (x ^ 2 * x ^ 2 * x ^ 2 + x ^ 2 * x ^ 2 * (x * y) + x ^ 2 * x ^ 2 * y ^ 2 + x ^ 2 * (x * y) * y ^ 2
+          + x ^ 2 * y ^ 2 * y ^ 2
           + x * y * y ^ 2 * y ^ 2 + y ^ 2 * y ^ 2 * y ^ 2) / 7) := by ring
   rw [e, abs_mul]
   gcongr
@@ -298,7 +302,8 @@ theorem atanh_terms_lip {x y : ℝ} (hx : |x| ≤ 0.002613) (hy : |y| ≤ 0.0026
   generalize x * y = d at *
   have two : ∀ {p q : ℝ}, |p| ≤ 6.827769e-6 → |q| ≤ 6.827769e-6 → |p * q| ≤ 4.67e-11 := fun hp hq =>
     (abs_mul_le hp hq).trans (by norm_num)
-  have three : ∀ {p q r : ℝ}, |p| ≤ 6.827769e-6 → |q| ≤ 6.827769e-6 → |r| ≤ 6.827769e-6 → |p * q * r| ≤ 4e-16 := fun hp hq hr =>
+  have three : ∀ {p q r : ℝ}, |p| ≤ 6.827769e-6 → |q| ≤ 6.827769e-6 → |r| ≤ 6.827769e-6 → |p * q * r| ≤ 4e-16 :=
+    fun hp hq hr =>
     (abs_mul_le (two hp hq) hr).trans (by norm_num)
   have q₁ := abs_le.1 (two xx xx); have q₂ := abs_le.1 (two xx xy); have q₃ := abs_le.1 (two xx yy)
   have q₄ := abs_le.1 (two xy yy); have q₅ := abs_le.1 (two yy yy)
@@ -311,7 +316,8 @@ theorem atanh_terms_lip {x y : ℝ} (hx : |x| ≤ 0.002613) (hy : |y| ≤ 0.0026
 theorem leanAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0026121) :
     let z := b.rnd (s.hi * s.hi)
     let t := 2 * b.rnd (b.rnd (s.hi * z) * b.horner b.atanhCoef z 3 1)
-    IsDouble t ∧ |t - (log ((1 + s.val) / (1 - s.val)) - 2 * s.val)| ≤ 1.1e-7 * U ∧ |t| ≤ 1e-5 * |s.hi| + 10 * η ∧ |t| ≤ 1.2e-8 := by
+    IsDouble t ∧ |t - (log ((1 + s.val) / (1 - s.val)) - 2 * s.val)| ≤ 1.1e-7 * U ∧ |t| ≤ 1e-5 * |s.hi| + 10 * η
+      ∧ |t| ≤ 1.2e-8 := by
   intro z t
   have hU := U_val
   have hη := η_pos
@@ -366,7 +372,8 @@ theorem leanAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
       _ ≤ _ := by rw [hU]; norm_num
   have S₅ : atanhSum 5 s.val = s.val + s.val ^ 3 / 3 + s.val ^ 5 / 5 + s.val ^ 7 / 7 + s.val ^ 9 / 9 := by
     norm_num [atanhSum, Finset.sum_range_succ]
-  have split : t - (log ((1 + s.val) / (1 - s.val)) - 2 * s.val) = 2 * ((b.rnd (c * g) - c * g) + (c * g - p * (p * p) * G)
+  have split : t - (log ((1 + s.val) / (1 - s.val)) - 2 * s.val)
+    = 2 * ((b.rnd (c * g) - c * g) + (c * g - p * (p * p) * G)
       + (p ^ 3 / 3 + p ^ 5 / 5 + p ^ 7 / 7 - (s.val ^ 3 / 3 + s.val ^ 5 / 5 + s.val ^ 7 / 7)) - s.val ^ 9 / 9)
       - (log ((1 + s.val) / (1 - s.val)) - 2 * atanhSum 5 s.val) := by
     rw [S, S₅]; change 2 * b.rnd (c * g) - _ = _; ring
@@ -581,7 +588,8 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   have s₃ := i₂.addBig b s₂ (L := 0.3333) (V := 0.3334) (W := 1.4e-6) (E := 2.74e-11 / 2 ^ 53)
     (by norm_num) (by norm_num) (a₂.trans (by norm_num)) (by norm_num) (by norm_num)
   set p₃ := b.ddAddBig (b.ddInv 3) (b.ddMul z p₁)
-  have a₃ : |1 / 3 + s.val ^ 2 * (1 / 5 + s.val ^ 2 * G)| ≤ 0.33334 := (abs_add_le _ _).trans (by norm_num at a₂ ⊢; linarith)
+  have a₃ : |1 / 3 + s.val ^ 2 * (1 / 5 + s.val ^ 2 * G)| ≤ 0.33334 :=
+    (abs_add_le _ _).trans (by norm_num at a₂ ⊢; linarith)
   have t₁ := s₀.mul b hz (E := 2.6e-7 / 2 ^ 106) hv v₂ (by norm_num)
   have t₂ := t₁.mul b s₃ (E := 0.0045 / 2 ^ 106) (abs_mul_le hv v₂) a₃ (by norm_num)
   set y₁ := b.ddMul s z
@@ -720,7 +728,8 @@ theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
   have lE := hl.err
   have pE := A.err
   have split : o.val - (m * log 2 + c + log ((1 + s.val) / (1 - s.val))) = (o.val - (t.val + 2 * p.val))
-      + (t.val - (a.val + l.val)) + (a.val - m * log 2) + (l.val - c) + 2 * (p.val - log ((1 + s.val) / (1 - s.val)) / 2) := by
+      + (t.val - (a.val + l.val)) + (a.val - m * log 2) + (l.val - c)
+        + 2 * (p.val - log ((1 + s.val) / (1 - s.val)) / 2) := by
     ring
   rw [split]
   refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans
@@ -797,7 +806,8 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
   have m₂ : |m| ≤ 1.4428 * |h| + 0.5853 := by tri
   have : P / 2 ^ 106 * |m| ≤ P / 2 ^ 106 * (1.4428 * |h| + 0.5853) := by gcongr
   have e₁ : 1.444 * P / 2 ^ 106 * |h| = 1.444 * (P / 2 ^ 106 * |h|) := by ring
-  have e₂ : (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106 = 2.012 * (g / 2 ^ 106) + 0.001 / 2 ^ 106 + 0.59 * (P / 2 ^ 106) := by ring
+  have e₂ : (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106
+    = 2.012 * (g / 2 ^ 106) + 0.001 / 2 ^ 106 + 0.59 * (P / 2 ^ 106) := by ring
   have e₃ : 0 ≤ P / 2 ^ 106 * |h| := by positivity
   rw [e₁, e₂]
   generalize P / (2 : ℝ) ^ 106 * |h| = R at *
@@ -805,7 +815,8 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
 
 /-- The kernels' operands for x, and ln x from them. -/
 theorem logInput_of (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤ x.hi) (h₂ : x.hi ≤ 2 ^ 100) :
-    LogInput (Machine.logScale x.hi) (b.ddLogRest x) (b.logTable (b.logPoint x.hi).toNat) (log ((b.logPoint x.hi : ℝ) / 128))
+    LogInput (Machine.logScale x.hi) (b.ddLogRest x) (b.logTable (b.logPoint x.hi).toNat)
+      (log ((b.logPoint x.hi : ℝ) / 128))
       ∧ log x.val = Machine.logScale x.hi * log 2 + log (x.val / 2 ^ Machine.logScale x.hi) := by
   have x₀ : 0 < x.hi := lt_of_lt_of_le (by positivity) h₁
   obtain ⟨f₁, f₂, j₁, j₂, -⟩ := logScale_spec b x₀

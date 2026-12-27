@@ -5,8 +5,9 @@ public import Libq.TanDouble
 /-!
 # tan of the double-double tier
 
-`kernels::tan` and `tan_bound` (include/q/math/detail/dd.hpp) for the lean and the full set: the quotient of their sin and
-cos. The code's bound is infinite where that one is no bound, and at a pole of the quotient; the model leaves both out.
+`kernels::tan` and `tan_bound` (include/q/math/detail/dd.hpp) for the lean and the full set:
+the quotient of their sin and cos. The code's bound is infinite where that one is no bound, and at a pole of the
+quotient; the model leaves both out.
 -/
 
 @[expose] public section
@@ -30,7 +31,8 @@ def ddTanBound (T t : α) : α :=
 end Machine
 
 /-- **The kernel** for sin and cos within `e`: within its bound of tan, where the code has one. -/
-theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok) (es : |s.val - sin y| ≤ e) (ec : |c.val - cos y| ≤ e)
+theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok) (es : |s.val - sin y| ≤ e)
+    (ec : |c.val - cos y| ≤ e)
     (e₀ : 1e-30 ≤ e) (e₁ : e ≤ 1e-20) (c₀ : c.hi ≠ 0) (reach : e * (1 + |(b.ddDiv s c).hi|) ≤ 1e-9) :
     (b.ddDiv s c).Ok ∧ cos y ≠ 0 ∧ |(b.ddDiv s c).val - Real.tan y|
       ≤ 1.006 * (e * (1 + |(b.ddDiv s c).hi|) ^ 2) + 21.4 / 2 ^ 106 * |(b.ddDiv s c).hi| := by
@@ -128,7 +130,8 @@ noncomputable def ddTanAttemptBound (b : Build) (size : DdTrigSize) (x : ℚ) (r
 /-- Where the code's bound is infinite: its `g` is past 2^-32, or the quotient has a pole. -/
 def ddTanFar (b : Build) (size : DdTrigSize) (x : ℚ) (rd : DdReading) (full : Bool) : Prop :=
   (b.ddSinCos full true (b.ddRead (x : ℝ) rd)).hi = 0
-    ∨ 1 / 2 ^ 32 < b.ddTanReach (b.ddTrigBound (size.Abs full) size.Red (b.ddRead (x : ℝ) rd).hi) (ddTanValue b x rd full).hi
+    ∨ 1 / 2 ^ 32
+      < b.ddTanReach (b.ddTrigBound (size.Abs full) size.Red (b.ddRead (x : ℝ) rd).hi) (ddTanValue b x rd full).hi
 
 /-- The code's bound, as it is rounded, for sin and cos within `e`. -/
 theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999 * e + 990 * η ≤ T) :
@@ -147,7 +150,8 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
   have Tp : 0.999 * e * (0.9999 * (1 + |t|)) ≤ T * p := by gcongr; tri
   have et : e * 1 ≤ e * (1 + |t|) := by gcongr; linarith
   have et₂ : e * (1 + |t|) ≤ e * (1 + |t|) ^ 2 := by gcongr; nlinarith
-  change _ ≤ b.rnd (T * p) ∧ _ ≤ b.rnd (b.prod 48 (b.rnd (b.rnd (T * p) * p)) (1 + 1 / 2 ^ 30) + b.prod 49 (32 / 2 ^ 106) |t|)
+  change _ ≤ b.rnd (T * p)
+    ∧ _ ≤ b.rnd (b.prod 48 (b.rnd (b.rnd (T * p) * p)) (1 + 1 / 2 ^ 30) + b.prod 49 (32 / 2 ^ 106) |t|)
   have g₂ : 0.99885 * (e * (1 + |t|)) ≤ b.rnd (T * p) := by rw [hU] at g₁; norm_num at ηe; linarith
   refine ⟨by linarith, ?_⟩
   set g := b.rnd (T * p)
@@ -167,7 +171,8 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
   tri
 
 /-- The error of a set's sin and cos at x (`leanTrig_err`, `fullTrig_err`). -/
-noncomputable def ddTrigErr (full : Bool) (x : ℝ) : ℝ := (if full then 183 / 2 ^ 106 else 4.12e-22) + 3.02 / 2 ^ 106 * max 1 |x|
+noncomputable def ddTrigErr (full : Bool) (x : ℝ) : ℝ :=
+  (if full then 183 / 2 ^ 106 else 4.12e-22) + 3.02 / 2 ^ 106 * max 1 |x|
 
 theorem ddSinCos_err (b : Build) (full cosine : Bool) {X : DD ℝ} (r₁ : X.Ok) (X₁ : |X.hi| ≤ 2 ^ 20 + 1) :
     (b.ddSinCos full cosine X).Ok
@@ -178,13 +183,15 @@ theorem ddSinCos_err (b : Build) (full cosine : Bool) {X : DD ℝ} (r₁ : X.Ok)
   · exact fullTrig_err b cosine r₁ X₁
 
 set_option maxHeartbeats 1000000 in
-/-- **The bound holds** wherever the code has one: for s and c, a set's sin and cos of an angle y at the argument X, and any z
-within the bound's rounding of the input from y. (tan has them as they are, cot of an angle across π exchanged.) -/
+/-- **The bound holds** wherever the code has one: for s and c, a set's sin and cos of an angle y at the argument X,
+and any z within the bound's rounding of the input from y. (tan has them as they are, cot of an angle across π
+exchanged.) -/
 theorem ddTan_of (b : Build) (size : DdTrigSize) {X s c : DD ℝ} {y z : ℝ} (full : Bool) (X₁ : |X.hi| ≤ 2 ^ 20 + 1)
     (s₁ : s.Ok) (k₁ : c.Ok) (s₂ : |s.val - sin y| ≤ ddTrigErr full X.hi) (k₂ : |c.val - cos y| ≤ ddTrigErr full X.hi)
     (c₀ : c.hi ≠ 0) (reach : b.ddTanReach (b.ddTrigBound (size.Abs full) size.Red X.hi) (b.ddDiv s c).hi ≤ 1 / 2 ^ 32)
     {rd : DdReading} (r₂ : |y - z| ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| + 8 * η) :
-    DdResult (b.ddDiv s c) (b.ddInputBound rd (b.ddTanBound (b.ddTrigBound (size.Abs full) size.Red X.hi) (b.ddDiv s c).hi) X.hi
+    DdResult (b.ddDiv s c)
+      (b.ddInputBound rd (b.ddTanBound (b.ddTrigBound (size.Abs full) size.Red X.hi) (b.ddDiv s c).hi) X.hi
         (b.tanSlope 50 (b.ddDiv s c).hi)) (Real.tan z) ∧ Real.cos z ≠ 0 ∧ 1 + |Real.tan z| ≤ 2 ^ 67 := by
   have hU := U_val
   have hη := η_pos
@@ -294,7 +301,8 @@ theorem ddTan_of (b : Build) (size : DdTrigSize) {X s c : DD ℝ} {y z : ℝ} (f
   have ηs' : 0 ≤ η * slope := by positivity
   have rs₀ : 0 ≤ r * slope := by positivity
   refine ⟨⟨o₁, by linarith, ?_⟩, cx, ?_⟩
-  · exact (abs_of_add (v.val - Real.tan y) (Real.tan y - Real.tan z) (by ring)).trans (by rw [a₂] at bound; rw [a₁] at o₂; linarith)
+  · exact (abs_of_add (v.val - Real.tan y) (Real.tan y - Real.tan z) (by ring)).trans
+      (by rw [a₂] at bound; rw [a₁] at o₂; linarith)
   · have h₁ : |Real.tan z| ≤ |Real.tan y| + 1.05 * (ρ * slope) :=
       (abs_of_sub (Real.tan y) (Real.tan y - Real.tan z) (by ring)).trans (by linarith)
     have h₂ : ρ * slope ≤ 1e-3 * (1 + |v.hi|) := by
@@ -306,7 +314,8 @@ theorem ddTan_of (b : Build) (size : DdTrigSize) {X s c : DD ℝ} {y z : ℝ} (f
     norm_num at h₂ tX far ⊢; linarith
 
 /-- **The tier's result keeps its bound** wherever the code has one. -/
-theorem ddTan_result (b : Build) (size : DdTrigSize) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {rd : DdReading} (hrd : rd.Fits x)
+theorem ddTan_result (b : Build) (size : DdTrigSize) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {rd : DdReading}
+    (hrd : rd.Fits x)
     (full : Bool) (near : ¬ddTanFar b size x rd full) :
     DdResult (ddTanValue b x rd full) (ddTanAttemptBound b size x rd full) (Real.tan x) ∧ Real.cos x ≠ 0
       ∧ 1 + |Real.tan x| ≤ 2 ^ 67 := by
