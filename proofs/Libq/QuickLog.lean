@@ -63,6 +63,7 @@ def quickLogOf [FloorSemiring α] : α → α → QuickParts α := b.quickLogOfW
 /-- `quick_log_value`: δ = 0. -/
 def quickLogPartsWith [FloorSemiring α] (table : ℕ → DD α) (x : α) : QuickParts α := b.quickLogOfWith table x 0
 def quickLogParts [FloorSemiring α] : α → QuickParts α := b.quickLogPartsWith b.quickLogTable
+
 end Machine
 
 /-! ## The table's facts -/

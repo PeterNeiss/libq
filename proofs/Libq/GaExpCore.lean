@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 public import Libq.HypCore
 public import Libq.RootCore
 
@@ -108,110 +109,98 @@ theorem seriesQ_half_err {den : ℕ → ℕ} (h₀ : ∀ k, 0 < den k) {S : ℕ}
     (hxy : |(x : ℝ) - y * 2 ^ S| ≤ 1 / 2) (n j : ℕ) : |(seriesQ den x S n j : ℝ) - altSum den y n j * 2 ^ S| ≤ 5.3 :=
   seriesQ_near h₀ hS hy hxy (altSum_abs_le h₀ hy (A := 2.05) (by norm_num) (by norm_num)) (by norm_num) (by norm_num) n j
 
-theorem altSum_zero (den : ℕ → ℕ) (n j : ℕ) : altSum den 0 n j = 1 / den j := by
-  cases n <;> simp [altSum]
+/-- What a sum leaves out after n terms, where the rest falls geometrically. -/
+theorem hasSum_tail_le {f : ℕ → ℝ} {s : ℝ} (h : HasSum f s) (n : ℕ) {A q : ℝ} (q₀ : 0 ≤ q) (q₁ : q < 1)
+    (hf : ∀ k, |f (k + n)| ≤ A * q ^ k) : |s - ∑ i ∈ range n, f i| ≤ A * (1 - q)⁻¹ := by
+  rw [← ((hasSum_nat_add_iff' n).2 h).tsum_eq]
+  exact tsum_of_norm_bounded ((hasSum_geometric_of_lt_one q₀ q₁).mul_left A) fun k => by rw [Real.norm_eq_abs]; exact hf k
 
-/-- The omitted term of a series whose length is for `|R| ≤ 4/5`, at scale `2^S`. -/
-theorem omitted_le {R : ℝ} (hR : |R| ≤ 0.8) {off S : ℕ} (ho : 2 ≤ off) :
-    |R| ^ (2 * seriesTerms (4 / 5) off S + off) / (2 * seriesTerms (4 / 5) off S + off).factorial * 2 ^ S ≤ 1 / 8 := by
-  have h := seriesTerms_spec (R := 4 / 5) (by norm_num) (by norm_num) ho S
+/-- C and S as one series in z, for either sign. -/
+theorem gaCos_hasSum (z : ℝ) : HasSum (fun k => (-z) ^ k / (2 * k).factorial) (gaCos z) := by
+  unfold gaCos
+  split_ifs with h
+  · convert Real.hasSum_cos √z using 2 with k
+    rw [pow_mul, sq_sqrt h, neg_pow]
+  · convert Real.hasSum_cosh √(-z) using 2 with k
+    rw [pow_mul, sq_sqrt (by linarith)]
+
+theorem gaSin_hasSum (z : ℝ) : HasSum (fun k => (-z) ^ k / (2 * k + 1).factorial) (gaSin z) := by
+  unfold gaSin
+  split_ifs with h₀ h
+  · convert hasSum_single 0 fun k hk => ?_ using 1
+    · simp [h₀]
+    · simp [h₀, hk]
+  · convert (Real.hasSum_sin √z).div_const √z using 2 with k
+    have := (sqrt_pos.2 h).ne'
+    rw [pow_succ, pow_mul, sq_sqrt h.le, neg_pow]
+    field_simp
+  · have p : 0 < -z := by rcases lt_trichotomy z 0 with h' | h' | h' <;> [linarith; exact absurd h' h₀; exact absurd h' h]
+    have := (sqrt_pos.2 p).ne'
+    convert (Real.hasSum_sinh √(-z)).div_const √(-z) using 2 with k
+    rw [pow_succ, pow_mul, sq_sqrt p.le]
+    field_simp
+
+/-- Their terms from the n-th on: each is less than a 20th of the one before it. -/
+theorem term_le {z : ℝ} (hz : |z| ≤ 0.51) (o n k : ℕ) (hn : 1 ≤ n) :
+    |(-z) ^ (k + n) / (2 * (k + n) + o).factorial| ≤ |z| ^ n / (2 * n + o).factorial * (1 / 20) ^ k := by
+  induction k with
+  | zero => simp [abs_div, abs_pow]
+  | succ k ih =>
+    rw [show 2 * (k + 1 + n) + o = 2 * (k + n) + o + 1 + 1 by ring, Nat.factorial_succ, Nat.factorial_succ,
+      show k + 1 + n = k + n + 1 by ring, pow_succ, pow_succ]
+    push_cast
+    have a : (12 : ℝ) ≤ (2 * (k + n) + o + 1 + 1) * (2 * (k + n) + o + 1) := by
+      have : (1 : ℝ) ≤ n := by exact_mod_cast hn
+      have := (k.cast_nonneg : (0 : ℝ) ≤ k); have := (o.cast_nonneg : (0 : ℝ) ≤ o)
+      nlinarith
+    rw [show ∀ F : ℝ, (-z) ^ (k + n) * -z / ((2 * (k + n) + o + 1 + 1) * ((2 * (k + n) + o + 1) * F))
+      = (-z) ^ (k + n) / F * (-z / ((2 * (k + n) + o + 1 + 1) * (2 * (k + n) + o + 1))) from fun F => by field_simp,
+      abs_mul, ← mul_assoc]
+    gcongr
+    have p : (0 : ℝ) < (2 * (k + n) + o + 1 + 1) * (2 * (k + n) + o + 1) := by linarith
+    rw [abs_div, abs_neg, abs_of_pos p, div_le_iff₀ p]
+    linarith
+
+theorem gaCos_tail {z : ℝ} (hz : |z| ≤ 0.51) {n : ℕ} (hn : 1 ≤ n) :
+    |gaCos z - ∑ i ∈ range n, (-z) ^ i / (2 * i).factorial| ≤ 1.06 * (|z| ^ n / (2 * n).factorial) :=
+  (hasSum_tail_le (gaCos_hasSum z) n (by norm_num) (by norm_num) fun k => term_le hz 0 n k hn).trans
+    (by rw [mul_comm]; exact mul_le_mul_of_nonneg_right (by norm_num) (by positivity))
+theorem gaSin_tail {z : ℝ} (hz : |z| ≤ 0.51) {n : ℕ} (hn : 1 ≤ n) :
+    |gaSin z - ∑ i ∈ range n, (-z) ^ i / (2 * i + 1).factorial| ≤ 1.06 * (|z| ^ n / (2 * n + 1).factorial) :=
+  (hasSum_tail_le (gaSin_hasSum z) n (by norm_num) (by norm_num) fun k => term_le hz 1 n k hn).trans
+    (by rw [mul_comm]; exact mul_le_mul_of_nonneg_right (by norm_num) (by positivity))
+
+/-- What a series whose length is for `(4/5)²` leaves out, at scale `2^S`. -/
+theorem omitted_le {z : ℝ} (hz : |z| ≤ 0.51) {off S : ℕ} (h₂ : 2 ≤ off) (h₃ : off ≤ 3) :
+    1.06 * (|z| ^ (seriesTerms (4 / 5) off S + 1) / (2 * seriesTerms (4 / 5) off S + off).factorial) * 2 ^ S ≤ 0.25 := by
+  have h := seriesTerms_spec (R := 4 / 5) (by norm_num) (by norm_num) h₂ S
   generalize seriesTerms (4 / 5) off S = n at *
   have h' : ((4 / 5 : ℝ)) ^ (2 * n + off) / (2 * n + off).factorial < 1 / 2 ^ (S + 3) := by
     have : (((4 / 5 : ℚ) ^ (2 * n + off) / (2 * n + off).factorial : ℚ) : ℝ) < ((1 / 2 ^ (S + 3) : ℚ) : ℝ) :=
       Rat.cast_lt.2 (of_half h)
     push_cast at this; exact this
-  calc _ ≤ (4 / 5 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial * 2 ^ S := by gcongr; linarith
-    _ ≤ 1 / 2 ^ (S + 3) * 2 ^ S := by gcongr
-    _ = 1 / 8 := by rw [pow_add]; field_simp; norm_num
-
-/-- The same after a division by `R`. -/
-theorem omitted_div_le {R : ℝ} (R₀ : 0 < R) (hR : R ≤ 0.8) (S : ℕ) :
-    R ^ (2 * seriesTerms (4 / 5) 3 S + 3) / (2 * seriesTerms (4 / 5) 3 S + 3).factorial / R * 2 ^ S ≤ 0.16 := by
-  have h := omitted_le (R := 0.8) (by norm_num [abs_of_pos]) (off := 3) (S := S) (by norm_num)
-  rw [abs_of_pos (by norm_num : (0 : ℝ) < 0.8)] at h
-  generalize seriesTerms (4 / 5) 3 S = n at *
-  have e : R ^ (2 * n + 3) / (2 * n + 3).factorial / R * 2 ^ S = R ^ (2 * n + 2) / (2 * n + 3).factorial * 2 ^ S := by
-    rw [pow_succ R (2 * n + 2)]; field_simp
-  have e' : (0.8 : ℝ) ^ (2 * n + 3) / (2 * n + 3).factorial * 2 ^ S
-      = 0.8 * ((0.8 : ℝ) ^ (2 * n + 2) / (2 * n + 3).factorial * 2 ^ S) := by rw [pow_succ (0.8 : ℝ) (2 * n + 2)]; ring
-  rw [e]
-  rw [e'] at h
-  calc _ ≤ (0.8 : ℝ) ^ (2 * n + 2) / (2 * n + 3).factorial * 2 ^ S := by gcongr
-    _ ≤ _ := by linarith
+  have p : |z| ^ (n + 1) ≤ 1.25 * (4 / 5 : ℝ) ^ (2 * n + off) := by
+    calc _ ≤ ((4 / 5 : ℝ) ^ 2) ^ (n + 1) := by gcongr; linarith
+      _ = 1.25 * (4 / 5 : ℝ) ^ (2 * n + 3) := by rw [← pow_mul, pow_succ _ (2 * n + 2)]; ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)) (by norm_num)
+  calc _ ≤ 1.06 * (1.25 * (4 / 5 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial) * 2 ^ S := by gcongr
+    _ = 1.325 * ((4 / 5 : ℝ) ^ (2 * n + off) / (2 * n + off).factorial) * 2 ^ S := by ring
+    _ ≤ 1.325 * (1 / 2 ^ (S + 3)) * 2 ^ S := by gcongr
+    _ ≤ _ := by rw [pow_add]; field_simp; norm_num
 
 theorem gaSeries_err {S : ℕ} (hS : 26 ≤ S) {z : ℝ} (hz : |z| ≤ 0.51) {zq : ℤ} (hq : |(zq : ℝ) - z * 2 ^ S| ≤ 1 / 2) :
     |(seriesQ (fun k => (2 * k).factorial) zq S (seriesTerms (4 / 5) 2 S) 0 : ℝ) - gaCos z * 2 ^ S| ≤ 9
       ∧ |(seriesQ (fun k => (2 * k + 1).factorial) zq S (seriesTerms (4 / 5) 3 S) 0 : ℝ) - gaSin z * 2 ^ S| ≤ 9 := by
-  have s₀ : (0 : ℝ) < 2 ^ S := by positivity
-  have hc := (seriesQ_half_err (den := fun k => (2 * k).factorial) (fun _ => Nat.factorial_pos _) (by omega) hz hq
-    (seriesTerms (4 / 5) 2 S) 0)
-  have hs := (seriesQ_half_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _) (by omega) hz hq
-    (seriesTerms (4 / 5) 3 S) 0)
-  -- what the sums leave out, at scale S
-  suffices h : |altSum (fun k => (2 * k).factorial) z (seriesTerms (4 / 5) 2 S) 0 - gaCos z| * 2 ^ S ≤ 0.25
-      ∧ |altSum (fun k => (2 * k + 1).factorial) z (seriesTerms (4 / 5) 3 S) 0 - gaSin z| * 2 ^ S ≤ 0.25 by
-    obtain ⟨tc, ts⟩ := h
-    have scale : ∀ t : ℝ, |t| * 2 ^ S = |t * 2 ^ S| := fun t => by rw [abs_mul, abs_of_pos s₀]
-    rw [scale, sub_mul] at tc ts
-    exact ⟨(abs_sub_le _ _ _).trans (by linarith only [hc, tc]), (abs_sub_le _ _ _).trans (by linarith only [hs, ts])⟩
-  have oc : ∀ R : ℝ, |R| ≤ 0.8 → _ := fun R h => omitted_le h (off := 2) (S := S) le_rfl
-  have os : ∀ R : ℝ, 0 < R → R ≤ 0.8 → _ := fun R h h' => omitted_div_le h h' S
-  generalize seriesTerms (4 / 5) 2 S = n at *
-  generalize seriesTerms (4 / 5) 3 S = m at *
-  have root : ∀ w : ℝ, 0 < w → w ≤ 0.51 → 0 < √w ∧ √w ≤ 0.8 := fun w h h' =>
-    ⟨sqrt_pos.2 h, sqrt_le_iff.2 ⟨by norm_num, by linarith⟩⟩
-  rcases lt_trichotomy z 0 with h | rfl | h
-  · obtain ⟨R₀, R₁⟩ := root (-z) (by linarith) (by linarith [(abs_le.1 hz).1])
-    have sq : -√(-z) ^ 2 = z := by rw [sq_sqrt (by linarith)]; ring
-    have oc := oc _ (by rwa [abs_of_pos R₀])
-    have os := os _ R₀ R₁
-    rw [gaCos, gaSin, ite_eq_right (by linarith), ite_eq_right h.ne, ite_eq_right (by linarith)]
-    set R := √(-z)
-    have aR : |R| ≤ 1 := by rw [abs_of_pos R₀]; linarith
-    have tc := cosh_trunc aR n
-    have ts := sinh_trunc aR m
-    rw [sq] at tc ts
-    rw [abs_of_pos R₀] at ts
-    constructor
-    · rw [abs_sub_comm]
-      calc _ ≤ 1.5 * (|R| ^ (2 * n + 2) / (2 * n + 2).factorial) * 2 ^ S := by gcongr
-        _ ≤ _ := by linarith
-    · generalize altSum _ z m 0 = A at *
-      have e : |A - sinh R / R| = |sinh R - A * R| / R := by
-        rw [show A - sinh R / R = -((sinh R - A * R) / R) by field_simp; ring, abs_neg, abs_div, abs_of_pos R₀]
-      rw [e]
-      calc _ ≤ 1.5 * (R ^ (2 * m + 3) / (2 * m + 3).factorial) / R * 2 ^ S := by gcongr
-        _ = 1.5 * (R ^ (2 * m + 3) / (2 * m + 3).factorial / R * 2 ^ S) := by ring
-        _ ≤ _ := by linarith
-  · simp only [altSum_zero, gaCos, gaSin]; norm_num
-  · obtain ⟨R₀, R₁⟩ := root z h (by linarith [(abs_le.1 hz).2])
-    have sq : √z ^ 2 = z := sq_sqrt h.le
-    have oc := oc _ (by rwa [abs_of_pos R₀])
-    have os := os _ R₀ R₁
-    rw [gaCos, gaSin, ite_eq_left h.le, ite_eq_right h.ne', ite_eq_left h]
-    set R := √z
-    have ec : altSum (fun k => (2 * k).factorial) z n 0 = cosSum (n + 1) R := by
-      rw [altSum_eq, cosSum, ← sq]
-      refine sum_congr rfl fun i _ => ?_
-      rw [zero_add, pow_mul]
-    have es : altSum (fun k => (2 * k + 1).factorial) z m 0 * R = sinSum (m + 1) R := by
-      rw [altSum_eq, sinSum, sum_mul, ← sq]
-      refine sum_congr rfl fun i _ => ?_
-      rw [zero_add, ← pow_mul, pow_succ]; ring
-    have tc := cos_sub_cosSum n R
-    have ts := sin_sub_sinSum m R
-    rw [← ec] at tc
-    rw [← es, abs_of_pos R₀] at ts
-    constructor
-    · rw [abs_sub_comm]
-      calc _ ≤ |R| ^ (2 * n + 2) / (2 * n + 2).factorial * 2 ^ S := by gcongr
-        _ ≤ _ := by linarith
-    · generalize altSum _ z m 0 = A at *
-      have e : |A - sin R / R| = |sin R - A * R| / R := by
-        rw [show A - sin R / R = -((sin R - A * R) / R) by field_simp; ring, abs_neg, abs_div, abs_of_pos R₀]
-      rw [e]
-      calc _ ≤ R ^ (2 * m + 3) / (2 * m + 3).factorial / R * 2 ^ S := by gcongr
-        _ ≤ _ := by linarith
+  have near : ∀ (den : ℕ → ℕ) (n : ℕ) (y : ℝ), (∀ k, 0 < den k) → |y - ∑ i ∈ range (n + 1), (-z) ^ i / den i| * 2 ^ S ≤ 0.25
+      → |(seriesQ den zq S n 0 : ℝ) - y * 2 ^ S| ≤ 9 := fun den n y h₀ h => by
+    have e := seriesQ_half_err h₀ (by omega : 10 ≤ S) hz hq n 0
+    rw [altSum_eq] at e
+    simp only [zero_add, ← neg_pow] at e
+    rw [← abs_of_pos (by positivity : (0 : ℝ) < 2 ^ S), ← abs_mul, sub_mul] at h
+    tri
+  refine ⟨near _ _ _ (fun _ => Nat.factorial_pos _) ?_, near _ _ _ (fun _ => Nat.factorial_pos _) ?_⟩
+  · exact (mul_le_mul_of_nonneg_right (gaCos_tail hz (Nat.succ_pos _)) (by positivity)).trans (omitted_le hz le_rfl (by norm_num))
+  · exact (mul_le_mul_of_nonneg_right (gaSin_tail hz (Nat.succ_pos _)) (by positivity)).trans (omitted_le hz (by norm_num) le_rfl)
 
 /-! ## A quotient by λ ≥ 0.7 -/
 
