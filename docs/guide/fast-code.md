@@ -176,6 +176,17 @@ slower; `log`, `log2`, `exp2` and `tan` onto 2⁻⁴⁸ are about 2× slower, `l
   multiply-add in a math function is a library call. The results are the same.
 - **Compile time:** include only the headers you use. Grid numbers past 64
   bits and tables are the expensive parts.
+- **Precompile the headers** in a program of several files. A small file then
+  compiles in half the time (`basics.cpp`: 2.6 s, then 1.3 s), a large one in
+  85 % of it. In CMake, with a target `app` that links `libq::libq`:
+
+  ```cmake
+  target_precompile_headers(app PRIVATE <q/units.hpp> <q/units/io.hpp> <q/math.hpp>)
+  ```
+
+  The compiled headers take about 170 MB on disk. They are built once per target
+  and again when a flag changes; a second target with the same flags shares them
+  through `target_precompile_headers(tool REUSE_FROM app)`.
 
 ## Measuring
 

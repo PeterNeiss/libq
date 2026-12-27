@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- How to [precompile the headers](docs/guide/fast-code.md#building), which halves the compile time of a small file.
+
 ## 0.17.0 — 2026-12-27
 
 Faster math: `sqrt` costs what `std::sqrt` costs, and `log`, `log2`, `log10`, `exp2` and
