@@ -199,10 +199,10 @@ The figures hold where these conditions do:
   careful version of that to compare with in this page.
 - **A result on the boundary that decides the rounding** takes the integer path of a math
   function, which costs a few hundred cycles. Under `round_floor`, `round_ceil` and
-  `round_toward_zero` that is a result exactly on a grid point, such as `cbrt(8)`, and under a
-  mode to the nearest one exactly between two, which is rare. The usual exact results are
-  recognised first: at 0 and 1, such as `sin(0)` and `log(1)`, a power in `log2(8)`, `log10(100)`
-  and `exp2(3)`, and multiples of 30° and 45°.
+  `round_toward_zero` that is a result exactly on a grid point, and under a mode to the nearest
+  one exactly between two, which is rare. The usual exact results are recognised first: at 0
+  and 1, such as `sin(0)` and `log(1)`, a power in `log2(8)`, `log10(100)` and `exp2(3)`,
+  multiples of 30° and 45°, and `cbrt(8)`, `hypot(3, 4)` and `pow(4, 1.5)`.
 
 **Checks are no reason to expect slow code.** Of the hard reasons, only the first is about
 safety, and it costs a fraction of a cycle. The others are about exactness, and native code
