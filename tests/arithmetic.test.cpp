@@ -27,6 +27,7 @@ using q::test::exact;
 #include <cstdint>
 #include <expected>
 #include <limits>
+#include <numeric>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -1411,6 +1412,71 @@ TEST(BoundedRationalTest, quotient_of_notched_grids_is_bounded_and_plain) {
     EXPECT_EQ(rational{q * 9_q / 5_q + 32_q}, 62);
     EXPECT_EQ(rational{q + q - q * q}, (rational{-2200, 9}));
     EXPECT_EQ(rational{q / den{7}}, (rational{50, 21}));
+}
+
+// An integral grid number as an int64.
+consteval std::int64_t int_of(const grid_number& g) { return static_cast<std::int64_t>(static_cast<double>(g)); }
+
+// Every quotient of A by B, two grids that hold the multiples of their notches: exact against 64-bit fractions.
+// The largest denominator of them all in lowest terms.
+template <class A, class B>
+std::int64_t largest_denominator() {
+    constexpr std::int64_t pa{int_of(grid_numerator(notch_of<A>))}, qa{int_of(grid_denominator(notch_of<A>))};
+    constexpr std::int64_t pb{int_of(grid_numerator(notch_of<B>))}, qb{int_of(grid_denominator(notch_of<B>))};
+    constexpr std::int64_t ia{int_of(lower_of<A> / notch_of<A>)}, ea{int_of(upper_of<A> / notch_of<A>)};
+    constexpr std::int64_t ib{int_of(lower_of<B> / notch_of<B>)}, eb{int_of(upper_of<B> / notch_of<B>)};
+    std::int64_t           most{0};
+    for (std::int64_t i = ia; i <= ea; ++i)
+        for (std::int64_t j = ib; j <= eb; ++j) {
+            const std::expected<q::detail::unwrap_t<decltype(A{} / B{})>, error> r =
+                *A::try_make(rational{i * pa, qa}) / *B::try_make(rational{j * pb, qb});
+            if (j == 0) {
+                EXPECT_EQ(r.error(), error::division_by_zero);
+                continue;
+            }
+            const std::int64_t n = i * pa * qb, d = j * pb * qa, g = std::gcd(n, d);
+            EXPECT_EQ(rational{*r}, (rational{n / g, d / g})) << i << ' ' << j;
+            most = std::max(most, std::abs(d / g));
+        }
+    return most;
+}
+template <class A, class B>
+constexpr std::int64_t quotient_bound = int_of(grid_of<q::detail::unwrap_t<decltype(A{} / B{})>>.MaxDenominator);
+
+TEST(BoundedRationalTest, quotient_bound_is_the_largest_denominator) {
+    const auto reached = []<class A, class B>(std::type_identity<A>, std::type_identity<B>) {
+        return largest_denominator<A, B>() == quotient_bound<A, B>;
+    };
+    using std::type_identity;
+    // On one notch the notch cancels: i/j, not i·16/(j·16).
+    static_assert(quotient_bound<id<"[-1..1] 1/16">, id<"[-1..1] 1/16">> == 16);
+    EXPECT_TRUE(reached(type_identity<id<"[-1..1] 1/16">>{}, type_identity<id<"[-1..1] 1/16">>{}));
+    EXPECT_TRUE(reached(type_identity<id<"[-3..3]">>{}, type_identity<id<"[1..7]">>{}));
+    // (2i/j with j up to 32: the 2 cancels at 32, so 31 is the largest.)
+    EXPECT_EQ((largest_denominator<id<"[0..2] 1/8">, id<"[1..2] 1/16">>()), 31);
+    static_assert(quotient_bound<id<"[0..2] 1/8">, id<"[1..2] 1/16">> == 32);
+    EXPECT_TRUE(reached(type_identity<id<"[0..2] 1/16">>{}, type_identity<id<"[1..2] 1/8">>{}));
+    EXPECT_TRUE(reached(type_identity<id<"[-2..2] 2/3">>{}, type_identity<id<"[5/7..15/7] 5/7">>{}));
+    EXPECT_TRUE(reached(type_identity<id<"[0..100] 10">>{}, type_identity<id<"[-70..70] 10">>{}));
+    EXPECT_TRUE(reached(type_identity<id<"[0..100] 10">>{}, type_identity<id<"[4..44] 4">>{}));
+    // A divisor off its notch's multiples counts in its value unit, 1/2 here.
+    using odd = id<"[1/2..9/2] 1">;
+    static_assert(quotient_bound<id<"[0..3]">, odd> == 9);
+}
+
+// Operands past 64 bits whose quotient is a 64-bit fraction, as the notch cancels.
+TEST(BoundedRationalTest, wide_operands_with_a_narrow_quotient) {
+    using fine = id<"[0..1/1048576] 1/1267650600228229401496703205376">; // to 2^-20 in steps of 2^-100: indices to 2^80
+    using few  = id<"[0..1/590295810358705651712] 1/1267650600228229401496703205376">; // to 2^-69: indices to 2^31
+    const fine a{"5/1267650600228229401496703205376"_q};
+    const few  b{"3/1267650600228229401496703205376"_q};
+    const auto r = b / few{"7/1267650600228229401496703205376"_q};
+    using R      = decltype(r)::value_type;
+    static_assert(grid_of<R>.MaxDenominator == 2147483648 && rational_storage<R>);
+    EXPECT_EQ(rational{*r}, (rational{3, 7}));
+    EXPECT_TRUE(*(a / b) == "5/3"_q);
+    EXPECT_TRUE(*(b / a) == "3/5"_q);
+    EXPECT_EQ((a / few{}).error(), error::division_by_zero);
 }
 
 TEST(BoundedRationalTest, declared_bound_makes_arithmetic_plain) {
