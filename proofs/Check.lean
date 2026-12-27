@@ -241,6 +241,36 @@ def check (f : Array String) : Bool := Id.run do
     return v.p = d 3 ∧ v.a = d 4 ∧ v.e = d 5 ∧ v.r = d 6 ∧ d 7 = v.p ∧ d 8 = machine.rnd (v.a * v.e + v.r)
       ∧ quickLeast fn ≤ d 9
       ∧ (fn < 2 → 31 / 10 ^ 22 ≤ d 10) ∧ (fn = 8 → 32 / 10 ^ 22 ≤ d 10)
+  | "ga_quick" => -- the quick pass of a multivector's exp
+    let n := (z 1).toNat
+    let a : Option ℚ := if z 2 = 1 then some (d 3) else none
+    let y := ((List.range n).map fun j => d (4 + j))
+    let E := (a.map (quickPartsOf 2)).map machine.pairOf
+    let S := machine.quickSquares y
+    let (l, i) := machine.sqrtInv S
+    let scale (v : QuickParts ℚ) : QuickParts ℚ := match E with
+      | some e => machine.quickTimes e (machine.pairOf v)
+      | none => v
+    let trig (cosine : Bool) : QuickParts ℚ := if n = 1 then machine.quickTrigParts cosine (d 4) else machine.gaQuickTrig cosine l
+    let sine := scale (trig false)
+    let blade (x : ℚ) : QuickParts ℚ :=
+      if n = 1 then sine else machine.quickTimesTight (machine.quickRatio x i) (machine.pairOf sine)
+    let eq (v : QuickParts ℚ) (k : ℕ) : Bool := v.p = d k ∧ v.a = d (k + 1) ∧ v.e = d (k + 2) ∧ v.r = d (k + 3)
+    return (n = 1 ∨ (S.hi = d 7 ∧ S.lo = d 8)) ∧ (E.map (·.hi)).getD 1 = d 9 ∧ eq (scale (trig true)) 10
+      ∧ (List.range n).all fun j => eq (blade (d (4 + j))) (14 + 4 * j)
+  | "ga_bounds" => -- each part's error within 1.5 of the bound, its pair's within 1.2, and its rest's rounding
+    let one := z 1 = 1; let scaled := z 2 = 1
+    let M := max 1 (d 3)
+    let (scalar, blade) : ℚ × ℚ :=
+      if one then
+        let e := if scaled then 202 / 10 ^ 21 + 32 / 10 ^ 22 * M else 77 / 10 ^ 21 + 31 / 10 ^ 22 * M
+        (e, e)
+      else if scaled then (203 / 10 ^ 21 + 121 / 10 ^ 22 * M, 28 / 10 ^ 20 + 121 / 10 ^ 22 * M)
+      else (78 / 10 ^ 21 + 12 / 10 ^ 21 * M, 155 / 10 ^ 21 + 12 / 10 ^ 21 * M)
+    let rest (v : Bool) : ℚ := if scaled ∨ (v ∧ ¬one) then 166 / 10 ^ 6 else 762 / 10 ^ 7
+    let pair (e : ℚ) : ℚ := if one ∧ ¬scaled then 6 / 10 ^ 20 + 31 / 10 ^ 22 * M else e -- quickTrig_err
+    let ok (e b r : ℚ) : Bool := 10003 / 10000 * e ≤ 3 / 2 * b ∧ pair e ≤ 6 / 5 * b ∧ 502 / 100 * u * r ≤ b
+    return ok scalar (d 4) (rest false) ∧ ok blade (d 5) (rest true)
   | "quick_pow" =>
     let x := d 1; let e := d 2
     let v := machine.quickPowWith (quickLogTable[·]!) (expTable₁[·]!) (expTable₂[·]!) x e

@@ -1172,13 +1172,79 @@ namespace q::detail::gaexp
     const double p{t.Hi * b.Hi};
     return {p, t.Hi, b.Lo, __builtin_fma(t.Hi, b.Hi, -p) + t.Lo * b.Hi};
   }
+  // y·i for a double y and a pair i.
+  [[gnu::always_inline]] inline ddk::dd quick_ratio(double y, ddk::dd i) noexcept
+  {
+    const double p{y * i.Hi};
+    return {p, __builtin_fma(y, i.Hi, -p) + y * i.Lo};
+  }
+  // sin or cos of λh + λl from the one of λh: slope is λh's cos, or -sin, as a double.
+  [[gnu::always_inline]] inline ddk::quick_parts quick_shift(const ddk::quick_parts& v, double l, double slope) noexcept
+  {
+    return {v.P, v.A, v.E, __builtin_fma(l, slope, v.Rest)};
+  }
   [[gnu::always_inline]] inline ddk::quick_parts negated(const ddk::quick_parts& v) noexcept
   {
     return {-v.P, -v.A, v.E, -v.Rest};
   }
 
-  // The bounds, relative to e^a (1 without a scalar part), for λ ≤ Lam. Low is the size of the kernels' low parts,
-  // so what rounds there is within Low·U.
+  // Σ yⱼ² as a pair: the high parts summed exactly, the low ones in double.
+  template <std::size_t N>
+  [[gnu::always_inline]] inline ddk::dd quick_squares(const std::array<double, N>& y) noexcept
+  {
+    ddk::dd z{0, 0};
+    for_index<N>(
+      [&]<std::size_t J>()
+      {
+        const ddk::dd p{ddk::two_prod(y[J], y[J])}, t{fpk::two_sum(z.Hi, p.Hi)};
+        z = {t.Hi, z.Lo + (t.Lo + p.Lo)};
+      });
+    return fpk::fast_two_sum(z.Hi, z.Lo);
+  }
+
+  // e^a (1 without a scalar part), e^a·cos λ, e^a·sin λ, and 1/λ. One blade: λ is y itself, with its sign.
+  struct quick_values
+  {
+    ddk::dd          E;
+    ddk::quick_parts Cos, Sin;
+    ddk::dd          IL;
+  };
+  // z is λ², which one blade does not read.
+  template <bool HasA, std::size_t N, ddk::dd_type D>
+  [[gnu::always_inline]] inline quick_values quick_values_of(double a, const std::array<double, N>& y, ddk::dd z) noexcept
+  {
+    quick_values v{{1, 0}, {}, {}, {1, 0}};
+    if constexpr (N == 1)
+    {
+      const ddk::quick_both t{ddk::quick_sincos_both<D>(y[0], 1)};
+      v.Cos = t.Cos;
+      v.Sin = t.Sin;
+    }
+    else
+    {
+      const root_and_inverse ri{sqrt_inv(z)};
+      const ddk::quick_both  t {ddk::quick_sincos_both<D>(ri.L.Hi, 1)};
+      v.Cos = quick_shift(t.Cos, ri.L.Lo, -t.Sin.P);
+      v.Sin = quick_shift(t.Sin, ri.L.Lo, t.Cos.P);
+      v.IL  = ri.IL;
+    }
+    if constexpr (HasA)
+    {
+      v.E   = ddk::quick_exp_value<D>(a, 1).value();
+      v.Cos = quick_times(v.E, v.Cos.value());
+      v.Sin = quick_times(v.E, v.Sin.value());
+    }
+    return v;
+  }
+  // The part of a blade of input y beside others: y/λ times w = e^a·sin λ.
+  [[gnu::always_inline]] inline ddk::quick_parts quick_blade(double y, ddk::dd inv, ddk::dd w) noexcept
+  {
+    return quick_times_tight(quick_ratio(y, inv), w);
+  }
+
+  // The bounds, relative to e^a (1 without a scalar part), for λ ≤ Lam ≤ 2^10. Low is the size of the kernels' low
+  // parts, so what rounds there is within Low·U. gaQuick_near, gaQuick_scaled and gaQuick_one
+  // (proofs/Libq/GaExpQuick.lean) prove the parts within 1.5 of them, and the parts' pairs within 1.2.
   // - Trig: the kernel's own, Abs + Per·max(1, λ). With λ = λh + λl from the root (|λl| ≤ U·λ), sin λ = sin λh + λl·cos λh
   //   within λl²/2, and λl times cos λh's high part leaves out Low·U·λ, and rounds once.
   // - Scalar: e^a·C: e^a's bound and Trig, and the roundings of both low parts and quick_times' three.
@@ -1203,7 +1269,11 @@ namespace q::detail::gaexp
     static constexpr double lam    = F::lam_neg;
     using bounds                   = quick_bounds<F::has_scalar, F::N, lam>;
     static constexpr bool domain   = eng::fp_tier_available && tier_facts<F>::exact_in && F::all_neg && tier_facts<F>::a_fp
-                                  && lam <= 0x1p10;
+                                  && lam <= 0x1p10 && F::ea <= 0x1p100
+                                  && []<std::size_t... J>(std::index_sequence<J...>)
+    {
+      return ((eng::notch_q<num_t<std::tuple_element_t<F::yidx[J], typename F::DP>>> <= 0x1p290) && ...); // λ² ≥ 2^-580
+    }(std::make_index_sequence<F::N>{});
     template <class O>
     static constexpr bool takes = []
     {
@@ -1211,8 +1281,8 @@ namespace q::detail::gaexp
         return false;
       else
       {
-        constexpr double most{F::ea * (eng::notch_q<O> / eng::notch_p<O>)}; // e^a in notches
-        return bounds::Blade * most <= 0.125 && most <= 0x1p62;
+        constexpr double notch{eng::notch_p<O> / eng::notch_q<O>};
+        return bounds::Blade * F::ea <= 0.125 * notch && F::ea <= 0x1p62 * notch;
       }
     }();
     static constexpr bool ok = domain && []<std::size_t... P>(std::index_sequence<P...>)
@@ -1237,45 +1307,21 @@ namespace q::detail::gaexp
         const double r{eng::input_double(ynum<F, J>(px))};
         y[J] = F::dsign[J] < 0 ? -r : r;
       });
-    ddk::quick_both v;
-    ddk::dd         il{1, 0}; // 1/λ
-    if constexpr (N == 1)
-      v = ddk::quick_sincos_both<D>(y[0], 1);
-    else
-    {
-      ddk::dd z{exact_z<F>(px), 0};
-      if constexpr (!tier_facts<F>::int_z) // Σ yⱼ², the high parts summed exactly, the low ones in double
-      {
-        for_index<N>(
-          [&]<std::size_t J>()
-          {
-            const ddk::dd y2{ddk::two_prod(y[J], y[J])}, t{fpk::two_sum(z.Hi, y2.Hi)};
-            z = {t.Hi, z.Lo + (t.Lo + y2.Lo)};
-          });
-        z = ddk::fast_two_sum(z.Hi, z.Lo);
-      }
-      const root_and_inverse ri{sqrt_inv(z)};
-      il = ri.IL;
-      v  = ddk::quick_sincos_both<D>(ri.L.Hi, 1);
-      const double s{v.Sin.P}, c{v.Cos.P};
-      v.Sin.Rest = __builtin_fma(ri.L.Lo, c, v.Sin.Rest);
-      v.Cos.Rest = __builtin_fma(-ri.L.Lo, s, v.Cos.Rest);
-    }
-    ddk::dd e{1, 0};
+    ddk::dd z{exact_z<F>(px), 0};
+    if constexpr (N > 1 && !tier_facts<F>::int_z)
+      z = quick_squares(y);
+    double a{0};
     if constexpr (F::has_scalar)
-    {
-      e       = ddk::quick_exp_value<D>(eng::input_double(anum<F>(px)), 1).value();
-      v.Cos   = quick_times(e, v.Cos.value());
-      v.Sin   = quick_times(e, v.Sin.value());
-    }
+      a = eng::input_double(anum<F>(px));
+    const quick_values v{quick_values_of<F::has_scalar, N, D>(a, y, z)};
     const auto decide = [&]<std::size_t Q, class O>(const ddk::quick_parts& w, double bound)
     {
       const ddk::quick_parts val{F::osign[Q] < 0 ? negated(w) : w};
       if constexpr (eng::decides_parts<O>)
         st.Done[Q] = eng::dd_decide_parts<O, F::in_range[Q]>(
-          val, eng::parts_limit(bound * e.Hi, eng::notch_q<O> / eng::notch_p<O>), std::get<Q>(st.Out));
+          val, eng::parts_limit(bound * v.E.Hi, eng::notch_q<O> / eng::notch_p<O>), std::get<Q>(st.Out));
       else
-        st.Done[Q] = eng::dd_decide<O, F::in_range[Q], true>(val.value(), bound * e.Hi, std::get<Q>(st.Out));
+        st.Done[Q] = eng::dd_decide<O, F::in_range[Q], true>(val.value(), bound * v.E.Hi + fpk::tiny, std::get<Q>(st.Out));
     };
     ddk::dd w{0, 0};
     if constexpr (N > 1)
@@ -1290,12 +1336,8 @@ namespace q::detail::gaexp
         {
           if constexpr (N == 1)
             decide.template operator()<Q, O>(v.Sin, bounds::Blade);
-          else // yⱼ/λ as a pair, times W
-          {
-            const double yj{y[F::src[Q].Blade]}, t{yj * il.Hi};
-            const ddk::dd ratio{t, __builtin_fma(yj, il.Hi, -t) + yj * il.Lo};
-            decide.template operator()<Q, O>(quick_times_tight(ratio, w), bounds::Blade);
-          }
+          else
+            decide.template operator()<Q, O>(quick_blade(y[F::src[Q].Blade], v.IL, w), bounds::Blade);
         }
       });
   }
