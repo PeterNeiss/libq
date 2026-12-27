@@ -31,18 +31,24 @@ def lastTerm (R : ℚ) (off S n : ℕ) : Prop := R ^ (2 * n + off) / (2 * n + of
 instance (R : ℚ) (off S n : ℕ) : Decidable (lastTerm R off S n) := inferInstanceAs (Decidable (_ < _))
 def seriesTerms (R : ℚ) (off S : ℕ) : ℕ := ((List.range (S + 4)).find? fun n => lastTerm R off S n).getD (S + 4)
 
+/-- The quarter turn nearest `xq`, at scale `2^T`, and the rest at scale `2^S`. -/
+def quarterQ (T : ℕ) (xq : ℤ) : ℤ := nearDiv (truncDiv (xq * twoOverPiQ T) (2 ^ T)) (2 ^ T)
+def restQ (S T : ℕ) (xq : ℤ) : ℤ := nearDiv (xq - quarterQ T xq * piQ (T - 1)) (2 ^ (T - S))
+
+/-- `sin (r + q · π/2)` by the series of the rest `r`. -/
+def quadrantQ (S : ℕ) (r q : ℤ) : Approx :=
+  let z := truncDiv (r * r) (2 ^ S)
+  let q := q % 4
+  let v := if q % 2 = 1 then seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0
+    else truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S)
+  ⟨if 2 ≤ q then -v else v, S, if q % 2 = 1 then 20 else 18⟩
+
 /-- `trig_core::run<W>` for `|x| ≤ 2^Mag`: sin for `shift` 0, cos for 1. -/
 def trigCore (Mag : ℕ) (shift : ℤ) (x : ℚ) (W : ℕ) : Approx :=
   let S := W + 10
   let T := S + Mag + 4
   let xq := nearDiv (x.num * 2 ^ T) x.den
-  let k := nearDiv (truncDiv (xq * twoOverPiQ T) (2 ^ T)) (2 ^ T)
-  let r := nearDiv (xq - k * piQ (T - 1)) (2 ^ (T - S))
-  let z := truncDiv (r * r) (2 ^ S)
-  let q := (k + shift) % 4
-  let v := if q % 2 = 1 then seriesQ (fun k => (2 * k).factorial) z S (seriesTerms (4 / 5) 2 S) 0
-    else truncDiv (seriesQ (fun k => (2 * k + 1).factorial) z S (seriesTerms (4 / 5) 3 S) 0 * r) (2 ^ S)
-  ⟨if 2 ≤ q then -v else v, S, if q % 2 = 1 then 20 else 18⟩
+  quadrantQ S (restQ S T xq) (quarterQ T xq + shift)
 
 /-! ## The series -/
 
@@ -177,14 +183,16 @@ theorem seriesTerms_spec {R : ℚ} (R₀ : 0 ≤ R) (R₁ : R ≤ 1) {off : ℕ}
 
 /-! ## The reduction -/
 
-/-- **`r` is the argument's rest within a unit**, for `|x| ≤ 2^Mag`: `k` is the quarter turn nearest `x`. -/
-theorem trigCore_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ Mag) :
-    let T := S + Mag + 4
-    let xq := nearDiv (x.num * 2 ^ T) x.den
-    let k := nearDiv (truncDiv (xq * twoOverPiQ T) (2 ^ T)) (2 ^ T)
-    |(x : ℝ) - k * (π / 2)| ≤ 0.786
-      ∧ |(nearDiv (xq - k * piQ (T - 1)) (2 ^ (T - S)) : ℝ) - (x - k * (π / 2)) * 2 ^ S| ≤ 0.6 := by
-  intro T xq k
+/-- **`r` is the argument's rest within a unit**, for `|x| ≤ 2^Mag` read within a unit of `2^-T`:
+`k` is the quarter turn nearest `x`. -/
+theorem trig_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : ℝ} (hx : |x| ≤ 2 ^ Mag) {xq : ℤ}
+    (hq : |(xq : ℝ) - x * 2 ^ (S + Mag + 4)| ≤ 1) :
+    |x - quarterQ (S + Mag + 4) xq * (π / 2)| ≤ 0.786
+      ∧ |(restQ S (S + Mag + 4) xq : ℝ) - (x - quarterQ (S + Mag + 4) xq * (π / 2)) * 2 ^ S| ≤ 0.6 := by
+  unfold restQ
+  set T := S + Mag + 4 with hT
+  set k := quarterQ T xq with hk
+  rw [quarterQ] at hk
   have π₁ := pi_gt_d2
   have π₂ := pi_lt_d2
   have π₀ := pi_pos
@@ -197,16 +205,11 @@ theorem trigCore_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : �
   have s₁ : 67108864 ≤ s := by
     calc (67108864 : ℝ) = 2 ^ 26 := by norm_num
       _ ≤ _ := pow_le_pow_right₀ (by norm_num) hS
-  have hD : (2 : ℝ) ^ T = 16 * M * s := by rw [show T = S + Mag + 4 from rfl, pow_add, pow_add]; norm_num; ring
+  have hD : (2 : ℝ) ^ T = 16 * M * s := by rw [hT, pow_add, pow_add]; norm_num; ring
   have hTS : ((2 ^ (T - S) : ℕ) : ℝ) = 16 * M := by
     rw [show T - S = Mag + 4 by omega, pow_add]; push_cast; ring
   -- x, π/2 and 2/π at scale T
-  have e₁ : |(xq : ℝ) - x * (16 * M * s)| ≤ 1 / 2 := by
-    have h := nearDiv_err (x.num * 2 ^ T) x.den_pos
-    have d₀ : (x.den : ℝ) ≠ 0 := by exact_mod_cast x.den_nz
-    have : ((x.num * 2 ^ T : ℤ) : ℝ) / x.den = x * 2 ^ T := by
-      rw [Rat.cast_def x]; push_cast; field_simp
-    rw [this, hD] at h; exact h
+  have e₁ : |(xq : ℝ) - x * (16 * M * s)| ≤ 1 := by rw [← hD]; exact hq
   have e₂ : |(piQ (T - 1) : ℝ) - π / 2 * (16 * M * s)| ≤ 1 := by
     have h := piQ_err (T - 1)
     have : π * 2 ^ (T - 1) = π / 2 * (16 * M * s) := by
@@ -218,7 +221,7 @@ theorem trigCore_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : �
   have e₅ := nearDiv_err (truncDiv (xq * twoOverPiQ T) (2 ^ T)) (d := 2 ^ T) (by positivity)
   have e₆ := nearDiv_err (xq - k * piQ (T - 1)) (d := 2 ^ (T - S)) (by positivity)
   rw [hTS] at e₆
-  change |((k : ℤ) : ℝ) - _| ≤ _ at e₅
+  rw [← hk] at e₅
   push_cast at e₄ e₅ e₆
   rw [hD] at e₄ e₅
   set D : ℝ := 16 * M * s with hD'
@@ -235,7 +238,7 @@ theorem trigCore_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : �
   set c := 2 / π with hc
   have cπ : c * (π / 2) = 1 := by rw [hc]; field_simp
   -- k against x·2/π
-  have m₁ : |(xq : ℝ) * tp / D - x * c * D| ≤ 1.1 * M + 0.4 := by
+  have m₁ : |(xq : ℝ) * tp / D - x * c * D| ≤ 1.1 * M + 0.7 := by
     have e : (xq : ℝ) * tp / D - x * c * D = ((xq - x * D) * tp + x * D * (tp - c * D)) / D := by field_simp; ring
     rw [e, abs_div, abs_of_pos D₀, div_le_iff₀ D₀]
     have tp₁ : |tp| ≤ 0.6371 * D := by
@@ -245,7 +248,7 @@ theorem trigCore_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : �
         _ ≤ _ := by linarith
     calc _ ≤ |(xq - x * D) * tp| + |x * D * (tp - c * D)| := abs_add_le _ _
       _ = |xq - x * D| * |tp| + |(x : ℝ)| * D * |tp - c * D| := by rw [abs_mul, abs_mul, abs_mul, abs_of_pos D₀]
-      _ ≤ 1 / 2 * (0.6371 * D) + M * D * 1.1 := by gcongr
+      _ ≤ 1 * (0.6371 * D) + M * D * 1.1 := by gcongr
       _ ≤ _ := by nlinarith
   have k₁ : |(k : ℝ) - x * c| ≤ 0.50000001 := by
     have e : (k : ℝ) - x * c = (k - g / D) + ((g - xq * tp / D) + (xq * tp / D - x * c * D)) / D := by field_simp; ring
@@ -273,26 +276,19 @@ theorem trigCore_reduce {Mag S : ℕ} (hMag : 1 ≤ Mag) (hS : 26 ≤ S) {x : �
     have : |((xq - x * D) - k * (hp - π / 2 * D)) / (16 * M)| ≤ 0.1 := by
       rw [abs_div, abs_of_pos (by positivity : 0 < 16 * M), div_le_iff₀ (by positivity)]
       calc _ ≤ |xq - x * D| + |(k : ℝ) * (hp - π / 2 * D)| := abs_sub _ _
-        _ ≤ 1 / 2 + 0.9 * M * 1 := by rw [abs_mul]; gcongr
+        _ ≤ 1 + 0.9 * M * 1 := by rw [abs_mul]; gcongr
         _ ≤ _ := by linarith
     rw [e]
     exact (abs_add_le _ _).trans (by linarith)
 
 /-! ## The core -/
 
-/-- **`trig_core` stays within its stated error** at every precision of at least 16 bits. -/
-theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift : ℤ) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ Mag) :
-    (trigCore Mag shift x W).Holds (sin (x + shift * (π / 2))) := by
-  obtain ⟨h₁, h₂⟩ := trigCore_reduce (S := W + 10) hMag (by omega) hx
-  unfold trigCore Approx.Holds
+/-- **The series of a quadrant stay within their stated error**, for a rest `ρ` read within 0.6 units. -/
+theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.786) {r : ℤ} (h₂ : |(r : ℝ) - ρ * 2 ^ S| ≤ 0.6) (q : ℤ) :
+    (quadrantQ S r q).Holds (sin (ρ + q * (π / 2))) := by
+  unfold quadrantQ Approx.Holds
   dsimp only
-  set S := W + 10 with hS
-  set k := nearDiv (truncDiv (nearDiv (x.num * 2 ^ (S + Mag + 4)) x.den * twoOverPiQ (S + Mag + 4)) (2 ^ (S + Mag + 4)))
-    (2 ^ (S + Mag + 4))
-  set r := nearDiv (nearDiv (x.num * 2 ^ (S + Mag + 4)) x.den - k * piQ (S + Mag + 4 - 1)) (2 ^ (S + Mag + 4 - S))
-  set ρ : ℝ := x - k * (π / 2)
-  have e : (x : ℝ) + shift * (π / 2) = ρ + ((k + shift : ℤ) : ℝ) * (π / 2) := by push_cast; ring
-  rw [e, sin_quadrant]
+  rw [sin_quadrant]
   rw [show (2 : ℝ) ^ ((S : ℕ) : ℤ) = 2 ^ S from zpow_natCast _ _]
   have s₁ : (67108864 : ℝ) ≤ 2 ^ S := by
     calc (67108864 : ℝ) = 2 ^ 26 := by norm_num
@@ -385,11 +381,27 @@ theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift :
           + (|v - p * R| + |p * R - sinSum (n + 1) R * 2 ^ S|) :=
         (abs_sub _ _).trans (add_le_add (abs_add_le _ _) (abs_add_le _ _))
       _ ≤ _ := by rw [abs_mul, abs_mul, abs_of_pos s₀]; linarith
-  by_cases odd : (k + shift) % 4 % 2 = 1 <;> by_cases half : 2 ≤ (k + shift) % 4 <;>
+  by_cases odd : q % 4 % 2 = 1 <;> by_cases half : 2 ≤ q % 4 <;>
     simp only [odd, half, ite_true, ite_false] <;> push_cast
   · rw [neg_mul, ← neg_sub', abs_neg]; exact cosCase
   · exact cosCase
   · rw [neg_mul, ← neg_sub', abs_neg]; exact sinCase
   · exact sinCase
+
+/-- **`trig_core` stays within its stated error** at every precision of at least 16 bits. -/
+theorem trigCore_holds {Mag W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) (shift : ℤ) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ Mag) :
+    (trigCore Mag shift x W).Holds (sin (x + shift * (π / 2))) := by
+  have hq : |(nearDiv (x.num * 2 ^ (W + 10 + Mag + 4)) x.den : ℝ) - x * 2 ^ (W + 10 + Mag + 4)| ≤ 1 := by
+    have h := nearDiv_err (x.num * 2 ^ (W + 10 + Mag + 4)) x.den_pos
+    have d₀ : (x.den : ℝ) ≠ 0 := by exact_mod_cast x.den_nz
+    have : ((x.num * 2 ^ (W + 10 + Mag + 4) : ℤ) : ℝ) / x.den = x * 2 ^ (W + 10 + Mag + 4) := by
+      rw [Rat.cast_def x]; push_cast; field_simp
+    rw [this] at h; linarith
+  obtain ⟨h₁, h₂⟩ := trig_reduce (S := W + 10) hMag (by omega) hx hq
+  have h := quadrantQ_holds (by omega) h₁ h₂ (quarterQ (W + 10 + Mag + 4) (nearDiv (x.num * 2 ^ (W + 10 + Mag + 4)) x.den) + shift)
+  unfold trigCore
+  dsimp only
+  convert h using 2
+  push_cast; ring
 
 end Libq
