@@ -4,10 +4,10 @@ Lean 4 proofs that the math engine gives the same result in every build, and tha
 
 They cover every function that rounds a number: the roots and `hypot`, the trigonometric, exponential and hyperbolic
 functions, the logarithms, the powers, and all their inverses. They also cover the functions of angles in degrees or
-turns, `value_cast` across π, and the sum of two levels. Of the functions of multivectors, two paths of `exp` are
-covered: the integer path stays within its error and always returns, and the parts of the quick pass stay within its
-bounds. Not covered are its other fast tiers, `log` and `sqrt`, whose bounds the code itself computes in doubles;
-random inputs against MPFR test those.
+turns, `value_cast` across π, and the sum of two levels. Of the functions of multivectors, the integer
+path of `exp` is covered: it stays within its error and always returns. So are the quick passes of `exp`, `log` and
+`sqrt`: their parts stay within the bounds. Not covered are the other fast tiers, whose bounds the code itself computes
+in doubles, and the integer paths of `log` and `sqrt`; random inputs against MPFR test those.
 
 | Claim | Proved |
 |---|---|
@@ -117,6 +117,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |
 | `Libq/GaExpCore.lean` | `gaExpCore_holds`: each part of `exp` of a multivector, `e^a (C + S y)` | `ga_exp_core`, `approx_within` |
 | `Libq/GaExpQuick.lean` | `gaQuick_near`, `gaQuick_scaled`, `gaQuick_one`: the parts of the quick pass; `quickSquares_near`, `gaQuickRoot_near`: λ and 1/λ as pairs | `quick_values_of`, `quick_blade`, `quick_squares`, `sqrt_inv`, `quick_bounds` |
+| `Libq/GaLogQuick.lean` | `gaLogScalar_near`, `gaLogAngle_near`, `gaLogBlade_near`: the parts of log; `gaRoots_near`, `gaSqrt_near`: those of sqrt | `quick_logs_of`, `quick_roots_of`, `quick_log_bounds`, `quick_sqrt_rel` |
 | `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddAnswer_far` | `kernels::sinh`, `cosh`, `tanh` |
 | `Libq/HypCall.lean` | `hyp_determinism`, `tanh_determinism` | `sinh_fn`, `cosh_fn`, `tanh_fn` |
 | `Libq/Tan.lean` | `tan_quot`, `tan_move`; `tanQuotient_spec`: the integer path's quotient, or its stand-in | `tan_quotient`, `trig_core` for tan |

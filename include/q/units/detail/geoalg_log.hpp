@@ -548,11 +548,11 @@ namespace q::detail::gaexp
     ddk::dd          IL; // 1/λ, for two blades or more
     bool             Ok; // t is in the kernel's reach: not for s = 0
   };
-  // The bounds. Scalar: half the kernel's, which is its roundings. Blade: the kernel's 3.2·10^-22, and roundings at the
-  // size of its low part, 1.6·10^-7, and of the ratio's.
+  // The bounds. Scalar: half the kernel's, which is its roundings. Blade: the kernel's 3.2·10^-22, and what rounds at
+  // the size of its rest. gaLogScalar_near and gaLogAngle_near (proofs/Libq/GaLogQuick.lean) prove them.
   struct quick_log_bounds
   {
-    static constexpr double Scalar = ddk::up(0.6 * ddk::quick_log::Abs), Blade = ddk::up(6e-22);
+    static constexpr double Scalar = ddk::up(0.6 * ddk::quick_log::Abs), Blade = ddk::up(1.3e-21);
   };
   template <std::size_t N, ddk::dd_type D>
   [[gnu::always_inline]] inline quick_logs quick_logs_of(double s, const std::array<double, N>& y, ddk::dd z, ddk::dd q) noexcept
@@ -575,10 +575,11 @@ namespace q::detail::gaexp
   }
 
   // √x: with w = √((√q + |s|)/2), the scalar part w and the blades yⱼ/2w for s ≥ 0, else λ/2w and w·yⱼ/λ.
-  // Pairs all through, whose errors are a few U²: q's 5(N + 1)²·U² (quickSquares_near) halved, the root's 7U², the sum's
-  // and halving's 3U², halved with them, the second root's 24U² with its inverse, and the products' 6U² each.
+  // Pairs all through, whose errors are a few U²: those of q and z, 5(N + 1)²·U² at most (quickSquares_near), go in by a
+  // quarter and a half; the roots' 7U², an inverse's 24U², and the sum's and the products' 3 to 8U² each. gaRoots_near
+  // and gaSqrt_near (proofs/Libq/GaLogQuick.lean) prove the sum.
   template <std::size_t N>
-  inline constexpr double quick_sqrt_rel = (2.5 * (N + 1) * (N + 1) + 60) * fpk::unit_roundoff2;
+  inline constexpr double quick_sqrt_rel = (4.0 * (N + 1) * (N + 1) + 64) * fpk::unit_roundoff2;
   struct quick_roots
   {
     ddk::dd W, IW2; // w and 1/2w
@@ -602,13 +603,13 @@ namespace q::detail::gaexp
       Fn == closed_fn::log ? quick_log_bounds::Blade : quick_sqrt_rel<F::N> * L::sqrt_part_bound;
     static constexpr bool domain = []
     {
-      if constexpr (!(eng::fp_tier_available && F::has_scalar && F::all_neg && tier_facts<F>::exact_in))
+      if constexpr (!(eng::fp_tier_available && F::has_scalar && F::all_neg && F::N <= 12 && tier_facts<F>::exact_in))
         return false;
       else
         return []<std::size_t... I>(std::index_sequence<I...>)
         {
-          return ((eng::notch_q<num_t<std::tuple_element_t<I, typename F::DP>>> <= 0x1p290) && ...)
-              && L::max_q <= 0x1p600;
+          return ((eng::notch_q<num_t<std::tuple_element_t<I, typename F::DP>>> <= 0x1p100) && ...)
+              && L::max_q <= 0x1p200;
         }(std::make_index_sequence<F::ND>{});
     }();
     template <std::size_t P>
@@ -695,7 +696,7 @@ namespace q::detail::gaexp
       const quick_roots v     {quick_roots_of(s, q)};
       const auto        decide = [&]<class O, bool Inside>(ddk::dd w, O& o)
       {
-        return eng::dd_decide<O, Inside>(w, quick_sqrt_rel<N> * __builtin_fabs(w.Hi) + fpk::tiny, o);
+        return eng::dd_decide<O, Inside, true>(w, quick_sqrt_rel<N> * __builtin_fabs(w.Hi) + fpk::tiny, o);
       };
       ddk::dd scalar{v.W}, factor{v.IW2}, one{0, 0};
       if constexpr (N == 1)
