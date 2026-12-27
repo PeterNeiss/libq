@@ -19,7 +19,7 @@ toc-depth: 2
 
 We propose the functions of `<cmath>` for `std::qty`, the number with a range and a step
 of [*qty: a number whose range and step are part of its
-type*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/num.md) (*the number
+type*](https://github.com/PeterNeiss/libq/blob/v0.17.0/docs/proposal/num.md) (*the number
 paper*). They also take a `std::quantity` [@P3045R10] that holds such a number, as proposed in [*A
 number that knows its range, in
 std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md) (*the
@@ -35,7 +35,7 @@ using angle = qty<"[-8..8] 1/16384 round_half_away">;
 constexpr auto s = std::math::sin(angle{1});         // 0.84149169921875, everywhere
 ```
 
-The [implementation](https://github.com/PeterNeiss/libq/tree/v0.16.0) covers 39 functions.
+The [implementation](https://github.com/PeterNeiss/libq/tree/v0.17.0) covers 39 functions.
 At the resolution of a `double`, `sin`, `exp` and `atan` cost 1.1 to 1.6 times what the C
 library's functions cost, and Lean proofs cover the fast paths.
 

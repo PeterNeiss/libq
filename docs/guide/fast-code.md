@@ -153,7 +153,7 @@ result has. [The math engine](../advanced/math-engine.md#how-it-works) lists
 the limits; they count the bits from the largest result to the notch, so a wide
 range uses them up too. Next to `<cmath>`, the functions run between 2× slower
 and 3× faster onto the input's notch. Onto 2⁻⁵², `sin`, `exp` and `atan` are 1.1–1.6×
-slower; `log` onto 2⁻⁴⁸ is 6× slower.
+slower; `log`, `log2`, `exp2` and `tan` onto 2⁻⁴⁸ are about 2× slower, `log10` and `sqrt` as fast.
 
 - **Name the notch:** `math::sin<per<(1 << 20)>>(x)`. Without one, the result
   gets the input's.

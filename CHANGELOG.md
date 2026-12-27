@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 — 2026-12-27
+
+Faster math: `sqrt` costs what `std::sqrt` costs, and `log`, `log2`, `log10`, `exp2` and
+`tan` onto fine notches take a quarter to half the time they took. `<q/math.hpp>` compiles in less
+than half the instructions. No result changes.
+
+### Upgrading from 0.16.0
+
+Nothing to change.
 
 ### Added
 

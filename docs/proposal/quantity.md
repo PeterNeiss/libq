@@ -18,7 +18,7 @@ toc-depth: 2
 # Abstract
 
 [*qty: a number whose range and step are part of its
-type*](https://github.com/PeterNeiss/libq/blob/v0.16.0/docs/proposal/num.md) (*the
+type*](https://github.com/PeterNeiss/libq/blob/v0.17.0/docs/proposal/num.md) (*the
 number paper*) proposes `std::qty`. This paper asks that `std::quantity` of
 [@P3045R10] can hold such a number:
 
@@ -81,7 +81,7 @@ count of metres*. Only the scale differs, and the scale is in the type.
 
 The listings are regions of programs that run on the fork. There, `quantity` is that of
 mp-units and `qty` an alias of the number type of
-[libq](https://github.com/PeterNeiss/libq/tree/v0.16.0).
+[libq](https://github.com/PeterNeiss/libq/tree/v0.17.0).
 
 **A conversion scales the range. A sum of two units is exact.**
 
