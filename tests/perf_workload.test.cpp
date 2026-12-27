@@ -383,9 +383,12 @@ std::int64_t run_versors() {
         const turner  r{s + a * (e1 * e2) + b * (e1 * e3) + d * (e2 * e3)};
         const vector  p{u * e1 + v * e2 + w * e3};
         const complex y{u + v * (e1 * e2)}, z{w + u * (e1 * e2)};
+        const auto    turned = sandwich(r, p);
+        const auto    ratio  = y / z;
+        // (Compared with values they hardly ever equal, so every part is computed.)
         acc += rotate(r, p) == p;
-        acc += sandwich(r, p).has_value();
-        acc += (y / z).has_value();
+        acc += turned ? *turned == p : 2;
+        acc += ratio ? *ratio == y : 2;
     }
     return acc;
 }

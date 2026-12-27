@@ -148,8 +148,8 @@ auto v = 2_q * si::metre * e1 + si::metre * e2;                // 2 m·e₁ + 1 
 | `squared_norm(x)` | ⟨x x̃⟩₀ = Σ partᵢ · reverse(partᵢ): \|z\|², \|q\|², \|v\|² |
 | `inverse(x)`, `a / b` | α(x) / (x α(x)), α the reverse or the Clifford conjugate, when that is a scalar (below) |
 | `a / s` | each part divided by s, a number or a quantity of one blade |
-| `sandwich(V, x)` | the versor V acting on x, x's grades kept: V x V⁻¹ for an even V (a rotor), V x̂ V⁻¹ for an odd one, so `sandwich(n, v)` reflects v in the plane orthogonal to n; an `expected` when V's norm's grid holds 0, as `inverse` |
-| `rotate(R, x)` | R x R̃ for a rotor R (even, \|R\| = 1 assumed), x's grades kept: no division, never an `expected`; a rounded rotor scales x by \|R\|² |
+| `sandwich(V, x)` | the versor V acting on x, x's grades kept: V x V⁻¹ for an even V (a rotor), V x̂ V⁻¹ for an odd one, so `sandwich(n, v)` reflects v in the plane orthogonal to n; divided once, by V's norm; an `expected` when that norm's grid holds 0, as `inverse` |
+| `rotate(R, x)` | R x R̃ for a rotor R (even, \|R\| = 1 assumed), x's grades kept: no division, never an `expected`; a rounded rotor scales x by \|R\|². Parts that cancel for every R are not in the type, which `R * x * reverse(R)` keeps |
 | `dual(x, I)` | x I⁻¹, for a pseudoscalar unit I that squares to ±1: `dual(u ∧ v, e1 * e2 * e3)` is u × v |
 | `complement(x, I)`, `uncomplement(x, I)` | the right complement within I's blade, A ∧ c(A) = I, without the metric, and its inverse |
 | `regressive(a, b, I)` | the regressive product a ∨ b = c⁻¹(c(a) ∧ c(b)): the join of PGA |
@@ -158,7 +158,9 @@ auto v = 2_q * si::metre * e1 + si::metre * e2;                // 2 m·e₁ + 1 
 
 A division by a grid that holds 0 gives an `std::expected`, as `/` does
 everywhere: `inverse` of a multivector whose norm's grid holds 0 is an
-`expected` with `error::division_by_zero` when it is 0.
+`expected` with `error::division_by_zero` when it is 0. A square is never
+negative, and the norm's grid knows it: with a real part on [1, 10] the inverse of
+a complex number is plain.
 
 ### When `inverse` exists
 
