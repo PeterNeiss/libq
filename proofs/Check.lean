@@ -413,6 +413,20 @@ def check (f : Array String) : Bool := Id.run do
     let bound := if z 2 = 2 then machine.ddTanhBound (d 7) (d 8) hypC hypK x.hi
       else machine.ddHypBound (z 2 = 1) (d 7) (d 8) hypC hypK x.hi v.hi
     return v.hi = d 5 ∧ v.lo = d 6 ∧ bound = d 9
+  | "ga_exp" =>
+    let MagY := (z 1).toNat; let MagL := (z 2).toNat; let KE := (z 3).toNat; let H := (z 4).toNat
+    let a : Option ℚ := if z 5 = 1 then some (mkRat (z 6) (z 7).toNat) else none
+    let zz : ℚ := z 8 / z 9
+    let y : ℚ := mkRat (z 11) (z 12).toNat
+    let part : Option ℚ := if z 10 = 1 then none else some y
+    let W := (z 14).toNat
+    let e := (gaPart MagY MagL KE H (W + 12 + (KE + H + MagY + 2)) a zz part).2
+    let c := gaExpCore MagY MagL KE H a zz part (z 13) e W
+    let hyp : Bool := 1 ≤ MagY ∧ 1 ≤ MagL ∧ 2 ≤ H ∧ H ≤ 2000 ∧ 2 ≤ KE ∧ KE ≤ 2000 ∧ (z 13 = 1 ∨ z 13 = -1) ∧ zz ≤ (4 : ℚ) ^ MagL
+      ∧ (zz < 0 → -zz * (14427 / 10000 : ℚ) ^ 2 ≤ ((H : ℚ) - 2) ^ 2) ∧ a.all (fun a : ℚ => |a| ≤ 65536 ∧ a * (14427 / 10000) ≤ (KE : ℚ) - 2)
+      ∧ |y| ≤ (2 : ℚ) ^ MagY -- what the theorem asks for
+    -- the bound is a double in the code: the same to a few parts in 2^50
+    return hyp ∧ c.value = z 15 ∧ c.scale = z 16 ∧ |(c.error : ℚ) - z 17| ≤ 1 + c.error / 2 ^ 50
   | "h" =>
     let x := mkRat (z 3) (z 4).toNat; let W := (z 5).toNat
     let a := if z 1 = 2 then tanhCore x W else hypCore (z 1 = 1) (z 2).toNat x W

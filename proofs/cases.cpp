@@ -5,6 +5,9 @@
 #include <q/units/levels.hpp>
 #include <q/units/math.hpp>
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -3505,6 +3508,59 @@ void all_terms()
   (terms<Kind, 1200>(std::make_integer_sequence<int, 12>{}), ...);
 }
 
+// ga_exp: ga_exp_core at precision W for a scalar part a, |a| ≤ AMax (none for 0), and one part yⱼ, |yⱼ| ≤ YMax, for
+// each square in Sq: the scalar part of e^x, then the coefficient of each blade.
+template <int AMax, int YMax, auto Sq, int... W>
+void ga_exp_cores(int n)
+{
+  namespace ga = q::detail::gaexp;
+  constexpr std::size_t N    {Sq.size()};
+  constexpr bool        HasA {AMax > 0};
+  constexpr int         MagA {std::max(1, static_cast<int>(std::bit_width(static_cast<unsigned>(AMax))))};
+  constexpr int         MagY {static_cast<int>(std::bit_width(static_cast<unsigned>(YMax)))};
+  constexpr int         MagL {MagY + static_cast<int>(std::bit_width(N)) + 1};
+  constexpr int         KE   {HasA ? static_cast<int>(AMax * 1.4427) + 3 : 2};
+  constexpr auto        plus {std::ranges::count(Sq, 1)};
+  constexpr int         H    {plus > 0 ? static_cast<int>(__builtin_sqrt(static_cast<double>(plus)) * YMax * 1.4427) + 3 : 2};
+  const auto part = [](int most)
+  {
+    const auto den{static_cast<std::int64_t>(rng() >> (24 + below(40))) + 1};
+    const auto x  {(2 * unit01() - 1) * std::ldexp(most, -(below(3) == 0 ? below(40) : 0))};
+    return below(12) == 0 ? wide_rational<1>{wide_sint<1>{0}, wide_sint<1>{1}}
+                          : wide_rational<1>{wide_sint<1>{static_cast<std::int64_t>(x * static_cast<double>(den))}, wide_sint<1>{den}};
+  };
+  const auto put_ratio = [](const auto& v) { put(v.Num); put(v.Den); };
+  while (n-- > 0)
+  {
+    using core = ga::ga_exp_core<1, N, Sq, HasA, MagA, MagY, MagL, KE, H>;
+    core c{};
+    c.A = HasA ? part(AMax) : wide_rational<1>{wide_sint<1>{0}, wide_sint<1>{1}};
+    for (auto& y : c.Y)
+      y = part(YMax);
+    c.Part   = static_cast<std::size_t>(below(static_cast<int>(N)));
+    c.Scalar = below(2) == 0;
+    c.Sign   = below(2) == 0 ? 1 : -1;
+    const auto one = [&]<int P>()
+    {
+      const auto a{c.template run<P>()};
+      std::cout << "ga_exp";
+      for (const std::int64_t i : {std::int64_t{MagY}, std::int64_t{MagL}, std::int64_t{KE}, std::int64_t{H}, std::int64_t{HasA}})
+        put(i);
+      put_ratio(c.A);
+      put_ratio(c.z_exact());
+      put(std::int64_t{c.Scalar});
+      put_ratio(c.Y[c.Part]);
+      for (const std::int64_t i : {std::int64_t{c.Sign}, std::int64_t{P}})
+        put(i);
+      put(a.Value);
+      put(std::int64_t{a.Scale});
+      put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
@@ -3587,6 +3643,12 @@ int main(int argc, char** argv)
   dd_attempts_signed<8, fp_cosh, id<"[0..20] 1/1000000000000000000000000 round_half_even|clamp">>(20);
   dd_attempts_signed<9, fp_tanh, id<"[-1..1] 1/1099511627776 round_toward_zero">>(20);
   dd_attempts_signed<9, fp_tanh, id<"[-2..2] 1/1000000000000000000000000 round_half_even">>(20);
+  using squares = std::array<signed char, 1>;
+  ga_exp_cores<0, 7, squares{-1}, 16, 40, 200>(60), ga_exp_cores<8, 7, squares{-1}, 16, 40>(60); // sin and cos
+  ga_exp_cores<0, 3, squares{1}, 16, 60>(60), ga_exp_cores<20, 20, squares{1}, 16, 33>(60);      // sinh and cosh
+  ga_exp_cores<2, 100, std::array<signed char, 3>{-1, -1, -1}, 16, 40>(60);
+  ga_exp_cores<2, 5, std::array<signed char, 4>{1, -1, -1, 0}, 16, 40>(120);
+  ga_exp_cores<350, 354, squares{1}, 16>(30), ga_exp_cores<700, 9, squares{-1}, 16>(20);         // near the largest double
   hyp_cores<10, 1, 16, 40, 64, 1200>(40), hyp_cores<10, 8, 16, 33, 144>(80), hyp_cores<10, 17, 16, 33, 144>(80);
   using engine::hyp;
   hyp_results<hyp::sinh, id<"[-60..60] 1/1000 round_floor|clamp">, id<"[-6..6] 1/1000">>(100);

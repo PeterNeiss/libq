@@ -34,7 +34,7 @@ theorem tanCore_spec {Mag KMax W : ℕ} (hMag : 1 ≤ Mag) (hW : 16 ≤ W) {x : 
   have shape : ∀ shift, (trigCore Mag shift x (W + KMax + 4)).error ≤ 20
       ∧ (trigCore Mag shift x (W + KMax + 4)).scale = ((W + KMax + 14 : ℕ) : ℤ) := fun shift => by
     unfold trigCore; dsimp only
-    exact ⟨by split_ifs <;> norm_num, by congr 1⟩
+    exact ⟨(quadrantQ_error _ _ _).elim Eq.le fun h => h.le.trans (by norm_num), rfl⟩
   unfold Approx.Holds at s c
   rw [(shape 0).2, zpow_natCast] at s
   rw [(shape 1).2, zpow_natCast] at c

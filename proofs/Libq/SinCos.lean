@@ -215,7 +215,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
   have shape : ∀ V, ((trigCore Mag (turn cosine) x V).error = 20 ∨ (trigCore Mag (turn cosine) x V).error = 18)
       ∧ (trigCore Mag (turn cosine) x V).scale = (V + 10 : ℕ) := fun V => by
     unfold trigCore; dsimp only
-    exact ⟨by split_ifs <;> simp, rfl⟩
+    exact ⟨quadrantQ_error _ _ _, rfl⟩
   -- the last precision
   obtain ⟨V, hV, hV'⟩ := exists_deep W ((if cosine then 2 else 3) * (64 * E))
   have hV'' : W + 128 ≤ V := by split_ifs at hV' <;> omega

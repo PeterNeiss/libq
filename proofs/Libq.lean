@@ -46,6 +46,7 @@ public import Libq.LogB
 public import Libq.LgSum
 public import Libq.Hyperbolic
 public import Libq.HypCore
+public import Libq.GaExpCore
 public import Libq.DDHyp
 public import Libq.HypCall
 public import Libq.Tan
@@ -221,6 +222,10 @@ public import Libq.PiArc
 /-- info: 'Libq.piAtan2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.piAtan2_determinism
+
+/-- info: 'Libq.gaExpCore_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaExpCore_holds
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
