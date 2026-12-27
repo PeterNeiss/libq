@@ -26,7 +26,7 @@
   below. `inverse(x)`, `a / b` and `sandwich(V, x)` are plain, not a `std::expected`, where the type proves the norm other
   than 0: `inverse` of a complex number with its real part in [1, 10].
 - `sandwich(V, x)` and `a / b` of multivectors divide once, at the end, so their denominators are at most the norm. In
-  cycles: `sandwich` of a rotor and a vector 431 (was about 25,000), a reflection 244 (1,300), `z / w` 140 (280).
+  cycles: `sandwich` of a rotor and a vector 430 (was 25,700), a reflection 240 (1,870), `z / w` 140 (580).
 - The type of an exact quotient has a tighter bound on its denominators: between two values on one notch the notch
   cancels, so `x / y` on 1/1024 with |y| ≤ 1 is `<1024>` (was `<1048576>`). The values are the same; more quotients fit
   64-bit fractions, and a chain of them stays narrow.
