@@ -263,6 +263,27 @@ namespace q::math::detail::dd
     return t;
   }
 
+  // quick_asin's steps: for the smaller m² of x² and 1 − x² in 32 parts of an octave of doubles from 2^-13 to 2^-1
+  // (and ½ itself; the first part for all below), the j whose angle jπ/128 is nearest asin m at the part's middle.
+  // j = 1 only where 2m ≥ sin(π/128), so that the high products of d lie within a factor of 2.
+  inline constexpr std::int64_t quick_asin_first = 32 * (1023 - 13);
+  constexpr std::array<std::uint8_t, 385> quick_asin_steps(const std::array<dd, 256>& sine) noexcept
+  {
+    std::array<std::uint8_t, 385> t{};
+    std::size_t                   j{0};
+    for (std::size_t i = 0; i < t.size(); ++i)
+    {
+      const std::uint64_t part{(static_cast<std::uint64_t>(quick_asin_first) + i) << 47};
+      const double        least {std::bit_cast<double>(part)};
+      const double        middle{std::bit_cast<double>(part | std::uint64_t{1} << 46)};
+      // sin²((j + ½)π/128) = (1 − cos((2j + 1)π/128))/2
+      while (j < 32 && 2 * middle > 1 - sine[2 * j + 1 + 64].Hi && 4 * least >= sine[j + 1].Hi * sine[j + 1].Hi)
+        ++j;
+      t[i] = static_cast<std::uint8_t>(j);
+    }
+    return t;
+  }
+
   // Every constant and table, as members of a class template (D is always dd):
   // computed on first use, so a translation unit that never reaches the dd tier pays nothing.
   // (S is a parameter so that GCC cannot fold the initializers early.)
@@ -282,6 +303,7 @@ namespace q::math::detail::dd
     static constexpr std::array<D, 64>     Exp2By4096 = exp2_table<S>(12);
     static constexpr std::array<D, 256>    Sin        = sin_table<S>();
     static constexpr std::array<std::uint8_t, 92> AsinStep = asin_steps(Sin);
+    static constexpr std::array<std::uint8_t, 385> QuickAsinStep = quick_asin_steps(Sin);
     static constexpr D                     PiStep     = scale(Pi, -7); // π/128
     static constexpr std::array<D, 4 * 65> Angle      = angle_points;
     static constexpr std::array<quick_atan_entry, quick_atan_steps + 2> QuickAtan = quick_atan_points;
@@ -1209,11 +1231,12 @@ namespace q::math::detail::dd
   {
     static constexpr double Abs = up(1.3e-20);
   };
+  // Of w·(1 + δ), |δ| far below 2^-34, whose square is dropped: δ joins the low parts.
   template <dd_type D>
-  [[gnu::always_inline]] inline quick_parts quick_log_value(double k, double scale) noexcept
+  [[gnu::always_inline]] inline quick_parts quick_log_of(double w, double delta) noexcept
   {
     using C = consts<D>;
-    const auto             b   {std::bit_cast<std::uint64_t>(k * scale)};
+    const auto             b   {std::bit_cast<std::uint64_t>(w)};
     const std::uint64_t    from{b - quick_log_first};
     const quick_log_entry& r   {C::QuickLog[static_cast<std::size_t>(from >> 44 & 255)]};
     const auto             e   {static_cast<double>(static_cast<std::int64_t>(from) >> 52)};
@@ -1222,8 +1245,53 @@ namespace q::math::detail::dd
     const double           hi  {__builtin_fma(e, C::Ln2Hi, r.Hi)};
     const dd               s   {fast_two_sum(hi, t)};
     const double           t2  {t * t};
-    const double           lo  {__builtin_fma(e, C::Ln2Lo, r.Lo + s.Lo)};
+    const double           lo  {__builtin_fma(e, C::Ln2Lo, r.Lo + s.Lo + delta)};
     return {s.Hi, -0.5 * t, t, __builtin_fma(t2 * t, fpk::horner(t, quick_log_c.C), lo)};
+  }
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_log_value(double k, double scale) noexcept
+  {
+    return quick_log_of<D>(k * scale, -0.0); // (x + −0 is x: no operation)
+  }
+
+  // The inverse hyperbolics of a double x as ln w, w = wh·(1 + δ), δ the low parts over wh by one division beside the
+  // logarithm of wh. quickAsinh_near, quickAcosh_near and quickAtanh_near (proofs/Libq/QuickAHyp.lean) prove the parts'
+  // sum within 5·10^-21; Abs is the roundings of the pair.
+  struct quick_ahyp
+  {
+    static constexpr double Abs = up(1.4e-20);
+  };
+  // asinh |x| = ln(|x| + √(x² + 1)), acosh x = ln(x + √(x² − 1)): h + l = x² ± 1 with an error-free square and sum,
+  // y = √h rounded, r = h − y² + l what it leaves, so the root is y + r/(2y); and wh + wl = |x| + y, error-free.
+  //   δ = (wl + r/(2y))/wh = (wl·2y + r)/(2y·wh).
+  // (acosh 1 has y = 0 and r = 0: the denominator's 2^-1000 makes that δ = 0.)
+  template <bool Cosh, dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_ahyp_value(double k, double scale) noexcept
+  {
+    const double        x   {k * scale};
+    const double        a   {Cosh ? x : __builtin_fabs(x)};
+    const dd            p   {two_prod(a, a)};
+    const dd            h   {Cosh ? fast_two_sum(p.Hi, -1) : two_sum(p.Hi, 1)};
+    const double        y   {fpk::fp_sqrt(h.Hi)};
+    const double        r   {__builtin_fma(-y, y, h.Hi) + (h.Lo + p.Lo)};
+    const dd            w   {two_sum(a, y)};
+    const double        y2  {2 * y};
+    const quick_parts   v   {quick_log_of<D>(w.Hi, __builtin_fma(w.Lo, y2, r) / __builtin_fma(y2, w.Hi, 0x1p-1000))};
+    if constexpr (Cosh)
+      return v;
+    const std::uint64_t sign{std::bit_cast<std::uint64_t>(x) & std::uint64_t{1} << 63};
+    const auto          odd = [&](double z) { return std::bit_cast<double>(std::bit_cast<std::uint64_t>(z) ^ sign); };
+    return {odd(v.P), odd(v.A), v.E, odd(v.Rest)};
+  }
+  // atanh x = ½·ln((1 + x)/(1 − x)), |x| < 1: q the quotient of the high parts, δ what it leaves over the numerator.
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_atanh_value(double k, double scale) noexcept
+  {
+    const double      x{k * scale};
+    const dd          n{fast_two_sum(1, x)}, d{fast_two_sum(1, -x)};
+    const double      q{n.Hi / d.Hi};
+    const quick_parts v{quick_log_of<D>(q, (__builtin_fma(-q, d.Hi, n.Hi) + __builtin_fma(-q, d.Lo, n.Lo)) / n.Hi)};
+    return {0.5 * v.P, 0.5 * v.A, v.E, 0.5 * v.Rest};
   }
 
   // log2 x and log10 x: ln x's parts times c = 1/ln B. P·c.Hi is error-free, and A·E keeps its product for the decision.
@@ -1267,6 +1335,81 @@ namespace q::math::detail::dd
     static constexpr double R   = 0.0173; // ≥ |d.Hi|
     static constexpr double Abs = up(5.35e-22);
   };
+
+  // asin d = d + d³·P(d²), P = 1/6 + 3t/40 + 5t²/112 + 35t³/1152.
+  inline constexpr fpk::poly<4> quick_asin_c = fpk::series<4>(
+    [](int k)
+    {
+      constexpr std::array<fpk::term, 4> c{{{1, 6}, {3, 40}, {5, 112}, {35, 1152}}};
+      return c[static_cast<std::size_t>(k)];
+    });
+
+  // asin and acos of a double x as above, but for the choice of θ = jπ/128: the first bits of the smaller of x² and
+  // 1 − x² give |j| (quick_asin_steps), so the table is read while the root runs. j carries the sign of x.
+  //   h + l = 1 − x², y = √h rounded, the root is y + r/(2y) with r = h − y² + l,
+  //   d = x·cos θ − (y + r/(2y))·sin θ = dh + dl, dh the difference of the high products, exact (Sterbenz, or j = 0),
+  //   asin x = θ + dh + (dl·(1 + t/2) + dh·t·P(t)), t = dh².
+  // quickArc_near (proofs/Libq/QuickArc.lean) proves the parts' sum within 1.45·10^-21.
+  struct quick_asin
+  {
+    static constexpr double Abs = up(1.5e-21);
+  };
+  template <bool Acos, dd_type D>
+  [[gnu::always_inline]] inline quick_parts quick_arc_value(double k, double scale) noexcept
+  {
+    using C = consts<D>;
+    const auto          bits = [](double z) { return static_cast<std::int64_t>(std::bit_cast<std::uint64_t>(z)); };
+    const double        x   {k * scale};
+    const dd            p   {two_prod(x, x)};
+    const dd            h   {fast_two_sum(1, -p.Hi)};
+    const std::int64_t  high{-static_cast<std::int64_t>(bits(h.Hi) < bits(p.Hi))}; // all ones: |x| > √½
+    const std::int64_t  least{std::min(bits(p.Hi), bits(h.Hi)) >> 47};
+    const std::int64_t  part{std::max(least, quick_asin_first) - quick_asin_first};
+    const std::int64_t  step{C::QuickAsinStep[static_cast<std::size_t>(part)]};
+    const std::int64_t  size{((step ^ high) - high) + (high & 64)}; // step, or 64 − step
+    const std::int64_t  neg {bits(x) >> 63};
+    const std::int64_t  j   {(size ^ neg) - neg};
+    const D&            s   {C::Sin[static_cast<std::size_t>(j & 255)]};
+    const D&            c   {C::Sin[static_cast<std::size_t>((j + 64) & 255)]};
+    const double        y   {fpk::fp_sqrt(h.Hi)};
+    const double        r   {__builtin_fma(-y, y, h.Hi) + (h.Lo - p.Lo)};
+    const double        yl  {r / __builtin_fma(2, y, 0x1p-1000)};
+    const dd            p1  {two_prod(x, c.Hi)}, p2{two_prod(y, s.Hi)};
+    const double        dh  {p1.Hi - p2.Hi};
+    const double        dl  {__builtin_fma(x, c.Lo, p1.Lo - p2.Lo) - __builtin_fma(y, s.Lo, yl * s.Hi)};
+    const double        t   {dh * dh};
+    const double        side{Acos ? -1.0 : 1.0};
+    const double        n   {static_cast<double>(Acos ? 64 - j : j)};
+    const dd            q   {two_prod(n, C::PiStep.Hi)};
+    const dd            v   {fast_two_sum(q.Hi, side * dh)};
+    const double        e   {__builtin_fma(dl, 0.5 * t, dl)};
+    return {v.Hi, side * (dh * t), fpk::horner(t, quick_asin_c.C),
+            v.Lo + (q.Lo + __builtin_fma(n, C::PiStep.Lo, side * e))};
+  }
+
+  // x^e = e^(e·ln x) for doubles x > 0 and e, |e·ln x| ≤ 700: ln x = P + l and e·P = yh + yp, error-free, so the
+  // exponent is yh + (e·l + yp). k, the nearest multiple of ln 2/4096, comes from that sum rounded.
+  // quickPow_near (proofs/Libq/QuickPow.lean) proves the parts' sum within 1.04·10^-19 + 1.01·10^-20·|e| of the result
+  // for |e| ≤ 2^33: the logarithm's rest rounds at e times its size.
+  template <dd_type D>
+  struct quick_power
+  {
+    quick_parts V;
+    double      Y; // e·ln x, rounded
+  };
+  template <dd_type D>
+  [[gnu::always_inline]] inline quick_power<D> quick_pow_value(double x, double e) noexcept
+  {
+    using C = consts<D>;
+    const quick_parts l {quick_log_of<D>(x, -0.0)};
+    const double      y {e * (l.P + __builtin_fma(l.A, l.E, l.Rest))};
+    constexpr double  c1{C::Ln2By4096[1] + C::Ln2By4096[2]};
+    const double      nm{__builtin_fma(y, inv_ln2_by_4096, 0x1.8p52)};
+    const double      n {nm - 0x1.8p52};
+    const dd          h {two_prod(e, l.P)};
+    const double      yl{__builtin_fma(e, __builtin_fma(l.A, l.E, l.Rest), h.Lo)};
+    return {quick_exp_of<D>(nm, __builtin_fma(-n, C::Ln2By4096[0], h.Hi) + __builtin_fma(-n, c1, yl)), y};
+  }
 
   struct lean : kernels<lean>
   {

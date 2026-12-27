@@ -743,4 +743,22 @@ TEST(GeoalgExpTest, flags_over_a_named_output) {
     EXPECT_TRUE(std::get<1>(down.parts()) == 0.841_q * i && std::get<1>(up.parts()) == 0.842_q * i);
 }
 
+// Domains whose result comes near the largest double: the integer path's error bound, up to 2^20 times the result's,
+// was infinite there, and exp did not return.
+TEST(GeoalgExpTest, domains_near_the_largest_double) {
+    using O = id<"[-1000..1000] 1/16 clamp|round_half_even">;
+    driver.IntegerOnly = true;
+    // e^(a + b γ₀) = e^a cosh b + e^a sinh b γ₀
+    const auto split = math::exp<O>(id<"[-350..350] 1/16">{1} * one + id<"[-354..354] 1/16">{1} * g0);
+    EXPECT_TRUE(std::get<0>(split.parts()) == 4.1875_q); // 4.1945
+    EXPECT_TRUE(std::get<1>(split.parts()) == 3.1875_q * g0); // 3.1945
+    const auto small = math::exp<O>(id<"[-350..350] 1/16">{-350} * one + id<"[-354..354] 1/16">{354} * g0);
+    EXPECT_TRUE(std::get<0>(small.parts()) == 27.3125_q); // e⁴/2 = 27.299
+    // e^(a + b i) = e^a cos b + e^a sin b i
+    const auto turn = math::exp<O>(id<"[-700..708] 1/16">{2} * one + id<"[-8..8] 1/16">{3} * i);
+    EXPECT_TRUE(std::get<0>(turn.parts()) == -7.3125_q); // -7.3151
+    EXPECT_TRUE(std::get<1>(turn.parts()) == 1.0625_q * i); // 1.0427
+    driver.IntegerOnly = false;
+}
+
 } // namespace q::units::geoalg_exp_tests

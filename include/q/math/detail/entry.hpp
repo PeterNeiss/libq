@@ -316,6 +316,42 @@ namespace q::math::detail::entry
       return false;
   }
 
+  // The root of a cube, for outputs that the double tier serves (the dd tier looks for one itself). As known_hypot and
+  // known_pow, which take two inputs, under any rounding mode (tiers.hpp).
+  struct known_cube
+  {
+  };
+  template <num_like Out, known_cube, num_like In>
+  [[gnu::always_inline]] inline bool known_attempt([[maybe_unused]] const In& x, [[maybe_unused]] Out& out) noexcept
+  {
+#ifndef LIBQ_MATH_NO_FP
+    if constexpr (engine::fp_tier<Out, engine::fp_cbrt, In>)
+      return engine::store_double(engine::double_cbrt(engine::exact_double(x)), out);
+#endif
+    return false;
+  }
+
+  template <num_like Out, num_like InX, num_like InY>
+  [[gnu::always_inline]] inline bool known_hypot([[maybe_unused]] const InX& x, [[maybe_unused]] const InY& y,
+                                                 [[maybe_unused]] Out& out) noexcept
+  {
+#ifndef LIBQ_MATH_NO_FP
+    if constexpr (engine::fp_tier<Out, engine::fp_hypot, InX, InY>)
+      return engine::store_double(engine::double_hypot(engine::exact_double(x), engine::exact_double(y)), out);
+#endif
+    return false;
+  }
+  template <num_like Out, num_like InE>
+  [[gnu::always_inline]] inline bool known_pow([[maybe_unused]] double b, [[maybe_unused]] const InE& e,
+                                               [[maybe_unused]] Out& out) noexcept
+  {
+#ifndef LIBQ_MATH_NO_FP
+    if constexpr (engine::fp_tier<Out, engine::fp_pow, InE>)
+      return engine::store_double(engine::double_pow(b, engine::exact_double(e)), out);
+#endif
+    return false;
+  }
+
   // The tiers at run time: the double kernel (when FP), the double-double kernel (when DD), the integer path.
   // A fast tier stores a decided result and returns true; what runs after the first is cold.
   // Constant evaluation and math::driver.IntegerOnly take the integer path.
@@ -725,7 +761,7 @@ namespace q::math::detail::entry
   LIBQ_ENGINE_UNARY(cosh, one_at_zero, true, "", engine::in_max<In> <= 700, cores::cosh<In, engine::exp_out_kmax<Out, In>>)
   LIBQ_ENGINE_UNARY(tanh, zero_at_zero, true, "", engine::in_max<In> <= 300, cores::tanh<In>)
   LIBQ_ENGINE_UNARY(asinh, zero_at_zero, true, "", engine::in_max<In> <= 0x1p500, cores::ahyp<In, engine::ahyp::asinh>)
-  LIBQ_ENGINE_UNARY(cbrt, zero_at_zero, true, "", true, cores::cbrt<In>)
+  LIBQ_ENGINE_UNARY(cbrt, known_cube{}, true, "", true, cores::cbrt<In>)
   LIBQ_ENGINE_UNARY(log, zero_at_one, (lower_of<In0> > 0), "input must be strictly positive", true, cores::log<In>)
   LIBQ_ENGINE_UNARY(log2, (known_powers{2, true}), (lower_of<In0> > 0), "input must be strictly positive", true, cores::log2<In>)
   LIBQ_ENGINE_UNARY(log10, (known_powers{10, true}), (lower_of<In0> > 0), "input must be strictly positive", true, cores::log10<In>)
@@ -871,7 +907,7 @@ namespace q::math::detail::entry
                             (engine::fp_tier<Out, engine::fp_hypot, InX, InY> && engine::in_max<InX> <= 0x1p500
                              && engine::in_max<InY> <= 0x1p500),
                             (engine::dd_tier<Out, InX, InY>),
-                            false,
+                            (known_hypot<Out>(x, y, r)),
                             (engine::fp_attempt_hypot<Out>(x, y, r)),
                             (engine::dd_attempt_hypot<Out>(x, y, r)),
                             engine::evaluate<Out, engine::start_bits<Out>>(
@@ -938,7 +974,7 @@ namespace q::math::detail::entry
                             (engine::fp_tier<Out, engine::fp_pow, InB, InE>
                              && (engine::fp_exact_input<InB> || engine::in_max<InE> <= 0x1p40)),
                             (engine::dd_tier<Out, InB, InE> && engine::in_max<InE> <= 0x1p62),
-                            false,
+                            (known_pow<Out>(engine::exact_double(base), exp, r)),
                             (engine::fp_attempt_pow<Out>(base, exp, r)),
                             (engine::dd_attempt_pow<Out>(base, exp, r)),
                             integer())
@@ -981,7 +1017,7 @@ namespace q::math::detail::entry
           Out,
           (!grid_base<Base> && engine::fp_tier<Out, engine::fp_pow_base, In> && engine::in_max<In> <= 1000),
           (!grid_base<Base> && engine::dd_tier<Out, In> && engine::in_max<In> <= 700),
-          (known_attempt<Out, one_at_zero>(x, r)),
+          (known_pow<Out>(static_cast<double>(Base), x, r)),
           (engine::fp_attempt_pow_base<Out, Base>(x, r)),
           (engine::dd_attempt_pow_base<Out, Base>(x, r)),
           engine::evaluate<Out, engine::start_bits<Out>>(core{engine::exact_base<Base>(), engine::exact_input(x)}))

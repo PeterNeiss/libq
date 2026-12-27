@@ -71,15 +71,12 @@ end Machine
 
 /-! ## The reduction -/
 
-/-- **The reduced argument**: one rounding, at its own size. -/
-theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) :
-    |b.quickExpRest x| ≤ 8.4615e-5 ∧ |b.quickExpRest x - (x - b.quickExpSteps x * (log 2 / 4096))| ≤ 8.4615e-5 * U + 1.3e-23
-      ∧ |b.quickExpSteps x| ≤ 4142500 := by
+/-- k is within half a step of 4096·x/ln 2, and a little. -/
+theorem quickExpSteps_near (b : Build) {x : ℝ} (hx' : |x| ≤ 700) :
+    |x - b.quickExpSteps x * (log 2 / 4096)| ≤ 1 / 2 * (log 2 / 4096) + 2 * U * |x| ∧ |((b.quickExpSteps x : ℤ) : ℝ)| ≤ 4137001 := by
   have h₁ := log_two_gt_d9
   have h₂ := log_two_lt_d9
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   have near : |x * (invLn4096 : ℚ) - b.quickExpSteps x| ≤ 1 / 2 := by
     refine magic_near b ?_
     have i : |((invLn4096 : ℚ) : ℝ)| ≤ 5910 := by norm_num [invLn4096, abs_le]
@@ -100,11 +97,40 @@ theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 
     have a₁ : |(x * (invLn4096 : ℚ) - k) * C| ≤ 1 / 2 * C := by rw [abs_mul, abs_of_pos C₀]; gcongr
     have a₂ : |x * ((invLn4096 : ℚ) * C - 1)| ≤ |x| * (2 * U) := by rw [abs_mul]; gcongr
     rw [e]; refine (abs_sub _ _).trans ?_; linarith
-  have K : |(k : ℝ)| ≤ 4137001 := by
-    have a : |x * ((invLn4096 : ℚ) : ℝ)| ≤ 700 * 5909.4 := abs_mul_le hx' (by norm_num [invLn4096, abs_le])
-    have := abs_sub (x * ((invLn4096 : ℚ) : ℝ)) (x * (invLn4096 : ℚ) - k)
-    rw [show x * ((invLn4096 : ℚ) : ℝ) - (x * (invLn4096 : ℚ) - k) = k by ring] at this
-    linarith
+  refine ⟨q, ?_⟩
+  have a : |x * ((invLn4096 : ℚ) : ℝ)| ≤ 700 * 5909.4 := abs_mul_le hx' (by norm_num [invLn4096, abs_le])
+  have := abs_sub (x * ((invLn4096 : ℚ) : ℝ)) (x * (invLn4096 : ℚ) - k)
+  rw [show x * ((invLn4096 : ℚ) : ℝ) - (x * (invLn4096 : ℚ) - k) = k by ring] at this
+  linarith
+
+/-- ln 2/4096 against its first part and the rest in one double. -/
+theorem quickLn_near : |log 2 / 4096 - ((lnPart 0 : ℚ) + (quickLn : ℚ))| ≤ 2.9e-30 := by
+  have h₁ := log_two_gt_d9
+  have h₂ := log_two_lt_d9
+  obtain ⟨-, -, -, -, -, -, -, -, p₇, -⟩ := ln_parts
+  set C := log 2 / 4096
+  have e : |((lnPart 1 : ℚ) : ℝ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ) - (quickLn : ℚ)| ≤ 2.85e-30 := by
+    rw [abs_le]; constructor <;> norm_num [lnPart, quickLn]
+  have := abs_add_le (C - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ)))
+    (((lnPart 1 : ℚ) : ℝ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ) - (quickLn : ℚ))
+  rw [show C - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ))
+    + (((lnPart 1 : ℚ) : ℝ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ) - (quickLn : ℚ)) = C - ((lnPart 0 : ℚ) + (quickLn : ℚ)) by
+      ring] at this
+  norm_num at p₇ e this ⊢; linarith
+
+/-- **The reduced argument**: one rounding, at its own size. -/
+theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) :
+    |b.quickExpRest x| ≤ 8.4615e-5 ∧ |b.quickExpRest x - (x - b.quickExpSteps x * (log 2 / 4096))| ≤ 8.4615e-5 * U + 1.3e-23
+      ∧ |b.quickExpSteps x| ≤ 4142500 := by
+  have h₁ := log_two_gt_d9
+  have h₂ := log_two_lt_d9
+  have hU := U_val
+  have hη := η_pos
+  have hη' := η_le_200
+  obtain ⟨q, K⟩ := quickExpSteps_near b hx'
+  set k := b.quickExpSteps x with hk
+  set C := log 2 / 4096 with hC
+  have C₀ : 0 < C := by linarith
   have K' : |k| ≤ 4142500 := by
     have : |(k : ℝ)| ≤ 4142500 := by linarith
     rw [← Int.cast_abs] at this
@@ -113,17 +139,8 @@ theorem quickExpRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 
     have := short_double (k := k) (m := 0x58b90bfb) (e := -43)
       (by rw [abs_of_pos (by norm_num : (0 : ℤ) < 0x58b90bfb)]; omega) (by norm_num)
     convert this using 2; norm_num [lnPart]
-  obtain ⟨-, -, -, -, -, -, -, -, p₇, -⟩ := ln_parts
-  rw [← hC] at p₇
-  have parts : |C - ((lnPart 0 : ℚ) + (quickLn : ℚ))| ≤ 2.9e-30 := by
-    have e : |((lnPart 1 : ℚ) : ℝ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ) - (quickLn : ℚ)| ≤ 2.85e-30 := by
-      rw [abs_le]; constructor <;> norm_num [lnPart, quickLn]
-    have := abs_add_le (C - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ)))
-      (((lnPart 1 : ℚ) : ℝ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ) - (quickLn : ℚ))
-    rw [show C - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ))
-      + (((lnPart 1 : ℚ) : ℝ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ) - (quickLn : ℚ)) = C - ((lnPart 0 : ℚ) + (quickLn : ℚ)) by
-        ring] at this
-    norm_num at p₇ e this ⊢; linarith
+  have parts := quickLn_near
+  rw [← hC] at parts
   have s₁ : C / 4294967296 ≤ C - (lnPart 0 : ℚ) := by
     have := (abs_le.1 parts).1; norm_num [lnPart, quickLn] at this ⊢; linarith
   have s₂ : C - (lnPart 0 : ℚ) ≤ C / 536870912 := by

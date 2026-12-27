@@ -374,13 +374,6 @@ theorem arcStep_angle (b : Build) {a w : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) 
 
 /-! ## d = a·cos θ − w·sin θ -/
 
-theorem rnd_bound (b : Build) {x X : ℝ} (h : |x| ≤ X) : |b.rnd x - x| ≤ U * X + η ∧ |b.rnd x| ≤ (1 + U) * X + η := by
-  have e := b.rnd_err x
-  have : U * |x| ≤ U * X := mul_le_mul_of_nonneg_left h U_pos.le
-  refine ⟨by linarith, ?_⟩
-  have := abs_sub_abs_le_abs_sub (b.rnd x) x
-  nlinarith
-
 /-- The low part of d as the code adds it. -/
 noncomputable def arcDl (b : Build) (a w s c : DD ℝ) : ℝ :=
   let p1 := b.twoProd a.hi c.hi
