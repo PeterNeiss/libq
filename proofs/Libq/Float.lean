@@ -281,6 +281,14 @@ theorem rnd_mul_zpow {x : ℝ} (hx : IsDouble x) (k : ℤ) : |b.rnd (x * 2 ^ k) 
 
 end Build
 
+/-- The rounding of a value within X, and its size. -/
+theorem rnd_bound (b : Build) {x X : ℝ} (h : |x| ≤ X) : |b.rnd x - x| ≤ U * X + η ∧ |b.rnd x| ≤ (1 + U) * X + η := by
+  have e := b.rnd_err x
+  have : U * |x| ≤ U * X := mul_le_mul_of_nonneg_left h U_pos.le
+  refine ⟨by linarith, ?_⟩
+  have := abs_sub_abs_le_abs_sub (b.rnd x) x
+  nlinarith
+
 /-! ## A build exists
 
 The nearest multiple of `x`'s spacing is a nearest double: the doubles nearer 0 than the binade are farther away. -/

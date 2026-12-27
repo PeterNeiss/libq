@@ -39,7 +39,7 @@ change to a decision step, a kernel or a bound in the C++ fails `check.sh` until
 - `wide_int` is an integer: its width holds every value.
 - GCC keeps the build rules of [determinism.md](../docs/advanced/determinism.md#the-build-rules).
 - No overflow, infinity or NaN: a double has no largest exponent here. In the code those fail the decisions' tests.
-- An exact result is stored correctly rounded (`store_exact`).
+- An exact result is stored correctly rounded (`store_exact`, `store_double`).
 
 ## What the theorems cover
 
@@ -101,6 +101,9 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/QuickAtan.lean` | `quickAtanTable_near`, `quickAtanIndex_near`: the points and their choice; `quickAtanParts_err`, `quickAtan_err` | `quick_atan_table`, `quick_atan_value` |
 | `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err`, `quickLog_err` | `quick_log_table`, `quick_log_value` |
 | `Libq/QuickLogB.lean`, `Exp2Call.lean`, `QuickTan.lean` | the quick kernels of `log2` and `log10`, `exp2`, and `tan`, and the calls with them; `quickExp2_all` is in `QuickExp.lean` | `quick_logb_value`, `quick_exp2_value`, `quick_tan_value` |
+| `Libq/QuickAHyp.lean` | `quickAsinh_near`, `quickAcosh_near`, `quickAtanh_near`: a logarithm whose argument's error goes into its rest; `QuickUse.answer`: what the calls of these share | `quick_log_of`, `quick_ahyp_value`, `quick_atanh_value` |
+| `Libq/QuickArc.lean` | `quick_step_angle`: the angle from the first bits of x² and 1 − x²; `quickArc_near` | `quick_asin_steps`, `quick_arc_value` |
+| `Libq/QuickPow.lean` | `quickPowRest_err`: the exponent less its steps of ln 2/4096; `quickPow_near` | `quick_pow_value` |
 | `Libq/LgSum.lean` | `lgSumCore_holds` | `lg_sum_core` |
 | `Libq/DDExp.lean` | `leanExp_err`, `fullExp_err` | `exp_reduce`, `lean::exp_value`, `full::exp_value` |
 | `Libq/DDLog.lean` | `leanLog_err`, `fullLog_err` | `log_reduce`, `lean::log_of`, `full::log_of` |
@@ -119,6 +122,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/PowDD.lean` | `ddPow_result`, `ddPowBase_result` | `dd_attempt_pow`, `dd_attempt_pow_base` |
 | `Libq/PowCore.lean` | `powCore_spec`; `exactPow_spec`: an exact power is the true value | `pow_core`, `exact_pow`, `exact_root` |
 | `Libq/PowCall.lean` | `pow_determinism`, `powBase_determinism` | `pow_fn`, `pow_base_fn` |
+| `Libq/ExactDouble.lean` | `cbrt_known`, `hypot_known`, `pow_known`: an exact result found in doubles is the integer path's | `double_cbrt`, `double_hypot`, `double_pow` |
 | `Libq/Roots.lean` | `iroot_spec`: the integer roots are floor roots, at every size | `isqrt64`, `icbrt64`, `iroot128`, `iroot` |
 | `Libq/RootCore.lean` | `sqrtCore_holds`, `cbrtCore_holds`; `rootLike_determinism`, their frame | `sqrt_core`, `cbrt_core`, `sqrt_exact_q` |
 | `Libq/Sqrt.lean` | `sqrt_kernel`, `hypot_kernel`, `ddSqrt_err`, `ddHypot_result` | `fp_sqrt`, `fp_hypot`, `dd::sqrt`, `dd::hypot`, their attempts |
