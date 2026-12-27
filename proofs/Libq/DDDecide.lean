@@ -100,7 +100,7 @@ theorem ddFactor_spec (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q <
   have qr : (1 : ℝ) ≤ o.q := by exact_mod_cast o.hq
   have pb : (o.p : ℝ) ≤ 2 ^ 256 := by exact_mod_cast p₁.le
   have qb : (o.q : ℝ) ≤ 2 ^ 256 := by exact_mod_cast q₁.le
-  have f₀ : 0 < o.factor := by unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   have qa : |(o.q : ℝ)| = o.q := abs_of_pos (by linarith)
   obtain ⟨r₁, r₂⟩ := ratio_near b (n := o.q) (d := o.p) (e := 2) (f := 2) (g := 4) a₁ c₁ (.inr (by rw [qa]; exact qr)) pr pb
     (by rw [qa]; exact a₂) c₂ (by norm_num) (by norm_num) (by norm_num)
@@ -469,7 +469,7 @@ theorem decide_of_near {o : Out} {y : ℝ} {j : ℤ} (sound : ∀ y', |o.index y
     {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1) (hn : 2 * a.error * 2 ^ (-a.scale) * o.factor ≤ U / 2) :
     (o.decide a).isSome := by
   obtain ⟨l₁, l₂⟩ := ha.le
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j :=
     fun n h' => by
       rw [o.exactIndex_eq]
@@ -543,7 +543,7 @@ theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : �
   rw [e]
   obtain ⟨t, -⟩ := quickIndex_near b p₁ q₁ hd d₁ d₂
   set f := o.factor with hf
-  have f₀ : 0 < f := by have := o.hp; have := o.hq; rw [hf]; unfold Out.factor; positivity
+  have f₀ : 0 < f := hf ▸ o.factor_pos
   obtain ⟨r₁, r₂⟩ := quickIndex_parts b hd d₁ d₂
   rw [t]
   have lf : 5 * U * |v.lo * f| ≤ bound * f := by rw [abs_mul, abs_of_pos f₀, ← mul_assoc]; gcongr
@@ -619,7 +619,7 @@ theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) 
   rw [Option.some.injEq] at hs
   have hδ := hidx h₂
   have cge := ddFactor_ge b p₁ q₁
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   set c := b.rnd (3 / 2 * (b.ddFactor o).hi)
   have M : bound * o.factor ≤ 44 := by
     have h₄ : 1.49 * (bound * o.factor) ≤ bound * c := by
@@ -656,7 +656,7 @@ theorem decide_past {o : Out} {y : ℝ} (hp : o.policy = .clamp) (h : o.index y 
     {a : Approx} (ha : a.Holds y) (he : a.error ≠ 2 ^ 64 - 1) (hn : 2 * a.error * 2 ^ (-a.scale) * o.factor ≤ U / 2) :
     (o.decide a).isSome := by
   obtain ⟨l₁, l₂⟩ := ha.le
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) →
       (o.index y < o.first - 2 → o.exactIndex n a.scale < o.first) ∧ (o.last + 2 < o.index y → o.last < o.exactIndex n a.scale) :=
     fun n h' => by

@@ -38,6 +38,11 @@ theorem le_two_pow {c : ℝ} (k : ℕ) {n : ℕ} (h : k ≤ n) (hc : c ≤ 2 ^ k
 def IsDouble (x : ℝ) : Prop := ∃ m e : ℤ, |m| < 2 ^ 53 ∧ -1074 ≤ e ∧ x = m * 2 ^ e
 
 theorem isDouble_zero : IsDouble 0 := ⟨0, 0, by norm_num, by norm_num, by simp⟩
+theorem isDouble_one : IsDouble 1 := ⟨1, 0, by norm_num, by norm_num, by simp⟩
+
+/-- The bounds' least doubles. -/
+theorem tiny_eq : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+theorem tiny250_eq : (1 / 2 ^ 250 : ℝ) = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
 
 theorem IsDouble.neg {x : ℝ} (h : IsDouble x) : IsDouble (-x) := by
   obtain ⟨m, e, hm, he, rfl⟩ := h

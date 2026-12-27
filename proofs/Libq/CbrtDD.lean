@@ -402,7 +402,7 @@ theorem leanCbrtCore_err (b : Build) {t f : DD ℝ} {c τ : ℝ} (ot : t.Ok) (τ
   have q₂ : |p.lo| ≤ 1.00421 * U := by tri
   have P := abs_le.1 q₁
   have ph : |p.hi - 1| ≤ 0.0041501 := by rw [abs_le]; constructor <;> linarith
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have uhd : IsDouble (p.hi - 1) := by
     refine p₁.sub_of_le one ?_ ?_
     · rw [abs_of_pos (by linarith : 0 < p.hi)]; linarith

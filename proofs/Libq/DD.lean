@@ -1055,7 +1055,6 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
       rw [one_div, ← zpow_natCast, ← zpow_neg]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     linarith
   have yh₀ : y.hi ≠ 0 := by intro h; rw [h, abs_zero] at y₀; norm_num at y₀
-  have X := abs_nonneg x.hi
   unfold Machine.ddDiv
   dsimp only
   have i₁ := b.rnd_err (1 / y.hi)
@@ -1073,22 +1072,17 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
   have q₀ := b.rnd_err (x.hi * I)
   have xI : |x.hi * I| ≤ 2.0001 * |x.hi| := by rw [abs_mul, mul_comm]; gcongr
   set q := b.rnd (x.hi * I)
-  have q₁ := abs_sub_abs_le_abs_sub q (x.hi * I)
   have q₂ : |q * y.hi - x.hi| ≤ 2.01 * U * |x.hi| + 5 * η := by
-    have e : q * y.hi - x.hi = (q - x.hi * I) * y.hi + x.hi * (I * y.hi - 1) := by ring
     have h₁ : |x.hi * (I * y.hi - 1)| ≤ |x.hi| * (1.001 * U) := by rw [abs_mul]; gcongr
     have h₂ : |I| * |y.hi| ≤ 1 + 1.001 * U := by
       rw [← abs_mul]
-      have := abs_sub_abs_le_abs_sub (I * y.hi) 1
-      rw [abs_one] at this; linarith
+      tri
     have h₃ : |(q - x.hi * I) * y.hi| ≤ U * (|x.hi| * (1 + 1.001 * U)) + η * 5 := by
       rw [abs_mul]
       calc _ ≤ (U * |x.hi * I| + η) * |y.hi| := by gcongr
         _ = U * (|x.hi| * (|I| * |y.hi|)) + η * |y.hi| := by rw [abs_mul]; ring
         _ ≤ _ := by gcongr
-    rw [e]
-    refine (abs_add_le _ _).trans ?_
-    rw [hU] at *; linarith
+    tri
   have qy : |q * y.lo| ≤ U * |q * y.hi| := by
     rw [abs_mul, abs_mul]
     calc _ ≤ |q| * (U * |y.hi|) := by gcongr; exact hy.small
@@ -1123,8 +1117,7 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
   have q₄ : 0.1999 * |x.hi| ≤ |x.hi * I| := by
     have h₁ : 1 - 1.001 * U ≤ |I| * |y.hi| := by
       rw [← abs_mul]
-      have := abs_sub_abs_le_abs_sub 1 (I * y.hi)
-      rw [abs_one, abs_sub_comm] at this; linarith
+      tri
     have h₂ : |I| * |y.hi| ≤ |I| * 5 := by gcongr
     have h₃ : 0.1999 ≤ |I| := by rw [hU] at h₁; linarith
     rw [abs_mul, mul_comm]; gcongr
@@ -1134,11 +1127,6 @@ theorem ddDiv_small {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : |x.hi| ≤ 1 
   obtain ⟨f₁, f₂⟩ := b.fastTwoSum_rnd (b.rnd_double (x.hi * I)) l
   refine ⟨f₁, ?_⟩
   rw [f₂]
-  refine (abs_add_le _ _).trans ?_
-  change |q| + _ ≤ _
-  have e : (1 : ℝ) / 2 ^ 190 = 1024 * (1 / 2 ^ 200) := by norm_num
-  rw [e]
-  generalize (1 : ℝ) / 2 ^ 200 = σ at *
   tri
 
 /-! ## Scaling by a power of two -/

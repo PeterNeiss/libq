@@ -209,7 +209,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     · calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-122 : ℤ) := by gcongr <;> [norm_num; omega]
         _ ≤ 0.05 * 2 ^ (-109 : ℤ) := by norm_num
         _ ≤ _ := by gcongr; exact (kernel hb b).2
-    · have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    · have f₀ := o.factor_pos.le
       calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * o.factor := by gcongr
         _ ≤ 2 * 20 * 2 ^ (-147 : ℤ) := width_le (t.hdd hb).2.2 (by norm_num) (by omega)
         _ ≤ _ := by rw [U_val]; norm_num

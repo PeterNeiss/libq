@@ -348,7 +348,6 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
       rw [na, ca, hτ, hZ]; push_cast; field_simp
     rw [quot] at t₁
     have τZ : |τ * Z| = |τ| * Z := by rw [abs_mul, abs_of_pos Z₀]
-    have t₂ : |τ| * Z ≤ |(t : ℝ)| + 1 := by tri
     have t₃ : |(t : ℝ)| ≤ |τ| * Z + 1 := by tri
     -- 1 + |t| in 1/256
     set P : ℕ := 2 ^ (S - 8) with hP
@@ -358,12 +357,11 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     set a : ℕ := t.natAbs / P + 257 with ha
     have a₁ : 256 * (1 + |τ|) ≤ a := by
       have h := Nat.lt_div_mul_add (a := t.natAbs) Pn
-      have h : t.natAbs + 1 ≤ t.natAbs / P * P + P := h
       have h : |(t : ℝ)| + 1 ≤ ((t.natAbs / P : ℕ) : ℝ) * P + P := by rw [← na]; exact_mod_cast h
       rw [ha]; push_cast
       have : 256 * |τ| * P ≤ (((t.natAbs / P : ℕ) : ℝ) + 1) * P := by
         calc 256 * |τ| * P = |τ| * Z := by rw [← PZ]; ring
-          _ ≤ _ := by linarith
+          _ ≤ _ := by tri
       have := le_of_mul_le_mul_right this (by linarith)
       linarith
     have a₂ : (a : ℝ) ≤ 256 * (1.004 + |τ|) := by

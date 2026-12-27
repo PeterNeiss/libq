@@ -49,6 +49,10 @@ instance (o : Out) : Decidable o.Dyadic := inferInstanceAs (Decidable (_ ∧ _))
 /-- The exact factor from a value to its index. -/
 noncomputable def Out.factor (o : Out) : ℝ := o.q / o.p
 
+theorem Out.factor_pos (o : Out) : 0 < o.factor := by
+  have := o.hp; have := o.hq
+  unfold Out.factor; positivity
+
 theorem Out.index_eq (o : Out) (y : ℝ) : o.index y = y * o.factor := by unfold Out.index Out.factor; ring
 
 namespace Machine
@@ -215,6 +219,8 @@ theorem η_le : 1000 * η ≤ 2 ^ (-564 : ℤ) := by
   calc 1000 * η ≤ 2 ^ (10 : ℤ) * 2 ^ (-1075 : ℤ) := by unfold η; gcongr; norm_num
     _ = 2 ^ (-1065 : ℤ) := by rw [← zpow_add₀ (by norm_num)]; norm_num
     _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+
+theorem η_le_500 : 1000 * η ≤ 2 ^ (-500 : ℤ) := η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
 
 /-- What every reading of `fp_decide`'s products satisfies: the true index lies nearer to the kernel's than a margin `E`
 that the bound of the code covers. -/
@@ -431,9 +437,7 @@ theorem ddDecide_sound {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo 
     (h : DdInput o margin c bound tHi tLo ε W y) {j : ℤ}
     (hj : b.ddDecide o inRange lo hi margin c bound tHi tLo = some j) : j = round o.mode (o.index y) := by
   obtain ⟨hc, hb, hε, W₀, hmar, hT, hL, hy⟩ := h
-  have f₀ : 0 < o.factor := by
-    have := o.hp; have := o.hq
-    unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   have M₀ : 0 ≤ bound * o.factor := by positivity
   simp only [ddDecide] at hj
   split at hj
@@ -563,12 +567,7 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
     · rw [hk]; exact b.rnd_mul_zpow dr k
   set R := b.prod 110 v.r f
   have g₁ := b.rnd_err (h + R)
-  have R₁ := abs_sub_abs_le_abs_sub R (v.r * f)
   set g := b.rnd (h + R)
-  have ζ : η * 2 ^ 100 ≤ 1e-30 := by
-    have e : (2 : ℝ) ^ (-564 : ℤ) ≤ 2 ^ (-200 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    generalize (2 : ℝ) ^ (-564 : ℤ) = z at *
-    tri
   have ae : |A * v.e - v.a * f * v.e| ≤ η * 2 ^ 100 := by
     rw [← sub_mul, abs_mul]
     gcongr
@@ -577,31 +576,10 @@ theorem partsDecide_sound {o : Out} {inRange : Bool} {f limit B y : ℝ} {v : Qu
   set u := b.rnd (A * v.e + g)
   -- u against the exact rest
   set W := (v.a * v.e + v.r) * f with hW
-  have near_g : |A * v.e + g - (h + W)| ≤ U * (1024 + |v.r * f| + η) + 2 * η + η * 2 ^ 100 := by
-    have e : A * v.e + g - (h + W) = (A * v.e - v.a * f * v.e) + (g - (h + R)) + (R - v.r * f) := by rw [hW]; ring
-    rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    tri
+  have near_g : |A * v.e + g - (h + W)| ≤ U * (1024 + |v.r * f| + η) + 2 * η + η * 2 ^ 100 := by tri
   have X₀ := abs_nonneg ((v.p + (v.a * v.e + v.r)) * f - o.index y)
-  have sizes : U * |v.r * f| ≤ 1 ∧ U * |W| ≤ 1 := by
-    rw [mul_add] at hy
-    constructor <;> tri
   -- j₁ + u against the true index
-  have total : |((2048 * n : ℤ) : ℝ) + u - o.index y| ≤ 1.0001 * B + 1 / 2 ^ 41 - 4 * U := by
-    have big : |A * v.e + g| ≤ 1024 + |W| + |A * v.e + g - (h + W)| := by
-      calc |A * v.e + g| = |(A * v.e + g - (h + W)) + h + W| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by linarith [abs_add_le (A * v.e + g - (h + W)) h])
-    have e : ((2048 * n : ℤ) : ℝ) + u - o.index y = (t - v.p * f) + (u - (A * v.e + g)) + (A * v.e + g - (h + W))
-        + ((v.p + (v.a * v.e + v.r)) * f - o.index y) := by rw [cast, hW]; ring
-    rw [e]
-    refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    obtain ⟨z₁, z₂⟩ := sizes
-    rw [mul_add] at hy
-    generalize |A * v.e + g - (h + W)| = Z at *
-    generalize |v.r * f| = F at *
-    generalize |W| = G at *
-    generalize |(v.p + (v.a * v.e + v.r)) * f - o.index y| = X at *
-    tri
+  have total : |((2048 * n : ℤ) : ℝ) + u - o.index y| ≤ 1.0001 * B + 1 / 2 ^ 41 - 4 * U := by tri
   obtain ⟨y₁, y₂⟩ := abs_le.1 total
   by_cases hm : o.mode.isNearest = true
   · simp only [hm, ite_true] at hj

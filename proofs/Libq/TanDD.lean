@@ -100,16 +100,11 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
       refine le_of_mul_le_mul_right ?_ cv
       rw [← abs_mul, id]
       have h₁ : η * |c.hi| ≤ η * ((1 + 2 * U) * |c.val|) := by gcongr
-      have h₂ : U * U * |s.hi| ≤ U * U * ((1 + 2 * U) * (|τ| * |c.val|)) := by rw [τc]; have := U_pos; gcongr
-      have h₃ : 0 ≤ |τ| * |c.val| := by positivity
       have h₄ : 0 ≤ η * |c.val| := by positivity
-      rw [hU] at *; linarith
+      tri
     have vk := o₁.val_le
     have vh := o₁.hi_le
-    have τ₀ := abs_nonneg τ
-    have τv : |τ| ≤ |v.val| + |v.val - τ| := by tri
-    have τa : |τ| ≤ (1 + 1e-9) * |v.hi| + 2 * η := by rw [hU] at d vk; norm_num; linarith
-    have small : 1 + |τ| ≤ (1 + 2e-9) * (1 + |v.hi|) := by norm_num at η₁ ⊢; linarith
+    have small : 1 + |τ| ≤ (1 + 2e-9) * (1 + |v.hi|) := by tri
     have eτ : e * (1 + |τ|) ≤ (1 + 2e-9) * (e * (1 + |v.hi|)) := by
       calc _ ≤ e * ((1 + 2e-9) * (1 + |v.hi|)) := by gcongr
         _ = _ := by ring

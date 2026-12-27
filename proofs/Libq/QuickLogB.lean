@@ -164,7 +164,7 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
     set a := logBCore ten bits x (4 * W) with ha
     have sc : a.scale = ((4 * W + 10 + bits.size : ℕ) : ℤ) := rfl
     have ae : a.error = 2 * (logExact (4 * W + 10 + bits.size) x).2 + 2 + bits := rfl
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    have f₀ := o.factor_pos.le
     have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 78 * 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := width_split (k := 78) (by omega)
     refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
     · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * o.factor := by gcongr

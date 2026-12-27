@@ -295,7 +295,6 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   rw [← lm] at p₄ p₅
   set Lf := log ((1 + f) / (1 - f))
   have move : |Lf - log m| ≤ 2.066 * U * |log m| := by
-    have c := abs_le.1 g₁
     set δ := 2 * (f - g) / ((1 - f) * (1 + g)) with hδ
     have den : 0.97 ≤ (1 - f) * (1 + g) := by
       have e : (1 - f) * (1 + g) = 1 - (f - g) - g * g - (f - g) * g := by ring
@@ -306,17 +305,16 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
       rw [e]; tri [this.1, this.2]
     have δ₁ : |δ| ≤ 4.1259 * U * |g| := by
       rw [hδ, abs_div, abs_mul, abs_two, abs_of_pos (by linarith : 0 < (1 - f) * (1 + g)), div_le_iff₀ (by linarith)]
-      have Ug : 0 ≤ U * |g| := mul_nonneg U_pos.le (abs_nonneg g)
-      calc 2 * |f - g| ≤ 4.1259 * U * |g| * 0.97 := by linarith
+      calc 2 * |f - g| ≤ 4.1259 * U * |g| * 0.97 := by tri
         _ ≤ _ := by gcongr
     have e : Lf - log m = log (1 + δ) := by
       rw [lm, ← log_div (by have : 0 < (1 + f) / (1 - f) := div_pos (by tri) (by tri)
                             exact this.ne')
-        (by have : 0 < (1 + g) / (1 - g) := div_pos (by linarith) (by linarith)
+        (by have : 0 < (1 + g) / (1 - g) := div_pos (by tri) (by tri)
             exact this.ne')]
       congr 1
       have : 1 - f ≠ 0 := by tri
-      have : 1 + g ≠ 0 := by linarith
+      have : 1 + g ≠ 0 := by tri
       rw [hδ]; field_simp; ring
     rw [e]
     refine (abs_log_le (by rw [hU] at δ₁; linarith)).trans ?_
@@ -326,9 +324,8 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   have sq₁ : |f * f| ≤ ((zLog : ℚ) : ℝ) := by rw [abs_mul, zv, ← sq]; gcongr
   have sq₂ : |b.rnd (f * f) - f * f| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((zLog : ℚ) : ℝ) := by
     have r := b.rnd_err (f * f)
-    have := Build.η_le_U
     rw [Rat.cast_mul, u_cast]; push_cast
-    rw [zv] at sq₁ ⊢; rw [U_val] at *; linarith
+    rw [zv] at sq₁ ⊢; tri
   obtain ⟨-, ho⟩ := horner_err b (c := fun k => (((atanhFit N).at k : ℚ) : ℝ)) (a := (atanhFit N).at) (e := fun _ => 0)
     (by unfold zLog fMax; norm_num) (by unfold u; norm_num) (fun _ => le_rfl) sq₁ sq₂ N 0 (fun i _ => by simp)
   have eP := polyFrom_getD (atanhFit N).poly (f * f) 0

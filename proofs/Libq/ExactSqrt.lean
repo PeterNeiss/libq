@@ -311,7 +311,7 @@ theorem sqrtExact_none {x r : ℚ} (h : sqrtExact x = none) : r * r ≠ x := fun
 theorem sqrt_index (o : Out) {x X : ℝ} (hx : 0 ≤ x) (hX : X = (if o.mode.isNearest then 4 else 1) * x * o.factor ^ 2) :
     √X = √x * ((if o.mode.isNearest then 2 else 1) * o.factor)
       ∧ ∀ y : ℝ, o.index y = rootArg o.mode (y * ((if o.mode.isNearest then 2 else 1) * o.factor)) := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   constructor
   · rw [hX]
     split_ifs
@@ -335,7 +335,7 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       ∨ o.finish inRange (b.exactSqrtIndex o.mode dyadic i N D) = some s)
     (b₁ b₂ : Build) : (sqrtCall x near W quick).result o fast b₁ = (sqrtCall x near W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) ≤ x := by exact_mod_cast hx
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨e₁, e₂⟩ := sqrt_index o x₀ hX
   have right : ∀ b : Build, b.exactSqrtIndex o.mode dyadic i N D = round o.mode (o.index √(x : ℝ)) := fun b => by
     rw [exactSqrtIndex_eq b o.mode fits, e₁, e₂]

@@ -52,7 +52,7 @@ end Machine
 /-! ## Small facts -/
 
 theorem low_900 {y : ℝ} (h : 1 / 2 ^ 250 ≤ y) : 2 ^ (-900 : ℤ) ≤ y := by
-  have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny250_eq
   exact (zpow_le_zpow_right₀ (by norm_num) (by norm_num)).trans (e ▸ h)
 theorem low_1800 {y : ℝ} (h : 1 / 2 ^ 250 ≤ y) : 2 ^ (-1800 : ℤ) ≤ y :=
   (zpow_le_zpow_right₀ (by norm_num) (by norm_num)).trans (low_900 h)
@@ -118,7 +118,7 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
   have hU := U_val
   have hη := η_pos
   have U₀ := U_pos
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have du : IsDouble uh := o.hi
   have dl : IsDouble ul := o.lo
   have l : |ul| ≤ U * uh := by have := o.small; rwa [abs_of_nonneg h₀] at this
@@ -238,7 +238,6 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
 /-! ## The plain forms -/
 
 theorem low_one {y : ℝ} (h : 1 ≤ y) : 1 / 2 ^ 250 ≤ y := le_trans (by norm_num) h
-theorem isDouble_one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
 theorem rnd_ge_one (b : Build) {x : ℝ} (h : 1 ≤ x) : 1 ≤ b.rnd x := by
   calc (1 : ℝ) = b.rnd 1 := (b.rnd_eq isDouble_one).symm
     _ ≤ _ := b.rnd_mono h

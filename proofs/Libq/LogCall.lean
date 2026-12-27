@@ -44,7 +44,7 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
   obtain ⟨t₁, t₂⟩ := expBound_ge b R₀ v₀
   have Bd : IsDouble (b.expBound Rel |v|) := b.rnd_double _
   set B := b.expBound Rel |v|
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have Rv : 1.17 * ((logRel N : ℚ) : ℝ) * |v| ≤ 1.1712 * (Rel * |v|) := by
     calc _ ≤ 1.17 * (1.001 * Rel) * |v| := by gcongr
       _ ≤ _ := by have : 0 ≤ Rel * |v| := by positivity
@@ -322,7 +322,7 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
     have h1 : x ≠ 1 := fun h => by simp [logCall, h] at hz
     set a := logCore bits x (4 * W)
     have er : a.error ≤ 17 + bits := logExact_error hx x₁ x₂ _
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    have f₀ := o.factor_pos.le
     have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) := width_split (k := 40) (by omega)
     refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by omega) ?_ (fun hb => ?_)
     · calc _ ≤ 40 * (2 : ℝ) ^ (-((4 * W + 8 : ℕ) : ℤ)) * o.factor := by gcongr

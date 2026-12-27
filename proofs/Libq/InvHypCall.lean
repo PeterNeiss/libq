@@ -40,7 +40,7 @@ theorem ahyp_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits : ℕ} (hW 
     (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (core : ∀ V ∈ precisions W bits, CoreSpec (run V) y V) (gap : y ≠ 0 → 1 / 2 ^ (bits + 2) ≤ |y|) :
     ∃ V ∈ precisions W bits, CoreSpec (run V) y V ∧ 2 * ((run V).error : ℝ) * 2 ^ (-(run V).scale) * o.factor ≤ 40 / 2 ^ 65
       ∧ (y ≠ 0 → 2 * ((run V).error : ℝ) * 2 ^ (-(run V).scale) < |y|) := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨V, hV, h₁, h₂⟩ : ∃ V ∈ precisions W bits, 4 * W ≤ V ∧ W + bits ≤ V := by
     unfold precisions
     rw [min_eq_left (by omega : bits ≤ 2048)]
@@ -64,7 +64,7 @@ theorem decides_of_kernel (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ}
     (hj : b.fpDecide o v bound = some j) {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1)
     (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 40 / 2 ^ 65) (gap : 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|) :
     (o.decide a).isSome := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
   obtain ⟨k₁, k₂, k₃, k₄⟩ := K
   rcases le_total (1 / 4) (|y| * o.factor) with big | small

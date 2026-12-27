@@ -66,11 +66,11 @@ theorem root_err (b : Build) (x : ℝ) : |b.root x - √x| ≤ U * √x + η := 
   rwa [← b.root_eq, abs_of_nonneg (sqrt_nonneg x)] at this
 
 theorem small_facts : η ≤ 1 / 2 ^ 250 := by
-  have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny250_eq
   rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
 
 theorem two_five_hundred : (2 : ℝ) ^ (-500 : ℤ) ≤ 1 / 2 ^ 250 := by
-  have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny250_eq
   rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
 
 /-- **sqrt on the double tier**, for `x` from 2^-64 to 2^64. -/
@@ -252,7 +252,7 @@ theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx 
   -- the inputs' roundings, and the bound
   have mv := hypot_move X Y x y
   have rv : 2 * (U * v) ≤ rel * v := by rw [← mul_assoc]; gcongr
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny_eq
   have p₀ : ∀ {n x y}, 0 ≤ x → 0 ≤ y → 0 ≤ b.prod n x y := fun {n x y} hx hy => by
     unfold Machine.prod; split_ifs
     · positivity
@@ -557,7 +557,7 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
   have small : 500 * η * (1 + s) ≤ b.ddRootBound rel V.hi := by
     have h₁ : 500 * η * (1 + s) ≤ 500 * η * (1 + 2 ^ 130) := by gcongr
     have h₂ : η ≤ 1 / 2 ^ 250 * (1 / 2 ^ 250) := by
-      have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+      have e := tiny250_eq
       rw [e, ← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     refine h₁.trans (le_trans ?_ (by linarith : 0.9999 * (7 / 2 ^ 106 * V.hi) ≤ b.ddRootBound rel V.hi))
     norm_num at h₂ V₁ ⊢; linarith

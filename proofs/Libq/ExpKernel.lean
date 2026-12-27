@@ -185,13 +185,7 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
   have e₁ : |t - x * (6497320848556798 / 4503599627370496)| ≤ 1 / 2 ^ 36 := by
     tri
   have k₁ : |(k : ℝ)| ≤ 94549 := by
-    calc |(k : ℝ)| = |x * (6497320848556798 / 4503599627370496) + (t - x * (6497320848556798 / 4503599627370496)) - (t - k)| := by
-          congr 1; ring
-      _ ≤ |x * (6497320848556798 / 4503599627370496)| + |t - x * (6497320848556798 / 4503599627370496)| + |t - k| :=
-        (abs_sub _ _).trans (by gcongr; exact abs_add_le _ _)
-      _ ≤ 65536 * (6497320848556798 / 4503599627370496) + 1 / 2 ^ 36 + 1 / 2 := by
-        rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)]; gcongr
-      _ ≤ _ := by norm_num
+    tri
   have r₁ : |x - k * L| ≤ 0.34659 := by
     have one : |1 - 6497320848556798 / 4503599627370496 * L| ≤ 1 / 2 ^ 50 := by
       rw [hHi, hLo] at l₁ l₂; rw [abs_le]; norm_num at *; constructor <;> linarith
@@ -204,16 +198,14 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
             + |k * (1 - 6497320848556798 / 4503599627370496 * L)| := (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
         _ ≤ 1 / 2 ^ 36 + 1 / 2 + 94549 * (1 / 2 ^ 50) := by rw [abs_neg, abs_mul]; gcongr
         _ ≤ _ := by norm_num
-    rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at a
-    linarith
+    tri
   have kε : |k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))| ≤ |(k : ℝ)| * (1 / 77371252455336267181195264) := by
     rw [abs_mul]
     have : |L - (ln2Hi : ℚ) - (ln2Lo : ℚ)| ≤ 1 / 77371252455336267181195264 := by rw [abs_le]; constructor <;> linarith
     gcongr
   have kLo : |k * ((ln2Lo : ℚ) : ℝ)| ≤ 0.0001 := by
     rw [abs_mul, hLo, abs_of_pos (by norm_num : (0 : ℝ) < 7382048951581814 / 38685626227668133590597632)]
-    calc _ ≤ (94549 : ℝ) * (7382048951581814 / 38685626227668133590597632) := by gcongr
-      _ ≤ _ := by norm_num
+    tri
   have first : b.rnd (-(k : ℝ) * (ln2Hi : ℚ) + x) = -(k : ℝ) * (ln2Hi : ℚ) + x := by
     by_cases h₀ : k = 0
     · rw [h₀]; simpa using b.rnd_eq hx
@@ -222,19 +214,14 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
       have big : (2 : ℝ) ^ (-54 + 52 : ℤ) ≤ |x| := by
         have : |(k : ℝ)| * L ≤ |x| + |x - k * L| := by
           have : |(k : ℝ) * L| ≤ |x| + |x - k * L| := by
-            calc |(k : ℝ) * L| = |x - (x - k * L)| := by congr 1; ring
-              _ ≤ _ := abs_sub _ _
+            tri
           rwa [abs_mul, abs_of_pos (by rw [hHi, hLo] at l₁; linarith : 0 < L)] at this
         norm_num; nlinarith
       obtain ⟨n, hn⟩ := hx.multiple_of big
       have e : -(k : ℝ) * (ln2Hi : ℚ) + x = ((n - k * 12486629532893184 : ℤ) : ℝ) * 2 ^ (-54 : ℤ) := by
         rw [hn, hHi]; push_cast; norm_num; ring
       have small : |-(k : ℝ) * (ln2Hi : ℚ) + x| ≤ 1 / 2 := by
-        have : -(k : ℝ) * (ln2Hi : ℚ) + x
-            = (x - k * L) + k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ)) + k * ((ln2Lo : ℚ) : ℝ) := by ring
-        rw [this]
-        refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
-        linarith
+        tri
       rw [e] at small ⊢
       refine isDouble_of_le ?_ (by norm_num)
       have z : (2 : ℝ) ^ (-54 : ℤ) = 1 / 18014398509481984 := by norm_num
@@ -250,12 +237,8 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
   have w₁ := b.rnd_err ((x - k * L) + δ)
   set rc := b.rnd ((x - k * L) + δ)
   refine ⟨?_, r₁, ?_⟩
-  · calc |rc| = |((x - k * L) + δ) + (rc - ((x - k * L) + δ))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
-  · calc |rc - (x - k * L)| = |(rc - ((x - k * L) + δ)) + δ| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
+  · tri
+  · tri
 
 theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) :
     |b.expRest x| ≤ 0.34661 ∧ |(b.expQuotient x : ℝ)| ≤ 1077

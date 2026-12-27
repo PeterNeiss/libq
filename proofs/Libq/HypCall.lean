@@ -70,7 +70,7 @@ theorem hypBound_ge (b : Build) {Rel Abs : ℝ} (v : ℝ) (hR : 0 ≤ Rel) (hA :
   have s₀ : 0 ≤ b.prod 13 Rel |v| + Abs := by tri
   have s₁ := rnd_ge b s₀
   have s₂ := b.rnd_nonneg s₀
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny_eq
   unfold Machine.hypBound
   constructor
   · exact b.zpow_le_rnd (by rw [e]; linarith)
@@ -235,19 +235,15 @@ theorem hyp_kernel (b : Build) (size : HypSize) (cosine : Bool) {x : ℚ} (hx : 
     have t₂ := relTiny_ge b 10 (by linarith : 0 ≤ size.CoshRel) v₀
     change _ ≤ b.expBound size.CoshRel |v| at t₂
     have Rv : 2 * U * |v| ≤ size.CoshRel * |v| := by gcongr
-    have Uv : 0 ≤ U * |v| := by positivity
-    refine hyp_fp b true hrd (b.rnd_double _) (b.rnd_double _) t₁ (by linarith) (by linarith) ?_
+    refine hyp_fp b true hrd (b.rnd_double _) (b.rnd_double _) t₁ (by tri) (by tri) ?_
     change |v - cosh _| ≤ _
     have C₁ := one_le_cosh (rd.double b x)
     set C := cosh (rd.double b x)
-    have e := neg_abs_le (v - C)
-    have l := le_abs_self v
     have m₂ : (1.17 * R + 2 * U) * C ≤ 0.0003 * C := by gcongr; linarith
-    have ηs : η ≤ 1e-9 := by have := η_le_200; norm_num at this ⊢; linarith
-    have m₃ : C ≤ 1.0004 * |v| := by linarith
+    have m₃ : C ≤ 1.0004 * |v| := by tri
     have m₄ : (1.17 * R + 2 * U) * C ≤ (1.17 * R + 2 * U) * (1.0004 * |v|) := by gcongr
     have m₅ : (R + 2 * U) * |v| ≤ 1.001 * size.CoshRel * |v| := by gcongr
-    linarith
+    tri
 
 /-- `exp_k::tanh`'s bound, and the input's rounding. -/
 noncomputable def tanhAttemptBound (b : Build) (size : HypSize) (x : ℚ) (rd : Reading) : ℝ :=
@@ -554,7 +550,7 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
       have : ((hypCore cosine KMax x V).error : ℝ) ≤ 200 := by exact_mod_cast h₂
       gcongr; linarith
     refine resolves_far t kernel h₁ (fun h => by rw [h] at h₂; norm_num at h₂) ?_ (fun _ => lt_of_le_of_lt err ?_)
-    · have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    · have f₀ := o.factor_pos.le
       calc _ ≤ 400 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * o.factor := by gcongr
         _ ≤ 400 * (2 : ℝ) ^ (-147 : ℤ) := width_le hf' (by norm_num) (by omega)
         _ ≤ _ := by norm_num

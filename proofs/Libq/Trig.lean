@@ -387,8 +387,7 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
   unfold Machine.trig
   dsimp only
   have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) :=
-    Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have m₀ : (0 : ℝ) < max 1 |x| := lt_of_lt_of_le one_pos (le_max_left _ _)
   have hA' : 1.2 * 2 ^ (-109 : ℤ) * max 1 |x| ≤ AbsX * max 1 |x| := by gcongr
   have hZ := zTrig_val
@@ -510,14 +509,14 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
 theorem prodSum_ge (b : Build) (m n : ℕ) {A x B y : ℝ} (hA : 0 ≤ A) (hx : 0 ≤ x) (hB : 0 ≤ B) (hy : 0 ≤ y) :
     2 ^ (-500 : ℤ) ≤ b.rnd (b.rnd (b.prod m A x + b.prod n B y) + 1 / 2 ^ 500)
       ∧ 0.99 * (A * x + B * y + 2 ^ (-500 : ℤ)) ≤ b.rnd (b.rnd (b.prod m A x + b.prod n B y) + 1 / 2 ^ 500) := by
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have h₁ := mul_nonneg hA hx; have h₂ := mul_nonneg hB hy
   have p₁ := (abs_le.1 (b.prod_err m A x)).1
   have p₂ := (abs_le.1 (b.prod_err n B y)).1
   have p₃ := b.prod_nonneg m h₁; have p₄ := b.prod_nonneg n h₂
   rw [abs_of_nonneg h₁] at p₁
   rw [abs_of_nonneg h₂] at p₂
-  rw [show (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) by rw [zpow_neg, one_div]; rfl]
+  rw [tiny_eq]
   generalize b.prod m A x = P at *
   generalize b.prod n B y = P' at *
   have s₀ := b.rnd_nonneg (add_nonneg p₃ p₄)
@@ -592,8 +591,7 @@ theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 
     have q₁ := (abs_le.1 (b.prod_err 12 (1 / 2 ^ 50) |x'|)).1
     rw [abs_of_nonneg X₀] at q₁
     have q₀ : 0 ≤ b.prod 12 (1 / 2 ^ 50) |x'| := b.prod_nonneg _ X₀
-    have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) :=
-      Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+    have tiny := Build.η_le_500
     unfold Machine.inputBound
     generalize b.prod 12 (1 / 2 ^ 50) |x'| = Q at *
     have ge : B ≤ b.rnd (B + Q) := by

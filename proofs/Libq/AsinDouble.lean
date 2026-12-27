@@ -553,8 +553,8 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
 /-- `Rel·v + tiny` as the code rounds it, for v ≥ 0. -/
 theorem relBound_ge (b : Build) (n : ℕ) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
     2 ^ (-500 : ℤ) ≤ b.relBound n Rel v ∧ 0.99 * (Rel * v + 2 ^ (-500 : ℤ)) ≤ b.relBound n Rel v := by
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have tiny := Build.η_le_500
+  have e := tiny_eq
   have h₁ : 0 ≤ Rel * v := by positivity
   have p₁ := (abs_le.1 (b.prod_err n Rel v)).1
   have p₀ : 0 ≤ b.prod n Rel v := b.prod_nonneg n h₁
@@ -723,7 +723,7 @@ theorem asin_result (b : Build) (size : AsinSize) {x : ℚ} {rd : Reading} (hrd 
   have close : |Machine.signed X m - arcsin X| ≤ 1.187 * B := by
     rw [se]
     refine e.trans ?_
-    have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+    have tη := Build.η_le_500
     nlinarith
   have Um : U * |Machine.signed X m| ≤ B := by
     rw [sa, abs_of_nonneg m₀]
@@ -757,7 +757,7 @@ theorem acos_result (b : Build) (size : AsinSize) {x : ℚ} {rd : Reading} (hrd 
   rw [abs_of_nonneg m₀] at oa
   have close : |m - arccos X| ≤ 1.187 * B := by
     refine e.trans ?_
-    have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+    have tη := Build.η_le_500
     nlinarith
   have Um : U * |m| ≤ B := by
     rw [abs_of_nonneg m₀]

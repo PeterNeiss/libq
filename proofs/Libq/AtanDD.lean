@@ -268,12 +268,9 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
       (b.twoProd c n.hi).hi).lo + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))).hi
     ∧ (b.fastTwoSum (b.fastTwoSum d.hi (b.twoProd c n.hi).hi).hi (b.rnd ((b.fastTwoSum d.hi (b.twoProd c n.hi).hi).lo
       + b.rnd (b.rnd (d.lo + (b.twoProd c n.hi).lo) + b.prod 63 c n.lo)))).hi ≤ 2.01 * d.hi := by
-  have U₀ := U_pos; have hη := η_pos
+  have U₀ := U_pos
   have d₀ : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have ηd := η_dd d₁
-  have UU1 : U * U ≤ 1 := by tri
-  have ηd' : η ≤ 1 / 10 ^ 30 * d.hi := by tri
-  have Ud₀ : 0 ≤ U * d.hi := by positivity
   have dl : |d.lo| ≤ U * d.hi := by have := hd.small; rwa [abs_of_pos d₀] at this
   have nl : |n.lo| ≤ U * d.hi := by
     have := hn.small; rw [abs_of_nonneg n₀] at this
@@ -292,7 +289,6 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
     change b.rnd (c * n.hi) ≤ d.hi
     calc b.rnd (c * n.hi) ≤ b.rnd d.hi := b.rnd_mono cn
       _ = d.hi := b.rnd_eq hd.hi
-  have rl : |r.lo| ≤ U * d.hi + 2 * η := r₅.trans (by have := mul_le_mul_of_nonneg_left cn U₀.le; linarith)
   obtain ⟨s₁, s₂, s₃⟩ := b.fastTwoSum_spec hd.hi r₁ (.inl (by rw [abs_of_nonneg rh₀, abs_of_pos d₀]; exact rh₁))
   set s := b.fastTwoSum d.hi r.hi
   have sh₁ : d.hi ≤ s.hi := by
@@ -304,28 +300,16 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
         have := hd.hi.mul_zpow (k := 1) (by norm_num); rwa [zpow_one, mul_comm] at this)
   have sl : |s.lo| ≤ 2 * (U * d.hi) := by
     have := s₁.small; rw [abs_of_pos (show (0 : ℝ) < s.hi by linarith)] at this
-    have := mul_le_mul_of_nonneg_left sh₂ U₀.le; linarith
+    tri
   -- the low parts
   have a₁ := b.rnd_err (d.lo + r.lo)
   set A := b.rnd (d.lo + r.lo)
-  have dr : |d.lo + r.lo| ≤ 2 * (U * d.hi) + 2 * η := by have := abs_add_le d.lo r.lo; linarith
-  have Ua : U * |d.lo + r.lo| ≤ U * (2 * (U * d.hi) + 2 * η) := mul_le_mul_of_nonneg_left dr U₀.le
   have q₁ := b.prod_err 63 c n.lo
   set Q := b.prod 63 c n.lo
-  have Uq : U * |c * n.lo| ≤ U * (U * d.hi) := mul_le_mul_of_nonneg_left cnl U₀.le
-  have uu := U_le Ud₀; have uη := U_le hη.le
-  have A₁ : |A| ≤ 2.0001 * (U * d.hi) + 3 * η := by tri
-  have Q₁ : |Q| ≤ 1.0001 * (U * d.hi) + η := by tri
   have b₁ := b.rnd_err (A + Q)
   set B := b.rnd (A + Q)
-  have AQ : |A + Q| ≤ 3.0002 * (U * d.hi) + 4 * η := by have := abs_add_le A Q; linarith
-  have Ub : U * |A + Q| ≤ U * (3.0002 * (U * d.hi) + 4 * η) := mul_le_mul_of_nonneg_left AQ U₀.le
-  have B₁ : |B| ≤ 3.0003 * (U * d.hi) + 5 * η := by tri
   have c₂ := b.rnd_err (s.lo + B)
   set C := b.rnd (s.lo + B)
-  have sB : |s.lo + B| ≤ 5.0003 * (U * d.hi) + 5 * η := by have := abs_add_le s.lo B; linarith
-  have Uc : U * |s.lo + B| ≤ U * (5.0003 * (U * d.hi) + 5 * η) := mul_le_mul_of_nonneg_left sB U₀.le
-  have C₁ : |C| ≤ 5.0004 * (U * d.hi) + 6 * η := by tri
   have Cs : |C| ≤ |s.hi| := by tri
   obtain ⟨f₁, f₂, f₃⟩ := b.fastTwoSum_spec s₁.hi (b.rnd_double (s.lo + B)) (.inl Cs)
   refine ⟨f₁, ?_, ?_, ?_⟩
@@ -333,25 +317,17 @@ theorem atanDen_err (b : Build) {n d : DD ℝ} (hn : n.Ok) (hd : d.Ok) {c : ℝ}
     have e : s.hi + C - (d.val + c * n.val) = (C - (s.lo + B)) + (B - (A + Q)) + (A - (d.lo + r.lo)) + (Q - c * n.lo)
         + (r.val - c * n.hi) := by tri
     rw [e]
-    have k₁ := abs_add_le ((C - (s.lo + B)) + (B - (A + Q)) + (A - (d.lo + r.lo)) + (Q - c * n.lo)) (r.val - c * n.hi)
-    have k₂ := abs_add_le ((C - (s.lo + B)) + (B - (A + Q)) + (A - (d.lo + r.lo))) (Q - c * n.lo)
-    have k₃ := abs_add_le ((C - (s.lo + B)) + (B - (A + Q))) (A - (d.lo + r.lo))
-    have k₄ := abs_add_le (C - (s.lo + B)) (B - (A + Q))
-    linarith
+    tri
   · rw [f₃]
     have h := abs_le.1 (b.rnd_err (s.hi + C))
     have x₀ : 0 ≤ s.hi + C := by tri
     rw [abs_of_nonneg x₀] at h
-    have := U_le x₀
-    have : U * d.hi ≤ 1 / 10 ^ 15 * d.hi := U_le d₀.le
-    linarith [(abs_le.1 C₁).1, (abs_le.1 C₁).2]
+    tri
   · rw [f₃]
     have h := abs_le.1 (b.rnd_err (s.hi + C))
     have x₀ : 0 ≤ s.hi + C := by tri
     rw [abs_of_nonneg x₀] at h
-    have := U_le x₀
-    have : U * d.hi ≤ 1 / 10 ^ 15 * d.hi := U_le d₀.le
-    linarith [(abs_le.1 C₁).1, (abs_le.1 C₁).2]
+    tri
 
 theorem rnd_abs_le (b : Build) (x : ℝ) : |b.rnd x| ≤ (1 + U) * |x| + η := by
   have := b.rnd_err x; have := abs_sub_abs_le_abs_sub (b.rnd x) x; linarith

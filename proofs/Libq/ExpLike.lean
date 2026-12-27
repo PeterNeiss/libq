@@ -38,7 +38,7 @@ theorem expLike_fp (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {c v R
   have R₀ : 0 ≤ Rel := le_trans (by have := U_pos; positivity) rU
   obtain ⟨t₁, t₂⟩ := expBound_ge b R₀ v₀
   have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have Uv : 1.4 * (U * v) ≤ Rel * v := by rw [← mul_assoc]; gcongr
   have va : |v| = v := abs_of_nonneg v₀
   have ηU : η ≤ 1 / 1000000 * U * U := by have := Build.η_le_U; linarith
@@ -125,7 +125,7 @@ theorem resolves_rel {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     have : U * y ≤ 1.01 * bound b := by tri
     rw [U_val] at this; norm_num at this ⊢; linarith
   · obtain ⟨-, -, hf⟩ := t.hdd hb
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    have f₀ := o.factor_pos.le
     calc _ ≤ (2 : ℝ) ^ (-((KMax + W + 60 : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by
           refine mul_le_mul ((h₄ hb).trans ?_) hf f₀ (by positivity); gcongr
       _ = 2 ^ (-68 : ℤ) := by

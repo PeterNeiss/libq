@@ -129,7 +129,6 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       · have ft : full = true := by cases full <;> [exact absurd s₄ h; rfl]
         have M₀ : 0 ≤ M := by linarith
         have a₁ := prod_ge b 31 R₀ M₀
-        have RM : 0 ≤ size.Red full * M := by positivity
         have p₀ : 0 ≤ size.Rel full + b.prod 31 (size.Red full) M := by tri
         have a₂ := rnd_ge b p₀
         refine ⟨?_, b.rnd_nonneg p₀⟩
@@ -326,6 +325,6 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
     obtain ⟨n, low, k₁, k₂⟩ := quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExpParts (x : ℝ)) (x := x)
     refine ⟨_, _, n, k₁, k₂, fun hd => ?_⟩
     obtain ⟨f₁, f₂⟩ := h₂ hd
-    exact expPartsLimit_le b low (by unfold Out.factor; positivity) f₁ f₂
+    exact expPartsLimit_le b low o.factor_pos.le f₁ f₂
 
 end Libq

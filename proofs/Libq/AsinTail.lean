@@ -157,7 +157,6 @@ theorem arcTail_parts (b : Build) {N : ℕ} (hN : N = 4 ∨ N = 5) {dh dl D : �
   have z₁ : z ≤ 2.9929e-4 := by rw [← za]; exact (abs_mul_le dh₁ dh₁).trans (by norm_num)
   have te := b.rnd_err z
   set t := b.rnd z
-  have tz : |t - z| ≤ U * z + η := by rwa [za] at te
   have tz' : |t - z| ≤ 2.9931e-4 * U := by tri
   obtain ⟨he, hP⟩ := leanAsin_horner b hN z₀ z₁ tz'
   set h := b.horner b.leanAsinCoef t N 0

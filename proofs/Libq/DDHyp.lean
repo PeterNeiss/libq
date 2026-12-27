@@ -193,12 +193,10 @@ theorem ddHypSum_form (b : Build) (cosine : Bool) {e : DD ℝ} {E κ : ℝ} (h :
       |s - (E + t * E⁻¹)| ≤ (1.0001 * κ + 24.4 / 2 ^ 106 + 1.003 * (η * E)) * (E + E⁻¹) := fun t s ht hs => by
     have a₁ : |t * (i.val - E⁻¹)| ≤ (1.0001 * κ + 21.32 / 2 ^ 106 + 1.003 * (η * E)) * E⁻¹ := by rw [abs_mul, ht, one_mul]; exact i₄
     have a₂ := h.close
-    have κE : 0 ≤ κ * E := by positivity
-    have κI : 0 ≤ κ * E⁻¹ := by positivity
     have ηEE : 0 ≤ η * E * E := by positivity
     calc _ = |(s - (e.val + t * i.val)) + (e.val - E) + t * (i.val - E⁻¹)| := by congr 1; ring
       _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-      _ ≤ _ := by linarith [ih.1]
+      _ ≤ _ := by tri [ih.1]
   have pack : ∀ t : ℝ, |t| = 1 → (∃ X Y, IsDouble X ∧ IsDouble Y ∧ Leads X Y ∧ b.ddAdd e (if cosine then i else Machine.ddNeg i) = b.fastTwoSum X Y
       ∧ |X + Y - (e.val + t * i.val)| ≤ 3.02 / 2 ^ 106 * (e.hi + i.hi)) → hypSum cosine E = E + t * E⁻¹ →
       (if cosine then e.val + i.val else e.val - i.val) = e.val + t * i.val →
@@ -234,8 +232,6 @@ theorem ddHypSum_form (b : Build) (cosine : Bool) {e : DD ℝ} {E κ : ℝ} (h :
       have pe := h.pos
       have e₁ : 0.9 ≤ e.hi := by by_contra hh; push Not at hh; nlinarith [prod.1]
       have e₂ : e.hi ≤ 1.1 := by by_contra hh; push Not at hh; nlinarith [prod.2]
-      have i₅ : 0.8 ≤ i.hi := by linarith
-      have i₆ : i.hi ≤ 1.2 := by linarith
       have sm : |e.hi + -i.hi| ≤ 0.8 := by rw [abs_le]; constructor <;> linarith
       obtain ⟨X, Y, x₁, x₂, x₃, x₄, x₅⟩ := b.ddAdd_cancel h.ok i₁.neg (by rw [abs_of_pos pe]; linarith) (by rw [abs_of_pos pe]; linarith)
         (by rw [nh, abs_neg, abs_of_pos i₂]; linarith) (by rw [nh, abs_neg, abs_of_pos i₂]; linarith)
@@ -295,7 +291,7 @@ theorem near_one {x : DD ℝ} (hx : x.Ok) (ht : x.Tight) (x₀ : 0 < x.hi) (h : 
       tri
 
 theorem rnd_one_add (b : Build) {l : ℝ} (h : |l| ≤ 1 / 2 ^ 55) : b.rnd (1 + l) = 1 := by
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have n := b.rnd_nearest (1 + l) 1 one
   rw [show (1 : ℝ) - (1 + l) = -l by ring, abs_neg] at n
   obtain ⟨l₁, l₂⟩ := abs_le.1 h
@@ -314,7 +310,7 @@ theorem rnd_one_add (b : Build) {l : ℝ} (h : |l| ≤ 1 / 2 ^ 55) : b.rnd (1 + 
 /-- Next to x = 0, where e = 1 + l, sinh is `l` without a rounding. -/
 theorem ddSinh_unit (b : Build) {l : ℝ} (hl : IsDouble l) (h : |l| ≤ 1 / 2 ^ 55) :
     b.ddAdd ⟨1, l⟩ (Machine.ddNeg (b.ddDiv ⟨1, 0⟩ ⟨1, l⟩)) = ⟨2 * l, 0⟩ ∧ b.ddScale ⟨2 * l, 0⟩ (-1) = ⟨l, 0⟩ := by
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have r₁ := b.rnd_eq one
   have r₀ := b.rnd_zero
   have rl := b.rnd_eq hl
@@ -616,7 +612,7 @@ theorem tanh_eq_exp_two (x : ℝ) : tanh x = (exp (2 * x) - 1) / (exp (2 * x) + 
 theorem ddMinusPlus_err (b : Build) {e : DD ℝ} (he : e.Ok) (e₀ : 0 < e.hi) :
     (b.ddAddOne e (-1)).Ok ∧ |(b.ddAddOne e (-1)).val - (e.val - 1)| ≤ 2.02 / 2 ^ 106 * (e.hi + 1)
       ∧ (b.ddAddOne e 1).Ok ∧ |(b.ddAddOne e 1).val - (e.val + 1)| ≤ 2.02 / 2 ^ 106 * (e.hi + 1) := by
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have slack₀ := Build.slack_pos
   have ea : |e.hi| = e.hi := abs_of_pos e₀
   obtain ⟨p₁, p₂⟩ := b.ddAddOne_err he one (by rw [ea, abs_one, abs_of_pos (by linarith)]; linarith)

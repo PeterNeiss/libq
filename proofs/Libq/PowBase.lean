@@ -238,7 +238,7 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
     rw [← sub_mul, abs_mul, abs_mul, ← mul_assoc]; gcongr
   set Z := x' * ℓ
   have η₁ : η ≤ 1 / 2 ^ 250 := by
-    have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+    have e := tiny250_eq
     rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have ηX : η * |x'| ≤ η * 1001 := by gcongr
   have wZ : |w.1 - Z| ≤ 0.00001 * |w.1| + 1 / 2 ^ 210 := by tri

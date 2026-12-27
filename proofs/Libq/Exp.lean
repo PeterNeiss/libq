@@ -120,8 +120,8 @@ theorem expValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x
 /-- The bound as the code rounds it. -/
 theorem expBound_ge (b : Build) {Rel v : ℝ} (hR : 0 ≤ Rel) (hv : 0 ≤ v) :
     2 ^ (-500 : ℤ) ≤ b.expBound Rel v ∧ 0.99 * (Rel * v + 2 ^ (-500 : ℤ)) ≤ b.expBound Rel v := by
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have tiny := Build.η_le_500
+  have e := tiny_eq
   have h₁ : 0 ≤ Rel * v := by positivity
   have p₁ := (abs_le.1 (b.prod_err 10 Rel v)).1
   have p₀ : 0 ≤ b.prod 10 Rel v := b.prod_nonneg _ h₁
@@ -150,7 +150,7 @@ theorem exp_kernel (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {x x
   obtain ⟨t₁, t₂⟩ := expBound_ge b R₀ v₀
   have vd : IsDouble (b.expValue N x') := b.rnd_double _
   have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have Bd : IsDouble (b.expBound Rel (b.expValue N x')) := b.rnd_double _
   set v := b.expValue N x'
   set B := b.expBound Rel v

@@ -53,7 +53,7 @@ theorem arcSquare_err (b : Build) {a : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (h
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   have sm := o.small
   rw [abs_of_nonneg h₀] at sm
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   unfold arcSquare
   dsimp only
   obtain ⟨pd₁, pd₂, pv, ph, pl⟩ := b.twoProd_spec o.hi o.hi
@@ -145,7 +145,7 @@ theorem arcRoot_err (b : Build) {a : DD ℝ} (o : a.Ok) (n : a.Ones) (h₀ : 0 �
       ∧ |(b.ddSqrt (arcSquare b a)).val - √(1 - a.val ^ 2)| ≤ 1 / 2 ^ 75 := by
   have hU := U_val
   have UU : U * U = 1 / 2 ^ 106 := UU_val
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   obtain ⟨v₀, v₁, ex | far⟩ := arcAbs_facts o n h₀ h₁
   · -- 1 exactly: the square is 0, and so is its root
     obtain ⟨hh, hl⟩ := ex
@@ -227,11 +227,10 @@ noncomputable def arcStep (b : Build) (a w : DD ℝ) : ℕ :=
   let k := asinStep.getD ⌊b.rnd ((if high then w.hi else a.hi) * 128 + 1 / 2)⌋₊ 0
   if high then 64 - k else k
 
-set_option maxHeartbeats 1000000 in
 theorem arcStep_angle (b : Build) {a w : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) (A₀ : 0 ≤ a.val) (A₁ : a.val ≤ 1)
     (wO : w.Ok) (w₀ : 0 ≤ w.hi) (we : |w.val - √(1 - a.val ^ 2)| ≤ 1 / 2 ^ 75) :
     arcStep b a w ≤ 64 ∧ |arcsin a.val - arcStep b a w * (π / 128)| ≤ 0.017101 := by
-  have hU := U_val; have hη' := Build.η_le_U
+  have hU := U_val
   set A := a.val
   set W := √(1 - A ^ 2) with hW
   have W₀ : 0 ≤ W := sqrt_nonneg _
@@ -258,15 +257,6 @@ theorem arcStep_angle (b : Build) {a w : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) 
     have AW : 2 * (A * W) ≤ 1 := by nlinarith [sq_nonneg (A - W)]
     have a₁ : a.hi ≤ A * (1 + 1.001 * U) := by have := (abs_le.1 ha).2; nlinarith
     have w₁ : w.hi ≤ W * (1 + 1.001 * U) + 1 / 2 ^ 74 := by have := (abs_le.1 hw').2; nlinarith
-    have mm : m * m ≤ a.hi * w.hi := mul_le_mul ma mw m₀ (by linarith)
-    have A₂ : A * (1 + 1.001 * U) ≤ 1.001 := by rw [hU]; nlinarith
-    have k : a.hi * w.hi ≤ A * (1 + 1.001 * U) * (W * (1 + 1.001 * U) + 1 / 2 ^ 74) :=
-      mul_le_mul a₁ w₁ w₀ (by positivity)
-    have k₂ : A * (1 + 1.001 * U) * (W * (1 + 1.001 * U) + 1 / 2 ^ 74)
-        = (A * W) * (1 + 1.001 * U) ^ 2 + A * (1 + 1.001 * U) * (1 / 2 ^ 74) := by ring
-    have k₃ : (A * W) * (1 + 1.001 * U) ^ 2 ≤ 1 / 2 * (1 + 1.001 * U) ^ 2 := by gcongr; linarith
-    have k₄ : A * (1 + 1.001 * U) * (1 / 2 ^ 74) ≤ 1.001 * (1 / 2 ^ 74) := by gcongr
-    have : m * m ≤ 0.50000001 := by rw [hU] at k₃; norm_num at k₃ k₄; nlinarith
     nlinarith
   -- the index
   have re := b.rnd_err (m * 128 + 1 / 2)
@@ -277,17 +267,17 @@ theorem arcStep_angle (b : Build) {a w : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) 
   have f₁ : (k : ℝ) ≤ r := Nat.floor_le r₀
   have f₂ : r < k + 1 := Nat.lt_floor_add_one r
   have k₁ : k < 92 := by
-    have : (k : ℝ) < 92 := by rw [hU] at *; linarith [(abs_le.1 re).2]
+    have : (k : ℝ) < 92 := by tri [(abs_le.1 re).2]
     exact_mod_cast this
   have sl : ((stepLow k : ℚ) : ℝ) ≤ m := by
     have e : ((stepLow k : ℚ) : ℝ) = ((k : ℝ) - 1 / 2) / 128 - 1 / 2 ^ 50 := by unfold stepLow; push_cast; ring
-    rw [e]; have := (abs_le.1 re).2; rw [hU] at *; linarith
+    rw [e]; have := (abs_le.1 re).2; tri
   have sh : m ≤ ((stepHigh k : ℚ) : ℝ) := by
     have e : ((stepHigh k : ℚ) : ℝ) = min (((k : ℝ) + 1 / 2) / 128 + 1 / 2 ^ 50) (70711 / 100000) := by
       unfold stepHigh; push_cast; ring_nf
     rw [e, le_min_iff]
-    have := (abs_le.1 re).1; rw [hU] at *
-    constructor <;> linarith
+    rw [hU] at *
+    constructor <;> tri
   obtain ⟨st, st₁⟩ := step_angle k₁ sl sh
   set j₀ := asinStep.getD k 0
   have j₀' : (j₀ : ℝ) ≤ 32 := by exact_mod_cast st₁

@@ -337,7 +337,7 @@ theorem quickTan_determinism {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx :
     (hdd h₀).1.lo_le (hdd h₀).1.hi_ge near ?_ ((near.pair b).trans ?_) (fun hd => ?_) h
   · rw [hU]; tri
   · tri
-  · have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  · have f₀ := o.factor_pos
     have r := (abs_le.1 (b.rnd_err (G * -(3 / 2 * o.factor) + (1 / 2 - 1 / 2 ^ 40)))).2
     have n := abs_add_le (G * -(3 / 2 * o.factor)) (1 / 2 - 1 / 2 ^ 40)
     have GF : 0 ≤ G * o.factor := mul_nonneg (by linarith) f₀.le

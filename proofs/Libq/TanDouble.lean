@@ -396,7 +396,7 @@ theorem tanBound_ge (b : Build) {Rel AbsX t x : ℝ} (hR : 0 ≤ Rel) (hA : 2 ^ 
     have : (2 : ℝ) ^ (-109 : ℤ) = 1 / 2 ^ 109 := by norm_num
     rw [this] at hA
     norm_num at h₁ hA ⊢; linarith
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny_eq
   have m₁ : (1 : ℝ) ≤ max 1 |x| := le_max_left _ _
   obtain ⟨s₁, -⟩ := tanSlope_bounds b 46 t
   have T₁ : 1 ≤ 1 + t ^ 2 := by nlinarith [sq_nonneg t]

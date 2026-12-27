@@ -286,7 +286,7 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
   have Rel₀ : 5 * U ≤ size.Rel := by linarith [εs.1]
   have Rp : 0 ≤ size.Rel := le_trans (by positivity) Rel₀
   obtain ⟨t₁, t₂⟩ := expBound_ge b Rp (abs_nonneg v)
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have V := abs_nonneg v
   have RV : (R + U + ε) * |v| ≤ 1.001 * (size.Rel * |v|) := by
     rw [← mul_assoc]; gcongr

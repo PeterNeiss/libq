@@ -135,8 +135,8 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
   have s₀ := b.rnd_nonneg (add_nonneg p₁' p₂')
   have s₁ := rnd_ge b (add_nonneg p₁' p₂')
   set S := b.rnd (P₁ + P₂)
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have e := tiny_eq
+  have tiny := Build.η_le_500
   have f₁ := rnd_ge b (by linarith : 0 ≤ S + 2 ^ (-500 : ℤ))
   have bd : b.piArcBound bound c y = b.rnd (S + 2 ^ (-500 : ℤ)) := by
     unfold Machine.piArcBound; rw [e]

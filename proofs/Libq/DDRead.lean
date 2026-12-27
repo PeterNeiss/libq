@@ -254,7 +254,7 @@ theorem partDD_spec (b : Build) (n : ℕ) :
 def DD.Ones (x : DD ℝ) : Prop := |x.lo| ≤ |1 - x.val| ∧ |x.lo| ≤ |-1 - x.val|
 
 theorem DD.Nearest.ones {x : DD ℝ} (h : x.Nearest) : x.Ones :=
-  have d : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have d := isDouble_one
   ⟨h 1 d, h (-1) d.neg⟩
 theorem DD.Ones.neg {x : DD ℝ} (h : x.Ones) : (Machine.ddNeg x).Ones := by
   have e : (Machine.ddNeg x).val = -x.val := by unfold DD.val Machine.ddNeg; ring

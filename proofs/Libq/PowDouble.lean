@@ -259,7 +259,7 @@ theorem powBound_ge (b : Build) {R Q v y : ℝ} (hR : 1.4 * U ≤ R) (hQ : 0 ≤
   set K := b.rnd (R + b.prod 53 |y| Q)
   have a₃ := prod_ge b 54 hv r₀
   have q₀ : 0 ≤ b.prod 54 v K := b.prod_nonneg _ (by positivity)
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny_eq
   have K₁ : 0.9999 * (R + Q * |y|) ≤ K := by rw [hU] at hR a₁ a₂ ηU; linarith
   have K₂ : 0.9999 * (R + Q * |y|) * v ≤ K * v := by gcongr
   unfold Machine.powBound
@@ -381,10 +381,10 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
     unfold Machine.powExponent; split_ifs <;> exact b.rnd_double _
   have y₀ := abs_nonneg (b.powExponent fine M x' e').1
   have η₁ : η ≤ 1 / 2 ^ 250 := by
-    have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+    have e := tiny250_eq
     rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have ηE : η * |e'| ≤ 1 / 2 ^ 250 := by
-    have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+    have e := tiny250_eq
     calc η * |e'| ≤ η * 2 ^ (400 : ℤ) := by gcongr; exact_mod_cast hE
       _ = 2 ^ (-675 : ℤ) := by unfold η; rw [← zpow_add₀ (by norm_num)]; norm_num
       _ ≤ _ := by rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)

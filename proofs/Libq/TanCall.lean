@@ -108,7 +108,7 @@ theorem tan_determinism_and {o : Out} (hw : o.policy ≠ .wrap) {x : ℚ} (hx : 
     rcases h with h | ⟨h₁, h₂, h₃⟩
     · exact .inl h
     refine .inr ⟨h₁, h₂, ?_⟩
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+    have f₀ := o.factor_pos.le
     have s : (2 : ℝ) ^ (-((W + KMax + 206 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) ≤ 2 ^ (-215 : ℤ) := by
       rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
     calc _ ≤ 51 * (1 + |Real.tan x|) ^ 2 * 2 ^ (-((W + KMax + 206 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by

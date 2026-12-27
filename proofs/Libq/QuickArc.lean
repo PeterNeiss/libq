@@ -324,7 +324,7 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     let w := b.quickArcRoot h.hi (b.rnd (h.lo - p.lo))
     0 ≤ p.hi ∧ |p.hi - x ^ 2| ≤ U ∧ 0 ≤ h.hi ∧ |h.hi - (1 - x ^ 2)| ≤ 2.01 * U ∧ IsDouble w.hi ∧ 0 ≤ w.hi ∧ w.hi ≤ 1
       ∧ |w.hi + w.lo - √(1 - x ^ 2)| ≤ 2.2e-22 ∧ |w.lo| ≤ 3e-13 ∧ |w.lo| * w.hi ≤ 1.52 * U * w.hi ^ 2 + 0.51 * U := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have U₀ := U_pos
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   have one := isDouble_one
   have xx₀ : 0 ≤ x * x := mul_self_nonneg x
@@ -385,7 +385,6 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
       rw [z, hn]; push_cast; ring
     have n := near _ d
     rw [show 2 * |x| - 1 - x * x = -(e ^ 2) by rw [xe, he]; ring, abs_neg, abs_of_nonneg (sq_nonneg e)] at n
-    have m : 2 * |x| - 1 ≤ p.hi := by tri
     have n' := abs_le.1 n
     refine ⟨by linarith, by linarith, ?_⟩
     have t := abs_sub (p.hi + p.lo - x * x) (p.hi - x * x)
@@ -434,20 +433,17 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
     rw [hρ, SS, show 1 - x * x - y * y - (h.hi - y * y + (h.lo - p.lo)) = p.hi + p.lo - x * x by linarith]; exact p₃
   have y5 : 1 / 2 ^ 55 ≤ y * y := by
     rw [hU] at e₀; norm_num at e₀ H₁ ⊢; linarith
-  have ηy : 10 * η ≤ 1e-10 * (U * (y * y)) := by
-    calc 10 * η ≤ 1e-10 * (U * (1 / 2 ^ 55)) := by rw [hU]; norm_num at ηt ⊢; linarith
-      _ ≤ _ := by gcongr
   have ρ₁ : |ρ| ≤ 3.02 * (U * (y * y)) + |p.lo| := by
     have t₁ := abs_sub_abs_le_abs_sub ρ (h.hi - y * y + (h.lo - p.lo))
     have t₂ := abs_add_le (h.hi - y * y) (h.lo - p.lo)
     have t₃ := abs_sub h.lo p.lo
-    linarith
+    tri
   have Uy : U * (y * y) ≤ 1.2e-16 * (y * y) := by gcongr; rw [hU]; norm_num
   obtain ⟨q₃, q₃'⟩ := abs_le.1 (y₁.trans (by linarith : 2.01 * U * h.hi ≤ 2.5e-16 * h.hi))
   have near' : e ≤ 7.46e-9 → 1.999999 * e ≤ y * y ∧ y * y ≤ 2.000001 * e ∧ |ρ| ≤ e ^ 2 + 3.03 * U * (y * y) := fun g => by
     obtain ⟨d₁, d₂, d₃⟩ := dbl (by linarith)
     have g₂ : e ^ 2 ≤ 7.46e-9 * e := by rw [sq]; gcongr
-    exact ⟨by linarith only [d₁, g₂, q₂, q₂', q₃, q₃', uh, h₂, H₀], by linarith only [d₂, q₂, q₂', q₃, q₃', uh, h₂, H₀, e₀, U₀], by linarith⟩
+    exact ⟨by tri [d₁, g₂, q₂, q₂', q₃, q₃', uh, h₂, H₀], by tri [d₂, q₂, q₂', q₃, q₃', uh, h₂, H₀, e₀, U₀], by tri⟩
   have far' : 7.46e-9 ≤ e → 1.49196e-8 ≤ y * y := fun g => by
     have g₂ : 7.46e-9 * (2 - 7.46e-9) ≤ e * (2 - e) := by nlinarith only [g, e₁]
     have : U ≤ 1.2e-16 := by rw [hU]; norm_num
@@ -463,17 +459,11 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
   set g₂ := b.rnd (h.lo - p.lo)
   have r₃ := b.rnd_err (g₁ + g₂)
   set r := b.rnd (g₁ + g₂)
-  have G₁ : |h.hi - y * y| ≤ 2.011 * (U * (y * y)) := by linarith
-  have G₂ : |h.lo - p.lo| ≤ 1.0001 * (U * (y * y)) + 0.5001 * U := by
-    have t := abs_sub h.lo p.lo; have : η ≤ 0.00001 * U := by rw [hU]; linarith
-    linarith
   set K := 3.03 * (U * (y * y)) + 0.5001 * U with hK
-  have K₀ : 0 < K := by positivity
   have k₁ : U * |h.hi - y * y| + U * |h.lo - p.lo| ≤ U * K := by
     rw [← mul_add]; refine mul_le_mul_of_nonneg_left ?_ U₀.le
     have : 0 < U * (y * y) := by positivity
-    linarith
-  have uK : U * K ≤ 1.2e-16 * K := by gcongr; rw [hU]; norm_num
+    tri
   have rr : |g₁ + g₂ - ρ| ≤ U * K + 3 * η := by
     have t₁ := abs_add_le (g₁ - (h.hi - y * y)) (g₂ - (h.lo - p.lo))
     rw [show g₁ - (h.hi - y * y) + (g₂ - (h.lo - p.lo)) = g₁ + g₂ - (h.hi - y * y + (h.lo - p.lo)) by ring] at t₁
@@ -483,16 +473,12 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
   have ρK : |ρ| ≤ K := by
     have : η ≤ 0.00001 * U := by rw [hU]; linarith
     linarith
-  have ηK : η ≤ 1e-20 * (U * K) := by
-    calc η ≤ 1e-20 * (U * (0.5 * U)) := by rw [hU]; norm_num at ηt ⊢; linarith
-      _ ≤ _ := by gcongr; have : 0 < U * (y * y) := by positivity
-                  linarith
   have rn : |r - ρ| ≤ 2.01 * (U * K) := by
     have t₁ := abs_add_le (r - (g₁ + g₂)) (g₁ + g₂ - ρ)
     rw [sub_add_sub_cancel] at t₁
     have t₂ := abs_sub_abs_le_abs_sub (g₁ + g₂) ρ
-    have : U * |g₁ + g₂| ≤ U * (1.001 * K) := mul_le_mul_of_nonneg_left (by linarith) U₀.le
-    linarith
+    have : U * |g₁ + g₂| ≤ U * (1.001 * K) := mul_le_mul_of_nonneg_left (by tri) U₀.le
+    tri
   have y2 : 0 < 2 * y := by linarith
   have y6 : 1 / 2 ^ 28 ≤ y := by
     by_contra hc
@@ -533,7 +519,6 @@ theorem quickArcRoot_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| ≤ 1)
       _ = |ρ| / 2 + 5.1e-24 * y := by field_simp
       _ ≤ K / 2 + 5.1e-24 * 1 := by gcongr
       _ ≤ _ := by rw [hK]
-                  have : 0 < U * (y * y) := by positivity
                   linarith
 
 /-! ## The step -/

@@ -187,7 +187,7 @@ theorem bounds (h : RelDD x y k) (hk : k ≤ 1000) :
 /-- 1 more than a value at least 0, whose error counts against the sum. -/
 theorem addOne (b : Build) (o : x.Ok) (h₀ : 0 ≤ x.hi) (y₀ : 0 ≤ y) (hk : k ≤ 1000) (e : |x.val - y| ≤ k * (U * U) * (1 + y)) :
     RelDD (b.ddAddOne x 1) (1 + y) (k + 2.02) := by
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have s : k * (U * U) * (1 + y) ≤ 1e-27 * (1 + y) := by
     gcongr
     tri
@@ -215,7 +215,7 @@ theorem mul (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (
       _ ≤ _ := by gcongr; norm_num
   have ηs : 8 * η ≤ 0.001 * (U * U) * (y * w) := by
     have e₁ : η ≤ 1 / 2 ^ 250 * (1 / 2 ^ 250) := by
-      have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+      have e := tiny250_eq
       rw [e, ← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     tri
   have h₁ : |(x.val - y) * w| ≤ k * (U * U) * y * w := by rw [abs_mul, abs_of_pos w₀]; gcongr; exact h.err
@@ -232,7 +232,7 @@ theorem sqrt (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hy : 1 / 2 ^ 250 �
   have y₀ := h.pos; have U₀ : 0 < U * U := mul_pos U_pos U_pos
   obtain ⟨v₁, v₂, p₁, p₂⟩ := h.bounds hk
   obtain ⟨r₁, r₂, r₃, r₄⟩ := ddSqrt_err b h.ok (by
-    have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
+    have e := tiny250_eq
     have : (2 : ℝ) ^ (-600 : ℤ) ≤ 1 / 2 * 2 ^ (-250 : ℤ) := by
       calc (2 : ℝ) ^ (-600 : ℤ) ≤ 2 ^ (-251 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
         _ = _ := by rw [show (-251 : ℤ) = -1 + -250 by norm_num, zpow_add₀ (by norm_num)]; norm_num

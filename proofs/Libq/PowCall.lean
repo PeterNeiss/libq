@@ -21,7 +21,7 @@ open Real
 /-- Two positive values below a quarter of a notch round to the same index. -/
 theorem round_small {o : Out} {y₁ y₂ : ℝ} (h₁ : 0 < y₁) (h₂ : 0 < y₂) (s₁ : y₁ * o.factor ≤ 1 / 4) (s₂ : y₂ * o.factor ≤ 1 / 4) :
     round o.mode (o.index y₁) = round o.mode (o.index y₂) := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   rw [o.index_eq, o.index_eq]
   have p₁ := mul_pos h₁ f₀
   have p₂ := mul_pos h₂ f₀
@@ -79,7 +79,7 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       ∨ (dd = true ∧ ∃ full, ¬far b full ∧ b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s)
       ∨ more b s)
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨V, last, hV, mem⟩ := precisions_last W extra
   have step : (⟨run V, (quick V).quick, (quick V).K, (quick V).Q, (quick V).shift, false⟩ : Step) ∈ c.steps := by
     rw [hs]; exact List.mem_map.2 ⟨V, mem, rfl⟩
@@ -306,7 +306,7 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
     obtain ⟨p₀, n⟩ := quickPow_near b d₁ far₀ far₁ d₂ d₃ near
     rw [← y] at n
     exact parts_answer (c := powCall x e Mag bits bitsE KMax PL W quick) (inRange := false) (by simp) (fun _ => narrow) b n.p n.a n.r n.e
-      n.err (partsLimit_le b p₀ (by unfold Out.factor; positivity) f₁ (by positivity) hc) h
+      n.err (partsLimit_le b p₀ o.factor_pos.le f₁ (by positivity) hc) h
   · simpa only [not_not] using hf b s h
 
 /-! ## pow_base -/

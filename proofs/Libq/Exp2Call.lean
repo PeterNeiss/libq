@@ -94,6 +94,6 @@ theorem exp2_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 1000) {Mag E 
     obtain ⟨n, low, k₁, k₂⟩ := quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExp2Parts (x : ℝ)) (x := x)
     refine ⟨_, _, n, k₁, k₂, fun hd => ?_⟩
     obtain ⟨f₁, f₂⟩ := h₂ hd
-    exact expPartsLimit_le b low (by unfold Out.factor; positivity) f₁ f₂
+    exact expPartsLimit_le b low o.factor_pos.le f₁ f₂
 
 end Libq

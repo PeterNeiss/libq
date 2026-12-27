@@ -834,7 +834,7 @@ theorem atan_result (b : Build) (size : AtanSize) {x : ℚ} {rd : Reading} (hrd 
   have Rp : 0 ≤ size.Rel := by linarith
   have Ap : U ≤ size.Abs := by linarith
   obtain ⟨B₁, B₂⟩ := logAbsBound_ge b Rp hT Ap (v := |Machine.signed X m|) (by rw [abs_abs]; linarith [U_pos])
-  have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tη := Build.η_le_500
   have e9 : 2 * tiny900 ≤ 0.001 * 2 ^ (-500 : ℤ) := by
     have := tiny_bound; linarith
   set B := b.logAbsBound size.Rel size.Abs |Machine.signed X m|
@@ -977,20 +977,12 @@ theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y
       rw [k₁, k₂]
       have rr := b.rnd_err (((piDouble : ℚ) : ℝ) - r)
       set v := b.rnd (((piDouble : ℚ) : ℝ) - r)
-      have e₁ : |v - (π - A)| ≤ U * |((piDouble : ℚ) : ℝ) - r| + η + 1.104 * U + |r - A| := by tri
       have rb : |r| ≤ 1.573 := by
         have := abs_sub_abs_le_abs_sub r A
         rw [abs_of_nonneg A₀] at this
         linarith
-      have pr : |((piDouble : ℚ) : ℝ) - r| ≤ 3.15 := by tri
-      have Upr : U * |((piDouble : ℚ) : ℝ) - r| ≤ U * 3.15 := mul_le_mul_of_nonneg_left pr U₀.le
-      have hv : π - A - |v - (π - A)| ≤ |v| := by tri
-      have vbig : 1.56 ≤ |v| := by linarith [abs_le.1 rA]
-      have pv : |((piDouble : ℚ) : ℝ) - r| ≤ 1.0001 * |v| := by tri
       have rv : |r| ≤ 1.003 * |v| := by tri
       have h₃ : 1.163 * ((atanRel N : ℚ) : ℝ) * |r| ≤ 1.163 * ((atanRel N : ℚ) : ℝ) * (1.003 * |v|) := by gcongr
-      have h₄ : U * |((piDouble : ℚ) : ℝ) - r| ≤ U * (1.0001 * |v|) := mul_le_mul_of_nonneg_left pv U₀.le
-      have h₅ : 0 ≤ ((atanRel N : ℚ) : ℝ) * |v| := by positivity
       tri
     · -- x > 0: r itself
       simp only [hxn, ite_false]
@@ -1129,7 +1121,7 @@ theorem atan2_result (b : Build) (size : AtanSize) {y x : ℚ} {ry rx : Reading}
     calc B0 = b.rnd B0 := (b.rnd_eq B0d).symm
       _ ≤ _ := b.rnd_mono (by linarith)
   have g₂ := rnd_ge b (by linarith [le_trans (by positivity) B₁] : 0 ≤ B0 + c)
-  have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tη := Build.η_le_500
   have e9 : 3 * tiny900 ≤ 0.001 * 2 ^ (-500 : ℤ) := tiny_bound
   -- |v| ≤ π and a little
   have vb : |v| ≤ 3.15 := by

@@ -191,7 +191,7 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   set E := exp (x + x) with hE
   have E₀ : 0 < E := exp_pos _
   have ed : IsDouble e := b.rnd_double _
-  have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
+  have one := isDouble_one
   have T : tanh x = (E - 1) / (E + 1) := by
     have q : exp x * exp (-x) = 1 := by rw [← exp_add]; simp
     rw [tanh_eq_sinh_div_cosh, sinh_eq, cosh_eq, hE, exp_add, div_div_div_cancel_right₀ (by norm_num), div_eq_div_iff (by positivity) (by positivity)]

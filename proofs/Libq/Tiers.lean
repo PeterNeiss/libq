@@ -171,7 +171,7 @@ theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true 
     (hl : limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored} (hs : b.partsAnswer o inRange limit v = some s) :
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   unfold Machine.partsAnswer at hs
   split_ifs at hs with hd
   change (b.partsDecide o inRange o.factor limit v).bind _ = _ at hs
@@ -294,9 +294,9 @@ theorem prod_ge (b : Build) (n : ℕ) {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) 
   rw [abs_of_nonneg (by positivity)] at this; linarith
 
 theorem tiny_η : 1000 * η ≤ 1 / 2 ^ 500 := by
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have e := tiny_eq
   rw [e]
-  exact Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  exact Build.η_le_500
 
 /-- What `dd_attempt` adds to a kernel's bound: the input's rounding times the slope. Nothing for an exact input. -/
 def Machine.ddInputBound {α : Type} [Field α] [LinearOrder α] (b : Machine α) (rd : DdReading) (bound x slope : α) : α :=
@@ -362,7 +362,7 @@ theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : �
     have a₂ := prod_ge b 12 r₀ hs
     have a₃ : (X * (1 - U) - η) * slope ≤ b.rnd X * slope := by gcongr
     have Q₀ : 0 ≤ b.prod 12 (b.rnd X) slope := b.prod_nonneg _ (by positivity)
-    have small : 1000 * η ≤ B := (Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))).trans h₀
+    have small : 1000 * η ≤ B := Build.η_le_500.trans h₀
     have ge : B ≤ b.rnd (B + b.prod 12 (b.rnd X) slope) := by
       calc B = b.rnd B := (b.rnd_eq hB).symm
         _ ≤ _ := b.rnd_mono (by linarith)
@@ -553,7 +553,7 @@ theorem inv_den_le {x : ℚ} (h : x ≠ 0) {n : ℕ} (hd : x.den ≤ 2 ^ n) : 1 
 theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1)
     (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 0.001) (gap : 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|)
     (small : |y| * o.factor ≤ 9 / 20) : (o.decide a).isSome := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
   obtain ⟨l₁, l₂⟩ := hh.le
   have both : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ g → o.exactIndex n a.scale = round o.mode (o.index y) := fun n h => by
@@ -615,7 +615,7 @@ theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) y) {a : Approx} (hh : a.Holds y)
     (ne : a.error ≠ 2 ^ 64 - 1) (g₂ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ 40 / 2 ^ 65)
     (gap : t.dbl = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) < |y|) : t.Resolves y bound a := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   have half : 2 * (a.error : ℝ) * 2 ^ (-a.scale) * o.factor ≤ U / 2 := g₂.trans (by rw [U_val]; norm_num)
   set g := 2 * (a.error : ℝ) * 2 ^ (-a.scale) with hg
   cases hb : t.dbl with

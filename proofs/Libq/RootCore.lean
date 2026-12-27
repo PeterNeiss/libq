@@ -177,7 +177,7 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
       ∨ (dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s))
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨hh, er, sc⟩ := core (4 * W)
   have step : (⟨run (4 * W), (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
       ∈ c.steps := by rw [hs]; exact List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩

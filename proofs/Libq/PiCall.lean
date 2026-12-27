@@ -52,7 +52,7 @@ theorem pi_narrow {c : Call} {o : Out} {run : ℕ → Approx} {Ws : List ℕ} {q
     {V W : ℕ} (hV : V ∈ Ws) (h : W + 48 ≤ V) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (holds : (run V).Holds c.y)
     (ne : (run V).error ≠ 2 ^ 64 - 1) (w : 2 * ((run V).error : ℝ) * 2 ^ (-(run V).scale) ≤ 1 / 2 ^ V) : c.Narrow o := by
   refine ⟨_, by rw [hs]; exact List.mem_map.2 ⟨V, hV, rfl⟩, rfl, .inr ⟨holds, ne, ?_⟩⟩
-  have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+  have f₀ := o.factor_pos.le
   calc _ ≤ 1 / 2 ^ V * 2 ^ ((W : ℤ) - 9) := mul_le_mul w hf' f₀ (by positivity)
     _ = 2 ^ (-(V : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num), zpow_neg, zpow_natCast, one_div]
     _ ≤ 2 ^ (-57 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
@@ -71,7 +71,7 @@ theorem pi_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits sh : ℕ} (hW
     (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (core : ∀ V ∈ precisions W bits, CoreSpec (run V) y (V + sh))
     (gap : 1 / 2 ^ (W + bits + sh + 2) ≤ |y|) (b : Build) (ho : o.Small) {v bound : ℝ} (K : KernelResult v bound y)
     {j : ℤ} (hj : b.fpDecide o v bound = some j) : ∃ V ∈ precisions W bits, (o.decide (run V)).isSome := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hb
   have c := core V hV
   refine ⟨V, hV, decides_of_kernel b ho K hj c.holds c.error ?_ ?_⟩
@@ -105,7 +105,7 @@ theorem piCast_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits : ℕ} (h
     (gap : 1 / 2 ^ (W + bits - 1) ≤ |y|) (b : Build) (ho : o.Small) {v bound : ℝ} (K : KernelResult v bound y)
     (tight : |v - y| + 1 / 2 ^ 55 * |v| ≤ 5 / 4 * bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) :
     ∃ V ∈ precisions W bits, (o.decide (run V)).isSome := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hb
   obtain ⟨hh, ne, w⟩ := core V
   refine ⟨V, hV, ?_⟩

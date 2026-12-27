@@ -38,8 +38,8 @@ theorem piTanBound_ge (b : Build) {Rel t : ℝ} (hR : 0 ≤ Rel) :
     2 ^ (-500 : ℤ) ≤ b.piTanBound Rel t ∧ 0.999 * ((Rel + 1 / 2 ^ 50) * |t|) ≤ b.piTanBound Rel t := by
   have hU := U_val; have hη := η_pos
   have ηs : η ≤ 1e-12 * (U * U) := η_le_UU
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
+  have tiny := Build.η_le_500
+  have e := tiny_eq
   have X₀ : 0 ≤ Rel + 1 / 2 ^ 50 := by positivity
   have X₁ : 1 / 2 ^ 50 ≤ Rel + 1 / 2 ^ 50 := by linarith
   have c₁ := rnd_ge b X₀
@@ -179,7 +179,7 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
   have p₂ : 0 ≤ U * |t| := by positivity
   have p₃ : 0 ≤ size.Rel * |t| := by positivity
   have ηb : 6 * η ≤ 0.01 * 2 ^ (-500 : ℤ) := by
-    have := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-564 : ℤ) ≤ 2 ^ (-500 : ℤ))
+    have := Build.η_le_500
     linarith
   refine ⟨cY, ⟨?_, g₁, ?_, ?_⟩, ?_⟩
   · rw [ht]; unfold Machine.piTanDouble; dsimp only; split_ifs <;> exact b.rnd_double _
@@ -317,7 +317,7 @@ theorem piTan_last {o : Out} {KMax : ℕ} {num : ℤ} {den near W : ℕ} (hd : 0
     (ho : o.Small) {v bound : ℝ} (K : KernelResult v bound (tan (π * (num / den))))
     (wide : |tan (π * (num / den))| ≤ 2 ^ 51 * bound) {j : ℤ} (hj : b.fpDecide o v bound = some j) :
     ∃ V ∈ precisions W near, (o.decide (piTanCore KMax num den V)).isSome := by
-  have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
+  have f₀ := o.factor_pos
   obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hnb
   obtain ⟨hh, ne, w⟩ := piTan_spec hd hp (W := V) (by omega)
   obtain ⟨c₁, t₁⟩ := piTan_far hp
@@ -439,7 +439,7 @@ theorem piTan_narrow {o : Out} {KMax : ℕ} {num : ℤ} {den near W : ℕ} (hd :
     (small : 1 + |tan (π * (num / den))| ≤ 2 ^ 67) : ∃ V ∈ precisions W near,
       (piTanCore KMax num den V).Holds (tan (π * (num / den))) ∧ (piTanCore KMax num den V).error ≠ 2 ^ 64 - 1
         ∧ 2 * ((piTanCore KMax num den V).error : ℝ) * 2 ^ (-(piTanCore KMax num den V).scale) * o.factor ≤ U / 2 := by
-  have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+  have f₀ := o.factor_pos.le
   obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) hnb
   obtain ⟨hh, ne, w⟩ := piTan_spec hd hp (W := V) (by omega)
   obtain ⟨-, t₁⟩ := piTan_far hp

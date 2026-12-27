@@ -73,7 +73,7 @@ theorem piSin_case (b : Build) {N : ℕ} (hN : 3 ≤ N ∧ N ≤ 9) {Rel : ℝ}
     (hR : ((sinPolyErr N / sinMin : ℚ) : ℝ) ≤ 1.001 * Rel) {r ρ : ℝ} (r₁ : |r| ≤ rTrig) (hd : |r - ρ| ≤ 3 * U * |r|) :
     |b.sinPoly N r - sin ρ| ≤ 1.02 * (Rel * |b.sinPoly N r| + 1 / 2 ^ 50 * |r| + 2 ^ (-500 : ℤ)) := by
   have hU := U_val; have hη := η_pos
-  have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tiny := Build.η_le_500
   have p₁ := sinPoly_err b (by omega) hN.2 r₁
   have p₂ := le_abs_sin r₁
   obtain ⟨e₀, e₁⟩ := sinPolyErr_le hN.1 hN.2
@@ -664,7 +664,7 @@ theorem piTrig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
       (piTrigCall cosine num den near W quick).y (V + 0) := fun V hV => piTrigCore_spec cosine hd (mem_precisions hW hV)
   have holdsOut : inRange = true → o.Holds (piTrigCall cosine num den near W quick).y := fun hi =>
     ⟨(hr hi).1.trans (o.index_mono (neg_one_le_sin _)), (o.index_mono (sin_le_one _)).trans (hr hi).2⟩
-  have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
+  have f₀ := o.factor_pos.le
   -- the last precision's interval is far below the part of a notch that the double-double tier's margin leaves
   have narrow : (piTrigCall cosine num den near W quick).Narrow o := by
     obtain ⟨V, hV, h₁, h₂⟩ := exists_last (W := W) (bits := 2 * near - 16) (by omega)

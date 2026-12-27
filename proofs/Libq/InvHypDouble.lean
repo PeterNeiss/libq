@@ -188,8 +188,6 @@ structure AHypSize extends LogSize where
   hAsinhRel : 2 * ((hlRel : ℚ) : ℝ) + 5.41 * U ≤ 1.0001 * AsinhRel
   hAcoshRel : 2 * ((hlRel : ℚ) : ℝ) + 6.02 * U ≤ 1.0001 * AcoshRel
 
-theorem tiny_eq : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
-
 /-- The start of both bounds: the relative part of the logarithm and the absolute part, rounded. -/
 theorem prodAdd_ge (b : Build) (n : ℕ) {R A v : ℝ} (hR : 0 ≤ R) (hR' : R ≤ 1 / 100) (hA : U ≤ A) (hv : |v| ≤ v + 20 * U) :
     0 ≤ b.rnd (b.prod n R v + A) ∧ 0.99995 * (R * v + A) ≤ b.rnd (b.prod n R v + A) ∧ U / 2 ≤ R * v + A := by
@@ -302,7 +300,7 @@ theorem sharp_kernel (b : Build) {m y c d Rel : ℝ} (y₀ : 0 ≤ y) (m₀ : 0 
     2 ^ (-500 : ℤ) ≤ b.expBound Rel m ∧ U * |m| ≤ b.expBound Rel m ∧ |m - y| ≤ 1.187 * b.expBound Rel m := by
   obtain ⟨R₀, R₁⟩ := hlRel_bounds
   have U₀ := U_pos
-  have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tη := Build.η_le_500
   set R := ((hlRel : ℚ) : ℝ)
   have cU : c * U ≤ 1.15 * (d * U) := by rw [← mul_assoc]; gcongr
   have dU : 5.41 * U ≤ d * U := by gcongr
@@ -403,7 +401,7 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
       linarith [mul_nonneg U_pos.le (abs_nonneg (b.asinhPlain size.N |X|))]
   obtain ⟨k₁, k₂, k₃, k₄, k₅⟩ := K
   refine fp_result b (f := arsinh) hrd (signed_double k₁) k₂ k₃ (by rw [sa]; exact k₄) zero_le_one ?_ (by rw [se]; exact k₅) (fun n => ?_)
-  · have : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  · have := Build.η_le_500
     rw [mul_one]; linarith
   · refine (arsinh_move _ _).trans (n.trans ?_)
     rw [mul_one]; tri
@@ -451,7 +449,7 @@ theorem acosh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
     KernelResult (acoshFpValue b size x rd) (acoshAttemptBound b size x rd) (arcosh x) := by
   have hU := U_val; have U₀ := U_pos; have hη := η_pos; have hη' := Build.η_le_U
   have ηs := small_facts
-  have tη : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+  have tη := Build.η_le_500
   have ts := two_five_hundred
   obtain ⟨Xd, -, -, -⟩ := reading_rel b hrd
   have near := reading_near4 b hrd
