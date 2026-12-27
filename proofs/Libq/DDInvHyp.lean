@@ -341,7 +341,7 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     (d₁ : 1 / 2 ^ 56 ≤ d.hi) (d₂ : d.hi ≤ 1.01 * n.hi) (full : Bool) :
     (b.ddRatioLog full n d).Ok ∧ |(b.ddRatioLog full n d).val - log (n.val / d.val)|
       ≤ size.Abs full + size.Per full * |(b.ddRatioLog full n d).hi| + 12 / 2 ^ 106 := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
+  have hU := U_val; have ηs := η_le_UU
   have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
   have np : 0 < n.hi := by linarith
   obtain ⟨r₀, rG, m₀, m₁, X₁⟩ := ddRatio_point b n₁ n₂ d₁ d₂
@@ -371,7 +371,6 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   obtain ⟨F₃, F₄⟩ := abs_le.1 F₁
   rw [← hX] at X₁
   obtain ⟨X₂, X₃⟩ := abs_le.1 X₁
-  have η' : η ≤ 1e-11 * (1 / 2 ^ 106) * G := by tri
   -- the products and the low parts
   have nl := on.small
   have dl := od.small

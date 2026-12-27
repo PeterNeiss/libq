@@ -431,24 +431,20 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have u₁ : arcsin x ≤ arcsin a := arcsin_le_arcsin (le_abs_self x)
     have u₂ : arcsin (-a) ≤ arcsin x := arcsin_le_arcsin (neg_abs_le x)
     rw [arcsin_neg] at u₂
-    have C₁ : 1.0471 ≤ arccos x := by rw [As]; linarith
     set C := arccos x
     have sm : 1.15 * (asinLoRel N : ℝ) * arcsin a ≤ 0.0001 := by
       have := mul_le_mul L₁ sA sA₀ (by norm_num); linarith
     have ph := piHalfHi_near
     have d : |((piHalfHi : ℝ) - q) - C| ≤ 0.552 * U + (1.15 * (asinLoRel N : ℝ) * arcsin a + η) := by
       rw [As]
-      calc _ = |((piHalfHi : ℝ) - π / 2) - (q - arcsin x)| := by congr 1; ring
-        _ ≤ |((piHalfHi : ℚ) : ℝ) - π / 2| + |q - arcsin x| := abs_sub _ _
-        _ ≤ _ := by rw [se]; linarith
+      exact (abs_of_sub (a := ((piHalfHi : ℝ) - π / 2)) (b := (q - arcsin x)) (by ring)).trans (by rw [se]; linarith)
     have k₁ : 1.15 * (asinLoRel N : ℝ) * arcsin a ≤ 1.15 * ((asinLoRel N : ℝ) / 2) * C := by
       have : arcsin a ≤ C / 2 := by rw [As]; linarith
       have := mul_le_mul_of_nonneg_left this L₀
       linarith
     have big : |(piHalfHi : ℝ) - q| ≤ 1.0001 * C := by
-      have : |(piHalfHi : ℝ) - q| ≤ |C| + |((piHalfHi : ℝ) - q) - C| := by
-        calc _ = |C + (((piHalfHi : ℝ) - q) - C)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |(piHalfHi : ℝ) - q| ≤ |C| + |((piHalfHi : ℝ) - q) - C| :=
+        abs_of_add (a := C) (b := (((piHalfHi : ℝ) - q) - C)) (by ring)
       rw [abs_of_nonneg (by linarith : 0 ≤ C)] at this
       tri
     have r := b.rnd_err ((piHalfHi : ℝ) - q)
@@ -510,16 +506,13 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have C₁ : 2.0943 ≤ arccos x := by rw [Ac]; linarith
     have d : |(-2 * w + (piDouble : ℝ)) - arccos x| ≤ 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U := by
       rw [Ac]
-      calc _ = |-2 * (w - θ) + ((piDouble : ℝ) - π)| := by congr 1; ring
-        _ ≤ |-2 * (w - θ)| + |((piDouble : ℚ) : ℝ) - π| := abs_add_le _ _
-        _ ≤ _ := by rw [abs_mul]; norm_num; linarith
+      exact (abs_of_add (a := -2 * (w - θ)) (b := ((piDouble : ℝ) - π)) (by ring)).trans (by rw [abs_mul]; norm_num; linarith)
     have small : 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U ≤ 0.0001 := by
       have : (asinW N : ℝ) * θ ≤ 1 / 20000 * 0.5236 := mul_le_mul W₁ (by linarith) θ₀ (by norm_num)
       tri
     have big : |-2 * w + (piDouble : ℝ)| ≤ 1.0001 * arccos x := by
-      have : |-2 * w + (piDouble : ℝ)| ≤ |arccos x| + |(-2 * w + (piDouble : ℝ)) - arccos x| := by
-        calc _ = |arccos x + ((-2 * w + (piDouble : ℝ)) - arccos x)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |-2 * w + (piDouble : ℝ)| ≤ |arccos x| + |(-2 * w + (piDouble : ℝ)) - arccos x| :=
+        abs_of_add (a := arccos x) (b := ((-2 * w + (piDouble : ℝ)) - arccos x)) (by ring)
       rw [abs_of_nonneg (by linarith : 0 ≤ arccos x)] at this
       linarith
     have r := b.rnd_err (-2 * w + (piDouble : ℝ))
@@ -528,8 +521,6 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
       have t : θ ≤ arccos x / 4 := by rw [Ac]; linarith only [θ₁]
       have := mul_le_mul_of_nonneg_left t W₀
       linarith only [this]
-    have k₂ : 1.104 * U ≤ 0.5272 * (U * arccos x) := by
-      have := mul_le_mul_of_nonneg_left C₁ U₀.le; linarith only [this, U₀]
     have k₃ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left R₃ (by norm_num : (0 : ℝ) ≤ 1.15))
       (show 0 ≤ arccos x by linarith)
     have tot : |b.rnd (-2 * w + (piDouble : ℝ)) - arccos x| ≤ (U * (1.0001 * arccos x) + η)
@@ -538,8 +529,7 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
             congr 1; ring
         _ ≤ _ := abs_add_le _ _
         _ ≤ _ := by
-          have : U * |-2 * w + (piDouble : ℝ)| ≤ U * (1.0001 * arccos x) := by gcongr
-          linarith
+          tri
     refine tot.trans ?_
     have k₄ : 1.15 * ((asinW N : ℝ) / 2) * arccos x + (1.15 + 1.15 * 1.11 / 2.0943) * (U * arccos x)
         ≤ 1.15 * R * arccos x := by

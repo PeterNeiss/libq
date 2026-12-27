@@ -223,10 +223,7 @@ theorem cbrtTail_err (b : Build) {uh ul δ q : ℝ} (du : IsDouble uh) (u₁ : |
       ∧ |b.cbrtTail uh ul q (b.twoProd uh ((thirdHi : ℚ) : ℝ))| ≤ 1.93e-6
       ∧ |(b.twoProd uh ((thirdHi : ℚ) : ℝ)).hi| ≤ 0.00139 := by
   have hU := U_val
-  have hη := η_pos
   have ηs : η ≤ 1e-9 * (U * U) := by have := η_le_200; rw [UU_val]; norm_num at this ⊢; linarith
-  have Uv : U ≤ 1.2e-16 := by rw [hU]; norm_num
-  have UU : U * U ≤ 1.2e-16 * U := by gcongr
   obtain ⟨t₁, t₂⟩ := third_facts
   have dt : IsDouble ((thirdHi : ℚ) : ℝ) := by
     rw [t₁, show (6004799503160661 : ℝ) / 18014398509481984 = ((6004799503160661 : ℤ) : ℝ) * 2 ^ (-54 : ℤ) by norm_num]
@@ -259,7 +256,7 @@ theorem cbrtTail_err (b : Build) {uh ul δ q : ℝ} (du : IsDouble uh) (u₁ : |
   have q₂ : |q| ≤ 0.1115 := (abs_left_le q Q).trans (by linarith)
   have zq : |z * q| ≤ 1.9205e-6 := by
     rw [abs_mul]
-    have : |z| ≤ 1.72235e-5 := (st e₁ uu).1.trans (by linarith)
+    have : |z| ≤ 1.72235e-5 := (st e₁ uu).1.trans (by tri)
     calc _ ≤ (1.72235e-5 : ℝ) * 0.1115 := by gcongr
       _ ≤ _ := by norm_num
   have uq₂ : |2 * uh * q| ≤ 0.00093 := by
@@ -272,26 +269,26 @@ theorem cbrtTail_err (b : Build) {uh ul δ q : ℝ} (du : IsDouble uh) (u₁ : |
   have e₃ := b.rnd_err (uh * (6004799503160661 / 324518553658426726783156020576256) + th.lo)
   have a₃ : |uh * (6004799503160661 / 324518553658426726783156020576256) + th.lo| ≤ 0.0021 * U := by tri
   set s₂ := b.rnd (uh * (6004799503160661 / 324518553658426726783156020576256) + th.lo)
-  have s₁' : |s₁| ≤ 0.33429 := (st e₂ a₂).1.trans (by linarith)
-  have s₂' : |s₂| ≤ 0.00211 * U := (st e₃ a₃).1.trans (by linarith)
-  have ul' : |ul| ≤ 2.0201 * U := (abs_left_le ul δ).trans (by linarith)
+  have s₁' : |s₁| ≤ 0.33429 := (st e₂ a₂).1.trans (by tri)
+  have s₂' : |s₂| ≤ 0.00211 * U := (st e₃ a₃).1.trans (by tri)
+  have ul' : |ul| ≤ 2.0201 * U := (abs_left_le ul δ).trans (by tri)
   have us : |ul * s₁| ≤ 0.6754 * U := by
     rw [abs_mul]; calc _ ≤ 2.0201 * U * 0.33429 := by gcongr
                      _ ≤ _ := by linarith
   have e₄ := b.rnd_err (ul * s₁ + s₂)
   have a₄ : |ul * s₁ + s₂| ≤ 0.6776 * U := (abs_add_le _ _).trans (by linarith)
   set i := b.rnd (ul * s₁ + s₂)
-  have i' : |i| ≤ 0.678 * U := (st e₄ a₄).1.trans (by linarith)
+  have i' : |i| ≤ 0.678 * U := (st e₄ a₄).1.trans (by tri)
   have e₅ := b.rnd_err (z * q + i)
   have a₅ : |z * q + i| ≤ 1.9206e-6 := (abs_add_le _ _).trans (by linarith)
   set w := b.rnd (z * q + i)
-  have w' : |w| ≤ 1.93e-6 := (st e₅ a₅).1.trans (by linarith)
-  have th' : |th.hi| ≤ 0.00139 := (st h₂ uθ).1.trans (by linarith)
+  have w' : |w| ≤ 1.93e-6 := (st e₅ a₅).1.trans (by tri)
+  have th' : |th.hi| ≤ 0.00139 := (st h₂ uθ).1.trans (by tri)
   refine ⟨?_, w', th'⟩
   -- the pieces of the difference
   have k₁ : |(z - uh * uh) * q| ≤ 1.93e-6 * U := by
     rw [abs_mul]
-    have : |z - uh * uh| ≤ 1.7224e-5 * U := (st e₁ uu).2.trans (by linarith)
+    have : |z - uh * uh| ≤ 1.7224e-5 * U := (st e₁ uu).2.trans (by tri)
     calc _ ≤ 1.7224e-5 * U * 0.1115 := by gcongr
       _ ≤ _ := by linarith
   have k₂ : |uh * uh * (q - Q)| ≤ 3.97e-6 * U := by
@@ -372,7 +369,7 @@ theorem cbrtTail_err (b : Build) {uh ul δ q : ℝ} (du : IsDouble uh) (u₁ : |
   have l₁ := (st e₅ a₅).2
   have l₂ := (st e₄ a₄).2
   have l₃ := (st e₃ a₃).2
-  linarith
+  tri
 
 set_option maxHeartbeats 1000000 in
 /-- **The sum of the lean kernel** is within 2.1·10^-5 of U of τ·∛((f.hi + f.lo)·c), relatively. -/
@@ -439,9 +436,7 @@ theorem leanCbrtCore_err (b : Build) {t f : DD ℝ} {c τ : ℝ} (ot : t.Ok) (τ
     have v : |t.val| ≤ 1.0001 * τ := by tri
     have : U * |t.val| ≤ U * (1.0001 * τ) := by gcongr
     have : U * U * τ ≤ 1.2e-16 * U * τ := by gcongr
-    calc |t.hi - τ| = |(t.hi - t.val) + (t.val - τ)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := (t.hi - t.val)) (b := (t.val - τ)) (by ring)).trans (by linarith)
   have Uτ₀ : 0 < U * τ := by positivity
   have Uτ : U * τ ≤ 1.2e-16 * τ := by gcongr
   have T₂ := abs_le.1 T₁
@@ -585,8 +580,6 @@ theorem leanCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
     (b.leanCbrt x).Ok ∧ |(b.leanCbrt x).val - cbrt x.val| ≤ 2.12e-5 * U * |(b.leanCbrt x).hi|
       ∧ 2 ^ (-300 : ℤ) ≤ |(b.leanCbrt x).hi| := by
   have hU := U_val
-  have U₀ := U_pos
-  have hη := η_pos
   have ηs : η ≤ 1e-9 * (U * U) := by have := η_le_200; rw [UU_val]; norm_num at this ⊢; linarith
   have Uv : U ≤ 1.2e-16 := by rw [hU]; norm_num
   have a₀ : 0 < |x.hi| := lt_of_lt_of_le (by positivity) h₀
@@ -736,7 +729,6 @@ theorem leanCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
     have a₂ : |τ * (cbrt φ - cbrt ψ) * 2 ^ (e / 3)| ≤ τ * (2.1 * (U * U)) * 2 ^ (e / 3) := by
       rw [abs_mul, abs_mul, abs_of_pos m₀, abs_of_pos (by linarith : 0 < τ)]; gcongr
     have a₃ : U * (0.9985 * τ * 2 ^ (e / 3)) ≤ U * v.hi := by rw [v₂]; gcongr
-    have a₄ : U * U * (τ * 2 ^ (e / 3)) ≤ 1.2e-16 * U * (τ * 2 ^ (e / 3)) := by gcongr
     have a₅ : η ≤ 1e-9 * (U * (τ * 2 ^ (e / 3))) := by
       have h₁ : η ≤ 2 ^ (-800 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       have h₂ : (2 : ℝ) ^ (-800 : ℤ) ≤ 2 ^ (-100 : ℤ) * 2 ^ (-240 : ℤ) := by
@@ -748,7 +740,7 @@ theorem leanCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
         _ = _ := by ring
     rw [e₂]
     refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
-    linarith
+    tri
   · rw [v₂]
     have : (2 : ℝ) ^ (-300 : ℤ) ≤ 0.98 * 2 ^ (-240 : ℤ) := by
       have h : (2 : ℝ) ^ (-300 : ℤ) ≤ 2 ^ (-1 : ℤ) * 2 ^ (-240 : ℤ) := by

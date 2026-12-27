@@ -147,9 +147,7 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
       calc P * |T| ≤ P * (1.0027 * |t| + 5 * η) := by gcongr
         _ = 1.0027 * (P * |t|) + P * (5 * η) := by ring
         _ ≤ _ := by gcongr
-    calc |t - tan Y| = |(t - T) - (tan Y - T)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by tri
+    exact (abs_of_sub (a := (t - T)) (b := (tan Y - T)) (by ring)).trans (by tri)
   -- the bound
   have relU : ((tanRel size.NS size.NC : ℚ) : ℝ) ≤ 1.001 * size.Rel := size.hRel
   have R₀ : 0 ≤ size.Rel := by

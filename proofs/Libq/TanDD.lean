@@ -231,9 +231,8 @@ theorem ddTan_of (b : Build) (size : DdTrigSize) {X s c : DD ℝ} {y z : ℝ} (f
     calc _ = e * (1 + |v.hi|) * (1 + |v.hi|) := by ring
       _ ≤ _ := by gcongr
   have tX : |Real.tan y| ≤ |v.hi| + 3e-10 * (1 + |v.hi|) := by
-    have h₁ : |Real.tan y| ≤ |v.val| + |v.val - Real.tan y| := by
-      calc _ = |v.val - (v.val - Real.tan y)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have h₁ : |Real.tan y| ≤ |v.val| + |v.val - Real.tan y| :=
+      abs_of_sub (a := v.val) (b := (v.val - Real.tan y)) (by ring)
     have h₂ := o₁.val_le
     have h₃ : 21.4 / 2 ^ 106 * |v.hi| ≤ 1e-20 * |v.hi| := by gcongr; norm_num
     rw [hU] at h₂; norm_num at E₁ h₃ ⊢; linarith
@@ -295,12 +294,9 @@ theorem ddTan_of (b : Build) (size : DdTrigSize) {X s c : DD ℝ} {y z : ℝ} (f
   have ηs' : 0 ≤ η * slope := by positivity
   have rs₀ : 0 ≤ r * slope := by positivity
   refine ⟨⟨o₁, by linarith, ?_⟩, cx, ?_⟩
-  · calc |v.val - Real.tan z| = |(v.val - Real.tan y) + (Real.tan y - Real.tan z)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [a₂] at bound; rw [a₁] at o₂; linarith
-  · have h₁ : |Real.tan z| ≤ |Real.tan y| + 1.05 * (ρ * slope) := by
-      calc _ = |Real.tan y - (Real.tan y - Real.tan z)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (by linarith)
+  · exact (abs_of_add (a := (v.val - Real.tan y)) (b := (Real.tan y - Real.tan z)) (by ring)).trans (by rw [a₂] at bound; rw [a₁] at o₂; linarith)
+  · have h₁ : |Real.tan z| ≤ |Real.tan y| + 1.05 * (ρ * slope) :=
+      (abs_of_sub (a := Real.tan y) (b := (Real.tan y - Real.tan z)) (by ring)).trans (by linarith)
     have h₂ : ρ * slope ≤ 1e-3 * (1 + |v.hi|) := by
       have : slope ≤ 1.0001 * (1 + |v.hi|) ^ 2 := by rw [← sq_abs] at l₂; nlinarith
       calc ρ * slope ≤ 1e-24 * (1.0001 * (1 + |v.hi|) ^ 2) := by gcongr

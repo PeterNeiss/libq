@@ -445,9 +445,7 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
     have n₀ : 0 < (b.ddAddOne a 1).val := by linarith
     have d₀ : 0 < (b.ddAddOne (Machine.ddNeg a) 1).val := by linarith [N.pos, D.pos]
     rw [log_div n₀.ne' d₀.ne', log_div (by linarith) (by linarith)]
-    calc _ = |(log (b.ddAddOne a 1).val - log (1 + α)) - (log (b.ddAddOne (Machine.ddNeg a) 1).val - log (1 - α))| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_sub (a := (log (b.ddAddOne a 1).val - log (1 + α))) (b := (log (b.ddAddOne (Machine.ddNeg a) 1).val - log (1 - α))) (by ring)).trans (by linarith)
   have at₀ : artanh α = 1 / 2 * log ((1 + α) / (1 - α)) := by
     rw [artanh_eq_half_log ⟨by linarith, by linarith⟩]
   -- what the value is within, for the value read

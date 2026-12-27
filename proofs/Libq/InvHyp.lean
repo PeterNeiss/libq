@@ -221,14 +221,10 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     tri
-  have last : |v.hi + p| ≤ 1.0001 * A + 70 * η := by
-    calc |v.hi + p| = |A + (v.hi + p - A)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [abs_of_nonneg A₀]; linarith
+  have last : |v.hi + p| ≤ 1.0001 * A + 70 * η :=
+    (abs_of_add (a := A) (b := (v.hi + p - A)) (by ring)).trans (by rw [abs_of_nonneg A₀]; linarith)
   refine ⟨?_, A₀, u₀⟩
-  calc |b.rnd (v.hi + p) - A| = |(b.rnd (v.hi + p) - (v.hi + p)) + (v.hi + p - A)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by tri
+  exact (abs_of_add (a := (b.rnd (v.hi + p) - (v.hi + p))) (b := (v.hi + p - A)) (by ring)).trans (by tri)
 
 /-! ## The plain forms -/
 
@@ -391,9 +387,7 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       have Uq₃ : U * q ≤ U * 0.5001 := by gcongr
       have Uq' : 0 ≤ U * q' := by positivity
       refine ⟨?_, ?_, up⟩
-      · calc _ = |(b.rnd (1 - q') - (1 - q')) + -(q' - q)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-          _ ≤ _ := by rw [abs_neg]; linarith
+      · exact (abs_of_add (a := (b.rnd (1 - q') - (1 - q'))) (b := -(q' - q)) (by ring)).trans (by rw [abs_neg]; linarith)
       · have := (abs_le.1 r).1; rw [hU] at this ⊢; linarith
   obtain ⟨d₁, d₂, d₃⟩ := diff
   set d := b.rnd (1 - q')
@@ -464,9 +458,7 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       have : 0.00220572 * U / s ≤ 0.0148 * U / s := by gcongr; norm_num
       linarith
     linarith
-  calc |v - (log x + log (1 + σ))| = |(v - (log x + log g)) + (log g - log (1 + σ))| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  exact (abs_of_add (a := (v - (log x + log g))) (b := (log g - log (1 + σ))) (by ring)).trans (by linarith)
 
 /-- **atanh** below 1. -/
 theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a < 1) :

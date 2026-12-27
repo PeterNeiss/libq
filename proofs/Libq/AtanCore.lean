@@ -441,9 +441,8 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
     have hm := natDiv_near (x * x) (d := 2 ^ T) (by positivity)
     push_cast at hm
     have xB : |(x : ℝ) + τ * 2 ^ T| ≤ 0.25 * 2 ^ T + 6 := by
-      have : |(x : ℝ) + τ * 2 ^ T| ≤ |(x : ℝ) - τ * 2 ^ T| + |2 * (τ * 2 ^ T)| := by
-        calc _ = |((x : ℝ) - τ * 2 ^ T) + 2 * (τ * 2 ^ T)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |(x : ℝ) + τ * 2 ^ T| ≤ |(x : ℝ) - τ * 2 ^ T| + |2 * (τ * 2 ^ T)| :=
+        abs_of_add (a := ((x : ℝ) - τ * 2 ^ T)) (b := 2 * (τ * 2 ^ T)) (by ring)
       rw [abs_mul, abs_two, abs_of_nonneg (by positivity : 0 ≤ τ * 2 ^ T)] at this
       have : τ * 2 ^ T ≤ 1 / 8 * 2 ^ T := by gcongr
       linarith
@@ -454,9 +453,7 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
       calc _ ≤ (6 : ℝ) * (0.25 * 2 ^ T + 6) := by gcongr
         _ ≤ _ := by linarith
     have : |(x2 : ℝ) - x * x / 2 ^ T| ≤ 1 := by rw [abs_le]; constructor <;> linarith
-    calc _ = |((x2 : ℝ) - x * x / 2 ^ T) + ((x : ℝ) * x / 2 ^ T - τ ^ 2 * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := ((x2 : ℝ) - x * x / 2 ^ T)) (b := ((x : ℝ) * x / 2 ^ T - τ ^ 2 * 2 ^ T)) (by ring)).trans (by linarith)
   -- the powers vanish from K on
   set K := T / 5 + 1 with hK
   have small : 63 * x2 ≤ 2 ^ T := by
@@ -522,10 +519,7 @@ theorem oddSeries_err {T x : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
         · have : (1 : ℝ) ≤ k := by exact_mod_cast Nat.one_le_iff_ne_zero.2 h₀
           nlinarith
       have h₃ : (0 : ℝ) ≤ (1 / 2) ^ (k + 1) := by positivity
-      calc _ = |(((oddPow T x x2 k / (2 * k + 1) : ℕ) : ℝ) - oddPow T x x2 k / (2 * k + 1))
-            + ((oddPow T x x2 k : ℝ) / (2 * k + 1) - τ ^ (2 * k + 1) * 2 ^ T / (2 * k + 1))| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by split_ifs at q ⊢ <;> linarith
+      exact (abs_of_add (a := (((oddPow T x x2 k / (2 * k + 1) : ℕ) : ℝ) - oddPow T x x2 k / (2 * k + 1))) (b := ((oddPow T x x2 k : ℝ) / (2 * k + 1) - τ ^ (2 * k + 1) * 2 ^ T / (2 * k + 1))) (by ring)).trans (by split_ifs at q ⊢ <;> linarith)
   -- the sum
   have tail := atan_sub_atanSum (T + 1) τ₀
   have tail' : |arctan τ - atanSum (T + 1) τ| * 2 ^ T ≤ 1 / 500 := by
@@ -642,9 +636,8 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
     calc _ = |(j : ℝ) - t / 2 ^ (S - 3)| := by congr 1; field_simp
       _ ≤ _ := hj'
   have tB : |(t : ℝ)| ≤ 2 ^ S + dt := by
-    have : |(t : ℝ)| ≤ |τ * 2 ^ S| + |(t : ℝ) - τ * 2 ^ S| := by
-      calc |(t : ℝ)| = |τ * 2 ^ S + ((t : ℝ) - τ * 2 ^ S)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |(t : ℝ)| ≤ |τ * 2 ^ S| + |(t : ℝ) - τ * 2 ^ S| :=
+      abs_of_add (a := τ * 2 ^ S) (b := ((t : ℝ) - τ * 2 ^ S)) (by ring)
     rw [abs_mul, abs_of_pos Bp] at this
     have : |τ| * 2 ^ S ≤ 1 * 2 ^ S := by gcongr
     linarith
@@ -685,9 +678,7 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
       rw [hC, show (t : ℝ) / 2 ^ S - j / 8 = -((j - 8 * t / 2 ^ S) / 8) by ring, abs_neg, abs_div,
         abs_of_pos (by norm_num : (0 : ℝ) < 8)]
       linarith
-    calc _ = |(τ - (t : ℝ) / 2 ^ S) + ((t : ℝ) / 2 ^ S - C)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := (τ - (t : ℝ) / 2 ^ S)) (b := ((t : ℝ) / 2 ^ S - C)) (by ring)).trans (by linarith)
   have small : dt / 2 ^ S ≤ 1 / 2000000 := by
     rw [div_le_iff₀ Bp]; linarith
   have τC : 0 ≤ τ * C := by
@@ -729,9 +720,7 @@ theorem atanFixed_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {t : ℤ} {τ
       rw [show (t : ℝ) * C * 2 ^ S / 2 ^ S - τ * C * 2 ^ S = C * ((t : ℝ) - τ * 2 ^ S) by field_simp, abs_mul]
       calc |C| * |(t : ℝ) - τ * 2 ^ S| ≤ 1 * dt := by gcongr
         _ = dt := one_mul dt
-    calc _ = |((m : ℝ) - t * C * 2 ^ S / 2 ^ S) + ((t : ℝ) * C * 2 ^ S / 2 ^ S - τ * C * 2 ^ S)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := ((m : ℝ) - t * C * 2 ^ S / 2 ^ S)) (b := ((t : ℝ) * C * 2 ^ S / 2 ^ S - τ * C * 2 ^ S)) (by ring)).trans (by linarith)
   set den := 2 ^ S + m with hden
   have den₁ : (2 : ℝ) ^ S ≤ den := by rw [hden]; push_cast; linarith [(by exact_mod_cast m₀ : (0 : ℝ) ≤ m)]
   have den₀ : 0 < den.toNat := by

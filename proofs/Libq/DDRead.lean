@@ -466,7 +466,6 @@ theorem ddRead_spec (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) : (b.
   -- from the value's relative error to the reading's
   have turn : ∀ {X : DD ℝ}, X.Ok → X.Ones → |X.val - x| ≤ (21.6 + 1.01 * 15.6) / 2 ^ 106 * |(x : ℝ)| →
       X.Ok ∧ X.Ones ∧ |X.val - x| ≤ ((1 / 2 ^ 100 : ℚ) : ℝ) * |X.hi| ∧ |X.val - x| ≤ 37.5 / 2 ^ 106 * |(x : ℝ)| := fun {X} hX hn h => by
-    have x₀ := abs_nonneg (x : ℝ)
     refine ⟨hX, hn, ?_, h.trans (by gcongr; norm_num)⟩
     have v := hX.val_le
     have : |(x : ℝ)| ≤ |X.val| + |X.val - x| := by tri
@@ -608,12 +607,10 @@ theorem ddRead_spec (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) : (b.
         have one := jp hj
         have hη := η_le_200
         have hη₀ := η_pos
-        have J₀ := abs_nonneg (j : ℝ)
         rw [abs_mul, abs_of_pos (by linarith : (0 : ℝ) < p)] at one ⊢
         have hU := U_val
-        have Iv : |I.val| ≤ 1.000001 * |(j : ℝ)| := by tri
         have Pv : |P.val| ≤ 1.000001 * p := by tri
-        have Ih : |I.hi| ≤ 1.000002 * |(j : ℝ)| := by have := i₁.hi_le; rw [hU] at this; linarith [abs_nonneg I.val]
+        have Ih : |I.hi| ≤ 1.000002 * |(j : ℝ)| := by have := i₁.hi_le; tri [abs_nonneg I.val]
         have Ph : |P.hi| ≤ 1.000002 * p := by have := c₁.hi_le; rw [hU] at this; linarith [abs_nonneg P.val]
         have m₁ := abs_mul_le i₃ Pv
         have m₂ := abs_mul_le (le_refl |(j : ℝ)|) c₂

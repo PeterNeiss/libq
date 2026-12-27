@@ -156,7 +156,6 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
     (thd : IsDouble t.hi) (th₁ : |t.hi| ≤ 0.007813) (tl₁ : |t.lo| ≤ 8.7e-19)
     (tl₂ : |t.lo| * (|t.hi| + |t.lo|) ^ 2 ≤ 5.3e-23) :
     (b.leanAngle t base side).Ok ∧ |(b.leanAngle t base side).val - (B + side * arctan t.val)| ≤ 1.77e-22 := by
-  have U₀ := U_pos; have hη := η_pos
   have hU := U_val
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
   obtain ⟨sa, ss⟩ := side_cases hs
@@ -194,7 +193,7 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
       linarith
     refine (abs_sub _ _).trans ?_
     refine (add_le_add ((abs_sub _ _).trans (add_le_add ((abs_sub _ _).trans (add_le_add k₁ k₂)) T₁)) shift').trans ?_
-    linarith
+    tri
   have hb' := abs_le.1 hb
   have e105 : (3.2 : ℝ) / 2 ^ 105 ≤ 1e-31 := by norm_num
   unfold Machine.leanAngle
@@ -229,7 +228,7 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
       have u₁ := U_le (abs_nonneg (tl - Pr))
       have u₂ := U_le (abs_nonneg (rp * h))
       have u₃ := U_le (abs_nonneg th)
-      linarith [abs_nonneg th]
+      tri [abs_nonneg th]
     have lead : Leads (side * th) (side * X) := by
       unfold Leads
       rw [abs_mul, abs_mul, sa, one_mul, one_mul]
@@ -238,7 +237,7 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
         have : 4 * η ≤ 0.9 * |th| := by
           have e : (2 : ℝ) ^ (-1060 : ℤ) = 2 ^ 15 * η := by
             unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
-          rw [e] at ht; linarith
+          rw [e] at ht; tri
         linarith [abs_nonneg th]
       · push Not at ht
         right; right; left
@@ -246,7 +245,7 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
         have e : (4 : ℝ) * η ≤ 0.5 * 2 ^ (-1024 : ℤ) := by
           have e : (2 : ℝ) ^ (-1024 : ℤ) = 2 ^ 51 * η := by
             unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
-          rw [e]; linarith
+          rw [e]; tri
         exact ⟨by linarith, by linarith [abs_nonneg th]⟩
     obtain ⟨f₁, f₂, -⟩ := b.fastTwoSum_spec sd Xd lead
     refine ⟨f₁, ?_⟩
@@ -331,11 +330,8 @@ theorem leanAngle_err (b : Build) {t base : DD ℝ} {B side : ℝ} (hs : side = 
       unfold DD.val; linear_combination this
     rw [e]
     have k₁ := abs_add_le ((Z - (Y + side * X)) + (Y - (s.lo + base.lo)) + (base.val - B)) (side * (th + X - arctan t.val))
-    have k₂ := abs_add_le ((Z - (Y + side * X)) + (Y - (s.lo + base.lo))) (base.val - B)
-    have k₃ := abs_add_le (Z - (Y + side * X)) (Y - (s.lo + base.lo))
-    have uu : U * (U * 6.3418) ≤ 1e-30 := by rw [hU]; norm_num
     rw [hU] at inner Z₁
-    linarith
+    tri
 
 /-! ## The full kernel -/
 

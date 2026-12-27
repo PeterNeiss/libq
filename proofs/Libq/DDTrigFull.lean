@@ -229,7 +229,6 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
     have k₃ : |z.hi| ≤ 0.0123 * |r.hi| + 9 * η := by
       obtain ⟨j₁, j₂⟩ := b.ddSqr_err hr
       have j₃ := j₁.hi_le
-      have j₄ := abs_sub_abs_le_abs_sub z.val (r.val * r.val)
       have j₅ : |r.val * r.val| ≤ 0.0122811 * |r.hi| := by
         have : |r.val| ≤ 1.000001 * |r.hi| := by have := hr.val_le; tri
         exact (abs_mul_le hv this).trans (by tri)

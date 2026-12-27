@@ -475,9 +475,8 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
       have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
       refine ⟨b.rnd_double _, ?_, near⟩
       change |b.inputDouble p q j| ≤ _
-      have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| := by
-        calc _ = |(x : ℝ) + (b.inputDouble p q j - x)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
+      have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| :=
+        abs_of_add (a := (x : ℝ)) (b := (b.inputDouble p q j - x)) (by ring)
       linarith
   obtain ⟨X₁, X₂, X₃⟩ := read
   unfold tanAttemptBound at hj ⊢
@@ -561,9 +560,7 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
     have h₁ : ((tanRel size.NS size.NC : ℚ) : ℝ) * |t| ≤ 1.001 * size.Rel * |t| := by gcongr; exact size.hRel
     refine k.trans ?_
     linarith
-  have TX : |Real.tan X| ≤ |t| + 1.05 * B := by
-    calc _ = |t - (t - Real.tan X)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
+  have TX : |Real.tan X| ≤ |t| + 1.05 * B := (abs_of_sub (a := t) (b := (t - Real.tan X)) (by ring)).trans (by linarith)
   have ηT : 1e9 * (η * (1 + t ^ 2)) ≤ 1.02 * B := by
     have h₁ := η_le_200
     have h₃ : ε * (1 + t ^ 2) ≤ 1.02 * B := by
@@ -627,9 +624,7 @@ theorem tan_double (b : Build) (size : TanSize) {o : Out} (ho : o.Small) {x : �
   refine ⟨result, move.1, ?_⟩
   -- 1 + tan² against the bound
   obtain ⟨-, -, -, c⟩ := result
-  have Tx : |Real.tan x| ≤ |t| + 1.2 * B' := by
-    calc _ = |t - (t - Real.tan x)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
+  have Tx : |Real.tan x| ≤ |t| + 1.2 * B' := (abs_of_sub (a := t) (b := (t - Real.tan x)) (by ring)).trans (by linarith)
   have h₁ : (1 + |Real.tan x|) ^ 2 ≤ 3 * (1 + t ^ 2) + 4.5 * (B' * B') := by
     calc _ ≤ (1 + (|t| + 1.2 * B')) ^ 2 := by gcongr
       _ ≤ 3 * (1 + |t| ^ 2 + (1.2 * B') ^ 2) := sq_sum_le _ _

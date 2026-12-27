@@ -593,7 +593,7 @@ theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x :
     (x₀ : |(x : ℝ)| < 1) (fine : rd = .exact ∨ o.p ≤ o.q) (np : ¬atanhPole (rd.double b x)) {j : ℤ}
     (hj : b.fpDecide o (atanhFpValue b size x rd) (atanhAttemptBound b size x rd) = some j) :
     KernelResult (atanhFpValue b size x rd) (atanhAttemptBound b size x rd) (artanh x) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have hη' := Build.η_le_U
+  have hU := U_val; have hη := η_pos; have hη' := Build.η_le_U
   obtain ⟨Xd, -, -, -⟩ := reading_rel b hrd
   have near := reading_near4 b hrd
   unfold atanhPole at np
@@ -663,7 +663,6 @@ theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x :
     linarith
   have scale : 1 / 2 ^ 50 * |X| * sp = 8 / 4.01 * (D * sp) := by rw [hD, hU]; ring
   rw [scale] at part ⊢
-  have T₀ : 0 ≤ D / ((1 - |X|) * (1 + |X|)) := by positivity
   have close : D ≤ 0.41 * (1 - |X|) := by
     have h : D / ((1 - |X|) * (1 + |X|)) ≤ 0.2026 := by norm_num at part slope_ge ⊢; linarith
     rw [div_le_iff₀ (by positivity)] at h
@@ -680,6 +679,6 @@ theorem atanh_result (b : Build) (size : AHypSize) {o : Out} (ho : o.Small) {x :
     gcongr
     have : (1 + |X|) / (1 - 0.41) ≤ 1.695 * (1 + |X|) := by rw [div_le_iff₀ (by norm_num)]; linarith
     linarith
-  norm_num at h₁ slope_ge ⊢; linarith
+  tri
 
 end Libq

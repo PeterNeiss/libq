@@ -219,14 +219,11 @@ theorem quickRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
     have N₁ : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk₀
     set P := |(k : ℝ)| * C with hP
     have P₁ : C ≤ P := by rw [hP]; nlinarith
-    have P₀ : 0 < P := by linarith
     have kC : |(k : ℝ) * C| = P := by rw [abs_mul, abs_of_pos C₀]
     have X₁ := abs_sub_abs_le_abs_sub x (k * C)
     have X₂ := abs_sub_abs_le_abs_sub ((k : ℝ) * C) x
     rw [abs_sub_comm] at X₂
     rw [kC] at X₁ X₂
-    have XP : |x| ≤ 1.51 * P := by rw [hU] at q; linarith
-    have XP' : P / 4 ≤ |x| := by rw [hU] at q; linarith
     have s₀ : 0 < C - (piPart 0 : ℚ) := by
       have := (abs_le.1 parts).1; norm_num [piPart, quickPart] at this ⊢; linarith
     have s₁ : C / 4294967296 ≤ C - (piPart 0 : ℚ) := by
@@ -253,14 +250,13 @@ theorem quickRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
         have : (2 : ℝ) ^ (j + 1 + 52) ≤ 2 ^ (-100 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
         have t : (2 : ℝ) ^ (-100 : ℤ) ≤ 1 / 2 ^ 60 := by norm_num
         refine (this.trans t).trans ?_
-        have : (1 : ℝ) / 2 ^ 60 ≤ 2 * (3.14 / 128 / 2147483648) := by norm_num
         linarith
     have m₀ : P / 2 ≤ |k * ((piPart 0 : ℚ) : ℝ)| := by
       rw [show (k : ℝ) * (piPart 0 : ℚ) = k * C - k * (C - (piPart 0 : ℚ)) by ring]
       have a := abs_sub_abs_le_abs_sub ((k : ℝ) * C) (k * (C - (piPart 0 : ℚ)))
       rw [kC, abs_mul (k : ℝ) (C - _), abs_of_pos s₀] at a
       linarith
-    have mx := hx.multiple_of (j₅.trans (by linarith))
+    have mx := hx.multiple_of (j₅.trans (by tri))
     have mk := d₀.multiple_of (j₅.trans (by linarith))
     have mw : Mult j w := by
       rcases j₃ with h | h

@@ -650,7 +650,6 @@ theorem ddTanh_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ} (hx
   rw [val₂, U_val] at v
   change |2 * x.val| ≤ _ * |2 * x.hi| at v
   obtain ⟨r₁, r₂⟩ := exp_between (P := 870) (by linarith only [v, hi₂] : |2 * x.val| ≤ 602.1) (by norm_num) (by norm_num)
-  have η₀ := η_pos
   have t₁ : η ≤ 1e-9 / 2 ^ 106 * 2 ^ (-870 : ℤ) := by
     calc η ≤ 2 ^ (-136 : ℤ) * 2 ^ (-870 : ℤ) := by
           unfold η; rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -682,12 +681,10 @@ theorem ddTanh_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ} (hx
   set e := b.ddExpK full ⟨2 * x.hi, 2 * x.lo⟩
   set E := exp (2 * x.val)
   set κ := 1.0102 * K + 1.01 * (1e-9 / 2 ^ 106) with hκ
-  have κ₀ : 0 ≤ κ := by tri
   obtain ⟨n₁, n₂, m₁, m₂⟩ := ddMinusPlus_err b h.ok h.pos
   set n := b.ddAddOne e (-1)
   set m := b.ddAddOne e 1
   have close := h.close
-  have pos := h.pos
   set p := e.val
   -- e against E, in the quotient
   have E1 : 0 < E + 1 := by linarith
@@ -737,13 +734,7 @@ theorem ddTanh_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ} (hx
       have : (1 : ℝ) ≤ p + 1 := by linarith
       exact le_mul_of_one_le_right (by norm_num) this
     set q := (b.ddDiv n m).val
-    calc _ = |q - (p - 1) / (p + 1) + ((p - 1) / (p + 1) - (E - 1) / (E + 1))| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_sub _ _) le_rfl)
-      _ ≤ _ := by
-        have K₀ : 0 ≤ K := le_trans (by positivity) K₂
-        have : (1 : ℝ) / 2 ^ 190 ≤ 1 / 2 ^ 106 := by norm_num
-        have : 1 / 2 ^ 190 + 5 / 2 ^ 106 + (0.5052 * K + 0.01 / 2 ^ 106) ≤ 0.506 * K + 25.8 / 2 ^ 106 := by norm_num; linarith only [K₀]
-        linarith only [this, q₂, w, move, fin]
+    tri
   · have big' : (2 : ℝ) ^ (-200 : ℤ) ≤ |n.hi| := by rw [zpow_neg]; rw [one_div] at big; exact_mod_cast big
     have mn : m.hi ≤ 1.01 * |n.hi| + 2.1 := by tri
     obtain ⟨q₁, q₂⟩ := b.ddDiv_wide n₁ m₁ ((up (by norm_num)).trans big') mh₀.ne' (by

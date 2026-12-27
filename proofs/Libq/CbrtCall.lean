@@ -116,7 +116,6 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by tri, ?_⟩
     rw [Rat.cast_zero, cbrt_zero]; simp [DD.val]; tri
   obtain ⟨o, r₂, r₃⟩ := ddRead_near b hrd
-  have xp : 0 < |(x : ℝ)| := lt_of_lt_of_le (by positivity) x₀
   unfold ddCbrtValue
   set X := b.ddRead (x : ℝ) rd
   -- the sizes of what is read
@@ -140,7 +139,6 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
   have X₂ : |X.hi| ≤ 2 ^ (401 : ℤ) := by
     have h : (2 : ℝ) ^ (401 : ℤ) = 2 ^ 400 * 2 := by
       rw [show (401 : ℤ) = 400 + 1 by norm_num, zpow_add_one₀ (by norm_num)]; rfl
-    have p : (0 : ℝ) < 2 ^ 400 := by positivity
     rw [h]
     calc |X.hi| ≤ 1.0002 * |(x : ℝ)| := Xh.1
       _ ≤ 1.0002 * 2 ^ 400 := by gcongr
@@ -238,9 +236,7 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
       _ = 0.34102068 * (ρ * |V.hi|) := by ring
       _ ≤ _ := by gcongr; norm_num
   refine ⟨k₁, by tri, ?_⟩
-  calc |V.val - cbrt x| = |(V.val - cbrt X.val) - (cbrt x - cbrt X.val)| := by congr 1; ring
-    _ ≤ _ := abs_sub _ _
-    _ ≤ _ := by tri
+  exact (abs_of_sub (a := (V.val - cbrt X.val)) (b := (cbrt x - cbrt X.val)) (by ring)).trans (by tri)
 
 /-! ## The call -/
 

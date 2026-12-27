@@ -334,9 +334,7 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
       push_cast at hq
       have d : |(i : ℝ) / 2 ^ N - v * B| ≤ τ / 2 ^ N := by
         rw [hv, ← sub_div, abs_div, abs_of_pos N₀]; gcongr
-      calc _ = |((q : ℝ) - i / 2 ^ N) + (i / 2 ^ N - v * B)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := add_le_add hq d
+      exact (abs_of_add (a := ((q : ℝ) - i / 2 ^ N)) (b := (i / 2 ^ N - v * B)) (by ring)).trans (add_le_add hq d)
     have P₁ := shift ρ (ev + od) n s₁ (exp |(x : ℝ)|) (by
       have e : exp |(x : ℝ)| = exp ρ * 2 ^ K := by
         rw [← zpow_natCast, ← exp_int_mul_log_two, ← exp_add]; congr 1; rw [hρ]; push_cast; ring

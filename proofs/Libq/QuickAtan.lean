@@ -350,8 +350,7 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
     have h₂ : |u * (w * V - 1)| ≤ |u| * (2.0001 * U) := by rw [abs_mul]; exact mul_le_mul_of_nonneg_left w₁ (abs_nonneg _)
     rw [e]
     refine (abs_add_le _ _).trans ?_
-    have : U * |u| ≤ U * (0.0078125 * V) := by gcongr
-    linarith
+    tri
   have th₂ : |th * V| ≤ 0.00781261 * V := by have := abs_sub_abs_le_abs_sub (th * V) u; rw [hU] at *; linarith
   have th₃ : |th| ≤ 0.00781261 := by
     rw [abs_mul, abs_of_pos V₀] at th₂; exact le_of_mul_le_mul_right th₂ V₀
@@ -367,14 +366,12 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   have h₂ : |-th * vl| ≤ 0.00781261 * (1.0001 * U * V) := by rw [abs_mul, abs_neg]; gcongr
   have r₂ := b.rnd_err (-th * vl + e₁)
   rw [← eR] at r₂
-  have h₃ := abs_add_le (-th * vl) e₁
-  have h₄ := abs_sub_abs_le_abs_sub e₁ (-th * vh + u)
   have h₈ : |th * (vl - (V - vh))| ≤ 0.00781261 * (U * |vh - V| + η) := by rw [abs_mul]; gcongr
   have h₆ : |R| ≤ 0.0235 * U * V := by
     have e : R = (R - (-th * vl + e₁)) + (e₁ - (-th * vh + u)) - (th * V - u) - th * (vl - (V - vh)) := by ring
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    rw [hU] at *; linarith
+    tri
   have h₇ : |R * w| ≤ 0.0236 * U := by
     rw [abs_mul]
     calc |R| * |w| ≤ 0.0235 * U * V * |w| := by gcongr
@@ -389,7 +386,7 @@ theorem quickAtanT_err (b : Build) {c a sg : ℝ} (hs : sg = 1 ∨ sg = -1) (hu 
   have total : |(th + R * w - u / V) * V| ≤ 1e-30 * V := by
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    rw [hU] at *; linarith
+    tri
   rw [abs_mul, abs_of_pos V₀] at total
   exact le_of_mul_le_mul_right total V₀
 

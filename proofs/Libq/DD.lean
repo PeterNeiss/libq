@@ -920,10 +920,8 @@ theorem ddDiv_wide' {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : 2 ^ (-800 : �
   -- the remainder
   obtain ⟨p₁, p₂, p₃, p₄, p₅⟩ := b.twoProd_spec dq hy.hi
   set p := b.twoProd q y.hi
-  have a₁ : |x.hi - p.hi| ≤ 3.02 * U * |x.hi| := by
-    calc |x.hi - p.hi| = |-(q * y.hi - x.hi) - (p.hi - q * y.hi)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by rw [abs_neg, hU] at *; linarith
+  have a₁ : |x.hi - p.hi| ≤ 3.02 * U * |x.hi| :=
+    (abs_of_sub (a := -(q * y.hi - x.hi)) (b := (p.hi - q * y.hi)) (by ring)).trans (by rw [abs_neg, hU] at *; linarith)
   have a₂ : |x.hi| ≤ |p.hi| + |x.hi - p.hi| := abs_left_le _ _
   have d₁ : IsDouble (x.hi - p.hi) := hx.hi.sub_of_le p₁ (by rw [hU] at *; linarith) (by rw [hU] at *; linarith)
   rw [b.rnd_eq d₁]
@@ -932,14 +930,12 @@ theorem ddDiv_wide' {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : 2 ^ (-800 : �
   have a₄ : |x.hi - p.hi - p.lo - (x.hi - q * y.hi)| ≤ η := by
     calc _ = |-(p.val - q * y.hi)| := by unfold DD.val; congr 1; ring
       _ ≤ _ := by rw [abs_neg]; exact p₃
-  have a₅ : |x.hi - p.hi - p.lo| ≤ |x.hi - p.hi - p.lo - (x.hi - q * y.hi)| + |q * y.hi - x.hi| := by
-    calc _ = |(x.hi - p.hi - p.lo - (x.hi - q * y.hi)) - (q * y.hi - x.hi)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
+  have a₅ : |x.hi - p.hi - p.lo| ≤ |x.hi - p.hi - p.lo - (x.hi - q * y.hi)| + |q * y.hi - x.hi| :=
+    abs_of_sub (a := (x.hi - p.hi - p.lo - (x.hi - q * y.hi))) (b := (q * y.hi - x.hi)) (by ring)
   have c₁ := b.prod_err 24 q y.lo
   have c₂ := b.rnd_err (x.lo - b.prod 24 q y.lo)
-  have c₃ : |x.lo - b.prod 24 q y.lo| ≤ |x.lo| + |q * y.lo| + |b.prod 24 q y.lo - q * y.lo| := by
-    calc _ = |x.lo - q * y.lo - (b.prod 24 q y.lo - q * y.lo)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by gcongr; exact abs_sub _ _)
+  have c₃ : |x.lo - b.prod 24 q y.lo| ≤ |x.lo| + |q * y.lo| + |b.prod 24 q y.lo - q * y.lo| :=
+    (abs_of_sub (a := x.lo - q * y.lo) (b := (b.prod 24 q y.lo - q * y.lo)) (by ring)).trans (by gcongr; exact abs_sub _ _)
   have x₂ := hx.small
   set A := b.rnd (x.hi - p.hi - p.lo)
   set C := b.rnd (x.lo - b.prod 24 q y.lo)
@@ -954,10 +950,8 @@ theorem ddDiv_wide' {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : 2 ^ (-800 : �
       _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
       _ ≤ _ := by rw [abs_neg, hU] at *; linarith
   set r := b.rnd (A + C)
-  have r₅ : |r - (x.val - q * y.val)| ≤ 9.1 * (U * U) * |x.hi| := by
-    calc _ = |(r - (A + C)) + (A + C - (x.val - q * y.val))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
+  have r₅ : |r - (x.val - q * y.val)| ≤ 9.1 * (U * U) * |x.hi| :=
+    (abs_of_add (a := (r - (A + C))) (b := (A + C - (x.val - q * y.val))) (by ring)).trans (by tri)
   have r₆ : |r| ≤ 4.03 * U * |x.hi| := by
     have := abs_sub_abs_le_abs_sub r (x.val - q * y.val)
     rw [hU] at *; linarith

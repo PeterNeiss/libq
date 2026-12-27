@@ -254,7 +254,6 @@ theorem logSplit_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
       ∧ |2 * (b.logSplit m).1 + (b.logSplit m).2 - log m| ≤ 1.01 * ((splitRel : ℚ) : ℝ) * (2 * |(b.logSplit m).1|) + 20 * η := by
   have hη := η_pos
   have hU := U_val
-  have U₀ := U_pos
   obtain ⟨ex, an, dD, d₁, d₂, g₁, f₁, fF, lm⟩ := logFrac_err b hm m₁ m₂
   have F : ((fMax : ℚ) : ℝ) = 0.1716 := by norm_num [fMax]
   rw [F] at fF
@@ -322,12 +321,11 @@ theorem logSplit_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
   have φ₂₀ : 0 ≤ φ ^ 2 := sq_nonneg φ
   have z₁ := b.rnd_err (f * f)
   rw [ff, abs_of_nonneg φ₂₀] at z₁
-  have hη' := Build.η_le_U
   obtain ⟨ho₁, ho₂⟩ := horner_err b (c := b.tailCoef) (a := tailA) (e := fun k => coefErr (2 * k + 3)) (Z := zLog)
     (Dz := 10001 / 10000 * u) (z := f * f) (z' := b.rnd (f * f))
     (by unfold zLog fMax; norm_num) (by unfold u; norm_num) (fun k => coefErr_nonneg _)
     (by rw [ff, abs_of_nonneg φ₂₀, zv]; exact φ₂)
-    (by rw [ff, Rat.cast_mul, u_cast, zv]; push_cast; rw [hU] at *; norm_num; linarith) 10 0
+    (by rw [ff, Rat.cast_mul, u_cast, zv]; push_cast; rw [hU] at *; norm_num; tri) 10 0
     (fun i hi => by rw [zero_add]; exact tailCoef_err b hi)
   have series := atanhSum_tail f 10
   change |_| ≤ ((tailBound.1 : ℚ) : ℝ) at ho₁

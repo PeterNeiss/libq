@@ -214,9 +214,7 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
   set y := b.ddMul X b.ddLn2
   have m₅ : |y.val - log 2 * X.val| ≤ 7.1 / 2 ^ 106 * |X.hi| + 8 * η := by
     rw [UU_val] at m₂
-    calc _ = |(y.val - X.val * b.ddLn2.val) + X.val * (b.ddLn2.val - log 2)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
+    exact (abs_of_add (a := (y.val - X.val * b.ddLn2.val)) (b := X.val * (b.ddLn2.val - log 2)) (by ring)).trans (by tri)
   have ηs : 8 * η ≤ 1e-20 := by norm_num at hη' ⊢; linarith
   have m₆ : |log 2 * X.val| ≤ 0.69314819 * |X.hi| := by
     rw [abs_mul, la]

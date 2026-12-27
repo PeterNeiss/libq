@@ -477,15 +477,13 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
   set p := b.twoProd y.hi rh with hp
   set q := b.twoProd x.hi h with hq
   have p₆ := abs_sub_abs_le_abs_sub p.hi (y.hi * rh)
-  have q₆ := abs_sub_abs_le_abs_sub q.hi (x.hi * h)
-  have p₇ : |p.hi| ≤ 0.0123 := by rw [hU] at *; linarith
-  have q₇ : |q.hi| ≤ 7.7e-5 := by rw [hU] at *; linarith
+  have q₇ : |q.hi| ≤ 7.7e-5 := by tri
   -- the high sums
   have l₁ : Leads x.hi p.hi := by
     rcases hz with ⟨e, -, -⟩ | h
     · exact .inr (.inl (by rw [e]))
     · have := hx.le_hi h
-      exact .inl (by norm_num at *; linarith)
+      exact .inl (by tri)
   obtain ⟨s₁, s₂, s₃⟩ := b.fastTwoSum_spec hx.ok.hi p₁ l₁
   have s₄ := (b.sum_err hx.ok.hi p₁).1
   rw [← s₃] at s₄
@@ -499,7 +497,7 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
     have : |x.hi| ≤ |x.hi + p.hi| + |p.hi| := by tri
     have c := abs_sub_abs_le_abs_sub (x.hi + p.hi) s.hi
     rw [abs_sub_comm] at c
-    rw [hU] at s₄; norm_num at *; linarith
+    tri
   have l₂ : Leads s.hi q.hi := by
     rcases hz with ⟨e, -, -⟩ | h
     · rw [q₀ e]; exact .inl (by simp)
@@ -517,7 +515,6 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
   have b₁ : |q.lo| ≤ 7.7e-5 * U := by rw [hU] at *; linarith
   obtain ⟨c₀, e₀⟩ := step_err b b₀ b₁
   set a₀ := b.rnd (p.lo + q.lo)
-  have e₀ : |a₀| ≤ 0.0125 * U := e₀.trans (by rw [hU] at *; linarith)
   obtain ⟨c₁, e₁⟩ := step_err b x₂ e₀
   set a₁ := b.rnd (x.lo + a₀)
   have e₁ : |a₁| ≤ 1.013 * U := e₁.trans (by rw [hU] at *; linarith)
@@ -577,9 +574,7 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
       rw [hU] at *
       linarith only [k, k₁, k₂, t₄, s₄, p₄, yh', yr, s₆, t₆, p₆, hη, hs, R]
     · have := far h
-      have k₂ : |s.hi| ≤ |s.hi + q.hi| + |q.hi| := by
-        calc |s.hi| = |(s.hi + q.hi) - q.hi| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have k₂ : |s.hi| ≤ |s.hi + q.hi| + |q.hi| := abs_of_sub (a := (s.hi + q.hi)) (b := q.hi) (by ring)
       refine e₇.trans ?_
       rw [hU] at *; linarith
   obtain ⟨r₁, r₂⟩ := b.fastTwoSum_rnd t₁.hi l₃

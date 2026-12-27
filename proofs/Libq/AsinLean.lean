@@ -305,7 +305,7 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
     (h₁ : |X.hi| < 1 ∨ (|X.hi| = 1 ∧ X.lo = 0)) :
     (b.ddArcLean acos X).Ok
       ∧ |(b.ddArcLean acos X).val - (if acos then arccos X.val else arcsin X.val)| ≤ 5.35e-22 := by
-  have hU := U_val; have U₀ := U_pos
+  have hU := U_val
   have UU : U * U = 1 / 2 ^ 106 := UU_val
   rw [ddArcLean_eq]
   dsimp only
@@ -380,8 +380,7 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
     have k₃ : |(w.val - W) * sin θ| ≤ 1 / 2 ^ 75 * 1 := by
       rw [abs_mul]; exact mul_le_mul we (abs_sin_le_one θ) (abs_nonneg _) (by norm_num)
     have := abs_sub (A * (cj.val - cos θ) - w.val * (sj.val - sin θ)) ((w.val - W) * sin θ)
-    have := abs_sub (A * (cj.val - cos θ)) (w.val * (sj.val - sin θ))
-    linarith
+    tri
   have hT : |A * cj.val - w.val * sj.val| ≤ 0.0172 := by tri
   obtain ⟨dhd, -, dl₁, dh₁, dE⟩ := arcD_err b aO ha₀ ha₁ wO w₀ wh sN.ok cN.ok sh ch hT
   set dh := arcDh b a w sj cj with hdh
