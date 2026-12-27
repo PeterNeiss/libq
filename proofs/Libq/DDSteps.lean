@@ -96,10 +96,8 @@ theorem sqr (hx : x.Near v e) {V E : ℝ} (hv : |v| ≤ V)
     calc _ ≤ (1.000001 * (V + e)) * (1.000001 * (V + e)) := by gcongr <;> exact hx.hi_le hv
       _ = 1.000002000001 * ((V + e) * (V + e)) := by ring
       _ ≤ _ := by gcongr; norm_num
-  have move : |x.val * x.val - v ^ 2| ≤ 2 * (e * V) + e * e := by
-    calc _ = |2 * ((x.val - v) * v) + (x.val - v) * (x.val - v)| := by congr 1; ring
-      _ ≤ |2 * ((x.val - v) * v)| + |(x.val - v) * (x.val - v)| := abs_add_le _ _
-      _ ≤ _ := by rw [abs_mul, abs_mul, abs_mul, abs_two]; gcongr <;> exact hx.err
+  have move : |x.val * x.val - v ^ 2| ≤ 2 * (e * V) + e * e :=
+    (abs_of_add (a := 2 * ((x.val - v) * v)) (b := (x.val - v) * (x.val - v)) (by ring)).trans (by rw [abs_mul, abs_mul, abs_mul, abs_two]; gcongr <;> exact hx.err)
   tri
 
 /-- A second operand below half of the first. -/

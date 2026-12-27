@@ -329,9 +329,7 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
       · have a := abs_sub_abs_le_abs_sub (b.rnd (v.lo * c)) (v.lo * c)
         rw [abs_mul, ca] at a; linarith
   · change |b.rnd (v.hi * c) + b.rnd (v.lo * c) - c * (v.hi + v.lo)| ≤ _
-    calc _ = |(b.rnd (v.hi * c) - v.hi * c) + (b.rnd (v.lo * c) - v.lo * c)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := (b.rnd (v.hi * c) - v.hi * c)) (b := (b.rnd (v.lo * c) - v.lo * c)) (by ring)).trans (by linarith)
   · change |v.hi| ≤ 2 * |b.rnd (v.hi * c)| + 2 * η
     have a := abs_sub_abs_le_abs_sub (v.hi * c) (b.rnd (v.hi * c))
     rw [abs_sub_comm] at a

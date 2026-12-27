@@ -374,13 +374,9 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
     have m₄ := abs_mul_le (abs_mul_le z₁ z₁) g₂
     have m₅ := abs_mul_le zz g₃
     have s₁ : |c * g - p * p * (p * p) * G| ≤ |(c - z * z) * g| + |(z - p * p) * z * g| + |p * p * (z - p * p) * g|
-        + |p * p * (p * p) * (g - G)| := by
-      calc _ = |(c - z * z) * g + (z - p * p) * z * g + p * p * (z - p * p) * g + p * p * (p * p) * (g - G)| := by
-            congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
-    have s₂ : |c * g| ≤ |(c - z * z) * g| + |z * z * g| := by
-      calc _ = |(c - z * z) * g + z * z * g| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+        + |p * p * (p * p) * (g - G)| :=
+      (abs_of_add (a := (c - z * z) * g + (z - p * p) * z * g + p * p * (z - p * p) * g) (b := p * p * (p * p) * (g - G)) (by ring)).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
+    have s₂ : |c * g| ≤ |(c - z * z) * g| + |z * z * g| := abs_of_add (a := (c - z * z) * g) (b := z * z * g) (by ring)
     rw [hU] at *
     constructor <;> linarith
   have S : p * p * (p * p) * G = cosSum 5 p - 1 + p * p / 2 := by
@@ -409,9 +405,8 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
   have m₂ := abs_add_le (p * l) n
   have m₃ := abs_sub_abs_le_abs_sub m (p * l + n)
   have m₄ : |m - (p * l + 1 / 2 * y)| ≤ 1e-12 * U ∧ |m| ≤ 2.5e-4 * U := by
-    have : |m - (p * l + 1 / 2 * y)| ≤ |m - (p * l + n)| + |n - 1 / 2 * y| := by
-      calc _ = |(m - (p * l + n)) + (n - 1 / 2 * y)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |m - (p * l + 1 / 2 * y)| ≤ |m - (p * l + n)| + |n - 1 / 2 * y| :=
+      abs_of_add (a := (m - (p * l + n))) (b := (n - 1 / 2 * y)) (by ring)
     rw [hU] at *
     constructor <;> linarith
   have f := b.rnd_err (c * g + -m)

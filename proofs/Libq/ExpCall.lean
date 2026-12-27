@@ -184,9 +184,7 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       calc _ ≤ (1.0031 * v.hi) * (1.001 * ρ) := by gcongr; exact h.trans (by gcongr)
         _ = 1.0041031 * (ρ * v.hi) := by ring
         _ ≤ _ := by gcongr; norm_num
-    calc |v.val - exp x| = |(v.val - exp X.val) + (exp X.val - exp x)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
+    exact (abs_of_add (a := (v.val - exp X.val)) (b := (exp X.val - exp x)) (by ring)).trans (by tri)
 
 /-- The quick kernels of exp and exp2 as `one_input_quick` asks for them, with the code's bound of a pair. -/
 theorem quickExpOf_near (b : Build) {v : QuickParts ℝ} {x y qRel : ℝ} (h₁ : 6e-20 ≤ qRel) (av : v.a = v.p) (rd : IsDouble v.r)

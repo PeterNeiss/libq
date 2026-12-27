@@ -263,9 +263,7 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
     rw [e]
     have := abs_log_le small
     linarith
-  calc |v.val - log x| = |(v.val - log X.val) + (log X.val - log x)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  exact (abs_of_add (a := (v.val - log X.val)) (b := (log X.val - log x)) (by ring)).trans (by linarith)
 
 /-- **log stores the same result in every build**, for every input from 2^-64 to 2^64, where the start precision `W`
 resolves the notch with 8 bits to spare (`start_bits`), on the tiers as in `trig_determinism`; for the double one the

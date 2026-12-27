@@ -234,10 +234,8 @@ theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
   have i₁ : 0 ≤ rb * |E.hi| := mul_nonneg rb₀.1 E₀
   have i₂ : 0 ≤ re * |Y.hi| := mul_nonneg re₀.1 L₀
   set J := |E.hi| * δ + 8 / 2 ^ 106 * |Y.hi| + rb * |E.hi| + re * |Y.hi| with hJ
-  have YT : |Y.val - e * log x| ≤ 1.01 * J + 25 * η := by
-    calc _ = |(Y.val - E.val * log X.val) + (E.val * log X.val - e * log x)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [UU_val] at y₁; rw [hJ]; linarith
+  have YT : |Y.val - e * log x| ≤ 1.01 * J + 25 * η :=
+    (abs_of_add (a := (Y.val - E.val * log X.val)) (b := (E.val * log X.val - e * log x)) (by ring)).trans (by rw [UU_val] at y₁; rw [hJ]; linarith)
   have Dδ : |E.hi| * δ ≤ 1 / 1900 := by
     have e : |E.hi| * δ = |E.hi| * A + Q * (|l.hi| * |E.hi|) := by rw [hδ]; ring
     have a₁ : |E.hi| * A ≤ 2 ^ 63 * (1 / 2 ^ 74) := by gcongr; exact top.1
@@ -267,9 +265,7 @@ theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
   have ηv : 1000 * η * V.hi ≤ 1e-6 * K * V.hi := by gcongr
   refine ⟨⟨n₁, by linarith, total.trans (by linarith)⟩, ?_⟩
   have yv := o.val_le
-  calc |(e : ℝ) * log x| = |Y.val - (Y.val - e * log x)| := by congr 1; ring
-    _ ≤ _ := abs_sub _ _
-    _ ≤ _ := by rw [hU] at yv; linarith
+  exact (abs_of_sub (a := Y.val) (b := (Y.val - e * log x)) (by ring)).trans (by rw [hU] at yv; linarith)
 
 /-! ## pow_base -/
 

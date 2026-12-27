@@ -273,9 +273,7 @@ theorem halfStep_err {T t : ℕ} (hT : 40 ≤ T) {τ e : ℝ} (τ₀ : 0 ≤ τ)
       calc _ ≤ e * (2 * 2 ^ T + e) := by gcongr
         _ ≤ _ := by nlinarith
     have : |(m : ℝ) - t * t / 2 ^ T| ≤ 1 := by rw [abs_le]; constructor <;> linarith
-    calc _ = |((m : ℝ) - t * t / 2 ^ T) + ((t : ℝ) * t / 2 ^ T - τ ^ 2 * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := ((m : ℝ) - t * t / 2 ^ T)) (b := ((t : ℝ) * t / 2 ^ T - τ ^ 2 * 2 ^ T)) (by ring)).trans (by linarith)
   -- s = ⌊√(a·B)⌋ with a = B + m
   set a : ℕ := 2 ^ T + m with ha
   have a₁ : (2 : ℝ) ^ T ≤ a := by rw [ha]; push_cast; linarith [(Nat.cast_nonneg m : (0 : ℝ) ≤ m)]
@@ -310,9 +308,7 @@ theorem halfStep_err {T t : ℕ} (hT : 40 ≤ T) {τ e : ℝ} (τ₀ : 0 ≤ τ)
   have dE : |(den : ℝ) - (2 ^ T + R)| ≤ e + 1.505 := by
     rw [hd]; push_cast
     have : |(s : ℝ) - √((a : ℝ) * 2 ^ T)| ≤ 1 := by rw [abs_le]; constructor <;> linarith
-    calc _ = |((s : ℝ) - √((a : ℝ) * 2 ^ T)) + (√((a : ℝ) * 2 ^ T) - R)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := ((s : ℝ) - √((a : ℝ) * 2 ^ T))) (b := (√((a : ℝ) * 2 ^ T) - R)) (by ring)).trans (by linarith)
   have d₁ : 1.99 * 2 ^ T ≤ (den : ℝ) := by
     have := (abs_le.1 dE).1
     linarith
@@ -427,10 +423,7 @@ theorem oddPow_err {T x x2 : ℕ} (hT : 40 ≤ T) {τ : ℝ} (τ₀ : 0 ≤ τ) 
       · rw [abs_mul, abs_of_nonneg τk₀]
         exact mul_le_mul τk h2 (abs_nonneg _) (by norm_num)
     have : |((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T| ≤ 1 := by tri
-    calc _ = |(((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T)
-          + ((oddPow T x x2 k : ℝ) * x2 / 2 ^ T - τ ^ (2 * (k + 1) + 1) * 2 ^ T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ 1.5 := by linarith
+    exact (abs_of_add (a := (((oddPow T x x2 k * x2 / 2 ^ T : ℕ) : ℝ) - oddPow T x x2 k * x2 / 2 ^ T)) (b := ((oddPow T x x2 k : ℝ) * x2 / 2 ^ T - τ ^ (2 * (k + 1) + 1) * 2 ^ T)) (by ring)).trans (by linarith)
 
 theorem geom_half (n : ℕ) : ∑ k ∈ range n, (1 / 2 : ℝ) ^ (k + 1) ≤ 1 := by
   have : ∑ k ∈ range n, (1 / 2 : ℝ) ^ (k + 1) = 1 - (1 / 2) ^ n := by

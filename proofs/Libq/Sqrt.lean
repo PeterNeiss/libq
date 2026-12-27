@@ -243,10 +243,8 @@ theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx 
     have e₃ := root_err b s
     have T₁ : 1 / 2 ^ 65 ≤ √t := le_sqrt_of_sq_le (le_trans (by norm_num) T₀)
     set v := b.root s
-    have tri : |v - √t| ≤ 2.0015 * (U * √t) + η := by
-      calc |v - √t| = |(v - √s) + (√s - √t)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by tri
+    have tri : |v - √t| ≤ 2.0015 * (U * √t) + η :=
+      (abs_of_add (a := (v - √s)) (b := (√s - √t)) (by ring)).trans (by tri)
     tri
   set v := b.hypot X Y
   -- the inputs' roundings, and the bound
@@ -272,10 +270,8 @@ theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx 
   have d₃ := up (b.rnd_double _ : IsDouble A₂) (p₀ (n := 74) ry₀ (abs_nonneg Y))
   obtain ⟨q₃, -⟩ := rel_step b 74 (A₀.trans d₂) ry₀ (abs_nonneg Y)
   set B := b.rnd (A₂ + b.prod 74 ry |Y|)
-  have total : |v - √(x ^ 2 + y ^ 2)| ≤ 2.002 * (U * v) + η + (rx * |X| + ry * |Y|) := by
-    calc _ = |(v - √(X ^ 2 + Y ^ 2)) + (√(X ^ 2 + Y ^ 2) - √(x ^ 2 + y ^ 2))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have total : |v - √(x ^ 2 + y ^ 2)| ≤ 2.002 * (U * v) + η + (rx * |X| + ry * |Y|) :=
+    (abs_of_add (a := (v - √(X ^ 2 + Y ^ 2))) (b := (√(X ^ 2 + Y ^ 2) - √(x ^ 2 + y ^ 2))) (by ring)).trans (by linarith)
   refine ⟨⟨vd, d₁.trans (d₂.trans d₃), by rw [abs_of_nonneg v₀]; linarith, by linarith⟩, ?_⟩
   rw [abs_of_nonneg v₀]; linarith
 
@@ -663,10 +659,8 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
     have tp : 0 < t := lt_of_lt_of_le (by positivity) t₁
     have hi : ∀ {Z : DD ℝ} {z : ℝ}, Z.Ok → 0 ≤ z → |Z.val - z| ≤ 6.1 * (U * U) * z → Z.hi ≤ 1.00001 * z := fun {Z z} o z₀ h => by
       have c := o.hi_le
-      have e : |Z.val| ≤ 1.000001 * z := by
-        calc |Z.val| = |z + (Z.val - z)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-          _ ≤ _ := by rw [abs_of_nonneg z₀]; rw [hU] at h; linarith
+      have e : |Z.val| ≤ 1.000001 * z :=
+        (abs_of_add (a := z) (b := (Z.val - z)) (by ring)).trans (by rw [abs_of_nonneg z₀]; rw [hU] at h; linarith)
       tri
     have a₁ := hi p₁ X₀ p₃
     have a₂ := hi q₁ Y₀ q₃

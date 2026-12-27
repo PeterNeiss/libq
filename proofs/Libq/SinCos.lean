@@ -135,10 +135,7 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
   refine ⟨k₁, by tri, ?_⟩
   have move : |sin (X.val + turn cosine * (π / 2)) - sin (x + turn cosine * (π / 2))| ≤ |X.val - x| := by
     convert abs_sin_sub_sin_le (X.val + turn cosine * (π / 2)) (x + turn cosine * (π / 2)) using 2; ring
-  calc |v.val - sin (x + turn cosine * (π / 2))| = |(v.val - sin (X.val + turn cosine * (π / 2)))
-        + (sin (X.val + turn cosine * (π / 2)) - sin (x + turn cosine * (π / 2)))| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by tri
+  exact (abs_of_add (a := (v.val - sin (X.val + turn cosine * (π / 2)))) (b := (sin (X.val + turn cosine * (π / 2)) - sin (x + turn cosine * (π / 2)))) (by ring)).trans (by tri)
 
 /-! ## Determinism -/
 

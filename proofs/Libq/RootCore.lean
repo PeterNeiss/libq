@@ -212,8 +212,7 @@ theorem rootLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {W extr
     have k₅' : (|value b - c.y| + 0.075 * (U * |value b|)) * o.factor ≤ 5 / 4 * bound b * o.factor := by gcongr
     have tri : |c.y| * o.factor ≤ (|value b| + |value b - c.y|) * o.factor := by
       gcongr
-      calc |c.y| = |value b - (value b - c.y)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+      exact abs_of_sub (a := value b) (b := (value b - c.y)) (by ring)
     rw [U_val] at k₅'
     norm_num at w₁
     rcases le_total (bound b * o.factor) (1 / 100) with c | c <;> linarith

@@ -45,9 +45,7 @@ theorem pos' (h : Rel x y k) (hk : k ≤ 1000) : 0 < x := by have := (h.bounds h
 
 theorem add (h : Rel x y k) (h' : Rel z w k) : Rel (x + z) (y + w) k := by
   refine ⟨add_pos h.pos h'.pos, ?_⟩
-  calc |x + z - (y + w)| = |(x - y) + (z - w)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith [h.err, h'.err]
+  exact (abs_of_add (a := (x - y)) (b := (z - w)) (by ring)).trans (by linarith [h.err, h'.err])
 
 /-- A sum with an exact part: the error counts for its share alone. -/
 theorem one_add (h : Rel x y k) {c : ℝ} (hc : y ≤ c * (1 + y)) : Rel (1 + x) (1 + y) (c * k) := by
@@ -251,9 +249,7 @@ theorem sqrt (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hy : 1 / 2 ^ 250 �
     obtain ⟨b₁, b₂⟩ := DD.hi_bounds r₁ (DD.val_nonneg r₁ r₂.le)
     tri
   refine ⟨r₁, S₀, ?_⟩
-  calc |r.val - √y| = |(r.val - √x.val) + (√x.val - √y)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by tri
+  exact (abs_of_add (a := (r.val - √x.val)) (b := (√x.val - √y)) (by ring)).trans (by tri)
 
 /-- `add_positive`, whose operands' errors count against the sum. -/
 theorem addPos (b : Build) (ox : x.Ok) (oz : z.Ok) (x₀ : 0 ≤ x.hi) (z₀ : 0 ≤ z.hi) (s₀ : 0 < y + w) (hk : k ≤ 1000)

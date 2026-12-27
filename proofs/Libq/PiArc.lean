@@ -90,10 +90,7 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     rw [← sub_mul, abs_mul, abs_of_pos c₀, hBc]
     calc |v - θ| * c ≤ 1.2 * bound * c := by gcongr
       _ = _ := by ring
-  have θv : |θ| ≤ |v| + 1.2 * bound := by
-    calc |θ| = |v - (v - θ)| := by congr 1; ring
-      _ ≤ |v| + |v - θ| := abs_sub _ _
-      _ ≤ _ := by linarith
+  have θv : |θ| ≤ |v| + 1.2 * bound := (abs_of_sub (a := v) (b := (v - θ)) (by ring)).trans (by linarith)
   have t₂ : |θ * c - θ * ct| ≤ 2.3701 * U * (vc + 1.2 * Bc) := by
     rw [← mul_sub, abs_mul]
     have h₁ : |c - ct| ≤ 2.37 * U * ct := cE

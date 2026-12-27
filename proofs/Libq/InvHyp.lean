@@ -225,15 +225,11 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     linarith
-  have last : |v.hi + p| ≤ 1.0001 * A + 70 * η := by
-    calc |v.hi + p| = |A + (v.hi + p - A)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [abs_of_nonneg A₀]; linarith
+  have last : |v.hi + p| ≤ 1.0001 * A + 70 * η :=
+    (abs_of_add (a := A) (b := (v.hi + p - A)) (by ring)).trans (by rw [abs_of_nonneg A₀]; linarith)
   have last' : U * |v.hi + p| ≤ U * (1.0001 * A + 70 * η) := by gcongr
   refine ⟨?_, A₀, u₀⟩
-  calc |b.rnd (v.hi + p) - A| = |(b.rnd (v.hi + p) - (v.hi + p)) + (v.hi + p - A)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  exact (abs_of_add (a := (b.rnd (v.hi + p) - (v.hi + p))) (b := (v.hi + p - A)) (by ring)).trans (by linarith)
 
 /-! ## The plain forms -/
 
@@ -305,9 +301,7 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     have t : arsinh a = log (a + √(a * a + 1)) := by unfold arsinh; congr 3; ring
     rw [t]
     set v := b.logValue N w
-    calc |v - log (a + √(a * a + 1))| = |(v - log w) + (log w - log (a + √(a * a + 1)))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
+    exact (abs_of_add (a := (v - log w)) (b := (log w - log (a + √(a * a + 1)))) (by ring)).trans (by tri)
   · push Not at h
     have aa₁ : 1 ≤ a * a := by nlinarith
     have aa₂ : a * a ≤ 2 ^ 200 := by
@@ -338,9 +332,7 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       rw [this, sqrt_mul (by positivity), sqrt_sq a₀]; ring
     rw [t]
     set v := b.rnd (b.logValue N a + b.logValue N w)
-    calc |v - (log a + log (1 + √(1 + q)))| = |(v - (log a + log w)) + (log w - log (1 + √(1 + q)))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := (v - (log a + log w))) (b := (log w - log (1 + √(1 + q)))) (by ring)).trans (by linarith)
 
 /-- **acosh's plain form**, past 1: its root is the larger part of its error next to 1. -/
 theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x : ℝ} (hx : IsDouble x) (x₀ : 1 < x) (x₁ : x ≤ 2 ^ 100) :

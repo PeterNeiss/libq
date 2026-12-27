@@ -463,9 +463,7 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
       have : (g.value : ℝ) / 2 ^ (n + 5) - G * B = -(G * B * 2 ^ (n + 5) - g.value) / 2 ^ (n + 5) := by field_simp; ring
       rw [this, abs_div, abs_neg, abs_of_pos T, div_le_iff₀ T]; linarith
     push_cast at v₁
-    calc _ = |((v : ℝ) - g.value / 2 ^ (n + 5)) + (g.value / 2 ^ (n + 5) - G * B)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := ((v : ℝ) - g.value / 2 ^ (n + 5))) (b := (g.value / 2 ^ (n + 5) - G * B)) (by ring)).trans (by linarith)
   have v₀ : 0 ≤ v := by
     have : (-1 : ℝ) < v := by have : 0 < G * B := by positivity
                               linarith [(abs_le.1 v₂).1]
@@ -489,9 +487,7 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
       _ ≤ _ := by gcongr <;> linarith
   have main : |(t : ℝ) - tanh |(x : ℝ)| * B| ≤ 4 := by
     rw [tanh_eq_exp]
-    calc _ = |((t : ℝ) - (B - v) * B / (B + v)) + ((B - v) * B / (B + v) - (1 - G) / (1 + G) * B)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    exact (abs_of_add (a := ((t : ℝ) - (B - v) * B / (B + v))) (b := ((B - v) * B / (B + v) - (1 - G) / (1 + G) * B)) (by ring)).trans (by linarith)
   have er : g.error / 2 ^ (n + 5) = 0 := by
     refine Nat.div_eq_of_lt (lt_of_le_of_lt g₂ ?_)
     rw [pow_add]; have : 0 < 2 ^ n := by positivity

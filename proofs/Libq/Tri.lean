@@ -42,6 +42,8 @@ def DD.val {α : Type} [Add α] (x : DD α) : α := x.hi + x.lo
 
 theorem abs_left_le (a b : ℝ) : |a| ≤ |b| + |a - b| := by linarith [abs_sub_abs_le_abs_sub a b]
 theorem abs_right_le (a b : ℝ) : |b| ≤ |a| + |a - b| := by linarith [abs_sub_abs_le_abs_sub b a, abs_sub_comm a b]
+theorem abs_of_add {x a b : ℝ} (h : x = a + b) : |x| ≤ |a| + |b| := h ▸ abs_add_le a b
+theorem abs_of_sub {x a b : ℝ} (h : x = a - b) : |x| ≤ |a| + |b| := h ▸ abs_sub a b
 
 end Libq
 

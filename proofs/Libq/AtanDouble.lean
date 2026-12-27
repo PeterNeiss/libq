@@ -441,9 +441,7 @@ theorem atanQuot_err (b : Build) {N₀ D₀ : ℝ} (hD : 1 / 2 ^ 140 ≤ D₀) (
     calc _ ≤ |(num - N₀) / den| + |ts * (D₀ - den) / den| := abs_add_le _ _
       _ ≤ _ := by linarith
   have rq := b.rnd_err (num / den)
-  calc |b.rnd (num / den) - ts| = |(b.rnd (num / den) - num / den) + (num / den - ts)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by tri
+  exact (abs_of_add (a := (b.rnd (num / den) - num / den)) (b := (num / den - ts)) (by ring)).trans (by tri)
 
 /-- The π/6 step's argument (ρ − c)/(1 + ρc) for ρ from tan(π/12) to 1, and the addition formula. -/
 theorem step_arg {ρ : ℝ} (ρ₀ : 0.26794 ≤ ρ) (ρ₁ : ρ ≤ 1) :
@@ -492,9 +490,7 @@ theorem step_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t 
     tri
   have m₃ : |((piSixth : ℚ) : ℝ) - arctan ((invSqrt3 : ℚ) : ℝ)| ≤ 0.483 * U + 0.2266 * U := by
     have a := piSixth_near; have c := invSqrt3_near
-    calc _ = |(((piSixth : ℚ) : ℝ) - π / 6) - (arctan ((invSqrt3 : ℚ) : ℝ) - π / 6)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := add_le_add a c
+    exact (abs_of_sub (a := (((piSixth : ℚ) : ℝ) - π / 6)) (b := (arctan ((invSqrt3 : ℚ) : ℝ) - π / 6)) (by ring)).trans (add_le_add a c)
   set E := 2681 / 10000 * HE + 1.15 * Er * (2681 / 10000) + (3.0005 * U * 0.26797 + 5 * ε) + (0.483 * U + 0.2266 * U)
     with hE
   have Aπ : arctan ρ ≤ π / 4 := by rw [← arctan_one]; exact arctan_le_arctan_iff.2 ρ₁

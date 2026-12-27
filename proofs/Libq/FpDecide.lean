@@ -253,11 +253,8 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
     have hp : ∀ n, |b.prod n v (b.factor o) - v * o.factor| ≤ r := fun n => by
       apply hx; unfold Machine.prod; split_ifs <;> simp
     constructor <;> intro n
-    · calc _ = |(o.index y - v * o.factor) - (b.prod n v (b.factor o) - v * o.factor)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (add_le_add hy' (hp n))
-    · calc _ = |(b.rnd (v * b.factor o) - v * o.factor) - (b.prod n v (b.factor o) - v * o.factor)| := by
-            congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (by linarith [hx _ (.inr rfl), hp n])
+    · exact (abs_of_sub (a := (o.index y - v * o.factor)) (b := (b.prod n v (b.factor o) - v * o.factor)) (by ring)).trans (add_le_add hy' (hp n))
+    · exact (abs_of_sub (a := (b.rnd (v * b.factor o) - v * o.factor)) (b := (b.prod n v (b.factor o) - v * o.factor)) (by ring)).trans (by linarith [hx _ (.inr rfl), hp n])
   by_cases hd : o.Dyadic
   · obtain ⟨k, hk, e₁, e₂⟩ := b.factor_dyadic h hd
     have hc : b.rnd (1.5 * b.factor o) = 1.5 * o.factor := by
@@ -297,9 +294,7 @@ theorem fp_margin {o : Out} (h : o.Small) {v bound y : ℝ} (hv : IsDouble v) (h
     obtain ⟨r₁, r₂⟩ := read (4.02 * U * (|v| * o.factor) + η) (by
       rintro x (rfl | rfl)
       · tri
-      · calc |b.rnd (v * s) - v * o.factor| = |(b.rnd (v * s) - v * s) + (v * s - v * o.factor)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-          _ ≤ _ := by rw [U_val] at *; linarith)
+      · exact (abs_of_add (a := (b.rnd (v * s) - v * s)) (b := (v * s - v * o.factor)) (by ring)).trans (by rw [U_val] at *; linarith))
     refine ⟨5 / 4 * (bound * o.factor) + 4.03 * U * (|v| * o.factor) + 2 * η, fun n => ?_, fun n => ?_,
       fun hn => absurd hn hd, fun _ => ?_⟩
     · have := r₁ n; rw [U_val] at *; linarith

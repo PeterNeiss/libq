@@ -81,9 +81,8 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
     calc |v.val - Real.tan y| ≤ |v.val| + |Real.tan y| := abs_sub _ _
       _ ≤ _ := by linarith only [q, T₁, E₁, p, e₀]
   · have C₁ : |c.hi| ≤ 1.1 := by
-      have : |c.val| ≤ 1.01 := by
-        calc |c.val| = |cos y + (c.val - cos y)| := by congr 1; ring
-          _ ≤ _ := (abs_add_le _ _).trans (by have := abs_cos_le_one y; norm_num at e₁ ⊢; linarith)
+      have : |c.val| ≤ 1.01 :=
+        (abs_of_add (a := cos y) (b := (c.val - cos y)) (by ring)).trans (by have := abs_cos_le_one y; norm_num at e₁ ⊢; linarith)
       rw [hU] at cl; linarith
     obtain ⟨o₁, o₂⟩ := b.ddDiv_wide hs hc wide c₀ (by
       calc _ ≤ (2 : ℝ) ^ (-1020 : ℤ) * 1.1 := by gcongr
@@ -118,9 +117,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
     have UU : 21.31 * (U * U) * |τ| ≤ 21.39 / 2 ^ 106 * |v.hi| + η := by tri
     have ηe : η ≤ 1e-9 * e := by norm_num at η₁ e₀ ⊢; linarith
     have p : 0 ≤ 1 / 2 ^ 106 * |v.hi| := by positivity
-    calc |v.val - Real.tan y| = |(v.val - τ) + (τ - Real.tan y)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith only [d, q, sq, UU, ηe, E, E₁, p, e₀]
+    exact (abs_of_add (a := (v.val - τ)) (b := (τ - Real.tan y)) (by ring)).trans (by linarith only [d, q, sq, UU, ηe, E, E₁, p, e₀])
 
 /-- `dd_attempt_tan`: a kernel's value and its bound. -/
 noncomputable def ddTanValue (b : Build) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ := b.ddTan full (b.ddRead x rd)

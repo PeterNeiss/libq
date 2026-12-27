@@ -222,12 +222,10 @@ theorem ddRead_range (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x�
   · right
     have v := o.val_le
     have v' := o.hi_le
-    have a : |(x : ℝ)| ≤ |(b.ddRead (x : ℝ) rd).val| + |(b.ddRead (x : ℝ) rd).val - x| := by
-      calc |(x : ℝ)| = |(b.ddRead (x : ℝ) rd).val - ((b.ddRead (x : ℝ) rd).val - x)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    have a' : |(b.ddRead (x : ℝ) rd).val| ≤ |(x : ℝ)| + |(b.ddRead (x : ℝ) rd).val - x| := by
-      calc _ = |(x : ℝ) + ((b.ddRead (x : ℝ) rd).val - x)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have a : |(x : ℝ)| ≤ |(b.ddRead (x : ℝ) rd).val| + |(b.ddRead (x : ℝ) rd).val - x| :=
+      abs_of_sub (a := (b.ddRead (x : ℝ) rd).val) (b := ((b.ddRead (x : ℝ) rd).val - x)) (by ring)
+    have a' : |(b.ddRead (x : ℝ) rd).val| ≤ |(x : ℝ)| + |(b.ddRead (x : ℝ) rd).val - x| :=
+      abs_of_add (a := (x : ℝ)) (b := ((b.ddRead (x : ℝ) rd).val - x)) (by ring)
     have e : (1 : ℝ) / 2 ^ 257 = 1 / 2 * (1 / 2 ^ 256) := half_pow 256
     have e' : (2 : ℝ) ^ 381 = 2 ^ 380 * 2 := pow_succ 2 380
     have w₀ : (0 : ℝ) ≤ 2 ^ 380 := by positivity

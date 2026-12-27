@@ -349,9 +349,7 @@ theorem asinh_result (b : Build) (size : AHypSize) {x : ℚ} {rd : Reading} (hrd
   set X := rd.double b x with hX
   have X₀ := abs_nonneg X
   have Xb : |X| ≤ 2 ^ 100 := by
-    have : |X| ≤ |(x : ℝ)| + |X - x| := by
-      calc |X| = |(x : ℝ) + (X - x)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |X| ≤ |(x : ℝ)| + |X - x| := abs_of_add (a := (x : ℝ)) (b := (X - x)) (by ring)
     have : ((rd.rel : ℚ) : ℝ) * |X| ≤ 1 / 2 ^ 50 * |X| := by gcongr
     norm_num at this x₁ ⊢; linarith
   have big : |X| = 0 ∨ 1 / 2 ^ 100 ≤ |X| := sz.imp (fun h => by rw [h, abs_zero]) (fun h => le_trans (by norm_num) h)

@@ -245,9 +245,7 @@ theorem tanhValue_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
         linarith
       _ ≤ _ := by gcongr
   constructor
-  · calc |v - tanh x| = |(v - w) + (w - tanh x)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by tri
+  · exact (abs_of_add (a := (v - w)) (b := (w - tanh x)) (by ring)).trans (by tri)
   · tri
 
 /-! ### The sharp sinh -/
