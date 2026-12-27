@@ -65,7 +65,7 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     (hN' : N < 2 ^ 53) :
     KernelResult (b.piArcDouble v (b.piArcConst N D))
       (b.piArcBound bound (b.piArcConst N D) (b.piArcDouble v (b.piArcConst N D))) (θ * D / (N * π)) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   obtain ⟨k₁, k₂, k₃, k₄⟩ := K
   have hc := piArcConst_rel b hN hD hN'
   set c := b.piArcConst N D
@@ -81,7 +81,6 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
   -- the atoms
   set vc := |v| * c with hvc
   set Bc := bound * c with hBc
-  have vc₀ : 0 ≤ vc := by positivity
   have Bc₀ : 0 < Bc := by positivity
   have Y : θ * D / (N * π) = θ * ct := by rw [hct]; ring
   rw [Y]
@@ -90,7 +89,7 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     rw [← sub_mul, abs_mul, abs_of_pos c₀, hBc]
     calc |v - θ| * c ≤ 1.2 * bound * c := by gcongr
       _ = _ := by ring
-  have θv : |θ| ≤ |v| + 1.2 * bound := (abs_of_sub (a := v) (b := (v - θ)) (by ring)).trans (by linarith)
+  have θv : |θ| ≤ |v| + 1.2 * bound := by tri
   have t₂ : |θ * c - θ * ct| ≤ 2.3701 * U * (vc + 1.2 * Bc) := by
     rw [← mul_sub, abs_mul]
     have h₁ : |c - ct| ≤ 2.37 * U * ct := cE
@@ -100,23 +99,13 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
           exact h₁.trans (by gcongr)
       _ = 2.37 / 0.9999999 * U * (vc + 1.2 * Bc) := by rw [hvc, hBc]; ring
       _ ≤ _ := by gcongr; norm_num
-  have close : |y - θ * ct| ≤ 3.3702 * (U * vc) + 1.2 * Bc + 2.8442 * (U * Bc) + η := by
-    calc |y - θ * ct| = |(y - v * c) + (v * c - θ * c) + (θ * c - θ * ct)| := by congr 1; ring
-      _ ≤ |y - v * c| + |v * c - θ * c| + |θ * c - θ * ct| := abs_add_three _ _ _
-      _ ≤ (U * vc + η) + 1.2 * Bc + 2.3701 * U * (vc + 1.2 * Bc) := by
-          gcongr
-      _ ≤ _ := by
-          have : 0 ≤ U * vc := by positivity
-          have : 0 ≤ U * Bc := by positivity
-          linarith
   -- |y| against v·c
   have yv : vc ≤ 1.0000001 * |y| + 1.0000001 * η := by
     have : vc ≤ |y| + |y - v * c| := by
       calc vc = |v * c| := by rw [abs_mul, abs_of_pos c₀]
         _ = |y - (y - v * c)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
-    have : U * vc ≤ 1.2e-16 * vc := by gcongr; rw [hU]; norm_num
-    nlinarith
+    tri
   -- the code's bound from below
   have q₀ := b.rnd_nonneg Bc₀.le
   have q₁ := rnd_ge b Bc₀.le
@@ -139,25 +128,10 @@ theorem piArc_kernel (b : Build) {v bound θ : ℝ} (K : KernelResult v bound θ
     unfold Machine.piArcBound; rw [e]
   rw [bd]
   set B' := b.rnd (S + 2 ^ (-500 : ℤ))
-  have low : Bc * (1 + 3.9 * U) + 3.99 * (U * |y|) + 0.99 * 2 ^ (-500 : ℤ) ≤ B' := by
-    have h₁ : (1 / 2 ^ 51 : ℝ) * |y| = 4 * (U * |y|) := by rw [hU]; ring
-    rw [h₁] at p₂
-    generalize (2 : ℝ) ^ (-500 : ℤ) = τ at *
-    generalize U * |y| = Uy at *
-    rw [hU] at *
-    norm_num at *
-    nlinarith
-  have UBc : 0 ≤ U * Bc := by positivity
-  have Uy₀ : 0 ≤ U * |y| := by positivity
   refine ⟨b.rnd_double _, ?_, ?_, ?_⟩
   · exact b.zpow_le_rnd (by linarith)
   · nlinarith
-  · have : U * vc ≤ 1.0000001 * (U * |y|) + 1.0000001 * (U * η) := by
-      have := mul_le_mul_of_nonneg_left yv U₀.le
-      linarith
-    have : U * η ≤ η := by
-      nlinarith
-    nlinarith
+  · tri
 
 /-! ## The radian cores -/
 

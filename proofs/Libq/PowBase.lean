@@ -314,7 +314,6 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
       have : (-1073 : ℝ) ≤ b.expQuotient w.1 := by exact_mod_cast (by omega : -1073 ≤ b.expQuotient w.1)
       nlinarith
     have s₁ := zpow_small k₄
-    have P : (0 : ℝ) < 2 ^ b.expQuotient w.1 := by positivity
     obtain ⟨g₁, -⟩ := powBound_ge b (y := w.1) (Q := 1 / 2 ^ 100) R₁ (by positivity) v₀
     obtain ⟨g₃, -⟩ := powBaseInput_ge b (v := v) (y := w.1) (B := b.powBound R (1 / 2 ^ 100) v w.1) (b.rnd_double _) r₀ v₀
       (tiny_η'.trans g₁) w₁

@@ -215,21 +215,20 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
   have RAU : R * A ≤ 1e-9 * A := by gcongr; rw [hU] at R₁; linarith
   have UAs : U * A ≤ 1e-9 * A := by gcongr; rw [hU]; norm_num
   have vh' : |v.hi| ≤ 2.001 * A + 100 * η := by rw [hU] at vh; linarith
-  have vl' : |v.lo| ≤ U * (2.001 * A + 100 * η) := vl.trans (by gcongr)
-  have Uη : U * η ≤ 1e-9 * η := by gcongr; rw [hU]; norm_num
-  have ya : |y| ≤ |q| + |y - q| := by tri
-  have r₃' : |p - (v.lo + y)| ≤ 1.0001 * (U * A) + η := by tri
   -- everything but the last rounding
   have parts : |v.hi + p - A| ≤ 2.0602 * (R * A) + 4.002 * (U * A) + 70 * η := by
     have e : v.hi + p - A = (p - (v.lo + y)) + (v.val - log w.hi) + (y - q) - (log (1 + q) - q) := by tri
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    linarith
-  have last : |v.hi + p| ≤ 1.0001 * A + 70 * η :=
-    (abs_of_add (a := A) (b := (v.hi + p - A)) (by ring)).trans (by rw [abs_of_nonneg A₀]; linarith)
-  have last' : U * |v.hi + p| ≤ U * (1.0001 * A + 70 * η) := by gcongr
+    tri
+  have last : |v.hi + p| ≤ 1.0001 * A + 70 * η := by
+    calc |v.hi + p| = |A + (v.hi + p - A)| := by congr 1; ring
+      _ ≤ _ := abs_add_le _ _
+      _ ≤ _ := by rw [abs_of_nonneg A₀]; linarith
   refine ⟨?_, A₀, u₀⟩
-  exact (abs_of_add (a := (b.rnd (v.hi + p) - (v.hi + p))) (b := (v.hi + p - A)) (by ring)).trans (by linarith)
+  calc |b.rnd (v.hi + p) - A| = |(b.rnd (v.hi + p) - (v.hi + p)) + (v.hi + p - A)| := by congr 1; ring
+    _ ≤ _ := abs_add_le _ _
+    _ ≤ _ := by tri
 
 /-! ## The plain forms -/
 
@@ -441,10 +440,8 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       rw [← log_div (by linarith) σ₀.ne']; congr 1; rw [hδ]; field_simp; ring
     have h : |g - (1 + σ)| ≤ (1.500001 * U + D + η) * (1 + σ) := by
       have a : |g - (1 + σ)| ≤ U * (1 + s) + (U * T + η) + D := by tri
-      have b₁ : U * s ≤ U * (σ + 2e-8) := by gcongr; linarith
-      have b₂ : U * T ≤ U * (σ + 2e-8) := by gcongr; linarith
       have b₄ : 0 ≤ (D + η) * σ := by positivity
-      linarith
+      tri
     have δ₁ : |δ| ≤ 1.500001 * U + D + η := by rw [hδ, abs_div, abs_of_pos σ₀, div_le_iff₀ σ₀]; exact h
     have small : |δ| ≤ 1 / 1000 := δ₁.trans (by norm_num at ηs; rw [hU]; linarith)
     rw [e]

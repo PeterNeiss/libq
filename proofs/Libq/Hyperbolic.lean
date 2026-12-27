@@ -370,11 +370,9 @@ theorem sinhSeries_err (b : Build) {NS : ℕ} (h₁ : 6 ≤ NS) (h₂ : NS ≤ 9
     rw [abs_of_nonneg S₀] at this
     have : sinh a * ρ ≤ sinh a * 0.001 := by gcongr
     linarith
-  have Us : U * |k * g + a| ≤ U * (1.001 * sinh a + η) := by gcongr
-  have Uη : U * η ≤ 0.001 * η := by gcongr; rw [hU]; norm_num
   calc |v - sinh a| = |(v - (k * g + a)) + (k * g + a - sinh a)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ sinh a * (ρ + 1.001 * U) + 3 * η := by linarith
+    _ ≤ sinh a * (ρ + 1.001 * U) + 3 * η := by tri
     _ ≤ sinh a * (1.1 * (0.4805 * (2 * U * P + H) + τ * (101 / 100) + U)) + 3 * η := by
       gcongr
       rw [hρ]; linarith

@@ -254,14 +254,12 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
       ∧ (|v.val * o.factor| ≤ m + 0.412 → |(b.ddValueIndex o v).hi| ≤ 1.001 * m + 1 / 2) := by
   obtain ⟨s₁, s₂, s₃, s₄, s₅⟩ := ddFactor_spec b p₁ q₁
   have hU := U_val
-  have hη' := η_le_200
   set s := b.ddFactor o
   set f := o.factor with hf
   have f₀ : 0 < f := lt_of_lt_of_le (by positivity) s₄
   have sv : |s.val| ≤ 1.00001 * f := by tri
   have sh := s₁.hi_le
   rw [hU] at sh
-  have us : η ≤ 1e-40 := by norm_num at hη' ⊢; linarith
   rcases hv with hv | ⟨vh, vl, v₁, v₂⟩
   swap
   · -- a pair far below the notch has an index far below 1
@@ -294,13 +292,12 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
           _ ≤ _ := abs_add_le _ _
           _ ≤ _ := by linarith
       · change |b.rnd (v.lo * f)| ≤ U * |b.rnd (v.hi * f)| + U
-        rw [U_val]; linarith
-      · rw [U_val]; linarith
-      · change |b.rnd (v.hi * f)| ≤ _; linarith
+        rw [U_val]; tri
+      · rw [U_val]; tri
+      · change |b.rnd (v.hi * f)| ≤ _; tri
     · have sb : |s.hi| ≤ 2 ^ (257 : ℤ) ∧ |s.lo| ≤ 2 ^ (257 : ℤ) := by
         have e : (2 : ℝ) ^ (257 : ℤ) = 2 * 2 ^ (256 : ℤ) := by rw [show (257 : ℤ) = 256 + 1 by norm_num, zpow_add_one₀ (by norm_num)]; ring
         have l := s₁.small
-        have := abs_nonneg s.hi; have := abs_nonneg s.val
         rw [U_val] at l
         rw [e]; constructor <;> linarith
       obtain ⟨t₁, t₂, t₃⟩ := ddMul_tiny b v₁ v₂ sb.1 sb.2
@@ -317,8 +314,7 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
         rw [e]; rw [e'] at t₆; linarith
       have tv := abs_add_le (b.ddMul v s).hi (b.ddMul v s).lo
       refine ⟨1e-49, ?_, b.rnd_double _, ?_, fun _ => ?_, fun _ => ?_⟩
-      · have : |(b.ddMul v s).val| ≤ 2e-50 := by tri
-        exact (abs_sub _ _).trans (by linarith)
+      · exact (abs_sub _ _).trans (by tri)
       · rw [U_val]; norm_num at t₅ ⊢; linarith
       · have : 0 ≤ m / 2 ^ 100 := by positivity
         rw [U_val]; norm_num at this ⊢; linarith
@@ -348,13 +344,13 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
         _ ≤ _ := abs_add_le _ _
         _ ≤ _ := by linarith
     · change |b.rnd (v.lo * f)| ≤ U * |b.rnd (v.hi * f)| + U
-      rw [hU] at *; linarith
-    · rw [hU]; linarith
+      tri
+    · rw [hU]; tri
     · have a₃ := abs_sub_abs_le_abs_sub (b.rnd (v.hi * f)) (v.hi * f)
       have h₂ : |v.hi * f| ≤ (1 + 2 * U) * |v.val * f| := by
         rw [abs_mul, abs_mul, ← mul_assoc]; gcongr; exact hv.hi_le
       change |b.rnd (v.hi * f)| ≤ _
-      rw [hU] at h₂; linarith
+      tri
   · obtain ⟨t₁, t₂⟩ := b.ddMul_err hv s₁
     change (b.ddMul v s).Ok at t₁
     change |(b.ddMul v s).val - v.val * s.val| ≤ _ at t₂
@@ -384,8 +380,8 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
     rw [hU] at hi₁ hi₂
     refine ⟨_, err, t₁.hi, t₁.small.trans (by linarith [U_pos]), fun h' => ?_, fun hi' => ?_⟩
     · rw [hU]
-      norm_num at k₂ err ⊢; linarith [abs_nonneg (b.ddMul v s).hi]
-    · linarith [abs_nonneg (v.val * f), abs_nonneg (b.ddMul v s).val]
+      tri [abs_nonneg (b.ddMul v s).hi]
+    · tri [abs_nonneg (v.val * f), abs_nonneg (b.ddMul v s).val]
 
 /-- **The decision on a kernel's result**: what it decides is the rounded index of every value within 2^-54 of a notch of
 the true one. -/

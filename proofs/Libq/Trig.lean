@@ -437,12 +437,7 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
     have wv : |w| ≤ 1.0001 * |v| + 2 * η := by tri
     have hXη : X * η ≤ η := by nlinarith
     have hRV : (X + U) * |v| ≤ 1.001 * Rel * |v| := by gcongr
-    have total : |v - sin r'| ≤ |v - w| + |w - sin r| + |sin r - sin r'| := by tri
-    have UV : 0 ≤ U * |v| := mul_nonneg U_pos.le V₀
-    have XV : 0 ≤ X * |v| := mul_nonneg X₀ V₀
-    have Uw : U * |w| ≤ 1.0001 * (U * |v|) + η := by rw [U_val] at *; linarith
-    have epA : 0 ≤ |r| * ep := by positivity
-    linarith
+    tri
   have cosCase : IsDouble (b.cosPoly NC r) ∧ |b.cosPoly NC r - cos r'|
       ≤ 1.02 * (Rel * |b.cosPoly NC r| + AbsX * max 1 |x| + 2 ^ (-500 : ℤ)) := by
     constructor
@@ -475,25 +470,20 @@ theorem trig_err (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 3 
     set v := b.cosPoly NC r
     set ep := ((cosPolyErr NC : ℚ) : ℝ)
     set mn := ((cosMin : ℚ) : ℝ)
-    have mn₀ : 0.707 < mn := by rw [hm]; norm_num
     set X := (ep + U * (102944 / 131072) ^ 2) / mn with hX
     have hXm : X * mn = ep + U * (102944 / 131072) ^ 2 := by rw [hX]; field_simp
     have X₀ : 0 ≤ X := by have := U_pos; positivity
     have rel' : X ≤ 1.001 * Rel := by
       have : X = ep / mn + U * (102944 / 131072) ^ 2 / mn := by rw [hX]; ring
       linarith
-    have lower : 0.998 * mn ≤ |v| := by tri
     have main : ep + U * (102944 / 131072) ^ 2 ≤ 1.0021 * (|v| * X) := by
       calc _ = mn * X := by rw [← hXm]; ring
-        _ ≤ 1.0021 * |v| * X := mul_le_mul_of_nonneg_right (by linarith) X₀
+        _ ≤ 1.0021 * |v| * X := mul_le_mul_of_nonneg_right (by tri) X₀
         _ = _ := by ring
     have hRV : |v| * X ≤ 1.001 * (Rel * |v|) := by
       calc |v| * X ≤ |v| * (1.001 * Rel) := by gcongr
         _ = _ := by ring
-    have total : |v - cos r'| ≤ |v - cos r| + |cos r - cos r'| := by tri
-    have Ur : U * |r| ≤ U * (102944 / 131072) := by have := U_pos; gcongr; rw [← hR]; exact r₁
-    have XV : 0 ≤ |v| * X := by positivity
-    linarith
+    tri
   -- the quadrant and the sign
   split_ifs with h₁ h₂ h₂
   · refine ⟨cosCase.1.neg, ?_⟩; rw [abs_neg, ← neg_sub', abs_neg]; exact cosCase.2

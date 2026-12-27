@@ -134,34 +134,25 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
   have small : |Y - y| * (1 + |T|) ≤ 1 / 256 := by
     have h₁ : |Y - y| * (1 + |T|) ≤ 3 * U * |r| * (1 + |T|) := by gcongr
     have h₂ : 3 * U * |r| * (1 + |T|) = 3 * U * (|r| + |r| * |T|) := by ring
-    have h₃ : 3 * U * (|r| + |r| * |T|) ≤ 3 * U * (0.79 + 1.5711) := by gcongr
-    have h₄ : 3 * U * (0.79 + 1.5711) ≤ 1 / 256 := by rw [hU]; norm_num
-    linarith
+    tri
   obtain ⟨cY, m⟩ := tan_move (x := y) (y := Y) cy small
   change |tan Y - T| ≤ 1.01 * (|Y - y| * (1 + T ^ 2)) at m
   have m₁ : |tan Y - T| ≤ 4.77 * (U * |T|) := by
     have h₁ : |Y - y| * (1 + T ^ 2) ≤ 3 * U * (|r| * (1 + T ^ 2)) := by
       calc _ ≤ 3 * U * |r| * (1 + T ^ 2) := by gcongr
         _ = _ := by ring
-    have h₂ : 3 * U * (|r| * (1 + T ^ 2)) ≤ 3 * U * (1.5711 * |T|) := by gcongr
-    have : 0 ≤ U * |T| := by positivity
-    linarith
+    tri
   have err : |t - tan Y| ≤ 1.0131 * (P * |t|) + 5.8 * (U * |t|) + 6 * η := by
     have ab : P * |T| ≤ 1.0027 * (P * |t|) + 0.0026 * (5 * η) := by
       calc P * |T| ≤ P * (1.0027 * |t| + 5 * η) := by gcongr
         _ = 1.0027 * (P * |t|) + P * (5 * η) := by ring
         _ ≤ _ := by gcongr
-    have Ut : U * |T| ≤ 1.0027 * (U * |t|) + 0.001 * (5 * η) := by
-      calc U * |T| ≤ U * (1.0027 * |t| + 5 * η) := by gcongr
-        _ = 1.0027 * (U * |t|) + U * (5 * η) := by ring
-        _ ≤ _ := by gcongr; rw [hU]; norm_num
-    have p₁ : 0 ≤ P * |t| := by positivity
-    have p₂ : 0 ≤ U * |t| := by positivity
-    exact (abs_of_sub (a := (t - T)) (b := (tan Y - T)) (by ring)).trans (by linarith)
+    calc |t - tan Y| = |(t - T) - (tan Y - T)| := by congr 1; ring
+      _ ≤ _ := abs_sub _ _
+      _ ≤ _ := by tri
   -- the bound
   have relU : ((tanRel size.NS size.NC : ℚ) : ℝ) ≤ 1.001 * size.Rel := size.hRel
   have R₀ : 0 ≤ size.Rel := by
-    have : 0 ≤ ((tanRel size.NS size.NC : ℚ) : ℝ) := by linarith [mul_nonneg (by norm_num : (0 : ℝ) ≤ 0.998) P₀]
     linarith
   obtain ⟨g₁, g₂⟩ := piTanBound_ge b (t := t) R₀
   set bd := b.piTanBound size.Rel t
@@ -172,7 +163,6 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
       _ ≤ _ := mul_le_mul_of_nonneg_right this t₀
   have split : (size.Rel + 1 / 2 ^ 50) * |t| = size.Rel * |t| + 8 * (U * |t|) := by rw [hU]; ring
   rw [split] at g₂
-  have p₂ : 0 ≤ U * |t| := by positivity
   have p₃ : 0 ≤ size.Rel * |t| := by positivity
   have ηb : 6 * η ≤ 0.01 * 2 ^ (-500 : ℤ) := by
     have := Build.η_le_500

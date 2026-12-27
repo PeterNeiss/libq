@@ -204,32 +204,31 @@ theorem ddExp2_result (b : Build) (size : DdExp2Size) {x : ℚ} (hx : |(x : ℝ)
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
     have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 1000 := by gcongr
     rw [hU] at h₁; norm_num at h₂ h₃ hx ⊢; linarith
-  have X₂ := abs_nonneg X.hi
   -- the product with ln 2
   have Ln := ddLn2_near b
   obtain ⟨m₁, m₂⟩ := b.ddMul_err r₁ Ln.ok
   have Lh : |b.ddLn2.hi| ≤ 0.69315 := (Ln.hi_le (V := 0.693148) (by rw [la]; linarith)).trans (by norm_num)
   have m₃ : |X.hi| * |b.ddLn2.hi| ≤ |X.hi| * 0.69315 := by gcongr
-  have Xv : |X.val| ≤ 1.000001 * |X.hi| := by have := r₁.val_le; rw [hU] at this; linarith
+  have Xv : |X.val| ≤ 1.000001 * |X.hi| := by have := r₁.val_le; tri
   have m₄ := abs_mul_le Xv Ln.err
   set y := b.ddMul X b.ddLn2
   have m₅ : |y.val - log 2 * X.val| ≤ 7.1 / 2 ^ 106 * |X.hi| + 8 * η := by
     rw [UU_val] at m₂
     calc _ = |(y.val - X.val * b.ddLn2.val) + X.val * (b.ddLn2.val - log 2)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
   have ηs : 8 * η ≤ 1e-20 := by norm_num at hη' ⊢; linarith
   have m₆ : |log 2 * X.val| ≤ 0.69314819 * |X.hi| := by
     rw [abs_mul, la]
     calc _ ≤ 0.6931472 * (1.000001 * |X.hi|) := by gcongr; linarith
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
   have m₇ : 7.1 / 2 ^ 106 * |X.hi| ≤ 1e-25 := by
     calc _ ≤ 7.1 / 2 ^ 106 * (1001 : ℝ) := by gcongr
       _ ≤ _ := by norm_num
   have y₁ : |y.hi| ≤ 0.693149 * |X.hi| + 1e-19 := by
     have h₁ := m₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub y.val (log 2 * X.val)
-    rw [hU] at h₁; linarith
+    tri
   obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆, -⟩ := ddExpKernel_err b size.exp full m₁ (by linarith)
   have shape : ddExp2Value b x rd full = if full then b.fullExp y else b.leanExp y := rfl
   unfold ddExp2AttemptBound

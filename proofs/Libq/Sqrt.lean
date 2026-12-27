@@ -99,7 +99,6 @@ theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x
   obtain ⟨e₁, e₂⟩ := abs_le.1 e
   have Uη : η ≤ 1e-20 * (U * S) := by rw [hU]; norm_num at ηs S₁ ⊢; linarith
   have v₁ : 0.9999999 * S ≤ v := by rw [hU] at *; linarith
-  have v₂ : v ≤ 1.0000001 * S := by rw [hU] at *; linarith
   have v₀ : 0 < v := by linarith
   have vd : IsDouble v := by change IsDouble (b.root X); rw [b.root_eq]; exact b.rnd_double _
   -- the input's rounding
@@ -161,7 +160,7 @@ theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x
         rw [div_le_iff₀ X₀]
         have h₁ : (1 : ℝ) ≤ 2 ^ 33 * S := by norm_num at S₁ ⊢; linarith
         have h₂ : S * 1 ≤ S * (2 ^ 33 * S) := by gcongr
-        norm_num at h₂ ⊢; linarith
+        tri
       have ηQ : η * Q ≤ 1e-6 * (U * v) := by
         have h₁ : Q ≤ 2 ^ 35 := by rw [hU] at e₄; norm_num at Vs ηs ⊢; linarith
         have h₂ : η * Q ≤ 1 / 2 ^ 250 * 2 ^ 35 := by gcongr
@@ -283,7 +282,6 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
     (b.ddSqrt x).Ok ∧ 0 < (b.ddSqrt x).hi ∧ |(b.ddSqrt x).val - √x.val| ≤ 5.3 * (U * U) * (b.ddSqrt x).hi
       ∧ √x.val ≤ 1.0001 * (b.ddSqrt x).hi := by
   have hU := U_val
-  have hη := η_pos
   have X₀ : 0 < x.hi := lt_of_lt_of_le (by positivity) h₀
   have S₀ := sqrt_pos.2 X₀
   have SS := mul_self_sqrt X₀.le
@@ -316,7 +314,6 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
   have yd : IsDouble (b.root x.hi) := by rw [b.root_eq]; exact b.rnd_double _
   set S := √x.hi
   set y := b.root x.hi
-  have US : 0 < U * S := by positivity
   have y₁ : |y - S| ≤ 1.0001 * (U * S) := by rw [hU] at *; linarith
   have yb := abs_le.1 y₁
   have y₂ : 0.9999 * S ≤ y := by rw [hU] at yb; linarith [yb.1]
@@ -402,9 +399,8 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
     rw [o₂]
     calc _ = |(y + (x.hi + x.lo - y * y) / (2 * y) - √x.val) + (q - (x.hi + x.lo - y * y) / (2 * y))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
-  have UUS' : U * U * S ≤ U * U * (1.0002 * (b.fastTwoSum y q).hi) := by gcongr
-  refine ⟨o₁, H₀, total.trans (by linarith), ?_⟩
+      _ ≤ _ := by tri
+  refine ⟨o₁, H₀, total.trans (by tri), ?_⟩
   have a := (abs_le.1 total).1
   have c := o₁.val_le
   rw [abs_of_pos H₀] at c
@@ -493,7 +489,6 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
       rw [← zpow_natCast, ← zpow_natCast (2 : ℝ) 400, ← zpow_mul, show (4 : ℝ) = 2 ^ (2 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
       congr 1
     rw [e]
-    have : (0 : ℝ) ≤ 2 ^ 400 := by positivity
     generalize (2 : ℝ) ^ 400 = P at *
     linarith [le_abs_self X.val]
   have T₃ : 1 / 2 ^ 129 ≤ T := by
@@ -511,7 +506,6 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
     refine le_trans ?_ q₁
     have : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-1 : ℤ) * 2 ^ (-201 : ℤ) := by
       rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    have z : (0 : ℝ) < 2 ^ (-201 : ℤ) := by positivity
     have h : (2 : ℝ) ^ (-1 : ℤ) = 1 / 2 := by norm_num
     rw [h] at this; linarith)
   rw [abs_of_pos q₀] at q₂
@@ -525,13 +519,10 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
     linarith
   -- an upper bound of the slope, for the rounding of the sum
   have Vu : V.hi ≤ 1.0001 * T := by
-    have a := (abs_le.1 e).2
     have c := o.hi_near
     have v₁ := o.val_le
     rw [abs_of_pos V₀] at v₁
-    have c' := (abs_le.1 c).2
-    have : |V.val| ≤ 1.00001 * V.hi := by rw [hU] at v₁; linarith
-    rw [hU] at *; linarith
+    tri
   have s₂ : s ≤ 2 ^ 130 := by
     have : V.hi / X.hi ≤ 1.0021 * (1 / T) := by
       rw [div_le_iff₀ X₀, mul_assoc, one_div]
@@ -560,7 +551,6 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
   have total := ddInputBound_ge b rd (x := X.hi) slope₀ small
   rw [abs_of_pos X₀] at total
   -- the input's rounding
-  have ρV : 0 ≤ ρ * V.hi := mul_nonneg re₀.1 V₀.le
   have mv : |T - √x| ≤ 1.0032 * (ρ * V.hi) := by
     have t := sqrt_nonneg (x : ℝ)
     have e : (T - √x) * (T + √x) = X.val - x := by have := mul_self_sqrt xp.le; linarith [mul_comm T √x]
@@ -572,14 +562,14 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
         _ = _ := by ring
     have := le_of_mul_le_mul_right q T₀
     have : ρ * T ≤ ρ * (1.0001 * V.hi) := by gcongr; exact re₀.1
-    linarith
+    tri
   have ρs : ρ * (0.9999 * V.hi) ≤ ρ * (X.hi * s) := by gcongr; exact re₀.1
   have ρs' : ρ * (X.hi * s) = ρ * X.hi * s := by ring
   rw [ρs'] at ρs
-  refine ⟨o, by linarith, ?_⟩
+  refine ⟨o, by tri, ?_⟩
   calc |V.val - √x| = |(V.val - T) + (T - √x)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by rw [UU_val] at e; norm_num at e rV ⊢; linarith
+    _ ≤ _ := by rw [UU_val] at e; tri
 
 /-- A square whose argument is 0 or far from the least doubles. -/
 theorem ddSqr_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |X.hi|) :

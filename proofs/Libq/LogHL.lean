@@ -481,7 +481,6 @@ theorem logHL_err (b : Build) {x : ℝ} (h₀ : 0 < x) (hx : IsDouble x) (hL : |
   set Mg := ((splitMag : ℚ) : ℝ)
   set R := ((hlRel : ℚ) : ℝ)
   set φ := |s.1|
-  have φ₀ : 0 ≤ φ := abs_nonneg _
   have U₀ := U_pos
   have d2 : IsDouble (2 * s.1) := by
     obtain ⟨M, t, hM, ht, e⟩ := df
@@ -516,7 +515,7 @@ theorem logHL_err (b : Build) {x : ℝ} (h₀ : 0 < x) (hx : IsDouble x) (hL : |
     obtain ⟨o₁, o₂, -⟩ := b.fastTwoSum_spec d2 dt (Build.leads_of (by
       have := Build.η_le_slack
       have : 1.001 * Mg * (2 * φ) ≤ 1.001 * (1 / 100) * (2 * φ) := by gcongr
-      rw [abs_mul, abs_two]; linarith))
+      rw [abs_mul, abs_two]; tri))
     refine ⟨o₁, ?_⟩
     rw [o₂, show log x = log m by rw [ex, hk]; simp]
     refine l₁.trans ?_
@@ -525,7 +524,7 @@ theorem logHL_err (b : Build) {x : ℝ} (h₀ : 0 < x) (hx : IsDouble x) (hL : |
         _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_sub _ _) le_rfl)
     have b₁ : 1.01 * A * (2 * φ) ≤ 0.00001 * (2 * φ) := by gcongr; rw [hU] at *; linarith
     have b₂ : 1.001 * Mg * (2 * φ) ≤ 1.001 * (1 / 100) * (2 * φ) := by gcongr
-    have c : 2 * φ ≤ 1.0103 * |log m| + 31 * η := by linarith
+    have c : 2 * φ ≤ 1.0103 * |log m| + 31 * η := by tri
     have A₀ : 0 ≤ A := by rw [hU] at R₂'; linarith
     have Aη : A * η ≤ 0.01 * η := by gcongr; rw [hU] at *; linarith
     have Am : A * |log m| ≤ R * |log m| := by gcongr

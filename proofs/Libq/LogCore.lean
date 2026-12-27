@@ -291,14 +291,12 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
   rw [show p * (y * 2 ^ S) / 2 ^ S = p * y by field_simp] at tr
   -- ln at u's two values
   have w₀ : 0.97 ≤ 1 + w := by linarith [(abs_le.1 w₁).1]
-  have y₀ : 0.97 ≤ 1 + y := by linarith [(abs_le.1 y₁).1]
   have mv : |log (1 + y) - log (1 + w)| * 2 ^ S ≤ 3.4 := by
     set δ := (y - w) / (1 + w) with hδ
     have d : |δ| * 0.97 ≤ |y - w| := by
       rw [hδ, abs_div, abs_of_pos (by linarith : 0 < 1 + w), div_mul_eq_mul_div, div_le_iff₀ (by linarith)]; gcongr
     have : log (1 + y) - log (1 + w) = log (1 + δ) := by
-      rw [← log_div (by linarith) (by linarith)]; congr 1; rw [hδ]
-      have : 1 + w ≠ 0 := by linarith
+      rw [← log_div (by tri) (by tri)]; congr 1; rw [hδ]
       field_simp; ring
     rw [this]
     have := abs_log_le (δ := δ) (by linarith)

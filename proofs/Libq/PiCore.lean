@@ -344,10 +344,9 @@ theorem piArcCore_spec {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {Am
     rw [div_sub_div _ _ pq'.ne' pi_pos.ne', abs_div, abs_of_pos (by positivity : (0 : ℝ) < piQ T * π),
       show (2 : ℝ) ^ T * π - piQ T * 1 = -((piQ T : ℝ) - π * 2 ^ T) by ring, abs_neg]
     have : (2.9 : ℝ) * 2 ^ T ≤ piQ T := by
-      have := (abs_le.1 pq).1
       have : (64 : ℝ) ≤ 2 ^ T := le_two_pow 6 (by omega)
       have : 3 * (2 : ℝ) ^ T ≤ π * 2 ^ T := by gcongr
-      linarith
+      tri
     rw [div_le_div_iff₀ (by positivity) (by positivity)]
     have : (2 : ℝ) ^ T * 2.9 * 1 ≤ piQ T * π := by nlinarith [pow_pos (two_pos (α := ℝ)) T]
     nlinarith [abs_nonneg ((piQ T : ℝ) - π * 2 ^ T), pow_pos (two_pos (α := ℝ)) T]

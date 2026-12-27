@@ -614,7 +614,7 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
     let d := b.quickArcD x w (b.sinTable j) (b.sinTable (j + 64))
     IsDouble d.hi ∧ IsDouble d.lo ∧ |d.hi| ≤ 0.01651 ∧ |d.lo| ≤ 1.0001 * |w.lo| + 7 * U
       ∧ |d.hi + d.lo - sin (arcsin x - θ)| ≤ 2.3e-22 ∧ (|j| = 64 → |d.hi| ≤ 1.001 * w.hi) := by
-  have hU := U_val; have hη := η_pos
+  have hU := U_val
   have ηt : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
   obtain ⟨x₂, x₃⟩ := abs_le.1 x₁
   set W := √(1 - x ^ 2) with hW
@@ -702,27 +702,20 @@ theorem quickArcD_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₁ : |x| ≤ 1)
   have a₁ : |x * c.lo| ≤ 1 * (1.0001 * U) := abs_mul_le x₁ c₂
   have a₂ : |w.hi * s.lo| ≤ 1 * (1.0001 * U) := abs_mul_le wa s₂
   have a₃ : |w.lo * s.hi| ≤ |w.lo| * 1.0001 := by rw [abs_mul]; gcongr
-  have L₀ := abs_nonneg w.lo
   set L := |w.lo|
   obtain ⟨e₁, m₁⟩ := rnd_bound b (x := p.lo - r.lo) (X := 2.0003 * U) (by have := abs_sub p.lo r.lo; linarith)
   set z₁ := b.rnd (p.lo - r.lo)
-  have u1 : U * (2.0003 * U) ≤ 1e-15 * U := by rw [hU]; norm_num
-  obtain ⟨e₂, m₂⟩ := rnd_bound b (x := x * c.lo + z₁) (X := 3.0005 * U) (by have := abs_add_le (x * c.lo) z₁; linarith)
+  obtain ⟨e₂, m₂⟩ := rnd_bound b (x := x * c.lo + z₁) (X := 3.0005 * U) (by have := abs_add_le (x * c.lo) z₁; tri)
   set z₂ := b.rnd (x * c.lo + z₁)
-  have u2 : U * (3.0005 * U) ≤ 1e-15 * U := by rw [hU]; norm_num
   obtain ⟨e₃, m₃⟩ := rnd_bound b (x := w.lo * s.hi) (X := L * 1.0001) a₃
   set z₃ := b.rnd (w.lo * s.hi)
-  have uL : U * L ≤ 1.2e-16 * L := by gcongr; rw [hU]; norm_num
   obtain ⟨e₄, m₄⟩ := rnd_bound b (x := w.hi * s.lo + z₃) (X := 1.0002 * U + 1.00011 * L) (by
-    have := abs_add_le (w.hi * s.lo) z₃; linarith)
+    tri)
   set z₄ := b.rnd (w.hi * s.lo + z₃)
-  obtain ⟨e₅, m₅⟩ := rnd_bound b (x := z₂ - z₄) (X := 4.001 * U + 1.0002 * L) (by have := abs_sub z₂ z₄; linarith)
+  obtain ⟨e₅, m₅⟩ := rnd_bound b (x := z₂ - z₄) (X := 4.001 * U + 1.0002 * L) (by have := abs_sub z₂ z₄; tri)
   set z₅ := b.rnd (z₂ - z₄)
-  have u5 : U * (4.001 * U + 1.0002 * L) ≤ 1e-15 * U + 1.3e-16 * L := by tri
   refine ⟨ex, b.rnd_double _, by linarith, ?_, ?_, fun h => ?_⟩
-  · have : |z₂ - z₄| ≤ 1.00011 * L + 4.001 * U + 4e-16 * L := by have := abs_sub z₂ z₄; linarith
-    have t := abs_sub_abs_le_abs_sub z₅ (z₂ - z₄)
-    linarith
+  · tri
   · have k₁ : |x * (c.val - cos θ)| ≤ 1 * 3e-32 := abs_mul_le x₁ cv
     have k₂ : |w.hi * (s.val - sin θ)| ≤ 1 * 3e-32 := abs_mul_le wa sv
     have k₃ : |w.lo * (s.hi - sin θ)| ≤ 1e-12 * (1.001 * U) := abs_mul_le wl s₃

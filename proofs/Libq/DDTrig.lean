@@ -437,9 +437,8 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
     rw [hU] at *; linarith
   · have zp : |z| ≤ 0.0123 * |p| + η := by
       have h₁ := b.rnd_err (p * p)
-      have h₂ := abs_sub_abs_le_abs_sub z (p * p)
       have h₃ := abs_mul_le hr' (le_refl |p|)
-      rw [hU] at h₁; linarith
+      tri
     have h₁ := abs_sub_abs_le_abs_sub h (-(1 / 2) * z)
     rw [abs_mul (-(1 / 2) : ℝ), abs_neg, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)] at h₁
     linarith

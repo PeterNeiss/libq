@@ -367,7 +367,6 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
   obtain ⟨hm, m₁, m₂, e⟩ := logMant_spec h₀ hx
   obtain ⟨l, small⟩ := logm_err b h₁ h₂ hm m₁ m₂
   obtain ⟨E₀, -, R₁⟩ := logRel_facts h₁ h₂
-  have hη := η_pos
   have hU := U_val
   have hl := abs_le.1 log_two_near
   have hε : (2 : ℝ) ^ (-86 : ℤ) = 1 / 77371252455336267181195264 := by norm_num
@@ -416,9 +415,9 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     have c : |L| ≤ |y| * 1.001 + 2 * η := by
       have : |L| ≤ |y| + |y - L| := by tri
       have : |L| * (1.152 * R) ≤ |L| * 0.0003 := by gcongr; linarith
-      linarith
+      tri
     have : |L| * (1.152 * R) ≤ (|y| * 1.001 + 2 * η) * (1.152 * R) := by gcongr
-    have : η * R ≤ η * 1 := by gcongr; linarith
+    have : η * R ≤ η * 1 := by gcongr; tri
     tri
   · have k₁ : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk
     -- log x is past half of k·ln 2
@@ -447,14 +446,12 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
         gcongr
       have X₀ := abs_nonneg X
       nlinarith [mul_nonneg X₀ E₀', mul_nonneg X₀ D₀.le, mul_nonneg X₀ U_pos.le]
-    have X₀ := abs_nonneg X
     have t₁ : |(k : ℝ) * (ln2Hi : ℚ) + y| ≤ |X| * 1.001 + η := by
       have e : (k : ℝ) * (ln2Hi : ℚ) + y
           = X + (y - L) - (k * (log 2 - (ln2Hi : ℚ) - (ln2Lo : ℚ)) + k * (ln2Lo : ℚ)) := by rw [ex]; ring
       rw [e]
       have : |X| * (1.1545 * (E + D) + 3.08 * U) ≤ |X| * 0.0005 := by gcongr; rw [hU] at *; linarith
       tri
-    have t₂ : |(k : ℝ) * (ln2Lo : ℚ) + r| ≤ |X| * 1.0012 + 3 * η := by tri
     have total : |v - X| ≤ |X| * (1.1545 * (E + D) + 5.083 * U + 2.9 * (1 / 77371252455336267181195264)) + 4 * η := by tri
     have tR : |v - X| ≤ |X| * (1.155 * R) + 4 * η := by
       refine total.trans ?_
@@ -462,9 +459,9 @@ theorem logValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x 
     have c : |X| ≤ |v| * 1.001 + 5 * η := by
       have : |X| ≤ |v| + |v - X| := by tri
       have : |X| * (1.155 * R) ≤ |X| * 0.0003 := by gcongr; linarith
-      linarith
+      tri
     have : |X| * (1.155 * R) ≤ (|v| * 1.001 + 5 * η) * (1.155 * R) := by gcongr
-    have : η * R ≤ η * 0.001 := by gcongr; linarith
+    have : η * R ≤ η * 0.001 := by gcongr; tri
     tri
 
 end Libq

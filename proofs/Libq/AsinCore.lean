@@ -132,12 +132,10 @@ theorem asinQ_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {u : ℤ} {X du :
     have := mul_le_mul hX this (abs_nonneg _) (by norm_num)
     exact mul_le_mul this i₃ (by positivity) (by positivity)
   have tq : |(t : ℝ) - X / s * P| ≤ 3 + 1.6 * du := by
-    have : |(t : ℝ) - X / s * P| ≤ |(t : ℝ) - u * r / P| + (|e₁ * (1 + ρ) / s'| + |X * (P * ρ) / s'|
-        + |X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s'))|) := by tri
     have : du * (2.7 / P) ≤ 2.7 / 16777216 := by
       calc du * (2.7 / P) ≤ 1 * (2.7 / P) := by gcongr
         _ ≤ _ := by rw [one_mul, div_eq_mul_one_div, div_eq_mul_one_div 2.7]; gcongr
-    linarith
+    tri
   -- atan of the quotient
   have τ₁ : |X / s| ≤ 1 := by
     have : (0 : ℝ) < s := by linarith

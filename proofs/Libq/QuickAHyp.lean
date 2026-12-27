@@ -121,8 +121,7 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
     let w := b.quickRootArg a h pl
     w.hi = b.rnd (a + b.root h.hi) ∧ |w.lo| ≤ 1.1 * Q + 1.1 * U + 1e-50
       ∧ |log w.hi + w.lo - log (√N + a)| ≤ E + 1.2 * (Q + 1.1 * U) ^ 2 + 1e-14 * Q + 5 * U ^ 2 + 1e-40 := by
-  have hU := U_val; have hη := η_pos
-  have ηs : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
+  have hU := U_val
   intro w
   have yd : IsDouble (b.root h.hi) := by rw [b.root_eq]; exact b.rnd_double _
   obtain ⟨o, v, e⟩ := b.twoSum_spec ha yd
@@ -173,7 +172,7 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
     have p₁ : 0 ≤ U * |L| := by positivity
     have k : U * |q₁ + q₂| ≤ U * (B + (U * B + 2 * η)) := by tri
     have k₂ : U * (U * B + 2 * η) ≤ 1e-9 * (U * B) + η := by tri
-    linarith
+    tri
   -- the numerator
   have hl : |l * (2 * y)| ≤ 2 * U * (y * W) := by
     rw [abs_mul, abs_of_pos (by linarith : 0 < 2 * y)]
@@ -185,7 +184,7 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
   have UB : U * B ≤ U * (Q * (y * W)) := by gcongr
   have n₂ : |n₀| ≤ (Q + 2 * U + 1e-44) * (y * W) := by
     have := abs_add_le (l * (2 * y)) ρ
-    linarith
+    tri
   have n₃ : |n - n₀| ≤ (3.02 * U * Q + 2.01 * U ^ 2 + 1e-43) * (y * W) := by
     have t := abs_add_le (n - (l * (2 * y) + r)) (r - ρ)
     rw [show n - (l * (2 * y) + r) + (r - ρ) = n - n₀ by rw [hn₀]; ring] at t
@@ -195,7 +194,7 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
     have t₄ : U * (2.01 * (U * B) + 7 * η) ≤ 1e-9 * (U * B) + η := by tri
     have t₅ : U * (1e-44 * (y * W)) ≤ 1e-50 * (y * W) := by tri
     have x₁ : 0 ≤ U * (Q * (y * W)) := by positivity
-    nlinarith
+    tri
   -- the quotient
   have d₀ : (2 : ℝ) ^ (-900 : ℤ) ≤ 2 * y * W := by
     calc (2 : ℝ) ^ (-900 : ℤ) ≤ 2 ^ (-30 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -225,31 +224,24 @@ theorem quickRootArg_err (b : Build) {a N pl Q E : ℝ} {h : DD ℝ} (ha : IsDou
   have q₀ : |n₀ / (2 * y * W)| ≤ Q / 2 + U + 1e-44 := by
     rw [abs_div, abs_of_pos (by positivity : 0 < 2 * y * W), div_le_iff₀ (by positivity)]
     exact n₂.trans (by linarith)
-  have Us : U ≤ 1.2e-16 := by rw [hU]; norm_num
-  have UQ : U * Q ≤ 1.2e-16 * Q := by gcongr
-  have UU : U ^ 2 ≤ 1.2e-16 * U := by rw [sq]; gcongr
   have D₁ : |D| ≤ Q + 1.1 * U := by
     -- directly: |S − y| ≤ |ρ|/y
     have s₁ : |S - y| ≤ (Q + 1e-44) * W := by
       rw [Sy, abs_div, abs_of_pos (by positivity : 0 < S + y), div_le_iff₀ (by positivity)]
-      calc |ρ| ≤ (Q + 1e-44) * (y * W) := by linarith
+      calc |ρ| ≤ (Q + 1e-44) * (y * W) := by tri
         _ = (Q + 1e-44) * W * y := by ring
         _ ≤ _ := by gcongr; linarith
-    have s₂ := abs_add_le (S - y) l
     rw [hD, abs_div, abs_of_pos W₀, div_le_iff₀ W₀]
-    have : (1e-44 : ℝ) ≤ 0.1 * U := by rw [hU]; norm_num
-    have : 1e-44 * W ≤ 0.1 * U * W := by gcongr
-    linarith
+    tri
   have lg := log_mul_one_add W₀ (D := D) (D₁.trans (by linarith))
   rw [← T] at lg
   have D₂ : D ^ 2 ≤ (Q + 1.1 * U) ^ 2 := by rw [← sq_abs]; gcongr
   refine ⟨rfl, ?_, ?_⟩
   · have t := abs_sub_abs_le_abs_sub δ (n₀ / (2 * y * W))
-    norm_num at *; linarith
+    tri
   · have t := abs_add_le (δ - n₀ / (2 * y * W)) ((n₀ / (2 * y * W) - D) - (log (S + a) - (log W + D)))
     rw [show δ - n₀ / (2 * y * W) + ((n₀ / (2 * y * W) - D) - (log (S + a) - (log W + D))) = log W + δ - log (S + a) by ring] at t
-    have t₂ := abs_sub (n₀ / (2 * y * W) - D) (log (S + a) - (log W + D))
-    norm_num at *; nlinarith
+    tri
 
 /-- The square of a rounded root. -/
 theorem root_sq (b : Build) {H : ℝ} (h : 1 / 2 ^ 60 ≤ H) :
@@ -590,7 +582,6 @@ theorem quickAtanhArg_err (b : Build) {x : ℝ} (hx : IsDouble x) (h : |x| < 1) 
   have g₃ := b.rnd_err (G₁ + G₂)
   set G := b.rnd (G₁ + G₂)
   have GU : U * |G₁ + G₂| ≤ 3.001 * (U ^ 2 * nh) := by
-    have t := abs_sub_abs_le_abs_sub (G₁ + G₂) ρ
     calc _ ≤ U * (3.0002 * U * nh) := by gcongr; tri
       _ = 3.0002 * (U ^ 2 * nh) := by ring
       _ ≤ _ := by have : 0 ≤ U ^ 2 * nh := by positivity

@@ -396,14 +396,9 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
     rw [abs_mul, ← hY, hE]
     calc |q| * Y ≤ (1.0003 * a + η) * Y := mul_le_mul_of_nonneg_right q₂ Y₀.le
       _ = _ := by ring
-  have ph : |p.hi| ≤ 1.0004 * (a * Y) + 2 * E + η := by tri
-  have pl : |p.lo| ≤ 0.0001 * (a * Y) + E + 2 * η := by tri
   have s₁ := rnd_abs_le b (x.hi - p.hi)
-  have xp : |x.hi - p.hi| ≤ 2.0004 * (a * Y) + 2 * E + η := by tri
-  have s₁' : |b.rnd (x.hi - p.hi)| ≤ 2.0005 * (a * Y) + 3 * E + 3 * η := by tri
   set A := b.rnd (x.hi - p.hi)
   have s₂ := rnd_abs_le b (A - p.lo)
-  have s₂' : |b.rnd (A - p.lo)| ≤ 2.0007 * (a * Y) + 5 * E + 7 * η := by tri
   set B := b.rnd (A - p.lo)
   have pr' : |b.prod 24 q y.lo| ≤ 0.0001 * (a * Y) + E + 2 * η := by
     have h : |b.prod 24 q y.lo| ≤ (1 + U) * |q * y.lo| + η := by
@@ -412,11 +407,9 @@ theorem ddDiv_mag (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (y₀ : 1 /
       · exact rnd_abs_le b _
     have h₂ : |q * y.lo| ≤ (1.0003 * a + η) * (U * Y) := by
       rw [abs_mul]; exact mul_le_mul q₂ yl (abs_nonneg _) (by positivity)
-    have := U_le aY₀; have := U_le E₀; have := U_le (abs_nonneg (q * y.lo))
-    linarith
+    tri
   set P := b.prod 24 q y.lo
   have s₃ := rnd_abs_le b (x.lo - P)
-  have s₃' : |b.rnd (x.lo - P)| ≤ 0.0003 * (a * Y) + 2 * E + 4 * η := by tri
   set C := b.rnd (x.lo - P)
   have s₄ := rnd_abs_le b (B + C)
   have r₁ : |b.rnd (B + C)| ≤ 2.0011 * (a * Y) + 8 * E + 13 * η := by tri
@@ -509,9 +502,7 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
     rw [split]
     have k₁ : |(num.val - Nt) / den.val| ≤ 9.22 * (U * U) := by
       rw [abs_div, abs_of_pos den₀, div_le_iff₀ den₀]
-      have : 9.22 * (U * U) * (0.998 * h) ≤ 9.22 * (U * U) * den.val := mul_le_mul_of_nonneg_left denV (by positivity)
-      have : 0 ≤ U * U * h := by positivity
-      linarith
+      tri
     have k₂ : |Nt * (Dt - den.val) / (den.val * Dt)| ≤ 0.2 * (U * U) := by
       rw [abs_div, abs_mul, abs_of_pos (by positivity : 0 < den.val * Dt), div_le_iff₀ (by positivity),
         abs_sub_comm Dt den.val]
@@ -523,15 +514,10 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
         _ ≤ 0.2 * (U * U) * (den.val * Dt) := by
           have : 0 ≤ U * U * (den.val * Dt) := by positivity
           nlinarith
-    exact (abs_add_le _ _).trans (by linarith [mul_self_nonneg U])
-  have numV : |num.val| ≤ 0.0161 * h := by
-    have := abs_sub_abs_le_abs_sub num.val Nt
-    have : 9.2 * (U * U) * h ≤ 9.2 * (1 / 10 ^ 30 * h) := by rw [mul_assoc]; gcongr
-    linarith
+    tri
   have numH := numOk.hi_le
   have den₁ : 1 / 2 ^ 259 ≤ den.hi := by
     have e : (1 : ℝ) / 2 ^ 259 = 1 / 2 * (1 / 2 ^ 258) := half_pow 258
-    have m := mul_le_mul_of_nonneg_left h₁ (show (0 : ℝ) ≤ 0.999 by norm_num)
     have dl := denLo
     generalize (1 : ℝ) / 2 ^ 259 = v at *
     generalize (1 : ℝ) / 2 ^ 258 = w at *
@@ -551,9 +537,6 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
       have e : (b.ddDiv num den).val - num.val / den.val = ((b.ddDiv num den).val * den.val - num.val) / den.val := by
         field_simp
       rw [e, abs_div, abs_of_pos den₀, div_le_iff₀ den₀]
-      have k : |num.hi| ≤ 0.01611 * h := by
-        have : 2 * U * |num.val| ≤ 2 * (1 / 10 ^ 15) * (0.0161 * h) := by gcongr
-        linarith
       tri
     calc _ = |((b.ddDiv num den).val - num.val / den.val) + (num.val / den.val - Nt / Dt)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
@@ -573,7 +556,6 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
       rw [div_le_iff₀ (abs_pos.2 denP.ne'), abs_of_pos denP]
       have e : (1 : ℝ) / 2 ^ 141 * (1 / 2 ^ 259) = 1 / 2 ^ 400 := by rw [div_mul_div_comm, one_mul, ← pow_add]
       have e' : (2 : ℝ) ^ (-400 : ℤ) = 1 / 2 ^ 400 := by rw [zpow_neg, one_div]; rfl
-      have m := mul_le_mul_of_nonneg_left den₁ (show (0 : ℝ) ≤ 1 / 2 ^ 141 by positivity)
       have ns := nsmall
       rw [e'] at ns
       generalize (1 : ℝ) / 2 ^ 400 = v at *
@@ -591,22 +573,17 @@ theorem atanDiv_err (b : Build) {num den : DD ℝ} (numOk : num.Ok) (denOk : den
       have k₁ : |num.val| ≤ 0.001 * (U * U) * h := by
         have e' : (2 : ℝ) ^ (-400 : ℤ) = 1 / 2 ^ 400 := by rw [zpow_neg, one_div]; rfl
         have v := numOk.val_le
-        have : (1 + U) * |num.hi| ≤ 2 * |num.hi| := by gcongr; linarith
         have w : 2 * (1 / 2 ^ 400 : ℝ) ≤ 0.001 * (U * U) * (1 / 2 ^ 258) := by
           rw [UU_val, show (400 : ℕ) = 106 + 258 + 36 by norm_num, pow_add, pow_add]
           field_simp; norm_num
-        have w' := mul_le_mul_of_nonneg_left h₁ (show (0 : ℝ) ≤ 0.001 * (U * U) by positivity)
         have ns := nsmall
         rw [e'] at ns
         generalize (1 : ℝ) / 2 ^ 400 = v at *
         generalize (1 : ℝ) / 2 ^ 258 = w at *
-        linarith
+        tri
       have k₂ := abs_sub_abs_le_abs_sub Nt num.val
       rw [abs_sub_comm] at k₂
-      have k₃ : 9.3 * (U * U) * (0.9999 * h) ≤ 9.3 * (U * U) * Dt :=
-        mul_le_mul_of_nonneg_left (by linarith) (by positivity)
-      have : 0 ≤ U * U * h := by positivity
-      linarith
+      tri
     have w : 2 * (1 / 2 ^ 135 : ℝ) ≤ 0.1 * (U * U) := by
       rw [UU_val, show (135 : ℕ) = 106 + 29 by norm_num, pow_add]; field_simp; norm_num
     calc _ ≤ |(b.ddDiv num den).val| + |Nt / Dt| := abs_sub _ _

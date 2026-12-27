@@ -322,14 +322,11 @@ theorem halfStep_err {T t : ℕ} (hT : 40 ≤ T) {τ e : ℝ} (τ₀ : 0 ≤ τ)
     unfold halfTan; rw [hR]; field_simp
   rw [ht]
   set D := (2 : ℝ) ^ T + R
-  have D₁ : 2 * 2 ^ T ≤ D := by linarith
   have k₁ : (2 : ℝ) ^ T / den ≤ 0.5026 := by
     rw [div_le_iff₀ (by linarith)]; linarith
   have k₂ : (2 : ℝ) ^ T * 2 ^ T / (den * D) ≤ 0.2513 := by
     rw [div_le_iff₀ (by positivity)]
-    have : 1.99 * 2 ^ T * (2 * 2 ^ T) ≤ (den : ℝ) * D := by gcongr
     nlinarith
-  have dne : (den : ℝ) ≠ 0 := by positivity
   have Dne : D ≠ 0 := by positivity
   have split : (t : ℝ) * 2 ^ T / den - τ * 2 ^ T * 2 ^ T / D
       = ((t : ℝ) - τ * 2 ^ T) * (2 ^ T / den) + τ * (D - den) * (2 ^ T * 2 ^ T / (den * D)) := by

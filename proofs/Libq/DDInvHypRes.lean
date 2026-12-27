@@ -145,7 +145,7 @@ set_option maxHeartbeats 2000000 in
 theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (x : ℝ)) (x₁ : (x : ℝ) ≤ 2 ^ 64)
     {rd : DdReading} (hrd : rd.Fits x) (far : ¬ddAcoshFar b x rd) (full : Bool) :
     DdResult (ddAcoshValue b x rd full) (ddAcoshBound b size x rd full) (arcosh x) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
+  have hU := U_val; have hη := η_pos; have ηs := η_le_UU
   obtain ⟨o, -, r₂, r₃⟩ := ddRead_spec b hrd
   unfold ddAcoshFar at far
   rw [not_not] at far
@@ -211,9 +211,7 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
       rw [div_le_iff₀ S₀]
       calc (1 : ℝ) = 2 ^ (27 : ℤ) * 2 ^ (-27 : ℤ) := by rw [← zpow_add₀ (by norm_num)]; norm_num
         _ ≤ _ := by gcongr
-    have s₂ : b.acoshSlope X.hi ≤ 2 ^ 28 := by
-      have e : (2 : ℝ) ^ (27 : ℤ) = 134217728 := by norm_num
-      rw [e] at s₁; norm_num; linarith
+    have s₂ : b.acoshSlope X.hi ≤ 2 ^ 28 := by tri
     have Pv : 0 ≤ size.Per full * |(b.ddLogK full (b.ddAcoshArg X)).hi| := mul_nonneg P₀ (abs_nonneg _)
     have t : 500 * η * (1 + b.acoshSlope X.hi) ≤ 500 * η * (1 + 2 ^ 28) := by gcongr
     rw [UU_val] at ηs; norm_num at ηs A₀ t ⊢; linarith [v.1]
@@ -236,12 +234,7 @@ theorem ddAcosh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : 1 ≤ (
       have := (abs_le.1 r₃).1
       have : (37.5 : ℝ) / 2 ^ 106 * x ≤ 1e-20 * x := by gcongr; norm_num
       linarith
-    have far : U * x / 4 ≤ X.val - 1 := by
-      rcases le_total X.val 3 with h3 | h3
-      · have : U * x ≤ U * 3.0001 := by gcongr; linarith
-        rw [hU] at this q₁ ⊢; linarith
-      · have : U * x ≤ 1 * x := by gcongr; rw [hU]; norm_num
-        linarith
+    have far : U * x / 4 ≤ X.val - 1 := by tri
     have D₁ : D ≤ 1e-6 * (X.val - 1) := by
       have : D ≤ 150 * U * (U * x / 4) := by
         change 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ _; rw [xa, hU]; norm_num; linarith

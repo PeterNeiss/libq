@@ -261,9 +261,8 @@ theorem ddPow_result (b : Build) (es : DdExpSize) (ls : DdLogSize) {full : Bool}
   have g := ddPowBound_ge b (v := V.hi) (y := Y.hi) (e := E.hi) (S := K + J) e₂ lb₀ rb₀.1 re₀.1 KJ (by rw [hJ]; linarith)
   rw [Va] at g
   have Kv : 0 ≤ K * V.hi := mul_nonneg (le_trans (by positivity) K₀) V₀.le
-  have Jv : 0 ≤ J * V.hi := by positivity
   have ηv : 1000 * η * V.hi ≤ 1e-6 * K * V.hi := by gcongr
-  refine ⟨⟨n₁, by linarith, total.trans (by linarith)⟩, ?_⟩
+  refine ⟨⟨n₁, by tri, total.trans (by tri)⟩, ?_⟩
   have yv := o.val_le
   exact (abs_of_sub (a := Y.val) (b := (Y.val - e * log x)) (by ring)).trans (by rw [hU] at yv; linarith)
 
