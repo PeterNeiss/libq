@@ -4,7 +4,25 @@
 
 ### Added
 
+- A [reference](docs/reference.md): every public name, one line each. A test compares it with the library by
+  reflection.
 - How to [precompile the headers](docs/guide/fast-code.md#building), which halves the compile time of a small file.
+
+### Changed
+
+- `math::asin`, `acos`, `asinh`, `acosh`, `atanh` and `pow` of a `double` have a quick kernel each, as `sin`, `exp`
+  and `log` have. Onto steps of 2⁻⁴⁸ to 2⁻⁵², in cycles: `asin` 39 (was 92), `acos` 41 (101), `asinh` 46 (140),
+  `acosh` 41 (137), `atanh` 36 (115), `pow` 55 (176).
+- An exact root or power is recognised under every rounding mode. Under a directed one, in cycles: `hypot(3, 4)` 49
+  (was 582), `cbrt(8)` 245 (788), `pow(4, 1.5)` 136 (4,096).
+- The Lean proofs cover both: the new kernels' bounds, and that an exact result found in `double`s is the one the
+  integer path finds.
+
+### Fixed
+
+- `math::exp` of a multivector did not return where the argument's type reaches results near the largest double (a scalar
+  part in ±350 with a hyperbolic one in ±354, or a scalar part up to 708) and the integer path decides: without an FPU,
+  and next to a rounding boundary.
 
 ## 0.17.0 — 2026-12-27
 

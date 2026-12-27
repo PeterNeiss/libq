@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <expected>
 #include <limits>
+#include <random>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -1198,3 +1199,61 @@ TEST(MayStoreTest, a_finer_source_reports_and_a_certain_failure_does_not_compile
               id<"[2..12] 5">, id<"[20..30]">, id<"[0..2] 2/3">, id<"[-1.25..1] 3/4">, id<"[1/3..7/3] 1/3">>();
 }
 } // namespace may_store_tests
+
+// ---------------------------------------------------------------------------
+// Sources that no 64-bit rational holds
+// ---------------------------------------------------------------------------
+namespace far_source_tests {
+using namespace q;
+
+TEST(FarSourceTest, long_double_with_bits_past_the_double) {
+    if (LDBL_MANT_DIG <= 53)
+        GTEST_SKIP();
+    using rounds = id<"[-8..8] 1/1000 round_half_even">;
+    using exact  = id<"[-8..8] 1/1024">;
+    const long double tiny = std::ldexp(1.0L, -62);
+    EXPECT_TRUE(rounds::try_make(1.5L + tiny).value() == 1.5_q);
+    EXPECT_TRUE(rounds::try_make(8.0L + tiny).value() == 8_q); // rounded, then in range
+    EXPECT_EQ(rounds::try_make(8.001L).error(), error::overflow);
+    EXPECT_EQ(exact::try_make(1.5L + tiny).error(), error::rounding_error);
+    EXPECT_TRUE(conversion_rounds<exact>(1.5L + tiny) && !conversion_overflows<exact>(1.5L + tiny));
+    EXPECT_TRUE(conversion_overflows<exact>(std::ldexp(1.0L, 16'000)) && !conversion_loses<exact>(1.5L));
+}
+
+TEST(FarSourceTest, doubles_past_2_64) {
+    using big            = id<"[-1e30..1e30]">;
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    EXPECT_EQ(to_string(big::try_make(0x1p80).value()), "1208925819614629174706176");
+    EXPECT_EQ(to_string(big::try_make(-0x1.8p90).value()), "-1856910058928070412348686336");
+    EXPECT_EQ(big::try_make(1e31).error(), error::overflow);
+    EXPECT_EQ(big::try_make(inf).error(), error::not_finite);
+
+    id<"[-1e30..1e30] clamp|round_half_even"> x{0};
+    x = 1e40;
+    EXPECT_TRUE(x.to<double>() == 1e30);
+    int  calls = 0;
+    bool above = false;
+    const auto hook = [&](auto&, const auto& over) {
+        ++calls;
+        above = over > 0;
+    };
+    x.on_clamp(hook) = -inf;
+    EXPECT_TRUE(calls == 1 && !above && x.to<double>() == -1e30);
+    x.on_clamp(hook) = inf;
+    EXPECT_TRUE(calls == 2 && above && x.to<double>() == 1e30);
+}
+
+// From the notch 1/1000003 to 1/999983 over 4·10¹²: the step count times the ratio passes 64 bits.
+TEST(FarSourceTest, notches_without_a_common_step) {
+    using from = id<"[0..4e12] 1/1000003">;
+    using onto = id<"[0..4e12] 1/999983">;
+    std::mt19937_64 g{4};
+    for (int k = 0; k < 20'000; ++k) {
+        const auto s = static_cast<std::int64_t>(g() % 4'000'000'000'000'000'000);
+        const onto l{from::from_raw(static_cast<from::raw_type>(s), unsafe), round_floor};
+        // ⌊s·999983/1000003⌋ by parts: s = a·1000003 + b.
+        const std::int64_t a = s / 1000003, b = s % 1000003;
+        ASSERT_EQ(static_cast<std::int64_t>(l.raw()), a * 999983 + b * 999983 / 1000003) << s;
+    }
+}
+} // namespace far_source_tests

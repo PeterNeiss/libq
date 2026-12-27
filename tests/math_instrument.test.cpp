@@ -257,7 +257,7 @@ void quick_check(const char* what) {
 #ifndef LIBQ_MATH_NO_FP
     static_assert(engine::quick_first<Out, engine::fp_sin, In> == Quick);
     static_assert(engine::quick_first<Out, engine::fp_cos, In> == Quick);
-    static_assert(!engine::quick_first<Out, engine::fp_asin, In>);
+    static_assert(!engine::quick_first<Out, engine::fp_sinh, In>);
 #endif
     fine_check<In>(what, [](auto x, auto) { return am::sin<Out>(x); });
     fine_check<In>(what, [](auto x, auto) { return am::cos<Out>(x); });
@@ -345,6 +345,69 @@ TEST(MathInstrumentTest, the_quick_kernels_of_exp_and_atan) {
     atans.operator()<id<"[-2..2] 0x1p-60 round_half_away">, id<"[-0x1p45..0x1p45] 1/8">>("2^45");
     atans.operator()<id<"[-2..2] 0x1p-60 round_half_away">, id<"[-0x1p46..0x1p46] 1/8">, false>("2^46");
     atans.operator()<id<"[-2..2] 0x1p-70 round_half_away">, near, false>("2^-70");
+    EXPECT_EQ(read().Guesses, before.Guesses);
+}
+
+// The same of the inverse functions and of pow.
+TEST(MathInstrumentTest, the_quick_kernels_of_asin_and_asinh) {
+    const counts before = read();
+    const auto arcs = []<class Out, class In, bool Quick = true>(const char* what) {
+#ifndef LIBQ_MATH_NO_FP
+        static_assert(engine::quick_first<Out, engine::fp_asin, In> == Quick);
+        static_assert(engine::quick_first<Out, engine::fp_acos, In> == Quick);
+#endif
+        fine_check<In>(what, [](auto x, auto) { return am::asin<Out>(x); });
+        fine_check<In>(what, [](auto x, auto) { return am::acos<Out>(x); });
+    };
+    arcs.operator()<id<"[-2..4] 0x1p-52 round_half_away">, id<"[-1..1] 0x1p-20">>("2^-52");
+    arcs.operator()<id<"[-2..4] 0x1p-58 round_half_even">, id<"[-1..1] 0x1p-53">>("2^-58, next to 1");
+    arcs.operator()<id<"[-2..4] 0x1p-55 round_floor">, id<"[-1/64..1/64] 0x1p-40">>("next to 0");
+    arcs.operator()<id<"[-2..4] 1e-15 round_ceil">, id<"[-1..1] 0x1p-12">>("10^-15, ceil");
+    arcs.operator()<id<"[-1..1] 0x1p-52 round_toward_zero|clamp">, id<"[-1..1] 0x1p-30">>("clamped");
+    arcs.operator()<id<"[-2..4] 0x1p-68 round_half_away">, id<"[-1..1] 0x1p-20">, false>("2^-68");
+    const auto areas = []<class Out, class Near, class Far, class Unit, bool Quick = true>(const char* what) {
+#ifndef LIBQ_MATH_NO_FP
+        static_assert(engine::quick_first<Out, engine::fp_asinh, Far> == Quick);
+        static_assert(engine::quick_first<Out, engine::fp_acosh, Near> == Quick);
+        static_assert(engine::quick_first<Out, engine::fp_atanh, Unit> == Quick);
+#endif
+        fine_check<Far>(what, [](auto x, auto) { return am::asinh<Out>(x); });
+        fine_check<Near>(what, [](auto x, auto) { return am::acosh<Out>(x); });
+        fine_check<Unit>(what, [](auto x, auto) { return am::atanh<Out>(x); });
+    };
+    using past_one = id<"[1..1025/1024] 0x1p-52">;
+    using wide     = id<"[-0x1p30..0x1p30] 0x1p-20">;
+    using open     = id<"[-0x0.fffffffffffffp0..0x0.fffffffffffffp0] 0x1p-52">;
+    using halves   = id<"[-1/2..1/2] 0x1p-20">;
+    areas.operator()<id<"[-64..64] 0x1p-48 round_half_away">, id<"[1..100] 0x1p-20">, wide, halves>("2^-48");
+    areas.operator()<id<"[-64..64] 0x1p-52 round_floor">, past_one, id<"[-1/8..1/8] 0x1p-54">, open>("2^-52, the ends");
+    areas.operator()<id<"[-64..64] 1e-15 round_ceil">, past_one, wide, open>("10^-15");
+    areas.operator()<id<"[-2..1] 0x1p-52 round_half_even|clamp">, id<"[1..100] 0x1p-20">, wide, open>("clamped");
+    areas.operator()<id<"[-64..64] 0x1p-62 round_half_away">, past_one, wide, open, false>("2^-62");
+    EXPECT_EQ(read().Guesses, before.Guesses);
+}
+
+TEST(MathInstrumentTest, the_quick_kernel_of_pow) {
+    const counts before = read();
+    // The exponent is the second value, scaled into its own grid.
+    const auto powers = []<class Out, class B, class E, bool Quick = true>(const char* what) {
+#ifndef LIBQ_MATH_NO_FP
+        static_assert(engine::quick_pow_first<Out, B, E> == Quick);
+#endif
+        std::mt19937_64 g{61};
+        const auto      es = fine_values<E>(g);
+        std::size_t     i  = 0;
+        fine_check<B>(what, [&](auto b, auto) { return am::pow<Out>(b, es[(i++ / 2 * 5) % es.size()]); });
+    };
+    using base = id<"[1/2..4] 0x1p-44">;
+    using cube = id<"[-3..3] 0x1p-44">;
+    powers.operator()<id<"[0..64] 0x1p-44 round_half_away">, base, cube>("2^-44");
+    powers.operator()<id<"[0..64] 0x1p-51 round_half_even">, base, cube>("2^-51");
+    powers.operator()<id<"[0..64] 0x1p-50 round_floor">, id<"[1/2..4] 1/8">, id<"[-3..3] 1/4">>("many exact ones");
+    powers.operator()<id<"[1..2] 0x1p-50 round_ceil|clamp">, base, cube>("clamped");
+    powers.operator()<id<"[0..4] 0x1p-50 round_half_away|clamp">, id<"[0x1p-20..16] 0x1p-20">, id<"[-12..12] 1/8">>(
+      "far past an end");
+    powers.operator()<id<"[0..64] 0x1p-60 round_half_away">, base, cube, false>("2^-60");
     EXPECT_EQ(read().Guesses, before.Guesses);
 }
 
@@ -459,6 +522,77 @@ TEST(MathInstrumentTest, exact_results_do_not_take_the_integer_path) {
     exact_results<id<"[-2000..2000] 0x1p-40 round_floor">>();
     exact_results<id<"[-2000..2000] 0x1p-40 round_ceil">>();
     exact_results<id<"[-2000..2000] 0x1p-40 round_toward_zero">>();
+}
+
+// Roots of cubes, of sums of squares, and powers, on every tier and under every mode (where a tie is as hard).
+namespace {
+template <class Out>
+void exact_roots() {
+    using in = id<"[-4096..4096] 1/8">;
+    for (int k = -40; k <= 40; ++k) {
+        const double y = k / 4.0;
+        for (const int beside : {-1, 0, 1}) {
+            const auto x = id<"[-1000..1000] 1/64">::try_make(y * y * y + beside / 64.0);
+            if (!x)
+                continue;
+            const bool ran = as_the_integer_path([&] { return am::cbrt<Out>(*x); });
+            if (beside == 0) {
+                EXPECT_FALSE(ran) << "cbrt of " << y * y * y;
+            }
+        }
+    }
+    const int triples[][3]{{3, 4, 5}, {-5, 12, 13}, {8, -15, 17}, {0, 7, 7}, {-9, 0, 9}, {0, 0, 0}, {20, 21, 29}};
+    for (const auto& t : triples)
+        for (const double scale : {1.0, 0.5, 8.0}) {
+            const auto x = *in::try_make(t[0] * scale), y = *in::try_make(t[1] * scale);
+            EXPECT_FALSE(as_the_integer_path([&] { return am::hypot<Out>(x, y); })) << t[2] * scale;
+        }
+    (void)as_the_integer_path([&] { return am::hypot<Out>(in{1}, in{1}); });
+    using base     = id<"[1/8..512] 1/8">;
+    using exponent = id<"[-10..10] 1/8">;
+    for (const double b : {0.125, 0.25, 0.5, 1.0, 1.5, 2.0, 2.25, 3.0, 4.0, 9.0, 16.0, 81.0, 256.0, 100.0})
+        for (const exponent e : values<exponent>) {
+            const double v   = std::pow(b, e.template to<double>());
+            const bool   ran = as_the_integer_path([&] { return am::pow<Out>(*base::try_make(b), e); });
+            if (v <= 2000 && v * 64 == std::floor(v * 64)) {
+                EXPECT_FALSE(ran) << b << "^" << e.template to<double>();
+            }
+        }
+    for (const id<"[-6..10] 1/2"> e : values<id<"[-6..10] 1/2">>) {
+        const double t   = e.template to<double>();
+        const bool   two = as_the_integer_path([&] { return am::pow_base<2, Out>(e); });
+        const bool   ten = as_the_integer_path([&] { return am::pow_base<10, Out>(e); });
+        if (t == std::floor(t)) {
+            EXPECT_FALSE(two) << "2^" << t;
+            if (t >= 0) {
+                EXPECT_FALSE(ten) << "10^" << t;
+            }
+        }
+    }
+}
+} // namespace
+
+TEST(MathInstrumentTest, exact_roots_and_powers) {
+    exact_roots<id<"[-2000..2000] 0x1p-40 round_floor|clamp">>();
+    exact_roots<id<"[-2000..2000] 0x1p-50 round_ceil|clamp">>();
+    exact_roots<id<"[-2000..2000] 0x1p-20 round_toward_zero|clamp">>();
+    exact_roots<id<"[-2000..2000] 1/1000 round_half_away|clamp">>();
+    exact_roots<id<"[-2000..2000] 1/2 round_half_even|clamp">>();
+}
+
+// Inputs on decimal grids: 0.5 is a double there, 0.1 is not.
+TEST(MathInstrumentTest, exact_roots_on_decimal_grids) {
+    using tenths = id<"[0..100] 1/10">;
+    using out    = id<"[0..2000] 1/1000 round_floor|clamp">;
+    for (const tenths x : values<tenths>) {
+        const double v   = x.to<double>();
+        const bool   ran = as_the_integer_path([&] { return am::pow<out>(x, id<"[0..2] 1/2">{2}); });
+        (void)as_the_integer_path([&] { return am::cbrt<out>(x); });
+        (void)as_the_integer_path([&] { return am::hypot<out>(x, tenths{4}); });
+        if (v > 0 && v * 2 == std::floor(v * 2)) {
+            EXPECT_FALSE(ran) << v;
+        }
+    }
 }
 
 // Outputs of the double tier, on grids without a power of two, and results that miss the grid.
