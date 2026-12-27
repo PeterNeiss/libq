@@ -182,7 +182,7 @@ that it deduces, `math::sin(x)`, onto a notch, `math::sin<per<1000>>(x)`, or ont
 | `pow<N>(x)`, `square(u)`, `cubic(u)`, `inverse(u)` | powers of units and quantities |
 | `point<u>(v)`, `delta<u>(v)` | a point on u's scale, a difference |
 | `p.point_in(u)`, `p.point_for(o)` | a point in another unit, or from another origin |
-| `p.quantity_from(o)`, `p.quantity_from_origin()` | the distance from an origin |
+| `p.quantity_from(o)`, `p.quantity_from_origin()`, `p.quantity_from_zero()` | the distance from an origin, from the point type's own, from the absolute zero |
 | `quantity_key<R, Rep>`, `point_key<R, O, Rep>` | the `key` of a quantity or point type computed from its parts |
 | `si`, `isq` | namespaces of the units and of the kinds |
 | `units::one`, `units::percent`, `units::per_mille` | units without a dimension |
