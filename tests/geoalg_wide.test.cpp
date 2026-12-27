@@ -142,6 +142,8 @@ TEST(GeoalgWideTest, the_quick_pass_of_exp_agrees_with_the_integer_path) {
     // A coarser part beside a fine one, and an output of one blade in the other's order: j is e₃e₁ = -e₁e₃.
     using mixed = multivector<id<"[-1..1] 0x1p-20 round_half_away">, id<quantity_key<e1 * e3, id<"[-1..1] 0x1p-54 round_half_away">>>>;
     quick_exp_agrees<mixed, multivector<id<"[-1..0] 1/1024">, id<quantity_key<j, near>>>>("a signed blade");
+    // A clamp leaves what is past its ends to the range check.
+    quick_exp_agrees<quaternion<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">>, bivector<near>>("rotor, clamped");
     // Too fine for its bound; a blade squaring to +1; the double tier's notches.
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-62 round_half_away">>, bivector<near>, false>("rotor, 2^-62", 500);
     quick_exp_agrees<multivector<id<"[-8192..8192] 0x1p-50 round_half_away">, id<quantity_key<e1, id<"[-8192..8192] 0x1p-50 round_half_away">>>>,
