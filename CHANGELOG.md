@@ -18,6 +18,9 @@
 - The Lean proofs cover both: the new kernels' bounds, and that an exact result found in `double`s is the one the
   integer path finds.
 - The Lean proofs cover the integer path of `math::exp` of a multivector.
+- A multivector result has only parts that can be other than 0: of constants, `(e1 + e2) * (e1 + e2)` is the number 2
+  (it had a part 0 e₁e₂), and the polynomial `(1_q + x) * (1_q - x)` is 1 − 1 x². With nothing left the result is the
+  zero `multivector<>`, which now also compares with a number. A type you name keeps every part.
 
 ### Fixed
 

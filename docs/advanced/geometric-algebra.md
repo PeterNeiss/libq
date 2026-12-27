@@ -120,13 +120,17 @@ auto v = 2_q * si::metre * e1 + si::metre * e2;                // 2 m·e₁ + 1 
   the arithmetic is exact.
 - All parts have **one dimension but for their blades**: a vector in metres has
   no part in seconds.
+- A result has **only parts that can be other than 0**: (e₁ + e₂)² is the
+  number 2, as e₁e₂ + e₂e₁ cancels in the type. A type cannot tell that two
+  operands are the same value, so `z * reverse(z)` keeps its other parts;
+  `squared_norm(z)` has none.
 - A result with **one part** is that quantity or num, and one with **none** is
-  the zero `multivector<>`, which adds to anything.
+  the zero `multivector<>`, which adds to anything and equals the number 0.
 - A **declared type** fixes the parts' grids:
   `multivector<id<"[-10..10]">, id<"[-10..10] [i]">>`. It takes any
   element whose blades are among its own (the missing parts are 0), converting
   each part as the part converts, and `{x, clamp}` applies a policy to each
-  part's store.
+  part's store. It keeps every part you name, also one that holds only 0.
 
 ## Operations
 
@@ -149,7 +153,7 @@ auto v = 2_q * si::metre * e1 + si::metre * e2;                // 2 m·e₁ + 1 
 | `dual(x, I)` | x I⁻¹, for a pseudoscalar unit I that squares to ±1: `dual(u ∧ v, e1 * e2 * e3)` is u × v |
 | `complement(x, I)`, `uncomplement(x, I)` | the right complement within I's blade, A ∧ c(A) = I, without the metric, and its inverse |
 | `regressive(a, b, I)` | the regressive product a ∨ b = c⁻¹(c(a) ∧ c(b)): the join of PGA |
-| `==` | per blade; a missing part compares as 0. A multivector with multivectors and quantities only, never a number: `q * inverse(q) == one`, `i * i == -one`, `z * reverse(z) == 25_q * one`. A scalar quantity without a unit also with a number: `i * i == -1_q`, `i * i < 0`. Two units compare by value: `i * j == k` |
+| `==` | per blade; a missing part compares as 0. A multivector with multivectors and quantities only, never a number (but for the zero `multivector<>`): `q * inverse(q) == one`, `i * i == -one`, `z * reverse(z) == 25_q * one`. A scalar quantity without a unit also with a number: `i * i == -1_q`, `i * i < 0`. Two units compare by value: `i * j == k` |
 | `to_string`, `<<`, `std::format` | units/io.hpp: `3 - 4 i`, `2 m·e₁ + 1 m·e₂`, `0` |
 
 A division by a grid that holds 0 gives an `std::expected`, as `/` does
