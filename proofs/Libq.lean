@@ -29,6 +29,9 @@ public import Libq.QuickTrig
 public import Libq.QuickExp
 public import Libq.QuickAtan
 public import Libq.QuickLog
+public import Libq.QuickLogB
+public import Libq.Exp2Call
+public import Libq.QuickTan
 public import Libq.DDExp
 public import Libq.DDLog
 public import Libq.DDRead
@@ -37,6 +40,7 @@ public import Libq.Tiers
 public import Libq.ExpLike
 public import Libq.Exp2
 public import Libq.LogB
+public import Libq.LgSum
 public import Libq.Hyperbolic
 public import Libq.HypCore
 public import Libq.DDHyp
@@ -113,6 +117,14 @@ public import Libq.PiArc
 /-- info: 'Libq.exactSqrt_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.exactSqrt_determinism
+
+/-- info: 'Libq.quickTan_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.quickTan_determinism
+
+/-- info: 'Libq.lgSumCore_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.lgSumCore_holds
 
 /-- info: 'Libq.exp2_determinism' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -20,7 +20,9 @@ open Real
 /-- `ln10_q`. -/
 def ln10Q (W : ℕ) : ℤ := nearDiv (6 * atanhInv 3 (W + W.size + 6) + 2 * atanhInv 9 (W + W.size + 6)) (2 ^ (W.size + 6))
 
-theorem ln10Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 1 := by
+/-- Half a unit from the last rounding, and what the two series leave, for a `δ` that holds their terms. -/
+theorem ln10Q_within {W : ℕ} {δ : ℝ} (guard : 4 * ((W : ℝ) + W.size + 6 + 5) ≤ 2 ^ (W.size + 6) * δ) :
+    |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 1 / 2 + δ := by
   have h₃ := atanhInv_err (n := 3) le_rfl (W + W.size + 6)
   have h₉ := atanhInv_err (n := 9) (by norm_num) (W + W.size + 6)
   rw [show ((1 : ℝ) + 1 / (3 : ℕ)) / (1 - 1 / (3 : ℕ)) = 2 by norm_num] at h₃
@@ -35,16 +37,9 @@ theorem ln10Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| 
   generalize (atanhInv 9 (W + W.size + 6) : ℝ) = c at *
   set P : ℝ := 2 ^ (W.size + 6) with hP
   have P₀ : 0 < P := by positivity
-  have guard : 4 * ((W : ℝ) + W.size + 6 + 5) ≤ P / 2 := by
-    have s₁ : W + 1 ≤ 2 ^ W.size := W.lt_size_self
-    have s₂ : W.size + 1 ≤ 2 ^ W.size := Nat.lt_two_pow_self
-    have : 4 * (W + W.size + 11) ≤ 2 ^ W.size * 32 := by
-      omega
-    have : (4 * (W + W.size + 11) : ℝ) ≤ 2 ^ W.size * 32 := by exact_mod_cast this
-    rw [hP, pow_add]; norm_num; linarith
   have split : (2 : ℝ) ^ (W + W.size + 6) = 2 ^ W * P := by rw [hP, ← pow_add]; congr 1
   rw [split] at h₃ h₉
-  have scaled : |(6 * a + 2 * c) / P - log 10 * 2 ^ W| ≤ 1 / 2 := by
+  have scaled : |(6 * a + 2 * c) / P - log 10 * 2 ^ W| ≤ δ := by
     have e : (6 * a + 2 * c) / P - log 10 * 2 ^ W
         = (3 * (2 * a - log 2 * (2 ^ W * P)) + (2 * c - log (5 / 4) * (2 ^ W * P))) / P := by rw [ten]; field_simp; ring
     rw [e, abs_div, abs_of_pos P₀, div_le_iff₀ P₀]
@@ -54,6 +49,29 @@ theorem ln10Q_err {W : ℕ} (hW : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| 
         congr 1; ring
     _ ≤ _ := abs_add_le _ _
     _ ≤ _ := by linarith
+
+theorem ln10Q_err {W : ℕ} (_ : 1 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 1 := by
+  refine (ln10Q_within (δ := 1 / 2) ?_).trans (by norm_num)
+  have s₁ : W + 1 ≤ 2 ^ W.size := W.lt_size_self
+  have s₂ : W.size + 1 ≤ 2 ^ W.size := Nat.lt_two_pow_self
+  have : 4 * (W + W.size + 11) ≤ 2 ^ W.size * 32 := by omega
+  have : (4 * (W + W.size + 11) : ℝ) ≤ 2 ^ W.size * 32 := by exact_mod_cast this
+  rw [pow_add]; norm_num; linarith
+/-- From 32 bits on it is closer. -/
+theorem ln10Q_close {W : ℕ} (hW : 32 ≤ W) : |(ln10Q W : ℝ) - log 10 * 2 ^ W| ≤ 0.6 := by
+  refine (ln10Q_within (δ := 0.1) ?_).trans (by norm_num)
+  have s₁ : W + 1 ≤ 2 ^ W.size := W.lt_size_self
+  have s₂ : ∀ n : ℕ, 6 ≤ n → 40 * n + 400 ≤ 24 * 2 ^ n := fun n hn => by
+    induction n, hn using Nat.le_induction with
+    | base => norm_num
+    | succ n _ ih => rw [pow_succ]; omega
+  have s₃ := s₂ W.size (by
+    by_contra hc
+    have : 2 ^ W.size ≤ 2 ^ 5 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    omega)
+  have : 40 * (W + W.size + 11) ≤ 2 ^ W.size * 64 := by omega
+  have : (40 * (W + W.size + 11) : ℝ) ≤ 2 ^ W.size * 64 := by exact_mod_cast this
+  rw [pow_add]; norm_num; linarith
 
 /-- `log10e_q`. -/
 def log10eQ (S : ℕ) : ℤ := truncDiv (2 ^ (2 * S + 16)) (ln10Q (S + 16)).toNat
@@ -776,66 +794,5 @@ theorem logBExact_eq {ten : Bool} {x : ℚ} {k : ℤ} (h : logBExact ten x = som
     rw [h] at h₀
     have e : (x : ℝ) = 10 ^ k := by rw [h₀]; push_cast; rfl
     rw [e, log_zpow]; simp [lnB]
-
-set_option maxHeartbeats 1000000 in
-/-- **log2 and log10 store the same result in every build**, under the conditions of `log_determinism`. -/
-theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 ≤ bits) (hb' : bits ≤ 1024)
-    (x₁ : 2 ^ (-(bits : ℤ)) ≤ (x : ℝ)) (x₂ : (x : ℝ) ≤ 2 ^ (bits : ℤ)) (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
-    (hW : 16 ≤ W) (hW' : W ≤ 1024) (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9))
-    {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    (t : TierUse o x W) (hd : t.dbl = true → x.den < 2 ^ 64) (size : LogBSize ten) (ddSize : DdLogBSize ten)
-    {fast : Build → Option Stored}
-    (hf : t.Answers (logBCall ten x bits W quick) false (fun b => b.logBValue ten size.N (t.rd.double b x))
-      (fun b => logBAttemptBound b size x t.rd) (fun b => ddLogBValue b ten x t.ddRd)
-      (fun b => ddLogBAttemptBound b ddSize x t.ddRd) fast) (b₁ b₂ : Build) :
-    (logBCall ten x bits W quick).result o fast b₁ = (logBCall ten x bits W quick).result o fast b₂ := by
-  have kernel : t.dbl = true → ∀ b, KernelResult (b.logBValue ten size.N (t.rd.double b x)) (logBAttemptBound b size x t.rd)
-      (log x / lnB ten) := fun hb b => logB_kernel b size x₃ x₄ (t.hdbl hb).2
-  obtain ⟨l₁, l₂, -⟩ := lnB_range ten
-  have lp : 0 < lnB ten := by linarith
-  have size₁ : bits.size ≤ 11 := Nat.size_le.2 (by omega)
-  have size₀ : bits < 2 ^ bits.size := Nat.lt_size_self bits
-  have holds : ∀ V, 16 ≤ V → V ≤ 4096 → (logBCore ten bits x V).Holds (log x / lnB ten) := fun V h h' =>
-    logBCore_holds ten h (by omega) hb hx x₁ x₂
-  have top : ∀ V ∈ precisions W bits, V ≤ 4096 := fun V h => mem_precisions_le hW' h
-  refine one_input_at t (by simp) kernel (fun hb b full => ddLogB_result b ddSize x₃ x₄ (t.hdd hb).2.1 full)
-    (fun r h => ?_) (fun s h j hj => ?_) (fun hz => ?_) hf b₁ b₂
-  · -- a power of B
-    obtain ⟨k, hk, rfl⟩ := Option.map_eq_some_iff.1 (show (logBExact ten x).map (fun k : ℤ => (k : ℚ)) = some r from h)
-    change log x / lnB ten = ((k : ℚ) : ℝ)
-    have e := logBExact_eq hk
-    rw [Rat.cast_intCast, e, mul_div_cancel_right₀ _ lp.ne']
-  · simp only [logBCall, steps, List.mem_map] at h
-    obtain ⟨V, hV, rfl⟩ := h
-    refine o.settle_sound ?_ (holds V (mem_precisions hW hV) (top V hV)) hj
-    exact hq V
-  · refine ⟨_, List.mem_map.2 ⟨4 * W, by unfold precisions; simp, rfl⟩, rfl, ?_⟩
-    have h1 : x ≠ 1 := fun h => by
-      change (logBExact ten x).map (fun k : ℤ => (k : ℚ)) = none at hz
-      rw [h, logBExact_one] at hz
-      cases hz
-    have er := logExact_error hx x₁ x₂ (4 * W + 10 + bits.size)
-    set a := logBCore ten bits x (4 * W) with ha
-    have sc : a.scale = ((4 * W + 10 + bits.size : ℕ) : ℤ) := rfl
-    have ae : a.error = 2 * (logExact (4 * W + 10 + bits.size) x).2 + 2 + bits := rfl
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-    have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 78 * 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := by
-      have : 2 * a.error ≤ 78 * 2 ^ bits.size := by omega
-      have : 2 * (a.error : ℝ) ≤ 78 * 2 ^ bits.size := by exact_mod_cast this
-      have split : (2 : ℝ) ^ (-a.scale) * 2 ^ bits.size = 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := by
-        rw [sc, ← zpow_natCast, ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
-      calc _ ≤ 78 * 2 ^ bits.size * (2 : ℝ) ^ (-a.scale) := by gcongr
-        _ = _ := by rw [← split]; ring
-    refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
-    · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-        _ = 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-        _ ≤ 78 * (2 : ℝ) ^ (-67 : ℤ) := by gcongr <;> [norm_num; omega]
-        _ ≤ _ := by norm_num
-    · have far := log_far hx h1 (hd hb)
-      rw [abs_div, abs_of_pos lp, lt_div_iff₀ lp]
-      calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * 2.3026 := by gcongr
-        _ ≤ 78 * (2 : ℝ) ^ (-74 : ℤ) * 2.3026 := by gcongr <;> [norm_num; omega]
-        _ < 1 / 2 ^ 65 := by norm_num
-        _ ≤ _ := far
 
 end Libq

@@ -168,7 +168,7 @@ theorem partsDecide_pos {b : Build} {o : Out} {inRange : Bool} {f limit : ℝ} {
 
 /-- The answer of an attempt on a kernel's parts: `E` is the kernel's error with the roundings at the size of its rest. -/
 theorem parts_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true → o.Holds c.y) (narrow : c.exact = none → c.Narrow o)
-    (b : Build) {limit E : ℝ} {v : QuickParts ℝ} (dp : IsDouble v.p) (da : IsDouble v.a) (dr : IsDouble v.r) (he : |v.e| ≤ 2)
+    (b : Build) {limit E : ℝ} {v : QuickParts ℝ} (dp : IsDouble v.p) (da : IsDouble v.a) (dr : IsDouble v.r) (he : |v.e| ≤ 2 ^ 100)
     (hy : |v.p + (v.a * v.e + v.r) - c.y| + U * (|v.r| + |v.a * v.e + v.r|) ≤ E)
     (hl : limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored} (hs : b.partsAnswer o inRange limit v = some s) :
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
@@ -493,6 +493,102 @@ theorem one_input_at {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W
     rcases h with h | ⟨h₁, h₂, -, h₃⟩
     · exact .inl h
     · exact .inr ⟨h₁, h₂, h₃ hb⟩
+
+/-- What a quick kernel's parts are to the true value `y`: doubles whose rest is at most `L`, off by at most `E` with the
+roundings at the size of the rest. -/
+structure QuickParts.Near (v : QuickParts ℝ) (y E L : ℝ) : Prop where
+  p : IsDouble v.p
+  a : IsDouble v.a
+  r : IsDouble v.r
+  e : |v.e| ≤ 2 ^ 100
+  rest : |v.a * v.e + v.r| ≤ L
+  err : |v.p + (v.a * v.e + v.r) - y| + U * (|v.r| + |v.a * v.e + v.r|) ≤ E
+
+/-- The parts' sum as a pair. -/
+def Machine.pairOf {α : Type} [Field α] (b : Machine α) (v : QuickParts α) : DD α := ⟨v.p, b.rnd (v.a * v.e + v.r)⟩
+
+theorem QuickParts.Near.pair {v : QuickParts ℝ} {y E L : ℝ} (h : v.Near y E L) (b : Build) : |(b.pairOf v).val - y| ≤ E + η := by
+  have r := b.rnd_err (v.a * v.e + v.r)
+  have e := h.err
+  have t := abs_add_le (v.p + (v.a * v.e + v.r) - y) (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r))
+  rw [show v.p + (v.a * v.e + v.r) - y + (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r))
+    = v.p + b.rnd (v.a * v.e + v.r) - y by ring] at t
+  have n : 0 ≤ U * |v.r| := by have := U_pos; positivity
+  change |v.p + b.rnd (v.a * v.e + v.r) - y| ≤ _
+  linarith
+
+/-- An answer of a quick kernel, as a pair or in parts. -/
+theorem quick_kernel_answer {c : Call} {o : Out} {inside : Bool} (hin : inside = true → o.Holds c.y)
+    (narrow : c.exact = none → c.Narrow o) (b : Build) {lo hi qMargin qBound limit E L : ℝ} (h : QuickConsts o lo hi qMargin)
+    (hlo : lo + 256 ≤ o.first) (hhi : o.last + 256 ≤ hi) {v : QuickParts ℝ} (near : v.Near c.y E L)
+    (h₁ : 5.01 * U * L + 10 * η ≤ qBound) (h₂ : |(b.pairOf v).val - c.y| ≤ 1.2 * qBound)
+    (h₃ : o.Dyadic → limit ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41) {s : Stored}
+    (hs : b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.pairOf v)) qBound = some s ∨ b.partsAnswer o inside limit v = some s) :
+    ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
+      ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
+  have hU := U_val
+  have hη := η_pos
+  rcases hs with hs | hs
+  · have r := b.rnd_err (v.a * v.e + v.r)
+    have k := near.rest
+    refine quick_answer hin narrow b h hlo hhi near.p (b.rnd_double _) ?_ h₂ hs
+    change 5 * U * |b.rnd (v.a * v.e + v.r)| ≤ _
+    have := abs_sub_abs_le_abs_sub (b.rnd (v.a * v.e + v.r)) (v.a * v.e + v.r)
+    have m : |b.rnd (v.a * v.e + v.r)| ≤ (1 + U) * L + η := by
+      have : U * |v.a * v.e + v.r| ≤ U * L := by have := U_pos; gcongr
+      linarith
+    have L₀ : 0 ≤ L := (abs_nonneg _).trans k
+    calc _ ≤ 5 * U * ((1 + U) * L + η) := by have := U_pos; gcongr
+      _ ≤ _ := by rw [hU] at h₁ ⊢; norm_num at h₁ ⊢; linarith
+  · have hd : o.Dyadic := by
+      unfold Machine.partsAnswer at hs
+      split_ifs at hs with hd
+      exact hd
+    exact parts_answer hin narrow b near.p near.a near.r near.e near.err (h₃ hd) hs
+
+/-- **Determinism of a function with a quick kernel**, for one precision of the integer path that resolves what the kernels
+decide. `qu` says that the quick kernel goes first, with the parts `v` and what the code takes for their bound; `inside` that
+it and the double-double kernels skip the range check. -/
+theorem one_input_quick {c : Call} {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {value bound : Build → ℝ}
+    {ddv : Build → Bool → DD ℝ} {ddb : Build → Bool → ℝ} (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) c.y)
+    (ddk : t.dd = true → ∀ b full, DdResult (ddv b full) (ddb b full) c.y)
+    (exact_eq : ∀ r, c.exact = some r → c.y = r)
+    (cores : ∀ s ∈ c.steps, ∀ j, o.settle s = some j → o.store j = o.correct c.y)
+    (last : c.exact = none → ∃ s ∈ c.steps, s.refuse = false ∧ t.Resolves c.y bound s.approx)
+    {inside : Bool} (hin : inside = true → o.Holds c.y) {qu : Bool} {v : Build → QuickParts ℝ} {qMargin : ℝ}
+    {qBound limit : Build → ℝ} (hq : qu = true → t.dd = true ∧ QuickConsts o t.lo t.hi qMargin ∧ ∀ b, ∃ E L,
+      (v b).Near c.y E L ∧ 5.01 * U * L + 10 * η ≤ qBound b ∧ |(b.pairOf (v b)).val - c.y| ≤ 1.2 * qBound b
+        ∧ (o.Dyadic → limit b ≤ 1 / 2 - 1.0002 * (E * o.factor) - 1.01 / 2 ^ 41))
+    {fast : Build → Option Stored}
+    (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
+      ∨ (t.dbl = true ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
+      ∨ (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddv b full) (ddb b full) = some s)
+      ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (v b))) (qBound b) = some s
+        ∨ b.partsAnswer o inside (limit b) (v b) = some s)))
+    (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
+  have narrow : t.dd = true → c.exact = none → c.Narrow o := fun hb hz => by
+    obtain ⟨s, hs, h₀, h⟩ := last hz
+    refine ⟨s, hs, h₀, ?_⟩
+    rcases h with h | ⟨h₁, h₂, -, h₃⟩
+    · exact .inl h
+    · exact .inr ⟨h₁, h₂, h₃ hb⟩
+  refine one_input (inRange := false) (by simp) (fun h => (t.hdbl h).1) kernel (dd := false) (lo := t.lo) (hi := t.hi)
+    (margin := t.margin) (by simp) (ddv := ddv) (ddb := ddb) (by simp) exact_eq cores (fun hb hz b j hj => ?_) (by simp)
+    (more := fun b s => (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddv b full) (ddb b full) = some s)
+      ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (v b))) (qBound b) = some s
+        ∨ b.partsAnswer o inside (limit b) (v b) = some s))) (fun b s h => ?_) (fun b s h => ?_) b₁ b₂
+  · obtain ⟨s, hs, h₀, h⟩ := last hz
+    refine ⟨s, hs, h₀, ?_⟩
+    rcases h with h | ⟨h₁, h₂, h₃, -⟩
+    · exact h
+    · obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
+      exact decide_of_fp b (t.hdbl hb).1 k₁ k₂ k₃ k₄ hj h₁ h₂ (h₃ hb b)
+  · rcases h with ⟨hb, full, h⟩ | ⟨hb, h⟩
+    · exact dd_answer hin (t.hdd hb).1 (ddk hb b full) (narrow hb) h
+    · obtain ⟨h₀, hc, near⟩ := hq hb
+      obtain ⟨E, L, n, h₁, h₂, h₃⟩ := near b
+      exact quick_kernel_answer hin (narrow h₀) b hc (t.hdd h₀).1.lo_le (t.hdd h₀).1.hi_ge n h₁ h₂ h₃ h
+  · exact (hf b s h).imp id (.imp id .inr)
 
 /-- Near 0, within 9/20 of a notch, an interval that keeps the value's sign decides. -/
 theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne : a.error ≠ 2 ^ 64 - 1)

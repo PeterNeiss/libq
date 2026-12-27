@@ -5,11 +5,13 @@
 
 #define LIBQ_MATH_INSTRUMENT 1
 #include <q/math.hpp>
+#include <q/units/math.hpp>
 
 #include "support.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <random>
 #include <vector>
 
@@ -359,3 +361,117 @@ TEST(MathInstrumentTest, an_exact_power_past_root_64_is_decided) {
     EXPECT_TRUE((am::pow<up>(b, exponent{rational{1, 128}}) == 2));
     EXPECT_EQ(read().Guesses, before.Guesses);
 }
+
+#ifndef LIBQ_MATH_NO_FP
+// Under a directed mode a rational result lies on the boundary that the fast
+// tiers look at. The usual ones are recognised before the integer path; next
+// to them nothing changes.
+namespace {
+// f() with and without the fast tiers. Returns whether the integer path ran.
+template <class F>
+bool as_the_integer_path(const F& f) {
+    const auto runs    = driver.IntegerRuns.load();
+    const auto fast    = f();
+    const bool ran     = driver.IntegerRuns.load() != runs;
+    driver.IntegerOnly = true;
+    const auto slow    = f();
+    driver.IntegerOnly = false;
+    EXPECT_EQ(fast, slow);
+    return ran;
+}
+
+// log2 and log10 at every power of their base in In, and one step beside it.
+template <class Out, class In>
+void logarithms() {
+    for (const int base : {2, 10})
+        for (int k = -12; k <= 12; ++k) {
+            const double power = std::pow(base, k);
+            const auto   at    = In::try_make(power, round_half_away);
+            if (!at)
+                continue;
+            for (const int beside : {-1, 0, 1}) {
+                const auto x = In::from_step(static_cast<std::uint64_t>(at->step()) + static_cast<std::uint64_t>(beside));
+                if (!x)
+                    continue;
+                const bool two = as_the_integer_path([&] { return am::log2<Out>(*x); });
+                const bool ten = as_the_integer_path([&] { return am::log10<Out>(*x); });
+                if (std::fabs(x->template to<double>() - power) < 1e-9 * power) {
+                    EXPECT_FALSE(base == 2 ? two : ten) << base << "^" << k;
+                }
+            }
+        }
+}
+
+// exp2 on all of In: 2^k is on Out's grid from `least` on.
+template <class Out, class In>
+void powers(int least) {
+    for (const In x : values<In>) {
+        const bool   ran = as_the_integer_path([&] { return am::exp2<Out>(x); });
+        const double v   = x.template to<double>();
+        if (v == std::floor(v) && v >= least) {
+            EXPECT_FALSE(ran) << v;
+        }
+    }
+}
+
+// Every angle of A, in degrees: at a multiple of 30° or 45° a rational result on Out's grid is known.
+template <class Out, class A>
+void angles(bool halves) {
+    for (const A a : values<A>) {
+        const double t    = a.numerical_value_in(si::degree).template to<double>();
+        const bool   sine = as_the_integer_path([&] { return am::sin<Out>(a); });
+        const bool   cosi = as_the_integer_path([&] { return am::cos<Out>(a); });
+        if (std::fmod(t, 90) == 0) {
+            EXPECT_FALSE(sine) << t;
+            EXPECT_FALSE(cosi) << t;
+        }
+        const double half = std::fmod(t + 3600, 180);
+        if (halves && (half == 30 || half == 150)) {
+            EXPECT_FALSE(sine) << t;
+        }
+        if (halves && (half == 60 || half == 120)) {
+            EXPECT_FALSE(cosi) << t;
+        }
+    }
+}
+template <class Out, class A>
+void tangents() {
+    for (const A a : values<A>) {
+        const double t   = a.numerical_value_in(si::degree).template to<double>();
+        const bool   ran = as_the_integer_path([&] { return am::tan<Out>(a); });
+        if (std::fmod(t, 45) == 0) {
+            EXPECT_FALSE(ran) << t;
+        }
+    }
+}
+
+using dyadic = id<"[0x1p-12..4096] 0x1p-12">;
+template <class Out>
+void exact_results() {
+    logarithms<Out, dyadic>();
+    powers<Out, id<"[-20..10] 1/4">>(-20);
+    angles<Out, id<"[-720..720] 5 [deg]">>(true);
+    tangents<Out, id<"[-85..85] 5 [deg]">>();
+}
+} // namespace
+
+TEST(MathInstrumentTest, exact_results_do_not_take_the_integer_path) {
+    exact_results<id<"[-2000..2000] 0x1p-40 round_floor">>();
+    exact_results<id<"[-2000..2000] 0x1p-40 round_ceil">>();
+    exact_results<id<"[-2000..2000] 0x1p-40 round_toward_zero">>();
+}
+
+// Outputs of the double tier, on grids without a power of two, and results that miss the grid.
+TEST(MathInstrumentTest, exact_results_on_other_grids) {
+    using quarters  = id<"[-2000..2000] 1/4 round_floor">;
+    using millionth = id<"[-2000..2000] 1/1000000 round_floor">;
+    logarithms<quarters, dyadic>();
+    logarithms<millionth, id<"[1/1000..100000] 1/1000">>();
+    logarithms<millionth, id<"[5..5000] 5">>();
+    powers<quarters, id<"[-20..10] 1/5">>(-2);
+    powers<millionth, id<"[-20..10] 2">>(-6);
+    angles<millionth, id<"[-720..720] [deg]">>(true);
+    angles<id<"[-1000..1000] round_floor">, id<"[-720..720] 15 [deg]">>(false);
+    tangents<quarters, id<"[95..265] [deg]">>();
+}
+#endif

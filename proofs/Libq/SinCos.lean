@@ -284,7 +284,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     · -- and in parts
       obtain ⟨h₀, h₁, h₃⟩ := hpk hb
       obtain ⟨k₁, k₂, k₃, k₄, k₅⟩ := quickTrigParts_err b cosine h₁ hx
-      exact parts_answer hin (narrow h₀) b k₁ k₂ k₃ k₄ (by rw [trigCall_y, t]; exact k₅) h₃ hs
+      exact parts_answer hin (narrow h₀) b k₁ k₂ k₃ (k₄.trans (by norm_num)) (by rw [trigCall_y, t]; exact k₅) h₃ hs
   · rcases hf b s h with h | ⟨hb, h⟩ | ⟨hb, full, h⟩ | h
     · exact .inl h
     · exact .inr (.inl ⟨hb, id, h⟩)

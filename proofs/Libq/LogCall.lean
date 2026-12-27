@@ -480,6 +480,6 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       · change |(b.quickLog (x : ℝ)).val - log x| ≤ _; linarith
     · obtain ⟨h₀, h₁, h₃⟩ := hpk hb
       obtain ⟨k₁, k₂, k₃, k₄, -, k₅⟩ := quickLogParts_err b h₁ near₀ near₁
-      exact parts_answer (c := logCall x bits W quick) (inRange := false) (by simp) (fun _ => narrow) b k₁ k₂ k₃ k₄ k₅ h₃ hs
+      exact parts_answer (c := logCall x bits W quick) (inRange := false) (by simp) (fun _ => narrow) b k₁ k₂ k₃ (k₄.trans (by norm_num)) k₅ h₃ hs
 
 end Libq
