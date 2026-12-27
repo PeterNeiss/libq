@@ -494,7 +494,6 @@ TEST(GeoalgTest, sandwich_and_rotate_keep_the_grades) {
     const auto v = 4_q * si::metre * x + 5_q * si::metre * y + 6_q * si::metre * z;
     // A reflection: sandwich(n, v) is -n v n⁻¹ without its grade-3 part, which is 0.
     const auto n = x + y;
-    static_assert(std::same_as<decltype(sandwich(n, v)), decltype(grade<1>(-n * v * inverse(n)))>);
     EXPECT_TRUE(sandwich(n, v) == grade<1>(-n * v * inverse(n)));
     EXPECT_TRUE(grade<3>(-n * v * inverse(n)) == multivector<>{});
     // A rotor of norm 2 turns by 90° about z, exactly: V v V⁻¹.
@@ -521,6 +520,120 @@ TEST(GeoalgTest, sandwich_and_rotate_keep_the_grades) {
     static_assert(!can_sandwich<decltype(1_q + x), decltype(v)>);
     static_assert(!can_sandwich<decltype(b1 + b2), decltype(b1)>);
     static_assert(!can_rotate<decltype(n), decltype(v)> && can_rotate<decltype(t), decltype(v)>);
+}
+
+// The products a versor's action is defined by, x's grades kept: V x̂ Ṽ for an odd V, V x Ṽ for an even one.
+template <class V, class X>
+constexpr auto versor_by_products(const V& v, const X& w) {
+    const auto keep = [](const auto& y) {
+        return q::detail::each_part(y, []<class P>(const P& p) {
+            if constexpr (std::ranges::any_of(q::detail::dims_of<q::detail::parts_t<X>>(), [](const auto& d) {
+                              return q::detail::grade_of(d) == q::detail::grade_of(q::detail::part_dim<P>());
+                          }))
+                return p;
+            else
+                return multivector<>{};
+        });
+    };
+    if constexpr (q::detail::parity_of<V>() == 1)
+        return keep(v * involute(w) * reverse(v));
+    else
+        return keep(v * w * reverse(v));
+}
+// The value of an expected or a plain result.
+template <class T>
+constexpr const auto& value_in(const T& t) {
+    if constexpr (q::detail::is_expected_v<T>)
+        return *t;
+    else
+        return t;
+}
+// sandwich (and rotate, for an even V) over all values of V and X, against the products; and each part occurs.
+template <class V, class X>
+void check_versor() {
+    const auto norm = [](const V& v) { return grade<0>(v * reverse(v)); };
+    int        bad{0}, zeros{0};
+    for_each_value<V>([&](const V& v) {
+        for_each_value<X>([&](const X& w) {
+            const auto want = versor_by_products(v, w);
+            if constexpr (q::detail::parity_of<V>() == 0)
+                bad += !(rotate(v, w) == want);
+            const auto got = sandwich(v, w);
+            if (norm(v) == 0) {
+                ++zeros;
+                if constexpr (q::detail::is_expected_v<decltype(got)>)
+                    bad += got.has_value() || got.error() != error::division_by_zero;
+                else
+                    ++bad;
+            } else
+                bad += !(value_in(got) * norm(v) == want);
+        });
+    });
+    EXPECT_EQ(bad, 0);
+    using S = decltype(sandwich(std::declval<const V&>(), std::declval<const X&>()));
+    EXPECT_EQ(zeros > 0, q::detail::is_expected_v<S>);
+    const auto occurs = [](const auto& op) { return every_part_occurs<V, X>(op); };
+    if constexpr (q::detail::parity_of<V>() == 0) {
+        EXPECT_TRUE(occurs([](const V& v, const X& w) { return rotate(v, w); }));
+    }
+    EXPECT_TRUE(occurs([](const V& v, const X& w) {
+        const auto r = sandwich(v, w);
+        using R      = std::remove_cvref_t<decltype(value_in(r))>;
+        if constexpr (q::detail::is_expected_v<decltype(r)>)
+            return r.has_value() ? *r : R{};
+        else
+            return r;
+    }));
+}
+template <auto U>
+using sign_of_part = id<quantity_key<U, id<"[-1..1]">>>; // -1, 0 or 1 times the blade U
+template <auto... U>
+using signs = multivector<sign_of_part<U>...>;
+
+TEST(GeoalgTest, versors_equal_the_products_they_abbreviate) {
+    using N       = id<"[-1..1]">;
+    using complex = multivector<N, sign_of_part<xy>>;
+    using rotor   = multivector<N, sign_of_part<xy>, sign_of_part<zx>, sign_of_part<yz>>; // zx is -(x z)
+    check_versor<complex, signs<x, y>>();
+    check_versor<complex, signs<x, y, z>>();
+    check_versor<complex, multivector<N, sign_of_part<z>, sign_of_part<xy>, sign_of_part<yz>>>();
+    check_versor<rotor, signs<x, y, z>>();
+    check_versor<rotor, sign_of_part<x>>();
+    check_versor<rotor, multivector<sign_of_part<x>, sign_of_part<x * y * z>>>();
+    // Reflections, by a vector and by one blade.
+    check_versor<signs<x, y, z>, signs<x, y, z>>();
+    check_versor<signs<x, y>, multivector<N, sign_of_part<z>, sign_of_part<zx>>>();
+    check_versor<sign_of_part<x>, multivector<N, sign_of_part<x>, sign_of_part<y>, sign_of_part<zx>, sign_of_part<yz>>>();
+    check_versor<sign_of_part<zx>, signs<x, y, z>>();
+    check_versor<N, signs<x, y>>();
+    // Spacetime: a boost's norm is s² - b². The projective plane: a null vector in x, and in a motor.
+    check_versor<multivector<N, sign_of_part<g0 * g1>>, signs<g0, g1, g2>>();
+    check_versor<signs<g0, g1>, signs<g0, g1, g2>>();
+    check_versor<multivector<N, sign_of_part<p1 * p2>>, signs<p0, p1, p2>>();
+    check_versor<multivector<N, sign_of_part<p0 * p1>, sign_of_part<p0 * p2>, sign_of_part<p1 * p2>>, signs<p0, p1, p2>>();
+    // No 0 in the norm's type: plain results.
+    using far = multivector<id<"[1..2]">, sign_of_part<xy>>;
+    check_versor<far, signs<x, y, z>>();
+    static_assert(!q::detail::is_expected_v<decltype(inverse(far{}))>);
+    static_assert(!q::detail::is_expected_v<decltype(complex{} / far{})>);
+}
+
+TEST(GeoalgTest, versor_results_have_the_range_of_their_formula) {
+    using R      = id<"[-1..1] 1/1024">;
+    using rotor2 = multivector<R, id<"[-1..1] 1/1024 [xy]">>;
+    using rotor3 = multivector<R, id<"[-1..1] 1/1024 [xy]">, id<"[-1..1] 1/1024 [zx]">, id<"[-1..1] 1/1024 [yz]">>;
+    using vector = multivector<id<"[-10..10] [x]">, id<"[-10..10] [y]">, id<"[-10..10] [z]">>;
+    // A turn in the plane x y leaves z alone. Its part x y z only cancels, though x has a part of grade 3.
+    using mixed  = decltype(std::declval<id<"[-10..10] [z]">>() + 1_q * x * g0 * g1);
+    using turned = decltype(rotate(rotor2{}, std::declval<mixed>()));
+    static_assert(std::tuple_size_v<turned::parts_type> == 3);
+    static_assert(std::same_as<decltype(part(turned{}, x * y * z)), multivector<>>);
+    using part_x = std::tuple_element_t<0, decltype(rotate(rotor3{}, vector{}))::parts_type>;
+    static_assert(upper_of<part_x::rep> == 100 && lower_of<part_x::rep> == -100); // not ±120
+    using norm = decltype(squared_norm(rotor3{}));
+    static_assert(lower_of<norm> == 0 && upper_of<norm> == 4 && notch_of<norm> == notch_of<R> * notch_of<R>);
+    static_assert(std::same_as<decltype(sandwich(id<"[1..3] [x]">{}, vector{})), vector>); // V's number cancels
+    static_assert(grid_of<decltype(squared_norm(std::declval<id<"[1/2..5/2] 1 [x]">>()))> == grid{{0.25, 6.25}, 0.5});
 }
 
 TEST(GeoalgTest, inner_basis_vectors_multiply_by_the_dot_product) {
