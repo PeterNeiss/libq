@@ -189,21 +189,25 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by tri
 
-/-- The quick kernel's bound as the code rounds it covers its error, and its low part's rounding. -/
-theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) (h₁ : 6e-20 ≤ qRel) :
-    5 * U * |(b.quickExp x).lo| ≤ b.ddExpBound qRel 0 x (b.quickExp x).hi
-      ∧ |(b.quickExp x).val - exp x| ≤ 1.2 * b.ddExpBound qRel 0 x (b.quickExp x).hi := by
-  obtain ⟨-, -, k₃, k₄, k₅⟩ := quickExp_err b hx hx'
+/-- The quick kernels of exp and exp2 as `one_input_quick` asks for them, with the code's bound of a pair. -/
+theorem quickExpOf_near (b : Build) {v : QuickParts ℝ} {x y qRel : ℝ} (h₁ : 6e-20 ≤ qRel) (av : v.a = v.p) (rd : IsDouble v.r)
+    (k₁ : IsDouble v.p) (k₃ : 2 ^ (-1015 : ℤ) ≤ v.p) (k₅ : |(b.pairOf v).val - y| ≤ 6.5e-20 * v.p + 30 * η)
+    (k₆ : |v.r| ≤ 3.1 * U * v.p + 11 * η) (k₇ : |v.e| ≤ 8.462e-5) :
+    v.Near y (8.4e-20 * v.p + 40 * η) (8.4621e-5 * v.p + 11 * η) ∧ 0 ≤ v.p
+      ∧ 5.01 * U * (8.4621e-5 * v.p + 11 * η) + 10 * η ≤ b.ddExpBound qRel 0 x v.p
+      ∧ |(b.pairOf v).val - y| ≤ 1.2 * b.ddExpBound qRel 0 x v.p := by
+  obtain ⟨-, d, -, e, -, k₈⟩ := quickExpOf_parts b av rd k₁ k₃ k₅ k₆ k₇
   have tiny := tiny_η
-  have v₀ : 0 < (b.quickExp x).hi := lt_of_lt_of_le (by positivity) k₃
-  set v := (b.quickExp x).hi
+  have v₀ : 0 < v.p := lt_of_lt_of_le (by positivity) k₃
   have q₀ : 0 ≤ qRel := by linarith
-  have qv : 6e-20 * v ≤ qRel * v := by gcongr
+  have qv : 6e-20 * v.p ≤ qRel * v.p := by gcongr
+  have ae : |v.a * v.e| ≤ v.p * 8.462e-5 := by rw [av, abs_mul, abs_of_pos v₀]; gcongr
+  refine ⟨⟨k₁, d, rd, e.trans (by norm_num), by tri, k₈⟩, v₀.le, ?_⟩
   unfold Machine.ddExpBound
   rw [ite_eq_left rfl]
   have a₁ := prod_ge b 32 q₀ v₀.le
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
-  have p₀ : 0 ≤ b.prod 32 qRel v + τ := by tri
+  have p₀ : 0 ≤ b.prod 32 qRel v.p + τ := by tri
   have a₂ := rnd_ge b p₀
   tri
 
@@ -234,172 +238,94 @@ theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 �
 
 set_option maxHeartbeats 1000000 in
 /-- **exp stores the same result in every build**, for `|x| ≤ 700`: every output whose first point past its end is at most
-`2^KMax` (or that wraps, where `2^KMax` is past every result), on the tiers as in `trig_determinism`: `dbl` for the double
-one, `dd` for the double-double one, and there `qk` for the quick kernel of a double, with its relative bound `qRel`, or `pk`
-for its parts, where the code takes the limit from a product of e^x's high part and a constant `qc` (`expPartsLimit`).
-`inside` says that this tier skips the range check. -/
+`2^KMax` (or that wraps, where `2^KMax` is past every result), on the tiers as in `trig_determinism`. The quick kernel's
+relative bound is `qRel`, and in parts the code takes the limit from a product of e^x's high part and a constant `qc`
+(`expPartsLimit`). -/
 theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KMax W : ℕ} (hx' : |(x : ℝ)| ≤ 2 ^ Mag)
     (hE : 1 ≤ E) (hW : 16 ≤ W) (hK : o.policy = .wrap → exp x < 2 ^ KMax)
     (hK' : o.policy ≠ .wrap → (o.last : ℝ) + 1 ≤ o.index (2 ^ KMax))
     {quick : ℕ → Quick} (hq : ∀ V, (quick V).quick = true → o.q = (quick V).Q * 2 ^ (quick V).shift)
-    {dbl : Bool} (size : ExpSize) {rd : Reading} (hdbl : dbl = true → o.Small ∧ rd.Fits x)
-    {dd : Bool} (ddSize : DdExpSize) {ddRd : DdReading} {lo hi margin : ℝ}
-    (hdd : dd = true → DdConsts o lo hi margin ∧ ddRd.Fits x ∧ o.factor ≤ 2 ^ ((W : ℤ) - 9) ∧ W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20)
-    {qk : Bool} {qMargin qRel : ℝ}
-    (hqk : qk = true → dd = true ∧ QuickConsts o lo hi qMargin ∧ IsDouble (x : ℝ) ∧ 6e-20 ≤ qRel)
-    {pk : Bool} {qc : ℝ} (hpk : pk = true → dd = true ∧ IsDouble (x : ℝ) ∧ o.factor ≤ 2 ^ 128 ∧ 8.99e-20 * o.factor ≤ qc)
-    {inside : Bool} (hin : inside = true → o.Holds (exp x))
+    (t : TierUse o x W) (hd : t.dd = true → W ≤ 2 ^ 20 ∧ KMax ≤ 2 ^ 20) (size : ExpSize) (ddSize : DdExpSize)
+    {inside : Bool} (hin : inside = true → o.Holds (exp x)) {qu : Bool} {qMargin qRel qc : ℝ}
+    (hqu : qu = true → t.dd = true ∧ QuickConsts o t.lo t.hi qMargin ∧ IsDouble (x : ℝ) ∧ 6e-20 ≤ qRel
+      ∧ (o.Dyadic → o.factor ≤ 2 ^ 128 ∧ 8.99e-20 * o.factor ≤ qc))
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (expCall x Mag E KMax W quick).tableEntry o n = some s)
-      ∨ (dbl = true ∧ (b.fpDecide o (b.expValue size.N (rd.double b x)) (expAttemptBound b size x rd)).bind
+      ∨ (t.dbl = true ∧ (b.fpDecide o (b.expValue size.N (t.rd.double b x)) (expAttemptBound b size x t.rd)).bind
           (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddExpValue b x ddRd full)
-          (ddExpAttemptBound b ddSize x ddRd full) = some s)
-      ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
-          (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s)
-      ∨ (pk = true ∧ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExpParts (x : ℝ)).p) (b.quickExpParts (x : ℝ)) = some s))
+      ∨ (t.dd = true ∧ ∃ full, b.ddAnswer o inside t.lo t.hi t.margin (ddExpValue b x t.ddRd full)
+          (ddExpAttemptBound b ddSize x t.ddRd full) = some s)
+      ∨ (qu = true ∧ (b.ddAnswer o inside t.lo t.hi qMargin (b.quickPair o (b.pairOf (b.quickExpParts (x : ℝ))))
+          (b.ddExpBound qRel 0 x (b.quickExpParts (x : ℝ)).p) = some s
+        ∨ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExpParts (x : ℝ)).p) (b.quickExpParts (x : ℝ)) = some s)))
     (b₁ b₂ : Build) :
     (expCall x Mag E KMax W quick).result o fast b₁ = (expCall x Mag E KMax W quick).result o fast b₂ := by
-  have kernel : dbl = true → ∀ b : Build,
-      KernelResult (b.expValue size.N (rd.double b x)) (expAttemptBound b size x rd) (exp x) := fun hb b => by
-    obtain ⟨-, hrd⟩ := hdbl hb
-    cases rd with
-    | exact =>
-      exact exp_kernel b size.h₁ size.h₂ hrd (by linarith [show |(x : ℝ)| ≤ 700 from hx]) size.hRel (.inl ⟨rfl, rfl⟩)
-    | index p q j =>
-      have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
-      have small : |b.inputDouble p q j| ≤ 701 := by
-        have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| := by
-          calc _ = |(x : ℝ) + (b.inputDouble p q j - x)| := by congr 1; ring
-            _ ≤ _ := abs_add_le _ _
-        norm_num at near; linarith
-      exact exp_kernel b size.h₁ size.h₂ (b.rnd_double _) small size.hRel (.inr ⟨near, rfl⟩)
+  have kernel : t.dbl = true → ∀ b, KernelResult (b.expValue size.N (t.rd.double b x)) (expAttemptBound b size x t.rd)
+      (exp x) := fun hb b => by
+    obtain ⟨dx, near⟩ := reading_near b (t.hdbl hb).2
+    refine exp_kernel b size.h₁ size.h₂ dx (by tri) size.hRel ?_
+    cases h : t.rd with
+    | exact => exact .inl ⟨rfl, rfl⟩
+    | index p q j => rw [h] at near; exact .inr ⟨near, rfl⟩
   have hx₁ : |(x : ℝ)| ≤ 1024 := by linarith
-  -- a stand-in past 2^KMax stores what the true value does
-  have beyond : ∀ a : Approx, a = ⟨1, -(KMax + 2), 0⟩ → 2 ^ KMax ≤ exp x →
-      o.store (o.exactIndex a.value a.scale) = o.correct (exp x) := fun a ha h => by
-    rw [ha]; exact standIn_store hK hK' h
-  -- the last precision: 1.443 bits for each unit of |x|, or the step's limit, which is enough for 700
-  obtain ⟨V, hV, hV'⟩ := exists_deep W (max (deepScaled Mag 1443) (2 * (64 * E)))
-  have V₁ : W + 128 ≤ V := by omega
-  have V₂ : 2048 ≤ V ∨ 2 ^ Mag * 1443 ≤ 1000 * V := by unfold deepScaled at hV'; split_ifs at hV' <;> omega
-  -- there the core gives its stand-in, or an interval as narrow as n bits of the result
-  have last : (o.decide (expCore KMax x V)).isSome ∨ ((expCore KMax x V).Holds (exp x) ∧ (expCore KMax x V).error ≠ 2 ^ 64 - 1
-      ∧ exp x ≤ 2 ^ (KMax + 1)
-      ∧ 2 * ((expCore KMax x V).error : ℝ) * 2 ^ (-(expCore KMax x V).scale)
-        ≤ 1.5 * (4 * (V + KMax : ℕ) + 6024) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x) := by
-    rcases expCore_spec KMax (by omega : 16 ≤ V) hx₁ with ⟨ha, -⟩ | ⟨h₁, h₂, h₃, h₅, h₄⟩
-    · left; rw [ha]; simp [Out.decide]
-    right
-    refine ⟨h₁, h₃, h₅, ?_⟩
-    have reach : -(V + 8 + KMax + 1 : ℝ) * log 2 ≤ x := by
-      have l := log_two_gt_d9
-      have V₂' : |(x : ℝ)| * 1443 ≤ 1000 * V := by
-        rcases V₂ with h | h
-        · have : (2048 : ℝ) ≤ V := by exact_mod_cast h
-          linarith
-        · have : (2 : ℝ) ^ Mag * 1443 ≤ 1000 * V := by exact_mod_cast h
-          linarith
-      have := neg_abs_le (x : ℝ)
-      nlinarith
-    have rel := h₄ reach
-    have err : (2 * (expCore KMax x V).error : ℝ) ≤ 4 * (V + KMax : ℕ) + 6024 := by
-      have : 2 * (expCore KMax x V).error ≤ 4 * (V + KMax) + 6024 := by omega
-      exact_mod_cast this
-    calc _ ≤ (4 * ((V + KMax : ℕ) : ℝ) + 6024) * (1.5 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x) := by gcongr
-      _ = _ := by ring
-  -- nor after the double-double one
-  have narrow : dd = true → (expCall x Mag E KMax W quick).Narrow o := fun hb => by
-    obtain ⟨-, -, hfac, W₁, K₁⟩ := hdd hb
-    refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
-    rcases last with h | ⟨h₁, h₃, h₅, h₄⟩
-    · exact .inl h
-    refine .inr ⟨h₁, h₃, ?_⟩
-    have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-    obtain ⟨D, hD⟩ : ∃ D, V = W + D := ⟨V - W, by omega⟩
-    have grow : ∀ m : ℕ, 128 ≤ m → 4 * m + 8394632 ≤ 2 ^ (m - 100) := fun m hm => by
-      induction m, hm using Nat.le_induction with
-      | base => norm_num
-      | succ m hm ih => rw [show m + 1 - 100 = m - 100 + 1 by omega, pow_succ]; omega
-    have err : (4 * ((V + KMax : ℕ) : ℝ) + 6024) ≤ 2 ^ (D - 100) := by
-      have h₆ := grow D (by omega)
-      have : 4 * (V + KMax) + 6024 ≤ 2 ^ (D - 100) := by omega
-      exact_mod_cast this
-    have exps : (2 : ℝ) ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) = 2 ^ (-116 : ℤ) := by
-      rw [← zpow_natCast, ← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]
-      congr 1; push_cast; omega
-    calc _ ≤ 1.5 * (4 * ((V + KMax : ℕ) : ℝ) + 6024) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x * o.factor := by gcongr
-      _ ≤ 1.5 * 2 ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 1.5 * (2 ^ (D - 100) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9)) := by ring
-      _ ≤ _ := by rw [exps, U_val]; norm_num
-  refine one_input (inRange := false) (by simp) (dbl := dbl) (fun h => (hdbl h).1)
-    (value := fun b => b.expValue size.N (rd.double b x)) (bound := fun b => expAttemptBound b size x rd) kernel
-    (dd := false) (lo := lo) (hi := hi) (margin := margin) (by simp)
-    (ddv := fun b => ddExpValue b x ddRd) (ddb := fun b => ddExpAttemptBound b ddSize x ddRd) (by simp) (fun r h => ?_) (fun s h j hj => ?_)
-    (fun hb _ b j hj => ?_) (by simp)
-    (more := fun b s => (dd = true ∧ ∃ full, b.ddAnswer o inside lo hi margin (ddExpValue b x ddRd full)
-          (ddExpAttemptBound b ddSize x ddRd full) = some s)
-      ∨ (qk = true ∧ b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.quickExp (x : ℝ)))
-          (b.ddExpBound qRel 0 x (b.quickExp (x : ℝ)).hi) = some s)
-      ∨ (pk = true ∧ b.partsAnswer o inside (b.expPartsLimit qc (b.quickExpParts (x : ℝ)).p) (b.quickExpParts (x : ℝ)) = some s))
-    (fun b s h => ?_) (fun b s h => (hf b s h).imp id (.imp id .inr)) b₁ b₂
+  refine one_input_quick t (inRange := false) (by simp) kernel
+    (fun hb b full => ddExp_result b ddSize hx (t.hdd hb).2.1 full) (fun r h => ?_) (fun s h j hj => ?_) (fun _ => ?_)
+    (inside := inside) hin (qu := qu) (v := fun b => b.quickExpParts (x : ℝ)) (qMargin := qMargin)
+    (qBound := fun b => b.ddExpBound qRel 0 x (b.quickExpParts (x : ℝ)).p)
+    (limit := fun b => b.expPartsLimit qc (b.quickExpParts (x : ℝ)).p) (fun hb => ?_) hf b₁ b₂
   · unfold expCall at h ⊢
     dsimp only at h ⊢
     split_ifs at h with h₀
     rw [Option.some.injEq] at h; simp [← h, h₀]
-  · -- what a precision decides is right
-    simp only [expCall, steps, List.mem_map] at h
+  · simp only [expCall, steps, List.mem_map] at h
     obtain ⟨V, hV, rfl⟩ := h
     rcases expCore_spec KMax (mem_precisions hW hV) hx₁ with ⟨ha, hb⟩ | ⟨ha, -⟩
     · have : o.exactIndex (expCore KMax x V).value (expCore KMax x V).scale = j := by
         simpa [Out.settle, Out.decide, ha] using hj
-      rw [← this]; exact beyond _ ha hb
+      rw [← this, ha]; exact standIn_store hK hK' hb
     · refine o.settle_sound ?_ ha hj
       exact hq V
-  · -- no guess after the double tier
+  · -- the last precision: 1.443 bits for each unit of |x|, or the step's limit, which is enough for 700
+    obtain ⟨V, hV, hV'⟩ := exists_deep W (max (deepScaled Mag 1443) (2 * (64 * E)))
+    have V₁ : W + 128 ≤ V := by omega
+    have V₂ : |(x : ℝ)| * 1443 ≤ 1000 * V := by
+      have : 2048 ≤ V ∨ 2 ^ Mag * 1443 ≤ 1000 * V := by unfold deepScaled at hV'; split_ifs at hV' <;> omega
+      rcases this with h | h
+      · have : (2048 : ℝ) ≤ V := by exact_mod_cast h
+        linarith
+      · have : (2 : ℝ) ^ Mag * 1443 ≤ 1000 * V := by exact_mod_cast h
+        linarith
     refine ⟨_, List.mem_map.2 ⟨V, hV, rfl⟩, rfl, ?_⟩
-    rcases last with h | ⟨h₁, h₃, -, h₄⟩
-    · exact h
-    obtain ⟨k₁, k₂, k₃, k₄⟩ := kernel hb b
-    -- n bits against an error that grows with n
-    set n := V + KMax with hn
-    have grow : ∀ m : ℕ, 144 ≤ m → 4 * m + 6024 ≤ 2 ^ (m - 130) := fun m hm => by
+    rcases expCore_spec KMax (by omega : 16 ≤ V) hx₁ with ⟨ha, -⟩ | ⟨h₁, h₂, h₃, h₅, h₄⟩
+    · left; rw [ha]; simp [Out.decide]
+    have rel := h₄ (by nlinarith [log_two_gt_d9, neg_abs_le (x : ℝ), (KMax.cast_nonneg : (0 : ℝ) ≤ KMax)])
+    -- the error grows with the bits n = V + KMax, and 2^j makes room for it
+    have width : ∀ j : ℕ, 4 * (V + KMax) + 6024 ≤ 2 ^ j → 2 * ((expCore KMax x V).error : ℝ) * 2 ^ (-(expCore KMax x V).scale)
+        ≤ 2 ^ ((j : ℤ) - (V + KMax + 7 : ℕ)) * exp x := fun j hj => by
+      have err : 2 * ((expCore KMax x V).error : ℝ) ≤ 2 ^ j := by
+        exact_mod_cast (by omega : 2 * (expCore KMax x V).error ≤ 2 ^ j)
+      calc _ ≤ 2 ^ j * (1.5 * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x) := by gcongr
+        _ = 1.5 / 2 * (2 ^ (j : ℤ) * 2 ^ (-((V + KMax + 7 : ℕ) : ℤ))) * exp x := by
+          rw [show -((V + 8 + KMax : ℕ) : ℤ) = -((V + KMax + 7 : ℕ) : ℤ) - 1 by push_cast; ring, zpow_sub_one₀ (by norm_num),
+            zpow_natCast]; ring
+        _ ≤ 1 * (2 ^ (j : ℤ) * 2 ^ (-((V + KMax + 7 : ℕ) : ℤ))) * exp x := by gcongr; norm_num
+        _ = _ := by rw [one_mul, ← zpow_add₀ (by norm_num), sub_eq_add_neg]
+    have grow : ∀ m : ℕ, 128 ≤ m → 4 * m + 8394632 ≤ 2 ^ (m - 100) := fun m hm => by
       induction m, hm using Nat.le_induction with
       | base => norm_num
-      | succ m hm ih => rw [show m + 1 - 130 = m - 130 + 1 by omega, pow_succ]; omega
-    have err : (4 * (n : ℝ) + 6024) ≤ 2 ^ (n - 130) := by exact_mod_cast grow n (by omega)
-    refine decide_of_fp b (hdbl hb).1 k₁ k₂ k₃ k₄ hj h₁ h₃ (h₄.trans ?_)
-    have by_bound : exp x ≤ expAttemptBound b size x rd * (1 / U + 1.2) := by
-      have hU := U_pos
-      have : |b.expValue size.N (rd.double b x)| ≤ expAttemptBound b size x rd * (1 / U) := by
-        rw [mul_one_div, le_div_iff₀ hU]; linarith
-      have := le_abs_self (b.expValue size.N (rd.double b x))
-      tri
-    have sc : (2 : ℝ) ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (n - 130) = 1 / 2 ^ 138 := by
-      rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]
-      have : -((V + 8 + KMax : ℕ) : ℤ) + ((n - 130 : ℕ) : ℤ) = -138 := by omega
-      rw [this, zpow_neg, one_div]; rfl
-    generalize expAttemptBound b size x rd = B at *
-    calc _ ≤ 1.5 * 2 ^ (n - 130) * 2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * exp x := by gcongr
-      _ = 1.5 * (2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (n - 130)) * exp x := by ring
-      _ ≤ 1.5 * (1 / 2 ^ 138) * (B * (1 / U + 1.2)) := by rw [sc]; gcongr
-      _ ≤ _ := by
-        tri
-  · rcases h with ⟨h₀, full, hs⟩ | ⟨hb, hs⟩ | ⟨hb, hs⟩
-    · -- the lean and the full kernel
-      exact dd_answer (c := expCall x Mag E KMax W quick) hin (hdd h₀).1 (ddExp_result b ddSize hx (hdd h₀).2.1 full)
-        (fun _ => narrow h₀) hs
-    · -- the quick one as a pair
-      obtain ⟨h₀, hc, h₁, h₂⟩ := hqk hb
-      obtain ⟨k₁, k₂, -⟩ := quickExp_err b h₁ hx
-      obtain ⟨k₃, k₄⟩ := quickExp_bound b h₁ hx h₂
-      exact quick_answer (c := expCall x Mag E KMax W quick) hin (fun _ => narrow h₀) b hc (hdd h₀).1.lo_le (hdd h₀).1.hi_ge
-        k₁ k₂ k₃ k₄ hs
-    · -- and in parts
-      obtain ⟨h₀, h₁, h₂, h₃⟩ := hpk hb
-      obtain ⟨k₁, k₂, k₃, k₄, k₅, k₆⟩ := quickExpParts_err b h₁ hx
-      have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-      exact parts_answer (c := expCall x Mag E KMax W quick) hin (fun _ => narrow h₀) b k₁ k₂ k₃ (k₄.trans (by norm_num)) k₆
-        (expPartsLimit_le b (le_trans (by positivity) k₅) f₀ h₂ h₃) hs
+      | succ m hm ih => rw [show m + 1 - 100 = m - 100 + 1 by omega, pow_succ]; omega
+    refine resolves_rel t kernel (exp_pos _) h₅ h₁ h₃ ((width (V + KMax - 100) ?_).trans ?_)
+      (fun hb => (width (V - W - 100) ?_).trans ?_)
+    · have := grow (V + KMax) (by omega); omega
+    · gcongr <;> [norm_num; omega]
+    · have := grow (V - W) (by omega); have := hd hb; omega
+    · gcongr <;> [norm_num; omega]
+  · obtain ⟨h₀, hc, dx, h₁, h₂⟩ := hqu hb
+    refine ⟨h₀, hc, fun b => ?_⟩
+    obtain ⟨k₁, -, k₃, -, k₅, k₆, k₇⟩ := quickExp_all b dx hx
+    obtain ⟨n, low, k₁, k₂⟩ := quickExpOf_near b h₁ rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇ (v := b.quickExpParts (x : ℝ)) (x := x)
+    refine ⟨_, _, n, k₁, k₂, fun hd => ?_⟩
+    obtain ⟨f₁, f₂⟩ := h₂ hd
+    exact expPartsLimit_le b low (by unfold Out.factor; positivity) f₁ f₂
 
 end Libq

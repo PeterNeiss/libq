@@ -143,7 +143,7 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
   have holds : ∀ V, 16 ≤ V → V ≤ 4096 → (logBCore ten bits x V).Holds (log x / lnB ten) := fun V h h' =>
     logBCore_holds ten h (by omega) hb hx x₁ x₂
   have top : ∀ V ∈ precisions W bits, V ≤ 4096 := fun V h => mem_precisions_le hW' h
-  refine one_input_quick t kernel (fun hb b full => ddLogB_result b ddSize x₃ x₄ (t.hdd hb).2.1 full)
+  refine one_input_quick t (inRange := false) (by simp) kernel (fun hb b full => ddLogB_result b ddSize x₃ x₄ (t.hdd hb).2.1 full)
     (fun r h => ?_) (fun s h j hj => ?_) (fun hz => ?_) (inside := inside) hin (qu := qu) (v := fun b => b.quickLogBParts ten (x : ℝ))
     (qMargin := qMargin) (qBound := fun _ => qBound) (limit := fun _ => limit) (fun hb => ?_) hf b₁ b₂
   · -- a power of B
@@ -165,13 +165,7 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
     have sc : a.scale = ((4 * W + 10 + bits.size : ℕ) : ℤ) := rfl
     have ae : a.error = 2 * (logExact (4 * W + 10 + bits.size) x).2 + 2 + bits := rfl
     have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-    have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 78 * 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := by
-      have : 2 * a.error ≤ 78 * 2 ^ bits.size := by omega
-      have : 2 * (a.error : ℝ) ≤ 78 * 2 ^ bits.size := by exact_mod_cast this
-      have split : (2 : ℝ) ^ (-a.scale) * 2 ^ bits.size = 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := by
-        rw [sc, ← zpow_natCast, ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
-      calc _ ≤ 78 * 2 ^ bits.size * (2 : ℝ) ^ (-a.scale) := by gcongr
-        _ = _ := by rw [← split]; ring
+    have δ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 78 * 2 ^ (-((4 * W + 10 : ℕ) : ℤ)) := width_split (k := 78) (by omega)
     refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
     · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * o.factor := by gcongr
         _ ≤ 78 * (2 : ℝ) ^ (-67 : ℤ) := width_le hf' (by norm_num) (by omega)

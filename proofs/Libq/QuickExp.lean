@@ -450,12 +450,6 @@ theorem quickExp2_all (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 100
   let ⟨r₁, r₂, k₁⟩ := quickExp2Rest_err b hx hx'
   quickExpOf_all b r₁ r₂ k₁
 
-theorem quickExp_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) :
-    IsDouble (b.quickExp x).hi ∧ IsDouble (b.quickExp x).lo ∧ 2 ^ (-1015 : ℤ) ≤ (b.quickExp x).hi
-      ∧ |(b.quickExp x).lo| ≤ 8.47e-5 * (b.quickExp x).hi ∧ |(b.quickExp x).val - exp x| ≤ 6.5e-20 * (b.quickExp x).hi + 30 * η :=
-  let ⟨h₁, h₂, h₃, h₄, h₅, _⟩ := quickExp_all b hx hx'
-  ⟨h₁, h₂, h₃, h₄, h₅⟩
-
 /-- **In parts**: what `dd_decide_parts` asks of the kernels, the roundings at the size of the rest included. -/
 theorem quickExpOf_parts (b : Build) {v : QuickParts ℝ} {y : ℝ} (av : v.a = v.p) (rd : IsDouble v.r) (k₁ : IsDouble v.p)
     (k₃ : 2 ^ (-1015 : ℤ) ≤ v.p) (k₅ : |v.p + b.rnd (v.a * v.e + v.r) - y| ≤ 6.5e-20 * v.p + 30 * η)
@@ -469,18 +463,5 @@ theorem quickExpOf_parts (b : Build) {v : QuickParts ℝ} {y : ℝ} (av : v.a = 
   have e : v.p + (v.a * v.e + v.r) - y = (v.p + b.rnd (v.a * v.e + v.r) - y) - (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r)) := by ring
   rw [e]
   tri
-
-theorem quickExpParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) :
-    let v := b.quickExpParts x
-    IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2 ∧ 2 ^ (-1015 : ℤ) ≤ v.p
-      ∧ |v.p + (v.a * v.e + v.r) - exp x| + U * (|v.r| + |v.a * v.e + v.r|) ≤ 8.4e-20 * v.p + 40 * η :=
-  let ⟨k₁, _, k₃, _, k₅, k₆, k₇⟩ := quickExp_all b hx hx'
-  quickExpOf_parts b rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇
-theorem quickExp2Parts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 1000) :
-    let v := b.quickExp2Parts x
-    IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2 ∧ 2 ^ (-1015 : ℤ) ≤ v.p
-      ∧ |v.p + (v.a * v.e + v.r) - exp (x * log 2)| + U * (|v.r| + |v.a * v.e + v.r|) ≤ 8.4e-20 * v.p + 40 * η :=
-  let ⟨k₁, _, k₃, _, k₅, k₆, k₇⟩ := quickExp2_all b hx hx'
-  quickExpOf_parts b rfl (b.rnd_double _) k₁ k₃ k₅ k₆ k₇
 
 end Libq

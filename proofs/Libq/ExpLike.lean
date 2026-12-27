@@ -113,21 +113,21 @@ theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K
 
 /-! ## The integer path -/
 
-/-- An interval of the integer path narrow enough for both tiers: `KMax + W + 60` bits of the result. -/
+/-- An interval of the integer path narrow enough: 60 bits of the result for the double tier, and `KMax + W + 60` for the
+double-double one. -/
 theorem resolves_rel {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
     (kernel : t.dbl = true → ∀ b, KernelResult (value b) (bound b) y) {a : Approx} {KMax : ℕ} (y₀ : 0 < y)
     (top : y ≤ 2 ^ (KMax + 1)) (h₁ : a.Holds y) (h₂ : a.error ≠ 2 ^ 64 - 1)
-    (h₃ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) * y) : t.Resolves y bound a := by
+    (h₃ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-60 : ℤ) * y)
+    (h₄ : t.dd = true → 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) * y) : t.Resolves y bound a := by
   refine .inr ⟨h₁, h₂, fun hb b => h₃.trans ?_, fun hb => ?_⟩
   · obtain ⟨-, k₂, k₃, k₄⟩ := kernel hb b
     have : U * y ≤ 1.01 * bound b := by tri
-    have p : (2 : ℝ) ^ (-((KMax + W + 60 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
-    calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * y := by gcongr
-      _ ≤ _ := by rw [U_val] at this; norm_num at this ⊢; linarith
+    rw [U_val] at this; norm_num at this ⊢; linarith
   · obtain ⟨-, -, hf⟩ := t.hdd hb
     have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
     calc _ ≤ (2 : ℝ) ^ (-((KMax + W + 60 : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by
-          refine mul_le_mul (h₃.trans ?_) hf f₀ (by positivity); gcongr
+          refine mul_le_mul ((h₄ hb).trans ?_) hf f₀ (by positivity); gcongr
       _ = 2 ^ (-68 : ℤ) := by
         rw [← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
       _ ≤ _ := by rw [U_val]; norm_num

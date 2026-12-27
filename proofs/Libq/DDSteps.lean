@@ -84,22 +84,6 @@ theorem mul (hx : x.Near v e) (hy : y.Near w f) {V W E : ℝ} (hv : |v| ≤ V) (
       _ ≤ _ := by rw [abs_mul, abs_mul, abs_mul]; gcongr; exacts [hx.err, hy.err, hx.err, hy.err]
   tri
 
-theorem mulOne {t : ℝ} (hx : x.Near v e) (ht : IsDouble t) {V T E : ℝ} (hv : |v| ≤ V) (hT : |t| ≤ T)
-    (h : e * T + 3.02 / 2 ^ 106 * ((V + e) * T) + 1 / 2 ^ 200 ≤ E) : (b.ddMulOne x t).Near (v * t) E := by
-  obtain ⟨h₁, h₂⟩ := b.ddMulOne_err hx.ok ht
-  refine ⟨h₁, ?_⟩
-  have e₀ := hx.nonneg
-  have V₀ := (abs_nonneg v).trans hv
-  have T₀ := (abs_nonneg t).trans hT
-  have hη := η_le_200
-  have size : |x.hi| * |t| ≤ 1.00001 * ((V + e) * T) := by
-    calc _ ≤ (1.000001 * (V + e)) * T := by gcongr; exact hx.hi_le hv
-      _ = 1.000001 * ((V + e) * T) := by ring
-      _ ≤ _ := by gcongr; norm_num
-  have move : |x.val * t - v * t| ≤ e * T := by
-    rw [← sub_mul, abs_mul]; gcongr; exact hx.err
-  tri
-
 theorem sqr (hx : x.Near v e) {V E : ℝ} (hv : |v| ≤ V)
     (h : 2 * (e * V) + e * e + 6.03 / 2 ^ 106 * ((V + e) * (V + e)) + 1 / 2 ^ 200 ≤ E) :
     (b.ddSqr x).Near (v ^ 2) E := by

@@ -63,11 +63,6 @@ def quickLogOf [FloorSemiring α] : α → α → QuickParts α := b.quickLogOfW
 /-- `quick_log_value`: δ = 0. -/
 def quickLogPartsWith [FloorSemiring α] (table : ℕ → DD α) (x : α) : QuickParts α := b.quickLogOfWith table x 0
 def quickLogParts [FloorSemiring α] : α → QuickParts α := b.quickLogPartsWith b.quickLogTable
-/-- Its value as a pair. -/
-def quickLog [FloorSemiring α] (x : α) : DD α :=
-  let v := b.quickLogParts x
-  ⟨v.p, b.rnd (v.a * v.e + v.r)⟩
-
 end Machine
 
 /-! ## The table's facts -/
@@ -497,23 +492,5 @@ theorem quickLogParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 
   have s := abs_add_le ((b.quickLogParts x).a * (b.quickLogParts x).e) (b.quickLogParts x).r
   refine ⟨h₁, h₂, h₃, h₄, by linarith, ?_⟩
   rw [U_val]; norm_num at *; linarith
-
-/-- **The quick kernel as a pair**, in every build: two doubles, the second one small, and their sum's error. -/
-theorem quickLog_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) :
-    IsDouble (b.quickLog x).hi ∧ IsDouble (b.quickLog x).lo ∧ |(b.quickLog x).lo| ≤ 2.25e-5
-      ∧ |(b.quickLog x).val - log x| ≤ 2.7e-21 := by
-  obtain ⟨h₁, -, -, -, h₂, h₃⟩ := quickLogParts_err b hx x₀ x₁
-  have r := b.rnd_err ((b.quickLogParts x).a * (b.quickLogParts x).e + (b.quickLogParts x).r)
-  refine ⟨h₁, b.rnd_double _, ?_, ?_⟩
-  all_goals
-    unfold Machine.quickLog
-    dsimp only
-    set v := b.quickLogParts x
-    set L := b.rnd (v.a * v.e + v.r)
-  · tri
-  · change |v.p + L - log x| ≤ _
-    have := abs_add_le (v.p + (v.a * v.e + v.r) - log x) (L - (v.a * v.e + v.r))
-    rw [show v.p + (v.a * v.e + v.r) - log x + (L - (v.a * v.e + v.r)) = v.p + L - log x by ring] at this
-    tri
 
 end Libq

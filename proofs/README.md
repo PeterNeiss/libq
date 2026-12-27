@@ -99,10 +99,10 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/DDReduce.lean` | `ddReduce_err` | `reduce` |
 | `Libq/DDTrig.lean`, `DDTrigFull.lean` | `leanTrig_err`, `fullTrig_err` | `trig_reduce`, `lean::sincos`, `full::sincos` |
 | `Libq/QuickTrig.lean` | `quickTrigParts_err`, `quickTrig_err`: the kernel that leaves its sum in parts, and as a pair | `quick_sincos`, `quick_rotate`, `quick_trig` |
-| `Libq/QuickExp.lean` | `quickExpParts_err`, `quickExp_err` | `quick_exp_value` |
+| `Libq/QuickExp.lean` | `quickExp_all`: its value as a pair, and its parts; `quickExpOf_parts` | `quick_exp_value` |
 | `Libq/QuickAtan.lean` | `quickAtanTable_near`, `quickAtanIndex_near`: the points and their choice; `quickAtanParts_err`, `quickAtan_err` | `quick_atan_table`, `quick_atan_value` |
-| `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err`, `quickLog_err` | `quick_log_table`, `quick_log_value` |
-| `Libq/QuickLogB.lean`, `Exp2Call.lean`, `QuickTan.lean` | the quick kernels of `log2` and `log10`, `exp2`, and `tan`, and the calls with them; `quickExp2_all` is in `QuickExp.lean` | `quick_logb_value`, `quick_exp2_value`, `quick_tan_value` |
+| `Libq/QuickLog.lean` | `quickLogTable_near`, `quickLogRest`: the table, and the reduced argument that is a double; `quickLogParts_err` | `quick_log_table`, `quick_log_value` |
+| `Libq/QuickLogB.lean`, `Exp2Call.lean`, `QuickTan.lean` | the quick kernels of `log2` and `log10`, `exp2`, and `tan`, and the calls with them; `quickExp2_all` is in `QuickExp.lean`; `exp2_known`: what the code takes as exact is the integer path's result | `quick_logb_value`, `quick_exp2_value`, `quick_tan_value` |
 | `Libq/QuickAHyp.lean` | `quickAsinh_near`, `quickAcosh_near`, `quickAtanh_near`: a logarithm whose argument's error goes into its rest; `QuickUse.answer`: what the calls of these share | `quick_log_of`, `quick_ahyp_value`, `quick_atanh_value` |
 | `Libq/QuickArc.lean` | `quick_step_angle`: the angle from the first bits of x² and 1 − x²; `quickArc_near` | `quick_asin_steps`, `quick_arc_value` |
 | `Libq/QuickPow.lean` | `quickPowRest_err`: the exponent less its steps of ln 2/4096; `quickPow_near` | `quick_pow_value` |
