@@ -1270,8 +1270,8 @@ namespace q::detail::gaexp
   {
     static constexpr double lam    = F::lam_neg;
     using bounds                   = quick_bounds<F::has_scalar, F::N, lam>;
-    static constexpr bool domain   = eng::fp_tier_available && tier_facts<F>::exact_in && tier_facts<F>::a_fp && F::all_neg
-                                  && lam <= 0x1p10 && F::ea <= 0x1p100
+    static constexpr bool domain   = eng::fp_tier_available && tier_facts<F>::exact_in && tier_facts<F>::a_fp
+                                  && F::all_neg && lam <= 0x1p10 && F::ea <= 0x1p100
                                   && []<std::size_t... J>(std::index_sequence<J...>)
     {
       return ((eng::notch_q<num_t<std::tuple_element_t<F::yidx[J], typename F::DP>>> <= 0x1p290) && ...); // λ² ≥ 2^-580

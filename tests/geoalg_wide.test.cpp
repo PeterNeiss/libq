@@ -149,8 +149,8 @@ TEST(GeoalgWideTest, the_quick_pass_of_exp_agrees_with_the_integer_path) {
     // Too fine for its bound; a blade squaring to +1; the double tier's notches.
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-62 round_half_away">>, bivector<near>, false>("rotor, 2^-62", 500);
     using large = id<"[-8192..8192] 0x1p-50 round_half_away">;
-    quick_exp_agrees<multivector<large, id<quantity_key<e1, large>>>, multivector<near, id<quantity_key<e1, near>>>, false>(
-        "split", 500);
+    using boost = multivector<large, id<quantity_key<e1, large>>>;
+    quick_exp_agrees<boost, multivector<near, id<quantity_key<e1, near>>>, false>("split", 500);
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-20 round_half_away">>, bivector<near>, false>("rotor, 2^-20", 500);
 }
 
