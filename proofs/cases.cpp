@@ -687,6 +687,8 @@ void tables()
     entry("quick_log", static_cast<std::int64_t>(i), ddk::dd{e.Hi, e.Lo});
     entry("quick_log_factor", static_cast<std::int64_t>(i), ddk::dd{e.R, 0});
   }
+  for (std::size_t i = 0; i < C::QuickAsinStep.size(); ++i)
+    entry("quick_asin_step", static_cast<std::int64_t>(i), ddk::dd{static_cast<double>(C::QuickAsinStep[i]), 0});
   entry("quick_log_ln2", 0, ddk::dd{C::Ln2Hi, C::Ln2Lo});
   entry("quick_exp2_ln2", 0, ddk::dd{C::Ln2.Hi, 0});
 }
@@ -747,13 +749,13 @@ void dd_trig(std::int64_t set, double abs, int n)
 }
 
 // quick  the quick kernels of a double: sin (0), cos (1), exp (2), atan (3), log (4), exp2 (5), log2 (6), log10 (7)
-// and tan (8): x, the parts, their pair, and the
-// bound's constants. The code takes x as k·2^-j.
+// tan (8), asinh (9), acosh (10), atanh (11), asin (12) and acos (13): x, the parts, their pair, and the bound's constants.
+// The code takes x as k·2^-j. quick_pow: x, e, the parts, and e·ln x rounded.
 void quick_kernels(int n)
 {
   while (n-- > 0)
   {
-    const int  fn {below(9)};
+    const int  fn {below(14)};
     const bool log{fn == 4 || fn == 6 || fn == 7};
     double     x  {(2 * unit01() - 1) * std::ldexp(1.0, (fn == 3 ? 45 : fn == 2 || fn == 5 ? 9 : 20) - below(60))};
     if (rng() % 4 == 0) // next to a step of the reduction
@@ -768,6 +770,16 @@ void quick_kernels(int n)
       x = x == 0 ? 1.0 : std::fabs(x);
     if (!(std::fabs(x) <= (fn == 2 ? 700 : fn == 5 ? 1000 : fn == 3 ? 0x1p45 : 0x1p20)))
       continue;
+    if (fn == 9)
+      x = (rng() % 2 ? 1 : -1) * std::ldexp(1 + unit01(), 60 - below(130));
+    else if (fn == 10)
+      x = 1 + std::ldexp(1 + unit01(), (rng() % 2 ? 60 : 4) - below(56));
+    else if (fn == 11)
+      x = (rng() % 2 ? 1 : -1) * (rng() % 2 ? std::ldexp(1 + unit01(), -1 - below(60)) : 1 - std::ldexp(1 + unit01(), -1 - below(50)));
+    else if (fn >= 12)
+      x = (rng() % 2 ? 1 : -1) * (rng() % 2 ? std::ldexp(1 + unit01(), -1 - below(60)) : 1 - std::ldexp(1 + unit01(), -1 - below(50)));
+    if (fn >= 9 && n % 50 == 0)
+      x = fn == 10 || n % 100 == 0 ? fn == 11 ? 0.0 : 1.0 : fn >= 12 ? -1.0 : 0.0;
     using C = ddk::consts<ddk::dd>;
     const double           scale{std::ldexp(1.0, -below(60))}, k{x / scale};
     const ddk::quick_parts v{fn == 0   ? ddk::quick_sincos<false, ddk::dd>(k, scale)
@@ -778,10 +790,17 @@ void quick_kernels(int n)
                              : fn == 5 ? ddk::quick_exp2_value<ddk::dd>(k, scale)
                              : fn == 6 ? ddk::quick_logb_value<ddk::dd>(k, scale, C::Log2e)
                              : fn == 7 ? ddk::quick_logb_value<ddk::dd>(k, scale, C::Log10e)
-                                       : ddk::quick_tan_value<ddk::dd>(k, scale)};
+                             : fn == 8 ? ddk::quick_tan_value<ddk::dd>(k, scale)
+                             : fn == 9 ? ddk::quick_ahyp_value<false, ddk::dd>(k, scale)
+                             : fn == 10 ? ddk::quick_ahyp_value<true, ddk::dd>(k, scale)
+                             : fn == 11 ? ddk::quick_atanh_value<ddk::dd>(k, scale)
+                             : fn == 12 ? ddk::quick_arc_value<false, ddk::dd>(k, scale)
+                                        : ddk::quick_arc_value<true, ddk::dd>(k, scale)};
     constexpr double bounds[]{ddk::quick_trig::Abs, ddk::quick_trig::Abs, ddk::quick_exp::Rel,
                               ddk::quick_atan::Abs, ddk::quick_log::Abs,  ddk::quick_exp::Rel,
-                              ddk::quick_logb::Abs2, ddk::quick_logb::Abs10, ddk::quick_tan::Abs};
+                              ddk::quick_logb::Abs2, ddk::quick_logb::Abs10, ddk::quick_tan::Abs,
+                              ddk::quick_ahyp::Abs, ddk::quick_ahyp::Abs,  ddk::quick_ahyp::Abs,
+                              ddk::quick_asin::Abs, ddk::quick_asin::Abs};
     std::cout << "quick";
     put(std::int64_t{fn});
     for (const double d : {x, v.P, v.A, v.E, v.Rest, v.value().Hi, v.value().Lo,
@@ -789,6 +808,60 @@ void quick_kernels(int n)
                            fn < 2 ? ddk::quick_trig::Per : fn == 8 ? ddk::quick_tan::Per : 0.0})
       put(d);
     std::cout << '\n';
+  }
+}
+
+void quick_powers(int n)
+{
+  while (n-- > 0)
+  {
+    const double x{rng() % 2 ? std::ldexp(1 + unit01(), 63 - below(127)) : 1 + (2 * unit01() - 1) * std::ldexp(1.0, -1 - below(40))};
+    const double most{std::min(0x1p33, 690 / std::fabs(std::log(x)))};
+    const double e{(2 * unit01() - 1) * most * std::ldexp(1.0, -below(3))};
+    if (!(std::fabs(e) <= 0x1p33))
+      continue;
+    const auto v{ddk::quick_pow_value<ddk::dd>(x, e)};
+    std::cout << "quick_pow";
+    for (const double d : {x, e, v.V.P, v.V.A, v.V.E, v.V.Rest, v.Y})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
+// exact_cbrt, exact_hypot, exact_pow  double_cbrt, double_hypot and double_pow: the inputs (for the first, the float root
+// too), and the exact result where there is one.
+void exact_doubles(int n)
+{
+  const auto exact = [](double v)
+  {
+    if (v == v)
+      put(v);
+    else
+      std::cout << " -";
+    std::cout << '\n';
+  };
+  while (n-- > 0)
+  {
+    const auto   whole = [](int bits) { return static_cast<double>((rng() >> (64 - bits)) + 1); };
+    const double r{(rng() % 2 ? 1 : -1) * whole(1 + below(21)) * std::ldexp(1.0, 40 - below(80))}, off{rng() % 3 ? 1 : 1 + 0x1p-52};
+    const double x{n % 50 == 0 ? 0.0 : r * r * r * off};
+    std::cout << "exact_cbrt";
+    put(x), put(static_cast<double>(__builtin_cbrtf(static_cast<float>(x))));
+    exact(engine::double_cbrt(x));
+
+    const double m{whole(9)}, k{whole(9)}, f{whole(5) * std::ldexp(1.0, 20 - below(40))};
+    const double a{n % 50 == 0 ? 0.0 : std::fabs(m * m - k * k) * f}, b{2 * m * k * f * off};
+    std::cout << "exact_hypot";
+    put(a), put(b);
+    exact(engine::double_hypot(a, b));
+
+    const int    q{below(4)}, power{below(24) - 11};
+    double       base{whole(1 + below(6)) * std::ldexp(1.0, -below(6))};
+    for (int i = 0; i < q; ++i)
+      base *= base;
+    std::cout << "exact_pow";
+    put(base * off), put(std::ldexp(static_cast<double>(power), -q));
+    exact(engine::double_pow(base * off, std::ldexp(static_cast<double>(power), -q)));
   }
 }
 
@@ -927,7 +1000,7 @@ void dd_inputs(int n)
 }
 
 // quick_try  dd_attempt of sin (Fn 0), cos (1), exp (2), atan (3), log (4), exp2 (5), log2 (6),
-// log10 (7) or tan (8) onto Out where the quick kernel goes first: whether
+// log10 (7), tan (8), asinh (9), acosh (10), atanh (11), asin (12) or acos (13) onto Out where the quick kernel goes first: whether
 // the range check is skipped, dd_decide's constants for the full kernel and for it, its bound's constant and the full
 // kernel's two, the input, the start precision, exp's KMax, whether dd_decide_parts goes first and its limit (for exp
 // the constant of it), and the index.
@@ -937,15 +1010,37 @@ void quick_attempts(int n)
   using J = std::conditional_t<engine::dd_index64<Out>, std::int64_t, wide_sint<2>>;
   using Q = engine::quick_kernel<K>;
   namespace results = q::math::detail::entry::results;
-  constexpr bool inside{Fn == 0   ? results::inside_v<results::sin, Out, K, In>
-                        : Fn == 1 ? results::inside_v<results::cos, Out, K, In>
-                        : Fn == 2 ? results::inside_v<results::exp, Out, K, In>
-                        : Fn == 3 ? results::inside_v<results::atan, Out, K, In>
-                        : Fn == 4 ? results::inside_v<results::log, Out, K, In>
-                        : Fn == 5 ? results::inside_v<results::exp2, Out, K, In>
-                        : Fn == 6 ? results::inside_v<results::log2, Out, K, In>
-                        : Fn == 7 ? results::inside_v<results::log10, Out, K, In>
-                                  : false};
+  constexpr bool inside = []
+  {
+    if constexpr (Fn == 0)
+      return results::inside_v<results::sin, Out, K, In>;
+    else if constexpr (Fn == 1)
+      return results::inside_v<results::cos, Out, K, In>;
+    else if constexpr (Fn == 2)
+      return results::inside_v<results::exp, Out, K, In>;
+    else if constexpr (Fn == 3)
+      return results::inside_v<results::atan, Out, K, In>;
+    else if constexpr (Fn == 4)
+      return results::inside_v<results::log, Out, K, In>;
+    else if constexpr (Fn == 5)
+      return results::inside_v<results::exp2, Out, K, In>;
+    else if constexpr (Fn == 6)
+      return results::inside_v<results::log2, Out, K, In>;
+    else if constexpr (Fn == 7)
+      return results::inside_v<results::log10, Out, K, In>;
+    else if constexpr (Fn == 9)
+      return results::inside_v<results::asinh, Out, K, In>;
+    else if constexpr (Fn == 10)
+      return results::inside_v<results::acosh, Out, K, In>;
+    else if constexpr (Fn == 11)
+      return results::inside_v<results::atanh, Out, K, In>;
+    else if constexpr (Fn == 12)
+      return results::inside_v<results::asin, Out, K, In>;
+    else if constexpr (Fn == 13)
+      return results::inside_v<results::acos, Out, K, In>;
+    else
+      return false;
+  }();
   constexpr double s{engine::notch_q<Out> / engine::notch_p<Out>};
   const double     limit{Fn == 2 || Fn == 5 ? (1.5 * ddk::quick_exp::Rel) * s : Q::template limit<engine::in_max<In>>(1, s)};
   constexpr J      first{static_cast<J>(slot_base<Out>)}, last{static_cast<J>(slot_base<Out> + grid_of<Out>.step_count())};
@@ -957,11 +1052,12 @@ void quick_attempts(int n)
   constexpr double full[2]{trig      ? ddk::full_trig::Abs
                            : exps    ? ddk::full_exp::Rel
                            : Fn == 3 ? ddk::kernels<ddk::full>::atan_err()
-                                     : ddk::full_log::Abs,
+                           : Fn >= 12 ? ddk::kernels<ddk::full>::asin_err()
+                                      : ddk::full_log::Abs,
                            trig      ? ddk::trig_reduce_err
                            : exps    ? ddk::full_exp::RelX
-                           : Fn == 3 ? 0.0
-                                     : ddk::full_log::Per};
+                           : Fn == 3 || Fn >= 12 ? 0.0
+                                                 : ddk::full_log::Per};
   while (n-- > 0)
   {
     const In   in{random_num<In>()};
@@ -1450,7 +1546,7 @@ void base_attempts(int n)
 }
 
 // pow_dd       dd_attempt_pow: the decision's and the sets' constants, both readings, both bounds (0 past the sets'
-// range), the start precision, the slot. base_dd: dd_attempt_pow_base.
+// range), the start precision, the slot, whether the quick kernel goes first and its limit's constant. base_dd: dd_attempt_pow_base.
 template <class Out, class K>
 void dd_frame()
 {
@@ -1496,6 +1592,8 @@ void pow_dd_attempts(int n)
       put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(r)));
     else
       std::cout << " -";
+    put(std::int64_t{engine::quick_pow_first<Out, InB, InE>});
+    put((1.5 * engine::quick_pow_rel<InE>) * (engine::notch_q<Out> / engine::notch_p<Out>));
     std::cout << '\n';
   }
 }
@@ -2062,6 +2160,8 @@ void ahyp_dd_attempts(int n)
 {
   using K = ahyp_kernel<Fn>;
   static_assert(engine::dd_tier<Out, In> && !engine::most_in_range<Out, K>);
+  if constexpr (engine::quick_first<Out, K, In>)
+    return quick_attempts<9 + Fn, K, Out, In>(n);
   while (n-- > 0)
   {
     const In      in{random_num<In>()};
@@ -2624,6 +2724,8 @@ void asin_dd_attempts(int n)
 {
   using K = std::conditional_t<Fn == 0, engine::fp_asin, engine::fp_acos>;
   static_assert(engine::dd_tier<Out, In>);
+  if constexpr (engine::quick_first<Out, K, In>)
+    return quick_attempts<12 + Fn, K, Out, In>(n);
   while (n-- > 0)
   {
     const In      in{n % 10 == 0 ? (n % 20 == 0 ? In{1} : In{-1}) : random_num<In>()};
@@ -3368,6 +3470,20 @@ void arcsines()
   asin_paths<0, id<"[-2..2] 1/1024 round_toward_zero|clamp">, id<"[-1..1] 1/1000000000000000000000000000000">>(60);
   asin_paths<1, id<"[0..4] 1/1024 round_floor|clamp">, id<"[-1..1] 1/1000000000000000000000000000000">>(60);
   asin_dd_attempts<0, id<"[-2..2] 1/1000000000000000 round_floor|clamp">, id<"[-1..1] 1/1000">>(150);
+  // where the quick kernels go first
+  asin_dd_attempts<0, id<"[-2..2] 1/4294967296 round_floor|clamp">, id<"[-1..1] 1/65536">>(100);
+  asin_dd_attempts<0, id<"[-1..1] 1/1099511627776 round_ceil|clamp">, id<"[-1..1] 1/1048576">>(100);
+  asin_dd_attempts<1, id<"[0..4] 1/4294967296 round_half_away|clamp">, id<"[-1..1] 1/65536">>(100);
+  asin_dd_attempts<1, id<"[0..3] 1/10000000000 round_floor|clamp">, id<"[-1..1] 1/1048576">>(100);
+  ahyp_dd_attempts<id<"[-50..50] 1/4294967296 round_floor|clamp">, 0, id<"[-1000000..1000000] 1/1024">>(100);
+  ahyp_dd_attempts<id<"[-3..3] 1/10000000000 round_half_even|clamp">, 0, id<"[-100..100] 1/1048576">>(100);
+  ahyp_dd_attempts<id<"[0..50] 1/4294967296 round_ceil|clamp">, 1, id<"[1..1000000] 1/1024">>(100);
+  ahyp_dd_attempts<id<"[0..3] 1/10000000000 round_half_away|clamp">, 1, id<"[1..100] 1/1048576">>(100);
+  ahyp_dd_attempts<id<"[-50..50] 1/4294967296 round_floor|clamp">, 2, id<"[-65535/65536..65535/65536] 1/65536">>(100);
+  ahyp_dd_attempts<id<"[-3..3] 1/10000000000 round_ceil|clamp">, 2, id<"[-65535/65536..65535/65536] 1/65536">>(100);
+  pow_dd_attempts<id<"[0..1000] 1/4294967296 round_floor|clamp">, id<"[1/1024..100] 1/1024">, id<"[-5..5] 1/64">>(150);
+  pow_dd_attempts<id<"[0..100000] 1/1048576 round_half_away|clamp">, id<"[1/4..4] 1/65536">, id<"[-20..20] 1/1024">>(150);
+  pow_dd_attempts<id<"[0..1000] 1/4294967296 round_ceil|clamp">, id<"[1/4..16] 1/4">, id<"[-4..4] 1/2">>(100); // many exact
   asin_dd_attempts<0, id<"[-1..1] 1/1208925819614629174706176 round_ceil|clamp">, id<"[-1..1] 1/1208925819614629174706176">>(150);
   asin_dd_attempts<0, id<"[-2..2] 1/1000000000000000 round_half_even|clamp">, id<"[-1..1] 1/1024">>(100);
   asin_dd_attempts<1, id<"[0..4] 1/1000000000000000 round_half_away|clamp">, id<"[-1..1] 1/1000">>(150);
@@ -3394,7 +3510,7 @@ int main(int argc, char** argv)
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
   constants(), tables(), operations(200);
   dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
-  quick_kernels(2500);
+  quick_kernels(4000), quick_powers(400), exact_doubles(300);
   dd_exp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 500), dd_exp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 500);
   dd_log<ddk::lean>(0, ddk::lean_log::Abs, ddk::lean_log::Per, 500);
   dd_log<ddk::full>(1, ddk::full_log::Abs, ddk::full_log::Per, 500);

@@ -126,14 +126,12 @@ def stepOk (k : ℕ) : Bool :=
 set_option maxHeartbeats 4000000 in
 theorem stepOk_all : ∀ k < 92, stepOk k = true := by decide +kernel
 
-/-- **The table's step**: for m between an index's ends, asin m is within 0.0171 of jπ/128. -/
-theorem step_angle {k : ℕ} (hk : k < 92) {m : ℝ} (h₁ : (stepLow k : ℝ) ≤ m) (h₂ : m ≤ stepHigh k) :
-    |arcsin m - asinStep.getD k 0 * (π / 128)| ≤ 0.0171 ∧ asinStep.getD k 0 ≤ 32 := by
-  have c := stepOk_all k hk
-  simp only [stepOk, Bool.and_eq_true, decide_eq_true_eq] at c
-  obtain ⟨⟨⟨j₁, C₀⟩, up⟩, dn⟩ := c
-  set j := asinStep.getD k 0
-  refine ⟨?_, j₁⟩
+/-- An angle θ = jπ/128 is within δ of asin m where rational bounds of sin(θ − δ) and sin(θ + δ) enclose m. -/
+theorem angle_of_ends {j : ℕ} (j₁ : j ≤ 32) {m δ : ℝ} (δ₀ : 0 < δ) (δ₁ : δ ≤ 1 / 50) (m₀ : -1 ≤ m) (m₁ : m ≤ 1)
+    (up : m ≤ min (((sinApprox j : ℝ) - 4.7e-7) * (1 - δ ^ 2 / 2)) ((sinApprox j : ℝ) - 4.7e-7)
+      + ((sinApprox (64 - j) : ℝ) - 4.7e-7) * (δ - δ ^ 3 / 6))
+    (dn : ((sinApprox j : ℝ) + 4.7e-7) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96)
+      - ((sinApprox (64 - j) : ℝ) - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ m) : |arcsin m - j * (π / 128)| ≤ δ := by
   have π₀ := pi_pos; have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
   have j₁' : (j : ℝ) ≤ 32 := by exact_mod_cast j₁
   set θ := (j : ℝ) * (π / 128)
@@ -148,29 +146,49 @@ theorem step_angle {k : ℕ} (hk : k < 92) {m : ℝ} (h₁ : (stepLow k : ℝ) �
   rw [← cθ] at sC
   set S : ℝ := (sinApprox j : ℝ)
   set C : ℝ := (sinApprox (64 - j) : ℝ)
-  set δ : ℝ := 0.0171 with hδ
-  have up' : ((stepHigh k : ℚ) : ℝ) ≤ min ((S - 4.7e-7) * (1 - δ ^ 2 / 2)) (S - 4.7e-7) + (C - 4.7e-7) * (δ - δ ^ 3 / 6) := by
-    have := (Rat.cast_le (K := ℝ)).2 up
-    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_min, Rat.cast_div, Rat.cast_pow, Rat.cast_one,
-      Rat.cast_ofNat] at this
-    convert this using 3 <;> norm_num [stepDelta, sinErr, S, C, hδ]
-  have dn' : (S + 4.7e-7) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96) - (C - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ ((stepLow k : ℚ) : ℝ) := by
-    have := (Rat.cast_le (K := ℝ)).2 dn
-    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat] at this
-    convert this using 3 <;> norm_num [stepDelta, sinErr, S, C, hδ]
-  have C₀' : (0 : ℝ) ≤ C - 4.7e-7 := by
-    have := (Rat.cast_le (K := ℝ)).2 C₀
-    simp only [Rat.cast_sub, Rat.cast_zero] at this
-    convert this using 2; norm_num [sinErr]
+  have d2 : δ ^ 2 ≤ 1 / 2500 := by nlinarith
   have cδ := one_sub_sq_div_two_le_cos (x := δ)
   have cδ' : cos δ ≤ 1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96 := by
-    have := (abs_le.1 (cos_bound (x := δ) (by norm_num [hδ]))).2
-    rw [abs_of_nonneg (by norm_num [hδ])] at this; linarith
-  have sδ := (sin_gt_sub_cube (x := δ) (by norm_num [hδ])).le
+    have := (abs_le.1 (cos_bound (x := δ) (by rw [abs_of_pos δ₀]; linarith))).2
+    rw [abs_of_pos δ₀] at this; linarith
+  have sδ := (sin_gt_sub_cube (x := δ) δ₀).le
+  have d3 : 0 ≤ δ - δ ^ 3 / 6 := by nlinarith
   have sθ₀ : 0 ≤ sin θ := sin_nonneg_of_nonneg_of_le_pi θ₀ (by linarith)
   have cθ₀ : 0 ≤ cos θ := cos_nonneg_of_mem_Icc ⟨by linarith, by linarith⟩
   obtain ⟨a₁, a₂⟩ := abs_le.1 sS
   obtain ⟨b₁, b₂⟩ := abs_le.1 sC
+  have cδ₀ : 0 ≤ cos δ := cos_nonneg_of_mem_Icc ⟨by linarith, by linarith⟩
+  -- sin(θ + δ) ≥ m and sin(θ − δ) ≤ m
+  have s₁ : m ≤ sin (θ + δ) := by
+    rw [sin_add]
+    have t₁ : min ((S - 4.7e-7) * (1 - δ ^ 2 / 2)) (S - 4.7e-7) ≤ sin θ * cos δ := by
+      rcases le_total 0 (S - 4.7e-7) with h | h
+      · refine (min_le_left _ _).trans ?_
+        exact mul_le_mul (by linarith) cδ (by linarith) sθ₀
+      · refine (min_le_right _ _).trans ?_
+        exact h.trans (mul_nonneg sθ₀ cδ₀)
+    have t₂ : (C - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ cos θ * sin δ := mul_le_mul (by linarith) sδ d3 cθ₀
+    exact up.trans (add_le_add t₁ t₂)
+  have s₂ : sin (θ - δ) ≤ m := by
+    rw [sin_sub]
+    have t₁ : sin θ * cos δ ≤ (S + 4.7e-7) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96) :=
+      mul_le_mul (by linarith) cδ' cδ₀ (by linarith)
+    have t₂ : (C - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ cos θ * sin δ := mul_le_mul (by linarith) sδ d3 cθ₀
+    exact (sub_le_sub t₁ t₂).trans dn
+  rw [abs_le]
+  constructor
+  · have := (le_arcsin_iff_sin_le ⟨by linarith, by linarith⟩ ⟨m₀, m₁⟩).2 s₂
+    linarith
+  · have := (arcsin_le_iff_le_sin ⟨m₀, m₁⟩ ⟨by linarith, by linarith⟩).2 s₁
+    linarith
+
+/-- **The table's step**: for m between an index's ends, asin m is within 0.0171 of jπ/128. -/
+theorem step_angle {k : ℕ} (hk : k < 92) {m : ℝ} (h₁ : (stepLow k : ℝ) ≤ m) (h₂ : m ≤ stepHigh k) :
+    |arcsin m - asinStep.getD k 0 * (π / 128)| ≤ 0.0171 ∧ asinStep.getD k 0 ≤ 32 := by
+  have c := stepOk_all k hk
+  simp only [stepOk, Bool.and_eq_true, decide_eq_true_eq] at c
+  obtain ⟨⟨⟨j₁, -⟩, up⟩, dn⟩ := c
+  set j := asinStep.getD k 0
   have hi₁ : ((stepHigh k : ℚ) : ℝ) ≤ 70711 / 100000 := by
     have : stepHigh k ≤ 70711 / 100000 := min_le_right _ _
     have := (Rat.cast_le (K := ℝ)).2 this; norm_num at this ⊢; linarith
@@ -178,31 +196,13 @@ theorem step_angle {k : ℕ} (hk : k < 92) {m : ℝ} (h₁ : (stepLow k : ℝ) �
     have : -1 ≤ stepLow k := by unfold stepLow; have : (0 : ℚ) ≤ k := by positivity
                                 linarith
     have := (Rat.cast_le (K := ℝ)).2 this; norm_num at this ⊢; linarith
-  have m₁ : m ≤ 1 := by linarith
-  have m₀ : -1 ≤ m := by linarith
-  have cδ₀ : 0 ≤ cos δ := cos_nonneg_of_mem_Icc ⟨by rw [hδ]; linarith, by rw [hδ]; linarith⟩
-  -- sin(θ + δ) ≥ m and sin(θ − δ) ≤ m
-  have s₁ : m ≤ sin (θ + δ) := by
-    rw [sin_add]
-    have t₁ : min ((S - 4.7e-7) * (1 - δ ^ 2 / 2)) (S - 4.7e-7) ≤ sin θ * cos δ := by
-      rcases le_total 0 (S - 4.7e-7) with h | h
-      · refine (min_le_left _ _).trans ?_
-        exact mul_le_mul (by linarith) cδ (by norm_num [hδ]) sθ₀
-      · refine (min_le_right _ _).trans ?_
-        exact h.trans (mul_nonneg sθ₀ cδ₀)
-    have t₂ : (C - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ cos θ * sin δ := mul_le_mul (by linarith) sδ (by norm_num [hδ]) cθ₀
-    exact h₂.trans (up'.trans (add_le_add t₁ t₂))
-  have s₂ : sin (θ - δ) ≤ m := by
-    rw [sin_sub]
-    have t₁ : sin θ * cos δ ≤ (S + 4.7e-7) * (1 - δ ^ 2 / 2 + 5 * δ ^ 4 / 96) :=
-      mul_le_mul (by linarith) cδ' cδ₀ (by linarith)
-    have t₂ : (C - 4.7e-7) * (δ - δ ^ 3 / 6) ≤ cos θ * sin δ := mul_le_mul (by linarith) sδ (by norm_num [hδ]) cθ₀
-    exact (sub_le_sub t₁ t₂).trans (dn'.trans h₁)
-  rw [abs_le]
-  constructor
-  · have := (le_arcsin_iff_sin_le ⟨by rw [hδ]; linarith, by rw [hδ]; linarith⟩ ⟨m₀, m₁⟩).2 s₂
-    linarith
-  · have := (arcsin_le_iff_le_sin ⟨m₀, m₁⟩ ⟨by rw [hδ]; linarith, by rw [hδ]; linarith⟩).2 s₁
-    linarith
+  refine ⟨angle_of_ends j₁ (by norm_num) (by norm_num) (by linarith) (by linarith) (h₂.trans ?_) (le_trans ?_ h₁), j₁⟩
+  · have := (Rat.cast_le (K := ℝ)).2 up
+    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_min, Rat.cast_div, Rat.cast_pow, Rat.cast_one,
+      Rat.cast_ofNat] at this
+    convert this using 3 <;> norm_num [stepDelta, sinErr]
+  · have := (Rat.cast_le (K := ℝ)).2 dn
+    simp only [Rat.cast_add, Rat.cast_mul, Rat.cast_sub, Rat.cast_div, Rat.cast_pow, Rat.cast_one, Rat.cast_ofNat] at this
+    convert this using 3 <;> norm_num [stepDelta, sinErr]
 
 end Libq
