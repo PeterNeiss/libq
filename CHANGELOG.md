@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `math::exp` of a multivector did not return where the argument's type reaches results near the largest double (a scalar
+  part in ±350 with a hyperbolic one in ±354, or a scalar part up to 708) and the integer path decides: without an FPU,
+  and next to a rounding boundary.
+
 ## 0.17.0 — 2026-12-27
 
 Faster math: `sqrt` costs what `std::sqrt` costs, and `log`, `log2`, `log10`, `exp2` and
