@@ -137,11 +137,7 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       · exact (mul_le_mul_of_nonneg_right p f₀.le).trans (tiny.trans (by norm_num))
     · refine .inl ⟨_, step, rfl, decide_of_fp b (ho hb) k₁ k₂ k₃ k₄ hj h₁ h₃ ?_⟩
       refine (powCase_narrow hW hV hKM y₀ h₂ h₄).trans ?_
-      have B₀ : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
-      have near : c.y ≤ |value b| + 1.2 * bound b := by
-        have := (abs_le.1 k₄).1; linarith [le_abs_self (value b)]
-      have : U * c.y ≤ 1.01 * bound b := by
-        rw [U_val] at *; linarith
+      have : U * c.y ≤ 1.01 * bound b := by tri
       have p : (2 : ℝ) ^ (-((KMax + W + 46 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
       calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * c.y := by gcongr
         _ ≤ _ := by rw [U_val] at this; norm_num at this ⊢; linarith
@@ -211,15 +207,10 @@ theorem powFp_result (b : Build) (size : PowSize) {x e : ℚ} (x₃ : 1 / 2 ^ 64
     by_contra hc
     push Not at hc
     rw [abs_of_nonpos hc] at n₁ relB
-    have := (abs_le.1 n₁).1
-    norm_num at relB; linarith
+    tri
   rw [abs_of_pos X₀] at n₁ relB
   have Xn := abs_le.1 n₁
-  have E₁ : |E| ≤ 1.0001 * |(e : ℝ)| := by
-    have : |E| ≤ |(e : ℝ)| + |E - e| := by
-      calc |E| = |(e : ℝ) + (E - e)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    norm_num at relE; linarith [abs_nonneg (e : ℝ)]
+  have E₁ : |E| ≤ 1.0001 * |(e : ℝ)| := by tri
   have rbE : rb * |E| ≤ 1.001 / 2 ^ 10 := by
     rcases g with h | h
     · rw [h, zero_mul]; positivity
@@ -242,7 +233,6 @@ theorem powFp_result (b : Build) (size : PowSize) {x e : ℚ} (x₃ : 1 / 2 ^ 64
       _ ≤ _ := pow_le_pow_right₀ (by norm_num) (by norm_num)
   exact pow_kernel b size x₀ d₁ X₀ n₁ n₂ b₀ b₁ r₀ r₁ rbE L E₂ hy
 
-set_option maxHeartbeats 1000000 in
 /-- **pow stores the same result in every build**, for every base from 2^-64 to 2^64 and every exponent up to 2^64 in
 magnitude that the tiers take (`Mag`, `bits`, `KMax` and `W` are what the code derives from the grids, within their sizes
 there). The tiers are as in `trig_determinism`: the double one reads an inexact base for exponents up to 2^40 only and
@@ -335,7 +325,6 @@ noncomputable def powBaseFpBound (b : Build) (size : PowBaseSize) (B : ℕ) (x :
   let v := powBaseFpValue b size B x rd
   b.powBaseInput rd.rel (b.powBound size.ERel (1 / 2 ^ 100) v y) v y
 
-set_option maxHeartbeats 1000000 in
 /-- **pow_base stores the same result in every build**, for every integer base below 2^64 and every exponent up to 1000 in
 magnitude; the double-double tier takes exponents up to 700 and answers where |y| ≤ 700. (A larger base, or a larger
 exponent, takes the integer path in every build: `untiered`.) -/
@@ -391,11 +380,8 @@ theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^
     obtain ⟨-, n₁, r₀, r₁⟩ := reading_rel b hrd
     obtain ⟨o₁, o₂⟩ := lnBase_near b h₂ h₆
     have near : |rd.double b x| ≤ 1001 := by
-      have : |rd.double b x| ≤ |(x : ℝ)| + |rd.double b x - x| := by
-        calc _ = |(x : ℝ) + (rd.double b x - x)| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
       have : ((rd.rel : ℚ) : ℝ) * |rd.double b x| ≤ 1 / 2 ^ 50 * |rd.double b x| := by gcongr
-      norm_num at this; linarith
+      tri
     change KernelResult _ _ ((B : ℝ) ^ (x : ℝ))
     rw [y]
     rcases powBase_kernel b size o₁ L₀ L₁ o₂ n₁ r₀ r₁ near with h | ⟨h, d, g₁, g₂⟩

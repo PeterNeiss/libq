@@ -70,47 +70,35 @@ theorem one_sub_abs_half {X : DD ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi| < 1) :
   rcases le_total 0 X.hi with h₀ | h₀
   · have v₀ := DD.val_nonneg o h₀
     rw [abs_of_nonneg h₀] at h ⊢; rw [abs_of_nonneg v₀]
-    have e : X.val = X.hi + X.lo := rfl
     have n₁ := n.1
     rcases le_total X.lo 0 with l | l
-    · linarith
+    · tri
     · rcases le_total X.val 1 with c | c
-      · rw [abs_of_nonneg l, abs_of_nonneg (by linarith)] at n₁; linarith
-      · rw [abs_of_nonneg l, abs_of_nonpos (by linarith)] at n₁; linarith
+      · rw [abs_of_nonneg l, abs_of_nonneg (by tri)] at n₁; tri
+      · rw [abs_of_nonneg l, abs_of_nonpos (by tri)] at n₁; tri
   · have v₀ := DD.val_nonpos o h₀
     rw [abs_of_nonpos h₀] at h ⊢; rw [abs_of_nonpos v₀]
-    have e : X.val = X.hi + X.lo := rfl
     have n₂ := n.2
     rcases le_total 0 X.lo with l | l
-    · linarith
+    · tri
     · rcases le_total (-1) X.val with c | c
-      · rw [abs_of_nonpos l, abs_of_nonpos (by linarith)] at n₂; linarith
-      · rw [abs_of_nonpos l, abs_of_nonneg (by linarith)] at n₂; linarith
+      · rw [abs_of_nonpos l, abs_of_nonpos (by tri)] at n₂; tri
+      · rw [abs_of_nonpos l, abs_of_nonneg (by tri)] at n₂; tri
 
-set_option maxHeartbeats 2000000 in
 /-- **The reading's move** of arcsin: within 0.83 of what the code adds for it, as ddRead is within 37.5·U² of x and
 1 − |ξ| stays above half of 1 − |x.hi| between them. -/
-theorem arcsin_read_move {X : DD ℝ} {x S : ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi| < 1) (x₁ : |x| ≤ 1)
+theorem arcsin_read_move {X : DD ℝ} {x S : ℝ} (o : X.Ok) (n : X.Ones) (h : |X.hi| < 1)
     (r₂ : |X.val - x| ≤ 1 / 2 ^ 100 * |X.hi|) (r₃ : |X.val - x| ≤ 37.5 / 2 ^ 106 * |x|)
     (hS : 0.9999999 * (1 / √((1 - X.hi) * (1 + X.hi))) ≤ S) :
     |arcsin X.val - arcsin x| ≤ 1.05 * (1 / 2 ^ 100 * |X.hi| * S) := by
-  have hU := U_val
   have hd := o.hi.abs.below_one h
   have half := one_sub_abs_half o n h
   set δ := 1 - |X.hi| with hδ
   have vl := o.val_le
-  have xa : |x| ≤ 1.0000001 * |X.hi| := by
-    have := abs_sub_abs_le_abs_sub x X.val
-    rw [abs_sub_comm] at this
-    have : 1 / 2 ^ 100 * |X.hi| ≤ 1e-30 * |X.hi| := by gcongr; norm_num
-    rw [hU] at vl; nlinarith [abs_nonneg X.hi]
-  have xv : |x| ≤ |X.val| + 37.5 / 2 ^ 106 := by
-    have := abs_sub_abs_le_abs_sub x X.val
-    rw [abs_sub_comm x] at this
-    linarith
+  have xa : |x| ≤ 1.0000001 * |X.hi| := by tri
   set M := 1 - 0.4999 * δ with hM
   have pM : |X.val| ≤ M := by rw [hM]; linarith
-  have qM : |x| ≤ M := by rw [hM]; linarith
+  have qM : |x| ≤ M := by rw [hM]; tri
   have M₁ : M < 1 := by rw [hM]; linarith
   have δ₁ : δ ≤ 1 := by rw [hδ]; linarith [abs_nonneg X.hi]
   have m := arcsin_lip_near pM qM M₁
@@ -147,12 +135,10 @@ noncomputable def ddArcBound (b : Build) (size : DdAsinSize) (x : ℚ) (rd : DdR
 def ddAsinFar (b : Build) (x : ℚ) (rd : DdReading) : Prop :=
   ¬(|(b.ddRead (x : ℝ) rd).hi| < 1 ∨ (|(b.ddRead (x : ℝ) rd).hi| = 1 ∧ rd.rel = 0))
 
-set_option maxHeartbeats 2000000 in
 /-- **asin and acos on the double-double tier**, for x in [−1, 1] that is 0 or past 2^-256 in magnitude. -/
 theorem ddArc_result (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 1) {rd : DdReading} (hrd : rd.Fits x) (far : ¬ddAsinFar b x rd) (full : Bool) :
     DdResult (ddArcValue b acos x rd full) (ddArcBound b size x rd full) (arcFn acos x) := by
-  have hη := η_pos
   obtain ⟨o, nX, r₂, r₃⟩ := ddRead_spec b hrd
   unfold ddAsinFar at far
   rw [not_not] at far
@@ -186,7 +172,7 @@ theorem ddArc_result (b : Build) (size : DdAsinSize) (acos : Bool) {x : ℚ} (x�
       · exfalso; rw [rel] at r0; norm_num at r0
     rw [r0]
     have sl := (asinSlope_near b o.hi hX₁).bounds (by norm_num)
-    have mv := arcsin_read_move o nX hX₁ x₁ (by rw [r0] at r₂; exact r₂) r₃ sl.1
+    have mv := arcsin_read_move o nX hX₁ (by rw [r0] at r₂; exact r₂) r₃ sl.1
     unfold arcFn
     cases acos
     · simp only [Bool.false_eq_true, ite_false]; linarith

@@ -31,21 +31,12 @@ theorem tan_quot {s c S C e : ℝ} (h₁ : S ^ 2 + C ^ 2 = 1) (hs : |s - S| ≤ 
     have := abs_nonneg S; have := abs_nonneg C
     rw [← sq_abs S, ← sq_abs C] at h₁
     nlinarith
-  have S₁ : |S| ≤ |s| + e := by
-    calc |S| = |s - (s - S)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
-  have C₁ : |C| ≤ |c| + e := by
-    calc |C| = |c - (c - C)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
-  have C₂ : |c| ≤ |C| + e := by
-    calc |c| = |C + (c - C)| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (by linarith)
   have e₁ : e ≤ 1 / 1000 := by nlinarith
-  have wide : 0.998 ≤ |c| * (1 + |t|) := by rw [mul_add, mul_one, tc]; linarith
+  have wide : 0.998 ≤ |c| * (1 + |t|) := by rw [mul_add, mul_one, tc]; tri
   have e₂ : 998 * e ≤ |c| := by
     have : 998 * e * (1 + |t|) ≤ |c| * (1 + |t|) := by linarith
     exact le_of_mul_le_mul_right this (by linarith)
-  have Cp : 0 < |C| := by linarith
+  have Cp : 0 < |C| := by tri
   have hC : C ≠ 0 := abs_pos.1 Cp
   set T := S / C with hT
   have TC : |C| * |T| = |S| := by rw [hT, abs_div]; field_simp
@@ -59,24 +50,17 @@ theorem tan_quot {s c S C e : ℝ} (h₁ : S ^ 2 + C ^ 2 = 1) (hs : |s - S| ≤ 
         _ ≤ e * |C| + |S| * e := by rw [abs_mul, abs_mul]; gcongr
         _ = _ := by rw [← TC]; ring
     exact le_of_mul_le_mul_right this Cp
-  have T₁ : |T| ≤ |t| + D := by
-    calc |T| = |t - (t - T)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-  have T₂ : |t| ≤ |T| + D := by
-    calc |t| = |T + (t - T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have T₁ : |T| ≤ |t| + D := by tri
   have D₂ : D * (997 * |c|) ≤ 998 * (e * (1 + |t|)) := by
     have : e * |T| ≤ e * (|t| + D) := by gcongr
     have : D * (998 * e) ≤ D * |c| := by gcongr
     linarith
   refine ⟨hC, ?_, wide, ?_⟩
-  · have a : D * (997 * |c|) * (1 + |t|) ≤ 998 * (e * (1 + |t|)) * (1 + |t|) := by gcongr
-    have b : D * 0.998 ≤ D * (|c| * (1 + |t|)) := by gcongr
-    nlinarith
+  · nlinarith
   · have a : D * (997 * |c|) * (1 + |t|) ≤ 998 * (e * (1 + |t|)) * (1 + |t|) := by gcongr
     have b : D * 0.998 ≤ D * (|c| * (1 + |t|)) := by gcongr
     have c' : e * (1 + |t|) * (1 + |t|) ≤ 1 / 1000 * (1 + |t|) := by gcongr
-    linarith
+    tri
 
 /-- tan moves by the argument's error times `1 + tan²`, where that is small. -/
 theorem tan_move {x y : ℝ} (hc : cos x ≠ 0) (h : |y - x| * (1 + |tan x|) ≤ 1 / 256) :
@@ -85,7 +69,6 @@ theorem tan_move {x y : ℝ} (hc : cos x ≠ 0) (h : |y - x| * (1 + |tan x|) ≤
   have ey : y = x + d := by rw [hd]; ring
   have d₀ := abs_nonneg d
   have T₀ := abs_nonneg (tan x)
-  have d₁ : |d| ≤ 1 / 256 := by nlinarith
   have sd : |sin d| ≤ |d| := abs_sin_le_abs
   have cd : 1 - d ^ 2 / 2 ≤ cos d := one_sub_sq_div_two_le_cos
   have dd : d ^ 2 ≤ 1 / 65536 := by rw [← sq_abs]; nlinarith
@@ -94,8 +77,7 @@ theorem tan_move {x y : ℝ} (hc : cos x ≠ 0) (h : |y - x| * (1 + |tan x|) ≤
     have : |tan x * sin d| ≤ 1 / 256 := by
       rw [abs_mul]; calc _ ≤ |tan x| * |d| := by gcongr
         _ ≤ _ := by linarith
-    have := le_abs_self (tan x * sin d)
-    rw [hκ]; norm_num at *; linarith
+    tri
   have k₀ : 0 < κ := by linarith
   have cy : cos y = cos x * κ := by rw [ey, cos_add, hκ, tan_eq_sin_div_cos]; field_simp
   have hy : cos y ≠ 0 := by rw [cy]; exact mul_ne_zero hc k₀.ne'
@@ -161,8 +143,7 @@ theorem coarse_spec {t : ℤ} {S err : ℕ} {y : ℝ} (h : |y * 2 ^ S - t| ≤ e
       have : |y * (Z / n) - t / n| ≤ (err / n : ℕ) + 1 := by
         refine le_of_mul_le_mul_right ?_ nr
         linarith
-      calc _ = |(y * (Z / n) - t / n) - (nearDiv t n - t / n)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (by linarith)
+      tri
     · dsimp only
       have : err / n < 2 ^ 62 := (Nat.div_lt_iff_lt_mul n₀).2 top
       omega
@@ -248,17 +229,8 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     have c₁ : (ec : ℝ) < |(cs : ℝ)| := by rw [← na]; exact_mod_cast g₁
     have s₁ : (|(cs : ℝ)| + ec) * K + es < |(sn : ℝ)| := by rw [← na, ← na, hK]; exact_mod_cast g₂
     have big : |cos y| * K ≤ |sin y| := by
-      have a : |cos y| * Z ≤ |(cs : ℝ)| + ec := by
-        rw [cosZ]
-        calc |cos y * Z| = |(cos y * Z - cs) + cs| := by congr 1; ring
-          _ ≤ _ := abs_add_le _ _
-          _ ≤ _ := by linarith
-      have b : |(sn : ℝ)| - es ≤ |sin y| * Z := by
-        rw [sinZ]
-        have : |(sn : ℝ)| ≤ |sin y * Z| + |sin y * Z - sn| := by
-          calc |(sn : ℝ)| = |sin y * Z - (sin y * Z - sn)| := by congr 1; ring
-            _ ≤ _ := abs_sub _ _
-        linarith
+      have a : |cos y| * Z ≤ |(cs : ℝ)| + ec := by tri
+      have b : |(sn : ℝ)| - es ≤ |sin y| * Z := by tri
       have : |cos y| * K * Z ≤ |sin y| * Z := by
         calc _ = |cos y| * Z * K := by ring
           _ ≤ (|(cs : ℝ)| + ec) * K := by gcongr
@@ -317,14 +289,8 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
       rw [← sq_abs (sin y), ← sq_abs (cos y)] at h
       have := abs_nonneg (sin y); have := abs_nonneg (cos y)
       nlinarith
-    have S₁ : |sin y| * Z ≤ |(sn : ℝ)| + 20 := by
-      rw [sinZ]
-      calc |sin y * Z| = |(sin y * Z - sn) + sn| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by linarith)
-    have C₁ : |cos y| * Z ≤ |(cs : ℝ)| + 20 := by
-      rw [cosZ]
-      calc |cos y * Z| = |(cos y * Z - cs) + cs| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by linarith)
+    have S₁ : |sin y| * Z ≤ |(sn : ℝ)| + 20 := by tri
+    have C₁ : |cos y| * Z ≤ |(cs : ℝ)| + 20 := by tri
     have S₂ : |(sn : ℝ)| ≤ Z + 20 := by
       have : |sin y| * Z ≤ 1 * Z := by gcongr; exact abs_sin_le_one y
       rw [sinZ] at this
@@ -382,14 +348,8 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
       rw [na, ca, hτ, hZ]; push_cast; field_simp
     rw [quot] at t₁
     have τZ : |τ * Z| = |τ| * Z := by rw [abs_mul, abs_of_pos Z₀]
-    have t₂ : |τ| * Z ≤ |(t : ℝ)| + 1 := by
-      rw [← τZ]
-      calc |τ * Z| = |t - (t - τ * Z)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (by linarith)
-    have t₃ : |(t : ℝ)| ≤ |τ| * Z + 1 := by
-      rw [← τZ]
-      calc |(t : ℝ)| = |(t - τ * Z) + τ * Z| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by linarith)
+    have t₂ : |τ| * Z ≤ |(t : ℝ)| + 1 := by tri
+    have t₃ : |(t : ℝ)| ≤ |τ| * Z + 1 := by tri
     -- 1 + |t| in 1/256
     set P : ℕ := 2 ^ (S - 8) with hP
     have PZ : (P : ℝ) * 256 = Z := by

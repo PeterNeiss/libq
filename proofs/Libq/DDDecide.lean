@@ -107,8 +107,7 @@ theorem ddFactor_spec (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q <
   refine ⟨r₁, ?_, fun hd => ?_, ?_, ?_⟩
   · change |(b.ddFactor o).val - o.factor| ≤ _ * |o.factor| at r₂
     rw [abs_of_pos f₀] at r₂
-    refine r₂.trans ?_
-    gcongr; norm_num
+    tri
   · -- powers of two all the way
     obtain ⟨hp, hq⟩ := hd
     have la := log2_lt_of_pow q₁ o.hq
@@ -137,14 +136,10 @@ theorem ddFactor_spec (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q <
     rw [hp, hq, zpow_sub₀ (by norm_num)]; push_cast; rfl
   · unfold Out.factor
     rw [le_div_iff₀ (by linarith), zpow_neg]
-    calc ((2 : ℝ) ^ (256 : ℤ))⁻¹ * o.p ≤ (2 ^ (256 : ℤ))⁻¹ * 2 ^ 256 := by gcongr
-      _ = 1 := by rw [show (2 : ℝ) ^ (256 : ℤ) = 2 ^ 256 by norm_cast]; exact inv_mul_cancel₀ (by positivity)
-      _ ≤ _ := qr
+    tri
   · unfold Out.factor
     rw [div_le_iff₀ (by linarith)]
-    calc (o.q : ℝ) ≤ 2 ^ 256 := qb
-      _ = 2 ^ (256 : ℤ) * 1 := by rw [mul_one]; norm_cast
-      _ ≤ _ := by gcongr
+    tri
 
 /-! ## The decision -/
 
@@ -152,8 +147,6 @@ theorem ddFactor_spec (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q <
 theorem bound_small (b : Build) {o : Out} {inRange : Bool} {lo hi margin c bound tHi tLo : ℝ} {j : ℤ}
     (h : b.ddDecide o inRange lo hi margin c bound tHi tLo = some j) : b.rnd (b.prod 0 bound c + margin) ≤ 0.51 := by
   have hU := U_val
-  have hη := η_pos
-  have hη' : η ≤ 1 / 1000000 := by have := η_le_200; norm_num at this ⊢; linarith
   by_contra hc
   push Not at hc
   simp only [Machine.ddDecide] at h
@@ -164,11 +157,9 @@ theorem bound_small (b : Build) {o : Out} {inRange : Bool} {lo hi margin c bound
   by_cases hm : o.mode.isNearest = true
   · simp only [hm, ite_true] at h
     split_ifs at h with ht
-    have h₁ := (abs_nonneg _).trans ht.le
     have h₂ := b.rnd_err (1 / 2 - bt)
     have h₃ : |1 / 2 - bt| = bt - 1 / 2 := by rw [abs_of_neg (by linarith)]; ring
-    rw [h₃, hU] at h₂
-    linarith [(abs_le.1 h₂).2]
+    tri
   · have hm' : o.mode.isNearest = false := by simpa using hm
     simp only [hm', Bool.false_eq_true, ite_false] at h
     split_ifs at h with ht
@@ -178,10 +169,8 @@ theorem bound_small (b : Build) {o : Out} {inRange : Bool} {lo hi margin c bound
     have l₁ := Int.floor_le u
     have h₃ := b.rnd_err (u - ⌊u⌋)
     rw [abs_of_nonneg (by linarith : 0 ≤ u - ⌊u⌋), hU] at h₃
-    have h₄ : |1 - d| ≤ 0.491 := by
-      rw [abs_le]; constructor <;> linarith [(abs_le.1 h₃).2, ht.1]
-    rw [hU] at h₂
-    linarith [(abs_le.1 h₂).2, (abs_le.1 h₄).2, ht.2]
+    have h₄ : |1 - d| ≤ 0.491 := by tri
+    tri
 
 /-- A pair as the operations leave it, or one so far below every notch that its parts' ratio does not matter: halving may
 round a low part next to the least doubles. -/
@@ -193,7 +182,6 @@ instance {x : DD ℝ} : Coe x.Ok x.Fair := ⟨.inl⟩
 theorem ddMul_tiny (b : Build) {x y : DD ℝ} (h₁ : |x.hi| ≤ 2 ^ (-500 : ℤ)) (h₂ : |x.lo| ≤ 2 ^ (-500 : ℤ)) (h₃ : |y.hi| ≤ 2 ^ (257 : ℤ))
     (h₄ : |y.lo| ≤ 2 ^ (257 : ℤ)) : |(b.ddMul x y).hi| ≤ 1 / 2 ^ 200 ∧ |(b.ddMul x y).lo| ≤ 1 / 2 ^ 200 ∧ |x.val * y.val| ≤ 1 / 2 ^ 200 := by
   obtain ⟨ε, hε⟩ : ∃ ε : ℝ, ε = 1 / 2 ^ 240 := ⟨_, rfl⟩
-  have ε₀ : 0 < ε := by rw [hε]; positivity
   have le : (2 : ℝ) ^ (-500 : ℤ) * 2 ^ (257 : ℤ) ≤ ε := by
     have e : (1 : ℝ) / 2 ^ 240 = 2 ^ (-240 : ℤ) := by rw [zpow_neg, one_div]; rfl
     rw [hε, e, ← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -204,9 +192,7 @@ theorem ddMul_tiny (b : Build) {x y : DD ℝ} (h₁ : |x.hi| ≤ 2 ^ (-500 : ℤ
   -- each rounding at most doubles, and adds less than ε
   have up : ∀ {t T : ℝ}, |t| ≤ T → |b.rnd t| ≤ 2 * T + ε := fun {t T} h => by
     have r := b.rnd_err t
-    have a := abs_sub_abs_le_abs_sub (b.rnd t) t
-    have := abs_nonneg t
-    rw [U_val] at r; linarith
+    tri
   have upp : ∀ {n} {p q : ℝ}, |p * q| ≤ ε → |b.prod n p q| ≤ 3 * ε := fun {n p q} h => by
     unfold Machine.prod; split_ifs
     · linarith
@@ -247,14 +233,10 @@ theorem ddFactor_ge (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2
   obtain ⟨s₁, s₂, -, s₄, -⟩ := ddFactor_spec b p₁ q₁
   have hU := U_val
   have f₀ : 0 < o.factor := lt_of_lt_of_le (by positivity) s₄
-  have sv : |(b.ddFactor o).val| ≤ 1.00001 * o.factor := by
-    have := abs_sub_abs_le_abs_sub (b.ddFactor o).val o.factor
-    rw [abs_of_pos f₀] at this; norm_num at s₂ ⊢; linarith
+  have sv : |(b.ddFactor o).val| ≤ 1.00001 * o.factor := by tri
   have shi : 0.99999 * o.factor ≤ (b.ddFactor o).hi := by
     have h₁ := (abs_le.1 s₁.hi_near).1
-    have h₂ := (abs_le.1 s₂).1
-    rw [hU] at h₁
-    norm_num at h₁ h₂ ⊢; linarith
+    tri
   have big : (2 : ℝ) ^ (-1022 : ℤ) ≤ |3 / 2 * (b.ddFactor o).hi| := by
     rw [abs_of_pos (by linarith)]
     calc (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-256 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -272,14 +254,11 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
       ∧ (|v.val * o.factor| ≤ m + 0.412 → |(b.ddValueIndex o v).hi| ≤ 1.001 * m + 1 / 2) := by
   obtain ⟨s₁, s₂, s₃, s₄, s₅⟩ := ddFactor_spec b p₁ q₁
   have hU := U_val
-  have hη := η_pos
   have hη' := η_le_200
   set s := b.ddFactor o
   set f := o.factor with hf
   have f₀ : 0 < f := lt_of_lt_of_le (by positivity) s₄
-  have sv : |s.val| ≤ 1.00001 * f := by
-    have := abs_sub_abs_le_abs_sub s.val f
-    rw [abs_of_pos f₀] at this; norm_num at s₂ ⊢; linarith
+  have sv : |s.val| ≤ 1.00001 * f := by tri
   have sh := s₁.hi_le
   rw [hU] at sh
   have us : η ≤ 1e-40 := by norm_num at hη' ⊢; linarith
@@ -333,15 +312,12 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
       have vf : |v.val * f| ≤ 1.1e-50 := by
         have e : |v.val * f| = |v.val| * f := by rw [abs_mul, abs_of_pos f₀]
         have e' : |v.val * s.val| = |v.val| * |s.val| := abs_mul _ _
-        have sv' : 0.99 * f ≤ |s.val| := by
-          have := (abs_le.1 s₂).1; have := le_abs_self s.val
-          norm_num at *; linarith
+        have sv' : 0.99 * f ≤ |s.val| := by tri
         have : |v.val| * (0.99 * f) ≤ |v.val| * |s.val| := by gcongr
         rw [e]; rw [e'] at t₆; linarith
       have tv := abs_add_le (b.ddMul v s).hi (b.ddMul v s).lo
       refine ⟨1e-49, ?_, b.rnd_double _, ?_, fun _ => ?_, fun _ => ?_⟩
-      · have : |(b.ddMul v s).val| ≤ 2e-50 := by
-          change |(b.ddMul v s).hi + (b.ddMul v s).lo| ≤ _; linarith
+      · have : |(b.ddMul v s).val| ≤ 2e-50 := by tri
         exact (abs_sub _ _).trans (by linarith)
       · rw [U_val]; norm_num at t₅ ⊢; linarith
       · have : 0 ≤ m / 2 ^ 100 := by positivity
@@ -374,8 +350,7 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
     · change |b.rnd (v.lo * f)| ≤ U * |b.rnd (v.hi * f)| + U
       rw [hU] at *; linarith
     · rw [hU]; linarith
-    · have h₁ := hi'
-      have a₃ := abs_sub_abs_le_abs_sub (b.rnd (v.hi * f)) (v.hi * f)
+    · have a₃ := abs_sub_abs_le_abs_sub (b.rnd (v.hi * f)) (v.hi * f)
       have h₂ : |v.hi * f| ≤ (1 + 2 * U) * |v.val * f| := by
         rw [abs_mul, abs_mul, ← mul_assoc]; gcongr; exact hv.hi_le
       change |b.rnd (v.hi * f)| ≤ _
@@ -400,10 +375,7 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
       calc _ ≤ |v.val| * (25.7 / 2 ^ 106 * f) := by gcongr
         _ = _ := by ring
     rw [UU_val] at t₂
-    have err : |(b.ddMul v s).val - v.val * f| ≤ 33.8 / 2 ^ 106 * |v.val * f| + 8 * η := by
-      calc _ = |((b.ddMul v s).val - v.val * s.val) + v.val * (s.val - f)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by linarith [abs_nonneg (v.val * f)]
+    have err : |(b.ddMul v s).val - v.val * f| ≤ 33.8 / 2 ^ 106 * |v.val * f| + 8 * η := by tri
     have hi₁ := t₁.hi_le
     have hi₂ := t₁.val_le
     have k₁ := abs_sub_abs_le_abs_sub (b.ddMul v s).val (v.val * f)
@@ -413,8 +385,7 @@ theorem ddValueIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o
     refine ⟨_, err, t₁.hi, t₁.small.trans (by linarith [U_pos]), fun h' => ?_, fun hi' => ?_⟩
     · rw [hU]
       norm_num at k₂ err ⊢; linarith [abs_nonneg (b.ddMul v s).hi]
-    · have h₁ := hi'
-      linarith [abs_nonneg (v.val * f), abs_nonneg (b.ddMul v s).val]
+    · linarith [abs_nonneg (v.val * f), abs_nonneg (b.ddMul v s).val]
 
 /-- **The decision on a kernel's result**: what it decides is the rounded index of every value within 2^-54 of a notch of
 the true one. -/
@@ -426,8 +397,6 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
   obtain ⟨p₁, q₁, l₁, l₂, l₃, l₄⟩ := h
   obtain ⟨s₁, s₂, s₃, s₄, s₅⟩ := ddFactor_spec b p₁ q₁
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   have small := bound_small b hj
   have cge := ddFactor_ge b p₁ q₁
   change b.ddDecide _ _ _ _ _ _ _ _ _ = _ at hj
@@ -440,9 +409,6 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
   have m₂ : hi ≤ m := le_max_right _ _
   have m₀ : 0 ≤ m := by linarith
   -- the factor's high part
-  have sv : |s.val| ≤ 1.00001 * f := by
-    have := abs_sub_abs_le_abs_sub s.val f
-    rw [abs_of_pos f₀] at this; norm_num at s₂ ⊢; linarith
   have sh := s₁.hi_le
   rw [hU] at sh
   set c := b.rnd (3 / 2 * s.hi)
@@ -457,10 +423,9 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
     rw [abs_of_nonneg bc] at p₀
     have mar : 0 ≤ margin := by
       refine le_trans ?_ l₄
-      have := U_pos
       split_ifs <;> positivity
     have r₀ := (abs_le.1 (b.rnd_err (b.prod 0 bound c + margin))).1
-    rcases abs_cases (b.prod 0 bound c + margin) with ⟨e, _⟩ | ⟨e, _⟩ <;> rw [e, hU] at r₀ <;> rw [hU] at p₀ <;> linarith
+    rcases abs_cases (b.prod 0 bound c + margin) with ⟨e, _⟩ | ⟨e, _⟩ <;> rw [e, hU] at r₀ <;> rw [hU] at p₀ <;> tri
   have vy : |v.val * f - o.index y| ≤ 1.2 * (bound * f) := by
     rw [o.index_eq, ← sub_mul, abs_mul, abs_of_pos f₀]
     calc _ ≤ 1.2 * bound * f := by gcongr
@@ -484,13 +449,9 @@ theorem ddTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} 
       simp only [hi', true_and, not_not] at hrange
       have near₁ := abs_le.1 (b.nint_near t.hi)
       exact abs_le.2 ⟨by linarith [hrange.1], by linarith [hrange.2]⟩
-  have low : U * |t.lo| ≤ U * (1.001 * (m * U) + 2 * U) + 0.2 * (bound * f) := by
-    have : U * |t.hi| ≤ U * (1.001 * m + 1 / 2) := by gcongr
-    have : U * |t.lo| ≤ U * (1.001 * (m * U) + 2 * U) := by gcongr; linarith
-    linarith
+  have low : U * |t.lo| ≤ U * (1.001 * (m * U) + 2 * U) + 0.2 * (bound * f) := by tri
   refine ⟨cge, b₀, by split_ifs <;> positivity, by positivity, l₄, v₂, low, ?_⟩
-  have e : t.hi + t.lo - o.index y' = (t.val - v.val * f) + (v.val * f - o.index y) - (o.index y' - o.index y) := by
-    unfold DD.val; ring
+  have e : t.hi + t.lo - o.index y' = (t.val - v.val * f) + (v.val * f - o.index y) - (o.index y' - o.index y) := by tri
   rw [e]
   have v₆ := v₄ most
   refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
@@ -559,10 +520,7 @@ theorem quickIndex_near (b : Build) {o : Out} (p₁ : o.p < 2 ^ 256) (q₁ : o.q
   obtain ⟨r₁, r₂⟩ := quickIndex_parts b hd d₁ d₂
   refine ⟨t, ?_⟩
   rw [t]
-  calc _ = |(b.rnd (v.hi * o.factor) - v.hi * o.factor) + (b.rnd (v.lo * o.factor) - v.lo * o.factor)| := by
-        unfold DD.val; congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 /-- The decision on it. -/
 theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : ℝ} (h : QuickConsts o lo hi margin)
@@ -583,21 +541,16 @@ theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : �
     exact ⟨_, _, ddTry_input b (l₂ hd) s₁ b₀ (by rw [s₂]; exact hy) hr hj near⟩
   have e : b.quickPair o v = v := ite_eq_left hd
   rw [e]
-  have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   obtain ⟨t, -⟩ := quickIndex_near b p₁ q₁ hd d₁ d₂
   set f := o.factor with hf
   have f₀ : 0 < f := by have := o.hp; have := o.hq; rw [hf]; unfold Out.factor; positivity
   obtain ⟨r₁, r₂⟩ := quickIndex_parts b hd d₁ d₂
   rw [t]
   have lf : 5 * U * |v.lo * f| ≤ bound * f := by rw [abs_mul, abs_of_pos f₀, ← mul_assoc]; gcongr
-  have bf : 0 ≤ bound * f := by positivity
   refine ⟨0, 0, ddFactor_ge b p₁ q₁, b₀, le_rfl, le_rfl, by linarith [l₁ hd], b.rnd_double _, ?_, ?_⟩
   · have := abs_sub_abs_le_abs_sub (b.rnd (v.lo * f)) (v.lo * f)
     change U * |b.rnd (v.lo * f)| ≤ _
-    have : U * |b.rnd (v.lo * f)| ≤ U * (|v.lo * f| + 2 * U) := by gcongr; linarith
-    linarith
+    tri
   · have vy : |v.val * f - o.index y| ≤ 1.2 * (bound * f) := by
       rw [o.index_eq, ← sub_mul, abs_mul, abs_of_pos f₀]
       calc _ ≤ 1.2 * bound * f := by gcongr
@@ -608,7 +561,7 @@ theorem quickTry_input (b : Build) {o : Out} {inRange : Bool} {lo hi margin : �
     change |b.rnd (v.hi * f) + b.rnd (v.lo * f) - o.index y'| ≤ _
     rw [split]
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    linarith
+    tri
 
 /-! ## Past an end -/
 
@@ -629,8 +582,6 @@ theorem past_end {o : Out} {lo hi t I : ℝ} (hlo : lo + 256 ≤ o.first) (hhi :
   have m₂ : hi ≤ Machine.ddMost lo hi := le_max_right _ _
   set m := Machine.ddMost lo hi
   have m₀ : 0 ≤ m := by linarith
-  have hη := η_le_200
-  have hη₀ := η_pos
   have p₁ := abs_le.1 (b.rnd_err (m / 2 ^ 50))
   rw [abs_of_nonneg (by positivity : (0 : ℝ) ≤ m / 2 ^ 50), U_val] at p₁
   set p := b.rnd (m / 2 ^ 50)
@@ -639,18 +590,18 @@ theorem past_end {o : Out} {lo hi t I : ℝ} (hlo : lo + 256 ≤ o.first) (hhi :
   have s₀ : ∀ x : ℝ, |x| ≤ 2 * m + 1 → |b.rnd x - x| ≤ U * (2 * m + 1) + η := fun x hx =>
     (b.rnd_err x).trans (by gcongr)
   rcases h with h | h
-  · have e := abs_le.1 (s₀ (lo - p) (by rw [abs_le]; norm_num at p₁ ⊢; constructor <;> linarith))
+  · have e := abs_le.1 (s₀ (lo - p) (by rw [abs_le]; norm_num at p₁ ⊢; constructor <;> tri))
     left
     rw [hU] at e n₁ n₂
     norm_num at p₁ e
-    refine ⟨by linarith, ?_⟩
-    rcases abs_cases t with ⟨a, _⟩ | ⟨a, _⟩ <;> rw [a] at n₁ n₂ <;> linarith
-  · have e := abs_le.1 (s₀ (hi + p) (by rw [abs_le]; norm_num at p₁ ⊢; constructor <;> linarith))
+    refine ⟨by tri, ?_⟩
+    rcases abs_cases t with ⟨a, _⟩ | ⟨a, _⟩ <;> rw [a] at n₁ n₂ <;> tri
+  · have e := abs_le.1 (s₀ (hi + p) (by rw [abs_le]; norm_num at p₁ ⊢; constructor <;> tri))
     right
     rw [hU] at e n₁ n₂
     norm_num at p₁ e
-    refine ⟨by linarith, ?_⟩
-    rcases abs_cases t with ⟨a, _⟩ | ⟨a, _⟩ <;> rw [a] at n₁ n₂ <;> linarith
+    refine ⟨by tri, ?_⟩
+    rcases abs_cases t with ⟨a, _⟩ | ⟨a, _⟩ <;> rw [a] at n₁ n₂ <;> tri
 
 /-- Where `ddPast` answers, the rounded index lies past an end, and it stores that end. -/
 theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) (q₁ : o.q < 2 ^ 256) (hlo : lo + 256 ≤ o.first)
@@ -676,7 +627,7 @@ theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) 
         _ ≤ _ := by gcongr
     have h₅ := (abs_le.1 (b.rnd_err (bound * c))).1
     rw [abs_of_nonneg (le_trans (by positivity) h₄), U_val] at h₅
-    have hη := η_le_200; have := η_pos
+    have hη := η_le_200
     norm_num at hη h₅; linarith
   have near : |b.rnd (b.ddValueIndex o v).val - o.index y| ≤ 100 + U * |b.rnd (b.ddValueIndex o v).val| := by
     have r := b.rnd_err (b.ddValueIndex o v).val
@@ -692,10 +643,9 @@ theorem ddPast_sound (b : Build) {o : Out} {lo hi : ℝ} (p₁ : o.p < 2 ^ 256) 
       = (b.ddValueIndex o v).val - o.index y by ring] at *
     rw [show b.rnd (b.ddValueIndex o v).val - (b.ddValueIndex o v).val + ((b.ddValueIndex o v).val - o.index y)
       = b.rnd (b.ddValueIndex o v).val - o.index y by ring] at this
-    have hη := η_le_200; have hη₀ := η_pos
+    have hη := η_le_200
     norm_num at hη h₂
-    have h₂' : |b.rnd (b.ddValueIndex o v).val| ≤ 1267650600228229401496703205376 := h₂
-    rw [U_val] at *; linarith
+    tri
   change Stored.slot (if b.rnd (b.ddValueIndex o v).val < lo then _ else _) = s at hs
   rcases past_end hlo hhi near b h₁ with ⟨h₄, h₅⟩ | ⟨h₄, h₅⟩
   · rw [ite_eq_left h₄] at hs; exact ⟨hp, .inl ⟨hs.symm, h₅⟩⟩

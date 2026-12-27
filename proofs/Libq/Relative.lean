@@ -61,7 +61,6 @@ theorem one_add (h : Rel x y k) {c : ℝ} (hc : y ≤ c * (1 + y)) : Rel (1 + x)
 theorem mul (h : Rel x y k) (h' : Rel z w j) (hk : k ≤ 1000) (hj : j ≤ 1000) : Rel (x * z) (y * w) (k + j + 0.001) := by
   have y₀ := h.pos; have w₀ := h'.pos; have U₀ := U_pos
   refine ⟨mul_pos y₀ w₀, ?_⟩
-  have e : x * z - y * w = (x - y) * w + (z - w) * y + (x - y) * (z - w) := by ring
   have h₁ : |(x - y) * w| ≤ k * U * y * w := by rw [abs_mul, abs_of_pos w₀]; gcongr; exact h.err
   have h₂ : |(z - w) * y| ≤ j * U * w * y := by rw [abs_mul, abs_of_pos y₀]; gcongr; exact h'.err
   have h₃ : |(x - y) * (z - w)| ≤ 1.2e-13 * y * (j * U * w) := by rw [abs_mul]; gcongr; exacts [h.small hk, h'.err]
@@ -69,9 +68,7 @@ theorem mul (h : Rel x y k) (h' : Rel z w j) (hk : k ≤ 1000) (hj : j ≤ 1000)
     calc _ = (1.2e-13 * j) * (U * (y * w)) := by ring
       _ ≤ 0.001 * (U * (y * w)) := by gcongr; linarith
       _ = _ := by ring
-  rw [e]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-  linarith
+  tri
 
 theorem inv (h : Rel x y k) (hk : k ≤ 1000) : Rel x⁻¹ y⁻¹ (k + 0.001) := by
   have y₀ := h.pos; have x₀ := h.pos' hk; have U₀ := U_pos; have k₀ := h.nonneg
@@ -83,9 +80,8 @@ theorem inv (h : Rel x y k) (hk : k ≤ 1000) : Rel x⁻¹ y⁻¹ (k + 0.001) :=
   rw [this]
   calc |x - y| ≤ k * U * y := h.err
     _ ≤ (k + 0.001) * U * (0.9999999 * y) := by
-      have : 0 ≤ U * y := by positivity
       have : k * (U * y) ≤ 1000 * (U * y) := by gcongr
-      linarith
+      tri
     _ ≤ _ := by gcongr
 
 theorem div (h : Rel x y k) (h' : Rel z w j) (hk : k ≤ 999) (hj : j ≤ 999) : Rel (x / z) (y / w) (k + j + 0.002) := by
@@ -192,27 +188,20 @@ theorem bounds (h : RelDD x y k) (hk : k ≤ 1000) :
 theorem addOne (b : Build) (o : x.Ok) (h₀ : 0 ≤ x.hi) (y₀ : 0 ≤ y) (hk : k ≤ 1000) (e : |x.val - y| ≤ k * (U * U) * (1 + y)) :
     RelDD (b.ddAddOne x 1) (1 + y) (k + 2.02) := by
   have one : IsDouble (1 : ℝ) := by simpa using isDouble_int (n := 1) (by norm_num)
-  have U₀ : 0 < U * U := mul_pos U_pos U_pos
   have s : k * (U * U) * (1 + y) ≤ 1e-27 * (1 + y) := by
     gcongr
-    calc k * (U * U) ≤ 1000 * 1e-31 := by gcongr; exact UU_le
-      _ ≤ _ := by norm_num
+    tri
   have v₀ := DD.val_nonneg o h₀
   obtain ⟨-, h₂⟩ := DD.hi_bounds o v₀
   obtain ⟨c₁, c₂⟩ := b.ddAddOne_err o one (by
     rw [abs_one, abs_of_nonneg h₀, abs_of_pos (by linarith)]; linarith [Build.slack_pos])
   rw [abs_one, abs_of_nonneg h₀] at c₂
-  have top : x.hi + 1 ≤ 1.001 * (1 + y) := by linarith [(abs_le.1 e).2]
-  have t : U * U * (x.hi + 1) ≤ U * U * (1.001 * (1 + y)) := by gcongr
-  have p : 0 ≤ U * U * (1 + y) := by positivity
   refine ⟨c₁, by linarith, ?_⟩
-  calc |(b.ddAddOne x 1).val - (1 + y)| = |((b.ddAddOne x 1).val - (x.val + 1)) + (x.val - y)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 theorem mul (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (hj : j ≤ 1000) (big : 1 / 2 ^ 250 ≤ y * w) :
     RelDD (b.ddMul x z) (y * w) (k + j + 8.05) := by
-  have y₀ := h.pos; have w₀ := h'.pos; have U₀ : 0 < U * U := mul_pos U_pos U_pos
+  have y₀ := h.pos; have w₀ := h'.pos
   obtain ⟨c₁, c₂⟩ := b.ddMul_err h.ok h'.ok
   obtain ⟨-, -, p₁, p₂⟩ := h.bounds hk
   obtain ⟨-, -, q₁, q₂⟩ := h'.bounds hj
@@ -228,24 +217,16 @@ theorem mul (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (
     have e₁ : η ≤ 1 / 2 ^ 250 * (1 / 2 ^ 250) := by
       have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
       rw [e, ← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    have e₂ : 8 * (1 / 2 ^ 250) ≤ 0.001 * (U * U) := by rw [UU_val]; norm_num
-    calc 8 * η ≤ 8 * (1 / 2 ^ 250 * (1 / 2 ^ 250)) := by gcongr
-      _ = 8 * (1 / 2 ^ 250) * (1 / 2 ^ 250) := by ring
-      _ ≤ _ := by gcongr
-  have e : (b.ddMul x z).val - y * w = ((b.ddMul x z).val - x.val * z.val) + (x.val - y) * w + (z.val - w) * y + (x.val - y) * (z.val - w) := by ring
+    tri
   have h₁ : |(x.val - y) * w| ≤ k * (U * U) * y * w := by rw [abs_mul, abs_of_pos w₀]; gcongr; exact h.err
   have h₂ : |(z.val - w) * y| ≤ j * (U * U) * w * y := by rw [abs_mul, abs_of_pos y₀]; gcongr; exact h'.err
   have h₃ : |(x.val - y) * (z.val - w)| ≤ 1e-27 * y * (j * (U * U) * w) := by rw [abs_mul]; gcongr; exacts [h.small hk, h'.err]
   have h₄ : 1e-27 * y * (j * (U * U) * w) ≤ 0.001 * (U * U) * (y * w) := by
     calc _ = 1e-27 * j * (U * U * (y * w)) := by ring
-      _ ≤ 0.001 * (U * U * (y * w)) := by gcongr; linarith
+      _ ≤ 0.001 * (U * U * (y * w)) := by gcongr; tri
       _ = _ := by ring
-  have h₅ : 8.02 * (U * U) * (|x.hi| * |z.hi|) ≤ 8.02 * (U * U) * (1.00001 * (y * w)) := by gcongr
-  have p : 0 ≤ U * U * (y * w) := by positivity
   refine ⟨c₁, yw, ?_⟩
-  rw [e]
-  refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-  linarith
+  tri
 
 theorem sqrt (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hy : 1 / 2 ^ 250 ≤ y) : RelDD (b.ddSqrt x) (√y) (0.5006 * k + 5.31) := by
   have y₀ := h.pos; have U₀ : 0 < U * U := mul_pos U_pos U_pos
@@ -267,38 +248,24 @@ theorem sqrt (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hy : 1 / 2 ^ 250 �
       _ ≤ _ := by norm_num
   have rh : r.hi ≤ 1.001 * √y := by
     have UU := UU_le
-    have a₁ := (abs_le.1 r₃).2
-    have a₂ := (abs_le.1 near).2
-    have a₃ : 5.3 * (U * U) * r.hi ≤ 1e-20 * r.hi := by gcongr; linarith
     obtain ⟨b₁, b₂⟩ := DD.hi_bounds r₁ (DD.val_nonneg r₁ r₂.le)
-    linarith
-  have t : U * U * r.hi ≤ U * U * (1.001 * √y) := by gcongr
-  have p : 0 ≤ U * U * √y := by positivity
+    tri
   refine ⟨r₁, S₀, ?_⟩
   calc |r.val - √y| = |(r.val - √x.val) + (√x.val - √y)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+    _ ≤ _ := by tri
 
 /-- `add_positive`, whose operands' errors count against the sum. -/
 theorem addPos (b : Build) (ox : x.Ok) (oz : z.Ok) (x₀ : 0 ≤ x.hi) (z₀ : 0 ≤ z.hi) (s₀ : 0 < y + w) (hk : k ≤ 1000)
     (e : |x.val - y| + |z.val - w| ≤ k * (U * U) * (y + w)) : RelDD (b.ddAddPos x z) (y + w) (k + 3.02) := by
-  have U₀ : 0 < U * U := mul_pos U_pos U_pos
   obtain ⟨c₁, c₂⟩ := b.ddAddPos_err ox oz x₀ z₀
   obtain ⟨-, h₁⟩ := DD.hi_bounds ox (DD.val_nonneg ox x₀)
   obtain ⟨-, h₂⟩ := DD.hi_bounds oz (DD.val_nonneg oz z₀)
   have s : k * (U * U) * (y + w) ≤ 1e-27 * (y + w) := by
     gcongr
-    calc k * (U * U) ≤ 1000 * 1e-31 := by gcongr; exact UU_le
-      _ ≤ _ := by norm_num
-  have top : x.hi + z.hi ≤ 1.0001 * (y + w) := by
-    have := le_abs_self (x.val - y); have := le_abs_self (z.val - w)
-    linarith
-  have t : U * U * (x.hi + z.hi) ≤ U * U * (1.0001 * (y + w)) := by gcongr
-  have p : 0 ≤ U * U * (y + w) := by positivity
+    tri
   refine ⟨c₁, s₀, ?_⟩
-  calc |(b.ddAddPos x z).val - (y + w)| = |((b.ddAddPos x z).val - (x.val + z.val)) + ((x.val - y) + (z.val - w))| := by congr 1; ring
-    _ ≤ _ := (abs_add_le _ _).trans (add_le_add le_rfl (abs_add_le _ _))
-    _ ≤ _ := by linarith
+  tri
 
 theorem log (h : RelDD x y k) (hk : k ≤ 1000) : |Real.log x.val - Real.log y| ≤ 1.0011 * k * (U * U) := by
   have y₀ := h.pos; have x₀ : 0 < x.val := by linarith [(h.bounds hk).1]
@@ -307,8 +274,7 @@ theorem log (h : RelDD x y k) (hk : k ≤ 1000) : |Real.log x.val - Real.log y| 
   have d : |(x.val - y) / y| ≤ k * (U * U) := by rw [abs_div, abs_of_pos y₀, div_le_iff₀ y₀]; exact h.err
   rw [e]
   refine (abs_log_le (d.trans ?_)).trans (by linarith)
-  calc k * (U * U) ≤ 1000 * 1e-31 := by have := U_pos; gcongr; exact UU_le
-    _ ≤ _ := by norm_num
+  tri
 
 end RelDD
 

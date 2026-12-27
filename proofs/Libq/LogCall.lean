@@ -45,7 +45,6 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
   have Bd : IsDouble (b.expBound Rel |v|) := b.rnd_double _
   set B := b.expBound Rel |v|
   have tiny : 1000 * η ≤ 2 ^ (-500 : ℤ) := Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
-  have hη := η_pos
   have Rv : 1.17 * ((logRel N : ℚ) : ℝ) * |v| ≤ 1.1712 * (Rel * |v|) := by
     calc _ ≤ 1.17 * (1.001 * Rel) * |v| := by gcongr
       _ ≤ _ := by have : 0 ≤ Rel * |v| := by positivity
@@ -53,9 +52,9 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
   have Uv : 5 * (U * |v|) ≤ Rel * |v| := by
     calc _ = 5 * U * |v| := by ring
       _ ≤ _ := by gcongr
-  have B₁ : U * |v| ≤ B := by linarith
+  have B₁ : U * |v| ≤ B := by tri
   rcases hb with ⟨rfl, rfl⟩ | ⟨hi, rfl⟩
-  · exact ⟨vd, t₁, B₁, by linarith⟩
+  · exact ⟨vd, t₁, B₁, by tri⟩
   · rw [abs_of_pos x₀] at hi
     unfold Machine.logSlopeBound
     rw [abs_of_pos x₀]
@@ -84,9 +83,7 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
       set δ := (x - x') / x' with hδ
       have d : |δ| ≤ 1 / 2 ^ 50 := by
         rw [hδ, abs_div, abs_of_pos x₀, div_le_iff₀ x₀, abs_sub_comm]; exact hi
-      have xp : 0 < x := by
-        have := (abs_le.1 hi).2
-        linarith
+      have xp : 0 < x := by tri
       have : log x' - log x = -log (1 + δ) := by
         rw [show 1 + δ = x / x' by rw [hδ]; field_simp; ring, log_div xp.ne' x₀.ne']; ring
       rw [this, abs_neg]
@@ -97,16 +94,10 @@ theorem log_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x x'
         _ ≤ _ := b.rnd_mono (by linarith)
     have s := (abs_le.1 (b.rnd_err (B + Q))).1
     rw [abs_of_nonneg (by linarith [(lt_of_lt_of_le (by positivity) t₁ : 0 < B)])] at s
-    have small : η ≤ 1 / 2 ^ 50 * 0.0001 := by
-      have : 1000000 * η ≤ U * U := Build.η_le_U
-      rw [U_val] at this; norm_num at this ⊢; linarith
     refine ⟨vd, t₁.trans ge, B₁.trans ge, ?_⟩
-    have tri : |v - log x| ≤ |v - log x'| + |log x' - log x| := by
-      calc |v - log x| = |(v - log x') + (log x' - log x)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
     generalize (1 : ℝ) / 2 ^ 50 = c at *
     rw [U_val] at *
-    linarith
+    tri
 
 /-- ln of a fraction with a denominator below 2^64 is 0 or at least 2^-65 from 0. -/
 theorem log_far {x : ℚ} (hx : 0 < x) (h1 : x ≠ 1) (hd : x.den < 2 ^ 64) : 1 / 2 ^ 65 ≤ |log x| := by
@@ -123,8 +114,7 @@ theorem log_far {x : ℚ} (hx : 0 < x) (h1 : x ≠ 1) (hd : x.den < 2 ^ 64) : 1 
   rcases lt_or_gt_of_ne (show (x : ℝ) ≠ 1 by exact_mod_cast h1) with h | h
   · have := log_le_sub_one_of_pos x₀
     rw [abs_of_neg (by linarith)] at far
-    rw [abs_of_neg (log_neg x₀ h)]
-    linarith
+    tri
   · have := one_sub_inv_le_log_of_pos x₀
     rw [abs_of_pos (by linarith)] at far
     rw [abs_of_pos (log_pos h)]
@@ -132,9 +122,7 @@ theorem log_far {x : ℚ} (hx : 0 < x) (h1 : x ≠ 1) (hd : x.den < 2 ^ 64) : 1 
     rcases le_total (x : ℝ) 2 with h2 | h2
     · have : 1 - (x : ℝ)⁻¹ = (x - 1) / x := by field_simp
       rw [this, le_div_iff₀ x₀]
-      calc (1 : ℝ) / 2 ^ 65 * x ≤ 1 / 2 ^ 65 * 2 := by gcongr
-        _ = 1 / 2 ^ 64 := by norm_num
-        _ ≤ _ := far
+      tri
     · have : (x : ℝ)⁻¹ ≤ 1 / 2 := by rw [one_div]; gcongr
       linarith
 
@@ -198,7 +186,6 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
   unfold ddLogAttemptBound
   dsimp only
   have hU := U_val
-  have hη := η_pos
   have ηs : η ≤ 1 / 2 ^ 250 := by
     rw [one_div, ← zpow_natCast, ← zpow_neg]; unfold η; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
@@ -239,7 +226,6 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
       _ ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num))
   rw [iX, Xa, hU] at s₅
   rw [Xa]
-  have iX₀ : 0 < 1 / X.hi := by positivity
   obtain ⟨s₆, s₇⟩ := abs_le.1 s₅
   set s := b.rnd (1 / X.hi)
   have sP : 0 ≤ s := by linarith
@@ -281,7 +267,6 @@ theorem ddLog_result (b : Build) (size : DdLogSize) {x : ℚ} (x₃ : 1 / 2 ^ 64
     _ ≤ _ := abs_add_le _ _
     _ ≤ _ := by linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **log stores the same result in every build**, for every input from 2^-64 to 2^64, where the start precision `W`
 resolves the notch with 8 bits to spare (`start_bits`), on the tiers as in `trig_determinism`: `dbl` for the double one,
 where the input's denominator has 64 bits, and `dd` for the double-double one; there a double x goes to the quick kernel
@@ -361,9 +346,8 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       _ ≤ 40 * 2 ^ (-72 : ℤ) := by gcongr <;> [norm_num; omega]
       _ ≤ _ := by norm_num
   have g₂ : g * o.factor ≤ 40 / 2 ^ 65 := by
-    calc g * o.factor ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-      _ ≤ 40 * 2 ^ (-65 : ℤ) := by gcongr <;> [norm_num; omega]
+    calc g * o.factor ≤ 40 * 2 ^ (-((4 * W + 8 : ℕ) : ℤ)) * o.factor := by gcongr
+      _ ≤ 40 * 2 ^ (-65 : ℤ) := width_le hf' (by norm_num) (by omega)
       _ ≤ _ := by norm_num
   have ne : a.error ≠ 2 ^ 64 - 1 := by omega
   have capStep : (⟨a, (quick (4 * W)).quick, (quick (4 * W)).K, (quick (4 * W)).Q, (quick (4 * W)).shift, false⟩ : Step)
@@ -401,12 +385,7 @@ theorem log_determinism {o : Out} {x : ℚ} (hx : 0 < x) {bits W : ℕ} (hb : 1 
       rw [← hg]
       set B := logAttemptBound b size x rd
       set v := b.logValue size.N (rd.double b x)
-      have : |log x| ≤ |v| + |v - log x| := by
-        calc |log x| = |v - (v - log x)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      have : U * |log x| ≤ 1.01 * B := by
-        have : 0 < B := lt_of_lt_of_le (by positivity) k₂
-        rw [U_val] at *; linarith
+      have : U * |log x| ≤ 1.01 * B := by tri
       refine le_of_mul_le_mul_right ?_ f₀
       have : U * (1 / 4) ≤ 1.01 * B * o.factor := by
         calc U * (1 / 4) ≤ U * (|log x| * o.factor) := by have := U_pos; gcongr

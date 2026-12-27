@@ -87,8 +87,7 @@ theorem sinApprox_near {j : ℕ} (hj : j ≤ 64) : |(sinApprox j : ℝ) - sin (j
   have j₁ : (j : ℝ) ≤ 64 := by exact_mod_cast hj
   set x : ℚ := (j : ℚ) * (355 / 113) / 128 with hx
   have xv : (x : ℝ) = j * (355 / 113) / 128 := by rw [hx]; push_cast; ring
-  have x₁ : |(x : ℝ)| ≤ 1.6 := by
-    rw [xv, abs_of_nonneg (by positivity)]; nlinarith
+  have x₁ : |(x : ℝ)| ≤ 1.6 := by tri
   have s₁ := sin_sub_sinSum 7 (x : ℝ)
   have s₂ : |(x : ℝ)| ^ (2 * 7 + 3) / ((2 * 7 + 3).factorial : ℝ) ≤ 1e-9 := by
     calc _ ≤ (1.6 : ℝ) ^ (2 * 7 + 3) / ((2 * 7 + 3).factorial : ℝ) := by gcongr
@@ -102,10 +101,7 @@ theorem sinApprox_near {j : ℕ} (hj : j ≤ 64) : |(sinApprox j : ℝ) - sin (j
       _ ≤ _ := by norm_num
   unfold sinApprox
   rw [sinSum_cast, ← hx]
-  rw [abs_sub_comm] at s₁
-  calc _ = |(sinSum 8 (x : ℝ) - sin x) + (sin (x : ℝ) - sin (j * (π / 128)))| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 /-- The step's reach, and what an index k leaves for m: [(k − ½)/128, (k + ½)/128] with the rounding, up to √½. -/
 def stepDelta : ℚ := 171 / 10000

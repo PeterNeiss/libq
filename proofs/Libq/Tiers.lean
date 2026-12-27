@@ -102,10 +102,8 @@ theorem dd_answer {c : Call} {o : Out} {inRange : Bool} (hr : inRange = true →
     rw [abs_sub_comm] at r'
     rw [sub_neg_eq_add, abs_neg] at r''
     change |t.hi| - |t.lo| ≤ |t.val| at r''
-    have hη := η_le_200; have hη₀ := η_pos
     have hU := U_val
-    have big : |t.hi| ≤ 1.001 * (1.01 * 2 ^ 100) + 1 / 2 := by
-      rw [U_val] at r e₃; norm_num at hη h₂ ⊢; linarith
+    have big : |t.hi| ≤ 1.001 * (1.01 * 2 ^ 100) + 1 / 2 := by tri
     have d := e₄ big
     refine d.trans ?_
     rw [hU]; split_ifs <;> norm_num
@@ -230,8 +228,7 @@ theorem every_tier_and {c : Call} {o : Out} {inRange : Bool} (hr : inRange = tru
   · exact .inl h
   · obtain ⟨j, h₁, h₂⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨⟨k₁, k₂, k₃, k₄⟩, deep⟩ := double hb b j hp h₁
-    have : (0 : ℝ) < bound b := lt_of_lt_of_le (by positivity) k₂
-    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by linarith⟩, fun hz => ?_, j, h₁, h₂⟩
+    refine .inr ⟨.double inRange (value b) (bound b), ⟨hr, ho hb, k₁, k₂, k₃, by tri⟩, fun hz => ?_, j, h₁, h₂⟩
     rcases deep hz with ⟨s, hs, hf, hd⟩ | hg
     · exact .inl ⟨s, hs, settles hf hd⟩
     · exact .inr hg
@@ -315,7 +312,6 @@ theorem DdReading.rel_cases (rd : DdReading) : rd.rel = 0 ∨ ((rd.rel : ℚ) : 
 theorem ddInputBound_ge (b : Build) (rd : DdReading) {bound x slope : ℝ} (hs : 0 ≤ slope)
     (h₀ : 500 * η * (1 + slope) ≤ bound) :
     0.99 * (bound + ((rd.rel : ℚ) : ℝ) * |x| * slope) ≤ b.ddInputBound rd bound x slope := by
-  have hU := U_val
   have hη := η_pos
   have ηs : 0 ≤ η * slope := by positivity
   unfold Machine.ddInputBound
@@ -329,11 +325,9 @@ theorem ddInputBound_ge (b : Build) (rd : DdReading) {bound x slope : ℝ} (hs :
     have a₃ := prod_ge b 33 a₂ hs
     have a₄ : (r * (1 - U) - η) * slope ≤ b.rnd r * slope := by gcongr
     have rs : 0 ≤ r * slope := by positivity
-    have p₀ : 0.999 * (r * slope) - 2 * (η * slope) - 2 * η ≤ b.prod 33 (b.rnd r) slope := by
-      rw [hU] at *; linarith
-    have s₀ : 0 ≤ bound + b.prod 33 (b.rnd r) slope := by linarith
+    have s₀ : 0 ≤ bound + b.prod 33 (b.rnd r) slope := by tri
     have a₅ := rnd_ge b s₀
-    rw [hU] at a₅; linarith
+    tri
 
 /-! ## The shared shape of a function
 
@@ -374,11 +368,7 @@ theorem fp_result (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {f : �
         _ ≤ _ := b.rnd_mono (by linarith)
     have a₄ := rnd_ge b (by linarith : 0 ≤ B + b.prod 12 (b.rnd X) slope)
     refine ⟨hv, h₀.trans ge, hU.trans ge, ?_⟩
-    have tri : |v - f x| ≤ |v - f (b.inputDouble p q j)| + |f (b.inputDouble p q j) - f x| := by
-      calc _ = |(v - f (b.inputDouble p q j)) + (f (b.inputDouble p q j) - f x)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    generalize (2 : ℝ) ^ (-500 : ℤ) = t at *
-    rw [U_val] at *; linarith
+    tri
 
 /-- The input's part of the bound, for an input that is no double exactly. -/
 theorem fpInputBound_input (b : Build) {rd : Reading} (h : rd ≠ .exact) {B x slope : ℝ} (s₀ : 0 ≤ slope)
@@ -421,12 +411,8 @@ theorem dd_result (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {f : 
   obtain ⟨-, r₂, -⟩ := ddRead_near b hrd
   have m := move r₂
   have g := ddInputBound_ge b rd (x := (b.ddRead (x : ℝ) rd).hi) hs hη
-  have ρ₀ := (abs_nonneg _).trans r₂
-  have ρs := mul_nonneg ρ₀ hs
-  refine ⟨hv, by linarith, ?_⟩
-  calc |v.val - f x| = |(v.val - f (b.ddRead x rd).val) + (f (b.ddRead x rd).val - f x)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  refine ⟨hv, by tri, ?_⟩
+  tri
 
 /-- Which fast tiers take a call, how each reads the input, and what the code fixes for the output. -/
 structure TierUse (o : Out) (x : ℚ) (W : ℕ) where
@@ -497,9 +483,8 @@ theorem QuickParts.Near.pair {v : QuickParts ℝ} {y E L : ℝ} (h : v.Near y E 
   have t := abs_add_le (v.p + (v.a * v.e + v.r) - y) (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r))
   rw [show v.p + (v.a * v.e + v.r) - y + (b.rnd (v.a * v.e + v.r) - (v.a * v.e + v.r))
     = v.p + b.rnd (v.a * v.e + v.r) - y by ring] at t
-  have n : 0 ≤ U * |v.r| := by have := U_pos; positivity
   change |v.p + b.rnd (v.a * v.e + v.r) - y| ≤ _
-  linarith
+  tri
 
 /-- An answer of a quick kernel, as a pair or in parts. -/
 theorem quick_kernel_answer {c : Call} {o : Out} {inside : Bool} (hin : inside = true → o.Holds c.y)
@@ -510,20 +495,12 @@ theorem quick_kernel_answer {c : Call} {o : Out} {inside : Bool} (hin : inside =
     (hs : b.ddAnswer o inside lo hi qMargin (b.quickPair o (b.pairOf v)) qBound = some s ∨ b.partsAnswer o inside limit v = some s) :
     ∃ a : Attempt, a.Proved o c.y ∧ (c.exact = none → o.Resolves c.steps c.y)
       ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s := by
-  have hU := U_val
-  have hη := η_pos
   rcases hs with hs | hs
   · have r := b.rnd_err (v.a * v.e + v.r)
     have k := near.rest
     refine quick_answer hin narrow b h hlo hhi near.p (b.rnd_double _) ?_ h₂ hs
     change 5 * U * |b.rnd (v.a * v.e + v.r)| ≤ _
-    have := abs_sub_abs_le_abs_sub (b.rnd (v.a * v.e + v.r)) (v.a * v.e + v.r)
-    have m : |b.rnd (v.a * v.e + v.r)| ≤ (1 + U) * L + η := by
-      have : U * |v.a * v.e + v.r| ≤ U * L := by gcongr
-      linarith
-    have L₀ : 0 ≤ L := (abs_nonneg _).trans k
-    calc _ ≤ 5 * U * ((1 + U) * L + η) := by gcongr
-      _ ≤ _ := by rw [hU] at h₁ ⊢; norm_num at h₁ ⊢; linarith
+    tri
   · have hd : o.Dyadic := by
       unfold Machine.partsAnswer at hs
       split_ifs at hs with hd
@@ -619,6 +596,22 @@ theorem decide_near_zero {o : Out} {y : ℝ} {a : Approx} (hh : a.Holds y) (ne :
   rw [lo, hi]
   split_ifs <;> simp_all
 
+/-- An interval at the scale 2^s is narrow in notches: the output has at most 2^(W - 9) of them in 1. -/
+theorem width_le {W s : ℕ} {f k : ℝ} {t : ℤ} (hf : f ≤ 2 ^ ((W : ℤ) - 9)) (hk : 0 ≤ k) (h : (W : ℤ) - 9 ≤ s + t) :
+    k * 2 ^ (-(s : ℤ)) * f ≤ k * 2 ^ t := by
+  calc _ ≤ k * (2 : ℝ) ^ (-(s : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
+    _ = k * 2 ^ (-(s : ℤ) + ((W : ℤ) - 9)) := by rw [mul_assoc, ← zpow_add₀ (by norm_num)]
+    _ ≤ _ := by gcongr <;> [norm_num; omega]
+
+/-- An interval at the scale 2^s is below 2^-n. -/
+theorem width_lt {n s : ℕ} (h : n + 9 ≤ s) : 400 * (2 : ℝ) ^ (-(s : ℤ)) < 1 / 2 ^ n := by
+  have : (512 : ℝ) * 2 ^ n ≤ 2 ^ s := by
+    calc _ = (2 : ℝ) ^ (n + 9) := by rw [pow_add]; norm_num; ring
+      _ ≤ _ := pow_le_pow_right₀ (by norm_num) h
+  have P : (0 : ℝ) < 2 ^ n := by positivity
+  rw [zpow_neg, zpow_natCast, ← div_eq_mul_inv, div_lt_div_iff₀ (by positivity) P]
+  linarith
+
 /-- For functions with a relative error that also reach 0: an interval of at most 2^-59.6 of a notch resolves them, if it
 keeps the value's sign where the double tier is in use. -/
 theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ} {value bound : Build → ℝ}
@@ -635,12 +628,7 @@ theorem resolves_far {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
   · -- away from 0 the kernel's bound is far wider than the error
     refine .inr ⟨hh, ne, fun _ b => ?_, fun _ => half⟩
     obtain ⟨-, k₂, k₃, k₄⟩ := kernel hb b
-    have : |y| ≤ |value b| + |value b - y| := by
-      calc |y| = |value b - (value b - y)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    have : U * |y| ≤ 1.01 * bound b := by
-      have : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
-      rw [U_val] at *; linarith
+    have : U * |y| ≤ 1.01 * bound b := by tri
     refine le_of_mul_le_mul_right ?_ f₀
     have : U * (1 / 4) ≤ 1.01 * bound b * o.factor := by
       calc U * (1 / 4) ≤ U * (|y| * o.factor) := by have := U_pos; gcongr

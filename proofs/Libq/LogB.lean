@@ -172,8 +172,7 @@ theorem logB_move (ten : Bool) {x x' X : ℝ} (hx : 0 < x) (h : |x' - x| ≤ X) 
     rw [div_le_iff₀ hx]; linarith
   have m := abs_log_le small
   rw [← sub_div, abs_div, abs_of_pos lp, e, div_mul_eq_mul_div, div_le_div_iff_of_pos_right lp]
-  have : 0 ≤ X / x := (abs_nonneg _).trans d
-  linarith
+  tri
 
 set_option maxHeartbeats 1000000 in
 theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) (x₄ : (x : ℝ) ≤ 2 ^ 64)
@@ -239,13 +238,10 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
     push_cast at q'
     have e := lnBQ_err ten (S := 100) (by norm_num)
     have P : (0 : ℝ) < 2 ^ 100 := by positivity
-    have near : |lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100| ≤ 1 / 2 ^ 100 := by
-      rw [abs_sub_comm, div_sub' P.ne', abs_div, abs_of_pos P, mul_comm]; gcongr
+    have near : |lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100| ≤ 1 / 2 ^ 100 := by tri
     have m := abs_mul_le (by rw [abs_of_pos cp] : |c| ≤ c) near
     have ε₀ : 1 / 2 ^ 57 ≤ ε := by rw [hε]; split_ifs <;> norm_num
-    have k : |c * lnB ten - 1| ≤ ε + c * (1 / 2 ^ 100) := by
-      calc _ = |(c * ((lnBQ ten 100 : ℝ) / 2 ^ 100) - 1) + c * (lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add q' m)
+    have k : |c * lnB ten - 1| ≤ ε + c * (1 / 2 ^ 100) := by tri
     have e' : c - 1 / lnB ten = (c * lnB ten - 1) / lnB ten := by field_simp
     rw [e', abs_div, abs_of_pos lp, div_le_iff₀ lp]
     refine k.trans ?_
@@ -330,8 +326,7 @@ theorem logB_kernel (b : Build) {ten : Bool} (size : LogBSize ten) {x : ℚ} (x�
   rw [shape]
   set s := b.rnd (σ / x')
   have sp : 0 ≤ s := by rw [hU] at s₆; linarith
-  have st : s ≤ 2 ^ 67 := by
-    rw [hU] at s₇; linarith
+  have st : s ≤ 2 ^ 67 := by tri
   refine fp_result b (f := fun t => log t / lnB ten) hrd (b.rnd_double _) (b.rnd_double _) t₁ (by linarith) sp ?_ ?_ (fun nr => ?_)
   · -- η·2^67 is far below 2^-500
     have : η * s ≤ η * 2 ^ 67 := by gcongr
@@ -693,9 +688,7 @@ theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 
     have : (bits : ℝ) * log 2 ≤ bits * 0.6932 := by gcongr; linarith
     rw [abs_le]; constructor <;> linarith
   have la : |(l : ℝ)| ≤ D * (0.6932 * bits) + e := by
-    have h₁ : |(l : ℝ)| ≤ |log x * D| + |log x * D - l| := by
-      calc |(l : ℝ)| = |log x * D - (log x * D - l)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have h₁ : |(l : ℝ)| ≤ |log x * D| + |log x * D - l| := by tri
     rw [abs_mul, abs_of_pos D₀] at h₁
     have : |log x| * D ≤ 0.6932 * bits * D := by gcongr
     linarith
@@ -704,16 +697,11 @@ theorem logBCore_holds (ten : Bool) {bits W : ℕ} (hW : 16 ≤ W) (hS : W + 10 
   have b₁ : |l * ((c : ℝ) - 1 / lnB ten * D) / D| ≤ 0.7626 * bits + 0.1 := by
     rw [abs_div, abs_of_pos D₀, div_le_iff₀ D₀]
     refine (abs_mul_le la i₁).trans ?_
-    have : 0 ≤ (bits : ℝ) * D := by positivity
-    linarith
+    tri
   have b₂ : |(log x * D - l) * (1 / lnB ten)| ≤ e * 1.4428 := by
     refine abs_mul_le h ?_
     rw [abs_of_pos (by positivity), div_le_iff₀ lp]; linarith
-  rw [s]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_sub _ _) le_rfl).trans ?_)
-  rw [abs_neg]
-  have hb' : (1 : ℝ) ≤ bits := by exact_mod_cast hb
-  linarith
+  tri
 
 /-! ## Determinism -/
 

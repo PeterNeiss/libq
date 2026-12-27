@@ -100,11 +100,9 @@ theorem cosh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
       _ = _ := by ring
   rw [e, cosh_eq]
   have s : (exp R + exp (-R)) / 2 - (∑ m ∈ range (2 * n + 2), R ^ m / m.factorial + ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial) / 2
-      = ((exp R - ∑ m ∈ range (2 * n + 2), R ^ m / m.factorial) + (exp (-R) - ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial)) / 2 := by
-    ring
+      = ((exp R - ∑ m ∈ range (2 * n + 2), R ^ m / m.factorial) + (exp (-R) - ∑ m ∈ range (2 * n + 2), (-R) ^ m / m.factorial)) / 2 := by tri
   rw [s, abs_div, abs_two, div_le_iff₀ (by norm_num)]
-  refine (abs_add_le _ _).trans ?_
-  linarith
+  tri
 
 theorem sinh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
     |sinh R - altSum (fun k => (2 * k + 1).factorial) (-R ^ 2) n 0 * R| ≤ 1.5 * (|R| ^ (2 * n + 3) / (2 * n + 3).factorial) := by
@@ -126,11 +124,9 @@ theorem sinh_trunc {R : ℝ} (hR : |R| ≤ 1) (n : ℕ) :
       _ = _ := by ring
   rw [e, sinh_eq]
   have s : (exp R - exp (-R)) / 2 - (∑ m ∈ range (2 * n + 3), R ^ m / m.factorial - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial) / 2
-      = ((exp R - ∑ m ∈ range (2 * n + 3), R ^ m / m.factorial) - (exp (-R) - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial)) / 2 := by
-    ring
+      = ((exp R - ∑ m ∈ range (2 * n + 3), R ^ m / m.factorial) - (exp (-R) - ∑ m ∈ range (2 * n + 3), (-R) ^ m / m.factorial)) / 2 := by tri
   rw [s, abs_div, abs_two, div_le_iff₀ (by norm_num)]
-  refine (abs_sub _ _).trans ?_
-  linarith
+  tri
 
 /-- **Both series, at a fixed-point argument** `t` within `dr` units of ρ: e^ρ and e^−ρ as their sum and difference. -/
 theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |ρ| ≤ 0.35) (ht : |(t : ℝ) - ρ * 2 ^ S| ≤ dr)
@@ -143,7 +139,6 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
   obtain ⟨r₂, r₃⟩ := abs_le.1 hρ
   set D : ℝ := 2 ^ S with hD
   have D₀ : 0 < D := by positivity
-  have dr₀ := (abs_nonneg _).trans ht
   have scaled : ∀ u : ℝ, |u| * D = |u * D| := fun u => by rw [abs_mul, abs_of_pos D₀]
   set R : ℝ := (t : ℝ) / D with hr
   have tD : (t : ℝ) = R * D := by rw [hr]; field_simp
@@ -155,9 +150,7 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     push Not at hc
     nlinarith
   have R₁ : |R| ≤ 0.36 := by
-    calc |R| = |(R - ρ) + ρ| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+    tri
   have y₁ : |(-R ^ 2)| ≤ 0.1296 := by
     rw [abs_neg, abs_pow]
     calc _ ≤ (0.36 : ℝ) ^ 2 := by gcongr
@@ -184,11 +177,7 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     have g := cosh_trunc (by linarith : |R| ≤ 1) (seriesTerms (9 / 25) 2 S)
     have g' := (mul_le_mul_of_nonneg_right g D₀.le).trans o
     rw [scaled] at g'
-    change |(ev : ℝ) - _| ≤ _ at h
-    calc _ = |((ev : ℝ) - altSum (fun k => (2 * k).factorial) (-R ^ 2) (seriesTerms (9 / 25) 2 S) 0 * D)
-          - (cosh R - altSum (fun k => (2 * k).factorial) (-R ^ 2) (seriesTerms (9 / 25) 2 S) 0) * D| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by linarith
+    tri
   have c₂ : |(od : ℝ) - sinh R * D| ≤ 2.31 := by
     have h := seriesQ_small_err (den := fun k => (2 * k + 1).factorial) (fun _ => Nat.factorial_pos _) (by omega) y₁ z₁
       (seriesTerms (9 / 25) 3 S) 0
@@ -203,9 +192,7 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     set s := altSum (fun k => (2 * k + 1).factorial) (-R ^ 2) (seriesTerms (9 / 25) 3 S) 0
     rw [tD, show p * (R * D) / 2 ^ S = p * R by rw [← hD]; field_simp] at q
     have m := abs_mul_le h R₁
-    calc _ = |((od : ℝ) - p * R) + (p - s * D) * R - (sinh R - s * R) * D| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-      _ ≤ _ := by linarith
+    tri
   -- e^ρ from e^R
   have up : ∀ σ : ℝ, |σ| ≤ 0.35 → exp σ ≤ 1.42 := fun σ h => by
     have h₁ := abs_le.1 (exp_bound (x := 7 / 20) (by norm_num [abs_le]) (n := 8) (by norm_num))
@@ -220,7 +207,7 @@ theorem hypSeries_run {S : ℕ} (hS : 24 ≤ S) {t : ℤ} {ρ dr : ℝ} (hρ : |
     calc _ ≤ 1.42 * (1.001 * |R - ρ|) * D := by gcongr; exact up σ hσ
       _ = 1.42 * 1.001 * (|R - ρ| * D) := by ring
       _ ≤ 1.42 * 1.001 * dr := by gcongr
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
   have m₁ := move ρ R hρ rfl
   have m₂ := move (-ρ) (-R) (by rwa [abs_neg]) (by rw [← abs_neg]; congr 1; ring)
   rw [scaled] at m₁ m₂
@@ -264,7 +251,6 @@ theorem hypError_le {e n k : ℕ} {τ : ℝ} (h₀ : 0 ≤ τ) (hτ : τ ≤ 0.7
 /-- cosh or sinh. -/
 noncomputable def hyp (cosine : Bool) (x : ℝ) : ℝ := if cosine then cosh x else sinh x
 
-set_option maxHeartbeats 1000000 in
 /-- **`hyp_core` for sinh and cosh**, at every precision of at least 16 bits: a stand-in only past `2^KMax`, and else a
 value within its stated error, of at most 200 units. -/
 theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 1024) :
@@ -442,9 +428,8 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
   unfold tanhCore
   dsimp only
   set A := W + 10 with hA
-  have X₀ := abs_nonneg (x : ℝ)
   set y := -(2 * |(x : ℝ)|) with hy
-  have y₀ : y ≤ 0 := by linarith
+  have y₀ : y ≤ 0 := by tri
   have y₁ : |y| ≤ 1024 := by rw [abs_of_nonpos y₀]; linarith
   have e₁ : |((-(2 * absQ x (A + 5)) : ℤ) : ℝ) - y * 2 ^ (A + 5)| ≤ 1 := by
     have h := absQ_err x (A + 5)

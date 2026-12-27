@@ -35,8 +35,6 @@ theorem sinSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (sinSum n) (cosSum n x) x 
   have h := (((hasDerivAt_pow (2 * k + 1) x).const_mul ((-1 : ℝ) ^ k)).div_const ((2 * k + 1).factorial : ℝ))
   convert h using 1
   rw [Nat.factorial_succ]; push_cast
-  have : ((2 * k).factorial : ℝ) ≠ 0 := by positivity
-  have : (2 * (k : ℝ) + 1) ≠ 0 := by positivity
   field_simp
 
 theorem cosSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (cosSum (n + 1)) (-sinSum n x) x := by
@@ -54,8 +52,6 @@ theorem cosSum_deriv (n : ℕ) (x : ℝ) : HasDerivAt (cosSum (n + 1)) (-sinSum 
     convert h using 1
     rw [sinSum, sum_range_succ, ← sinSum, show 2 * (n + 1) = (2 * n + 1) + 1 by ring, Nat.factorial_succ (2 * n + 1)]
     push_cast
-    have : ((2 * n + 1).factorial : ℝ) ≠ 0 := by positivity
-    have : (2 * (n : ℝ) + 1 + 1) ≠ 0 := by positivity
     field_simp; ring
 
 /-- A function that is 0 at 0 and does not fall is nonnegative from there on. -/

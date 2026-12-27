@@ -74,12 +74,10 @@ theorem Mult.eq_zero_of_rnd (b : Build) {e : ℤ} {z : ℝ} (m : Mult e z) (he :
   have l := m.le_abs hz
   have r := b.rnd_err z
   rw [h, zero_sub, abs_neg] at r
-  have hU := U_val
   have c : (2 : ℝ) ^ (-1060 : ℤ) = 32768 * η := by
     unfold η; rw [show (32768 : ℝ) = 2 ^ (15 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]; norm_num
   have t : (2 : ℝ) ^ (-1060 : ℤ) ≤ 2 ^ e := zpow_le_zpow_right₀ (by norm_num) he
-  have hη := η_pos
-  rw [hU] at r; linarith
+  tri
 
 /-- A double of at least 2^-k is a multiple of 2^-(k + 53). -/
 theorem IsDouble.mult_of_le {x : ℝ} (h : IsDouble x) {k : ℕ} (hk : 1 / 2 ^ k ≤ |x|) : Mult (-(k + 53 : ℕ)) x := by

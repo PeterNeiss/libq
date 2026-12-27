@@ -69,19 +69,13 @@ theorem decides_of_kernel (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ}
   obtain ⟨k₁, k₂, k₃, k₄⟩ := K
   rcases le_total (1 / 4) (|y| * o.factor) with big | small
   · refine decide_of_fp b ho k₁ k₂ k₃ k₄ hj hh ne ?_
-    have : |y| ≤ |v| + |v - y| := by
-      calc |y| = |v - (v - y)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    have : U * |y| ≤ 1.01 * bound := by
-      have : 0 < bound := lt_of_lt_of_le (by positivity) k₂
-      rw [U_val] at *; linarith
+    have : U * |y| ≤ 1.01 * bound := by tri
     refine le_of_mul_le_mul_right ?_ f₀
     have : U * (1 / 4) ≤ 1.01 * bound * o.factor := by
       calc U * (1 / 4) ≤ U * (|y| * o.factor) := by have := U_pos; gcongr
         _ = U * |y| * o.factor := by ring
         _ ≤ _ := by gcongr
-    rw [U_val] at this
-    norm_num at g₂ this; linarith
+    tri
   · exact decide_near_zero hh ne (g₂.trans (by norm_num)) gap (small.trans (by norm_num))
 
 /-! ## The values' distance from 0 -/

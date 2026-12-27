@@ -84,13 +84,7 @@ theorem ln_parts : Parts (lnPart 0 : ℚ) (lnPart 1 : ℚ) (lnPart 2 : ℚ) (lnP
   · have e' : |((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096 - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ))|
         ≤ 1 / 2 ^ 127 := by have := (Rat.cast_le (K := ℝ)).2 ln2Q_parts; push_cast at this; exact this
     have p := ln2Q_err (W := 160) (by norm_num)
-    have P : (0 : ℝ) < 2 ^ 160 := by positivity
-    have q : |log 2 / 4096 - ((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096| ≤ 1 / 2 ^ 160 := by
-      have : log 2 / 4096 - ((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096 = -(((ln2Q 160 : ℤ) : ℝ) - log 2 * 2 ^ 160) / 2 ^ 160 / 4096 := by
-        field_simp; ring
-      rw [this, abs_div, abs_div, abs_neg, abs_of_pos P, abs_of_pos (by norm_num : (0 : ℝ) < 4096)]
-      calc _ ≤ 1 / (2 : ℝ) ^ 160 / 4096 := by gcongr
-        _ ≤ _ := by norm_num
+    have q : |log 2 / 4096 - ((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096| ≤ 1 / 2 ^ 160 := by tri
     calc _ = |(log 2 / 4096 - ((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096) + (((ln2Q 160 : ℤ) : ℝ) / 2 ^ 160 / 4096
           - ((lnPart 0 : ℚ) + (lnPart 1 : ℚ) + (lnPart 2 : ℚ) + (lnPart 3 : ℚ)))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
@@ -156,10 +150,8 @@ theorem expRest_dd (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
       have : |((lnPart 2 : ℚ) : ℝ)| ≤ 5.1 / 2 ^ 76 := by norm_num [lnPart, abs_le]
       have : |(k : ℝ)| ≤ 5910 * max 1 |x.hi| := by linarith
       gcongr
-    have hη := η_le_200
-    have hη₀ := η_pos
     rw [UU_val, hU]
-    linarith
+    tri
   have bound : 3.02 / 2 ^ 106 * max 1 |x.hi| ≤ 1e-25 := by
     calc _ ≤ 3.02 / 2 ^ 106 * (701 : ℝ) := by gcongr; exact max_le (by norm_num) hx'
       _ ≤ _ := by norm_num
@@ -216,18 +208,14 @@ theorem expTable_dd (b : Build) (k : ℤ) : ∃ τ : ℝ, 1 ≤ τ ∧ τ ≤ 2 
     have m₁ := abs_mul_le e₁ (by rw [abs_of_pos (exp_pos _)] : |C| ≤ C)
     have m₂ := abs_mul_le (by rw [abs_of_pos (exp_pos _)] : |A| ≤ A) e₂
     have m₃ := abs_mul_le e₁ e₂
-    have hη := η_le_200
-    have hη₀ := η_pos
     have e : (b.ddExpTable k).val - A * C = ((b.ddExpTable k).val - (b.expTable i).val * (b.expTable' j).val)
-        + ((b.expTable i).val - A) * C + A * ((b.expTable' j).val - C) + ((b.expTable i).val - A) * ((b.expTable' j).val - C) := by
-      ring
+        + ((b.expTable i).val - A) * C + A * ((b.expTable' j).val - C) + ((b.expTable i).val - A) * ((b.expTable' j).val - C) := by tri
     have AC₁ : A + C ≤ A * C + 1 := by nlinarith
     rw [e]
     refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     rw [UU_val] at o₂
     change |(b.ddExpTable k).val - (b.expTable i).val * (b.expTable' j).val| ≤ _ at o₂
-    generalize A * C = Q at *
-    norm_num at *; linarith
+    tri
   · have : (k : ℝ) * (log 2 / 4096) = ((64 * i + j : ℕ) : ℝ) * (log 2 / 4096) + ((k / 4096 : ℤ) : ℝ) * log 2 := by
       have : (k : ℝ) = 4096 * ((k / 4096 : ℤ) : ℝ) + 64 * i + j := by exact_mod_cast split
       rw [this]; push_cast; ring
@@ -262,28 +250,32 @@ theorem exp_add_small {p l : ℝ} (hp : |p| ≤ 1 / 1000) (hl : |l| ≤ 1 / 1000
     |exp (p + l) - (exp p + l)| ≤ |l| * (1.001 * |p| + 1.002 * |l|) := by
   have h₁ := abs_exp_sub_one_sub_id_le (x := l) (by linarith)
   have h₂ := abs_exp_sub_one_le hp
-  have h₃ : |exp p| ≤ 1.002 := by
-    have : |exp p| ≤ |exp p - 1| + 1 := by
-      calc |exp p| = |(exp p - 1) + 1| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_one])
-    linarith
+  have h₃ : |exp p| ≤ 1.002 := by tri
   have e : exp (p + l) - (exp p + l) = exp p * (exp l - 1 - l) + l * (exp p - 1) := by rw [exp_add]; ring
   have m₁ := abs_mul_le h₃ h₁
   have m₂ := abs_mul_le (le_refl |l|) h₂
   rw [← sq_abs] at m₁
-  rw [e]
-  refine (abs_add_le _ _).trans ?_
-  linarith
+  tri
 
 /-! ## The lean kernel -/
+
+/-- p² times the polynomial of exp's tail, as both kernels of the small part compute it. -/
+theorem sqTail_err (b : Build) {p g G : ℝ} (hp : |p| ≤ 8.4619e-5) (g₁ : |G| ≤ 0.50002) (g₂ : |g - G| ≤ 0.50005 * U) :
+    |b.rnd (p * p) * g - p * p * G| ≤ 7.1612e-9 * U ∧ |b.rnd (p * p) * g| ≤ 7.1605e-9 * 0.50003 := by
+  have pp := abs_mul_le hp hp
+  have c₁ := b.rnd_err (p * p)
+  set c := b.rnd (p * p)
+  have g₃ : |g| ≤ 0.50003 := by tri
+  have c₂ : |c - p * p| ≤ 7.1605e-9 * U := by tri
+  have m₁ := abs_mul_le c₂ g₃
+  have m₂ := abs_mul_le pp g₂
+  exact ⟨by tri, abs_mul_le (by tri) g₃⟩
 
 /-- The lean kernel's e^r − 1 − r.hi, in double. -/
 theorem leanTail_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 8.4619e-5) :
     |b.rnd (b.rnd (r.hi * r.hi) * b.horner b.expCoef r.hi 4 2 + r.lo) - (exp r.val - 1 - r.hi)| ≤ 1.8e-8 * U
       ∧ |b.rnd (b.rnd (r.hi * r.hi) * b.horner b.expCoef r.hi 4 2 + r.lo)| ≤ 3.59e-9 := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := Build.η_le_U
   have rv : ((rExpDD : ℚ) : ℝ) = 8.462e-5 := by norm_num [rExpDD]
   obtain ⟨⟨g₁, g₂⟩, -⟩ := expTail_dd b (z := r.hi) (by rw [rv]; linarith)
   have hl := hr.small
@@ -291,20 +283,8 @@ theorem leanTail_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 8.46
   set l := r.lo with hl'
   set g := b.horner b.expCoef p 4 2
   set G := polyFrom (fun k => ((expA k : ℚ) : ℝ)) p 4 2 with hG
-  have pp := abs_mul_le hr' hr'
-  have c₁ := b.rnd_err (p * p)
+  obtain ⟨q, q'⟩ := sqTail_err b hr' g₁ g₂
   set c := b.rnd (p * p)
-  have g₃ : |g| ≤ 0.50003 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
-  have c₂ : |c - p * p| ≤ 7.1605e-9 * U := by rw [hU] at *; linarith
-  have c₃ : |c| ≤ 7.1605e-9 := by have := abs_sub_abs_le_abs_sub c (p * p); rw [hU] at *; linarith
-  have q : |c * g - p * p * G| ≤ 7.1612e-9 * U := by
-    have m₁ := abs_mul_le c₂ g₃
-    have m₂ := abs_mul_le pp g₂
-    have e : c * g - p * p * G = (c - p * p) * g + p * p * (g - G) := by ring
-    rw [e]
-    refine (abs_add_le _ _).trans ?_
-    rw [hU] at *; linarith
-  have q' := abs_mul_le c₃ g₃
   have S : 1 + p + p * p * G = ∑ m ∈ Finset.range 6, p ^ m / m.factorial := by
     rw [hG, polyFrom_eq]
     norm_num [Finset.sum_range_succ, Nat.factorial, expA]; ring
@@ -320,15 +300,9 @@ theorem leanTail_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 8.46
     gcongr
   rw [show p + l = r.val from rfl] at a
   have f := b.rnd_err (c * g + l)
-  have f' := abs_add_le (c * g) l
   constructor
-  · have split : b.rnd (c * g + l) - (exp r.val - 1 - p) = (b.rnd (c * g + l) - (c * g + l)) + (c * g - p * p * G)
-        - (exp p - (1 + p + p * p * G)) - (exp r.val - (exp p + l)) := by ring
-    rw [split]
-    refine (abs_sub _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-    rw [hU] at *; linarith
-  · have f'' := abs_sub_abs_le_abs_sub (b.rnd (c * g + l)) (c * g + l)
-    rw [hU] at *; linarith
+  · tri
+  · tri
 
 /-- The lean kernel before its scaling: a last exact sum, within `2.6e-8·U` relatively. -/
 theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 8.4619e-5) (ht : t.Ok)
@@ -340,13 +314,7 @@ theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' :
   have hη' := Build.η_le_U
   have ηt : 1000000 * η ≤ U * U * τ := hη'.trans (le_mul_of_one_le_right (by positivity) h₁)
   obtain ⟨e₁, e₂⟩ := leanTail_err b hr hr'
-  have ex : |exp r.val| ≤ 1.0001 := by
-    have hv := hr.val_le
-    have := abs_exp_sub_one_le (d := r.val) (by rw [hU] at hv; linarith [abs_nonneg r.hi])
-    have : |exp r.val| ≤ |exp r.val - 1| + 1 := by
-      calc |exp r.val| = |(exp r.val - 1) + 1| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_one])
-    rw [hU] at hv; linarith [abs_nonneg r.hi]
+  have ex : |exp r.val| ≤ 1.0001 := by tri
   -- the table value's size, against τ
   have tv := abs_sub_abs_le_abs_sub t.val τ
   have tv' := abs_sub_abs_le_abs_sub τ t.val
@@ -362,34 +330,23 @@ theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' :
   obtain ⟨p₁, p₂, p₃, p₄, p₅⟩ := b.twoProd_spec ht.hi hr.hi
   have tr := abs_mul_le t₁ hr'
   set p := b.twoProd t.hi r.hi
-  have p₆ := abs_sub_abs_le_abs_sub p.hi (t.hi * r.hi)
-  have p₇ : |p.hi| ≤ 0.0001 * τ := by rw [hU] at *; linarith
-  obtain ⟨s₁, s₂, s₃⟩ := b.fastTwoSum_spec ht.hi p₁ (.inl (by linarith))
+  obtain ⟨s₁, s₂, s₃⟩ := b.fastTwoSum_spec ht.hi p₁ (.inl (by tri))
   have s₄ := (b.sum_err ht.hi p₁).1
   rw [← s₃] at s₄
   set s := b.fastTwoSum t.hi p.hi
-  have s₅ := abs_add_le t.hi p.hi
-  have s₆ := abs_sub_abs_le_abs_sub s.hi (t.hi + p.hi)
   have s₇ := s₁.small
-  have s₈ : |t.hi| ≤ |t.hi + p.hi| + |p.hi| := by
-    calc |t.hi| = |(t.hi + p.hi) - p.hi| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
   have s₉ := abs_sub_abs_le_abs_sub (t.hi + p.hi) s.hi
   rw [abs_sub_comm] at s₉
   have b₀ : |p.lo| ≤ 0.0001 * U * τ := by rw [hU] at *; linarith
   obtain ⟨c₀, k₀⟩ := step_err b b₀ t₃
   set a₀ := b.rnd (p.lo + t.lo)
-  have k₀ : |a₀| ≤ 1.0002 * U * τ := k₀.trans (by rw [hU] at *; linarith)
-  have b₁ : |s.lo| ≤ 1.0002 * U * τ := by rw [hU] at *; linarith
+  have b₁ : |s.lo| ≤ 1.0002 * U * τ := by tri
   obtain ⟨c₁, k₁⟩ := step_err b b₁ k₀
   set a₁ := b.rnd (s.lo + a₀)
-  have k₁ : |a₁| ≤ 2.0005 * U * τ := k₁.trans (by rw [hU] at *; linarith)
   obtain ⟨c₂, k₂⟩ := step_err b (abs_mul_le t₃ hr') k₁
   set a₂ := b.rnd (t.lo * r.hi + a₁)
-  have k₂ : |a₂| ≤ 2.001 * U * τ := k₂.trans (by rw [hU] at *; linarith)
   obtain ⟨c₃, k₃⟩ := step_err b (abs_mul_le t₁ e₂) k₂
-  have k₃ : |b.rnd (t.hi * tp + a₂)| ≤ 3.6e-9 * τ := k₃.trans (by rw [hU] at *; linarith)
-  have l : Leads s.hi (b.rnd (t.hi * tp + a₂)) := .inl (by rw [hU] at s₄; linarith)
+  have l : Leads s.hi (b.rnd (t.hi * tp + a₂)) := .inl (by tri)
   refine ⟨_, _, s₁.hi, b.rnd_double _, l, rfl, ?_⟩
   rw [(b.fastTwoSum_spec s₁.hi (b.rnd_double _) l).2.1]
   have m₁ := abs_mul_le t₃ e₂
@@ -398,15 +355,10 @@ theorem leanExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hr' :
   have m₃ := abs_mul_le he ex
   have split : s.hi + b.rnd (t.hi * tp + a₂) - τ * exp r.val
       = (b.rnd (t.hi * tp + a₂) - (t.hi * tp + a₂)) + (a₂ - (t.lo * r.hi + a₁)) + (a₁ - (s.lo + a₀)) + (a₀ - (p.lo + t.lo))
-        + (p.val - t.hi * r.hi) - t.lo * tp + t.val * (tp - (exp r.val - 1 - r.hi)) + (t.val - τ) * exp r.val := by
-    unfold DD.val at *; linear_combination s₂
+        + (p.val - t.hi * r.hi) - t.lo * tp + t.val * (tp - (exp r.val - 1 - r.hi)) + (t.val - τ) * exp r.val := by tri
   rw [split]
   have tri : ∀ c₁ c₂ c₃ c₄ c₅ c₆ c₇ c₈ : ℝ, |c₁ + c₂ + c₃ + c₄ + c₅ - c₆ + c₇ + c₈|
-      ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| + |c₆| + |c₇| + |c₈| := fun c₁ c₂ c₃ c₄ c₅ c₆ c₇ c₈ => by
-    rw [abs_le]
-    constructor <;> linarith [le_abs_self c₁, le_abs_self c₂, le_abs_self c₃, le_abs_self c₄, le_abs_self c₅,
-      le_abs_self c₆, le_abs_self c₇, le_abs_self c₈, neg_le_abs c₁, neg_le_abs c₂, neg_le_abs c₃, neg_le_abs c₄,
-      neg_le_abs c₅, neg_le_abs c₆, neg_le_abs c₇, neg_le_abs c₈]
+      ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| + |c₆| + |c₇| + |c₈| := by clear * -; intros; tri
   refine (tri _ _ _ _ _ _ _ _).trans ?_
   rw [hU] at *
   linarith only [c₀, c₁, c₂, c₃, p₃, m₁, m₂, m₃, hη, ηt, h₁]
@@ -424,8 +376,6 @@ theorem fullExpTail (b : Build) {z z' : ℝ} (hz : |z| ≤ (rExpDD : ℚ)) (hz' 
 theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.4619e-5) :
     (b.fullExpm r).Near (exp r.val - 1) (0.08 / 2 ^ 106) := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   have hs := Build.η_le_slack
   have v₂ : |r.val ^ 2| ≤ 7.1604e-9 := by
     rw [abs_pow]; calc _ ≤ (8.4619e-5 : ℝ) ^ 2 := by gcongr
@@ -450,7 +400,7 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
     have split : b.rnd (r.hi * g) - r.val * G = (b.rnd (r.hi * g) - r.hi * g) + r.hi * (g - G) + (r.hi - r.val) * G := by ring
     rw [split]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    rw [hU] at *; norm_num at *; linarith
+    tri
   have i₁ : (b.ddInv 6).Near (1 / 6) (0.1667 / 2 ^ 105) := by
     have := ddInv_near b (n := 6) (by norm_num); push_cast at this; exact this.le (by norm_num)
   have i₂ : (b.ddInv 2).Near (1 / 2) (0.5001 / 2 ^ 105) := by
@@ -467,7 +417,6 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
   set p₃ := b.ddAddBig (b.ddInv 2) (b.ddMul r p₁)
   have a₃ : |1 / 2 + r.val * (1 / 6 + r.val * G)| ≤ 0.50002 := (abs_add_le _ _).trans (by norm_num at a₂ ⊢; linarith)
   have s₄ := hq.mul b s₃ (E := 0.0776 / 2 ^ 106) v₂ a₃ (by norm_num)
-  have H := abs_nonneg r.hi
   set q := b.ddSqr r
   set y := b.ddMul q p₃
   -- the square is far below r
@@ -477,23 +426,22 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
     have k₃ : |q.hi| ≤ 8.5e-5 * |r.hi| + 9 * η := by
       obtain ⟨j₁, j₂⟩ := b.ddSqr_err hr
       have j₃ := j₁.hi_le
-      have j₄ := abs_sub_abs_le_abs_sub q.val (r.val * r.val)
       have j₅ : |r.val * r.val| ≤ 8.46191e-5 * |r.hi| := by
-        have : |r.val| ≤ 1.000001 * |r.hi| := by have := hr.val_le; rw [hU] at this; linarith
-        exact (abs_mul_le hv this).trans (by linarith)
+        have : |r.val| ≤ 1.000001 * |r.hi| := by have := hr.val_le; tri
+        exact (abs_mul_le hv this).trans (by tri)
       have j₆ : |r.hi| * |r.hi| ≤ 8.46191e-5 * |r.hi| := by gcongr
       change |q.val - _| ≤ _ at j₂
       change |q.hi| ≤ _ * |q.val| at j₃
       rw [UU_val] at j₂
       rw [hU] at j₃
-      linarith [abs_nonneg q.val]
+      tri [abs_nonneg q.val]
     have k₄ : |q.hi| * |p₃.hi| ≤ |q.hi| * 0.50003 := by gcongr
-    linarith
-  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hr s₄.ok (Build.leads_of (by linarith)) (by
+    tri
+  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hr s₄.ok (Build.leads_of (by tri)) (by
     have : |r.hi| ≤ |r.hi + y.hi| + |y.hi| := by
       calc |r.hi| = |(r.hi + y.hi) - y.hi| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
-    linarith)
+    tri)
   refine ⟨o₁, ?_⟩
   have S : 1 + r.val + r.val ^ 2 * (1 / 2 + r.val * (1 / 6 + r.val * G)) = ∑ m ∈ Finset.range 8, r.val ^ m / m.factorial := by
     rw [hG, polyFrom_eq]
@@ -510,7 +458,7 @@ theorem fullExpm_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.46
   refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
   have e := s₄.err
   rw [UU_val] at o₂
-  norm_num at *; linarith
+  tri
 
 /-- The full kernel before its scaling: within `19.4·U²` relatively. -/
 theorem fullExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hv : |r.val| ≤ 8.4619e-5) (ht : t.Ok)
@@ -518,16 +466,10 @@ theorem fullExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hv : 
     ∃ x y, IsDouble x ∧ IsDouble y ∧ Leads x y ∧ b.fullExpCore r t = b.fastTwoSum x y
       ∧ |(b.fullExpCore r t).val - τ * exp r.val| ≤ 19.4 / 2 ^ 106 * τ := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   have q := fullExpm_err b hr hv
   have m := abs_exp_sub_one_le (d := r.val) (by linarith)
   have m₁ : |exp r.val - 1| ≤ 8.4704e-5 := by linarith
-  have ex : |exp r.val| ≤ 1.0001 := by
-    have : |exp r.val| ≤ |exp r.val - 1| + 1 := by
-      calc |exp r.val| = |(exp r.val - 1) + 1| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_one])
-    linarith
+  have ex : |exp r.val| ≤ 1.0001 := by tri
   have tv := abs_sub_abs_le_abs_sub t.val τ
   have tv' := abs_sub_abs_le_abs_sub τ t.val
   rw [abs_sub_comm] at tv'
@@ -542,21 +484,14 @@ theorem fullExpCore_err (b : Build) {r t : DD ℝ} {τ : ℝ} (hr : r.Ok) (hv : 
   have p₃ := (ddMul_hi b ht q.ok).1
   set p := b.ddMul t e
   have te : |t.hi| * |e.hi| ≤ (1.000001 * τ) * 8.471e-5 := by gcongr
-  have tp : |t.hi| ≤ |t.hi + p.hi| + |p.hi| := by
-    calc |t.hi| = |(t.hi + p.hi) - p.hi| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-  obtain ⟨X, Y, x₁, x₂, x₃, x₄, x₅⟩ := b.ddAddBig_form ht p₁ (.inl (by linarith))
-    (by have := Build.slack_pos; linarith)
+  have tp : |t.hi| ≤ |t.hi + p.hi| + |p.hi| := by tri
+  obtain ⟨X, Y, x₁, x₂, x₃, x₄, x₅⟩ := b.ddAddBig_form ht p₁ (.inl (by tri))
+    (by have := Build.slack_pos; tri)
   refine ⟨X, Y, x₁, x₂, x₃, x₄, ?_⟩
   rw [x₄, (b.fastTwoSum_spec x₁ x₂ x₃).2.1]
   have m₂ := abs_mul_le (by linarith : |t.val| ≤ 1.00001 * τ) q.err
   have m₃ := abs_mul_le he ex
-  have split : X + Y - τ * exp r.val = (X + Y - (t.val + p.val)) + (p.val - t.val * e.val) + t.val * (e.val - (exp r.val - 1))
-      + (t.val - τ) * exp r.val := by ring
-  rw [split]
-  refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
-  rw [UU_val] at x₅ p₂
-  norm_num at *; linarith
+  tri
 
 /-! ## Scaled -/
 
@@ -602,14 +537,13 @@ theorem expScaled_err (b : Build) {x w : DD ℝ} {X Y τ E : ℝ} (hx : x.Ok) (h
   obtain ⟨w₁, -, -⟩ := b.fastTwoSum_spec hX hY hl
   rw [← hw] at w₁
   have wτ : 0.9997 * τ ≤ w.hi := by
-    have h₁ := (abs_le.1 he).1
     have h₂ : E * τ ≤ 1e-20 * τ := by gcongr
     have h₃ : 0.9999 * τ ≤ τ * exp ρ := by rw [mul_comm]; gcongr
     have h₄ := w₁.hi_near
     have h₅ := (abs_le.1 h₄).1
-    have h₆ : |w.val| = w.val := abs_of_pos (by linarith)
+    have h₆ : |w.val| = w.val := abs_of_pos (by tri)
     rw [h₆, hU] at h₅
-    linarith
+    tri
   have big : 3 / 4 ≤ |w.hi| := by rw [abs_of_pos (by linarith)]; linarith
   have kr : -1013 ≤ k / 4096 := by have := abs_le.1 r₅; omega
   obtain ⟨v₁, v₂, v₃, v₄⟩ := b.ddScale_normal hX hY hl hw (P := -1) (le_trans (by norm_num) big) (by norm_num)
@@ -650,9 +584,7 @@ theorem leanExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) 
     le_trans (by positivity) v₂
   change _ ≤ (2.602e-8 * U + 3.03 / 2 ^ 106 * max 1 |x.hi|)
     * (b.ddScale (b.leanExpCore (b.ddExpRest x) (b.ddExpTable (b.ddExpSteps x))) (b.ddExpSteps x / 4096)).hi + η
-  refine add_le_add (mul_le_mul_of_nonneg_right ?_ this) le_rfl
-  have := U_pos
-  linarith
+  tri
 
 /-- **The full kernel** for |x| ≤ 701, in every build. -/
 theorem fullExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) :
@@ -668,7 +600,6 @@ theorem fullExp_err (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 701) 
     le_trans (by positivity) v₂
   change _ ≤ (19.41 / 2 ^ 106 + 3.03 / 2 ^ 106 * max 1 |x.hi|)
     * (b.ddScale (b.fullExpCore (b.ddExpRest x) (b.ddExpTable (b.ddExpSteps x))) (b.ddExpSteps x / 4096)).hi + η
-  refine add_le_add (mul_le_mul_of_nonneg_right ?_ this) le_rfl
-  linarith
+  tri
 
 end Libq

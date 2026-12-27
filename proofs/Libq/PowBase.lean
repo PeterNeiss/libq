@@ -140,18 +140,13 @@ theorem expValueLo_wide (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13)
   obtain ⟨r₁, r₂, -⟩ := expRest_wide b hx hx'
   obtain ⟨f₁, -, f₃⟩ := expRel_facts h₁ h₂
   obtain ⟨-, -, f₄, -⟩ := expFit_facts h₁ h₂
-  have hη := Build.η_le_U
-  have hη₀ := η_pos
   have e₁ := b.rnd_err (b.expRest x + lo)
   have e₂ := abs_add_le (b.expRest x) lo
   refine ⟨r₂, ?_⟩
   unfold Machine.expValueLo
   set r := b.rnd (b.expRest x + lo)
   have rs : |r| ≤ rExp := by
-    have : |r| ≤ |b.expRest x + lo| + |r - (b.expRest x + lo)| := by
-      calc |r| = |(b.expRest x + lo) + (r - (b.expRest x + lo))| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    rw [rExp_val]; rw [U_val] at *; norm_num at *; linarith
+    rw [rExp_val]; tri
   have p := abs_le.1 (expHorner_err b h₁ h₂ rs)
   obtain ⟨g₁, -, g₃⟩ := exp_range rs
   have f₁' : (((hornerBound (expFit N).at (fun _ => 0) rExp 0 N 0).2 : ℚ) : ℝ) ≤ ((1 / 10000 : ℚ) : ℝ) := by exact_mod_cast f₁
@@ -161,7 +156,6 @@ theorem expValueLo_wide (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13)
   have s : 1.15 * ((dyadic (expFit N).err : ℚ) : ℝ) * exp r ≤ 1.15 * (1 / 10000) * 1.4144 := by gcongr
   have q₁ : 0.706 ≤ q := by linarith [p.1]
   have q₂ : q ≤ 1.416 := by linarith [p.2]
-  have P : (0 : ℝ) < 2 ^ b.expQuotient x := by positivity
   have a := abs_le.1 (b.rnd_err (q * 2 ^ b.expQuotient x))
   rw [abs_of_pos (by positivity)] at a
   have l₁ : 0.706 * (2 : ℝ) ^ b.expQuotient x ≤ q * 2 ^ b.expQuotient x := by gcongr
@@ -247,14 +241,8 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
     have e : (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) := by rw [zpow_neg, one_div]; rfl
     rw [e]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have ηX : η * |x'| ≤ η * 1001 := by gcongr
-  have wZ : |w.1 - Z| ≤ 0.00001 * |w.1| + 1 / 2 ^ 210 := by
-    calc |w.1 - Z| = |(w.1 + w.2 - Z) - w.2| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by rw [hU] at lo₁ near; norm_num at lo₁ near η₁ ⊢; linarith
-  have wy : |w.1| ≤ 1.0001 * |Z| + 1 / 2 ^ 200 ∧ |Z| ≤ 1.0001 * |w.1| + 1 / 2 ^ 200 := by
-    have t := abs_le.1 (abs_abs_sub_abs_le_abs_sub w.1 Z)
-    norm_num at wZ ⊢
-    constructor <;> linarith [t.1, t.2, abs_nonneg Z]
+  have wZ : |w.1 - Z| ≤ 0.00001 * |w.1| + 1 / 2 ^ 210 := by tri
+  have wy : |w.1| ≤ 1.0001 * |Z| + 1 / 2 ^ 200 ∧ |Z| ≤ 1.0001 * |w.1| + 1 / 2 ^ 200 := by tri
   have w₁ : |w.1| ≤ 50000 := by have := wy.1; norm_num at this ⊢; linarith
   have lo₂ : |w.2| ≤ 1 / 10 ^ 6 := lo₁.trans (by rw [hU]; norm_num at η₁ ⊢; linarith)
   have reZ : re * |Z| ≤ 1.0001 * (re * |w.1|) + 1 / 2 ^ 200 := by
@@ -274,10 +262,7 @@ theorem powBase_kernel (b : Build) (size : PowBaseSize) {L : DD ℝ} (o : L.Ok) 
   have vd : IsDouble v := b.rnd_double _
   have l₁ := log_two_gt_d9
   have l₂ := log_two_lt_d9
-  have YT : |w.1 + w.2 - T| ≤ 1.1813 * (1 / 2 ^ 100 * |w.1|) + 1.0012 * (re * |w.1|) + 1 / 2 ^ 100 := by
-    calc _ = |(w.1 + w.2 - Z) + (Z - T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at near; norm_num at near η₁ reZ ⊢; linarith
+  have YT : |w.1 + w.2 - T| ≤ 1.1813 * (1 / 2 ^ 100 * |w.1|) + 1.0012 * (re * |w.1|) + 1 / 2 ^ 100 := by tri
   by_cases small : |w.1| ≤ 746
   · -- within the doubles' range
     left

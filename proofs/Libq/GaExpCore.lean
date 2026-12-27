@@ -153,9 +153,7 @@ theorem gaSeries_err {S : ℕ} (hS : 26 ≤ S) {z : ℝ} (hz : |z| ≤ 0.51) {zq
     obtain ⟨tc, ts⟩ := h
     have scale : ∀ t : ℝ, |t| * 2 ^ S = |t * 2 ^ S| := fun t => by rw [abs_mul, abs_of_pos s₀]
     rw [scale, sub_mul] at tc ts
-    constructor
-    · exact (abs_sub_le _ _ _).trans (by linarith)
-    · exact (abs_sub_le _ _ _).trans (by linarith)
+    exact ⟨(abs_sub_le _ _ _).trans (by linarith only [hc, tc]), (abs_sub_le _ _ _).trans (by linarith only [hs, ts])⟩
   have oc : ∀ R : ℝ, |R| ≤ 0.8 → _ := fun R h => omitted_le h (off := 2) (S := S) le_rfl
   have os : ∀ R : ℝ, 0 < R → R ≤ 0.8 → _ := fun R h h' => omitted_div_le h h' S
   generalize seriesTerms (4 / 5) 2 S = n at *
@@ -398,7 +396,6 @@ theorem gaHyp_err {H S : ℕ} (h₂ : 2 ≤ H) (hH : H ≤ 2000) (hS : H + 33 �
       ∧ |(truncDiv (nearDiv (ev - inv) 2 * 2 ^ S) lam.toNat : ℝ) - gaSin z * 2 ^ S| ≤ (1.5 * ec + 6 * 2 ^ H : ℚ) := by
   intro lam e k ev inv eev ec
   have s₁ := sixtyfour_le (S := S) (by omega)
-  have s₀ : (0 : ℝ) < 2 ^ S := by positivity
   have z₀ : (0 : ℚ) ≤ -z := by
     have : (0 : ℝ) ≤ ((-z : ℚ) : ℝ) := by push_cast; linarith
     exact_mod_cast this
@@ -449,7 +446,6 @@ theorem gaHyp_err {H S : ℕ} (h₂ : 2 ≤ H) (hH : H ≤ 2000) (hS : H + 33 �
     rw [zpow_add₀ (by norm_num), zpow_natCast] at hold
     norm_num at hold
     nlinarith [(abs_le.1 hold).2]
-  have n₀ : 0 < n := by rw [hn]; exact kpos
   have hk : (k : ℤ) = n := by rw [hk', sc]; omega
   have kK : k ≤ H + 1 := by omega
   have er : e.error = 12 + 2 * k := by omega
@@ -488,8 +484,7 @@ theorem gaHyp_err {H S : ℕ} (h₂ : 2 ≤ H) (hH : H ≤ 2000) (hS : H + 33 �
   refine ⟨(abs_sub_le _ _ _).trans (add_le_add r₁ c₁ |>.trans (by linarith)), ?_, ?_⟩
   · have : (9 : ℝ) ≤ ec := by rw [ecR]; linarith
     exact_mod_cast this
-  · have x₁ : |(nearDiv (ev - inv) 2 : ℝ) - sinh l * 2 ^ S| ≤ ec - 1 / 2 := by
-      rw [ecR]; exact (abs_sub_le _ _ _).trans (add_le_add r₂ s₂ |>.trans (by linarith))
+  · have x₁ : |(nearDiv (ev - inv) 2 : ℝ) - sinh l * 2 ^ S| ≤ ec - 1 / 2 := by tri
     have lam₀ : 0 < lam := by
       have : (0 : ℝ) < lam := by nlinarith [(abs_le.1 hq).1]
       exact_mod_cast this
@@ -515,7 +510,6 @@ theorem gaPair_err {MagL H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (hH : H �
     let p := gaPair MagL H S z
     |(p.c : ℝ) - gaCos z * 2 ^ S| ≤ p.ec ∧ 9 ≤ p.ec ∧ |(p.s : ℝ) - gaSin z * 2 ^ S| ≤ p.es ∧ 9 ≤ p.es := by
   have r := readQ_err z S
-  have s₀ : (0 : ℝ) < 2 ^ S := by positivity
   have s₁ := sixtyfour_le (S := S) (by omega)
   have half : (2 : ℝ) ^ S = 2 * 2 ^ (S - 1) := by rw [← pow_succ']; congr 1; omega
   unfold gaPair
@@ -528,8 +522,7 @@ theorem gaPair_err {MagL H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (hH : H �
       obtain ⟨r₁, r₂⟩ := abs_le.1 r
       rw [abs_le]; constructor <;> nlinarith
     obtain ⟨hc, hs⟩ := gaSeries_err (by omega) hz r
-    norm_num
-    exact ⟨hc, hs⟩
+    tri
   · have a : (2 : ℝ) ^ (S - 1) + 1 ≤ zq := by exact_mod_cast c₂
     have hz : (1 / 2 : ℝ) ≤ z := by nlinarith [(abs_le.1 r).2]
     obtain ⟨hc, c₉, hs⟩ := gaTrig_err hM (by omega : 26 ≤ S) hz (hL (by linarith))
@@ -617,9 +610,8 @@ theorem gaScale_err {KE S : ℕ} (h₂ : 2 ≤ KE) (hK : KE ≤ 2000) (hS : KE +
         have small := units_small (n := m) (K := KE) (by omega) (by omega) (by omega : KE + 32 ≤ S)
         rw [show 12 + 2 * m = e.error by omega] at small
         simp only [Int.toNat_natCast]
-        have p₀ : (0 : ℝ) ≤ e.error * 2 ^ m := by positivity
         push_cast at up ⊢
-        exact ⟨up.trans (by linarith), by linarith⟩
+        exact ⟨up.trans (by tri), by tri⟩
       · rw [ite_eq_right n₀]
         have t : ((-n).toNat : ℤ) = -n := by omega
         refine down (-n).toNat (by rw [sc]; omega) ?_
@@ -636,14 +628,13 @@ theorem product_near {s A B a b da db KA KB : ℝ} (s₀ : 0 < s) (ha : |a - A *
   have e : a * b / s - A * B * s = A * (b - B * s) + B * (a - A * s) + (a - A * s) / s * (b - B * s) := by field_simp; ring
   have q : |(a - A * s) / s| ≤ 1 / 100000 := by
     rw [abs_div, abs_of_pos s₀, div_le_iff₀ s₀]; linarith
-  have da₀ : 0 ≤ 1.5 * da := (abs_nonneg _).trans ha
   have KB₀ : 0 ≤ KB / 4 := (abs_nonneg _).trans hB
   have t₁ : |A * (b - B * s)| ≤ KA / 4 * db := by rw [abs_mul]; gcongr
   have t₂ : |B * (a - A * s)| ≤ KB / 4 * (1.5 * da) := by rw [abs_mul]; gcongr
   have t₃ : |(a - A * s) / s * (b - B * s)| ≤ 1 / 100000 * db := by rw [abs_mul]; gcongr
   rw [e]
   refine ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)).trans ?_
-  have : 0 ≤ da * KB := by nlinarith
+  have : 0 ≤ da * KB := by tri
   nlinarith
 
 /-- **`ga_exp_core` is within nine tenths of its stated bound**: `e^a C`, or `e^a S y`. So a bound that the code's
@@ -711,7 +702,6 @@ theorem gaPart_err {MagY MagL KE H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (
     have t := truncDiv_err (e.1 * p.c) (d := 2 ^ S) (by positivity)
     push_cast at t ⊢
     refine (abs_sub_le _ _ _).trans ((add_le_add t Pc).trans ?_)
-    have : (0 : ℝ) ≤ e.2 * 2 ^ H := by positivity
     nlinarith
   | some y =>
     have hy := hy y rfl
@@ -727,8 +717,7 @@ theorem gaPart_err {MagY MagL KE H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (
     have Y₁ : (1 : ℝ) ≤ 2 ^ MagY := one_le_pow₀ (by norm_num)
     have D₀ : (0 : ℝ) ≤ e.2 * 2 ^ H := by positivity
     have D₁ : (36 : ℝ) ≤ p.es * 2 ^ KE := by nlinarith
-    have w₁ : |w - E * gaSin z * 2 ^ S| ≤ 0.43 * (e.2 * 2 ^ H + p.es * 2 ^ KE) :=
-      (abs_sub_le _ _ _).trans ((add_le_add t Ps).trans (by linarith))
+    have w₁ : |w - E * gaSin z * 2 ^ S| ≤ 0.43 * (e.2 * 2 ^ H + p.es * 2 ^ KE) := by tri
     have P₁ : |E * gaSin z| ≤ 2 ^ KE * 2 ^ H / 16 := by
       rw [abs_mul]
       calc _ ≤ (2 : ℝ) ^ KE / 4 * (2 ^ H / 4) := by gcongr
@@ -737,7 +726,6 @@ theorem gaPart_err {MagY MagL KE H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (
       rw [abs_div, abs_of_pos s₀, div_le_iff₀ s₀]
       have h := abs_sub_abs_le_abs_sub yq (y * 2 ^ S)
       rw [abs_mul, abs_of_pos s₀] at h
-      have : |(y : ℝ)| * 2 ^ S ≤ 2 ^ MagY * 2 ^ S := by gcongr
       nlinarith
     generalize E * gaSin z = P at *
     set D : ℝ := e.2 * 2 ^ H + p.es * 2 ^ KE with hD
@@ -748,8 +736,6 @@ theorem gaPart_err {MagY MagL KE H S : ℕ} (hM : 1 ≤ MagL) (h₂ : 2 ≤ H) (
       rw [abs_mul, abs_mul]; gcongr
     refine (abs_sub_le _ _ _).trans ((add_le_add t' m).trans ?_)
     rw [pow_add]
-    have : (0 : ℝ) ≤ 2 ^ KE * 2 ^ H := by positivity
-    have : D * 1 ≤ D * 2 ^ MagY := by gcongr
     nlinarith
 
 /-! ## The core -/
@@ -784,7 +770,7 @@ theorem approxWithin_holds {v : ℤ} {S : ℕ} {e : ℚ} (e₀ : 0 ≤ e) {t : �
       rw [zpow_sub₀ (by norm_num), zpow_natCast, zpow_natCast, abs_sub_comm]
       push_cast at f ⊢
       push_cast at q
-      exact (abs_sub_le _ _ _).trans (by linarith)
+      tri
     · have : ⌊e / 2 ^ n⌋.toNat ≤ 2 ^ 60 := by
         rw [Int.toNat_le, Int.floor_le_iff]
         have l : (⌊e⌋.toNat : ℚ) < 2 ^ 60 * 2 ^ n := by
@@ -798,7 +784,6 @@ theorem approxWithin_holds {v : ℤ} {S : ℕ} {e : ℚ} (e₀ : 0 ≤ e) {t : �
             omega
           rw [← h₂]; exact_mod_cast this
         rw [div_lt_iff₀ (by positivity)]
-        have p : (0 : ℚ) < 2 ^ n := by positivity
         push_cast
         nlinarith
       omega
@@ -828,8 +813,6 @@ theorem gaExpCore_holds {MagY MagL KE H W : ℕ} (hW : 16 ≤ W) (hM : 1 ≤ Mag
   rcases hs with rfl | rfl
   · push_cast; rw [one_mul, one_mul]; exact b
   · push_cast
-    rw [show -1 * (v.1 : ℝ) - -1 * t * 2 ^ (W + 12 + (KE + H + MagY + 2)) = -((v.1 : ℝ) - t * 2 ^ (W + 12 + (KE + H + MagY + 2))) by ring,
-      abs_neg]
-    exact b
+    tri
 
 end Libq

@@ -97,9 +97,7 @@ theorem log_one_add_near {q : ℝ} (h : |q| ≤ 1e-9) : |log (1 + q) - q| ≤ 0.
       _ ≤ |q| ^ 2 * 1e-9 := by gcongr
       _ ≤ 0.000001 * |q| ^ 2 * (1 - 1e-9) := by linarith
       _ ≤ _ := by gcongr
-  have sq := sq_nonneg q
-  obtain ⟨e₁, e₂⟩ := abs_le.1 (e.trans c)
-  rw [abs_le]; constructor <;> linarith
+  tri
 
 /-! ## ln(1 + u) -/
 
@@ -146,11 +144,7 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
   have split : 1 + u = w.hi + z := by rw [hu, hz]; linarith
   have z₁ : |z| ≤ 1.000001 * uh := (abs_add_le _ _).trans (by rw [hU] at l; linarith)
   have uw : uh ≤ 1.000001 * w.hi := by have := (abs_le.1 e₂).2; rw [hU] at this; linarith
-  have z₂ : |z| ≤ 2.00001 * U * w.hi := by
-    refine (abs_add_le _ _).trans ?_
-    have : U * uh ≤ U * (1.000001 * w.hi) := by gcongr
-    have : 0 ≤ U * w.hi := by positivity
-    linarith
+  have z₂ : |z| ≤ 2.00001 * U * w.hi := by tri
   set q := z / w.hi with hq
   have q₁ : |q| ≤ 2.00001 * U := by rw [hq, abs_div, abs_of_pos H₀, div_le_iff₀ H₀]; exact z₂
   have q₂ : |q| ≤ |z| := by rw [hq, abs_div, abs_of_pos H₀]; exact div_le_self (abs_nonneg _) H₁
@@ -181,19 +175,12 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
   have qn := abs_nonneg q
   have Uq₀ : 0 ≤ U * |q| := by positivity
   have L₀ : 0 ≤ log w.hi := log_nonneg H₁
-  have lw : log w.hi ≤ 2.0001 * A := by
-    have := (abs_le.1 ln).1; have := neg_abs_le q; linarith
+  have lw : log w.hi ≤ 2.0001 * A := by tri
   -- the pair of ln w
   have dw : IsDouble w.hi := w₁.hi
   have size : |log w.hi| ≤ 300000 := by
     rw [abs_of_nonneg L₀]
-    have : w.hi ≤ 2 ^ 201 := by
-      have := (abs_le.1 e₂).1
-      have hh : w.hi ≤ 2 ^ 199 ∨ 2 ^ 199 ≤ w.hi := le_total _ _
-      rw [hU] at this
-      rcases hh with hh | hh
-      · exact hh.trans (pow_le_pow_right₀ (by norm_num) (by norm_num))
-      · norm_num at hh ⊢ h₁; linarith
+    have : w.hi ≤ 2 ^ 201 := by tri
     calc log w.hi ≤ log (2 ^ 201) := log_le_log H₀ this
       _ = 201 * log 2 := by rw [log_pow]; norm_num
       _ ≤ _ := by have := log_two_lt_d9; linarith
@@ -217,42 +204,24 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
     refine r₁.trans (le_of_eq ?_)
     rw [hq, abs_div, abs_of_pos H₀]; field_simp
   have Uq : U * |q| ≤ 1e-9 * |q| := by gcongr; rw [hU]; norm_num
-  have yq : |y - q| ≤ 2.00001 * (U * |q|) + η := by
-    have a : |wl / w.hi| ≤ 1.000001 * |q| := by
-      calc |wl / w.hi| = |q + (wl / w.hi - q)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by linarith
-    have a' : U * |wl / w.hi| ≤ U * (1.000001 * |q|) := by gcongr
-    calc |y - q| = |(y - wl / w.hi) + (wl / w.hi - q)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have yq : |y - q| ≤ 2.00001 * (U * |q|) + η := by tri
   have r₃ := (b.sum_err v₁.lo (b.rnd_double _ : IsDouble y)).1
   set p := b.rnd (v.lo + y)
   have r₄ := (b.sum_err v₁.hi (b.rnd_double _ : IsDouble p)).1
   have vh := v₁.hi_le
   have vl := v₁.small
-  have vv : |v.val| ≤ log w.hi + |v.val - log w.hi| := by
-    calc |v.val| = |log w.hi + (v.val - log w.hi)| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_of_nonneg L₀])
+  have vv : |v.val| ≤ log w.hi + |v.val - log w.hi| := by tri
   have UqA : U * |q| ≤ U * (1.00001 * A) := by gcongr
   have RAU : R * A ≤ 1e-9 * A := by gcongr; rw [hU] at R₁; linarith
   have UAs : U * A ≤ 1e-9 * A := by gcongr; rw [hU]; norm_num
   have vh' : |v.hi| ≤ 2.001 * A + 100 * η := by rw [hU] at vh; linarith
   have vl' : |v.lo| ≤ U * (2.001 * A + 100 * η) := vl.trans (by gcongr)
   have Uη : U * η ≤ 1e-9 * η := by gcongr; rw [hU]; norm_num
-  have ya : |y| ≤ |q| + |y - q| := by
-    calc |y| = |q + (y - q)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  have r₃' : |p - (v.lo + y)| ≤ 1.0001 * (U * A) + η := by
-    refine r₃.trans ?_
-    have a := abs_add_le v.lo y
-    have t : |v.lo + y| ≤ 1.00002 * A + 2 * η := by linarith
-    calc U * |v.lo + y| ≤ U * (1.00002 * A + 2 * η) := by gcongr
-      _ ≤ _ := by linarith
+  have ya : |y| ≤ |q| + |y - q| := by tri
+  have r₃' : |p - (v.lo + y)| ≤ 1.0001 * (U * A) + η := by tri
   -- everything but the last rounding
   have parts : |v.hi + p - A| ≤ 2.0602 * (R * A) + 4.002 * (U * A) + 70 * η := by
-    have e : v.hi + p - A = (p - (v.lo + y)) + (v.val - log w.hi) + (y - q) - (log (1 + q) - q) := by
-      rw [As]; unfold DD.val; ring
+    have e : v.hi + p - A = (p - (v.lo + y)) + (v.val - log w.hi) + (y - q) - (log (1 + q) - q) := by tri
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     linarith
@@ -292,13 +261,11 @@ theorem logValue_nonneg (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) 
   have e := logValue_err b h₁ h₂ hx (by linarith)
   obtain ⟨L₀, L₁⟩ := logRel_bounds h₁ h₂
   have l := log_nonneg x₁
-  have hη := η_pos
   set v := b.logValue N x
   have : 1.17 * ((logRel N : ℚ) : ℝ) * |v| ≤ 1.17 * (1 / 5000) * |v| := by gcongr
   rcases le_total 0 v with h | h
-  · rw [abs_of_nonneg h]; linarith
-  · have := (abs_le.1 e).1
-    rw [abs_of_nonpos h] at *; linarith
+  · rw [abs_of_nonneg h]; tri
+  · rw [abs_of_nonpos h] at *; tri
 
 /-- A sum of two logarithms that are at least 0. -/
 theorem logSum_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x y : ℝ} (hx : IsDouble x) (hy : IsDouble y) (x₁ : 1 ≤ x) (y₁ : 1 ≤ y) :
@@ -315,25 +282,16 @@ theorem logSum_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x y 
   set q := b.logValue N y
   set L := ((logRel N : ℚ) : ℝ)
   set v := b.rnd (p + q)
-  have v₀ := abs_nonneg v
-  have s : |p| + |q| ≤ 1.00001 * |v| + 22 * η := by
-    have a₁ := (abs_le.1 r).2
-    have a₂ := le_abs_self v
-    rw [U_val] at a₁; linarith
+  have s : |p| + |q| ≤ 1.00001 * |v| + 22 * η := by tri
   have t : L * (|p| + |q|) ≤ L * (1.00001 * |v| + 22 * η) := by gcongr
   have Lη : L * η ≤ 1 / 5000 * η := by gcongr
-  have Lv : 0 ≤ L * |v| := by positivity
-  have e : v - (log x + log y) = -(p + q - v) + (p - log x) + (q - log y) := by ring
-  rw [e]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-  rw [abs_neg]; linarith
+  tri
 
 /-- **asinh's plain form.** -/
 theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a ≤ 2 ^ 100) :
     |b.asinhPlain N a - arsinh a|
       ≤ (1.1701 * ((logRel N : ℚ) : ℝ) + U) * |b.asinhPlain N a| + 2.51 * U + 40 * η := by
   obtain ⟨L₀, L₁⟩ := logRel_bounds h₁ h₂
-  have hη := η_pos
   have U₀ := U_pos
   have s₁ : 1 ≤ a * a + 1 := by linarith [mul_self_nonneg a]
   unfold Machine.asinhPlain
@@ -348,11 +306,9 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     have t : arsinh a = log (a + √(a * a + 1)) := by unfold arsinh; congr 3; ring
     rw [t]
     set v := b.logValue N w
-    have : 0 ≤ ((logRel N : ℚ) : ℝ) * |v| := by positivity
-    have : 0 ≤ U * |v| := by positivity
     calc |v - log (a + √(a * a + 1))| = |(v - log w) + (log w - log (a + √(a * a + 1)))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
   · push Not at h
     have aa₁ : 1 ≤ a * a := by nlinarith
     have aa₂ : a * a ≤ 2 ^ 200 := by
@@ -362,7 +318,6 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     have c := (Rel.refl aa₀).rnd b (by norm_num) (low_900 (low_one aa₁))
     have inv : 1 / 2 ^ 250 ≤ 1 / (a * a) := by gcongr; exact aa₂.trans (by norm_num)
     have i₁ : 1 / (a * a) ≤ 1 := by rw [div_le_one aa₀]; exact aa₁
-    have i₀ : 0 < 1 / (a * a) := by positivity
     have d := ((Rel.refl one_pos).div c (by norm_num) (by norm_num)).rnd b (by norm_num) (low_900 inv)
     have e := (d.one_add (c := 1 / 2) (by linarith)).rnd b (by norm_num) (low_900 (low_one (by linarith)))
     set q := 1 / (a * a)
@@ -388,7 +343,6 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **acosh's plain form**, past 1: its root is the larger part of its error next to 1. -/
 theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x : ℝ} (hx : IsDouble x) (x₀ : 1 < x) (x₁ : x ≤ 2 ^ 100) :
     1.7e-8 ≤ b.acoshRoot x ∧ b.acoshRoot x ≤ 1.0001 ∧ |b.acoshPlain N x - arcosh x|
@@ -467,9 +421,7 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
   set σ := √(1 - q)
   have Tp : 0 < T := by linarith
   have UT : U * T ≤ U * 1 := by gcongr
-  have s₁ : |s - T| ≤ 1e-9 * T := by
-    refine re.trans ?_
-    norm_num at ηs; rw [hU]; linarith
+  have s₁ : |s - T| ≤ 1e-9 * T := by tri
   obtain ⟨s₂, s₃⟩ := abs_le.1 s₁
   have sp : 0 < s := by linarith
   -- how far the root is off, by what 1/x² is
@@ -497,10 +449,7 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     have e : log g - log (1 + σ) = log (1 + δ) := by
       rw [← log_div (by linarith) σ₀.ne']; congr 1; rw [hδ]; field_simp; ring
     have h : |g - (1 + σ)| ≤ (1.500001 * U + D + η) * (1 + σ) := by
-      have a : |g - (1 + σ)| ≤ U * (1 + s) + (U * T + η) + D := by
-        calc _ = |(g - (1 + s)) + (s - T) + (T - σ)| := by congr 1; ring
-          _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-          _ ≤ _ := by linarith
+      have a : |g - (1 + σ)| ≤ U * (1 + s) + (U * T + η) + D := by tri
       have b₁ : U * s ≤ U * (σ + 2e-8) := by gcongr; linarith
       have b₂ : U * T ≤ U * (σ + 2e-8) := by gcongr; linarith
       have b₄ : 0 ≤ (D + η) * σ := by positivity
@@ -562,17 +511,14 @@ theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
   set m := b.rnd (1 / 2 * v)
   have vm : 1 / 2 * |v| ≤ |m| + η := by
     have e : |1 / 2 * v| = 1 / 2 * |v| := by rw [abs_mul]; norm_num
-    rw [← e]
-    calc |1 / 2 * v| = |m - (m - 1 / 2 * v)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
+    tri
   have Lv : L * (1 / 2 * |v|) ≤ L * (|m| + η) := by gcongr
   have Lη : L * η ≤ 1 / 5000 * η := by gcongr
-  have Lm : 0 ≤ L * |m| := by positivity
   have e : m - 1 / 2 * log ((1 + a) / (1 - a)) = (m - 1 / 2 * v) + 1 / 2 * (v - log w) + 1 / 2 * (log w - log ((1 + a) / (1 - a))) := by ring
   rw [e]
   refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
   rw [abs_mul, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
-  linarith
+  tri
 
 /-! ## The sharp forms -/
 
@@ -583,8 +529,7 @@ theorem root_share {E : ℝ} (hE : 1 ≤ E) : (E - E⁻¹) / 2 / E ≤ log E ∧
   · have h := one_sub_inv_le_log_of_pos (by positivity : 0 < E ^ 2)
     rw [log_pow] at h
     have : (E - E⁻¹) / 2 / E = (1 - (E ^ 2)⁻¹) / 2 := by field_simp
-    push_cast at h
-    rw [this]; linarith
+    tri
   · have h := le_log_one_add_of_nonneg (by linarith : 0 ≤ E - 1)
     rw [show 1 + (E - 1) = E by ring, show E - 1 + 2 = E + 1 by ring] at h
     have : (E - 1) ^ 2 / (2 * E) / E ≤ 2 * (E - 1) / (E + 1) / 4 := by
@@ -593,7 +538,7 @@ theorem root_share {E : ℝ} (hE : 1 ≤ E) : (E - E⁻¹) / 2 / E ≤ log E ∧
     linarith
 
 /-- The last step of both sharp forms: `u` is within `j·U` of `E - 1` as a share `k` of the result. -/
-theorem sharp_end {E A r u S k c : ℝ} (hE : 1 ≤ E) (hA : A = log E) (hk : 0 ≤ k) (k₁ : k ≤ 20) (hc : 0 ≤ c)
+theorem sharp_end {E A r u S k c : ℝ} (hE : 1 ≤ E) (hA : A = log E) (k₁ : k ≤ 20) (hc : 0 ≤ c)
     (near : |u - (E - 1)| ≤ S * E) (s₁ : S ≤ k * U * A) (s₂ : S ≤ 20 * U)
     (hr : |r - log (1 + u)| ≤ c * log (1 + u) + 100 * η) : |r - A| ≤ (1.0001 * c + 1.0012 * k * U) * A + 100 * η := by
   have hU := U_val
@@ -604,9 +549,8 @@ theorem sharp_end {E A r u S k c : ℝ} (hE : 1 ≤ E) (hA : A = log E) (hk : 0 
   have U20 : 20 * U ≤ 1e-9 := by rw [hU]; norm_num
   have kU : k * U ≤ 1e-9 := (by gcongr : k * U ≤ 20 * U).trans U20
   have e : log (1 + u) - A = log (1 + δ) := by
-    have d := abs_le.1 (δ₁.trans (s₂.trans U20))
     have : 1 + u = E * (1 + δ) := by rw [hδ]; field_simp; ring
-    rw [this, hA, log_mul E₀.ne' (by linarith)]; ring
+    rw [this, hA, log_mul E₀.ne' (by tri)]; ring
   have m : |log (1 + u) - A| ≤ 1.0011 * (k * U * A) := by
     rw [e]; refine (abs_log_le (δ₁.trans (s₂.trans (U20.trans (by norm_num))))).trans ?_
     linarith
@@ -616,17 +560,12 @@ theorem sharp_end {E A r u S k c : ℝ} (hE : 1 ≤ E) (hA : A = log E) (hk : 0 
     linarith
   have cA : c * log (1 + u) ≤ c * (1.00001 * A) := by gcongr
   have cA₀ : 0 ≤ c * A := by positivity
-  have kA₀ : 0 ≤ k * U * A := by positivity
-  calc |r - A| = |(r - log (1 + u)) + (log (1 + u) - A)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
-set_option maxHeartbeats 1000000 in
 /-- **asinh's sharp form.** -/
 theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨ 1 / 2 ^ 100 ≤ a) (a₁ : a ≤ 2 ^ 100) :
     |b.asinhSharp a - arsinh a| ≤ (2.11 * ((hlRel : ℚ) : ℝ) + 6.2 * U) * arsinh a + 100 * η := by
   have hU := U_val
-  have U₀ := U_pos
   obtain ⟨R₀, R₁⟩ := hlRel_bounds
   unfold Machine.asinhSharp
   dsimp only
@@ -637,7 +576,6 @@ theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨
     rw [t]
     obtain ⟨e, -, -⟩ := log1p_err b (uh := 0) (ul := 0) ⟨isDouble_zero, isDouble_zero, by simp⟩ le_rfl (by positivity)
     simpa using e
-  have a₂ : 0 < a := lt_of_lt_of_le (by positivity) a₀
   have aa₀ : 0 < a * a := by positivity
   have aa₁ : 1 / 2 ^ 250 ≤ a * a := by
     calc (1 : ℝ) / 2 ^ 250 ≤ 1 / 2 ^ 100 * (1 / 2 ^ 100) := by norm_num
@@ -662,7 +600,6 @@ theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨
   rw [te] at q
   have dt : IsDouble (b.rnd (b.rnd (a * a) / b.rnd (1 + b.root (b.rnd (a * a + 1))))) := b.rnd_double _
   set t := b.rnd (b.rnd (a * a) / b.rnd (1 + b.root (b.rnd (a * a + 1))))
-  have t₀ := q.pos' (by norm_num)
   obtain ⟨q₁, q₂⟩ := q.bounds (by norm_num)
   have qe := q.err.trans (by have := q.pos; gcongr; norm_num : _ ≤ 4.51 * U * (T - 1))
   obtain ⟨o₁, o₂, o₃⟩ := b.twoSum_spec ha dt
@@ -684,7 +621,7 @@ theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨
     rw [div_eq_iff (by linarith), hE]; nlinarith
   rw [id₁] at share
   have E₀ : 0 < E := by linarith
-  have s := sharp_end (S := 4.51 * U * ((T - 1) / E)) (k := 1.1275) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁ A (by norm_num) (by norm_num)
+  have s := sharp_end (S := 4.51 * U * ((T - 1) / E)) (k := 1.1275) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁ A (by norm_num)
     (by positivity) (u := a + t) (by
       have e₁ : a + t - (E - 1) = t - (T - 1) := by rw [hE]; ring
       have e₂ : 4.51 * U * ((T - 1) / E) * E = 4.51 * U * (T - 1) := by field_simp
@@ -701,12 +638,10 @@ theorem asinhSharp_err (b : Build) {a : ℝ} (ha : IsDouble a) (a₀ : a = 0 ∨
     ≤ 2.11 * ((hlRel : ℚ) : ℝ) + 6.2 * U) A₀
   linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **acosh's sharp form**, from 1 on. -/
 theorem acoshSharp_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) (x₁ : x ≤ 2 ^ 100) :
     |b.acoshSharp x - arcosh x| ≤ (2.11 * ((hlRel : ℚ) : ℝ) + 6.6 * U) * arcosh x + 100 * η := by
   have hU := U_val
-  have U₀ := U_pos
   have one := isDouble_one
   obtain ⟨R₀, R₁⟩ := hlRel_bounds
   unfold Machine.acoshSharp
@@ -797,7 +732,7 @@ theorem acoshSharp_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 ≤ x) 
   have E₁ : 1 ≤ x + S := by linarith
   have E₀ : 0 < x + S := by linarith
   have s := sharp_end (S := U * ((j * (x - 1) + k * S) / (x + S))) (k := 1.54) (c := 2.1 * ((hlRel : ℚ) : ℝ) + 5.02 * U) E₁
-    (rfl : arcosh x = log (x + S)) (by norm_num) (by norm_num) (by positivity) (u := y + t) (by
+    (rfl : arcosh x = log (x + S)) (by norm_num) (by positivity) (u := y + t) (by
       have e₁ : y + t - (x + S - 1) = (y - (x - 1)) + (t - S) := by ring
       have e₂ : U * ((j * (x - 1) + k * S) / (x + S)) * (x + S) = j * U * (x - 1) + k * U * S := by field_simp
       rw [e₁, e₂]; exact (abs_add_le _ _).trans (add_le_add dj c.err))

@@ -81,10 +81,7 @@ theorem past_one_bounds {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : 1 + 2 * U ≤ x
   have p := o.hi.past_one h
   have l := abs_le.1 o.small
   rw [abs_of_pos (by linarith)] at l
-  have v : x.val = x.hi + x.lo := rfl
-  rw [v]
-  rw [U_val] at *
-  refine ⟨p, by linarith [l.1], by linarith [l.2], by linarith [l.1]⟩
+  tri
 
 /-- x + √(x² − 1) past 1, within 10·U² of itself. -/
 theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelDD (b.ddAcoshArg x) (x.val + √(x.val ^ 2 - 1)) 10 := by
@@ -94,7 +91,6 @@ theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelD
   have xa : |x.hi| = x.hi := abs_of_pos (by linarith)
   have na : |(-1 : ℝ)| = 1 := by rw [abs_neg, abs_one]
   have lead : ∀ {y : ℝ}, |y| = 1 → Leads x.hi y := fun e => .inl (by rw [e, xa]; exact h.le)
-  have low : U / 3 ≤ x.val - 1 := by linarith
   -- the two factors
   have P : RelDD (b.ddAddBigOne x (-1)) (x.val - 1) 6.05 := by
     rw [b.ddAddBigOne_eq o one.neg (lead na)]
@@ -111,9 +107,7 @@ theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelD
       refine ⟨c₁, by linarith, ?_⟩
       rw [show x.val - 1 = x.val + -1 by ring]
       refine c₂.trans ?_
-      have : U * U * (x.hi + 1) ≤ U * U * (3.001 * (x.val + -1)) := by gcongr; linarith
-      have : 0 ≤ U * U * (x.val + -1) := mul_nonneg (by positivity) (by linarith)
-      linarith
+      tri
   have Q : RelDD (b.ddAddBigOne x 1) (x.val + 1) 2.02 := by
     rw [b.ddAddBigOne_eq o one (lead abs_one)]
     have c := RelDD.addOne b o (by linarith) (by linarith : 0 ≤ x.val) (k := 0) (by norm_num) (by simp)
@@ -131,9 +125,7 @@ theorem ddAcoshArg_err (b : Build) {x : DD ℝ} (o : x.Ok) (h : 1 < x.hi) : RelD
   refine (RelDD.addPos b o R.ok (by linarith) (by linarith) (by linarith) (k := 6.9) (by norm_num) ?_).mono (by norm_num)
   rw [sub_self, abs_zero, zero_add]
   refine R.err.trans ?_
-  have : U * U * √(x.val ^ 2 - 1) ≤ U * U * (1 / 2 * (x.val + √(x.val ^ 2 - 1))) := by gcongr; linarith
-  have : 0 ≤ U * U * (x.val + √(x.val ^ 2 - 1)) := mul_nonneg (by positivity) (by linarith)
-  linarith
+  tri
 
 theorem ddAcoshArg_one (b : Build) : b.ddAcoshArg ⟨1, 0⟩ = ⟨1, 0⟩ := by
   have z := b.rnd_zero
@@ -158,7 +150,6 @@ theorem ddRatio_point (b : Build) {n d : DD ℝ} (n₁ : 0.99 ≤ n.hi) (n₂ : 
       ∧ |((b.logPoint r : ℤ) : ℝ) / 128 * 2 ^ Machine.logScale r * d.hi - n.hi| ≤ 0.00520834 * n.hi := by
   have hU := U_val
   have dp : 0 < d.hi := lt_of_lt_of_le (by positivity) d₁
-  have np : 0 < n.hi := by linarith
   have q₀ : 0 < n.hi / d.hi := by positivity
   have q₁ : 0.98 ≤ n.hi / d.hi := by rw [le_div_iff₀ dp]; linarith
   have q₂ : n.hi / d.hi ≤ 2 ^ 58 := by
@@ -209,7 +200,6 @@ theorem ddRatio_point (b : Build) {n d : DD ℝ} (n₁ : 0.99 ≤ n.hi) (n₂ : 
   obtain ⟨F₅, F₆⟩ := abs_le.1 F₂
   rw [← hX, abs_le]; constructor <;> linarith
 
-set_option maxHeartbeats 4000000 in
 /-- The numerator and the denominator of `log_reduce(n, d)`'s quotient: n − C·d and n + C·d within 9.2 and 11.3 units of
 2^-106·n. -/
 theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n₁ : 0.99 ≤ n.hi) (n₂ : n.hi ≤ 2.01)
@@ -273,23 +263,17 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   have we := b.rnd_err (p.lo + pr)
   rw [hU] at we
   have wa := abs_add_le p.lo pr
-  have pa : |pr| ≤ |t| + |pr - t| := by
-    calc |pr| = |t + (pr - t)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have pa : |pr| ≤ |t| + |pr - t| := abs_left_le _ _
   set w := b.rnd (p.lo + pr) with hw
   have dw : IsDouble w := b.rnd_double _
-  have wb : |w| ≤ |p.lo + pr| + |w - (p.lo + pr)| := by
-    calc |w| = |(p.lo + pr) + (w - (p.lo + pr))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have wb : |w| ≤ |p.lo + pr| + |w - (p.lo + pr)| := abs_left_le _ _
   have e₁ := (b.sum_err on.lo dw.neg).1
   rw [← sub_eq_add_neg, hU] at e₁
   have e₂ := abs_sub n.lo w
   obtain ⟨u₁, u₂, u₃⟩ := b.twoSum_spec on.hi p₁.neg
   obtain ⟨v₁, v₂, v₃⟩ := b.twoSum_spec on.hi p₁
   set E₁ := b.rnd (n.lo - w)
-  have e₃ : |E₁| ≤ |n.lo - w| + |E₁ - (n.lo - w)| := by
-    calc |E₁| = |(n.lo - w) + (E₁ - (n.lo - w))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have e₃ : |E₁| ≤ |n.lo - w| + |E₁ - (n.lo - w)| := abs_left_le _ _
   set u := b.twoSum n.hi (-p.hi)
   set v := b.twoSum n.hi p.hi
   have uh := u₁.hi_le
@@ -326,9 +310,7 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   rw [hU] at g₁
   have g₂ := abs_add_le n.lo w
   set H₁ := b.rnd (n.lo + w)
-  have g₃ : |H₁| ≤ |n.lo + w| + |H₁ - (n.lo + w)| := by
-    calc |H₁| = |(n.lo + w) + (H₁ - (n.lo + w))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have g₃ : |H₁| ≤ |n.lo + w| + |H₁ - (n.lo + w)| := abs_left_le _ _
   have vh := v₁.hi_le
   have vl := v₁.small
   have pu : |p.hi| ≤ X + |p.hi - X| := by
@@ -341,9 +323,7 @@ theorem ddRatioRest_parts (b : Build) {n d : DD ℝ} (on : n.Ok) (od : d.Ok) (n�
   rw [hU] at g₄
   have g₅ := abs_add_le v.lo H₁
   set H₂ := b.rnd (v.lo + H₁)
-  have g₆ : |H₂| ≤ |v.lo + H₁| + |H₂ - (v.lo + H₁)| := by
-    calc |H₂| = |(v.lo + H₁) + (H₂ - (v.lo + H₁))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have g₆ : |H₂| ≤ |v.lo + H₁| + |H₂ - (v.lo + H₁)| := abs_left_le _ _
   have vhb : 1.99 * G ≤ v.hi := by
     have := (abs_le.1 p₄).1
     have := le_abs_self v.lo
@@ -402,9 +382,7 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   obtain ⟨F₃, F₄⟩ := abs_le.1 F₁
   rw [← hX] at X₁
   obtain ⟨X₂, X₃⟩ := abs_le.1 X₁
-  have η' : η ≤ 1e-11 * (1 / 2 ^ 106) * G := by
-    rw [UU_val] at ηs
-    linarith
+  have η' : η ≤ 1e-11 * (1 / 2 ^ 106) * G := by tri
   -- the products and the low parts
   have nl := on.small
   have dl := od.small
@@ -426,24 +404,10 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   have nv : n.val = G + n.lo := rfl
   rw [dv, nv] at hν hSg
   -- the quotient
-  have Nb : |N.val| ≤ 0.0053 * G := by
-    have : |ν| ≤ 0.00521 * G := by
-      rw [hν]
-      have := abs_add_le (G - X) (n.lo - t)
-      have e : G + n.lo - (X + t) = (G - X) + (n.lo - t) := by ring
-      rw [e]; refine this.trans ?_
-      have : |n.lo - t| ≤ |n.lo| + |t| := abs_sub _ _
-      rw [abs_sub_comm] at X₁; linarith
-    have := abs_sub_abs_le_abs_sub N.val ν
-    norm_num at Nν ⊢; linarith
+  have Nb : |N.val| ≤ 0.0053 * G := by tri
   have Nh := N₁.hi_le
   rw [hU] at Nh
-  have Dv : 1.98 * G ≤ D.val ∧ D.val ≤ 2.02 * G := by
-    obtain ⟨a₁, a₂⟩ := abs_le.1 DSg
-    obtain ⟨a₃, a₄⟩ := abs_le.1 tb
-    obtain ⟨a₅, a₆⟩ := abs_le.1 nl
-    rw [hSg] at a₁ a₂
-    constructor <;> norm_num at * <;> linarith
+  have Dv : 1.98 * G ≤ D.val ∧ D.val ≤ 2.02 * G := by tri
   have Dh := DD.hi_bounds D₁ (by linarith)
   have Dha : |D.hi| = D.hi := abs_of_pos (by linarith)
   have quot : (b.ddDiv N D).Ok ∧ |(b.ddDiv N D).val * D.val - N.val| ≤ 0.12 / 2 ^ 106 * G := by
@@ -469,17 +433,12 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   obtain ⟨t₁, t₂⟩ := quot
   set S := (b.ddDiv N D).val
   have Sb : |S| ≤ 0.0027 := by
-    have h₁ : |S * D.val| ≤ |N.val| + |S * D.val - N.val| := by
-      calc |S * D.val| = |N.val + (S * D.val - N.val)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have h₁ : |S * D.val| ≤ |N.val| + |S * D.val - N.val| := by tri
     rw [abs_mul, abs_of_pos (by linarith : 0 < D.val)] at h₁
     have h₃ : |S| * (1.98 * G) ≤ |S| * D.val := by gcongr; exact Dv.1
     have h₄ : |S| * G ≤ 0.0027 * G := by linarith only [h₁, h₃, Nb, t₂, np]
     exact le_of_mul_le_mul_right h₄ np
-  have Sg₀ : 1.98 * G ≤ Sg := by
-    obtain ⟨a₃, a₄⟩ := abs_le.1 tb
-    obtain ⟨a₅, a₆⟩ := abs_le.1 nl
-    rw [hSg]; linarith only [a₃, a₅, X₂, X₃, np]
+  have Sg₀ : 1.98 * G ≤ Sg := by tri
   have key : |S * Sg - ν| ≤ 9.4 / 2 ^ 106 * G := by
     have e : S * Sg - ν = (S * D.val - N.val) - S * (D.val - Sg) + (N.val - ν) := by ring
     have h₁ : |S * (D.val - Sg)| ≤ 0.0027 * (11.3 / 2 ^ 106 * G) := abs_mul_le Sb DSg
@@ -489,9 +448,7 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
   -- the exact reduced argument
   have dl' := abs_le.1 dl
   have nl' := abs_le.1 nl
-  have dv₀ : 0 < d.val := by
-    have : d.val = d.hi + d.lo := rfl
-    rw [this]; rw [U_val] at dl'; linarith [dl'.1]
+  have dv₀ : 0 < d.val := by tri
   obtain ⟨Kd, hKd⟩ : ∃ Kd, Kd = d.val * 2 ^ m := ⟨_, rfl⟩
   have KdK : |Kd - K| ≤ U * K := by
     rw [hKd, hK]
@@ -515,10 +472,7 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     rw [hν, hSg, ← nv', ← dv, hC', hφ]
     field_simp
   have Sgp : 0 < Sg := by linarith
-  have νb : |ν| ≤ 0.002612 * Sg := by
-    rw [hν, hSg]
-    obtain ⟨a₃, a₄⟩ := abs_le.1 tb
-    rw [abs_le]; constructor <;> linarith only [a₃, a₄, nl'.1, nl'.2, X₂, X₃, np]
+  have νb : |ν| ≤ 0.002612 * Sg := by tri
   have hσ : |(φ - c) / (φ + c)| ≤ 0.002612 := by
     rw [τe, abs_div, abs_of_pos Sgp, div_le_iff₀ Sgp]; exact νb
   have hs : |S - (φ - c) / (φ + c)| ≤ 4.75 / 2 ^ 106 := by
@@ -527,9 +481,7 @@ theorem ddRatio_near (b : Build) (size : DdLogSize) {n d : DD ℝ} (on : n.Ok) (
     rw [e, abs_div, abs_of_pos Sgp, div_le_iff₀ Sgp]
     have : 4.75 / 2 ^ 106 * (1.98 * G) ≤ 4.75 / 2 ^ 106 * Sg := by gcongr
     linarith only [key, this, np]
-  have Sl : |S| ≤ 0.0026121 := by
-    have := abs_sub_abs_le_abs_sub S ((φ - c) / (φ + c))
-    norm_num at hs ⊢; linarith
+  have Sl : |S| ≤ 0.0026121 := by tri
   have hx : log (n.val / d.val) = m * log 2 + log φ := by
     have : n.val / d.val = φ * 2 ^ m := by rw [hφ, hKd]; field_simp
     rw [this, log_mul (by linarith) P₀.ne', log_zpow]; ring

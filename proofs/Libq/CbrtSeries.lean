@@ -97,9 +97,7 @@ theorem cbrt_series {u : ℝ} (hu : |u| ≤ 416 / 100000) : |1 + u / 3 + u ^ 2 *
   set g := cbrt (1 + u)
   have P₁ : 0.99 ≤ P := by rw [hP]; nlinarith [q.1]
   have g₁ : 0.99 ≤ g := cube_le (by rw [t]; norm_num; linarith)
-  have e : (P - g) * (P ^ 2 + P * g + g ^ 2) = u ^ 9 * evalP cbrtRest u := by
-    have : (P - g) * (P ^ 2 + P * g + g ^ 2) = P ^ 3 - g ^ 3 := by ring
-    rw [this, c, t]; ring
+  have e : (P - g) * (P ^ 2 + P * g + g ^ 2) = u ^ 9 * evalP cbrtRest u := by tri
   have s : 2.9 ≤ P ^ 2 + P * g + g ^ 2 := by nlinarith
   have b : |u ^ 9 * evalP cbrtRest u| ≤ (416 / 100000) ^ 9 * (406 / 10000) := by
     rw [abs_mul, abs_pow]; push_cast at R'; gcongr; exact R.trans R'

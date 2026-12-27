@@ -154,7 +154,6 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
     rw [c]
     refine ⟨le_rfl, .inr (by norm_num), le_rfl, ?_, ?_⟩
     · obtain ⟨m, e, hm, he, rfl⟩ := da
-      have small : (m : ℝ) * 2 ^ e - 128 ≤ m * 2 ^ e := by linarith
       rcases le_or_gt e 7 with e₇ | e₇
       · obtain ⟨k, hk⟩ : ∃ k : ℕ, (k : ℤ) = 7 - e := ⟨(7 - e).toNat, by omega⟩
         have p₀ : (0 : ℝ) < 2 ^ e := by positivity
@@ -213,9 +212,6 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
     have m₀ : (0 : ℝ) ≤ m := by positivity
     have m₂ : (m : ℝ) ≤ 31 := by exact_mod_cast (by omega : m ≤ 31)
     have mH := mul_nonneg m₀ H₀.le
-    have mH' : (m : ℝ) * H ≤ 31 * H := by gcongr
-    have cH : H ≤ (1 + (2 * (m : ℝ) + 1) / 64) * H := by nlinarith
-    have aH : H ≤ a := by nlinarith
     have d₁ : |a - (1 + (2 * (m : ℝ) + 1) / 64) * H| ≤ H / 64 := by rw [abs_le]; constructor <;> nlinarith
     have H₁ : H ≤ 64 := by
       rw [hH, div_le_iff₀ (by positivity)]
@@ -229,75 +225,17 @@ theorem quickAtanIndex_near {a : ℝ} (da : IsDouble a) (a₀ : 0 ≤ a) (a₁ :
       rw [hH, zpow_sub₀ (by norm_num), zpow_natCast]; push_cast; norm_num; ring
     rw [c]
     refine ⟨by omega, .inr ?_, by nlinarith, ?_, ?_⟩
-    · calc (65 / 8192 : ℝ) = 65 / 64 * (1 / 128) := by norm_num
-        _ ≤ 65 / 64 * H := by gcongr
-        _ ≤ _ := by nlinarith
+    · tri
     · refine IsDouble.sub_of_le da dc (d₁.trans ?_) (d₁.trans ?_) <;> rw [abs_of_nonneg (by linarith)] <;> linarith
     · refine d₁.trans ?_
-      have : H * H ≤ a * ((1 + (2 * (m : ℝ) + 1) / 64) * H) := mul_le_mul aH cH H₀.le (by linarith)
       nlinarith [sq_nonneg (H - 1)]
 
-set_option maxHeartbeats 1000000 in
 /-- The tail th·z·P(z) with four terms against th − atan th. -/
 theorem quickAtanTail_err (b : Build) {th : ℝ} (h : |th| ≤ 0.007813) :
     |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1 - (th - arctan th)| ≤ 7.2e-23
-      ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1| ≤ 1.59e-7 := by
-  have U₀ := U_pos; have hη := η_pos
-  have hU := U_val
-  have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
-  have tt : |th * th| ≤ ((tLean ^ 2 : ℚ) : ℝ) := by
-    rw [tLean_val, abs_mul, ← sq]; gcongr; norm_num; linarith
-  have z₂ : |b.rnd (th * th) - th * th| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((tLean ^ 2 : ℚ) : ℝ) := by
-    have r := b.rnd_err (th * th)
-    have tt' := tt
-    rw [tLean_val] at tt' ⊢
-    rw [show ((10001 / 10000 * u : ℚ) : ℝ) = 10001 / 10000 * U by rw [Rat.cast_mul, u_cast]; norm_num]
-    rw [hU] at *; linarith
-  have hR : (0 : ℚ) ≤ tLean ^ 2 := by positivity
-  obtain ⟨g₁, g₂⟩ := horner_err b (c := b.leanAtanCoef) (a := leanA) (e := fun k => coefErr (2 * k + 1)) hR
-    (by unfold u; norm_num) (fun k => coefErr_nonneg _) tt z₂ 4 1 (fun i hi => leanAtanCoef_err b (by omega))
-  have v : (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tLean ^ 2) (10001 / 10000 * u) 4 1).1 ≤ 333347 / 1000000
-      ∧ (hornerBound leanA (fun k => coefErr (2 * k + 1)) (tLean ^ 2) (10001 / 10000 * u) 4 1).2 ≤ 666720 / 1000000 * u := by
-    decide +kernel
-  have w₁ := (Rat.cast_le (K := ℝ)).2 v.1
-  have w₂ := (Rat.cast_le (K := ℝ)).2 v.2
-  rw [Rat.cast_mul, u_cast] at w₂
-  push_cast at w₁ w₂
-  set g := b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
-  set G := polyFrom (fun k => ((leanA k : ℚ) : ℝ)) (th * th) 4 1 with hG
-  have gG : |g - G| ≤ 0.66672 * U := (g₂.trans w₂).trans (by norm_num)
-  have g₃ : |g| ≤ 0.333348 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at gG; linarith
-  set zh := b.rnd (th * th)
-  have th2 : |th * th| ≤ 0.000061044 := (abs_mul_le h h).trans (by norm_num)
-  have z₃ : |zh - th * th| ≤ U * |th * th| + η := b.rnd_err (th * th)
-  have r₁ := b.rnd_err (th * zh)
-  set rp := b.rnd (th * zh)
-  have T₃ : |th * (th * th)| ≤ 4.7694e-7 := (abs_mul_le h th2).trans (by norm_num)
-  have c₁ : |th * zh - th * (th * th)| ≤ 0.007813 * (U * 0.000061044 + η) := by
-    rw [← mul_sub]
-    exact abs_mul_le h (z₃.trans (by gcongr))
-  have c₂ := abs_sub_abs_le_abs_sub (th * zh) (th * (th * th))
-  have rp₁ : |rp - th * (th * th)| ≤ 9.5393e-7 * U := by
-    have := abs_sub_le rp (th * zh) (th * (th * th))
-    rw [hU] at *; linarith
-  have S : th * (th * th) * G = th - atanSum 5 th := by
-    rw [hG, polyFrom_eq]
-    norm_num [atanSum, Finset.sum_range_succ, leanA]; ring
-  have tail := abs_arctan_sub_atanSum 5 th
-  have tail' : |th| ^ (2 * 5 + 1) / (2 * 5 + 1) ≤ 6.1e-25 := by
-    calc |th| ^ (2 * 5 + 1) / (2 * 5 + 1) ≤ (0.007813 : ℝ) ^ (2 * 5 + 1) / (2 * 5 + 1) := by gcongr
-      _ ≤ _ := by norm_num
-  push_cast at tail
-  have rp₂ := abs_sub_abs_le_abs_sub rp (th * (th * th))
-  refine ⟨?_, (abs_mul_le (show |rp| ≤ 4.7695e-7 by rw [hU] at rp₁; linarith) g₃).trans (by norm_num)⟩
-  have split : rp * g - (th - arctan th) = (rp - th * (th * th)) * g + th * (th * th) * (g - G) + (arctan th - atanSum 5 th) := by
-    linear_combination S
-  rw [split]
-  have m₁ := abs_mul_le rp₁ g₃
-  have m₂ := abs_mul_le T₃ gG
-  calc _ ≤ |(rp - th * (th * th)) * g| + |th * (th * th) * (g - G)| + |arctan th - atanSum 5 th| :=
-        (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    _ ≤ _ := by rw [hU] at m₁ m₂; linarith
+      ∧ |b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1| ≤ 1.59e-7 :=
+  have ⟨a, c, _⟩ := atanTail_parts b h (.inl rfl)
+  ⟨a.trans (by norm_num), c⟩
 
 /-! ## The quotient -/
 
@@ -464,7 +402,6 @@ theorem quickAngle_err (b : Build) {base : DD ℝ} {B th e : ℝ} (hb : base.Nea
       + b.rnd ((b.fastTwoSum base.hi th).lo + base.lo))) :
     IsDouble (b.fastTwoSum base.hi th).hi ∧ |rest| ≤ 1.5901e-7
       ∧ |(b.fastTwoSum base.hi th).hi + (e + rest) - (B + arctan (th + e))| ≤ 2.6e-22 := by
-  have U₀ := U_pos; have hη := η_pos
   have hU := U_val
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
   obtain ⟨T₁, T₂⟩ := quickAtanTail_err b t₁
@@ -484,31 +421,23 @@ theorem quickAngle_err (b : Build) {base : DD ℝ} {B th e : ℝ} (hb : base.Nea
   have s₄ := s₁.small
   have s₅ := s₁.hi_le
   rw [s₂] at s₅
-  have s₆ := abs_add_le base.hi th
   set s := b.fastTwoSum base.hi th
   have o₁ := b.rnd_err (s.lo + base.lo)
-  have o₂ := abs_add_le s.lo base.lo
   set L := b.rnd (s.lo + base.lo)
-  have o₃ := abs_sub_abs_le_abs_sub L (s.lo + base.lo)
   have q₁ := b.rnd_err (-rp * g + L)
   have q₂ := abs_add_le (-rp * g) L
   rw [← er] at q₁
   rw [neg_mul, abs_neg] at q₂
   rw [neg_mul] at q₁
-  have q₃ := abs_sub_abs_le_abs_sub rest (-(rp * g) + L)
-  refine ⟨s₁.hi, by rw [hU] at *; linarith, ?_⟩
+  refine ⟨s₁.hi, by tri, ?_⟩
   have split : s.hi + (e + rest) - (B + arctan (th + e)) = (rest - (-(rp * g) + L)) + (L - (s.lo + base.lo))
-      - (rp * g - (th - arctan th)) + (base.val - B) - (arctan (th + e) - arctan th - e) := by
-    unfold DD.val at *; linear_combination s₂
+      - (rp * g - (th - arctan th)) + (base.val - B) - (arctan (th + e) - arctan th - e) := by tri
   rw [split]
-  have tri : ∀ c₁ c₂ c₃ c₄ c₅ : ℝ, |c₁ + c₂ - c₃ + c₄ - c₅| ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| :=
-    fun c₁ c₂ c₃ c₄ c₅ => by
-      rw [abs_le]
-      constructor <;> linarith [le_abs_self c₁, le_abs_self c₂, le_abs_self c₃, le_abs_self c₄, le_abs_self c₅,
-        neg_le_abs c₁, neg_le_abs c₂, neg_le_abs c₃, neg_le_abs c₄, neg_le_abs c₅]
+  have tri : ∀ c₁ c₂ c₃ c₄ c₅ : ℝ, |c₁ + c₂ - c₃ + c₄ - c₅| ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| := by
+    clear * -; intros; tri
   refine (tri _ _ _ _ _).trans ?_
   have h₁ : |base.val - B| ≤ 1e-31 := hb.err.trans (by norm_num)
-  rw [hU] at *; norm_num at sq₁ shift ⊢; linarith
+  tri
 
 /-! ## The kernel -/
 
@@ -532,9 +461,7 @@ theorem arctan_point_ge {c : ℝ} (h : 65 / 8192 ≤ c) : 0.0079 ≤ arctan c :=
   refine le_trans ?_ (arctan_le_arctan_iff.2 h)
   have s := abs_arctan_sub_atanSum 1 (65 / 8192)
   have e : atanSum 1 (65 / 8192 : ℝ) = 65 / 8192 := by simp [atanSum]
-  rw [e] at s
-  have := (abs_le.1 s).1
-  norm_num at this ⊢; linarith
+  tri
 
 /-- **The quick kernel in parts**, in every build: doubles, and the sum's error with the roundings at the size of the rest, as
 `parts_answer` asks for them. -/
@@ -597,8 +524,7 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
   set R := b.rnd (-th * vl + b.rnd (-th * vh + u))
   set rest := b.rnd (-b.rnd (th * b.rnd (th * th)) * b.horner b.leanAtanCoef (b.rnd (th * th)) 4 1
       + b.rnd ((b.fastTwoSum (t.hi * sg) th).lo + t.lo * sg))
-  have low := abs_add_le (R * w) rest
-  refine ⟨o₁, b.rnd_double _, b.rnd_double _, by linarith, by linarith, ?_⟩
+  refine ⟨o₁, b.rnd_double _, b.rnd_double _, by tri, by tri, ?_⟩
   have angle : arctan x = sg * arctan c + arctan ((|x| - c) * sg / (1 + |x| * c)) := by
     rw [xa, arctan_point a₀ c₀]
     rcases hs with h | h <;> rw [h]
@@ -610,14 +536,12 @@ theorem quickAtanParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| �
   rw [show (b.fastTwoSum (t.hi * sg) th).hi + (R * w + rest) - (sg * arctan c + arctan (th + R * w))
     + (arctan (th + R * w) - arctan ((|x| - c) * sg / (1 + |x| * c)))
     = (b.fastTwoSum (t.hi * sg) th).hi + (R * w + rest) - arctan x by rw [angle]; ring] at this
-  rw [hU]; linarith
+  rw [hU]; tri
 
 /-- **The quick kernel as a pair**, in every build: two doubles, the second one small, and their sum's error. -/
 theorem quickAtan_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 45) :
     IsDouble (b.quickAtan x).hi ∧ IsDouble (b.quickAtan x).lo ∧ |(b.quickAtan x).lo| ≤ 1.6e-7
       ∧ |(b.quickAtan x).val - arctan x| ≤ 3.2e-22 := by
-  have hU := U_val
-  have hη := η_pos
   have ηs : η ≤ 1 / 10 ^ 200 := η_tiny.trans ((pow_le_pow' (by norm_num)).trans tiny670)
   obtain ⟨h₁, -, -, -, h₂, h₃⟩ := quickAtanParts_err b hx hx'
   have r := b.rnd_err ((b.quickAtanParts x).a * (b.quickAtanParts x).e + (b.quickAtanParts x).r)
@@ -627,12 +551,10 @@ theorem quickAtan_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^
     dsimp only
     set v := b.quickAtanParts x
     set L := b.rnd (v.a * v.e + v.r)
-  · have := abs_sub_abs_le_abs_sub L (v.a * v.e + v.r)
-    rw [hU] at *; norm_num at ηs; linarith
+  · tri
   · change |v.p + L - arctan x| ≤ _
     have := abs_add_le (v.p + (v.a * v.e + v.r) - arctan x) (L - (v.a * v.e + v.r))
     rw [show v.p + (v.a * v.e + v.r) - arctan x + (L - (v.a * v.e + v.r)) = v.p + L - arctan x by ring] at this
-    have n := abs_nonneg v.r
-    rw [hU] at *; norm_num at ηs; linarith
+    tri
 
 end Libq

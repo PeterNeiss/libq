@@ -67,10 +67,7 @@ theorem coefQ_err {den : ℕ} (hd : 0 < den) (S : ℕ) : |(coefQ den S : ℝ) - 
   rw [e] at h₁ h₂
   have h₃ : n ≤ 2 ^ S / den * 65536 := le_of_mul_le_mul_right (by linarith) d₀
   have h₄ : 2 ^ S / den * 65536 < n + 1 := lt_of_mul_lt_mul_right (by linarith) d₀.le
-  push_cast at h
-  norm_num at h
-  rw [abs_le] at h ⊢
-  constructor <;> linarith [h.1, h.2]
+  tri
 
 /-- The alternating sum without rounding. -/
 noncomputable def altSum (den : ℕ → ℕ) (y : ℝ) : ℕ → ℕ → ℝ

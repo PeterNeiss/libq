@@ -44,17 +44,13 @@ theorem expLike_fp (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {c v R
   have ηU : η ≤ 1 / 1000000 * U * U := by have := Build.η_le_U; linarith
   have ηv : η * v ≤ 1 / 1000000 * (U * v) := by
     have : η * v ≤ 1 / 1000000 * U * U * v := by gcongr
-    have u₁ : U ≤ 1 := by rw [U_val]; norm_num
-    have u₀ := U_pos
-    have : 1 / 1000000 * U * U * v ≤ 1 / 1000000 * U * 1 * v := by gcongr
-    linarith
+    tri
   refine fp_result b (f := fun t => exp (c * t)) hrd hv (b.rnd_double _) t₁ (by rw [va]; linarith) (abs_nonneg _)
     (by rw [va]; linarith) (by linarith) (fun near => ?_)
   set X := 1 / 2 ^ 50 * |rd.double b x|
   have X₁ : X ≤ 1 / 1000 := by
     change 1 / 2 ^ 50 * |rd.double b x| ≤ _
-    calc _ ≤ 1 / 2 ^ 50 * (1100 : ℝ) := by gcongr
-      _ ≤ _ := by norm_num
+    tri
   refine (exp_mul_move hc hc' near X₁).trans ?_
   rw [va]
   have Xv : 0 ≤ X * v := by positivity
@@ -67,14 +63,13 @@ theorem expLike_fp (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {c v R
 /-- `R·v + tiny` as the code rounds it, from below. -/
 theorem relTiny_ge (b : Build) (n : ℕ) {R v : ℝ} (hR : 0 ≤ R) (hv : 0 ≤ v) :
     0.9999 * (R * v) + 990 * η ≤ b.rnd (b.prod n R v + 1 / 2 ^ 500) := by
-  have hη := η_pos
   have tiny := tiny_η
   have a₁ := prod_ge b n hR hv
   have Rv : 0 ≤ R * v := by positivity
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
-  have q₀ : 0 ≤ b.prod n R v + τ := by rw [U_val] at a₁; linarith
+  have q₀ : 0 ≤ b.prod n R v + τ := by tri
   have a₂ := rnd_ge b q₀
-  rw [U_val] at *; linarith
+  tri
 
 /-- A kernel within `1.011·K·v + η` of e^(c·X), `K` its relative bound, and a computed bound of at least `0.999·K·v`. -/
 theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K B : ℝ} {v : DD ℝ} (hc : 0 ≤ c) (hc' : c ≤ 1)
@@ -86,21 +81,18 @@ theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K
   have hη := η_pos
   have vp : 0 < v.hi := lt_of_lt_of_le (by positivity) v₀
   have va : |v.hi| = v.hi := abs_of_pos vp
-  have Kv : 0 ≤ K * v.hi := by positivity
   have ηK : 500 * η * v.hi ≤ 1e-6 * (K * v.hi) := by
     rw [← mul_assoc]
     refine mul_le_mul_of_nonneg_right ?_ vp.le
-    have := η_le_200
-    norm_num at this K₀; linarith
+    tri
   set X := b.ddRead (x : ℝ) rd
   have ρ₁ : ((rd.rel : ℚ) : ℝ) * |X.hi| ≤ 1e-20 := by
     rcases rd.rel_cases with h | h
     · rw [h]; norm_num
     · rw [h]
-      calc _ ≤ 1 / (2 : ℝ) ^ 100 * 1100 := by gcongr
-        _ ≤ _ := by norm_num
-  refine dd_result b (f := fun t => exp (c * t)) hrd hv (A := 1.011 * K * v.hi + η) (by positivity) close (by linarith)
-    (abs_nonneg _) (by rw [va]; linarith) (fun near => ?_)
+      tri
+  refine dd_result b (f := fun t => exp (c * t)) hrd hv (A := 1.011 * K * v.hi + η) (by positivity) close (by tri)
+    (abs_nonneg _) (by rw [va]; tri) (fun near => ?_)
   have ρ₀ := (abs_nonneg _).trans near
   set ρ := ((rd.rel : ℚ) : ℝ) * |X.hi|
   refine (exp_mul_move hc hc' near (ρ₁.trans (by norm_num))).trans ?_
@@ -108,8 +100,7 @@ theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K
   have ηv : η ≤ 1e-9 * v.hi := by
     have e : η * 2 ^ 60 = 2 ^ (-1015 : ℤ) := by
       unfold η; rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]; norm_num
-    rw [← e] at v₀
-    norm_num at v₀; linarith
+    tri
   have val : |v.val| ≤ 1.001 * v.hi := by have := hv.val_le; rw [va, hU] at this; linarith
   have eX : exp (c * X.val) ≤ 1.0031 * v.hi := by
     have h₁ := (abs_le.1 close).1
@@ -118,7 +109,7 @@ theorem expLike_dd (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {c K
   have ρv : 0 ≤ ρ * v.hi := by positivity
   calc exp (c * X.val) * (1.001 * ρ) ≤ (1.0031 * v.hi) * (1.001 * ρ) := by gcongr
     _ = 1.0041031 * (ρ * v.hi) := by ring
-    _ ≤ _ := by linarith
+    _ ≤ _ := by tri
 
 /-! ## The integer path -/
 
@@ -129,11 +120,7 @@ theorem resolves_rel {o : Out} {x : ℚ} {W : ℕ} (t : TierUse o x W) {y : ℝ}
     (h₃ : 2 * (a.error : ℝ) * 2 ^ (-a.scale) ≤ 2 ^ (-((KMax + W + 60 : ℕ) : ℤ)) * y) : t.Resolves y bound a := by
   refine .inr ⟨h₁, h₂, fun hb b => h₃.trans ?_, fun hb => ?_⟩
   · obtain ⟨-, k₂, k₃, k₄⟩ := kernel hb b
-    have B₀ : 0 < bound b := lt_of_lt_of_le (by positivity) k₂
-    have near : y ≤ |value b| + 1.2 * bound b := by
-      have := (abs_le.1 k₄).1; linarith [le_abs_self (value b)]
-    have : U * y ≤ 1.01 * bound b := by
-      rw [U_val] at *; linarith
+    have : U * y ≤ 1.01 * bound b := by tri
     have p : (2 : ℝ) ^ (-((KMax + W + 60 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
     calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * y := by gcongr
       _ ≤ _ := by rw [U_val] at this; norm_num at this ⊢; linarith

@@ -35,8 +35,6 @@ theorem exp2Value_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     |b.exp2Value N x - exp (log 2 * x)| ≤ 1.16 * (1.0001 * ((expRel2 N : ℚ) : ℝ)) * b.exp2Value N x + 4 * η
       ∧ 0 ≤ b.exp2Value N x ∧ exp (log 2 * x) ≤ 1.001 * b.exp2Value N x + 4 * η := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := Build.η_le_U
   have near := b.nint_near x
   have e₁ : b.rnd (x - b.nint x) = x - b.nint x := b.rnd_eq (hx.sub_int near)
   set k := b.nint x
@@ -58,14 +56,9 @@ theorem exp2Value_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
     have : |((ln2Full : ℚ) : ℝ) - log 2| ≤ 1.25 * 0.6932 / 2 ^ 55 := by rw [c, abs_le]; norm_num; constructor <;> linarith
     gcongr
   set ρ := b.rnd (f * (ln2Full : ℚ))
-  have r₃ : |ρ - f * log 2| ≤ 0.3466 * (U + 1.25 / 2 ^ 55) := by
-    calc _ = |(ρ - f * (ln2Full : ℚ)) + f * (((ln2Full : ℚ) : ℝ) - log 2)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; norm_num at *; linarith
+  have r₃ : |ρ - f * log 2| ≤ 0.3466 * (U + 1.25 / 2 ^ 55) := by tri
   have rv : ((rExp : ℚ) : ℝ) = 0.3466796875 := by rw [rExp_val]; norm_num
-  have r₁ : |ρ| ≤ rExp := by
-    have := abs_sub_abs_le_abs_sub ρ (f * (ln2Full : ℚ))
-    rw [rv]; rw [hU] at r hη'; linarith
+  have r₁ : |ρ| ≤ rExp := by tri
   have rel : ((expRel2 N : ℚ) : ℝ) = expPolyRel N + 0.3466796875 * (U + 1.25 / 2 ^ 55) := by
     rw [expRel2, expPolyRel]; push_cast; rw [u_cast, rv]; ring
   have top : ((expRel2 N : ℚ) : ℝ) ≤ 1 / 5500 := by
@@ -99,8 +92,7 @@ theorem reading_le (b : Build) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) {M : �
     have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
     refine ⟨b.rnd_double _, ?_⟩
     change |b.inputDouble p q j| ≤ _
-    have := abs_sub_abs_le_abs_sub (b.inputDouble p q j) (x : ℝ)
-    norm_num at near; linarith [abs_nonneg (x : ℝ)]
+    tri
 
 noncomputable def exp2AttemptBound (b : Build) (size : Exp2Size) (x : ℚ) (rd : Reading) : ℝ :=
   let v := b.exp2Value size.N (rd.double b x)
@@ -144,15 +136,14 @@ end Machine
 theorem relPart_ge (b : Build) {Rel Red M : ℝ} (h₁ : 0 ≤ Rel) (h₂ : 0 ≤ Red) (hM : 0 ≤ M) :
     0.9999 * (Rel + Red * M) - 3 * η ≤ (if Red = 0 then Rel else b.rnd (Rel + b.prod 31 Red M))
       ∧ 0 ≤ (if Red = 0 then Rel else b.rnd (Rel + b.prod 31 Red M)) := by
-  have hη := η_pos
   split_ifs with h
-  · rw [h, zero_mul, add_zero]; exact ⟨by linarith, h₁⟩
+  · rw [h, zero_mul, add_zero]; exact ⟨by tri, h₁⟩
   · have a₁ := prod_ge b 31 h₂ hM
     have RM : 0 ≤ Red * M := by positivity
     have p₁ : 0 ≤ b.prod 31 Red M := b.prod_nonneg _ RM
     have a₂ := rnd_ge b (by linarith : 0 ≤ Rel + b.prod 31 Red M)
     refine ⟨?_, b.rnd_nonneg (by linarith)⟩
-    rw [U_val] at *; linarith
+    tri
 
 /-- The kernels' constants, those of exp's and the product's. -/
 structure DdExp2Size where
@@ -186,8 +177,7 @@ theorem ddExpKernel_err (b : Build) (size : DdExpSize) (full : Bool) {x : DD ℝ
     refine ⟨k₁, k₂, k₃.trans ?_, ?_, by rw [s₄], by norm_num at s₁; linarith, k₄⟩
     · have v₀ : 0 ≤ (b.leanExp x).hi := le_trans (by positivity) k₂
       refine add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl
-      have : 3.03 / 2 ^ 106 * max 1 |x.hi| ≤ 3.03 / 2 ^ 106 * 701 := by gcongr
-      rw [Ke, hU]; norm_num at *; linarith
+      rw [Ke, hU]; tri
     · rw [Ke]; norm_num at s₁ ⊢; linarith
   · obtain ⟨k₁, k₂, k₃, k₄⟩ := fullExp_err b hx hx'
     have r : 3 / 2 ^ 106 * max 1 |x.hi| ≤ size.Red true * max 1 |x.hi| := by gcongr

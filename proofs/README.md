@@ -77,6 +77,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 |---|---|---|
 | `Libq/Round.lean` | the five rounding modes and where each is constant; `roundedDiv_eq` | `rounds_away`, `classify_remainder`, `rounded_div` |
 | `Libq/Decide.lean` | `decide_sound`, `decideFast_sound`, `fastIndex_eq_exactIndex` | `decide`, `decide_fast`, `fast_index`, `exact_index`, `store` |
+| `Libq/Tri.lean` | the tactic `tri`: linear arithmetic with the triangle inequality and the sizes of U and η, for proofs about rounding errors | |
 | `Libq/Float.lean` | doubles, the rounding error, what a build may change (`Build`), and that such a build exists | the build rules of [determinism.md](../docs/advanced/determinism.md) |
 | `Libq/FpDecide.lean` | `fpDecide_sound`, `ddDecide_sound`, `partsDecide_sound` | `fp_decide`, `dd_decide`, `dd_decide_parts`, `decided_past_end` |
 | `Libq/Determinism.lean` | `escalate_correct`, `determinism` | `escalate`, `evaluate`, `slot_of`, `tiers` |
@@ -114,7 +115,7 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |
 | `Libq/GaExpCore.lean` | `gaExpCore_holds`: each part of `exp` of a multivector, `e^a (C + S y)` | `ga_exp_core`, `approx_within` |
-| `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddTry_far` | `kernels::sinh`, `cosh`, `tanh` |
+| `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddAnswer_far` | `kernels::sinh`, `cosh`, `tanh` |
 | `Libq/HypCall.lean` | `hyp_determinism`, `tanh_determinism` | `sinh_fn`, `cosh_fn`, `tanh_fn` |
 | `Libq/Tan.lean` | `tan_quot`, `tan_move`; `tanQuotient_spec`: the integer path's quotient, or its stand-in | `tan_quotient`, `trig_core` for tan |
 | `Libq/TanDouble.lean`, `TanDD.lean` | `tan_double`, `ddTan_result`: the bounds hold where a tier decides | `trig_k::tan`, `fp_attempt_tan`, `kernels::tan`, `tan_bound`, `dd_attempt_tan` |

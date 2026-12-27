@@ -145,10 +145,7 @@ theorem reading_size (b : Build) {x : ℚ} {rd : Reading} (h : rd.Fits x) (x₀ 
     have := abs_pos.2 hc
     norm_num at near; linarith
   · right
-    have : |(x : ℝ)| ≤ |rd.double b x| + |rd.double b x - x| := by
-      calc |(x : ℝ)| = |rd.double b x - (rd.double b x - x)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    norm_num at near x₀ ⊢; linarith
+    tri
 
 theorem ddRead_size (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) :
     b.ddRead (x : ℝ) rd = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |(b.ddRead (x : ℝ) rd).hi| := by
@@ -163,15 +160,11 @@ theorem ddRead_size (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x₀
     cases X; simp_all
   · right
     have v := o.val_le
-    have a : |(x : ℝ)| ≤ |(b.ddRead (x : ℝ) rd).val| + |(b.ddRead (x : ℝ) rd).val - x| := by
-      calc |(x : ℝ)| = |(b.ddRead (x : ℝ) rd).val - ((b.ddRead (x : ℝ) rd).val - x)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
     have e : (2 : ℝ) ^ (-299 : ℤ) ≤ 2 ^ (-1 : ℤ) * 2 ^ (-256 : ℤ) := by
       rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     have f : (2 : ℝ) ^ (-256 : ℤ) = 1 / 2 ^ 256 := by rw [zpow_neg, one_div]; rfl
     rw [f] at e
-    refine e.trans ?_
-    rw [U_val] at v; norm_num at r x₀ v ⊢; linarith
+    tri
 
 /-- **hypot stores the same result in every build**, for inputs that are 0 or from 2^-256 up in magnitude, and on the double
 tier from 2^-64. -/

@@ -59,8 +59,7 @@ theorem sqrt_near {s t ε : ℝ} (t₀ : 0 < t) (h : |s - t| ≤ ε * t) (hε : 
     rw [mul_self_sqrt t₀.le]
     exact le_trans (by gcongr; linarith) p
   have r : |√s - √t| * 1.999 ≤ ε * √t := le_of_mul_le_mul_right (by linarith) T
-  have : 0 ≤ ε * √t := by positivity
-  linarith
+  tri
 
 theorem root_err (b : Build) (x : ℝ) : |b.root x - √x| ≤ U * √x + η := by
   have := b.rnd_err √x
@@ -80,7 +79,6 @@ theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x
     KernelResult (b.root X) (b.sqrtBound rel re X (b.root X)) √x
       ∧ |b.root X - √x| + 0.075 * (U * |b.root X|) ≤ 5 / 4 * b.sqrtBound rel re X (b.root X) := by
   have hU := U_val
-  have hη := η_pos
   have ηs := small_facts
   have xp : 0 < x := lt_of_lt_of_le (by positivity) x₀
   have relX : re * |X| ≤ 1 / 2 ^ 50 * |X| := by gcongr
@@ -88,15 +86,10 @@ theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x
     by_contra hc
     push Not at hc
     rw [abs_of_nonpos hc] at near relX
-    have := (abs_le.1 near).1
-    norm_num at relX; linarith
+    tri
   rw [abs_of_pos X₀] at near relX
-  have X₁ : 1 / 2 ^ 65 ≤ X := by
-    have := (abs_le.1 near).1
-    norm_num at relX x₀ ⊢; linarith
-  have X₂ : X ≤ 2 ^ 65 := by
-    have := (abs_le.1 near).2
-    norm_num at relX x₁ ⊢; linarith
+  have X₁ : 1 / 2 ^ 65 ≤ X := by tri
+  have X₂ : X ≤ 2 ^ 65 := by tri
   have S₀ := sqrt_pos.2 X₀
   have S₁ : 1 / 2 ^ 33 ≤ √X := le_sqrt_of_sq_le (le_trans (by norm_num) X₁)
   have SS := mul_self_sqrt X₀.le
@@ -118,16 +111,11 @@ theorem sqrt_kernel (b : Build) {rel : ℝ} (h₁ : 1.0000000001 * U ≤ rel) {x
       calc _ ≤ |S - √x| * (S + √x) := by gcongr; linarith
         _ ≤ _ := by rw [mul_assoc, SS]; exact p
     exact le_of_mul_le_mul_right q S₀
-  have close : |v - √x| ≤ 1.0001 * (U * S) + re * S := by
-    calc |v - √x| = |(v - S) + (S - √x)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have close : |v - √x| ≤ 1.0001 * (U * S) + re * S := by tri
   -- and the bound
   have R₀ : 0 < rel := lt_of_lt_of_le (by positivity) h₁
   have rv : 1.0000000001 * (U * v) ≤ rel * v := by rw [← mul_assoc]; gcongr
-  have Uv : 0.9999999 * (U * S) ≤ U * v := by
-    calc _ = U * (0.9999999 * S) := by ring
-      _ ≤ _ := by gcongr
+  have Uv : 0.9999999 * (U * S) ≤ U * v := by tri
   have plain := rnd_ge b (by positivity : 0 ≤ rel * v)
   have plain' : 1.00000000005 * (U * v) ≤ b.rnd (rel * v) := by rw [hU] at plain rv Uv Uη ⊢; linarith
   have tiny : (2 : ℝ) ^ (-500 : ℤ) ≤ U * v := by
@@ -198,14 +186,10 @@ theorem hypot_move (a c d e : ℝ) : |√(a ^ 2 + c ^ 2) - √(d ^ 2 + e ^ 2)| �
     refine sqrt_le_iff.2 ⟨by positivity, ?_⟩
     have ha : a ^ 2 ≤ (|d| + |a - d|) ^ 2 := by
       rw [← sq_abs a]; gcongr
-      calc |a| = |d + (a - d)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+      tri
     have hc : c ^ 2 ≤ (|e| + |c - e|) ^ 2 := by
       rw [← sq_abs c]; gcongr
-      calc |c| = |e + (c - e)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    have p₁ : |d| * |a - d| ≤ q * |a - d| := by gcongr
-    have p₂ : |e| * |c - e| ≤ q * |c - e| := by gcongr
+      tri
     have d₂ := sq_abs d; have e₂ := sq_abs e
     nlinarith [mul_nonneg u₀ w₀]
   rw [abs_le]
@@ -213,7 +197,6 @@ theorem hypot_move (a c d e : ℝ) : |√(a ^ 2 + c ^ 2) - √(d ^ 2 + e ^ 2)| �
   · have := one d e a c; rw [abs_sub_comm d a, abs_sub_comm e c] at this; linarith
   · have := one a c d e; linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **hypot on the double tier**, for inputs that are 0 or at least 2^-65 in magnitude. -/
 theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx ry : ℝ} (hx : |X - x| ≤ rx * |X|)
     (hy : |Y - y| ≤ ry * |Y|) (rx₀ : 0 ≤ rx) (ry₀ : 0 ≤ ry) (nx : X = 0 ∨ 1 / 2 ^ 65 ≤ |X|) (ny : Y = 0 ∨ 1 / 2 ^ 65 ≤ |Y|) :
@@ -253,29 +236,21 @@ theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx 
     set s := b.rnd (X * X + r)
     have tt : t = X * X + Y * Y := by rw [ht]; ring
     have st : |s - t| ≤ 2.00001 * U * t := by
-      have a := abs_le.1 e₁
       calc |s - t| = |(s - (X * X + r)) + (r - Y * Y)| := by rw [tt]; congr 1; ring
         _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by rw [hU] at *; norm_num at ηs T₀ ⊢; linarith
+        _ ≤ _ := by tri
     have near := sqrt_near tp st (by rw [hU]; norm_num)
     have e₃ := root_err b s
     have T₁ : 1 / 2 ^ 65 ≤ √t := le_sqrt_of_sq_le (le_trans (by norm_num) T₀)
     set v := b.root s
-    have n := abs_le.1 near
-    have UT : 0 < U * √t := by positivity
     have tri : |v - √t| ≤ 2.0015 * (U * √t) + η := by
       calc |v - √t| = |(v - √s) + (√s - √t)| := by congr 1; ring
         _ ≤ _ := abs_add_le _ _
-        _ ≤ _ := by rw [hU] at *; linarith
-    have T₂ : √t ≤ 1.0001 * v := by
-      have := (abs_le.1 tri).1
-      rw [hU] at this; norm_num at ηs T₁ ⊢; linarith
-    have : U * √t ≤ U * (1.0001 * v) := by gcongr
-    linarith
+        _ ≤ _ := by tri
+    tri
   set v := b.hypot X Y
   -- the inputs' roundings, and the bound
   have mv := hypot_move X Y x y
-  have rv₀ : 0 ≤ rel * v := by positivity
   have rv : 2 * (U * v) ≤ rel * v := by rw [← mul_assoc]; gcongr
   have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
   have p₀ : ∀ {n x y}, 0 ≤ x → 0 ≤ y → 0 ≤ b.prod n x y := fun {n x y} hx hy => by
@@ -365,18 +340,10 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
   set n := b.rnd (r + x.lo)
   have e₄ := b.rnd_err (n / (2 * y))
   set q := b.rnd (n / (2 * y))
-  have r₂ : |r| ≤ 2.0011 * (U * x.hi) := by
-    calc |r| = |(x.hi - y * y) + (r - (x.hi - y * y))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; linarith
+  have r₂ : |r| ≤ 2.0011 * (U * x.hi) := by tri
   have rl := abs_add_le r x.lo
-  have n₁ : |n - (x.hi + x.lo - y * y)| ≤ 5.01 * (U * U * x.hi) := by
-    calc _ = |(n - (r + x.lo)) + (r - (x.hi - y * y))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; linarith
-  have res : |x.hi + x.lo - y * y| ≤ 3.0011 * (U * x.hi) := by
-    calc _ = |(x.hi - y * y) + x.lo| := by congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (by linarith)
+  have n₁ : |n - (x.hi + x.lo - y * y)| ≤ 5.01 * (U * U * x.hi) := by tri
+  have res : |x.hi + x.lo - y * y| ≤ 3.0011 * (U * x.hi) := by tri
   have hS : ∀ {k z : ℝ}, |z| ≤ k * x.hi → 0 ≤ k → |z / (2 * y)| ≤ 0.50006 * (k * S) := fun {k z} hz hk => by
     rw [abs_div, abs_of_pos (by linarith : 0 < 2 * y), div_le_iff₀ (by linarith)]
     calc |z| ≤ k * (S * S) := by rw [SS]; exact hz
@@ -395,21 +362,15 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
     have e : q - (x.hi + x.lo - y * y) / (2 * y) = (q - n / (2 * y)) + (n - (x.hi + x.lo - y * y)) / (2 * y) := by ring
     rw [e]; refine (abs_add_le _ _).trans ?_
     rw [hU] at *; linarith
-  have q₃ : |q| ≤ 1.5009 * (U * S) := by
-    calc |q| = |n / (2 * y) + (q - n / (2 * y))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; linarith
+  have q₃ : |q| ≤ 1.5009 * (U * S) := by tri
   obtain ⟨o₁, o₂, o₃⟩ := b.fastTwoSum_spec yd (b.rnd_double _ : IsDouble q) (Build.leads_of (by
     rw [abs_of_pos y₀]; have := Build.slack_pos; rw [hU] at q₃; linarith))
   -- Newton's step from y: what is left is the square of its error
-  have t₀ : 0 < x.val := by
-    have := abs_le.1 l; change 0 < x.hi + x.lo; rw [hU] at this; linarith [this.1]
+  have t₀ : 0 < x.val := by tri
   have T₀ := sqrt_pos.2 t₀
   have TT := mul_self_sqrt t₀.le
   have Tn : |√x.val - y| ≤ 1.503 * (U * S) := by
-    have e : (√x.val - y) * (√x.val + y) = x.hi + x.lo - y * y := by
-      have : √x.val * √x.val = x.hi + x.lo := TT
-      linarith [mul_comm (√x.val) y]
+    have e : (√x.val - y) * (√x.val + y) = x.hi + x.lo - y * y := by tri
     have p : |√x.val - y| * (√x.val + y) ≤ 3.0011 * (U * x.hi) := by
       rw [← abs_of_pos (by linarith : 0 < √x.val + y), ← abs_mul, e]; exact res
     have T₁ : 0.9999 * S ≤ √x.val := by
@@ -489,14 +450,12 @@ theorem ddRead_tiny (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) (x₀
     rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have f : (2 : ℝ) ^ (-256 : ℤ) = 1 / 2 ^ 256 := by rw [zpow_neg, one_div]; rfl
   rw [f] at e
-  refine e.trans (le_trans ?_ X₁)
-  norm_num at x₀ ⊢; linarith
+  tri
 
 /-- The bound `rel·v + tiny` and what an inexact input adds, from below. -/
 theorem ddRootBound_ge (b : Build) {rel v : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) (hv : 0 ≤ v) :
     0.9999 * (rel * v) + 990 * η ≤ b.ddRootBound rel v := relTiny_ge b 75 (le_trans (by positivity) h₁) hv
 
-set_option maxHeartbeats 1000000 in
 /-- **sqrt on the double-double tier**, at 0 and from 2^-256 to 2^400. -/
 theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ (x : ℝ))
     (x₁ : (x : ℝ) ≤ 2 ^ 400) {rd : DdReading} (hrd : rd.Fits x) :
@@ -636,7 +595,6 @@ theorem ddSqr_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X = ⟨0, 0⟩ ∨ 2 
     rw [z]
     exact ⟨⟨isDouble_zero, isDouble_zero, by simp⟩, le_rfl, by simp [DD.val], fun h => absurd rfl h⟩
   have hU := U_val
-  have hη := η_pos
   obtain ⟨p₁, p₂⟩ := b.ddSqr_err o
   have h₁ := o.hi_le
   have sq₁ : |X.hi| * |X.hi| ≤ 1.00001 * X.val ^ 2 := by
@@ -652,7 +610,6 @@ theorem ddSqr_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X = ⟨0, 0⟩ ∨ 2 
       rw [show (-598 : ℤ) = -599 + 1 by norm_num, zpow_add_one₀ (by norm_num)]
     have z : (0 : ℝ) < 2 ^ (-599 : ℤ) := by positivity
     rw [e] at sq₂; linarith
-  have v₀ : 0 < X.val ^ 2 := lt_of_lt_of_le (by positivity) low
   have ηs : η ≤ 1e-9 * (U * U * X.val ^ 2) := by
     have e : η ≤ 2 ^ (-137 : ℤ) * 2 ^ (-599 : ℤ) := by
       unfold η; rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
@@ -660,25 +617,19 @@ theorem ddSqr_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X = ⟨0, 0⟩ ∨ 2 
     calc η ≤ 2 ^ (-137 : ℤ) * 2 ^ (-599 : ℤ) := e
       _ ≤ 1e-9 * (U * U) * X.val ^ 2 := by gcongr
       _ = _ := by ring
-  have d : |(b.ddSqr X).val - X.val ^ 2| ≤ 6.1 * (U * U) * X.val ^ 2 := by
-    rw [sq]; refine p₂.trans ?_
-    rw [← sq]
-    have : U * U * (|X.hi| * |X.hi|) ≤ U * U * (1.00001 * X.val ^ 2) := by gcongr
-    linarith
+  have d : |(b.ddSqr X).val - X.val ^ 2| ≤ 6.1 * (U * U) * X.val ^ 2 := by tri
   refine ⟨p₁, ?_, d, fun _ => low⟩
   have a := (abs_le.1 d).1
   have c := (abs_le.1 p₁.hi_near).1
-  have pos : 0 < (b.ddSqr X).val := by rw [hU] at a; linarith
+  have pos : 0 < (b.ddSqr X).val := by tri
   rw [abs_of_pos pos, hU] at c; linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **hypot on the double-double tier**, for inputs that are 0 or from 2^-256 to 2^400 in magnitude. -/
 theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X Y : DD ℝ} (oX : X.Ok) (oY : Y.Ok) {x y rx ry : ℝ}
     (hx : |X.val - x| ≤ rx * |X.hi|) (hy : |Y.val - y| ≤ ry * |Y.hi|) (rx₀ : 0 ≤ rx) (ry₀ : 0 ≤ ry)
     (nx : X = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |X.hi|) (ny : Y = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |Y.hi|) :
     DdResult (b.ddHypot X Y) (b.ddHypotBound rel rx ry X.hi Y.hi (b.ddHypot X Y).hi) √(x ^ 2 + y ^ 2) := by
   have hU := U_val
-  have hη := η_pos
   have R₀ : 0 < rel := lt_of_lt_of_le (by positivity) h₁
   -- the value against the root of the squares read
   have main : (b.ddHypot X Y).Ok ∧ 0 ≤ (b.ddHypot X Y).hi
@@ -712,21 +663,15 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
     have tp : 0 < t := lt_of_lt_of_le (by positivity) t₁
     have hi : ∀ {Z : DD ℝ} {z : ℝ}, Z.Ok → 0 ≤ z → |Z.val - z| ≤ 6.1 * (U * U) * z → Z.hi ≤ 1.00001 * z := fun {Z z} o z₀ h => by
       have c := o.hi_le
-      have d := le_abs_self Z.hi
       have e : |Z.val| ≤ 1.000001 * z := by
         calc |Z.val| = |z + (Z.val - z)| := by congr 1; ring
           _ ≤ _ := abs_add_le _ _
           _ ≤ _ := by rw [abs_of_nonneg z₀]; rw [hU] at h; linarith
-      rw [hU] at c; linarith
+      tri
     have a₁ := hi p₁ X₀ p₃
     have a₂ := hi q₁ Y₀ q₃
     have ut : |u.val - t| ≤ 9.2 * (U * U) * t := by
-      calc |u.val - t| = |(u.val - (A.val + B.val)) + (A.val - X.val ^ 2) + (B.val - Y.val ^ 2)| := by rw [ht]; congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-        _ ≤ _ := by
-          have : U * U * (A.hi + B.hi) ≤ U * U * (1.00001 * t) := by gcongr; linarith
-          have : 0 ≤ U * U * t := by positivity
-          linarith
+      tri
     have uh : 2 ^ (-600 : ℤ) ≤ u.hi := by
       have a := (abs_le.1 ut).1
       have pos : 0 < u.val := by rw [hU] at a; linarith
@@ -739,22 +684,14 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
     obtain ⟨o, v₀, e₁, e₂⟩ := ddSqrt_err b u₁ uh
     have near := sqrt_near tp ut (by rw [hU]; norm_num)
     set v := b.ddSqrt u
-    have T₁ : √t ≤ 1.0003 * v.hi := by
-      have := (abs_le.1 near).1
-      rw [hU] at this; linarith
     refine ⟨o, v₀.le, ?_⟩
-    calc |v.val - √t| = |(v.val - √u.val) + (√u.val - √t)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by
-        have : U * U * √t ≤ U * U * (1.0003 * v.hi) := by gcongr
-        have : 0 ≤ U * U * v.hi := by positivity
-        linarith
+    tri
   obtain ⟨o, v₀, e⟩ := main
   set v := b.ddHypot X Y
   -- the inputs' roundings, and the bound
   have mv := hypot_move X.val Y.val x y
   have g := relTiny_ge b 75 R₀.le v₀
-  have g₀ : 0 ≤ b.ddRootBound rel v.hi := by unfold Machine.ddRootBound; linarith [mul_nonneg R₀.le v₀]
+  have g₀ : 0 ≤ b.ddRootBound rel v.hi := by unfold Machine.ddRootBound; tri [mul_nonneg R₀.le v₀]
   change _ ≤ b.ddRootBound rel v.hi at g
   unfold Machine.ddHypotBound
   have p₀ : ∀ {n x y}, 0 ≤ x → 0 ≤ y → 0 ≤ b.prod n x y := fun {n x y} hx hy => by
@@ -773,6 +710,6 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
   calc |v.val - √(x ^ 2 + y ^ 2)| = |(v.val - √(X.val ^ 2 + Y.val ^ 2)) + (√(X.val ^ 2 + Y.val ^ 2) - √(x ^ 2 + y ^ 2))| := by
         congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by rw [UU_val] at e; rw [U_val] at a₁ a₂ a₃ g₃; norm_num at e rv ⊢; linarith
+    _ ≤ _ := by rw [UU_val] at e; tri
 
 end Libq

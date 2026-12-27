@@ -153,7 +153,6 @@ theorem arctan_ge {w : ℝ} (h₀ : 0 ≤ w) (h₁ : w ≤ tMax) : (atanMin : �
     linarith
   rw [e]
   have w2 : w ^ 2 ≤ (2681 / 10000) ^ 2 := by gcongr
-  have := mul_le_mul_of_nonneg_left w2 h₀
   nlinarith [(abs_le.1 s).1]
 
 /-! ## The constants against their values -/
@@ -198,14 +197,12 @@ theorem invSqrt3_near : |arctan ((invSqrt3 : ℚ) : ℝ) - π / 6| ≤ 0.2266 * 
       rw [eq_div_iff (by positivity)]; linear_combination (-1 / 9 : ℝ) * s₂
     have p : 0 < c + s / 3 := by linarith
     rw [e, abs_div, abs_of_pos p, div_le_iff₀ p]
-    have := U_pos
-    nlinarith
+    tri
   rw [← π6]
   have cs : 0 ≤ c * (s / 3) := by have : 0 ≤ c := by linarith
                                   positivity
   refine (arctan_sub_le cs).trans ?_
   rw [div_le_iff₀ (by linarith)]
-  have := U_pos
   have : 1.3333 ≤ 1 + c * (s / 3) := by nlinarith
   nlinarith [abs_nonneg (c - s / 3)]
 
@@ -264,9 +261,7 @@ theorem atanFit_err {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t : ℝ} (ht :
   have tail : |t * T - A| ≤ |t| * (4 / 1000 * E) := by
     rw [abs_sub_comm]; refine tl.trans (rem.trans ?_); gcongr
   have tT : |t| * T ≤ |A| + |t| * (4 / 1000 * E) := by
-    have : |t * T| ≤ |A| + |t * T - A| := by
-      calc |t * T| = |A + (t * T - A)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |t * T| ≤ |A| + |t * T - A| := by tri
     rw [abs_mul, abs_of_nonneg T₀] at this; linarith
   have t₀ := abs_nonneg t
   calc |t * p - A| = |t * (p - T) + (t * T - A)| := by congr 1; ring
@@ -289,9 +284,8 @@ theorem atanPoly_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t
     rw [abs_mul, zv, ← sq]; rw [T₁] at ht; gcongr
   have sq₂ : |b.rnd (t * t) - t * t| ≤ ((10001 / 10000 * u : ℚ) : ℝ) * ((zAtan : ℚ) : ℝ) := by
     have r := b.rnd_err (t * t)
-    have := Build.η_le_U
     rw [Rat.cast_mul, u_cast]; push_cast
-    rw [zv] at sq₁ ⊢; rw [U_val] at *; linarith
+    rw [zv] at sq₁ ⊢; tri
   obtain ⟨-, ho⟩ := horner_err b (c := fun k => (((atanFit N).at k : ℚ) : ℝ)) (a := (atanFit N).at) (e := fun _ => 0)
     (by unfold zAtan tMax; norm_num) (by unfold u; norm_num) (fun _ => le_rfl) sq₁ sq₂ N 0 (fun i _ => by simp)
   have eP := polyFrom_getD (atanFit N).poly (t * t) 0
@@ -393,32 +387,25 @@ theorem branch_test (b : Build) {lo hi : ℝ} (h₀ : 1 / 2 ^ 140 ≤ hi) :
   have η₁ := η_small h₀
   obtain ⟨ε₀, ε₁, -, -, -, -⟩ := tiny_facts
   set ε : ℝ := tiny930
-  have η₂ : η ≤ 1 / 10 ^ 20 * hi := η₁.trans (mul_le_mul_of_nonneg_right ε₁ hi₀.le)
-  have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
-  have UT : U * (T * hi) ≤ 1 / 10 ^ 15 * hi := by
-    calc U * (T * hi) ≤ 1 / 10 ^ 15 * (1 * hi) := by gcongr; linarith
-      _ = _ := by ring
   have Th : 0.267949 * hi ≤ T * hi := by gcongr
   have Th' : T * hi ≤ 0.26795 * hi := by gcongr
   constructor
   · intro h
     rw [le_div_iff₀ hi₀]
-    linarith [(abs_le.1 tr).1]
+    tri [(abs_le.1 tr).1]
   · intro h
     push Not at h
     rw [div_le_iff₀ hi₀]
-    linarith [(abs_le.1 tr).2]
+    tri [(abs_le.1 tr).2]
 
 /-- The π/6 step's quotient, from its rounded numerator and denominator. -/
 theorem atanQuot_err (b : Build) {N₀ D₀ : ℝ} (hD : 1 / 2 ^ 140 ≤ D₀) (hN : |N₀| ≤ D₀) :
     |b.rnd (b.rnd N₀ / b.rnd D₀) - N₀ / D₀| ≤ 3.0005 * U * |N₀ / D₀| + 5 * tiny930 := by
   have U₀ := U_pos
-  have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   have D₀p : 0 < D₀ := lt_of_lt_of_le (by positivity) hD
   have ηD := η_small hD
   obtain ⟨ε₀, ε₁, ηε, εl, δ₀', δ₁'⟩ := tiny_facts
   set ε : ℝ := tiny930
-  have ηD' : η ≤ 1 / 10 ^ 20 * D₀ := ηD.trans (mul_le_mul_of_nonneg_right ε₁ D₀p.le)
   have rN := b.rnd_err N₀
   have rD := b.rnd_err D₀
   rw [abs_of_pos D₀p] at rD
@@ -427,24 +414,20 @@ theorem atanQuot_err (b : Build) {N₀ D₀ : ℝ} (hD : 1 / 2 ^ 140 ≤ D₀) (
   set ts := N₀ / D₀ with hts
   have ts₁ : |ts| ≤ 1 := by rw [hts, abs_div, abs_of_pos D₀p, div_le_one D₀p]; exact hN
   have tsD : |N₀| = |ts| * D₀ := by rw [hts, abs_div, abs_of_pos D₀p]; field_simp
-  have UD : U * D₀ ≤ 1 / 10 ^ 15 * D₀ := by gcongr
-  have den₁ : 0.9999 * D₀ ≤ den := by linarith [(abs_le.1 rD).1]
+  have den₁ : 0.9999 * D₀ ≤ den := by tri [(abs_le.1 rD).1]
   have den₀ : 0 < den := by linarith
   -- each part over den, as a part of D₀
   have k : ∀ X Y : ℝ, 0 ≤ Y → X ≤ Y * (0.9999 * D₀) → X / den ≤ Y := by
     intro X Y Y₀ hX
     rw [div_le_iff₀ den₀]
     exact hX.trans (by gcongr)
-  have εD : 0 ≤ ε * D₀ := mul_nonneg ε₀ D₀p.le
   have Y₀ : 0 ≤ 1.0002 * U * |ts| + 1.0002 * ε := add_nonneg (by positivity) (by linarith)
-  have e : (1.0002 * U * |ts| + 1.0002 * ε) * (0.9999 * D₀) = 1.00009998 * (U * (|ts| * D₀)) + 1.00009998 * (ε * D₀) := by
-    ring
-  have UtD : 0 ≤ U * (|ts| * D₀) := by positivity
+  have e : (1.0002 * U * |ts| + 1.0002 * ε) * (0.9999 * D₀) = 1.00009998 * (U * (|ts| * D₀)) + 1.00009998 * (ε * D₀) := by tri
   have a₁ : |(num - N₀) / den| ≤ 1.0002 * U * |ts| + 1.0002 * ε := by
     rw [abs_div, abs_of_pos den₀]
     refine k _ _ Y₀ ?_
     rw [tsD] at rN
-    rw [e]; linarith
+    rw [e]; tri
   have a₂ : |ts * (D₀ - den) / den| ≤ 1.0002 * U * |ts| + 1.0002 * ε := by
     rw [abs_div, abs_of_pos den₀, abs_mul, abs_sub_comm]
     refine k _ _ Y₀ ?_
@@ -458,16 +441,9 @@ theorem atanQuot_err (b : Build) {N₀ D₀ : ℝ} (hD : 1 / 2 ^ 140 ≤ D₀) (
     calc _ ≤ |(num - N₀) / den| + |ts * (D₀ - den) / den| := abs_add_le _ _
       _ ≤ _ := by linarith
   have rq := b.rnd_err (num / den)
-  have nd : |num / den| ≤ |ts| + 2.0004 * U * |ts| + 3 * ε := by
-    have := abs_sub_abs_le_abs_sub (num / den) ts; linarith
-  have h₁ : U * |num / den| ≤ U * (|ts| + 2.0004 * U * |ts| + 3 * ε) := by gcongr
-  have h₃ : U * (2.0004 * U * |ts|) ≤ 0.0001 * U * |ts| := by
-    nlinarith
-  have h₄ : U * (3 * ε) ≤ 3 * ε * (1 / 10 ^ 15) := by
-    rw [mul_comm]; exact mul_le_mul_of_nonneg_left U₁ (by linarith)
   calc |b.rnd (num / den) - ts| = |(b.rnd (num / den) - num / den) + (num / den - ts)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by nlinarith
+    _ ≤ _ := by tri
 
 /-- The π/6 step's argument (ρ − c)/(1 + ρc) for ρ from tan(π/12) to 1, and the addition formula. -/
 theorem step_arg {ρ : ℝ} (ρ₀ : 0.26794 ≤ ρ) (ρ₁ : ρ ≤ 1) :
@@ -490,8 +466,6 @@ theorem step_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t 
     (sum : arctan ((invSqrt3 : ℚ) : ℝ) + arctan ts = arctan ρ) (ρ₀ : 0 ≤ ρ) (ρ₁ : ρ ≤ 1) :
     |b.atanCore N t ((piSixth : ℚ) : ℝ) - arctan ρ|
       ≤ 1.16 * (tMax : ℝ) * (atanPolyAbs N : ℝ) + 3.02 * (tMax : ℝ) * U + 0.71 * U + (rTrig : ℝ) * U + tiny900 := by
-  have U₀ := U_pos
-  have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   obtain ⟨ε₀, ε₁, ηε, εl, δ₀', δ₁'⟩ := tiny_facts
   set ε : ℝ := tiny930
   obtain ⟨HE₀, HE₁, -⟩ := atanRel_facts h₁ h₂
@@ -505,9 +479,7 @@ theorem step_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t 
   set Er := ((dyadic (atanFit N).err : ℚ) : ℝ)
   have t₁ : |t| ≤ tMax := by
     rw [tMax_val]
-    have := abs_sub_abs_le_abs_sub t ts
-    have : U * |ts| ≤ 1 / 10 ^ 15 * 1 := mul_le_mul U₁ (by linarith) (abs_nonneg _) (by norm_num)
-    linarith
+    tri
   have P := atanPoly_err b h₁ h₂ t₁
   set h := b.horner (fun k => (((atanFit N).at k : ℚ) : ℝ)) (b.rnd (t * t)) N 0
   rw [tMax_val] at t₁
@@ -517,8 +489,7 @@ theorem step_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t 
     gcongr
   have m₂ : |arctan t - arctan ts| ≤ 3.0005 * U * 0.26797 + 5 * ε := by
     refine (arctan_lip _ _).trans (tts.trans ?_)
-    have : 3.0005 * U * |ts| ≤ 3.0005 * U * 0.26797 := by gcongr
-    linarith
+    tri
   have m₃ : |((piSixth : ℚ) : ℝ) - arctan ((invSqrt3 : ℚ) : ℝ)| ≤ 0.483 * U + 0.2266 * U := by
     have a := piSixth_near; have c := invSqrt3_near
     calc _ = |(((piSixth : ℚ) : ℝ) - π / 6) - (arctan ((invSqrt3 : ℚ) : ℝ) - π / 6)| := by congr 1; ring
@@ -526,33 +497,16 @@ theorem step_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {t 
       _ ≤ _ := add_le_add a c
   set E := 2681 / 10000 * HE + 1.15 * Er * (2681 / 10000) + (3.0005 * U * 0.26797 + 5 * ε) + (0.483 * U + 0.2266 * U)
     with hE
-  have pre : |t * h + ((piSixth : ℚ) : ℝ) - arctan ρ| ≤ E := by
-    rw [← sum]
-    calc _ = |(t * h - arctan t) + (arctan t - arctan ts) + (((piSixth : ℚ) : ℝ) - arctan ((invSqrt3 : ℚ) : ℝ))| := by
-          congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-      _ ≤ E := by linarith
   have Aπ : arctan ρ ≤ π / 4 := by rw [← arctan_one]; exact arctan_le_arctan_iff.2 ρ₁
   have A₀ : 0 ≤ arctan ρ := arctan_nonneg.2 ρ₀
   have π4 : π / 4 ≤ ((rTrig : ℚ) : ℝ) := by
     have := pi_lt_d4
     have : ((rTrig : ℚ) : ℝ) = 102944 / 131072 := by norm_num [rTrig]
     rw [this]; linarith
-  have big : |t * h + ((piSixth : ℚ) : ℝ)| ≤ (rTrig : ℝ) + E := by
-    have := abs_sub_abs_le_abs_sub (t * h + ((piSixth : ℚ) : ℝ)) (arctan ρ)
-    rw [abs_of_nonneg A₀] at this; linarith
+  have big : |t * h + ((piSixth : ℚ) : ℝ)| ≤ (rTrig : ℝ) + E := by tri
   have rr := b.rnd_err (t * h + ((piSixth : ℚ) : ℝ))
-  have E₀ : 0 ≤ E := (abs_nonneg _).trans pre
-  have UE : U * E ≤ 1 / 10 ^ 15 * E := mul_le_mul_of_nonneg_right U₁ E₀
-  have Ur : U * ((rTrig : ℝ) + E) = (rTrig : ℝ) * U + U * E := by ring
   unfold Machine.atanCore
-  calc _ = |(b.rnd (t * h + ((piSixth : ℚ) : ℝ)) - (t * h + ((piSixth : ℚ) : ℝ)))
-        + (t * h + ((piSixth : ℚ) : ℝ) - arctan ρ)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ U * ((rTrig : ℝ) + E) + η + E := by
-      have : U * |t * h + ((piSixth : ℚ) : ℝ)| ≤ U * ((rTrig : ℝ) + E) := by gcongr
-      linarith
-    _ ≤ _ := by rw [Ur]; rw [hE] at UE ⊢; linarith
+  tri
 
 /-- The plain branch of `reduced`: no step, t = lo/hi rounded. -/
 theorem plain_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {ρ q : ℝ} (ρ₀ : 0 ≤ ρ) (ρ₁ : ρ ≤ 0.26797)
@@ -607,8 +561,7 @@ theorem plain_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {�
       _ ≤ 1.0246 * (q * A) := mul_le_mul_of_nonneg_right k₂ (mul_nonneg hq A₀)
   have qA : q * A ≤ 1 / 10 ^ 15 * A := (mul_le_mul_of_nonneg_right hq₁ A₀).trans (mul_le_mul_of_nonneg_right U₁ A₀)
   have qA₀ : 0 ≤ q * A := mul_nonneg hq A₀
-  have tρ : t ≤ k * A + 1.0246 * (q * A) + η := by
-    have := (abs_le.1 hq').2; linarith
+  have tρ : t ≤ k * A + 1.0246 * (q * A) + η := by tri
   have f₂ : t * HE ≤ HE * (k * A) + 1.0246 / 10000 * (q * A) + η := by
     have h₁ : t * HE ≤ (k * A + 1.0246 * (q * A) + η) * HE := mul_le_mul_of_nonneg_right tρ HE₀'
     have h₂ : HE * (q * A) ≤ 1 / 10000 * (q * A) := mul_le_mul_of_nonneg_right HE₁' qA₀
@@ -624,14 +577,8 @@ theorem plain_branch (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {�
   have kA : k * A ≤ 1.0246 * A := mul_le_mul_of_nonneg_right k₂ A₀
   have HkA : HE * (k * A) ≤ 1 / 10000 * (1.0246 * A) := mul_le_mul HE₁' kA (by positivity) (by norm_num)
   have EkA : Er * (k * A) ≤ 1 / 1000 * (1.0246 * A) := mul_le_mul D₁' kA (by positivity) (by norm_num)
-  have th : |t * h| ≤ 1.0021 * A + 3 * η := by
-    have h₀ := abs_sub_abs_le_abs_sub (t * h) (arctan t)
-    rw [abs_of_nonneg a₀] at h₀
-    linarith only [h₀, P, aρ, f₁, qA, f₂, HkA, f₃, EkA, hη, qA₀, A₀]
-  have f₄ : U * |t * h| ≤ 1.0021 * (U * A) + η := by
-    have h₁ : U * |t * h| ≤ U * (1.0021 * A + 3 * η) := mul_le_mul_of_nonneg_left th U₀.le
-    have h₂ : U * η ≤ 1 / 10 ^ 15 * η := mul_le_mul_of_nonneg_right U₁ hη.le
-    linarith only [h₁, h₂, hη]
+  have th : |t * h| ≤ 1.0021 * A + 3 * η := by tri
+  have f₄ : U * |t * h| ≤ 1.0021 * (U * A) + η := by tri
   have rr := b.rnd_err (t * h)
   unfold Machine.atanCore
   rw [add_zero]
@@ -694,11 +641,8 @@ theorem atanAbsUnits_val : (4.94 : ℝ) ≤ (atanAbsUnits : ℝ) ∧ (atanAbsUni
 /-- A value within κ ≤ 0.0003 of A relatively, and a little: A from the value. -/
 theorem of_rel {r A κ e : ℝ} (A₀ : 0 ≤ A) (κ₁ : κ ≤ 0.0003) (h : |r - A| ≤ κ * A + e) :
     A ≤ 1.0004 * |r| + 1.0004 * e := by
-  have : A ≤ |r| + |r - A| := by
-    calc A = |r - (r - A)| := by rw [abs_of_nonneg (by linarith : 0 ≤ r - (r - A))]; ring
-      _ ≤ _ := abs_sub _ _
   have : κ * A ≤ 0.0003 * A := mul_le_mul_of_nonneg_right κ₁ A₀
-  nlinarith [abs_nonneg r]
+  tri [abs_nonneg r]
 
 /-- The facts of `atan_k`'s constants that `ratio` takes. -/
 structure RatioFacts (N : ℕ) (P PA : ℝ) : Prop where
@@ -716,16 +660,14 @@ theorem ratio_direct {N : ℕ} {P PA q r A : ℝ} (F : RatioFacts N P PA) (hq : 
       ∨ |r - A| ≤ 1.16 * (2681 / 10000) * PA + 3.02 * (2681 / 10000) * U + 0.71 * U + 102944 / 131072 * U + tiny900) :
     |r - A| ≤ 1.163 * (P + U) * |r| + 1.16 * ((2681 / 10000) * PA + (atanAbsUnits : ℝ) * U) + 2 * tiny900 := by
   have U₀ := U_pos
-  have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   have π₁ := pi_lt_d4
   have δ₀ : (0 : ℝ) ≤ tiny900 := tiny_facts.2.2.2.2.1
   have rP : 0 ≤ P * |r| := mul_nonneg F.P₀ (abs_nonneg _)
-  have rU : 0 ≤ U * |r| := mul_nonneg U₀.le (abs_nonneg _)
   have AUU : 4.94 * U ≤ (atanAbsUnits : ℝ) * U := mul_le_mul_of_nonneg_right F.AU U₀.le
   have ex : 1.163 * (P + U) * |r| = 1.163 * (P * |r|) + 1.163 * (U * |r|) := by ring
   rw [ex]
   rcases hr with h | h
-  · have κ₁ : 1.16 * P + 1.01 * U + 1.03 * q ≤ 0.0003 := by linarith [F.P₁]
+  · have κ₁ : 1.16 * P + 1.01 * U + 1.03 * q ≤ 0.0003 := by tri [F.P₁]
     have κ₀ : 0 ≤ 1.16 * P + 1.01 * U := by linarith [F.P₀]
     have Ar := of_rel A₀ κ₁ h
     have h₁ : (1.16 * P + 1.01 * U) * A ≤ (1.16 * P + 1.01 * U) * (1.0004 * |r| + 1.0004 * (tiny900)) :=
@@ -735,8 +677,8 @@ theorem ratio_direct {N : ℕ} {P PA q r A : ℝ} (F : RatioFacts N P PA) (hq : 
     have h₃ : q * A ≤ U * 0.7854 := mul_le_mul hq₁ (by linarith) A₀ U₀.le
     have ex' : (1.16 * P + 1.01 * U + 1.03 * q) * A = (1.16 * P + 1.01 * U) * A + 1.03 * (q * A) := by ring
     rw [ex'] at h
-    linarith [F.PA₀]
-  · linarith
+    tri [F.PA₀]
+  · tri
 
 /-- `ratio` with the swap: π/2 − `reduced(d, n)`. -/
 theorem ratio_swap (b : Build) {N : ℕ} {P PA r A' : ℝ} (F : RatioFacts N P PA) (A'₀ : 0 ≤ A')
@@ -746,7 +688,7 @@ theorem ratio_swap (b : Build) {N : ℕ} {P PA r A' : ℝ} (F : RatioFacts N P P
     |b.rnd ((piHalfHi : ℝ) - r) - (π / 2 - A')|
       ≤ 1.163 * (P + U) * |b.rnd ((piHalfHi : ℝ) - r)| + 1.16 * ((2681 / 10000) * PA + (atanAbsUnits : ℝ) * U)
         + 2 * tiny900 := by
-  have U₀ := U_pos; have hη := η_pos
+  have U₀ := U_pos
   have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
   obtain ⟨-, -, ηε, εl, δ₀', δ₁'⟩ := tiny_facts
   have π₁ := pi_lt_d4
@@ -767,29 +709,16 @@ theorem ratio_swap (b : Build) {N : ℕ} {P PA r A' : ℝ} (F : RatioFacts N P P
   have small : 1.16 * (P * A') + 1.16 * (2681 / 10000) * PA + 2.31 * U + tiny900 ≤ 0.00025 := by
     have : P * (π / 4) ≤ 1 / 5000 * 0.7854 := mul_le_mul F.P₁ (by linarith) (by linarith) (by norm_num)
     linarith
-  have rpos : |(piHalfHi : ℝ) - r| ≤ 1.5711 := by
-    rw [abs_le] at ph rA ⊢; constructor <;> linarith
   have rr := b.rnd_err ((piHalfHi : ℝ) - r)
   set v := b.rnd ((piHalfHi : ℝ) - r)
-  have Uv : U * |(piHalfHi : ℝ) - r| ≤ 1.5711 * U := by
-    have := mul_le_mul_of_nonneg_left rpos U₀.le; linarith
-  have vθ : |v - (π / 2 - A')| ≤ U * |(piHalfHi : ℝ) - r| + η + 0.552 * U + |r - A'| := by
-    calc |v - (π / 2 - A')| = |(v - ((piHalfHi : ℝ) - r)) + (((piHalfHi : ℝ) - π / 2)) + (A' - r)| := by
-          congr 1; ring
-      _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-      _ ≤ _ := by rw [abs_sub_comm A' r]; linarith
   -- v is past π/4 − 0.0003, so A' ≤ 1.0004·|v|
-  have Av : A' ≤ 1.0004 * |v| := by
-    have := abs_sub_abs_le_abs_sub (π / 2 - A') v
-    rw [abs_of_nonneg (by linarith), abs_sub_comm] at this
-    linarith
+  have Av : A' ≤ 1.0004 * |v| := by tri
   have PAv : P * A' ≤ P * (1.0004 * |v|) := mul_le_mul_of_nonneg_left Av F.P₀
   have rP : 0 ≤ P * |v| := mul_nonneg F.P₀ (abs_nonneg _)
-  have rU : 0 ≤ U * |v| := mul_nonneg U₀.le (abs_nonneg _)
   have AUU : 4.94 * U ≤ (atanAbsUnits : ℝ) * U := mul_le_mul_of_nonneg_right F.AU U₀.le
   have ex : 1.163 * (P + U) * |v| = 1.163 * (P * |v|) + 1.163 * (U * |v|) := by ring
   rw [ex]
-  nlinarith
+  tri
 
 theorem ratioFacts (N : ℕ) (h₁ : 2 ≤ N) (h₂ : N ≤ 11) :
     RatioFacts N ((atanPolyAbs N : ℝ) / atanMin) (atanPolyAbs N : ℝ) := by
@@ -876,9 +805,8 @@ theorem atanAbs_ge (N : ℕ) (h₁ : 2 ≤ N) (h₂ : N ≤ 11) : 4.94 * U ≤ (
   rw [atanAbs_eq]
   have := (ratioFacts N h₁ h₂).PA₀
   have := atanAbsUnits_val.1
-  have : (4.94 : ℝ) * U ≤ (atanAbsUnits : ℝ) * U := mul_le_mul_of_nonneg_right this U_pos.le
   have : (0 : ℝ) ≤ (tMax : ℝ) * (atanPolyAbs N : ℝ) := by rw [tMax_val]; positivity
-  linarith
+  tri
 
 theorem atanRel_nonneg (N : ℕ) (h₁ : 2 ≤ N) (h₂ : N ≤ 11) : 0 ≤ ((atanRel N : ℚ) : ℝ) := by
   rw [atanRel_eq]; have := (ratioFacts N h₁ h₂).P₀; linarith [U_pos]
@@ -939,17 +867,15 @@ theorem atan_result (b : Build) (size : AtanSize) {x : ℚ} {rd : Reading} (hrd 
       have := pi_lt_d4
       linarith only [h₀, a₁, rE, h₁, h₂, h₃, this, abs_nonneg m]
     rw [← mv]
-    have : U * |m| ≤ U * 1.58 := mul_le_mul_of_nonneg_left mb U₀.le
     have : 0 ≤ size.Rel * |Machine.signed X m| := by positivity
-    linarith
+    tri
   rw [vE]
   unfold atanFpBound
   rw [vE]
   refine fp_result b (f := arctan) hrd (signed_double rD) (b.rnd_double _) B₁ Um zero_le_one
     (by rw [mul_one]; linarith) (by linarith) (fun n => ?_)
-  have p : 0 ≤ 1 / 2 ^ 50 * |X| := by positivity
   refine (arctan_lip _ _).trans (n.trans ?_)
-  rw [mul_one]; linarith
+  rw [mul_one]; tri
 
 /-! ## atan2 -/
 
@@ -984,8 +910,7 @@ theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y
     (Yd : IsDouble Y) (Xd : IsDouble X) :
     |b.atan2Value N Y X - atan2R Y X|
       ≤ 1.17 * ((((atanRel N : ℚ) : ℝ) + U) * |b.atan2Value N Y X| + ((atanAbs N : ℚ) : ℝ) + 1.61 * U) + 3 * tiny900 := by
-  have U₀ := U_pos; have hη := η_pos
-  have U₁ : U ≤ 1 / 10 ^ 15 := by rw [U_val]; norm_num
+  have U₀ := U_pos
   obtain ⟨-, -, ηε, εl, δ₀', δ₁'⟩ := tiny_facts
   have R₀ := atanRel_nonneg N h₁ h₂
   have A₁ := atanAbs_ge N h₁ h₂
@@ -1018,8 +943,7 @@ theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y
     · by_cases h₄ : Y < 0
       · simp only [h₃, h₄, ite_true, ite_false]
         have := base (-((piHalfHi : ℚ) : ℝ))
-        rw [show -((piHalfHi : ℚ) : ℝ) - -(π / 2) = -(((piHalfHi : ℚ) : ℝ) - π / 2) by ring, abs_neg]
-        linarith
+        tri
       · simp only [h₃, h₄, ite_false, sub_self, abs_zero]
         linarith
   · rw [ite_eq_right hx]
@@ -1053,50 +977,26 @@ theorem atan2_kernel (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 11) {Y
       rw [k₁, k₂]
       have rr := b.rnd_err (((piDouble : ℚ) : ℝ) - r)
       set v := b.rnd (((piDouble : ℚ) : ℝ) - r)
-      have e₁ : |v - (π - A)| ≤ U * |((piDouble : ℚ) : ℝ) - r| + η + 1.104 * U + |r - A| := by
-        calc |v - (π - A)| = |(v - (((piDouble : ℚ) : ℝ) - r)) + (((piDouble : ℚ) : ℝ) - π) + (A - r)| := by
-              congr 1; ring
-          _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-          _ ≤ _ := by rw [abs_sub_comm A r]; linarith
+      have e₁ : |v - (π - A)| ≤ U * |((piDouble : ℚ) : ℝ) - r| + η + 1.104 * U + |r - A| := by tri
       have rb : |r| ≤ 1.573 := by
         have := abs_sub_abs_le_abs_sub r A
         rw [abs_of_nonneg A₀] at this
         linarith
-      have pr : |((piDouble : ℚ) : ℝ) - r| ≤ 3.15 := by
-        have := abs_le.1 pd
-        rw [abs_le]; constructor <;> linarith [abs_le.1 rA, abs_nonneg r, le_abs_self r, neg_abs_le r]
+      have pr : |((piDouble : ℚ) : ℝ) - r| ≤ 3.15 := by tri
       have Upr : U * |((piDouble : ℚ) : ℝ) - r| ≤ U * 3.15 := mul_le_mul_of_nonneg_left pr U₀.le
-      have hv : π - A - |v - (π - A)| ≤ |v| := by
-        have h₀ := abs_sub_abs_le_abs_sub (π - A) v
-        rw [abs_of_nonneg (by linarith), abs_sub_comm] at h₀
-        linarith
+      have hv : π - A - |v - (π - A)| ≤ |v| := by tri
       have vbig : 1.56 ≤ |v| := by linarith [abs_le.1 rA]
-      have pv : |((piDouble : ℚ) : ℝ) - r| ≤ 1.0001 * |v| := by
-        have h₀ := abs_sub_abs_le_abs_sub (((piDouble : ℚ) : ℝ) - r) v
-        rw [abs_sub_comm (((piDouble : ℚ) : ℝ) - r) v] at h₀
-        linarith
-      have rv : |r| ≤ 1.003 * |v| := by
-        have h₀ := abs_sub_abs_le_abs_sub r A
-        rw [abs_of_nonneg A₀] at h₀
-        linarith [abs_le.1 rA]
+      have pv : |((piDouble : ℚ) : ℝ) - r| ≤ 1.0001 * |v| := by tri
+      have rv : |r| ≤ 1.003 * |v| := by tri
       have h₃ : 1.163 * ((atanRel N : ℚ) : ℝ) * |r| ≤ 1.163 * ((atanRel N : ℚ) : ℝ) * (1.003 * |v|) := by gcongr
       have h₄ : U * |((piDouble : ℚ) : ℝ) - r| ≤ U * (1.0001 * |v|) := mul_le_mul_of_nonneg_left pv U₀.le
       have h₅ : 0 ≤ ((atanRel N : ℚ) : ℝ) * |v| := by positivity
-      have h₆ : 0 ≤ U * |v| := by positivity
-      have ex : 1.17 * ((((atanRel N : ℚ) : ℝ) + U) * |v| + ((atanAbs N : ℚ) : ℝ) + 1.61 * U)
-          = 1.17 * (((atanRel N : ℚ) : ℝ) * |v|) + 1.17 * (U * |v|) + 1.17 * ((atanAbs N : ℚ) : ℝ) + 1.17 * 1.61 * U := by ring
-      rw [ex]
-      linarith
+      tri
     · -- x > 0: r itself
       simp only [hxn, ite_false]
       obtain ⟨k₁, k₂⟩ := key r A
       rw [k₁, k₂]
-      have h₅ : 0 ≤ ((atanRel N : ℚ) : ℝ) * |r| := by positivity
-      have h₆ : 0 ≤ U * |r| := by positivity
-      have ex : 1.17 * ((((atanRel N : ℚ) : ℝ) + U) * |r| + ((atanAbs N : ℚ) : ℝ) + 1.61 * U)
-          = 1.17 * (((atanRel N : ℚ) : ℝ) * |r|) + 1.17 * (U * |r|) + 1.17 * ((atanAbs N : ℚ) : ℝ) + 1.17 * 1.61 * U := by ring
-      rw [ex]
-      linarith
+      tri
 
 theorem atan2Value_double (b : Build) (N : ℕ) (Y X : ℝ) : IsDouble (b.atan2Value N Y X) := by
   obtain ⟨-, -, -, hD, -⟩ := atan_doubles
@@ -1162,7 +1062,6 @@ theorem atan2_move {Y y X x α β : ℝ} (hy : |Y - y| ≤ α * |Y|) (hx : |X - 
     have p₀ : 0 < p := abs_pos.2 hX
     have p₀' : 0 < p' := abs_pos.2 hx'
     have q₀ : 0 ≤ q := abs_nonneg Y
-    have q₀' : 0 ≤ q' := abs_nonneg y
     have dp : |p - p'| ≤ β * p := (abs_abs_sub_abs_le_abs_sub X x).trans hx
     have dq : |q - q'| ≤ α * q := (abs_abs_sub_abs_le_abs_sub Y y).trans hy
     have ww : 0 ≤ q / p * (q' / p') := by positivity
@@ -1177,14 +1076,10 @@ theorem atan2_move {Y y X x α β : ℝ} (hy : |Y - y| ≤ α * |Y|) (hx : |X - 
       rw [this]
       refine (abs_add_le _ _).trans ?_
       rw [abs_mul, abs_mul, abs_of_nonneg q₀, abs_of_pos p₀, abs_sub_comm p' p]
-      have : q * |p - p'| ≤ q * (β * p) := mul_le_mul_of_nonneg_left dp q₀
-      have : p * |q - q'| ≤ p * (α * q) := mul_le_mul_of_nonneg_left dq p₀.le
       nlinarith
     have den : 0.99 * (p ^ 2 + q ^ 2) ≤ p * p' + q * q' := by
       have h₁ : p * (p - β * p) ≤ p * p' := mul_le_mul_of_nonneg_left (by linarith [(abs_le.1 dp).2]) p₀.le
       have h₂ : q * (q - α * q) ≤ q * q' := mul_le_mul_of_nonneg_left (by linarith [(abs_le.1 dq).2]) q₀
-      have h₃ : β * p ^ 2 ≤ 0.01 * p ^ 2 := mul_le_mul_of_nonneg_right (by linarith) (sq_nonneg p)
-      have h₄ : α * q ^ 2 ≤ 0.01 * q ^ 2 := mul_le_mul_of_nonneg_right (by linarith) (sq_nonneg q)
       nlinarith
     have pq : 2 * (p * q) ≤ p ^ 2 + q ^ 2 := by nlinarith [sq_nonneg (p - q)]
     rcases eq_or_lt_of_le q₀ with hq | hq
@@ -1209,7 +1104,7 @@ noncomputable def atan2FpBound (b : Build) (size : AtanSize) (y x : ℚ) (ry rx 
 theorem atan2_result (b : Build) (size : AtanSize) {y x : ℚ} {ry rx : Reading} (hy : ry.Fits y) (hx : rx.Fits x)
     (x₀ : x = 0 ∨ 1 / 2 ^ 64 ≤ |(x : ℝ)|) :
     KernelResult (atan2FpValue b size y x ry rx) (atan2FpBound b size y x ry rx) (atan2R y x) := by
-  have U₀ := U_pos; have hη := η_pos
+  have U₀ := U_pos
   obtain ⟨Yd, ny, rY₀, rY₁⟩ := reading_rel b hy
   obtain ⟨Xd, nx, rX₀, rX₁⟩ := reading_rel b hx
   have sz := reading_size b hx x₀
@@ -1247,8 +1142,6 @@ theorem atan2_result (b : Build) (size : AtanSize) {y x : ℚ} {ry rx : Reading}
       rw [U_val] at *; linarith
     have h₀ := abs_sub_abs_le_abs_sub v (atan2R Y X)
     have h₁ := atan2R_abs_le Y X
-    have h₂ : (((atanRel size.N : ℚ) : ℝ) + U) * |v| ≤ (0.0003 + 1 / 10 ^ 15) * |v| := by
-      gcongr; rw [U_val]; norm_num
     have := pi_lt_d4
     have h₃ : 3 * tiny900 ≤ 0.001 := le_trans e9 (by
       have : (2 : ℝ) ^ (-500 : ℤ) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
@@ -1257,18 +1150,12 @@ theorem atan2_result (b : Build) (size : AtanSize) {y x : ℚ} {ry rx : Reading}
     nlinarith
   refine ⟨atan2Value_double b size.N Y X, le_trans B₁ g₁, ?_, ?_⟩
   · change U * |v| ≤ b.rnd (B0 + c)
-    have : U * |v| ≤ U * 3.15 := mul_le_mul_of_nonneg_left vb U₀.le
     have : 0 ≤ size.Atan2Rel * |v| := by positivity
-    linarith
+    tri
   · -- the kernel's error and the inputs' move
-    have tri : |v - atan2R (y : ℝ) x| ≤ |v - atan2R Y X| + |atan2R Y X - atan2R (y : ℝ) x| := by
-      calc _ = |(v - atan2R Y X) + (atan2R Y X - atan2R (y : ℝ) x)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
     have s₁ : (((atanRel size.N : ℚ) : ℝ) + U) * |v| ≤ 1.001 * size.Atan2Rel * |v| := by gcongr
     change |v - atan2R (y : ℝ) x| ≤ 1.2 * b.rnd (B0 + c)
     rw [← cv] at M
-    have : U * (B0 + c) ≤ 1 / 10 ^ 15 * (B0 + c) :=
-      mul_le_mul_of_nonneg_right (by rw [U_val]; norm_num) (by linarith [le_trans (by positivity) B₁])
-    linarith
+    tri
 
 end Libq

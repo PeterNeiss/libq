@@ -44,8 +44,7 @@ theorem arctan_ge_min {t : ℝ} (h : 0 ≤ t) : min t 1 / 2 ≤ arctan t := by
       rw [show t ^ (2 * 1 + 1) = t * (t * t) by ring]
       have : t * (t * t) ≤ t := by nlinarith
       linarith
-    push_cast at s c
-    linarith [(abs_le.1 s).1]
+    tri
   · rw [min_eq_right h₁]
     have : arctan 1 ≤ arctan t := arctan_le_arctan_iff.2 h₁
     rw [arctan_one] at this

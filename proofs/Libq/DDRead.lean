@@ -150,9 +150,7 @@ theorem wideDD_spec (b : Build) {n : ℤ} (h : |n| < 2 ^ 126) :
       rw [this, abs_zero, zero_add, zero_add]; linarith [abs_nonneg L.hi]
     · have k₃ := Hs.1.val_le
       rw [Hs.2, hU] at k₃
-      have : |K.hi| ≤ |K.hi + L.hi| + |L.hi| := by
-        calc |K.hi| = |(K.hi + L.hi) - L.hi| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have : |K.hi| ≤ |K.hi + L.hi| + |L.hi| := by tri
       linarith [abs_nonneg K.hi]
   obtain ⟨o₁, o₂⟩ := b.ddAdd_err Hs.1 c₁ cancel
   refine ⟨o₁, ddAdd_nearest b Hs.1 c₁ cancel, ?_⟩
@@ -179,16 +177,13 @@ theorem wideDD_spec (b : Build) {n : ℤ} (h : |n| < 2 ^ 126) :
       (b.rnd ((b.fastTwoSum (b.twoSum K.hi L.hi).hi (b.rnd ((b.twoSum K.hi L.hi).lo + (b.twoSum K.lo L.lo).hi))).lo + (b.twoSum K.lo L.lo).lo)) := rfl
     have th : (b.twoSum K.lo L.lo).hi = L.lo := by
       change b.rnd (K.lo + L.lo) = _; rw [Kl, zero_add]; exact b.rnd_eq c₁.lo
-    have tl : (b.twoSum K.lo L.lo).lo = 0 := by
-      have h : (b.twoSum K.lo L.lo).hi + (b.twoSum K.lo L.lo).lo = K.lo + L.lo := t₂
-      rw [th] at h; linarith
+    have tl : (b.twoSum K.lo L.lo).lo = 0 := by tri
     rw [shape, th, tl, add_zero]
     set S := b.twoSum K.hi L.hi
-    have Sv : S.hi + S.lo = K.hi + L.hi := s₂
     have Km : Mult 0 K.hi := ⟨hi * 2 ^ 64, by rw [Kh]; simp⟩
     have Sh : Mult 0 S.hi := by rw [show S.hi = b.rnd (K.hi + L.hi) from rfl]; exact b.rnd_mult' (Km.add L₁) (by norm_num)
     have Sl : Mult 0 S.lo := by
-      have : S.lo = K.hi + L.hi - S.hi := by linarith
+      have : S.lo = K.hi + L.hi - S.hi := by tri
       rw [this]; exact (Km.add L₁).sub Sh
     -- the sizes
     have lowb : |((n - hi * 2 ^ 64 : ℤ) : ℝ)| ≤ 2 ^ 63 := by
@@ -202,10 +197,9 @@ theorem wideDD_spec (b : Build) {n : ℤ} (h : |n| < 2 ^ 126) :
     have Slb := s₁.small
     have Shb : |S.hi| ≤ 1.001 * (|K.hi| + |L.hi|) := by
       have r := (b.sum_err Hs.1.hi c₁.hi).1
-      have a := abs_add_le K.hi L.hi
       have d := abs_sub_abs_le_abs_sub (b.rnd (K.hi + L.hi)) (K.hi + L.hi)
       change |b.rnd (K.hi + L.hi)| ≤ _
-      rw [hU] at r; linarith [abs_nonneg K.hi, abs_nonneg L.hi]
+      tri [abs_nonneg K.hi, abs_nonneg L.hi]
     have sum : IsDouble (S.lo + L.lo) := by
       refine (Sl.add L₂).double (by norm_num) ((abs_add_le _ _).trans ?_)
       rw [hU] at Llb Slb; norm_num at Kb Lb ⊢; linarith
@@ -214,27 +208,22 @@ theorem wideDD_spec (b : Build) {n : ℤ} (h : |n| < 2 ^ 126) :
       have r := (b.sum_err Hs.1.hi c₁.hi).1
       have d := abs_sub_abs_le_abs_sub (K.hi + L.hi) (b.rnd (K.hi + L.hi))
       rw [abs_sub_comm] at d
-      have a := abs_add_le S.lo L.lo
       have hs : S.hi = b.rnd (K.hi + L.hi) := rfl
       rw [← hs] at r d
-      rw [hU] at r Llb Slb; linarith [abs_nonneg K.hi]))
+      tri [abs_nonneg K.hi]))
     rw [b.rnd_eq f₁.lo]
     obtain ⟨-, g₂, -⟩ := b.fastTwoSum_spec f₁.hi f₁.lo (Build.leads_of (by
       have := f₁.small; rw [hU] at this; linarith [abs_nonneg (b.fastTwoSum S.hi (S.lo + L.lo)).hi]))
     rw [g₂]
     have F : (b.fastTwoSum S.hi (S.lo + L.lo)).hi + (b.fastTwoSum S.hi (S.lo + L.lo)).lo = S.hi + (S.lo + L.lo) := f₂
-    have Lv : L.hi + L.lo = ((n - hi * 2 ^ 64 : ℤ) : ℝ) := c₂
-    have total : S.hi + (S.lo + L.lo) = n := by
-      rw [← e, ← Lv, ← add_assoc, Sv, Kh]; push_cast; ring
+    have total : S.hi + (S.lo + L.lo) = n := by tri
     rw [F, total, sub_self, abs_zero]; positivity
   have s₁ : (2 : ℝ) ^ 100 ≤ |(n : ℝ)| := by have := (not_le.1 size).le; exact_mod_cast this
   have p₃ : |(hi : ℝ) * 2 ^ 64| + |((n - hi * 2 ^ 64 : ℤ) : ℝ)| ≤ 1.000001 * |(n : ℝ)| := by
     have l : |((n - hi * 2 ^ 64 : ℤ) : ℝ)| ≤ 2 ^ 63 := by
       have : |n - hi * 2 ^ 64| ≤ 2 ^ 63 := by rw [abs_le]; constructor <;> omega
       exact_mod_cast this
-    have h : |(hi : ℝ) * 2 ^ 64| ≤ |(n : ℝ)| + |((n - hi * 2 ^ 64 : ℤ) : ℝ)| := by
-      calc |(hi : ℝ) * 2 ^ 64| = |(n : ℝ) - ((n - hi * 2 ^ 64 : ℤ) : ℝ)| := by rw [← e]; congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have h : |(hi : ℝ) * 2 ^ 64| ≤ |(n : ℝ)| + |((n - hi * 2 ^ 64 : ℤ) : ℝ)| := by tri
     generalize |((n - hi * 2 ^ 64 : ℤ) : ℝ)| = y at *
     generalize |(hi : ℝ) * 2 ^ 64| = x at *
     norm_num at l s₁ ⊢; linarith
@@ -257,8 +246,7 @@ theorem partDD_spec (b : Build) (n : ℕ) :
   · obtain ⟨a₁, a₂⟩ := ofFixed_err b (n : ℤ) (S := 0) (by norm_num)
     refine ⟨a₁, ?_⟩
     simp only [pow_zero, div_one, Int.cast_natCast, Nat.abs_cast] at a₂
-    refine a₂.trans (le_of_eq ?_)
-    norm_num
+    tri
 
 /-! ## An input -/
 
@@ -318,13 +306,10 @@ theorem ratio_near' (b : Build) {N D : DD ℝ} {n d e f g : ℝ} (hN : N.Ok) (hD
   refine ⟨q₁, qn, ?_⟩
   rw [UU_val] at q₂
   set q := (b.ddDiv N D).val
-  have n₁ := abs_nonneg n
   have Nb : |N.hi| ≤ 1.0001 * |n| := by norm_num at en N₁ Nh ⊢; linarith [abs_nonneg N.val]
   -- |q|·d against |n|
   have qd : |q| * d ≤ 1.001 * |n| := by
-    have h₁ : |q * D.val| ≤ |N.val| + |q * D.val - N.val| := by
-      calc |q * D.val| = |N.val + (q * D.val - N.val)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have h₁ : |q * D.val| ≤ |N.val| + |q * D.val - N.val| := by tri
     rw [abs_mul, abs_of_pos Dv] at h₁
     have h₂ : |q| * (0.9999 * d) ≤ |q| * D.val := by gcongr; norm_num at v₁ ⊢; linarith
     norm_num at en N₁ q₂ h₁ h₂ ⊢; linarith
@@ -348,14 +333,12 @@ theorem ratio_near' (b : Build) {N D : DD ℝ} {n d e f g : ℝ} (hN : N.Ok) (hD
   have r : (21.6 + 1.01 * g) / 2 ^ 106 * |n| = 21.6 / 2 ^ 106 * |n| + 1.01 * (g / 2 ^ 106 * |n|) := by ring
   have r' : (g + 0.021) / 2 ^ 106 * |n| = g / 2 ^ 106 * |n| + 0.021 / 2 ^ 106 * |n| := by ring
   have g₀ : 0 ≤ g / 2 ^ 106 * |n| := by
-    have f₀ : 0 ≤ f / 2 ^ 106 * d := (abs_nonneg _).trans hd
     have f₂ : 0 ≤ f := by
       by_contra hc; push Not at hc
       have : f / 2 ^ 106 * d < 0 := mul_neg_of_neg_of_pos (div_neg_of_neg_of_pos hc (by positivity)) dP
-      linarith
+      tri
     have : (e + f) / 2 ^ 106 * |n| ≤ g / 2 ^ 106 * |n| := by gcongr
-    have : 0 ≤ f / 2 ^ 106 * |n| := by positivity
-    linarith
+    tri
   rw [r]; rw [r'] at s
   linarith
 
@@ -454,8 +437,7 @@ theorem twoProd_whole (b : Build) {x y : ℝ} (hx : IsDouble x) (hy : IsDouble y
     refine (m.sub (b.rnd_mult' m (by omega))).double (by omega) ?_
     rw [abs_sub_comm]
     refine (b.rnd_err_normal one).trans ?_
-    calc _ ≤ U * (2 ^ 53 * 2 ^ 53 * 2 ^ (e + f)) := by have := U_pos; gcongr
-      _ = _ := by rw [U_val]; ring
+    tri
   have l : (b.twoProd x y).lo = x * y - b.rnd (x * y) := b.rnd_eq d
   refine ⟨⟨b.rnd_double _, b.rnd_double _, ?_⟩, ?_⟩
   · rw [l]; exact b.rnd_err_result one
@@ -487,9 +469,7 @@ theorem ddRead_spec (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) : (b.
     have x₀ := abs_nonneg (x : ℝ)
     refine ⟨hX, hn, ?_, h.trans (by gcongr; norm_num)⟩
     have v := hX.val_le
-    have : |(x : ℝ)| ≤ |X.val| + |X.val - x| := by
-      calc _ = |X.val - (X.val - x)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |(x : ℝ)| ≤ |X.val| + |X.val - x| := by tri
     rw [U_val] at v
     push_cast
     norm_num at h this ⊢; linarith [abs_nonneg X.hi]
@@ -631,11 +611,8 @@ theorem ddRead_spec (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) : (b.
         have J₀ := abs_nonneg (j : ℝ)
         rw [abs_mul, abs_of_pos (by linarith : (0 : ℝ) < p)] at one ⊢
         have hU := U_val
-        have Iv : |I.val| ≤ 1.000001 * |(j : ℝ)| := by
-          have := abs_sub_abs_le_abs_sub I.val (j : ℝ); norm_num at i₃ ⊢; linarith
-        have Pv : |P.val| ≤ 1.000001 * p := by
-          have := abs_sub_abs_le_abs_sub P.val (p : ℝ)
-          rw [abs_of_pos (by linarith : (0 : ℝ) < p)] at this; norm_num at c₂ ⊢; linarith
+        have Iv : |I.val| ≤ 1.000001 * |(j : ℝ)| := by tri
+        have Pv : |P.val| ≤ 1.000001 * p := by tri
         have Ih : |I.hi| ≤ 1.000002 * |(j : ℝ)| := by have := i₁.hi_le; rw [hU] at this; linarith [abs_nonneg I.val]
         have Ph : |P.hi| ≤ 1.000002 * p := by have := c₁.hi_le; rw [hU] at this; linarith [abs_nonneg P.val]
         have m₁ := abs_mul_le i₃ Pv
@@ -644,8 +621,7 @@ theorem ddRead_spec (b : Build) {x : ℚ} {rd : DdReading} (h : rd.Fits x) : (b.
           calc _ ≤ (1.000002 * |(j : ℝ)|) * (1.000002 * p) := by gcongr
             _ = 1.000004000004 * (|(j : ℝ)| * p) := by ring
             _ ≤ _ := by gcongr; norm_num
-        have e₁ : (b.ddMul I P).val - j * p = ((b.ddMul I P).val - I.val * P.val) + (I.val - j) * P.val + j * (P.val - p) := by
-          ring
+        have e₁ : (b.ddMul I P).val - j * p = ((b.ddMul I P).val - I.val * P.val) + (I.val - j) * P.val + j * (P.val - p) := by tri
         rw [e₁]
         refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
         rw [UU_val] at t₂

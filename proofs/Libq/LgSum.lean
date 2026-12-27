@@ -126,8 +126,7 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
     rw [zpow_add₀ (by norm_num), zpow_natCast, zpow_natCast, ← mul_assoc, abs_sub_comm] at h₁
     split_ifs with hz
     · subst hz
-      simp only [pow_zero, mul_one] at h₁
-      exact ⟨by dsimp only; linarith, by dsimp only; omega⟩
+      tri
     · dsimp only
       have N : (0 : ℝ) < 2 ^ n := by positivity
       have r := nearDiv_err g.value (d := 2 ^ n) (by positivity)
@@ -146,7 +145,6 @@ theorem lgSum_exp {S : ℕ} (hS : 32 ≤ S) {d : ℚ} (d₀ : 0 ≤ d) (d₁ : (
       · have := Nat.div_le_self g.error (2 ^ n)
         omega
 
-set_option maxHeartbeats 1000000 in
 /-- **`lg_sum_core` stays within its stated error**, for levels up to 290 apart (2900 dB) and precisions up to 2^14 bits. -/
 theorem lgSumCore_holds {x y : ℚ} (h : |(x : ℝ) - y| ≤ 290) {W : ℕ} (hW : 16 ≤ W) (hW' : W + 16 ≤ 2 ^ 14) :
     (lgSumCore x y W).Holds (lgSum x y) := by

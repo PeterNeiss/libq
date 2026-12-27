@@ -50,7 +50,6 @@ theorem ddPi_err (b : Build) : b.ddPi.Ok ∧ |b.ddPi.val - π| ≤ 6.4 / 2 ^ 106
     have t : |P.val - π| ≤ |P.val - (piQ 136 : ℝ) / 2 ^ 136| + |(piQ 136 : ℝ) / 2 ^ 136 - π| := by
       calc _ = |(P.val - (piQ 136 : ℝ) / 2 ^ 136) + ((piQ 136 : ℝ) / 2 ^ 136 - π)| := by congr 1; ring
         _ ≤ _ := abs_add_le _ _
-    have : (1 : ℝ) / 2 ^ 105 * |(piQ 136 : ℝ) / 2 ^ 136| ≤ 1 / 2 ^ 105 * 3.15 := by gcongr
     norm_num at *; linarith
   have Pv : |P.val| ≤ 3.15 ∧ 3.14 ≤ |P.val| := by
     have h₁ := abs_sub_abs_le_abs_sub P.val π
@@ -77,7 +76,6 @@ theorem of_double (h : IsDouble y) (h₀ : 0 < y) : RelDD ⟨y, 0⟩ y 0 := ⟨.
 
 theorem mulOne (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hd : IsDouble w) (w₀ : 0 < w) (big : 1 / 2 ^ 250 ≤ y * w) :
     RelDD (b.ddMulOne x w) (y * w) (k + 3.02) := by
-  have hη := η_pos
   obtain ⟨-, -, v₃, v₄⟩ := h.bounds hk
   have hy := h.pos
   obtain ⟨c₁, c₂⟩ := b.ddMulOne_err h.ok hd
@@ -93,27 +91,18 @@ theorem mulOne (b : Build) (h : RelDD x y k) (hk : k ≤ 1000) (hd : IsDouble w)
       have t : 1000 * η ≤ 1 / 2 ^ 500 := tiny_η
       have s : (1 : ℝ) / 2 ^ 500 ≤ 1e-12 * (1 / 2 ^ 106) * (1 / 2 ^ 250) := by
         rw [show (2 : ℝ) ^ 500 = 2 ^ 144 * (2 ^ 106 * 2 ^ 250) by rw [← pow_add, ← pow_add]]
-        have : (1 : ℝ) / 2 ^ 144 ≤ 1e-12 := by norm_num
-        calc (1 : ℝ) / (2 ^ 144 * (2 ^ 106 * 2 ^ 250)) = 1 / 2 ^ 144 * (1 / 2 ^ 106 * (1 / 2 ^ 250)) := by field_simp
-          _ ≤ 1e-12 * (1 / 2 ^ 106 * (1 / 2 ^ 250)) := by gcongr
-          _ = _ := by ring
-      rw [UU_val]
-      calc η ≤ 1000 * η := le_mul_of_one_le_left hη.le (by norm_num)
-        _ ≤ 1e-12 * (1 / 2 ^ 106) * (1 / 2 ^ 250) := t.trans s
-        _ ≤ _ := by gcongr
-    linarith
+        tri
+      generalize (1 : ℝ) / 2 ^ 500 = τ at *
+      tri
+    tri
   refine ⟨c₁, by positivity, ?_⟩
-  calc _ = |((b.ddMulOne x w).val - x.val * w) + (x.val * w - y * w)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by
-      linarith
+  tri
 
 theorem div (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (hj : j ≤ 1000)
     (y₀ : 1 / 2 ^ 250 ≤ y) (w₀ : 1 / 2 ^ 250 ≤ w) (w₁ : w ≤ 2 ^ 250) : RelDD (b.ddDiv x z) (y / w) (k + j + 21.6) := by
   have U₀ : 0 < U * U := mul_pos U_pos U_pos
   obtain ⟨v₁, v₂, v₃, v₄⟩ := h.bounds hk
   obtain ⟨u₁, u₂, u₃, u₄⟩ := h'.bounds hj
-  have hy := h.pos
   have low : ∀ {t s : ℝ}, 1 / 2 ^ 250 ≤ t → 0.9999998 * t ≤ s → (2 : ℝ) ^ (-400 : ℤ) ≤ |s| := fun {t s} ht hs => by
     have h₁ : (2 : ℝ) ^ (-400 : ℤ) ≤ 1 / 2 ^ 251 := by
       rw [zpow_neg, ← one_div]; exact one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
@@ -138,14 +127,12 @@ theorem div (b : Build) (h : RelDD x y k) (h' : RelDD z w j) (hk : k ≤ 1000) (
     rw [abs_mul, abs_of_pos r₀]
     calc _ ≤ y / w * (j * (U * U) * w) := by gcongr; exact h'.err
       _ = _ := by field_simp
-  have s₂ : 21.5 * (U * U) * x.hi ≤ 21.5 * (U * U) * (1.0000002 * y) := by gcongr
   have k₀ := h.nonneg; have j₀ := h'.nonneg
   have total : |(q.val - y / w) * z.val| ≤ (k + j + 21.51) * (U * U) * y := by
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
     have := h.err
-    have : 0 ≤ U * U * y := by positivity
-    linarith
+    tri
   rw [abs_mul, abs_of_pos zv] at total
   refine ⟨c₁, r₀, ?_⟩
   refine le_of_mul_le_mul_right ?_ zv
@@ -178,12 +165,11 @@ theorem ddOverPi_rel (b : Build) {D N : ℕ} (hD : 0 < D) (hD' : D < 2 ^ 53) (hN
   rw [mul_comm] at q
   exact q.mono (by norm_num)
 
-set_option maxHeartbeats 1000000 in
 /-- **value_cast's double-double tier**: (j·A)·c within 2^-100·|v| of t·π^±1, t = j·A/B, for j·A an integer below 2^53 and
 0 < B < 2^52. -/
 theorem piCastPair_result (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja' : |ja| < 2 ^ 53) (hB : 0 < B) (hB' : B < 2 ^ 52) :
     DdResult (b.piCastPair up ja B) (b.piCastPairBound (b.piCastPair up ja B).hi) (piScaleValue up (ja / B)) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val
   have B₀ : (1 : ℝ) ≤ B := by exact_mod_cast hB
   have B₁ : (B : ℝ) ≤ 2 ^ 52 := by exact_mod_cast hB'.le
   have Bd : IsDouble (B : ℝ) := isDouble_natCast (hB'.trans (by norm_num))
@@ -226,10 +212,6 @@ theorem piCastPair_result (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja' : |
   rw [abs_of_pos (by linarith : 0 < c.hi)] at m₂
   set Y := ct * |(ja : ℝ)| with hY
   have Y₁ : 1 / 2 ^ 60 ≤ Y := by rw [hY]; nlinarith
-  have small : η ≤ 1e-6 * (U * U * Y) := by
-    have t' : 1000 * η ≤ 1 / 2 ^ 254 :=
-      tiny_η.trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num)))
-    rw [UU_val]; norm_num at t' Y₁ ⊢; linarith
   have e₁ : 3.01 * (U * U) * (c.hi * |(ja : ℝ)|) ≤ 3.02 * (U * U * Y) := by
     calc _ ≤ 3.01 * (U * U) * (1.0000002 * ct * |(ja : ℝ)|) := by gcongr
       _ = 3.01 * 1.0000002 * (U * U * Y) := by rw [hY]; ring
@@ -238,32 +220,24 @@ theorem piCastPair_result (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja' : |
     rw [← sub_mul, abs_mul]
     calc _ ≤ 26.7 * (U * U) * ct * |(ja : ℝ)| := by gcongr; exact hc.err
       _ = _ := by rw [hY]; ring
-  have total : |v.val - ct * ja| ≤ 29.8 * (U * U * Y) := by
-    calc |v.val - ct * ja| = |(v.val - c.val * ja) + (c.val * ja - ct * ja)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have total : |v.val - ct * ja| ≤ 29.8 * (U * U * Y) := by tri
   have back : Y ≤ 1.0001 * |v.hi| := by
-    have h₁ : |ct * ja| ≤ |v.val| + |v.val - ct * ja| := by
-      calc |ct * ja| = |v.val - (v.val - ct * ja)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have h₁ : |ct * ja| ≤ |v.val| + |v.val - ct * ja| := by tri
     rw [abs_mul, abs_of_pos ct₀] at h₁
     have h₂ := m₁.val_le
     rw [hU] at *; norm_num at *; linarith
   have r := rnd_ge b (by positivity : 0 ≤ 1 / 2 ^ 100 * |v.hi|)
   have e₃ : (1 / 2 ^ 100 : ℝ) * |v.hi| = 64 * (U * U * |v.hi|) := by rw [UU_val]; ring
-  have back' : U * U * Y ≤ 1.0001 * (U * U * |v.hi|) := by
-    calc _ ≤ U * U * (1.0001 * |v.hi|) := by gcongr
-      _ = _ := by ring
   refine ⟨.inl m₁, b.rnd_nonneg (by positivity), total.trans ?_⟩
   rw [e₃] at r ⊢
   generalize U * U * |v.hi| = Z at *
-  rw [hU] at r; norm_num at r ⊢; linarith
+  tri
 
 /-- **A kernel's pair times a constant**: v within its bound of θ, and c within 27·U² of ct > 0. -/
 theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.Ok) (b₀ : 1 / 2 ^ 130 ≤ bound)
     (hθ : |v.val - θ| ≤ 1.2 * bound) (hc : RelDD c ct 26.7) (c₀ : 1 / 2 ^ 60 ≤ ct) :
     DdResult (b.ddMul v c) (b.ddScaledBound bound c.hi (b.ddMul v c).hi) (θ * ct) := by
-  have hU := U_val; have hη := η_pos
+  have hU := U_val
   obtain ⟨u₁, u₂, u₃, u₄⟩ := hc.bounds (by norm_num)
   have ct₀ := hc.pos
   have ch₀ : 0 < c.hi := by linarith
@@ -278,9 +252,7 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
     rw [hU]; norm_num at t' r ⊢; linarith
   -- everything against v·ct and bound·ct
   have Vc : |v.hi| * c.hi ≤ 1.0000003 * (|θ| * ct + 1.2 * (bound * ct)) := by
-    have h₁ : |v.val| ≤ |θ| + 1.2 * bound := by
-      calc |v.val| = |θ + (v.val - θ)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by linarith)
+    have h₁ : |v.val| ≤ |θ| + 1.2 * bound := by tri
     have h₂ := hv.hi_le
     have h₃ : |v.hi| ≤ (1 + 2 * U) * (|θ| + 1.2 * bound) := h₂.trans (by gcongr)
     calc |v.hi| * c.hi ≤ (1 + 2 * U) * (|θ| + 1.2 * bound) * (1.0000002 * ct) := by gcongr
@@ -307,20 +279,16 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
         have h₂ : 1.2 * (bound * c.val) ≤ 1.2 * (bound * ((1 + U) * c.hi)) := by gcongr
         linarith
       _ ≤ _ := by
-        have : 0 ≤ U * U * (|θ| * ct + 1.2 * (bound * ct)) := by positivity
-        linarith
+        tri
   -- |θ|·ct by the product's high part
   have back : |θ| * ct ≤ 1.0001 * |y.hi| + 1.3 * (bound * ct) := by
-    have h₁ : |θ * ct| ≤ |y.val| + |y.val - θ * ct| := by
-      calc |θ * ct| = |y.val - (y.val - θ * ct)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have h₁ : |θ * ct| ≤ |y.val| + |y.val - θ * ct| := by tri
     rw [abs_mul, abs_of_pos ct₀] at h₁
     have h₂ := m₁.val_le
     have h₃ : bound * c.hi ≤ 1.0000002 * (bound * ct) := by
       calc _ ≤ bound * (1.0000002 * ct) := by gcongr
         _ = _ := by ring
-    have h₄ : 0 ≤ |θ| * ct := by positivity
-    rw [hU] at *; norm_num at *; linarith
+    tri
   -- the code's bound from below
   have Bc₀ : 0 ≤ bound * c.hi := by positivity
   have q₀ := b.rnd_nonneg Bc₀
@@ -342,24 +310,12 @@ theorem ddScaled_result (b : Build) {v c : DD ℝ} {bound θ ct : ℝ} (hv : v.O
       _ = _ := by ring
   have e₁ : (1 / 2 ^ 100 : ℝ) * |y.hi| = 64 * (U * U * |y.hi|) := by rw [UU_val]; ring
   rw [e₁] at p₂
-  have back' : U * U * (|θ| * ct) ≤ U * U * (1.0001 * |y.hi| + 1.3 * (bound * ct)) := by gcongr
-  have low : bound * c.hi * (1 + 4.9 * U) + 63.9 * (U * U * |y.hi|) - 4 * η ≤ S := by
-    generalize U * U * |y.hi| = Z at *
-    generalize bound * c.hi = X at *
-    rw [hU] at *; norm_num at *; nlinarith
+  have low : bound * c.hi * (1 + 4.9 * U) + 63.9 * (U * U * |y.hi|) - 4 * η ≤ S := by tri
   refine ⟨m₁, s₀, total.trans ?_⟩
-  have Uc : U * U * (bound * ct) ≤ 1e-9 * (U * (bound * c.hi)) := by
-    have : U * (bound * ct) ≤ U * (1.0000003 * (bound * c.hi)) := by gcongr
-    have h : U * (U * (bound * ct)) ≤ 1e-10 * (U * (1.0000003 * (bound * c.hi))) :=
-      mul_le_mul (by rw [hU]; norm_num) this (by positivity) (by norm_num)
-    linarith
-  have Ub : U * (bound * ct) ≤ 1.0000003 * (U * (bound * c.hi)) := by
-    calc _ ≤ U * (1.0000003 * (bound * c.hi)) := by gcongr
-      _ = _ := by ring
   have x₁ : bound * c.hi * (1 + 4.9 * U) = bound * c.hi + 4.9 * (U * (bound * c.hi)) := by ring
   have x₂ : 1.2 * (bound * ((1 + U) * c.hi)) = 1.2 * (bound * c.hi) + 1.2 * (U * (bound * c.hi)) := by ring
   rw [x₁] at low
   rw [x₂]
-  linarith
+  tri
 
 end Libq

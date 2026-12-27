@@ -20,19 +20,11 @@ open Real
 theorem ddSlope_ge (b : Build) (rd : DdReading) {B X V : ℝ} (X₀ : X ≠ 0) (h₁ : 2 ^ (-900 : ℤ) ≤ |V / X|)
     (h₂ : |V / X| ≤ 2 ^ (300 : ℤ)) (hB : 2 ^ (-760 : ℤ) ≤ B) :
     0.99 * (B + ((rd.rel : ℚ) : ℝ) * (0.9999 * |V|)) ≤ b.ddInputBound rd B X |b.rnd (V / X)| := by
-  have hU := U_val
   have hη := η_pos
   have n := b.rnd_err_normal (x := V / X) ((zpow_le_zpow_right₀ (by norm_num) (by norm_num)).trans h₁)
-  have up : |b.rnd (V / X)| ≤ |V / X| + |b.rnd (V / X) - V / X| := by
-    calc |b.rnd (V / X)| = |V / X + (b.rnd (V / X) - V / X)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  have lo : |V / X| ≤ |b.rnd (V / X)| + |b.rnd (V / X) - V / X| := by
-    calc |V / X| = |b.rnd (V / X) - (b.rnd (V / X) - V / X)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
   set s := |b.rnd (V / X)|
   have s₀ : 0 ≤ s := abs_nonneg _
-  have s₁ : 0.9999 * |V / X| ≤ s := by rw [hU] at n; linarith
-  have s₂ : s ≤ 2 * |V / X| := by rw [hU] at n; linarith
+  have s₁ : 0.9999 * |V / X| ≤ s := by tri
   have VX : |X| * |V / X| = |V| := by rw [← abs_mul]; congr 1; field_simp
   have small : 500 * η * (1 + s) ≤ B := by
     have one : (1 : ℝ) ≤ 2 ^ (300 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
@@ -42,7 +34,7 @@ theorem ddSlope_ge (b : Build) (rd : DdReading) {B X V : ℝ} (X₀ : X ≠ 0) (
     rw [f] at e
     have big : 500 * η * (1 + s) ≤ 4096 * η * 2 ^ (300 : ℤ) := by
       generalize (2 : ℝ) ^ (300 : ℤ) = P at *
-      calc 500 * η * (1 + s) ≤ 500 * η * (3 * P) := by gcongr; linarith
+      calc 500 * η * (1 + s) ≤ 500 * η * (3 * P) := by gcongr; tri
         _ ≤ 4096 * η * P := by
           have : 0 ≤ η * P := by positivity
           linarith
@@ -87,8 +79,7 @@ theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε
     have : s - t = (r ^ 3 - 1) * t := by rw [← ca, ← cc, ar]; ring
     rw [this, abs_mul] at h
     exact le_of_mul_le_mul_right h T
-  have h₂ := abs_le.1 h₁
-  have r₁ : 0.999 ≤ r := cube_le (by norm_num at *; linarith)
+  have r₁ : 0.999 ≤ r := cube_le (by tri)
   have e : (r - 1) * (r ^ 2 + r + 1) = r ^ 3 - 1 := by ring
   have p : 2.99 ≤ r ^ 2 + r + 1 := by nlinarith
   have h₃ : |r - 1| * 2.99 ≤ ε := by
@@ -99,12 +90,10 @@ theorem cbrt_rel {s t ε : ℝ} (t₀ : t ≠ 0) (h : |s - t| ≤ ε * |t|) (hε
   calc |a - c| = |r - 1| * |c| := by rw [ar, ← abs_mul]; congr 1; ring
     _ ≤ _ := by gcongr
 
-set_option maxHeartbeats 1000000 in
 /-- **cbrt's double-double attempts keep their bound**, at 0 and from 2^-256 to 2^400 in magnitude. -/
 theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 ∨ 1 / 2 ^ 256 ≤ |(x : ℝ)|) (x₁ : |(x : ℝ)| ≤ 2 ^ 400)
     {rd : DdReading} (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddCbrtValue b x rd full) (ddCbrtBound b size x rd full) (cbrt x) := by
-  have hη := η_pos
   have hU := U_val
   have U₀ := U_pos
   have R₀ : 7 / 2 ^ 106 ≤ size.Rel full := by
@@ -122,10 +111,10 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     rw [v₀, z, ite_eq_left rfl, abs_zero]
     have g := ddRootBound_ge b R₀ le_rfl
     rw [mul_zero, mul_zero, zero_add] at g
-    have g' := ddInputBound_ge b rd (x := 0) (slope := 0) (bound := b.ddRootBound (size.Rel full) 0) le_rfl (by linarith)
+    have g' := ddInputBound_ge b rd (x := 0) (slope := 0) (bound := b.ddRootBound (size.Rel full) 0) le_rfl (by tri)
     simp only [mul_zero, abs_zero, add_zero] at g'
-    refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by linarith, ?_⟩
-    rw [Rat.cast_zero, cbrt_zero]; simp [DD.val]; linarith
+    refine ⟨.inl ⟨isDouble_zero, isDouble_zero, by simp⟩, by tri, ?_⟩
+    rw [Rat.cast_zero, cbrt_zero]; simp [DD.val]; tri
   obtain ⟨o, r₂, r₃⟩ := ddRead_near b hrd
   have xp : 0 < |(x : ℝ)| := lt_of_lt_of_le (by positivity) x₀
   unfold ddCbrtValue
@@ -184,14 +173,10 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
   have vv := k₁.val_le
   have vh := k₁.hi_le
   have c₁ : |cbrt X.val| ≤ 1.002 * |V.hi| := by
-    have : |cbrt X.val| ≤ |V.val| + |V.val - cbrt X.val| := by
-      calc |cbrt X.val| = |V.val - (V.val - cbrt X.val)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |cbrt X.val| ≤ |V.val| + |V.val - cbrt X.val| := by tri
     rw [hU] at vv; linarith
   have c₂ : |V.hi| ≤ 1.002 * |cbrt X.val| := by
-    have : |V.val| ≤ |cbrt X.val| + |V.val - cbrt X.val| := by
-      calc |V.val| = |cbrt X.val + (V.val - cbrt X.val)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have : |V.val| ≤ |cbrt X.val| + |V.val - cbrt X.val| := by tri
     rw [hU] at vh; linarith
   -- the slope stays within the doubles
   have c₃ : |cbrt X.val| ≤ 1 + |X.val| := by
@@ -234,7 +219,7 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     have f : (2 : ℝ) ^ (-106 : ℤ) = 1 / 2 ^ 106 := by rw [zpow_neg, one_div]; rfl
     have h : (2 : ℝ) ^ (-106 : ℤ) * 2 ^ (-301 : ℤ) ≤ 1 / 2 ^ 106 * |V.hi| := by rw [f]; gcongr
     refine (e.trans h).trans ?_
-    norm_num at rV ⊢; linarith
+    tri
   have total := ddSlope_ge b rd X₀ q₁ q₂ big
   -- the input's rounding
   have ρ₀ : (0 : ℝ) ≤ ((rd.rel : ℚ) : ℝ) ∧ ((rd.rel : ℚ) : ℝ) ≤ 1 / 2 ^ 100 := by
@@ -252,10 +237,10 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
     calc _ ≤ 0.34 * (1.001 * ρ) * (1.002 * |V.hi|) := by gcongr; have := ρ₀.1; positivity
       _ = 0.34102068 * (ρ * |V.hi|) := by ring
       _ ≤ _ := by gcongr; norm_num
-  refine ⟨k₁, by linarith, ?_⟩
+  refine ⟨k₁, by tri, ?_⟩
   calc |V.val - cbrt x| = |(V.val - cbrt X.val) - (cbrt x - cbrt X.val)| := by congr 1; ring
     _ ≤ _ := abs_sub _ _
-    _ ≤ _ := by linarith
+    _ ≤ _ := by tri
 
 /-! ## The call -/
 

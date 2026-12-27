@@ -132,7 +132,6 @@ theorem piScaleCore_spec (up : Bool) {Bits : ℕ} {num : ℤ} {den : ℕ} (hd : 
   have pq := piQ_err T
   have p₀ := piQ_pos T
   have T₂ : (2 : ℝ) ^ T = 2 ^ S * 2 ^ Bits * 16 := by rw [hT, pow_add, pow_add]; norm_num
-  have tB : |t| * 2 ^ S ≤ 2 ^ Bits * 2 ^ S := by gcongr
   refine ⟨?_, by unfold piScaleCore; norm_num, ?_⟩
   · have key : |((if up then truncDiv (num * piQ T) (den * 2 ^ (T - S))
         else truncDiv (num * 2 ^ (S + T)) (den * (piQ T).toNat) : ℤ) : ℝ) - piScaleValue up t * 2 ^ S| ≤ 2 := by
@@ -177,10 +176,9 @@ theorem piScaleCore_spec (up : Bool) {Bits : ℕ} {num : ℤ} {den : ℕ} (hd : 
             rw [div_sub_div _ _ pq'.ne' pi_pos.ne', abs_div, abs_of_pos (by positivity : (0 : ℝ) < piQ T * π),
               show (2 : ℝ) ^ T * π - piQ T * 1 = -((piQ T : ℝ) - π * 2 ^ T) by ring, abs_neg]
             have : (2.9 : ℝ) * 2 ^ T ≤ piQ T := by
-              have := (abs_le.1 pq).1
               have : (64 : ℝ) ≤ 2 ^ T := le_two_pow 6 (by omega)
               have : 3 * (2 : ℝ) ^ T ≤ π * 2 ^ T := by gcongr
-              linarith
+              tri
             rw [div_le_div_iff₀ (by positivity) (by positivity)]
             have : (2 : ℝ) ^ T * 2.9 * 1 ≤ piQ T * π := by nlinarith [pow_pos (two_pos (α := ℝ)) T]
             nlinarith [abs_nonneg ((piQ T : ℝ) - π * 2 ^ T), pow_pos (two_pos (α := ℝ)) T]
@@ -297,7 +295,6 @@ def piArcCore (run : ℕ → Approx) (Amp Down N D W : ℕ) : Approx :=
   let e := a.error * 2 ^ Amp + 3
   ⟨truncDiv (a.value * D * 2 ^ T) (N * (piQ T).toNat), a.scale, if e < 2 ^ 62 then e else 2 ^ 64 - 1⟩
 
-set_option maxHeartbeats 1000000 in
 /-- **`pi_arc_core`**: the angle θ·d/(n·π) in the unit, within the radian error times 2^Amp ≥ d/(n·π) and 3, at a
 scale Down bits past the precision: d·2^Down < n·2^(Amp+1). -/
 theorem piArcCore_spec {run : ℕ → Approx} {θ : ℝ} (R : ArcRun run θ) {Amp Down N D : ℕ} (hN : 0 < N) (hD : 0 < D)

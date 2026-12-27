@@ -125,18 +125,12 @@ theorem piCast_last {o : Out} {run : ℕ → Approx} {y : ℝ} {W bits : ℕ} (h
   refine decide_of_fp' b ho k₁ k₂ k₃ hj hh ne ?_
   rw [← hg]
   refine le_of_mul_le_mul_right ?_ f₀
-  have tri : |y| ≤ |v| + |v - y| := by
-    calc |y| = |v - (v - y)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-  have k₄' : |v - y| * o.factor ≤ 1.2 * bound * o.factor := by gcongr
-  have k₅' : (|v - y| + 1 / 2 ^ 55 * |v|) * o.factor ≤ 5 / 4 * bound * o.factor := by gcongr
+  have tri : |y| ≤ |v| + |v - y| := by tri
   -- |v|·factor is at least about 9/20, so 2^-55·|v|·factor is past 2^-57
-  have vf : 9 / 20 ≤ (|v| + |v - y|) * o.factor := le_trans big (by gcongr)
   rcases le_total (bound * o.factor) (1 / 2 ^ 50) with c | c
   · nlinarith
   · nlinarith [abs_nonneg v, abs_nonneg (v - y)]
 
-set_option maxHeartbeats 1000000 in
 /-- **value_cast's double tier**: (j·A)·c within 3.4·U of t·π^±1, t = j·A/B, for j·A an integer below 2^53 and
 0 < B < 2^52: well inside the bound 2^-50·|v| the code adds. -/
 theorem piCast_kernel (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja : ja ≠ 0) (hja' : |ja| < 2 ^ 53) (hB : 0 < B)
@@ -144,7 +138,7 @@ theorem piCast_kernel (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja : ja ≠
     KernelResult (b.piCastDouble up ja B) (b.piCastBound (b.piCastDouble up ja B)) (piScaleValue up (ja / B))
       ∧ |b.piCastDouble up ja B - piScaleValue up (ja / B)| + 1 / 2 ^ 55 * |b.piCastDouble up ja B|
         ≤ 5 / 4 * b.piCastBound (b.piCastDouble up ja B) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos; have ηs := η_le_UU
+  have hU := U_val; have ηs := η_le_UU
   have π₁ := pi_gt_d4; have π₂ := pi_lt_d4
   have B₀ : (0 : ℝ) < B := by exact_mod_cast hB
   have B₁ : (B : ℝ) ≤ 2 ^ 52 := by exact_mod_cast hB'.le
@@ -160,8 +154,7 @@ theorem piCast_kernel (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja : ja ≠
   -- π's double, relatively
   have P : Rel ((piDouble : ℚ) : ℝ) π 0.36 := ⟨pi_pos, by
     have := piDouble_near
-    have : 1.104 * U ≤ 0.36 * U * π := by nlinarith
-    linarith⟩
+    tri⟩
   have Bx : Rel (B : ℝ) B 0 := Rel.refl B₀
   -- the constant
   set ct : ℝ := if up then π / B else 1 / (π * B) with hct
@@ -216,29 +209,16 @@ theorem piCast_kernel (b : Build) (up : Bool) {ja : ℤ} {B : ℕ} (hja : ja ≠
     rw [av]
     have := b.rnd_mul_zpow (b.rnd_double (|(ja : ℝ)| * b.piCastConst up B)) (-50)
     rwa [show (1 : ℝ) / 2 ^ 50 * w = w * 2 ^ (-50 : ℤ) by rw [zpow_neg]; norm_num; ring]
-  have ηw : η ≤ 1e-20 * U * w := by
-    have : η ≤ 1 / 2 ^ 250 := η_tiny.trans (pow_le_pow' (by norm_num))
-    have : (1 : ℝ) / 2 ^ 250 ≤ 1e-20 * U * (0.99 * (1 / 2 ^ 54)) := by rw [hU]; norm_num
-    have : 0.99 * (1 / 2 ^ 54) ≤ w := by linarith
-    have : 1e-20 * U * (0.99 * (1 / 2 ^ 54)) ≤ 1e-20 * U * w := by gcongr
-    linarith
+  have ηw : η ≤ 1e-20 * U * w := by tri
   obtain ⟨d₁, d₂⟩ := abs_le.1 bd
-  have e₂ : |v - ja * ct| ≤ 3.5 * U * w := by
-    rw [s₁]
-    have : 3.4 * U * Y ≤ 3.4 * U * (w / 0.9999999) := by
-      gcongr; rw [le_div_iff₀ (by norm_num)]; linarith
-    calc _ ≤ 3.4 * U * Y := e₁
-      _ ≤ 3.4 * U * (w / 0.9999999) := this
-      _ ≤ _ := by rw [mul_div_assoc']; rw [div_le_iff₀ (by norm_num)]; nlinarith
+  have e₂ : |v - ja * ct| ≤ 3.5 * U * w := by tri
   have UW : 0 ≤ U * w := by positivity
   rw [av]
   refine ⟨⟨b.rnd_double _, ?_, ?_, ?_⟩, ?_⟩
   · have t₁ : (2 : ℝ) ^ (-500 : ℤ) ≤ 1 / 2 ^ 120 := by
       have : (2 : ℝ) ^ (-500 : ℤ) ≤ 2 ^ (-120 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
       rwa [show (2 : ℝ) ^ (-120 : ℤ) = 1 / 2 ^ 120 by rw [zpow_neg, one_div]; rfl] at this
-    have t₂ : 1 / 2 ^ 120 + 1e-20 * U * w ≤ 1 / 2 ^ 50 * w := by
-      rw [hU]; nlinarith
-    linarith
+    tri
   · rw [av, hU]; rw [hU] at UW ηw; norm_num at d₁ ηw ⊢; linarith
   · rw [hU] at UW ηw e₂; norm_num at d₁ e₂ ηw ⊢; linarith
   · rw [hU] at UW ηw e₂; norm_num at d₁ e₂ ηw ⊢; linarith
@@ -268,7 +248,6 @@ theorem piScale_gap (up : Bool) {num : ℤ} {den near : ℕ} (hn : num ≠ 0) (h
     have : (0 : ℝ) ≤ 1 / 2 ^ near := by positivity
     nlinarith
 
-set_option maxHeartbeats 1000000 in
 /-- **value_cast across π stores the same result in every build**, for t = num/den with |t| ≤ 2^Bits and den ≤ 2^near
 (`input_bits` of the input and the factor's bits: the deep step). The fast tiers read t as j·A/B, j·A an integer below
 2^53 and B below 2^52 (`pi_scaled::ints`). -/

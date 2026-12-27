@@ -29,7 +29,6 @@ def ddTanBound (T t : α) : α :=
   b.rnd (b.prod 48 (b.rnd (b.ddTanReach T t * b.rnd (1 + |t|))) (1 + 1 / 2 ^ 30) + b.prod 49 (32 / 2 ^ 106) |t|)
 end Machine
 
-set_option maxHeartbeats 1000000 in
 /-- **The kernel** for sin and cos within `e`: within its bound of tan, where the code has one. -/
 theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok) (es : |s.val - sin y| ≤ e) (ec : |c.val - cos y| ≤ e)
     (e₀ : 1e-30 ≤ e) (e₁ : e ≤ 1e-20) (c₀ : c.hi ≠ 0) (reach : e * (1 + |(b.ddDiv s c).hi|) ≤ 1e-9) :
@@ -44,10 +43,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
   have cl := hc.hi_le
   have sl := hs.hi_le
   have C₀ : 0 < |c.hi| := abs_pos.2 c₀
-  have cv : 0 < |c.val| := by
-    by_contra h
-    have : |c.val| = 0 := le_antisymm (not_lt.1 h) (abs_nonneg _)
-    rw [this, mul_zero] at cl; linarith
+  have cv : 0 < |c.val| := by tri
   have cv₀ := abs_pos.1 cv
   have cs := sin_sq_add_cos_sq y
   have E : 0 ≤ e * (1 + |v.hi|) ^ 2 := by positivity
@@ -60,9 +56,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
       rw [this]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     have sv : |s.val| ≤ 1e-50 := by
       have := hs.val_le; rw [hU] at this; norm_num at t₁ this ⊢; linarith
-    have S₁ : |sin y| ≤ 1.0001 * e := by
-      calc |sin y| = |s.val - (s.val - sin y)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (by norm_num at sv e₀ ⊢; linarith)
+    have S₁ : |sin y| ≤ 1.0001 * e := by tri
     have S₂ : sin y ^ 2 ≤ 1e-39 := by
       rw [← sq_abs]
       calc _ ≤ (1.0001 * 1e-20 : ℝ) ^ 2 := by gcongr; linarith
@@ -72,14 +66,8 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
       have h : |cos y| ^ 2 = 1 - sin y ^ 2 := by rw [sq_abs]; linarith
       norm_num at S₂ ⊢; nlinarith [abs_cos_le_one y]
     have C₂ : |cos y| ≤ 1 := abs_cos_le_one y
-    have cv₁ : 1 - 1.1e-20 ≤ |c.val| := by
-      have : |cos y| ≤ |c.val| + |c.val - cos y| := by
-        calc |cos y| = |c.val - (c.val - cos y)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      norm_num at C₁ e₁ ⊢; linarith
-    have cv₂ : |c.val| ≤ 1.1 := by
-      calc |c.val| = |cos y + (c.val - cos y)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (by norm_num at e₁ ⊢; linarith)
+    have cv₁ : 1 - 1.1e-20 ≤ |c.val| := by tri
+    have cv₂ : |c.val| ≤ 1.1 := by tri
     have near1 : 1 / 2 ≤ |c.hi| := by rw [hU] at ck; norm_num at cv₁ ck ⊢; linarith
     have top : |c.hi| ≤ 5 := by rw [hU] at cl; linarith
     obtain ⟨o₁, o₂⟩ := b.ddDiv_small hs hc t₁ near1 top
@@ -88,9 +76,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
     have T₁ : |Real.tan y| ≤ 1.0002 * e := by
       rw [tan_eq_sin_div_cos, abs_div, div_le_iff₀ (by norm_num at C₁; linarith)]
       norm_num at C₁; nlinarith
-    have q : |v.val| ≤ 0.001 * e := by
-      refine o₂.trans ?_
-      norm_num at e₀ ⊢; linarith
+    have q : |v.val| ≤ 0.001 * e := by tri
     have p : 0 ≤ 21.4 / 2 ^ 106 * |v.hi| := by positivity
     calc |v.val - Real.tan y| ≤ |v.val| + |Real.tan y| := abs_sub _ _
       _ ≤ _ := by linarith only [q, T₁, E₁, p, e₀]
@@ -121,9 +107,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
     have vk := o₁.val_le
     have vh := o₁.hi_le
     have τ₀ := abs_nonneg τ
-    have τv : |τ| ≤ |v.val| + |v.val - τ| := by
-      calc |τ| = |v.val - (v.val - τ)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have τv : |τ| ≤ |v.val| + |v.val - τ| := by tri
     have τa : |τ| ≤ (1 + 1e-9) * |v.hi| + 2 * η := by rw [hU] at d vk; norm_num; linarith
     have small : 1 + |τ| ≤ (1 + 2e-9) * (1 + |v.hi|) := by norm_num at η₁ ⊢; linarith
     have eτ : e * (1 + |τ|) ≤ (1 + 2e-9) * (e * (1 + |v.hi|)) := by
@@ -136,10 +120,7 @@ theorem ddTan_err (b : Build) {s c : DD ℝ} {y e : ℝ} (hs : s.Ok) (hc : c.Ok)
       calc _ ≤ e * ((1 + 2e-9) * (1 + |v.hi|)) ^ 2 := by gcongr
         _ = (1 + 2e-9) ^ 2 * (e * (1 + |v.hi|) ^ 2) := by ring
         _ ≤ _ := by gcongr; norm_num
-    have UU : 21.31 * (U * U) * |τ| ≤ 21.39 / 2 ^ 106 * |v.hi| + η := by
-      rw [UU_val]
-      have : 1 / 2 ^ 106 * |τ| ≤ 1 / 2 ^ 106 * ((1 + 1e-9) * |v.hi| + 2 * η) := by gcongr
-      norm_num at this ⊢; linarith
+    have UU : 21.31 * (U * U) * |τ| ≤ 21.39 / 2 ^ 106 * |v.hi| + η := by tri
     have ηe : η ≤ 1e-9 * e := by norm_num at η₁ e₀ ⊢; linarith
     have p : 0 ≤ 1 / 2 ^ 106 * |v.hi| := by positivity
     calc |v.val - Real.tan y| = |(v.val - τ) + (τ - Real.tan y)| := by congr 1; ring
@@ -162,7 +143,6 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
     0.998 * (e * (1 + |t|)) ≤ b.ddTanReach T t
       ∧ 0.997 * (e * (1 + |t|) ^ 2) + 31 / 2 ^ 106 * |t| ≤ b.ddTanBound T t := by
   have hU := U_val
-  have hη := η_pos
   have ηe : η ≤ 1e-9 * e := by have := η_le_200; norm_num at this e₀ ⊢; linarith
   have t₀ := abs_nonneg t
   have p₁ := rnd_ge b (by linarith : 0 ≤ 1 + |t|)
@@ -170,9 +150,9 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
   have hη9 : η ≤ 1e-9 := by have := η_le_200; norm_num at this ⊢; linarith
   have p₂ : 0.9999 * (1 + |t|) ≤ p := by rw [hU] at p₁; norm_num at hη9; linarith
   have p₀ : 0 ≤ p := by linarith
-  have T₀ : 0 ≤ T := by linarith
+  have T₀ : 0 ≤ T := by tri
   have g₁ := rnd_ge b (by positivity : 0 ≤ T * p)
-  have Tp : 0.999 * e * (0.9999 * (1 + |t|)) ≤ T * p := by gcongr; linarith
+  have Tp : 0.999 * e * (0.9999 * (1 + |t|)) ≤ T * p := by gcongr; tri
   have et : e * 1 ≤ e * (1 + |t|) := by gcongr; linarith
   have et₂ : e * (1 + |t|) ≤ e * (1 + |t|) ^ 2 := by gcongr; nlinarith
   change _ ≤ b.rnd (T * p) ∧ _ ≤ b.rnd (b.prod 48 (b.rnd (b.rnd (T * p) * p)) (1 + 1 / 2 ^ 30) + b.prod 49 (32 / 2 ^ 106) |t|)
@@ -182,8 +162,6 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
   have g₀ : 0 ≤ g := b.rnd_nonneg (by positivity)
   have h₁ := rnd_ge b (by positivity : 0 ≤ g * p)
   have gp : 0.99885 * (e * (1 + |t|)) * (0.9999 * (1 + |t|)) ≤ g * p := by gcongr
-  have h₂ : 0.9986 * (e * (1 + |t|) ^ 2) ≤ b.rnd (g * p) := by
-    rw [hU] at h₁; norm_num at ηe; linarith
   set h := b.rnd (g * p)
   have h₀ : 0 ≤ h := b.rnd_nonneg (by positivity)
   have q₁ := prod_ge b 48 h₀ (by norm_num : (0 : ℝ) ≤ 1 + 1 / 2 ^ 30)
@@ -194,12 +172,7 @@ theorem ddTanBound_ge (b : Build) {T e t : ℝ} (e₀ : 1e-30 ≤ e) (hT : 0.999
   generalize b.prod 48 h (1 + 1 / 2 ^ 30) = P at *
   generalize b.prod 49 (32 / 2 ^ 106) |t| = Q at *
   have r := rnd_ge b (by linarith : 0 ≤ P + Q)
-  have a₁ : 32 / 2 ^ 106 * |t| = 32 * (1 / 2 ^ 106 * |t|) := by ring
-  have a₂ : 31 / 2 ^ 106 * |t| = 31 * (1 / 2 ^ 106 * |t|) := by ring
-  rw [a₁] at q₂; rw [a₂]
-  generalize 1 / 2 ^ 106 * |t| = a at *
-  generalize h * (1 + 1 / 2 ^ 30) = h' at *
-  rw [hU] at q₁ q₂ r; norm_num at ηe; linarith
+  tri
 
 /-- The error of a set's sin and cos at x (`leanTrig_err`, `fullTrig_err`). -/
 noncomputable def ddTrigErr (full : Bool) (x : ℝ) : ℝ := (if full then 183 / 2 ^ 106 else 4.12e-22) + 3.02 / 2 ^ 106 * max 1 |x|
@@ -353,7 +326,6 @@ theorem ddTan_result (b : Build) (size : DdTrigSize) {x : ℚ} (hx : |(x : ℝ)|
   unfold ddTanFar at near
   push Not at near
   obtain ⟨c₀, reach⟩ := near
-  have hη := η_pos
   have X₁ : |(b.ddRead (x : ℝ) rd).hi| ≤ 2 ^ 20 + 1 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub (b.ddRead (x : ℝ) rd).val (x : ℝ)
@@ -362,6 +334,6 @@ theorem ddTan_result (b : Build) (size : DdTrigSize) {x : ℚ} (hx : |(x : ℝ)|
   obtain ⟨s₁, s₂⟩ := ddSinCos_err b full false r₁ X₁
   obtain ⟨k₁, k₂⟩ := ddSinCos_err b full true r₁ X₁
   simp only [Bool.false_eq_true, ite_false, ite_true, zero_mul, add_zero, one_mul, sin_add_pi_div_two] at s₂ k₂
-  exact ddTan_of b size full X₁ s₁ k₁ s₂ k₂ c₀ reach (r₂.trans (by linarith))
+  exact ddTan_of b size full X₁ s₁ k₁ s₂ k₂ c₀ reach (r₂.trans (by tri))
 
 end Libq

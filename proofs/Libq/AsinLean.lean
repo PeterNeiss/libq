@@ -17,7 +17,7 @@ open Real
 
 theorem piStep_facts (b : Build) : IsDouble b.ddPiStep.hi ∧ IsDouble b.ddPiStep.lo ∧ 0.02454 ≤ b.ddPiStep.hi
     ∧ b.ddPiStep.hi ≤ 0.02455 ∧ |b.ddPiStep.lo| ≤ 1e-17 ∧ |b.ddPiStep.val - π / 128| ≤ 1e-33 := by
-  have hU := U_val; have hη := η_pos; have ηs := η_le_UU; have π₁ := pi_gt_d6; have π₂ := pi_lt_d4
+  have ηs := η_le_UU; have π₁ := pi_gt_d6; have π₂ := pi_lt_d4
   obtain ⟨o, e⟩ := ofFixed_err b (piQ 136) (S := 136) (by norm_num)
   set O := b.ofFixed (piQ 136) 136
   have pq := piQ_err 136
@@ -25,15 +25,9 @@ theorem piStep_facts (b : Build) : IsDouble b.ddPiStep.hi ∧ IsDouble b.ddPiSte
   have pv : |(piQ 136 : ℝ) / 2 ^ 136 - π| ≤ 1 / 2 ^ 136 := by
     rw [div_sub' P.ne', abs_div, abs_of_pos P, div_le_div_iff_of_pos_right P, mul_comm]; linarith
   have pa : |(piQ 136 : ℝ) / 2 ^ 136| ≤ 3.1417 := by
-    have := abs_sub_abs_le_abs_sub ((piQ 136 : ℝ) / 2 ^ 136) π
-    rw [abs_of_pos pi_pos] at this
-    linarith
+    tri
   have Ov : |O.val - π| ≤ 1e-31 := by
-    have : 1 / 2 ^ 105 * |(piQ 136 : ℝ) / 2 ^ 136| ≤ 1 / 2 ^ 105 * 3.1417 := by gcongr
-    have k : |O.val - π| ≤ |O.val - (piQ 136 : ℝ) / 2 ^ 136| + |(piQ 136 : ℝ) / 2 ^ 136 - π| := by
-      calc |O.val - π| = |(O.val - (piQ 136 : ℝ) / 2 ^ 136) + ((piQ 136 : ℝ) / 2 ^ 136 - π)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    norm_num at *; linarith
+    tri
   have h₁ := b.rnd_mul_zpow o.hi (-7)
   have h₂ := b.rnd_mul_zpow o.lo (-7)
   have z : (2 : ℝ) ^ (-7 : ℤ) = 1 / 128 := by norm_num
@@ -49,16 +43,11 @@ theorem piStep_facts (b : Build) : IsDouble b.ddPiStep.hi ∧ IsDouble b.ddPiSte
   have η₀ : η ≤ 1e-40 := by
     have : U * U ≤ 1e-31 := UU_le
     linarith
-  have Ohv : 3.1415 ≤ O.hi ∧ O.hi ≤ 3.1417 := by
-    have := (abs_le.1 Oh); have := (abs_le.1 Ov)
-    rw [hU] at *; constructor <;> linarith
-  have Olv : |O.lo| ≤ 4e-16 := by
-    rw [hU] at *; linarith
   refine ⟨b.rnd_double _, b.rnd_double _, ?_, ?_, ?_, ?_⟩
-  · rw [eh]; have := (abs_le.1 h₁).1; linarith
-  · rw [eh]; have := (abs_le.1 h₁).2; linarith
+  · rw [eh]; have := (abs_le.1 h₁).1; tri
+  · rw [eh]; have := (abs_le.1 h₁).2; tri
   · rw [el]; have := abs_sub_abs_le_abs_sub (b.rnd (O.lo * (1 / 128))) (O.lo * (1 / 128))
-    rw [abs_mul] at this; norm_num at this; linarith
+    rw [abs_mul] at this; tri
   · rw [ev, eh, el]
     have e : b.rnd (O.hi * (1 / 128)) + b.rnd (O.lo * (1 / 128)) - π / 128
         = (b.rnd (O.hi * (1 / 128)) - O.hi * (1 / 128)) + (b.rnd (O.lo * (1 / 128)) - O.lo * (1 / 128))
@@ -116,14 +105,13 @@ theorem arcD_edge64 (b : Build) {a w : DD ℝ} (wO : w.Ok) :
 /-- Where dl is within U of d.hi, so is the tail's sum: it leads no fast two-sum astray. -/
 theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| ≤ 0.0173)
     (dl₁ : |dl| ≤ U * |dh|) : |b.rnd (arcC b dh + arcE b dh dl)| ≤ |dh| := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have U₀ := U_pos; have hη := η_pos
   rcases lt_or_ge |dh| (2 ^ (-1022 : ℤ)) with sm | big
   · have d0 : dl = 0 := double_tiny hl (by
-      have : U * |dh| ≤ U * 2 ^ (-1022 : ℤ) := mul_le_mul_of_nonneg_left sm.le U₀.le
       have e : U * (2 : ℝ) ^ (-1022 : ℤ) = 2 ^ (-1075 : ℤ) := by
         rw [U, ← zpow_add₀ (by norm_num)]; norm_num
       have : (2 : ℝ) ^ (-1075 : ℤ) < 2 ^ (-1074 : ℤ) := zpow_lt_zpow_right₀ (by norm_num) (by norm_num)
-      linarith)
+      tri)
     have t0 : b.rnd (dh * dh) = 0 := rnd_tiny b (by
       rw [abs_mul]
       have : |dh| * |dh| ≤ 2 ^ (-1022 : ℤ) * 2 ^ (-1022 : ℤ) := mul_le_mul sm.le sm.le (abs_nonneg _) (by positivity)
@@ -143,14 +131,9 @@ theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| 
     have te := b.rnd_err z
     rw [abs_of_nonneg z₀] at te
     set t := b.rnd z
-    have tz' : |t - z| ≤ 2.9931e-4 * U := by
-      have : U * z ≤ U * 2.9929e-4 := by gcongr
-      have : η ≤ 0.00002e-4 * U := by have := η_le_UU; rw [hU] at *; norm_num at *; linarith
-      linarith
+    have tz' : |t - z| ≤ 2.9931e-4 * U := by tri
     have hP := (leanAsin_horner b (.inr rfl) z₀ z₁ tz').2
-    have t₁ : |t| ≤ 2.993e-4 := by
-      have := abs_sub_abs_le_abs_sub t z; rw [abs_of_nonneg z₀] at this
-      linarith
+    have t₁ : |t| ≤ 2.993e-4 := by tri
     obtain ⟨-, F₁⟩ := rnd_bound b (x := dl * (1 / 2 * t) + dl) (X := 1.0002 * U * |dh|) (by
       rw [show dl * (1 / 2 * t) + dl = dl * (1 + t / 2) by ring, abs_mul]
       have : |1 + t / 2| ≤ 1.0002 := by rw [abs_le]; constructor <;> nlinarith [abs_le.1 t₁]
@@ -163,9 +146,9 @@ theorem arcTail_lead (b : Build) {dh dl : ℝ} (hl : IsDouble dl) (dh₁ : |dh| 
       rw [abs_mul]; exact mul_le_mul p₁ hP (abs_nonneg _) (by positivity)
     obtain ⟨-, l₁⟩ := rnd_bound b (x := p5 * b.horner b.leanAsinCoef t 5 0 + b.rnd (dl * (1 / 2 * t) + dl))
       (X := 0.0000502 * |dh|) (by
-      have := abs_add_le (p5 * b.horner b.leanAsinCoef t 5 0) (b.rnd (dl * (1 / 2 * t) + dl)); nlinarith [abs_nonneg dh])
+      have := abs_add_le (p5 * b.horner b.leanAsinCoef t 5 0) (b.rnd (dl * (1 / 2 * t) + dl)); tri [abs_nonneg dh])
     have e : b.rnd (arcC b dh + arcE b dh dl) = b.rnd (p5 * b.horner b.leanAsinCoef t 5 0 + b.rnd (dl * (1 / 2 * t) + dl)) := rfl
-    rw [e]; nlinarith [abs_nonneg dh]
+    rw [e]; tri [abs_nonneg dh]
 
 /-! ## The sums -/
 
@@ -381,16 +364,14 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
     have := cN.err; have := abs_cos_le_one θ; have := abs_sub_abs_le_abs_sub cj.val (cos θ); norm_num at *; linarith
   have sh : |sj.hi| ≤ 1.0001 := (sN.ok.hi_le).trans (by rw [hU]; nlinarith)
   have ch : |cj.hi| ≤ 1.0001 := (cN.ok.hi_le).trans (by rw [hU]; nlinarith)
-  have wv : |w.val| ≤ 1.0001 := by
-    have := abs_sub_abs_le_abs_sub w.val W; rw [abs_of_nonneg W₀] at this; norm_num at we; linarith
+  have wv : |w.val| ≤ 1.0001 := by tri
   have wh : w.hi ≤ 1.001 := (le_abs_self _).trans (wO.hi_le.trans (by rw [hU]; nlinarith))
   -- D = a·cos θ − w·sin θ = sin(α − θ)
   set D := A * cos θ - W * sin θ with hD
   have Dsin : D = sin (α - θ) := by rw [hD, sin_sub, sin_arcsin (by linarith) A₁, cos_arcsin]
   have D₁ : |D| ≤ 0.017101 := by rw [Dsin]; exact (abs_sin_le_abs).trans jθ
   have TD : |(A * cj.val - w.val * sj.val) - D| ≤ 2.66e-23 := by
-    have e : (A * cj.val - w.val * sj.val) - D = A * (cj.val - cos θ) - w.val * (sj.val - sin θ) - (w.val - W) * sin θ := by
-      rw [hD]; ring
+    have e : (A * cj.val - w.val * sj.val) - D = A * (cj.val - cos θ) - w.val * (sj.val - sin θ) - (w.val - W) * sin θ := by tri
     rw [e]
     have k₁ : |A * (cj.val - cos θ)| ≤ 1 * (1.0001 / 2 ^ 105) := by
       rw [abs_mul, abs_of_nonneg A₀]; exact mul_le_mul A₁ cN.err (abs_nonneg _) (by norm_num)
@@ -401,18 +382,14 @@ theorem ddArcLean_err (b : Build) (acos : Bool) {X : DD ℝ} (o : X.Ok) (nX : X.
     have := abs_sub (A * (cj.val - cos θ) - w.val * (sj.val - sin θ)) ((w.val - W) * sin θ)
     have := abs_sub (A * (cj.val - cos θ)) (w.val * (sj.val - sin θ))
     linarith
-  have hT : |A * cj.val - w.val * sj.val| ≤ 0.0172 := by
-    have := abs_sub_abs_le_abs_sub (A * cj.val - w.val * sj.val) D; linarith
+  have hT : |A * cj.val - w.val * sj.val| ≤ 0.0172 := by tri
   obtain ⟨dhd, -, dl₁, dh₁, dE⟩ := arcD_err b aO ha₀ ha₁ wO w₀ wh sN.ok cN.ok sh ch hT
   set dh := arcDh b a w sj cj with hdh
   set dl := arcDl b a w sj cj with hdl
   replace dhd : IsDouble dh := dhd
   replace dh₁ : |dh| ≤ 0.0173 := dh₁
   replace dE : |dh + dl - (A * cj.val - w.val * sj.val)| ≤ 23.1 * (U * U) := dE
-  have dD : |dh + dl - D| ≤ 2.67e-23 := by
-    have := abs_add_le (dh + dl - (A * cj.val - w.val * sj.val)) ((A * cj.val - w.val * sj.val) - D)
-    have e : dh + dl - D = (dh + dl - (A * cj.val - w.val * sj.val)) + ((A * cj.val - w.val * sj.val) - D) := by ring
-    rw [e]; linarith
+  have dD : |dh + dl - D| ≤ 2.67e-23 := by tri
   obtain ⟨tE, c₁, e₁⟩ := arcTail_err b dh₁ dl₁ (dD.trans (by norm_num))
   set ee := arcE b dh dl with hee
   set cc := arcC b dh with hcc

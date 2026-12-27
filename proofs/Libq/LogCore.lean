@@ -69,8 +69,7 @@ theorem steps_err {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) (T : ℕ) :
     rw [e] at h
     rw [sum_Ico_succ_top hab, l]
     push_cast at ih h ⊢
-    rw [abs_le] at *
-    constructor <;> linarith [ih.1, ih.2, h.1, h.2]
+    tri
 
 /-- The table's ln(j/32) is within a unit. -/
 theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : j ≤ 46) :
@@ -102,9 +101,7 @@ theorem tableLog_err {S j : ℕ} (hS' : S ≤ 2 ^ 14) (h₁ : 22 ≤ j) (h₂ : 
   set r := nearDiv (2 * halfLog (S + 24) j) (2 ^ 24)
   rw [pow_add] at sum
   push_cast at near
-  norm_num at near sum
-  rw [abs_le] at *
-  constructor <;> linarith [near.1, near.2, sum.1, sum.2]
+  tri
 
 theorem tableInv_err {S j : ℕ} (h₁ : 22 ≤ j) : |(tableInv S j : ℝ) - 32 / j * 2 ^ S| ≤ 0.51 := by
   have a := truncDiv_err (32 * 2 ^ (S + 24)) (d := j) (by omega)
@@ -114,10 +111,7 @@ theorem tableInv_err {S j : ℕ} (h₁ : 22 ≤ j) : |(tableInv S j : ℝ) - 32 
   set t := truncDiv (32 * 2 ^ (S + 24)) j
   push_cast at a b
   have e : (32 : ℝ) * 2 ^ (S + 24) / j = 32 / j * 2 ^ S * 16777216 := by rw [pow_add]; norm_num; ring
-  rw [e] at a
-  generalize (32 : ℝ) / j * 2 ^ S = X at *
-  norm_num at b
-  rw [abs_le] at *; constructor <;> linarith [a.1, a.2, b.1, b.2]
+  tri
 
 /-! ## The series -/
 
@@ -160,8 +154,7 @@ theorem seriesQ_log_err {S : ℕ} {x : ℤ} {y : ℝ} (hy : |y| ≤ 0.025) (hx :
     · have m : |(p - A * 2 ^ S) * y| ≤ 1.6 * 0.025 := by rw [abs_mul]; gcongr
       have e : (coefQ (j + 1) S : ℝ) - c - (1 / ((j + 1 : ℕ) : ℝ) - A * y) * 2 ^ S
           = (coefQ (j + 1) S - 2 ^ S / ((j + 1 : ℕ) : ℝ)) - (c - p * y) - (p - A * 2 ^ S) * y := by ring
-      rw [e]
-      exact ((abs_sub _ _).trans (add_le_add (abs_sub _ _) le_rfl)).trans (by linarith)
+      tri
     · have m : |A * y| ≤ 1.03 * 0.025 := by rw [abs_mul]; gcongr
       exact (abs_sub _ _).trans (by linarith [one j])
 
@@ -189,7 +182,6 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
     gcongr; linarith
   have t₃ : |y| ^ (n + 3 + 1) / (1 - |y|) ≤ q * 0.00065 := by
     rw [div_le_iff₀ (by linarith), show n + 3 + 1 = n + 2 + 2 by ring, pow_add]
-    have : |y| ^ 2 ≤ 0.025 ^ 2 := by gcongr
     calc _ ≤ q * 0.025 ^ 2 := by gcongr
       _ ≤ q * (0.00065 * (1 - |y|)) := by gcongr; linarith
       _ = _ := by ring
@@ -205,20 +197,12 @@ theorem log_cut {S : ℕ} (hS : S ≤ 2 ^ 14) {y : ℝ} (hy : |y| ≤ 0.025) :
     have : (n : ℝ) ≤ 16388 := by exact_mod_cast (by omega : n ≤ 16388)
     rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
     nlinarith
-  have total : |-A - log (1 + y)| ≤ q / (n + 2) * 11.8 := by
-    set a := (-y) ^ (n + 1 + 1) / (((n + 1 : ℕ) : ℝ) + 1)
-    set c := (-y) ^ (n + 2 + 1) / (((n + 2 : ℕ) : ℝ) + 1)
-    have e : -A - log (1 + y) = -(A + a + c + log (1 + y)) + (a + c) := by ring
-    rw [e]
-    refine ((abs_add_le _ _).trans (add_le_add le_rfl (abs_add_le _ _))).trans ?_
-    rw [abs_neg]
-    linarith
+  have total : |-A - log (1 + y)| ≤ q / (n + 2) * 11.8 := by tri
   calc _ ≤ q / (n + 2) * 11.8 * 2 ^ S := by gcongr
     _ = q / (n + 2) * 2 ^ S * 11.8 := by ring
     _ ≤ 1 / 8 * 11.8 := by gcongr
     _ ≤ _ := by norm_num
 
-set_option maxHeartbeats 1000000 in
 /-- **`log_series` is within 12 units**, for a mantissa within a unit. -/
 theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {M : ℝ} (h₁ : 0.7071 ≤ M) (h₂ : M ≤ 1.41422)
     (hm : |(m : ℝ) - M * 2 ^ S| ≤ 1) : |(logSeries S m : ℝ) - log M * 2 ^ S| ≤ 12 := by
@@ -295,10 +279,7 @@ theorem logSeries_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 2 ^ 14) {m : ℤ} {
     by_contra hc
     push Not at hc
     nlinarith
-  have y₁ : |y| ≤ 0.025 := by
-    calc |y| = |(y - w) + w| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+  have y₁ : |y| ≤ 0.025 := by tri
   obtain ⟨se, -⟩ := seriesQ_log_err y₁ uy (logTerms S) 0
   have cut := log_cut hS' y₁
   have tr := truncDiv_err (seriesQ (· + 1) u S (logTerms S) 0 * u) (d := 2 ^ S) (by positivity)

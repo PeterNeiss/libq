@@ -285,8 +285,7 @@ theorem cell_bounds {lo hi p T : ℕ} (hT : 0 < T) (hp : 0 < p) (hle : lo ≤ hi
   constructor
   · have : T * hl = B * (p * T) + r * T := by rw [← e₂]; ring
     rcases Nat.eq_zero_or_pos r with hr | hr
-    · have : l ≠ 0 := fun h => h₂ ⟨hr, h⟩
-      omega
+    · omega
     · have : T ≤ r * T := Nat.le_mul_of_pos_left _ hr
       omega
   · have : hh + 1 ≤ (B + 1) * p := by
@@ -325,7 +324,6 @@ theorem Out.decideFast_sound (o : Out) {K Q shift : ℕ} (hQ : o.q = Q * 2 ^ shi
   have hS₀ : 0 < S := by omega
   have hSn : (a.scale - shift).toNat = S := by omega
   have hp := o.hp
-  have hT : (0 : ℝ) < 2 ^ S := by positivity
   have hD : (0 : ℝ) < o.p * 2 ^ S := by positivity
   have hQ₀ : (0 : ℝ) ≤ Q := by positivity
   -- the index t, times D, is the scaled true value z times Q

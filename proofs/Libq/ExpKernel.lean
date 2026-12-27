@@ -81,9 +81,7 @@ theorem exp_range {r : ℝ} (hr : |r| ≤ rExp) : 0.707 ≤ exp r ∧ 1 / 1.4144
   have top : exp ((rExp : ℚ) : ℝ) ≤ 1.4144 := by
     have h := exp_bound (x := ((rExp : ℚ) : ℝ)) (by rw [rExp_val]; norm_num [abs_le]) (n := 10) (by norm_num)
     rw [rExp_val] at h ⊢
-    have := (abs_le.1 h).2
-    norm_num [Finset.sum_range_succ, Nat.factorial] at this
-    linarith
+    tri
   have hi : exp r ≤ 1.4144 := (exp_le_exp.2 (le_of_abs_le hr)).trans top
   have lo : 1 / 1.4144 ≤ exp r := by
     have : exp (-((rExp : ℚ) : ℝ)) ≤ exp r := exp_le_exp.2 (neg_le_of_abs_le hr)
@@ -121,8 +119,7 @@ theorem expFit_err {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {r : ℝ} (hr : 
   generalize ((expRemainder N : ℚ) : ℝ) = τ at *
   have big : 0.707 * E ≤ E * exp r := by nlinarith
   have small : E * T ≤ E * exp r + τ := by nlinarith [t.1, t.2]
-  rw [abs_le]
-  constructor <;> nlinarith [t.1, t.2]
+  tri
 
 /-- `exp_k::Rel`, before `up`. -/
 def expRel (N : ℕ) : ℚ :=
@@ -143,10 +140,7 @@ theorem expHorner_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) {
   have e' : polyFrom (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0 = evalP (expFit N).poly r := e
   rw [e'] at h
   have f := expFit_err h₁ h₂ hr
-  generalize b.horner (fun k => (((expFit N).at k : ℚ) : ℝ)) r N 0 = g at *
-  calc |g - exp r| = |(g - evalP (expFit N).poly r) + (evalP (expFit N).poly r - exp r)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := add_le_add h f
+  tri
 
 /-! ## The reduction -/
 
@@ -173,8 +167,6 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
     |b.expRest x| ≤ 0.34661 ∧ |x - b.expQuotient x * log 2| ≤ 0.34659
       ∧ |b.expRest x - (x - b.expQuotient x * log 2)|
         ≤ U * 0.34662 + |(b.expQuotient x : ℝ)| * (1 / 77371252455336267181195264) := by
-  have hη := η_pos
-  have hη' := Build.η_le_U
   have hc : ((log2e : ℚ) : ℝ) = 6497320848556798 / 4503599627370496 := by norm_num [log2e]
   have hHi : ((ln2Hi : ℚ) : ℝ) = 5954088942 / 8589934592 := by norm_num [ln2Hi]
   have hLo : ((ln2Lo : ℚ) : ℝ) = 7382048951581814 / 38685626227668133590597632 := by norm_num [ln2Lo]
@@ -191,7 +183,7 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
   set L := log 2
   rw [abs_mul, hc, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 4503599627370496)] at t₁
   have e₁ : |t - x * (6497320848556798 / 4503599627370496)| ≤ 1 / 2 ^ 36 := by
-    rw [U_val] at *; norm_num at *; linarith
+    tri
   have k₁ : |(k : ℝ)| ≤ 94549 := by
     calc |(k : ℝ)| = |x * (6497320848556798 / 4503599627370496) + (t - x * (6497320848556798 / 4503599627370496)) - (t - k)| := by
           congr 1; ring
@@ -256,15 +248,14 @@ theorem expRest_wide (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 6553
   rw [w₀]
   set δ := k * (L - (ln2Hi : ℚ) - (ln2Lo : ℚ))
   have w₁ := b.rnd_err ((x - k * L) + δ)
-  have w₃ : |(x - k * L) + δ| ≤ 0.3466 := (abs_add_le _ _).trans (by linarith)
   set rc := b.rnd ((x - k * L) + δ)
   refine ⟨?_, r₁, ?_⟩
   · calc |rc| = |((x - k * L) + δ) + (rc - ((x - k * L) + δ))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [U_val] at *; linarith
+      _ ≤ _ := by tri
   · calc |rc - (x - k * L)| = |(rc - ((x - k * L) + δ)) + δ| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [U_val] at *; linarith
+      _ ≤ _ := by tri
 
 theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) :
     |b.expRest x| ≤ 0.34661 ∧ |(b.expQuotient x : ℝ)| ≤ 1077
@@ -272,9 +263,7 @@ theorem expRest_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 746) 
   obtain ⟨h₁, h₂, h₃⟩ := expRest_wide b hx (hx'.trans (by norm_num))
   have l := log_two_gt_d9
   have k₁ : |(b.expQuotient x : ℝ)| ≤ 1077 := by
-    have : |(b.expQuotient x : ℝ) * log 2| ≤ |x| + |x - b.expQuotient x * log 2| := by
-      calc _ = |x - (x - b.expQuotient x * log 2)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |(b.expQuotient x : ℝ) * log 2| ≤ |x| + |x - b.expQuotient x * log 2| := by tri
     rw [abs_mul, abs_of_pos (by linarith : 0 < log 2)] at this
     nlinarith [abs_nonneg (b.expQuotient x : ℝ)]
   refine ⟨h₁, k₁, h₃.trans ?_⟩

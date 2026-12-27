@@ -128,43 +128,29 @@ theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h
     set q := b.rnd (p₁ + p₂)
     have e₅ := b.rnd_err (d + q)
     set r := b.rnd (d + q)
-    have y₀ := abs_nonneg y
-    have h₀ := abs_nonneg h
     have f₂ : |h * (6004799503160661 / 324518553658426726783156020576256)| = |h| * (6004799503160661 / 324518553658426726783156020576256) := by
       rw [abs_mul, abs_of_pos c₂]
     have f₃ : |lo * (6004799503160661 / 18014398509481984)| = |lo| * (6004799503160661 / 18014398509481984) := by
       rw [abs_mul, abs_of_pos c₁]
     have f₁ : |h * (6004799503160661 / 18014398509481984)| = |h| * (6004799503160661 / 18014398509481984) := by
       rw [abs_mul, abs_of_pos c₁]
-    have hy : |h| ≤ 3.00001 * |y| + 4 * η := by
-      have : |h * (6004799503160661 / 18014398509481984)| ≤ |y| + |y - h * (6004799503160661 / 18014398509481984)| := by
-        calc _ = |y - (y - h * (6004799503160661 / 18014398509481984))| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      rw [f₁] at this s; rw [hU] at s; linarith
     rw [f₁] at s
     rw [f₂] at e₂
     rw [f₃] at e₃
     rw [abs_sub_comm] at s
-    have tri : ∀ u v : ℝ, |u| ≤ |v| + |u - v| := fun u v => by
-      calc |u| = |v + (u - v)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    have g₁ := tri d (h * (6004799503160661 / 18014398509481984) - y)
-    have g₂ := tri p₁ (h * (6004799503160661 / 324518553658426726783156020576256))
-    have g₃ := tri p₂ (lo * (6004799503160661 / 18014398509481984))
-    have g₄ := tri q (p₁ + p₂)
-    have g₅ := tri r (d + q)
-    have g₆ := abs_add_le p₁ p₂
+    have g₂ := abs_left_le p₁ (h * (6004799503160661 / 324518553658426726783156020576256))
+    have g₃ := abs_left_le p₂ (lo * (6004799503160661 / 18014398509481984))
     have g₇ := abs_add_le d q
     rw [f₂] at g₂
     rw [f₃] at g₃
-    refine ⟨by rw [hU] at *; linarith, ?_⟩
+    refine ⟨by tri, ?_⟩
     have L₁ : |L| ≤ 1.0001 * |h| + 61 * η := by
       have a : |L| ≤ |h| + |lo| + |h + lo - L| := by
         calc |L| = |h + lo - (h + lo - L)| := by congr 1; ring
           _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
       have : 1.03 * R * |L| ≤ 0.00001 * |L| := by gcongr; rw [hU] at R₁; linarith
-      rw [hU] at lo₁; linarith
-    have RL : R * |L| ≤ R * (3.0004 * |y| + 66 * η) := by gcongr; linarith
+      tri
+    have RL : R * |L| ≤ R * (3.0004 * |y| + 66 * η) := by gcongr; tri
     have Rη : R * η ≤ 1e-9 * η := by gcongr; rw [hU] at R₁; linarith
     have Ry : 0 ≤ R * |y| := by positivity
     have e : y + r - L / 3 = (r - (d + q)) + (d - (h * (6004799503160661 / 18014398509481984) - y)) + (q - (p₁ + p₂))
@@ -182,15 +168,9 @@ theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h
     have t : ∀ a b c d e f g h : ℝ, |a + b + c + d + e - f - g + h| ≤ |a| + |b| + |c| + |d| + |e| + |f| + |g| + |h| :=
       fun a b c d e f g h => by
         have h₁ := abs_add_le (a + b + c + d + e - f - g) h
-        have h₂ := abs_sub (a + b + c + d + e - f) g
-        have h₃ := abs_sub (a + b + c + d + e) f
-        have h₄ := abs_add_le (a + b + c + d) e
-        have h₅ := abs_add_le (a + b + c) d
-        have h₆ := abs_add_le (a + b) c
-        have h₇ := abs_add_le a b
-        linarith
+        tri
     refine (t _ _ _ _ _ _ _ _).trans ?_
-    rw [hU] at *; linarith
+    tri
 
 /-! ## The kernel -/
 
@@ -203,7 +183,6 @@ theorem slopeBound_ge (b : Build) {B X v : ℝ} (dB : IsDouble B) (hB : 0 ≤ B)
     B ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |X|)) |b.rnd (v / X)|)
       ∧ 0.999 * (B + 1 / 2 ^ 50 * |v|) ≤ b.rnd (B + b.prod 12 (b.rnd (1 / 2 ^ 50 * |X|)) |b.rnd (v / X)|) := by
   have hU := U_val
-  have hη := η_pos
   have ηs := small_facts
   have Xp : 0 < |X| := lt_of_lt_of_le (by positivity) X₁
   have X₀ : X ≠ 0 := abs_pos.1 Xp
@@ -215,11 +194,8 @@ theorem slopeBound_ge (b : Build) {B X v : ℝ} (dB : IsDouble B) (hB : 0 ≤ B)
     rw [abs_div, le_div_iff₀ Xp]
     norm_num at X₂ v₁ ⊢; linarith
   have Q₁ : 0.9999999 * |v / X| ≤ |b.rnd (v / X)| := by
-    have : |v / X| ≤ |b.rnd (v / X)| + |b.rnd (v / X) - v / X| := by
-      calc |v / X| = |b.rnd (v / X) - (b.rnd (v / X) - v / X)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
     have e := b.rnd_err (v / X)
-    rw [hU] at e; norm_num at ηs q₁ ⊢; linarith
+    tri
   have Q₀ := abs_nonneg (b.rnd (v / X))
   set A := b.rnd (1 / 2 ^ 50 * |X|)
   set Q := |b.rnd (v / X)|
@@ -248,13 +224,11 @@ noncomputable def cbrtFpBound (b : Build) (size : PowSize) (x : ℚ) (rd : Readi
   b.fpInputBound rd (b.cbrtBound size.fine size.N size.M size.ERel size.YRel X) X
     |if X = 0 then 0 else b.rnd (cbrtFpValue b size x rd / X)|
 
-set_option maxHeartbeats 1000000 in
 /-- **cbrt on the double tier**, for |x| from 2^-64 to 2^64. -/
 theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd : rd.Fits x) (x₀ : 1 / 2 ^ 64 ≤ |(x : ℝ)|)
     (x₁ : |(x : ℝ)| ≤ 2 ^ 64) : KernelResult (cbrtFpValue b size x rd) (cbrtFpBound b size x rd) (cbrt x)
       ∧ |cbrtFpValue b size x rd - cbrt x| + 0.075 * (U * |cbrtFpValue b size x rd|) ≤ 5 / 4 * cbrtFpBound b size x rd := by
   have hU := U_val
-  have hη := η_pos
   have ηs := small_facts
   obtain ⟨dX, n, r₀, r₁⟩ := reading_rel b hrd
   -- what is read has the input's sign, and nearly its size
@@ -341,11 +315,7 @@ theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd :
   obtain ⟨v₁, m₀, v₂, md⟩ := val
   set ρ := ((rd.rel : ℚ) : ℝ)
   have YT : abs (w.1 + w.2 - log |(x : ℝ)| / 3) ≤ 1.1813 * (Q * |w.1|) + 1.0012 * ρ + 1 / 2 ^ 100 := by
-    calc _ = abs ((w.1 + w.2 - log |X| / 3) + (log |X| - log |(x : ℝ)|) / 3) := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by
-        rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 3)]
-        linarith [ηs.trans (by norm_num : (1 : ℝ) / 2 ^ 250 ≤ 1 / 2 ^ 110)]
+    tri
   have vm : |v| = m := by rw [vX]; split_ifs <;> simp [abs_of_nonneg m₀]
   -- the result is not small
   have m₃ : 1 / 2 ^ 70 ≤ m := by
@@ -376,9 +346,9 @@ theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd :
   obtain ⟨g₃, g₄⟩ := whole
   have Rv : 0 ≤ R * m := by positivity
   have Qv : 0 ≤ Q * |w.1| * m := by positivity
-  obtain ⟨z₁, z₂⟩ := pow_result' (B := B) m₀ v₁ v₂ R₁ Qy₀ r₀ YT (by norm_num at Qy r₁ ⊢; linarith) (by linarith)
+  obtain ⟨z₁, z₂⟩ := pow_result' (B := B) m₀ v₁ v₂ R₁ Qy₀ r₀ YT (by tri) (by tri)
   have K : KernelResult m B (exp (log |(x : ℝ)| / 3)) :=
-    ⟨md, g₁.trans g₃, by rw [abs_of_nonneg m₀]; linarith, z₂.trans (by linarith [le_trans (by positivity) (g₁.trans g₃)])⟩
+    ⟨md, g₁.trans g₃, by rw [abs_of_nonneg m₀]; tri, z₂.trans (by tri [le_trans (by positivity) (g₁.trans g₃)])⟩
   rw [← cbrt_exp xp] at K z₂
   by_cases neg : (x : ℝ) < 0
   · rw [ite_eq_left (sign.2 neg)] at vX
@@ -386,10 +356,10 @@ theorem cbrt_kernel (b : Build) (size : PowSize) {x : ℚ} {rd : Reading} (hrd :
     have K' := K.neg
     rw [neg_neg, ← vX] at K'
     refine ⟨K', ?_⟩
-    rw [vm, vX, show -m - cbrt x = -(m - -cbrt x) by ring, abs_neg]; linarith
+    rw [vm, vX, show -m - cbrt x = -(m - -cbrt x) by ring, abs_neg]; tri
   · rw [ite_eq_right (fun h => neg (sign.1 h))] at vX
     rw [abs_of_nonneg (not_lt.1 neg), ← vX] at K z₂
     refine ⟨K, ?_⟩
-    rw [vm]; linarith
+    rw [vm]; tri
 
 end Libq

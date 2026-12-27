@@ -56,8 +56,6 @@ theorem expValueLo_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) 
     |b.expValueLo N x lo - exp (x + lo)| ≤ 1.16 * ((expRelLo N : ℚ) : ℝ) * b.expValueLo N x lo + 4 * η
       ∧ 0 ≤ b.expValueLo N x lo ∧ exp (x + lo) ≤ 1.001 * b.expValueLo N x lo + 4 * η := by
   obtain ⟨r₁, -, r₃⟩ := expRest_err b hx hx'
-  have hη := Build.η_le_U
-  have hη₀ := η_pos
   have rel : ((expRelLo N : ℚ) : ℝ) = expPolyRel N + ((2 * (u * rExp) + 1100 / 2 ^ 86 : ℚ) : ℝ) := by
     rw [expRelLo, expRel, expPolyRel]; push_cast; ring
   have dl : ((2 * (u * rExp) + 1100 / 2 ^ 86 : ℚ) : ℝ) ≤ 1 / 1000 := by
@@ -74,10 +72,7 @@ theorem expValueLo_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) 
   set r := b.rnd (b.expRest x + lo)
   refine expPoly_err b h₁ h₂ (r := r) (ρ := x + lo - b.expQuotient x * log 2) ?_ ?_ dl R₁
     (by rw [← exp_int_mul_log_two, ← exp_add]; congr 1; ring)
-  · have : |r| ≤ |b.expRest x + lo| + |r - (b.expRest x + lo)| := by
-      calc |r| = |(b.expRest x + lo) + (r - (b.expRest x + lo))| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
-    rw [rExp_val]; rw [U_val] at *; norm_num at *; linarith
+  · rw [rExp_val]; tri
   · calc _ = |(r - (b.expRest x + lo)) + (b.expRest x - (x - b.expQuotient x * log 2))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by
@@ -85,7 +80,7 @@ theorem expValueLo_err (b : Build) {N : ℕ} (h₁ : 4 ≤ N) (h₂ : N ≤ 13) 
           push_cast; rw [u_cast]; ring
         rw [this]
         refine add_le_add ?_ r₃
-        rw [rExp_val]; rw [U_val] at *; norm_num at *; linarith
+        rw [rExp_val]; tri
 
 /-! ## The exponent -/
 
@@ -112,32 +107,15 @@ theorem pairExponent_err (b : Build) (n : ℕ) {l : DD ℝ} (o : l.Ok) {L R e : 
   set P := b.prod n e lo
   have f := b.rnd_err (d + P)
   set ylo := b.rnd (d + P)
-  have y₀ := abs_nonneg y
-  have eh : |e * h| ≤ 1.001 * |y| + 2 * η := by
-    have : |e * h| ≤ |y| + |y - e * h| := by
-      calc |e * h| = |y - (y - e * h)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    rw [hU] at s; linarith
+  have eh : |e * h| ≤ 1.001 * |y| + 2 * η := by tri
   have elo : |e * lo| ≤ U * |e * h| := by
     rw [abs_mul, abs_mul]
     calc |e| * |lo| ≤ |e| * (U * |h|) := by gcongr
       _ = _ := by ring
   rw [abs_sub_comm] at s
-  have d₁ : |d| ≤ |e * h - y| + |d - (e * h - y)| := by
-    calc |d| = |(e * h - y) + (d - (e * h - y))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  have P₁ : |P| ≤ |e * lo| + |P - e * lo| := by
-    calc |P| = |e * lo + (P - e * lo)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  have dP := abs_add_le d P
-  have ylo₁ : |ylo| ≤ |d + P| + |ylo - (d + P)| := by
-    calc |ylo| = |(d + P) + (ylo - (d + P))| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-  refine ⟨by rw [hU] at *; linarith, ?_⟩
+  refine ⟨by tri, ?_⟩
   have L₁ : |L| ≤ 1.0001 * |h| + 61 * η := by
-    have a : |L| ≤ |h| + |lo| + |h + lo - L| := by
-      calc |L| = |h + lo - (h + lo - L)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
+    have a : |L| ≤ |h| + |lo| + |h + lo - L| := by tri
     have : R * |L| ≤ 0.00001 * |L| := by gcongr; rw [hU] at R₁; linarith
     have := abs_nonneg h
     rw [hU] at lo₁; linarith
@@ -152,10 +130,9 @@ theorem pairExponent_err (b : Build) (n : ℕ) {l : DD ℝ} (o : l.Ok) {L R e : 
         linarith
   have Rh : R * |e * h| ≤ R * (1.001 * |y| + 2 * η) := by gcongr
   have Rη : R * η ≤ 1 * η := by gcongr; rw [hU] at R₁; linarith
-  have Ry : 0 ≤ R * |y| := by positivity
   calc |y + ylo - e * L| = |(ylo - (d + P)) + (d - (e * h - y)) + (P - e * lo) + e * (h + lo - L)| := by congr 1; ring
     _ ≤ _ := (abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
-    _ ≤ _ := by rw [hU] at *; linarith
+    _ ≤ _ := by tri
 
 /-- `pow_k::YRel`, before `up`, of the two forms. -/
 def powYRel (fine : Bool) (M : ℕ) : ℚ := if fine then hlRel + 8 * u ^ 2 else logRel M + 2 * u
@@ -167,7 +144,6 @@ theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h�
         ≤ 1.18 * ((powYRel fine M : ℚ) : ℝ) * |(b.powExponent fine M x e).1| + η * (20 + 80 * |e|) := by
   have hU := U_val
   have hη := η_pos
-  have ηU := Build.η_le_U
   have ηE : 0 ≤ η * |e| := by positivity
   cases fine
   · -- the log as a double
@@ -190,23 +166,17 @@ theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h�
     set w := b.logValue M x
     have s := b.rnd_err (e * w)
     set y := b.rnd (e * w)
-    have y₀ := abs_nonneg y
     refine ⟨by rw [abs_zero]; positivity, ?_⟩
-    have ew : |e * w| ≤ 1.001 * |y| + 2 * η := by
-      have : |e * w| ≤ |y| + |y - e * w| := by
-        calc |e * w| = |y - (y - e * w)| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
-      rw [hU] at s; linarith
+    have ew : |e * w| ≤ 1.001 * |y| + 2 * η := by tri
     have d : |e * (w - log x)| ≤ 1.17 * (((logRel M : ℚ) : ℝ) * |e * w|) + 5 * (η * |e|) := by
       rw [abs_mul, abs_mul e w]
       calc _ ≤ |e| * (1.17 * ((logRel M : ℚ) : ℝ) * |w| + 5 * η) := by gcongr
         _ = _ := by ring
     have R₂ : ((logRel M : ℚ) : ℝ) * |e * w| ≤ ((logRel M : ℚ) : ℝ) * (1.001 * |y| + 2 * η) := by gcongr
     have R₃ : ((logRel M : ℚ) : ℝ) * η ≤ 1 / 5000 * η := by gcongr
-    have R₄ : 0 ≤ ((logRel M : ℚ) : ℝ) * |y| := by positivity
     calc |y + 0 - e * log x| = |(y - e * w) + e * (w - log x)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by rw [hU] at *; linarith
+      _ ≤ _ := by tri
   · -- and as a pair
     obtain ⟨o, l⟩ := logHL_err b x₀ hx hL
     have R₁ : ((hlRel : ℚ) : ℝ) ≤ ((14 / 100 * u : ℚ) : ℝ) := by exact_mod_cast splitRel_facts.2.2.1
@@ -218,7 +188,6 @@ theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h�
       unfold powYRel; rw [ite_eq_left rfl]; push_cast; rw [u_cast]
     push_cast at R₁ R₀
     rw [u_cast] at R₁
-    have U₀ := U_pos
     obtain ⟨h₁, h₂⟩ := pairExponent_err b 52 (e := e) o (by positivity) (by linarith) l
     unfold Machine.powExponent
     rw [ite_eq_left rfl, Y]
@@ -234,8 +203,7 @@ theorem log_round {x x' r : ℝ} (hx : 0 < x) (hx' : 0 < x') (h : |x' - x| ≤ r
     rw [div_sub_one hx'.ne', abs_div, abs_of_pos hx', div_le_iff₀ hx', abs_sub_comm]; exact h
   have m := abs_log_le (δ := x / x' - 1) (d.trans hr)
   rw [add_sub_cancel, log_div hx.ne' hx'.ne'] at m
-  rw [abs_sub_comm]
-  exact m.trans (by gcongr)
+  tri
 
 /-- The exponent e·ln x at the doubles that the tier reads against the exact one. -/
 theorem powInput_move {x x' e e' rb re : ℝ} (hx : 0 < x) (hx' : 0 < x') (hb : |x' - x| ≤ rb * x') (he : |e' - e| ≤ re * |e'|)
@@ -243,9 +211,7 @@ theorem powInput_move {x x' e e' rb re : ℝ} (hx : 0 < x) (hx' : 0 < x') (hb : 
     |e' * log x' - e * log x| ≤ 1.0012 * (rb * |e'|) + re * |e' * log x'| := by
   have m := log_round hx hx' hb (b₁.trans (by norm_num))
   have R : 0 ≤ rb * |e'| := by positivity
-  have l : |log x| ≤ |log x'| + 1.0011 * rb := by
-    calc |log x| = |log x' - (log x' - log x)| := by congr 1; ring
-      _ ≤ _ := (abs_sub _ _).trans (by linarith)
+  have l : |log x| ≤ |log x'| + 1.0011 * rb := by tri
   calc |e' * log x' - e * log x| = |e' * (log x' - log x) + (e' - e) * log x| := by congr 1; ring
     _ ≤ |e'| * |log x' - log x| + |e' - e| * |log x| := by rw [← abs_mul, ← abs_mul]; exact abs_add_le _ _
     _ ≤ |e'| * (1.0011 * rb) + re * |e'| * (|log x'| + 1.0011 * rb) := by gcongr
@@ -264,41 +230,30 @@ theorem tiny_η' : 1000000000 * η ≤ 2 ^ (-500 : ℤ) := by
 theorem exp_sub_one_le_500 {d : ℝ} (hd : |d| ≤ 1 / 500) : |exp d - 1| ≤ 1.002 * |d| := by
   have h := abs_exp_sub_one_sub_id_le (x := d) (by linarith)
   have : d ^ 2 ≤ 0.002 * |d| := by rw [← sq_abs]; nlinarith [abs_nonneg d]
-  calc |exp d - 1| = |(exp d - 1 - d) + d| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 /-- A value near e^Y against e^T. -/
 theorem exp_total {v Y T R X : ℝ} (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η) (h₂ : exp Y ≤ 1.001 * v + 4 * η)
     (hX : |Y - T| ≤ X) (X₁ : X ≤ 1 / 500) : |v - exp T| ≤ 1.162 * (R * v) + 1.0031 * (X * v) + 5 * η := by
-  have X₀ := (abs_nonneg _).trans hX
   have hη := η_pos
   have m := exp_sub_one_le_500 (d := T - Y) (by rw [abs_sub_comm]; exact hX.trans X₁)
   have e : exp Y - exp T = -(exp Y * (exp (T - Y) - 1)) := by rw [mul_sub, ← exp_add]; ring_nf
   have a : |exp Y - exp T| ≤ (1.001 * v + 4 * η) * (1.002 * X) := by
     rw [e, abs_neg, abs_mul, abs_of_pos (exp_pos _)]
     gcongr; exact m.trans (by gcongr; rw [abs_sub_comm]; exact hX)
-  have Xv : 0 ≤ X * v := by positivity
   have Xη : X * η ≤ 1 / 500 * η := by gcongr
-  calc |v - exp T| = |(v - exp Y) + (exp Y - exp T)| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 /-- The bound from below. -/
 theorem powBound_ge (b : Build) {R Q v y : ℝ} (hR : 1.4 * U ≤ R) (hQ : 0 ≤ Q) (hv : 0 ≤ v) :
     2 ^ (-500 : ℤ) ≤ b.powBound R Q v y ∧ 0.999 * (R * v + Q * |y| * v) + 900 * η ≤ b.powBound R Q v y := by
-  have hη := η_pos
   have hU := U_val
   have ηU := Build.η_le_U
   have tiny := tiny_η
   have y₀ := abs_nonneg y
-  have R₀ : 0 ≤ R := le_trans (by positivity) hR
   have Qy : 0 ≤ Q * |y| := by positivity
   have a₁ := prod_ge b 53 y₀ hQ
-  have p₀ : 0 ≤ R + b.prod 53 |y| Q := by
-    unfold Machine.prod; split_ifs
-    · positivity
-    · exact add_nonneg R₀ (b.rnd_nonneg (by positivity))
+  have p₀ : 0 ≤ R + b.prod 53 |y| Q := by tri
   have a₂ := rnd_ge b p₀
   have r₀ := b.rnd_nonneg p₀
   set K := b.rnd (R + b.prod 53 |y| Q)
@@ -312,14 +267,12 @@ theorem powBound_ge (b : Build) {R Q v y : ℝ} (hR : 1.4 * U ≤ R) (hQ : 0 ≤
   · exact b.zpow_le_rnd (by rw [e]; linarith)
   · have a₄ := rnd_ge b (x := b.prod 54 v K + 1 / 2 ^ 500) (by positivity)
     generalize (1 : ℝ) / 2 ^ 500 = τ at *
-    rw [hU] at a₃ a₄; linarith
+    tri
 
 theorem powInputs_ge (b : Build) {rb re B v y e : ℝ} (dB : IsDouble B) (b₀ : 0 ≤ rb) (r₀ : 0 ≤ re) (hv : 0 ≤ v)
     (hB : U * v ≤ B) (hB' : 1000000 * η ≤ B) :
     B ≤ b.powInputs rb re B v y e ∧ 0.999 * (B + (rb * |e| + re * |y|) * v) ≤ b.powInputs rb re B v y e := by
-  have hη := η_pos
   have hU := U_val
-  have ηU := Build.η_le_U
   have y₀ := abs_nonneg y
   have e₀ := abs_nonneg e
   have pos : ∀ {n x y}, 0 ≤ x → 0 ≤ y → 0 ≤ b.prod n x y := fun {n x y} hx hy => by
@@ -341,12 +294,11 @@ theorem powInputs_ge (b : Build) {rb re B v y e : ℝ} (dB : IsDouble B) (b₀ :
       _ ≤ _ := b.rnd_mono (by linarith)
   refine ⟨ge, ?_⟩
   set I := rb * |e| + re * |y| with hI
-  have K₁ : 0.9999 * I - 4 * η ≤ K := by rw [hU] at *; linarith
+  have K₁ : 0.9999 * I - 4 * η ≤ K := by tri
   have K₂ : (0.9999 * I - 4 * η) * v ≤ K * v := by gcongr
   have ηv : η * v ≤ 1 / 1000000 * (U * v) := by
-    have : η * v ≤ 1 / 1000000 * U * U * v := by gcongr; linarith
-    have : 1 / 1000000 * U * U * v ≤ 1 / 1000000 * 1 * U * v := by gcongr; rw [hU]; norm_num
-    linarith
+    have : η * v ≤ 1 / 1000000 * U * U * v := by gcongr; tri
+    tri
   have B₀ : 0 ≤ B := le_trans (by positivity) hB
   have a₅ := rnd_ge b (add_nonneg B₀ p₃)
   rw [U_val] at *; linarith
@@ -356,23 +308,18 @@ theorem pow_result' {v Y T R Qy I B : ℝ} (v₀ : 0 ≤ v) (h₁ : |v - exp Y| 
     (h₂ : exp Y ≤ 1.001 * v + 4 * η) (R₁ : 1.4 * U ≤ R) (Q₀ : 0 ≤ Qy) (I₀ : 0 ≤ I)
     (YT : |Y - T| ≤ 1.1813 * Qy + 1.0012 * I + 1 / 2 ^ 100) (small : 1.1813 * Qy + 1.0012 * I ≤ 1 / 501)
     (g₂ : 0.998 * ((R + Qy + I) * v) + 800 * η ≤ B) : 1.39 * (U * v) ≤ B ∧ |v - exp T| ≤ 1.19 * B := by
-  have hη := η_pos
-  have hU := U_val
   have total := exp_total v₀ h₁ h₂ YT (by norm_num at *; linarith)
   have Rv : 1.4 * (U * v) ≤ R * v := by rw [← mul_assoc]; gcongr
-  have Uv : 0 ≤ U * v := mul_nonneg U_pos.le v₀
   have Qv : 0 ≤ Qy * v := by positivity
   have Iv : 0 ≤ I * v := by positivity
-  have κv : 1 / 2 ^ 100 * v ≤ 0.001 * (U * v) := by rw [← mul_assoc]; gcongr; rw [hU]; norm_num
-  exact ⟨by linarith, total.trans (by linarith)⟩
+  tri
 
 theorem pow_result {v Y T R Qy I B : ℝ} (vd : IsDouble v) (v₀ : 0 ≤ v) (h₁ : |v - exp Y| ≤ 1.162 * (R * v) + 4 * η)
     (h₂ : exp Y ≤ 1.001 * v + 4 * η) (R₁ : 1.4 * U ≤ R) (Q₀ : 0 ≤ Qy) (I₀ : 0 ≤ I)
     (YT : |Y - T| ≤ 1.1813 * Qy + 1.0012 * I + 1 / 2 ^ 100) (small : 1.1813 * Qy + 1.0012 * I ≤ 1 / 501)
     (g₁ : 2 ^ (-500 : ℤ) ≤ B) (g₂ : 0.998 * ((R + Qy + I) * v) + 800 * η ≤ B) : KernelResult v B (exp T) := by
   obtain ⟨a, c⟩ := pow_result' v₀ h₁ h₂ R₁ Q₀ I₀ YT small g₂
-  have Uv : 0 ≤ U * v := mul_nonneg U_pos.le v₀
-  exact ⟨vd, g₁, by rw [abs_of_nonneg v₀]; linarith, c.trans (by linarith)⟩
+  exact ⟨vd, g₁, by rw [abs_of_nonneg v₀]; tri, c.trans (by tri)⟩
 
 /-- The sizes of `pow_k` at the output's target, and its constants. -/
 structure PowSize where
@@ -414,7 +361,6 @@ theorem powYRel_nonneg (fine : Bool) {M : ℕ} (m₁ : 2 ≤ M) (m₂ : M ≤ 9)
       unfold logRel; positivity
   exact_mod_cast this
 
-set_option maxHeartbeats 1000000 in
 /-- **The kernel of pow keeps its bound**, at the doubles `x'` and `e'` read for `x` and `e`, unless it answers `false`: where
 |y| passes 745. (Past 709 the code's value is infinite and decides nothing; here it is finite and too large to decide.) -/
 theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 < x) (dx : IsDouble x') (hx' : 0 < x')
@@ -476,12 +422,7 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
   have Py : ((powYRel fine M : ℚ) : ℝ) * |w.1| ≤ 1.001 * (Q * |w.1|) := by rw [← mul_assoc]; gcongr
   have Qy : Q * |w.1| ≤ 1 / 2 ^ 20 * |w.1| := by gcongr
   have Qy₀ : 0 ≤ Q * |w.1| := by positivity
-  have Z₁ : |Z| ≤ 1.0001 * |w.1| + 1 / 2 ^ 200 := by
-    have : |Z| ≤ |w.1| + |w.2| + |w.1 + w.2 - Z| := by
-      calc |Z| = |w.1 + w.2 - (w.1 + w.2 - Z)| := by congr 1; ring
-        _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    rw [hU] at lo₁
-    norm_num at η₁ ηE top lo₁ ⊢; linarith
+  have Z₁ : |Z| ≤ 1.0001 * |w.1| + 1 / 2 ^ 200 := by tri
   have reZ : re * |Z| ≤ 1.0001 * (re * |w.1|) + 1 / 2 ^ 200 := by
     calc re * |Z| ≤ re * (1.0001 * |w.1| + 1 / 2 ^ 200) := by gcongr
       _ = 1.0001 * (re * |w.1|) + re * (1 / 2 ^ 200) := by ring
@@ -489,20 +430,15 @@ theorem pow_kernel (b : Build) (size : PowSize) {x x' e e' rb re : ℝ} (hx : 0 
       _ = _ := by rw [one_mul]
   have YT : |w.1 + w.2 - T| ≤ 1.1813 * (Q * |w.1|) + 1.0012 * (rb * |e'| + re * |w.1|) + 1 / 2 ^ 100 := by
     have : 0 ≤ re * |w.1| := by positivity
-    calc _ = |(w.1 + w.2 - Z) + (Z - T)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by norm_num at η₁ ηE reZ ⊢; linarith
+    tri
   have rey : re * |w.1| ≤ 1 / 2 ^ 50 * 745 := by gcongr
   -- and the bound
   obtain ⟨g₁, g₂⟩ := powBound_ge b (y := w.1) R₁ Q₀ v₀
   have Rv : 1.4 * (U * v) ≤ R * v := by rw [← mul_assoc]; gcongr
-  have Uv : 0 ≤ U * v := mul_nonneg U_pos.le v₀
   have Qv : 0 ≤ Q * |w.1| * v := by positivity
   obtain ⟨g₃, g₄⟩ := powInputs_ge b (v := v) (y := w.1) (e := e') (B := b.powBound R Q v w.1) (b.rnd_double _) b₀ r₀ v₀
-    (by linarith) (le_trans (by linarith [tiny_η']) g₁)
-  refine ⟨pow_result vd v₀ v₁ v₂ R₁ Qy₀ (by positivity) YT (by norm_num at *; linarith) (g₁.trans g₃) (by linarith), ?_⟩
-  calc |T| = |w.1 + w.2 - (w.1 + w.2 - T)| := by congr 1; ring
-    _ ≤ _ := (abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    _ ≤ _ := by rw [hU] at lo₁; norm_num at *; linarith
+    (by tri) (le_trans (by tri [tiny_η']) g₁)
+  refine ⟨pow_result vd v₀ v₁ v₂ R₁ Qy₀ (by positivity) YT (by tri) (g₁.trans g₃) (by tri), ?_⟩
+  tri
 
 end Libq

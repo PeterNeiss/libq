@@ -71,7 +71,6 @@ noncomputable def ddTrigAttemptBound (b : Build) (size : DdTrigSize) (x : ℚ) (
 theorem ddTrigBound_ge (b : Build) {Abs Red x : ℝ} (A₀ : 0 ≤ Abs) (s₃ : 3.02 / 2 ^ 106 ≤ Red) :
     0.999 * (Abs + Red * max 1 |x|) + 990 * η ≤ b.ddTrigBound Abs Red x := by
   have hU := U_val
-  have hη := η_pos
   have tiny := tiny_η
   have M₁ := le_max_left 1 |x|
   have R₀ : 0 ≤ Red := le_trans (by positivity) s₃
@@ -90,7 +89,7 @@ theorem ddTrigBound_ge (b : Build) {Abs Red x : ℝ} (A₀ : 0 ≤ Abs) (s₃ : 
   have a₃ := b.rnd_nonneg p₀
   have a₄ := rnd_ge b (x := b.rnd (Abs + b.prod 30 Red M) + 1 / 2 ^ 500) (by positivity)
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
-  rw [hU] at *; linarith
+  tri
 
 theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 2 ^ 20) {rd : DdReading}
     (hrd : rd.Fits x) (full : Bool) :
@@ -100,7 +99,6 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
   dsimp only
   set X := b.ddRead (x : ℝ) rd
   have hU := U_val
-  have hη := η_pos
   have X₁ : |X.hi| ≤ 2 ^ 20 + 1 := by
     have h₁ := r₁.hi_le
     have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
@@ -126,7 +124,6 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
   obtain ⟨k₁, k₂⟩ := kernel
   set v := if full then b.fullTrig cosine X else b.leanTrig cosine X
   -- the bound as the code rounds it
-  have RM : 0 ≤ size.Red * M := by positivity
   have bound : 0.999 * (size.Abs full + size.Red * M) + 990 * η ≤ b.ddTrigBound (size.Abs full) size.Red X.hi :=
     ddTrigBound_ge b A₀ s₃
   have total := ddInputBound_ge b rd (x := X.hi) (slope := 1) zero_le_one (bound := b.ddTrigBound (size.Abs full) size.Red X.hi)
@@ -134,15 +131,14 @@ theorem ddTrig_result (b : Build) (size : DdTrigSize) (cosine : Bool) {x : ℚ} 
       have h₁ := η_le_200
       have h₂ : 3.02 / 2 ^ 106 * 1 ≤ size.Red * M := mul_le_mul s₃ M₁ zero_le_one R₀
       norm_num at h₁ h₂ ⊢; linarith)
-  have q₀ : 0 ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| := (abs_nonneg _).trans r₂
   rw [mul_one] at total
-  refine ⟨k₁, by linarith, ?_⟩
+  refine ⟨k₁, by tri, ?_⟩
   have move : |sin (X.val + turn cosine * (π / 2)) - sin (x + turn cosine * (π / 2))| ≤ |X.val - x| := by
     convert abs_sin_sub_sin_le (X.val + turn cosine * (π / 2)) (x + turn cosine * (π / 2)) using 2; ring
   calc |v.val - sin (x + turn cosine * (π / 2))| = |(v.val - sin (X.val + turn cosine * (π / 2)))
         + (sin (X.val + turn cosine * (π / 2)) - sin (x + turn cosine * (π / 2)))| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+    _ ≤ _ := by tri
 
 /-! ## Determinism -/
 
@@ -196,11 +192,7 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
         size.hAbsX (.inl ⟨rfl, rfl⟩)
     | index p q j =>
       have near : |b.inputDouble p q j - x| ≤ 1 / 2 ^ 50 * |b.inputDouble p q j| := (reading_near b hrd).2
-      have small : |b.inputDouble p q j| ≤ 2 ^ 20 + 1 := by
-        have : |b.inputDouble p q j| ≤ |(x : ℝ)| + |b.inputDouble p q j - x| := by
-          calc _ = |(x : ℝ) + (b.inputDouble p q j - x)| := by congr 1; ring
-            _ ≤ _ := abs_add_le _ _
-        linarith
+      have small : |b.inputDouble p q j| ≤ 2 ^ 20 + 1 := by tri
       exact trig_bound b size.hS size.hC _ (b.rnd_double _) small size.hRel size.hAbsX (.inr ⟨near, rfl⟩)
   have holds : ∀ V, 16 ≤ V → (trigCore Mag (turn cosine) x V).Holds (sin (x + turn cosine * (π / 2))) :=
     fun V hV => trigCore_holds hMag hV _ hx'
@@ -224,9 +216,8 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
     change 2 * ((trigCore Mag (turn cosine) x V).error : ℝ) * 2 ^ (-(trigCore Mag (turn cosine) x V).scale) * o.factor ≤ _
     rw [(shape V).2]
-    calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-      _ = 40 * 2 ^ (-((V + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-      _ ≤ 40 * 2 ^ (-147 : ℤ) := by gcongr <;> [norm_num; omega]
+    calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * o.factor := by gcongr
+      _ ≤ 2 * 20 * 2 ^ (-147 : ℤ) := width_le hfac (by norm_num) (by omega)
       _ ≤ _ := by rw [U_val]; norm_num
   refine every_tier_and holdsOut (fun r h => ?_) (fun s h j hj => ?_) (dbl := dbl) (fun h => (hdbl h).1)
     (value := fun b => trigValue b size cosine x rd) (bound := fun b => trigAttemptBound b size cosine x rd)
@@ -257,10 +248,9 @@ theorem trig_determinism (cosine : Bool) {o : Out} {inRange : Bool}
     have e : (2 : ℝ) ^ (-122 : ℤ) * 8192 = 2 ^ (-109 : ℤ) := by norm_num
     calc _ ≤ 2 * 20 * (2 : ℝ) ^ (-122 : ℤ) := by gcongr
       _ ≤ _ := by
-        have p : (0 : ℝ) < 2 ^ (-122 : ℤ) := by positivity
         rw [← e] at h₅
         generalize (2 : ℝ) ^ (-122 : ℤ) = t at *
-        linarith
+        tri
   · have t : ((turn cosine : ℤ) : ℝ) = if cosine then 1 else 0 := by cases cosine <;> simp [turn]
     have M := le_max_left 1 |(x : ℝ)|
     rcases h with ⟨h₀, full, hs⟩ | ⟨hb, hs⟩ | ⟨hb, hs⟩

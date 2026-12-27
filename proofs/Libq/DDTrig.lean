@@ -98,8 +98,7 @@ theorem pi_parts : Parts (piPart 0 : ℚ) (piPart 1 : ℚ) (piPart 2 : ℚ) (piP
       _ ≤ _ := abs_add_le _ _
       _ ≤ 1 / 2 ^ 160 + 1 / 2 ^ 139 := add_le_add q e'
       _ ≤ _ := by norm_num
-  · refine le_trans ?_ (div_le_div_of_nonneg_right (by linarith : (3 : ℝ) / 128 ≤ π / 128) (by norm_num))
-    norm_num
+  · tri
 
 /-- A product of two integers times a power of two, where both are short. -/
 theorem short_double {k m : ℤ} {e : ℤ} (h : |k| * |m| ≤ 2 ^ 53) (he : -1074 ≤ e) : IsDouble ((k : ℝ) * (m * 2 ^ e)) := by
@@ -238,8 +237,7 @@ theorem sin_add_small {p l : ℝ} : |sin (p + l) - (sin p + l)| ≤ |l| * (p ^ 2
   have cube : |l| ^ 3 = |l| * l ^ 2 := by rw [pow_succ, sq]; ring
   rw [cube] at s₁
   have t : |p| * (l ^ 2 / 2) ≤ |l| * (|p| * |l|) := by rw [← sq]; nlinarith [mul_nonneg P (mul_nonneg L L)]
-  have t' : 0 ≤ |l| * l ^ 2 := by positivity
-  linarith
+  tri
 
 /-- cos of such a sum. -/
 theorem cos_add_small {p l : ℝ} : |cos (p + l) - (cos p - p * l)| ≤ l ^ 2 / 2 + |p| * |l| ^ 3 + |p| ^ 3 / 6 * |l| := by
@@ -253,10 +251,7 @@ theorem cos_add_small {p l : ℝ} : |cos (p + l) - (cos p - p * l)| ≤ l ^ 2 / 
   have a₁ := abs_mul_le (abs_cos_le_one p) c₁
   have a₂ := abs_mul_le s₀ s₃
   have a₃ := abs_mul_le (le_refl |p|) s₁
-  rw [e]
-  refine (abs_sub _ _).trans ((add_le_add (abs_sub _ _) le_rfl).trans ?_)
-  have : 0 ≤ |p| * |l| ^ 3 := by positivity
-  linarith
+  tri
 
 theorem square_dd (b : Build) {p : ℝ} (hp : |p| ≤ 0.01229) :
     |p * p| ≤ (rDD ^ 2 : ℚ) ∧ |b.rnd (p * p) - p * p| ≤ ((squareErr : ℚ) : ℝ) * (rDD ^ 2 : ℚ)
@@ -265,18 +260,14 @@ theorem square_dd (b : Build) {p : ℝ} (hp : |p| ≤ 0.01229) :
   have h : |p * p| ≤ (rDD ^ 2 : ℚ) := (abs_mul_le hp hp).trans (le_of_eq (by rw [v]; norm_num))
   refine ⟨h, ?_, v⟩
   have e : ((squareErr : ℚ) : ℝ) = 10001 / 10000 * U := by rw [squareErr, Rat.cast_mul, u_cast]; norm_num
-  have h₁ := Build.η_le_U
   have h₂ := b.rnd_err (p * p)
   rw [e, v]; rw [v] at h
-  rw [U_val] at *
-  linarith
+  tri
 
 theorem leanSin_near (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r.lo| ≤ 1e-10) :
     |b.leanSin r - (sin r.val - r.hi)| ≤ 1.72e-6 * U + 7.553e-5 * |r.lo|
       ∧ |b.leanSin r| ≤ 2.5181e-5 * |r.hi| + 1.0001 * |r.lo| + 3 * η := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := Build.η_le_U
   obtain ⟨z₁, z₂, z₃⟩ := square_dd b hr
   obtain ⟨⟨g₁, g₂⟩, -⟩ := sinTail_err b z₁ z₂
   unfold Machine.leanSin
@@ -291,27 +282,18 @@ theorem leanSin_near (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r
   have e : ((squareErr : ℚ) : ℝ) = 10001 / 10000 * U := by rw [squareErr, Rat.cast_mul, u_cast]; norm_num
   rw [z₃] at z₁ z₂
   rw [e] at z₂
-  have P := abs_nonneg p
-  have z₄ : |z| ≤ 0.0001510442 := by
-    have := abs_sub_abs_le_abs_sub z (p * p); rw [hU] at z₂; linarith
-  have g₃ : |g| ≤ 0.166671 := by
-    have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
+  have z₄ : |z| ≤ 0.0001510442 := by tri
+  have g₃ : |g| ≤ 0.166671 := by tri
   have pz := abs_mul_le (le_refl |p|) z₄
-  have c₂ : |c - p * z| ≤ 0.0001510443 * U * |p| + η := by rw [hU] at *; linarith
+  have c₂ : |c - p * z| ≤ 0.0001510443 * U * |p| + η := by tri
   -- the product against p³·G
   have q : |c * g - p * (p * p) * G| ≤ 1.2412e-6 * U ∧ |c * g| ≤ 2.518e-5 * |p| + η := by
     have m₁ := abs_mul_le c₂ g₃
     have m₂ := abs_mul_le (abs_mul_le (le_refl |p|) z₂) g₃
     have m₃ := abs_mul_le (abs_mul_le (le_refl |p|) z₁) g₂
     have m₄ := abs_mul_le pz g₃
-    have s₁ : |c * g - p * (p * p) * G| ≤ |(c - p * z) * g| + |p * (z - p * p) * g| + |p * (p * p) * (g - G)| := by
-      calc _ = |(c - p * z) * g + p * (z - p * p) * g + p * (p * p) * (g - G)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    have s₂ : |c * g| ≤ |(c - p * z) * g| + |p * z * g| := by
-      calc _ = |(c - p * z) * g + p * z * g| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
     rw [hU] at *
-    constructor <;> linarith
+    constructor <;> tri
   have S : p * (p * p) * G = sinSum 4 p - p := by
     rw [← sinSum_polyFrom 4 p, polyFrom, hG, sinA]; push_cast; ring
   have t₁ := sin_sub_sinSum 3 p
@@ -321,30 +303,27 @@ theorem leanSin_near (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r
   have L := abs_nonneg l
   have a := sin_add_small (p := p) (l := l)
   have a' : |l| * (p ^ 2 / 2 + |p| * |l| + l ^ 2) ≤ |l| * 7.5523e-5 := by
-    have h₁ : p ^ 2 ≤ 0.0001510441 := by rw [sq]; exact (le_abs_self _).trans z₁
     have h₂ := mul_le_mul hr hl L (by norm_num)
     have h₃ : l ^ 2 ≤ (1e-10) ^ 2 := by rw [← sq_abs]; gcongr
     gcongr; norm_num at *; linarith
   rw [show p + l = r.val from rfl] at a
   have f := b.rnd_err (c * g + l)
-  have f' := abs_add_le (c * g) l
   constructor
   · have split : b.rnd (c * g + l) - (sin r.val - p) = (b.rnd (c * g + l) - (c * g + l)) + (c * g - p * (p * p) * G)
         - (sin p - sinSum 4 p) - (sin r.val - (sin p + l)) := by rw [S]; ring
     rw [split]
     refine (abs_sub _ _).trans ((add_le_add ((abs_sub _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     obtain ⟨q₁, q₂⟩ := q
-    rw [hU] at *; linarith
+    tri
   · have f'' := abs_sub_abs_le_abs_sub (b.rnd (c * g + l)) (c * g + l)
     obtain ⟨q₁, q₂⟩ := q
-    rw [hU] at *; linarith
+    tri
 
 theorem leanSin_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.01229) :
     |b.leanSin r - (sin r.val - r.hi)| ≤ 2.7e-6 * U ∧ |b.leanSin r| ≤ 2.6e-5 * |r.hi| + 4 * η := by
   have hl := hr.small
   obtain ⟨h₁, h₂⟩ := leanSin_near b hr' (by rw [U_val] at hl; linarith)
-  have := η_pos; have := abs_nonneg r.hi
-  rw [U_val] at *; constructor <;> linarith
+  tri
 
 /-- The lean kernel's −r.hi²/2. -/
 theorem half_err (b : Build) (z : ℝ) (hz : IsDouble z) : |b.rnd (-(1 / 2) * z) - -(1 / 2) * z| ≤ η := by
@@ -474,10 +453,7 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
 theorem step_err (b : Build) {x y X Y : ℝ} (hx : |x| ≤ X) (hy : |y| ≤ Y) :
     |b.rnd (x + y) - (x + y)| ≤ U * (X + Y) + η ∧ |b.rnd (x + y)| ≤ (1 + U) * (X + Y) + η := by
   have h₁ := b.rnd_err (x + y)
-  have h₂ := (abs_add_le x y).trans (add_le_add hx hy)
-  have h₃ := abs_sub_abs_le_abs_sub (b.rnd (x + y)) (x + y)
-  have h₄ : U * |x + y| ≤ U * (X + Y) := by have := U_pos; gcongr
-  constructor <;> linarith
+  tri
 
 set_option maxHeartbeats 1000000 in
 /-- **The rotation**: the two high products are error-free, and the low parts round below them. -/
@@ -526,9 +502,7 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
   have q₀ : x = ⟨0, 0⟩ → q = ⟨0, 0⟩ := fun e => by rw [hq, e]; simp [Machine.twoProd, b.rnd_zero]
   have far : 0.0245 ≤ |A| → 0.0121 ≤ |s.hi| := fun h => by
     have a := hx.le_hi h
-    have : |x.hi| ≤ |x.hi + p.hi| + |p.hi| := by
-      calc |x.hi| = |(x.hi + p.hi) - p.hi| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |x.hi| ≤ |x.hi + p.hi| + |p.hi| := by tri
     have c := abs_sub_abs_le_abs_sub (x.hi + p.hi) s.hi
     rw [abs_sub_comm] at c
     rw [hU] at s₄; norm_num at *; linarith
@@ -632,14 +606,9 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
     unfold DD.val at *; linear_combination s₂ + t₂
   rw [split]
   have tri : ∀ c₁ c₂ c₃ c₄ c₅ c₆ c₇ c₈ c₉ d₁ d₂ d₃ d₄ d₅ : ℝ,
-      |c₁ + c₂ + c₃ + c₄ + c₅ + c₆ + c₇ + c₈ + c₉ + d₁ - d₂ - d₃ + d₄ + d₅| ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| + |c₆| + |c₇|
-        + |c₈| + |c₉| + |d₁| + |d₂| + |d₃| + |d₄| + |d₅| := fun c₁ c₂ c₃ c₄ c₅ c₆ c₇ c₈ c₉ d₁ d₂ d₃ d₄ d₅ => by
-    rw [abs_le]
-    constructor <;> linarith [le_abs_self c₁, le_abs_self c₂, le_abs_self c₃, le_abs_self c₄, le_abs_self c₅, le_abs_self c₆,
-      le_abs_self c₇, le_abs_self c₈, le_abs_self c₉, le_abs_self d₁, le_abs_self d₂, le_abs_self d₃, le_abs_self d₄,
-      le_abs_self d₅, neg_le_abs c₁, neg_le_abs c₂, neg_le_abs c₃, neg_le_abs c₄, neg_le_abs c₅, neg_le_abs c₆,
-      neg_le_abs c₇, neg_le_abs c₈, neg_le_abs c₉, neg_le_abs d₁, neg_le_abs d₂, neg_le_abs d₃, neg_le_abs d₄,
-      neg_le_abs d₅]
+      |c₁ + c₂ + c₃ + c₄ + c₅ + c₆ + c₇ + c₈ + c₉ + d₁ - d₂ - d₃ + d₄ + d₅|
+        ≤ |c₁| + |c₂| + |c₃| + |c₄| + |c₅| + |c₆| + |c₇| + |c₈| + |c₉| + |d₁| + |d₂| + |d₃| + |d₄| + |d₅| := by
+    clear * -; intros; tri
   refine (tri _ _ _ _ _ _ _ _ _ _ _ _ _ _).trans ?_
   rw [hU] at *
   linarith only [c₀, c₁, c₂, c₃, c₄, c₅, c₆, c₇, p₃, q₃, m₁, m₂, m₃, m₄, hη, hη']
@@ -674,17 +643,13 @@ theorem trigRest_size (b : Build) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 2 ^
   obtain ⟨r₁, r₂, r₃⟩ := trigRest_err b hx hx'
   have m : max 1 |x.hi| ≤ 2 ^ 20 + 1 := max_le (by norm_num) hx'
   have h₁ := r₁.hi_le
-  have h₂ := abs_sub_abs_le_abs_sub (b.ddTrigRest x).val (x.val - b.ddSteps x * (π / 128))
-  rw [U_val] at h₁
-  constructor <;> linarith
+  tri
 
 /-- The result against sin of the argument, once the rest is as close as `e` to sin of the reduced one. -/
 theorem trig_shift {x r v a e d : ℝ} (h : |v - sin (a + r)| ≤ e) (hd : |r - x| ≤ d) : |v - sin (a + x)| ≤ e + d := by
   have : |sin (a + r) - sin (a + x)| ≤ |r - x| := by
     convert abs_sin_sub_sin_le (a + r) (a + x) using 2; ring
-  calc |v - sin (a + x)| = |(v - sin (a + r)) + (sin (a + r) - sin (a + x))| := by congr 1; ring
-    _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+  tri
 
 /-- **The lean kernel**: within `4.12e-22` and the reduction's error, in every build. -/
 theorem leanTrig_err (b : Build) (cosine : Bool) {x : DD ℝ} (hx : x.Ok) (hx' : |x.hi| ≤ 2 ^ 20 + 1) :
@@ -711,7 +676,6 @@ theorem leanTrig_err (b : Build) (cosine : Bool) {x : DD ℝ} (hx : x.Ok) (hx' :
       + sin a * (b.leanCos r - (cos r.val - 1 - h)) + cos a * (b.leanSin r - (sin r.val - r.hi)) := by
     rw [sin_add]; ring
   rw [split]
-  refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-  rw [U_val] at *; linarith
+  tri
 
 end Libq

@@ -64,11 +64,10 @@ theorem hypBound_ge (b : Build) {Rel Abs : ℝ} (v : ℝ) (hR : 0 ≤ Rel) (hA :
   have hη := η_pos
   have tiny := tiny_η
   have v₀ := abs_nonneg v
-  have U₀ := U_pos
   have Rv : 0 ≤ Rel * |v| := by positivity
   have p₁ := prod_ge b 13 hR v₀
   have p₀ : 0 ≤ b.prod 13 Rel |v| := b.prod_nonneg _ Rv
-  have s₀ : 0 ≤ b.prod 13 Rel |v| + Abs := by linarith
+  have s₀ : 0 ≤ b.prod 13 Rel |v| + Abs := by tri
   have s₁ := rnd_ge b s₀
   have s₂ := b.rnd_nonneg s₀
   have e : (1 / 2 ^ 500 : ℝ) = 2 ^ (-500 : ℤ) := by rw [zpow_neg, one_div]; rfl
@@ -108,8 +107,7 @@ theorem hyp_fp (b : Build) (cosine : Bool) {x : ℚ} {rd : Reading} (hrd : rd.Fi
   · set X := 1 / 2 ^ 50 * |rd.double b x|
     have X₁ : X ≤ 1 / 10 ^ 12 := by
       change 1 / 2 ^ 50 * |rd.double b x| ≤ _
-      calc _ ≤ 1 / 2 ^ 50 * (1100 : ℝ) := by gcongr
-        _ ≤ _ := by norm_num
+      tri
     refine (hyp_move cosine near (X₁.trans (by norm_num))).trans ?_
     have c := cosh_le_hyp cosine (rd.double b x)
     have d := abs_sub_abs_le_abs_sub (hyp cosine (rd.double b x)) v
@@ -186,14 +184,10 @@ theorem hyp_kernel (b : Build) (size : HypSize) (cosine : Bool) {x : ℚ} (hx : 
       change _ ≤ |sinh _| + 1 at c
       change |v - sinh _| ≤ _
       set s := |sinh (rd.double b x)|
-      have e : s ≤ |v| + |v - sinh (rd.double b x)| := by
-        calc s = |v - (v - sinh (rd.double b x))| := by change |sinh _| = _; congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have e : s ≤ |v| + |v - sinh (rd.double b x)| := by tri
       have m₁ : (1.17 * R + U) * cosh (rd.double b x) ≤ (1.17 * R + U) * (s + 1) := by gcongr
       have m₂ : (1.17 * R + 2 * U) * s ≤ 0.0003 * s := by gcongr; linarith
-      have m₃ : s ≤ 1.0004 * |v| + 0.0004 := by
-        have : η ≤ 1e-9 := by have := η_le_200; norm_num at this ⊢; linarith
-        linarith
+      have m₃ : s ≤ 1.0004 * |v| + 0.0004 := by tri
       have m₄ : (1.17 * R + 2 * U) * s ≤ (1.17 * R + 2 * U) * (1.0004 * |v| + 0.0004) := by gcongr
       have m₅ : (R + 2 * U) * |v| ≤ 1.001 * size.SinhRel * |v| := by gcongr
       linarith
@@ -219,9 +213,7 @@ theorem hyp_kernel (b : Build) (size : HypSize) (cosine : Bool) {x : ℚ} (hx : 
       refine hyp_fp b false hrd vd (b.rnd_double _) t₁ (by linarith) (by linarith) ?_
       change |v - sinh _| ≤ _
       set s := |sinh (rd.double b x)|
-      have e : s ≤ |v| + |v - sinh (rd.double b x)| := by
-        calc s = |v - (v - sinh (rd.double b x))| := by change |sinh _| = _; congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have e : s ≤ |v| + |v - sinh (rd.double b x)| := by tri
       have K₁ : max (1.1 * ((sinhPolyRel size.NS : ℚ) : ℝ)) (1.17 * R * 1.6684 + 1.3344 * U) ≤ 0.0004 := by
         have h := (Rat.cast_le (K := ℝ)).2 (sinhPolyRel_le n₁ n₂)
         push_cast at h
@@ -266,7 +258,6 @@ theorem tanh_kernel (b : Build) (size : HypSize) {x : ℚ} (hx : |(x : ℝ)| ≤
   obtain ⟨d, r⟩ := reading_le b hrd hx
   obtain ⟨f₁, f₂⟩ := size.rel
   obtain ⟨g₁, g₂⟩ := size.hTanh
-  have hη := η_pos
   have U₀ := U_pos
   obtain ⟨c₁, c₂⟩ := tanhValue_err b size.h₁ size.h₂ d (by linarith)
   set R := ((expRel size.N : ℚ) : ℝ)
@@ -274,14 +265,10 @@ theorem tanh_kernel (b : Build) (size : HypSize) {x : ℚ} (hx : |(x : ℝ)| ≤
   set v := b.tanhValue size.N (rd.double b x)
   obtain ⟨t₁, t₂⟩ := hypBound_ge b v (by linarith : 0 ≤ size.TanhRel) (by linarith : U ≤ size.TanhAbs)
   have Rv : 4 * U * |v| ≤ size.TanhRel * |v| := by gcongr; linarith
-  have small : 1000 * η ≤ b.hypBound size.TanhRel size.TanhAbs v :=
-    (Build.η_le.trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num))).trans t₁
-  refine fp_result b (f := tanh) hrd (b.rnd_double _) (b.rnd_double _) t₁ (by linarith) zero_le_one (by linarith) (by linarith)
+  refine fp_result b (f := tanh) hrd (b.rnd_double _) (b.rnd_double _) t₁ (by tri) zero_le_one (by tri) (by tri)
     (fun near => (tanh_move near ?_).trans ?_)
-  · calc _ ≤ 1 / 2 ^ 50 * (1.001 * 300 : ℝ) := by gcongr
-      _ ≤ _ := by norm_num
-  · have : 0 ≤ 1 / 2 ^ 50 * |rd.double b x| := by positivity
-    linarith
+  · tri
+  · tri
 
 /-! ## The double-double tier -/
 
@@ -296,8 +283,6 @@ structure DdHypSize where
 /-- The relative bound as the code rounds it. -/
 theorem ddHypRel_ge (b : Build) {Rel Red C K M : ℝ} (h₁ : 0 ≤ Rel) (h₂ : 0 ≤ Red) (hC : 26 / 2 ^ 106 ≤ C) (hK : 1 ≤ K) :
     0.999 * (Rel + Red * max 1 |M| + C) ≤ b.rnd (b.rnd (b.ddExpRel Rel Red M + C) * K) := by
-  have hη := η_pos
-  have hη' := η_le_200
   have M₀ : 0 ≤ max 1 |M| := le_trans zero_le_one (le_max_left _ _)
   obtain ⟨e₁, e₂⟩ := relPart_ge b h₁ h₂ M₀
   change _ ≤ b.ddExpRel Rel Red M at e₁
@@ -307,8 +292,7 @@ theorem ddHypRel_ge (b : Build) {Rel Red C K M : ℝ} (h₁ : 0 ≤ Rel) (h₂ :
   have a₂ := b.rnd_nonneg s₀
   have a₃ : b.rnd (b.ddExpRel Rel Red M + C) * 1 ≤ b.rnd (b.ddExpRel Rel Red M + C) * K := by gcongr
   have a₄ := rnd_ge b (mul_nonneg a₂ (by linarith : 0 ≤ K))
-  generalize b.rnd (b.ddExpRel Rel Red M + C) * K = t at *
-  rw [U_val] at *; linarith
+  tri
 
 noncomputable def ddHypValue (b : Build) (cosine : Bool) (x : ℚ) (rd : DdReading) (full : Bool) : DD ℝ :=
   b.ddHyp (b.ddExpK full) cosine (b.ddRead x rd)
@@ -329,19 +313,17 @@ theorem ddRead_hi (b : Build) {x : ℚ} {rd : DdReading} (hrd : rd.Fits x) {M : 
   obtain ⟨r₁, r₂, r₃⟩ := ddRead_near b hrd
   set X := b.ddRead (x : ℝ) rd
   have h₁ := r₁.hi_le
-  have h₂ := abs_sub_abs_le_abs_sub X.val (x : ℝ)
   have h₃ : 37.5 / 2 ^ 106 * |(x : ℝ)| ≤ 37.5 / 2 ^ 106 * 1000 := by gcongr; linarith
   have h₄ := abs_sub_abs_le_abs_sub (x : ℝ) X.val
   have h₅ := r₁.val_le
   rw [abs_sub_comm] at h₄
   rw [U_val] at h₁ h₅
-  have top : |X.hi| ≤ M + 0.1 := by norm_num at h₃ ⊢; linarith
+  have top : |X.hi| ≤ M + 0.1 := by tri
   refine ⟨r₁, top, by norm_num at h₃ ⊢; linarith, ?_⟩
   rcases rd.rel_cases with h | h
   · rw [h]; norm_num
   · rw [h]
-    calc _ ≤ 1 / (2 : ℝ) ^ 100 * 1001 := by gcongr; linarith
-      _ ≤ _ := by norm_num
+    tri
 
 theorem ddHyp_result (b : Build) (size : DdHypSize) (cosine : Bool) {x : ℚ} (hx : |(x : ℝ)| ≤ 278) {rd : DdReading}
     (hrd : rd.Fits x) (full : Bool) :
@@ -436,8 +418,6 @@ theorem ddTanh_result (b : Build) (size : DdHypSize) {x : ℚ} (hx : |(x : ℝ)|
     (hrd : rd.Fits x) (full : Bool) :
     DdResult (ddTanhValue b x rd full) (ddTanhAttemptBound b size x rd full) (tanh x) := by
   obtain ⟨r₁, r₂, -, r₄⟩ := ddRead_hi b hrd hx (by norm_num)
-  have hη := η_pos
-  have hη' := η_le_200
   obtain ⟨p₁, p₂⟩ := size.exp.nonneg full
   obtain ⟨v₁, v₂⟩ := ddTanh_err b size.exp full r₁ (by linarith)
   unfold ddTanhAttemptBound ddTanhValue
@@ -448,13 +428,12 @@ theorem ddTanh_result (b : Build) (size : DdHypSize) {x : ℚ} (hx : |(x : ℝ)|
   change _ ≤ b.ddExpRel _ _ (2 * X.hi) at e₁
   change 0 ≤ b.ddExpRel _ _ (2 * X.hi) at e₂
   set K := size.exp.Rel full + size.exp.Red full * max 1 |2 * X.hi|
-  have K₀ : 0 ≤ K := by positivity
   have hC := size.hC
   have bound : 0.999 * (K / 2 + size.C) ≤ b.ddTanhBound (size.exp.Rel full) (size.exp.Red full) size.C size.K X.hi := by
     unfold Machine.ddTanhBound
     have a₁ := prod_ge b 38 e₂ (by norm_num : (0 : ℝ) ≤ 1 / 2)
     set R := b.ddExpRel (size.exp.Rel full) (size.exp.Red full) (2 * X.hi)
-    have s₀ : 0 ≤ b.prod 38 R (1 / 2) + size.C := by rw [U_val] at a₁; linarith
+    have s₀ : 0 ≤ b.prod 38 R (1 / 2) + size.C := by tri
     have a₂ := rnd_ge b s₀
     have a₃ := b.rnd_nonneg s₀
     have a₄ := rnd_ge b (mul_nonneg a₃ (by linarith [size.hK] : 0 ≤ size.K))
@@ -462,13 +441,11 @@ theorem ddTanh_result (b : Build) (size : DdHypSize) {x : ℚ} (hx : |(x : ℝ)|
       gcongr
       · rw [U_val]; norm_num
       · exact size.hK
-    generalize b.rnd (b.prod 38 R (1 / 2) + size.C) * size.K = t at *
-    rw [U_val] at *; linarith
-  refine dd_result b (f := tanh) hrd v₁ (by positivity) v₂ ?_ zero_le_one (by linarith) (fun near => ?_)
-  · norm_num at hC ⊢; linarith
+    tri
+  refine dd_result b (f := tanh) hrd v₁ (by positivity) v₂ ?_ zero_le_one (by tri) (fun near => ?_)
+  · tri
   · refine (tanh_move near (r₄.trans (by norm_num))).trans ?_
-    have ρ₀ := (abs_nonneg _).trans near
-    linarith [(by positivity : 0 ≤ 0.506 * K + 25.8 / 2 ^ 106)]
+    tri
 
 /-! ## Determinism -/
 
@@ -578,9 +555,8 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
       gcongr; linarith
     refine resolves_far t kernel h₁ (fun h => by rw [h] at h₂; norm_num at h₂) ?_ (fun _ => lt_of_le_of_lt err ?_)
     · have f₀ : 0 ≤ o.factor := by unfold Out.factor; positivity
-      calc _ ≤ 400 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-        _ = 400 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-        _ ≤ 400 * (2 : ℝ) ^ (-147 : ℤ) := by gcongr <;> [norm_num; omega]
+      calc _ ≤ 400 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * o.factor := by gcongr
+        _ ≤ 400 * (2 : ℝ) ^ (-147 : ℤ) := width_le hf' (by norm_num) (by omega)
         _ ≤ _ := by norm_num
     · cases cosine
       · have V₂ : 64 * E + 9 ≤ V + 10 := by simp only [Bool.false_eq_true, ite_false] at hV'; omega
@@ -588,14 +564,7 @@ theorem hyp_determinism (cosine : Bool) {o : Out} {x : ℚ} (hx : |(x : ℝ)| �
           refine (inv_den_le h₀ hd).trans ?_
           change _ ≤ |sinh _|
           rw [abs_sinh]; exact self_le_sinh_iff.2 (abs_nonneg _)
-        refine lt_of_lt_of_le ?_ s
-        rw [zpow_neg, zpow_natCast, one_div]
-        have : (512 : ℝ) * 2 ^ (64 * E) ≤ 2 ^ (V + 10) := by
-          calc _ = (2 : ℝ) ^ (64 * E + 9) := by rw [pow_add]; norm_num; ring
-            _ ≤ _ := pow_le_pow_right₀ (by norm_num) V₂
-        have P : (0 : ℝ) < 2 ^ (64 * E) := by positivity
-        rw [← div_eq_mul_inv, div_lt_iff₀ (by positivity), inv_mul_eq_div, lt_div_iff₀ P]
-        linarith
+        exact (width_lt V₂).trans_le s
       · refine lt_of_lt_of_le ?_ ((one_le_cosh (x : ℝ)).trans (le_abs_self _))
         calc _ ≤ 400 * (2 : ℝ) ^ (-154 : ℤ) := by gcongr <;> [norm_num; omega]
           _ < 1 := by norm_num
@@ -657,21 +626,13 @@ theorem tanh_determinism {o : Out} {inRange : Bool} (hr : inRange = true → o.f
       rw [h₂, h₃]; norm_num
     refine resolves_far t kernel h₁ (by rw [h₂]; norm_num) ?_ (fun _ => ?_)
     · rw [err]
-      calc _ ≤ 8 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-        _ = 8 * (2 : ℝ) ^ (-((V + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-        _ ≤ 8 * (2 : ℝ) ^ (-147 : ℤ) := by gcongr <;> [norm_num; omega]
-        _ ≤ _ := by norm_num
+      exact (width_le (t := -147) hf' (by norm_num) (by omega)).trans (by norm_num)
     · rw [err]
       refine lt_of_lt_of_le ?_ (tanh_far (x : ℝ))
       have s : 1 / 2 ^ (64 * E) ≤ min |(x : ℝ)| 1 :=
         le_min (inv_den_le h₀ hd) (by rw [div_le_one (by positivity)]; exact one_le_pow₀ (by norm_num))
       refine lt_of_lt_of_le ?_ (div_le_div_of_nonneg_right s (by norm_num))
-      rw [zpow_neg, zpow_natCast, div_div]
-      have : (512 : ℝ) * 2 ^ (64 * E) ≤ 2 ^ (V + 10) := by
-        calc _ = (2 : ℝ) ^ (64 * E + 9) := by rw [pow_add]; norm_num; ring
-          _ ≤ _ := pow_le_pow_right₀ (by norm_num) V₂
-      have P : (0 : ℝ) < 2 ^ (64 * E) := by positivity
-      rw [← div_eq_mul_inv, div_lt_div_iff₀ (by positivity) (by positivity)]
-      linarith
+      have : (0 : ℝ) < 1 / 2 ^ (64 * E) := by positivity
+      linarith [width_lt V₂]
 
 end Libq

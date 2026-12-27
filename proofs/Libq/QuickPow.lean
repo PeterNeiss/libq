@@ -39,7 +39,6 @@ end Machine
 
 /-! ## The exponent -/
 
-set_option maxHeartbeats 2000000 in
 /-- **The exponent's rest**: against e·ln x less k steps of ln 2/4096. -/
 theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| ≤ 2 ^ 33) {l : QuickParts ℝ} (lp : IsDouble l.p)
     (l₁ : |l.a * l.e| ≤ 2.22e-5) (l₂ : |l.r| ≤ 1.1e-7) (l₃ : |l.p + (l.a * l.e + l.r) - y| ≤ 8e-23)
@@ -76,11 +75,7 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
   set z := b.rnd (l.p + w)
   have y₁ := b.rnd_err (e * z)
   set Y := b.rnd (e * z)
-  have eY : |e * z| ≤ 700.001 := by
-    have t := abs_sub_abs_le_abs_sub (e * z) Y
-    rw [abs_sub_comm] at t
-    have : U * |e * z| ≤ 1.1103e-16 * |e * z| := by gcongr
-    linarith
+  have eY : |e * z| ≤ 700.001 := by tri
   have ePw : |e * (l.p + w)| ≤ 700.002 := by
     have k₁ : |e * (z - (l.p + w))| ≤ U * |e * (l.p + w)| + 8589934592 * η := by
       rw [abs_mul]
@@ -97,20 +92,9 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
       _ = U * (|e| * |l.p + w|) + |e| * η := by ring
       _ ≤ 1.1103e-16 * 700.002 + 8589934592 * 1e-60 := by rw [← abs_mul]; gcongr
       _ ≤ _ := by norm_num
-  have wy : |l.p + w - y| ≤ 2.5572e-21 := by
-    have t := abs_add_le (w - S) (l.p + S - y)
-    rw [show w - S + (l.p + S - y) = l.p + w - y by ring] at t
-    linarith
+  have wy : |l.p + w - y| ≤ 2.5572e-21 := by tri
   have ewy : |e * (l.p + w) - e * y| ≤ |e| * 2.5572e-21 := by rw [← mul_sub, abs_mul]; gcongr
-  have X : |e * y - k * C| ≤ 8.46133e-5 := by
-    have t₁ := abs_sub (Y - k * C) (Y - e * y)
-    rw [show Y - k * C - (Y - e * y) = e * y - k * C by ring] at t₁
-    have t₂ := abs_add_le (Y - e * z) (e * z - e * (l.p + w) + (e * (l.p + w) - e * y))
-    rw [show Y - e * z + (e * z - e * (l.p + w) + (e * (l.p + w) - e * y)) = Y - e * y by ring] at t₂
-    have t₃ := abs_add_le (e * z - e * (l.p + w)) (e * (l.p + w) - e * y)
-    have u₁ : U * |e * z| ≤ 1.1103e-16 * 700.001 := by gcongr
-    have u₂ : 2 * U * |Y| ≤ 2 * 1.1103e-16 * 700 := by gcongr
-    linarith
+  have X : |e * y - k * C| ≤ 8.46133e-5 := by tri
   -- the two parts
   have ep : |e * l.p| ≤ 700.002 + |e| * 2.2311e-5 := by
     have t := abs_sub (e * (l.p + w)) (e * w)
@@ -119,16 +103,12 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
     linarith
   set h := b.twoProd e l.p
   unfold DD.val at h₃
-  have uep : U * |e * l.p| ≤ 7.7722e-14 + 2.4772e-21 * |e| := by
-    calc U * |e * l.p| ≤ 1.1103e-16 * (700.002 + |e| * 2.2311e-5) := by gcongr
-      _ ≤ _ := by linarith
+  have uep : U * |e * l.p| ≤ 7.7722e-14 + 2.4772e-21 * |e| := by tri
   have ew : |e * w| ≤ |e| * 2.2311e-5 := by rw [abs_mul]; gcongr
   obtain ⟨y₂, y₃⟩ := rnd_bound b (x := e * w + h.lo) (X := 2.23111e-5 * |e| + 7.78e-14) (by
     have := abs_add_le (e * w) h.lo; linarith)
   set yl := b.rnd (e * w + h.lo)
-  have uy : U * (2.23111e-5 * |e| + 7.78e-14) ≤ 2.4773e-21 * |e| + 1e-29 := by
-    calc _ ≤ 1.1103e-16 * (2.23111e-5 * |e| + 7.78e-14) := by gcongr
-      _ ≤ _ := by linarith
+  have uy : U * (2.23111e-5 * |e| + 7.78e-14) ≤ 2.4773e-21 * |e| + 1e-29 := by tri
   have kl : |(k : ℝ) * ((quickLn : ℚ) : ℝ)| ≤ 4137001 * 3.95e-13 := abs_mul_le K (by norm_num [quickLn, abs_le])
   have kp : |(k : ℝ) * (C - ((lnPart 0 : ℚ) + (quickLn : ℚ)))| ≤ 4137001 * 2.9e-30 := abs_mul_le K parts
   have a₁ : |-(k : ℝ) * ((lnPart 0 : ℚ) : ℝ) + h.hi| ≤ 8.6248e-5 + 2.23112e-5 * |e| := by
@@ -171,7 +151,6 @@ theorem quickPowRest_err (b : Build) {e y : ℝ} (he : IsDouble e) (e₁ : |e| �
 
 /-! ## The kernel -/
 
-set_option maxHeartbeats 1000000 in
 /-- **The quick kernel of x^e**, in every build. -/
 theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) (he : IsDouble e)
     (e₁ : |e| ≤ 2 ^ 33) (hY : |b.quickPowY e (b.quickLogParts x)| ≤ 700) :
@@ -182,7 +161,7 @@ theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 
   set l := b.quickLogParts x
   set k := b.quickExpSteps (b.quickPowY e l)
   set r := b.quickPowRest e l k
-  have hU := U_val; have hη := η_pos
+  have hU := U_val
   -- exp of what the parts stand for, and from there to e·ln x
   obtain ⟨v₁, v₂, v₃, v₄, v₅, v₆, v₇⟩ := quickExpOf_all b (x := r + k * (log 2 / 4096)) r₁ (by
     rw [show r - (r + k * (log 2 / 4096) - k * (log 2 / 4096)) = 0 by ring, abs_zero, hU]; norm_num) k₁
@@ -195,18 +174,9 @@ theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 
   have ae : |v.a * v.e| ≤ v.p * 8.462e-5 := by
     rw [abs_mul, show v.a = v.p from rfl, abs_of_pos p₀]; gcongr; exact v₇
   have vr : |v.r| ≤ 3.1 * U * v.p + 11 * η := v₆
-  have ur : 3.1 * U * v.p ≤ 1e-15 * v.p := by gcongr; rw [hU]; norm_num
-  have rest := abs_add_le (v.a * v.e) v.r
-  refine ⟨p₀.le, w₁, w₂, w₃, w₄.trans (by norm_num), by linarith, ?_⟩
+  refine ⟨p₀.le, w₁, w₂, w₃, w₄.trans (by norm_num), by tri, ?_⟩
   set X := r + k * (log 2 / 4096)
-  have big : exp X ≤ 1.0001 * v.p := by
-    have t := abs_sub_abs_le_abs_sub (exp X) (v.p + (v.a * v.e + v.r))
-    rw [abs_sub_comm (exp X), abs_of_pos (exp_pos _)] at t
-    have t₂ := abs_add_le v.p (v.a * v.e + v.r)
-    rw [abs_of_pos p₀] at t₂
-    have : 0 ≤ U * (|v.r| + |v.a * v.e + v.r|) := by positivity
-    linarith
-  have E₀ := abs_nonneg e
+  have big : exp X ≤ 1.0001 * v.p := by tri
   norm_num at e₁
   have move : |exp X - exp (e * log x)| ≤ (1.96e-20 + 1.005e-20 * |e|) * v.p := by
     have s := abs_exp_sub_one_le (d := e * log x - X) (by rw [abs_sub_comm]; linarith)
@@ -214,15 +184,14 @@ theorem quickPow_near (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 
     rw [eq, abs_neg, abs_mul, abs_of_pos (exp_pos _)]
     rw [abs_sub_comm (e * log x)] at s
     calc _ ≤ (1.0001 * v.p) * (1.002 * (1.93e-20 + 1.002e-20 * |e|)) := by
-          gcongr; refine s.trans ?_; linarith
+          gcongr; refine s.trans ?_; tri
       _ = (1.0001 * 1.002) * ((1.93e-20 + 1.002e-20 * |e|) * v.p) := by ring
       _ ≤ _ := by
           have : 0 ≤ |e| * v.p := by positivity
           linarith
   have t := abs_add_le (v.p + (v.a * v.e + v.r) - exp X) (exp X - exp (e * log x))
   rw [sub_add_sub_cancel] at t
-  have : 0 ≤ |e| * v.p := by positivity
-  linarith
+  tri
 
 /-- Where the code takes the kernel's answer, the exponent is within `ddPow_result`'s range. -/
 theorem quickPow_range (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) (he : IsDouble e)
@@ -236,10 +205,6 @@ theorem quickPow_range (b : Build) {x e : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^
     have := log_two_gt_d9; have := log_two_lt_d9
     rw [abs_of_pos (by linarith)]; linarith
   have m := abs_mul_le K c
-  have t := abs_sub (r + k * (log 2 / 4096)) (r + k * (log 2 / 4096) - e * log x)
-  rw [sub_sub_cancel] at t
-  have t₂ := abs_add_le r (k * (log 2 / 4096))
-  norm_num at e₁
-  linarith
+  tri
 
 end Libq

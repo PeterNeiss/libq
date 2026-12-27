@@ -178,7 +178,6 @@ theorem exactSqrtRoot_eq (b : Build) {dyadic : Bool} {i N D : ℕ} (h : ExactSqr
       have : (n : ℝ) ≤ 2 ^ 53 := T₁.trans (T₃.trans (by norm_num))
       exact_mod_cast this
     have hU := U_val
-    have ηs : η ≤ 1 / 10 ^ 60 := by have := η_le_200; norm_num at this ⊢; linarith
     -- what is read, and its root
     have near : |√(b.rnd X) - √X| ≤ 0.2504 := by
       rcases Nat.eq_zero_or_pos x with z | p
@@ -187,19 +186,17 @@ theorem exactSqrtRoot_eq (b : Build) {dyadic : Bool} {i N D : ℕ} (h : ExactSqr
       have r : |b.rnd X - X| ≤ 1.0001 * U * X := by
         have := b.rnd_err X
         rw [abs_of_nonneg X₀] at this
-        rw [hU] at *; norm_num at *; linarith
+        tri
       refine (sqrt_near (by linarith) r (by rw [hU]; norm_num)).trans ?_
       calc 0.5006 * (1.0001 * U) * √X ≤ 0.5006 * (1.0001 * U) * 2 ^ 52 := by gcongr
         _ ≤ _ := by rw [hU]; norm_num
     have near' : |s - √(b.rnd X)| ≤ 0.5001 := by
       have r := b.rnd_err √(b.rnd X)
       rw [← es, abs_of_nonneg (sqrt_nonneg _)] at r
-      have := (abs_le.1 near).2
-      rw [hU] at r; norm_num at *; linarith
-    have ⟨a₁, a₂⟩ := abs_le.1 near
+      tri
     have ⟨a₃, a₄⟩ := abs_le.1 near'
-    refine fin n₁ ?_ (Int.le_floor.2 (by push_cast; linarith))
-    have : ⌊s⌋ < (n : ℤ) + 2 := Int.floor_lt.2 (by push_cast; linarith)
+    refine fin n₁ ?_ (Int.le_floor.2 (by push_cast; tri))
+    have : ⌊s⌋ < (n : ℤ) + 2 := Int.floor_lt.2 (by push_cast; tri)
     omega
 
 /-! ## The index -/
@@ -269,8 +266,7 @@ theorem exactSqrtIndex_eq (b : Build) (m : Mode) {dyadic : Bool} {i N D : ℕ} (
     have below : ((i * N : ℕ) : ℝ) < (((n + 1) * (n + 1) * D : ℕ) : ℝ) := by
       have : i * N < (n + 1) * (n + 1) * D := by
         have := Nat.mul_le_mul_right D (Nat.succ_le_of_lt s₂)
-        rw [Nat.succ_mul] at this
-        rw [← dm, mul_comm D x]; omega
+        tri
       exact_mod_cast this
     push_cast at strict below
     have T₁ : ((n : ℤ) : ℝ) < √((i * N : ℕ) / D : ℝ) := by
@@ -384,7 +380,6 @@ theorem exactSqrt_determinism {o : Out} {inRange : Bool} {x : ℚ} (hx : 0 ≤ x
       have e : (n + 1) * (n + 1) - X = (((n + 1) * (n + 1) * D - i * N : ℤ) : ℝ) / D := by rw [eX]; push_cast; field_simp
       rw [e]; refine unit _ ?_; rw [← e]; nlinarith
     set δ : ℝ := 1 / (8 * D * (M + 1)) with hδ
-    have δ₀ : 0 < δ := by positivity
     have δD : δ * (8 * (M + 1)) = 1 / D := by rw [hδ]; field_simp
     have a₁ : n + δ < T := by nlinarith
     have a₂ : T + δ < n + 1 := by nlinarith

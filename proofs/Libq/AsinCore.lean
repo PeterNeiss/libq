@@ -128,18 +128,12 @@ theorem asinQ_err {S : ℕ} (hS : 24 ≤ S) (hS' : S ≤ 8192) {u : ℤ} {X du :
     exact mul_le_mul this i' (by positivity) (by positivity)
   have a₃ : |X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s'))| ≤ 1 / 2 * (1 + du + 1 / P) * 0.7701 := by
     rw [abs_div, abs_of_pos (by positivity : 0 < s * s' * (s + s')), div_eq_mul_one_div, abs_mul]
-    have : |P * (1 - X ^ 2) - m| ≤ 1 + du + 1 / P := by
-      rw [abs_sub_comm, show P * (1 - X ^ 2) = (1 - X ^ 2) * P by ring]; exact dm
+    have : |P * (1 - X ^ 2) - m| ≤ 1 + du + 1 / P := by tri
     have := mul_le_mul hX this (abs_nonneg _) (by norm_num)
     exact mul_le_mul this i₃ (by positivity) (by positivity)
   have tq : |(t : ℝ) - X / s * P| ≤ 3 + 1.6 * du := by
     have : |(t : ℝ) - X / s * P| ≤ |(t : ℝ) - u * r / P| + (|e₁ * (1 + ρ) / s'| + |X * (P * ρ) / s'|
-        + |X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s'))|) := by
-      calc _ = |((t : ℝ) - u * r / P) + ((u : ℝ) * r / P - X / s * P)| := by congr 1; ring
-        _ ≤ |(t : ℝ) - u * r / P| + |(u : ℝ) * r / P - X / s * P| := abs_add_le _ _
-        _ ≤ _ := by
-          rw [split]; gcongr
-          exact (abs_add_le _ _).trans (by gcongr; exact abs_add_le _ _)
+        + |X * (P * (1 - X ^ 2) - m) / (s * s' * (s + s'))|) := by tri
     have : du * (2.7 / P) ≤ 2.7 / 16777216 := by
       calc du * (2.7 / P) ≤ 1 * (2.7 / P) := by gcongr
         _ ≤ _ := by rw [one_mul, div_eq_mul_one_div, div_eq_mul_one_div 2.7]; gcongr

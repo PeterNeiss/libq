@@ -68,12 +68,7 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
     rw [abs_le]; constructor <;> linarith
   change (b.quickLogBOf c (b.quickLogParts x)).Near _ _ _
   set v := b.quickLogParts x
-  have P : |v.p| ≤ 695 := by
-    have t := abs_add_le (v.p + (v.a * v.e + v.r) - log x) (log x - (v.a * v.e + v.r))
-    rw [show v.p + (v.a * v.e + v.r) - log x + (log x - (v.a * v.e + v.r)) = v.p by ring] at t
-    have := abs_sub (log x) (v.a * v.e + v.r)
-    have := abs_add_le (v.a * v.e) v.r
-    norm_num at *; linarith
+  have P : |v.p| ≤ 695 := by tri
   obtain ⟨p₁, p₂, p₃, p₄, p₅⟩ := b.twoProd_spec h₁ cn.ok.hi
   have ae : |v.a * c.hi * v.e| ≤ 2.22e-5 * (1.00001 * M) := by
     rw [show v.a * c.hi * v.e = v.a * v.e * c.hi by ring]; exact abs_mul_le h₅ ch
@@ -93,16 +88,13 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
   set q := b.rnd (v.p * c.lo + (b.twoProd v.p c.hi).lo) with hq
   have q₃ := abs_sub_abs_le_abs_sub q (v.p * c.lo + (b.twoProd v.p c.hi).lo)
   have r₁ := b.rnd_err (v.r * c.hi + q)
-  have r₂ := abs_add_le (v.r * c.hi) q
   set r := b.rnd (v.r * c.hi + q) with hr
-  have r₃ := abs_sub_abs_le_abs_sub r (v.r * c.hi + q)
   have s₁ : |(v.p + (v.a * v.e + v.r) - log x) * c.val| ≤ 8e-23 * (1.00001 * M) := abs_mul_le h₇ cv
   have s₂ : |log x * (c.val - 1 / lnB ten)| ≤ 694 * (3 / 2 ^ 105) := abs_mul_le lx cn.err
   have A' := abs_add_le ((b.rnd (v.a * c.hi) - v.a * c.hi) * v.e) (v.a * c.hi * v.e)
   rw [show (b.rnd (v.a * c.hi) - v.a * c.hi) * v.e + v.a * c.hi * v.e = b.rnd (v.a * c.hi) * v.e by ring] at A'
-  have size : |r| ≤ 1.1001e-7 * M := by rw [hU] at *; norm_num at *; linarith
   have low := abs_add_le (b.rnd (v.a * c.hi) * v.e) r
-  have low' : |b.rnd (v.a * c.hi) * v.e + r| ≤ 2.2312e-5 * M := by rw [hU] at *; norm_num at *; linarith
+  have low' : |b.rnd (v.a * c.hi) * v.e + r| ≤ 2.2312e-5 * M := by tri
   have total : |(b.twoProd v.p c.hi).hi + (b.rnd (v.a * c.hi) * v.e + r) - log x / lnB ten| ≤ 5.08e-21 * M := by
     have split : (b.twoProd v.p c.hi).hi + (b.rnd (v.a * c.hi) * v.e + r) - log x / lnB ten
         = ((b.twoProd v.p c.hi).val - v.p * c.hi) + (b.rnd (v.a * c.hi) - v.a * c.hi) * v.e + (r - (v.r * c.hi + q))
@@ -110,10 +102,7 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
           + log x * (c.val - 1 / lnB ten) - (v.r * c.lo + v.a * v.e * c.lo) := by
       unfold DD.val; ring
     rw [split]
-    refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add
-      ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)) le_rfl)) le_rfl))
-      (abs_add_le _ _)).trans ?_)
-    rw [hU] at *; linarith
+    tri
   refine ⟨p₁, b.rnd_double _, b.rnd_double _, h₄.trans (by norm_num), ?_, ?_⟩
   · refine low'.trans ?_
     rw [hM]; split_ifs <;> norm_num
@@ -121,8 +110,7 @@ theorem quickLogBParts_near (b : Build) (ten : Bool) {x : ℝ} (hx : IsDouble x)
       + U * (|r| + |b.rnd (v.a * c.hi) * v.e + r|) ≤ _
     have : 5.08e-21 * M + U * (1.1001e-7 * M + 2.2312e-5 * M) ≤ if ten then 3.4e-21 else 1.1e-20 := by
       rw [hM, hU]; split_ifs <;> norm_num
-    have : U * (|r| + |b.rnd (v.a * c.hi) * v.e + r|) ≤ U * (1.1001e-7 * M + 2.2312e-5 * M) := by gcongr
-    linarith
+    tri
 
 /-! ## The call -/
 
@@ -185,9 +173,8 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
       calc _ ≤ 78 * 2 ^ bits.size * (2 : ℝ) ^ (-a.scale) := by gcongr
         _ = _ := by rw [← split]; ring
     refine resolves_far t kernel (holds (4 * W) (by omega) (by omega)) (show a.error ≠ 2 ^ 64 - 1 by rw [ae]; omega) ?_ (fun hb => ?_)
-    · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) := by gcongr
-        _ = 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]; ring
-        _ ≤ 78 * (2 : ℝ) ^ (-67 : ℤ) := by gcongr <;> [norm_num; omega]
+    · calc _ ≤ 78 * (2 : ℝ) ^ (-((4 * W + 10 : ℕ) : ℤ)) * o.factor := by gcongr
+        _ ≤ 78 * (2 : ℝ) ^ (-67 : ℤ) := width_le hf' (by norm_num) (by omega)
         _ ≤ _ := by norm_num
     · have far := log_far hx h1 (hd hb)
       rw [abs_div, abs_of_pos lp, lt_div_iff₀ lp]
@@ -196,13 +183,12 @@ theorem logB_determinism (ten : Bool) {o : Out} {x : ℚ} (hx : 0 < x) {bits W :
         _ < 1 / 2 ^ 65 := by norm_num
         _ ≤ _ := far
   · obtain ⟨h₀, hc, dx, h₁, h₂⟩ := hqu hb
-    have ηs : η ≤ 1e-60 := by have := η_le_200; norm_num at this ⊢; linarith
     clear hW' hf' hq x₁ x₂ hf
     have near := fun b : Build => quickLogBParts_near b ten dx (le_trans (by gcongr <;> norm_num) x₃) (x₄.trans (by gcongr <;> norm_num))
     refine ⟨h₀, hc, fun b => ⟨_, _, near b, ?_, ((near b).pair b).trans ?_, h₂⟩⟩
     · refine le_trans ?_ h₁
-      rw [U_val]; split_ifs <;> norm_num at * <;> linarith
+      rw [U_val]; split_ifs <;> norm_num at * <;> tri
     · refine le_trans ?_ (mul_le_mul_of_nonneg_left h₁ (by norm_num))
-      split_ifs <;> norm_num at * <;> linarith
+      split_ifs <;> norm_num at * <;> tri
 
 end Libq

@@ -77,15 +77,7 @@ theorem ddMul_hi (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) :
         _ ≤ _ := by linarith
     · calc _ ≤ (0.999999 * |x.hi|) * (0.999999 * |y.hi|) := by linarith
         _ ≤ _ := by gcongr
-  have s₁ := abs_sub_abs_le_abs_sub (b.ddMul x y).val (x.val * y.val)
-  have s₂ := abs_sub_abs_le_abs_sub (x.val * y.val) (b.ddMul x y).val
-  rw [abs_sub_comm] at s₂
-  have XY := mul_nonneg (abs_nonneg x.hi) (abs_nonneg y.hi)
-  have hη := η_pos
-  obtain ⟨v₁, v₂⟩ := v
-  rw [UU_val] at h₂
-  rw [U_val] at a₁ a₂
-  constructor <;> linarith
+  tri
 
 /-- sin r and cos r − 1 in double-double. -/
 theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.01229) (hv : |r.val| ≤ 0.012281) :
@@ -94,8 +86,6 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
       ∧ (0.98 * |r.hi| - 40 * η ≤ |(b.fullSin r z).hi| ∧ |(b.fullCos z).hi| ≤ 0.0063 * |r.hi| + 40 * η) := by
   intro z
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   have v₂ : |r.val ^ 2| ≤ 0.00015083 := by
     rw [abs_pow]; calc _ ≤ (0.012281 : ℝ) ^ 2 := by gcongr
       _ ≤ _ := by norm_num
@@ -110,17 +100,15 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
   have tail : ∀ {g G P E : ℝ}, |G| ≤ P → |g - G| ≤ E * U → P ≤ 0.0014 → 0 ≤ E → E ≤ 0.01 → ∀ {E' : ℝ},
       0.00015084 * (E + 2.1 * P) + 1e-20 ≤ E' → |b.rnd (z.hi * g) - r.val ^ 2 * G| ≤ E' * U := by
     intro g G P E h₁ h₂ h₃ h₄ h₅ E' h₆
-    have P₀ := (abs_nonneg G).trans h₁
     have e₁ := b.rnd_err (z.hi * g)
     have g₃ : |g| ≤ P + E * U := by have := abs_sub_abs_le_abs_sub g G; linarith
     have m₁ := abs_mul_le zh' g₃
     have m₂ := abs_mul_le zh h₁
     have m₃ := abs_mul_le zh' h₂
-    have split : b.rnd (z.hi * g) - r.val ^ 2 * G = (b.rnd (z.hi * g) - z.hi * g) + z.hi * (g - G) + (z.hi - r.val ^ 2) * G := by
-      ring
+    have split : b.rnd (z.hi * g) - r.val ^ 2 * G = (b.rnd (z.hi * g) - z.hi * g) + z.hi * (g - G) + (z.hi - r.val ^ 2) * G := by tri
     rw [split]
     refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    rw [hU] at *; norm_num at *; linarith
+    tri
   have w₁ := tail g₁ g₂ (by norm_num) (by norm_num) (by norm_num) (E' := 1.228e-7) (by norm_num)
   have w₂ := tail f₁ f₂ (by norm_num) (by norm_num) (by norm_num) (E' := 8.592e-7) (by norm_num)
   set G := polyFrom (fun k => ((sinA k : ℚ) : ℝ)) (r.val ^ 2) 3 3 with hG
@@ -169,7 +157,6 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
   have t₂ := t₁.mul b s₃ (E := 0.31 / 2 ^ 106) (abs_mul_le hv v₂) a₃ (by norm_num)
   set y₁ := b.ddMul r z
   set y₂ := b.ddMul y₁ p₃
-  have H := abs_nonneg r.hi
   have hs := Build.η_le_slack
   have y₃ : |y₂.hi| ≤ 2.6e-5 * |r.hi| + 20 * η := by
     have k₁ := (ddMul_hi b hr hz.ok).1
@@ -177,12 +164,12 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
     have k₃ : |p₃.hi| ≤ 0.16668 := (s₃.hi_le a₃).trans (by norm_num)
     have k₄ : |r.hi| * |z.hi| ≤ |r.hi| * 0.000150831 := by gcongr
     have k₅ : |y₁.hi| * |p₃.hi| ≤ |y₁.hi| * 0.16668 := by gcongr
-    linarith
-  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hr t₂.ok (Build.leads_of (by linarith)) (by
+    tri
+  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hr t₂.ok (Build.leads_of (by tri)) (by
     have : |r.hi| ≤ |r.hi + y₂.hi| + |y₂.hi| := by
       calc |r.hi| = |(r.hi + y₂.hi) - y₂.hi| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
-    linarith)
+    tri)
   set o := b.ddAddBig r y₂ with ho
   have hfull : b.fullSin r z = o := rfl
   have hcos : b.fullCos z = b.ddMul z q₃ := rfl
@@ -202,7 +189,7 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
     refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
     have e := t₂.err
     rw [UU_val] at o₂
-    norm_num at *; linarith
+    tri
   · have S : r.val ^ 2 * (-(1 / 2) + r.val ^ 2 * (1 / 24 + r.val ^ 2 * F)) = cosSum 7 r.val - 1 := by
       rw [← cosSum_polyFrom 7, polyFrom, polyFrom, polyFrom, hF, sq, cosA, cosA, cosA]
       norm_num [Nat.factorial]; ring
@@ -234,16 +221,16 @@ theorem fullParts_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.0
       have j₃ := j₁.hi_le
       have j₄ := abs_sub_abs_le_abs_sub z.val (r.val * r.val)
       have j₅ : |r.val * r.val| ≤ 0.0122811 * |r.hi| := by
-        have : |r.val| ≤ 1.000001 * |r.hi| := by have := hr.val_le; rw [hU] at this; linarith
-        exact (abs_mul_le hv this).trans (by linarith)
+        have : |r.val| ≤ 1.000001 * |r.hi| := by have := hr.val_le; tri
+        exact (abs_mul_le hv this).trans (by tri)
       have j₆ : |r.hi| * |r.hi| ≤ 0.01229 * |r.hi| := by gcongr
       change |z.val - _| ≤ _ at j₂
       change |z.hi| ≤ _ * |z.val| at j₃
       rw [UU_val] at j₂
       rw [hU] at j₃
-      linarith [abs_nonneg z.val]
+      tri [abs_nonneg z.val]
     have k₄ : |z.hi| * |q₃.hi| ≤ |z.hi| * 0.50002 := by gcongr
-    linarith
+    tri
 
 /-- The table's values with the series: `x + (x·cm + y·sr)`, where `q` is the second product. -/
 theorem fullRotate_err (b : Build) {x y cm sr q : DD ℝ} {A B C S H : ℝ} (hx : x.Near A (1.0001 / 2 ^ 105))
@@ -253,28 +240,22 @@ theorem fullRotate_err (b : Build) {x y cm sr q : DD ℝ} {A B C S H : ℝ} (hx 
     (s₁ : 0.98 * H - 40 * η ≤ |sr.hi|) (c₁ : |cm.hi| ≤ 0.0063 * H + 40 * η) :
     (b.ddAddBig x (b.ddAdd (b.ddMul x cm) q)).Ok
       ∧ |(b.ddAddBig x (b.ddAdd (b.ddMul x cm) q)).val - (A + (A * C + B * S))| ≤ 183 / 2 ^ 106 := by
-  have hη := η_pos
   have hs := Build.η_le_slack
-  have hη' := η_le_200
   have hp := hx.mul b hc (E := 177.01 / 2 ^ 106) hA hC (by norm_num)
   have x₁ : |x.hi| ≤ 1.00001 := (hx.hi_le hA).trans (by norm_num)
   have p₁ : |(b.ddMul x cm).hi| ≤ 0.00631 * H + 60 * η := by
     have h := (ddMul_hi b hx.ok hc.ok).1
     have : |x.hi| * |cm.hi| ≤ 1.00001 * |cm.hi| := by gcongr
-    linarith [abs_nonneg cm.hi]
+    tri [abs_nonneg cm.hi]
   have p₂ : |(b.ddMul x cm).hi| ≤ 7.7e-5 := (hp.hi_le (abs_mul_le hA hC)).trans (by norm_num)
   have q₃ : |q.hi| ≤ 0.012291 := (hq.hi_le (abs_mul_le hB hS)).trans (by norm_num)
   set p := b.ddMul x cm
-  have t₁ : |p.hi| ≤ |p.hi + q.hi| + |q.hi| := by
-    calc |p.hi| = |(p.hi + q.hi) - q.hi| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-  have t₂ : |q.hi| ≤ |p.hi + q.hi| + |p.hi| := by
-    calc |q.hi| = |(p.hi + q.hi) - p.hi| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
+  have t₁ : |p.hi| ≤ |p.hi + q.hi| + |q.hi| := by tri
+  have t₂ : |q.hi| ≤ |p.hi + q.hi| + |p.hi| := by tri
   have far : |p.hi| + |q.hi| ≤ 1000 * |p.hi + q.hi| + Build.slack := by
     rcases hyz with h | h
     · rw [h, abs_zero, zero_mul, mul_zero, zero_add] at q₁
-      linarith [abs_nonneg (p.hi + q.hi)]
+      tri [abs_nonneg (p.hi + q.hi)]
     · have : 0.02449 * |sr.hi| ≤ |y.hi| * |sr.hi| := by gcongr
       linarith [abs_nonneg (p.hi + q.hi)]
   obtain ⟨o₁, o₂⟩ := b.ddAdd_err hp.ok hq.ok far
@@ -293,11 +274,9 @@ theorem fullRotate_err (b : Build) {x y cm sr q : DD ℝ} {A B C S H : ℝ} (hx 
     rcases hxz with h | h
     · have : x.hi = 0 := by rw [h]
       rw [this, zero_add, abs_zero]
-      exact ⟨.inr (.inl rfl), by linarith [abs_nonneg o.hi]⟩
+      exact ⟨.inr (.inl rfl), by tri [abs_nonneg o.hi]⟩
     · have h₁ := hx.le_hi h
-      have h₃ : |x.hi| ≤ |x.hi + o.hi| + |o.hi| := by
-        calc |x.hi| = |(x.hi + o.hi) - o.hi| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have h₃ : |x.hi| ≤ |x.hi + o.hi| + |o.hi| := by tri
       exact ⟨.inl (by linarith), by linarith⟩
   obtain ⟨r₁, r₂⟩ := b.ddAddBig_err hx.ok o₁ last.1 last.2
   refine ⟨r₁, ?_⟩

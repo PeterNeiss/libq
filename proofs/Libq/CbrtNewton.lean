@@ -51,53 +51,34 @@ theorem ddAdd_hi_cancel (b : Build) {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (h₁
   set H := b.rnd (h + w)
   have σ : x.val + y.val = D + (t.hi + t.lo) := by rw [t₂']; unfold DD.val; ring
   have lows : |x.lo + y.lo| ≤ U * (|x.hi| + |y.hi|) := (abs_add_le _ _).trans (by linarith [hx.small, hy.small])
-  have T₁ : |t.hi| ≤ 1.0001 * (U * (|x.hi| + |y.hi|)) := by
-    have : U * |x.lo + y.lo| ≤ 1.2e-16 * |x.lo + y.lo| := by gcongr
-    have := abs_nonneg (x.lo + y.lo)
-    linarith
   set M := |x.hi| + |y.hi|
-  have UD₀ : 0 ≤ U * |D| := by positivity
-  have Th₀ : 0 ≤ U * |t.hi| := by positivity
-  have UUD₀ : 0 ≤ U * (U * |D|) := by positivity
-  have UUM₀ : 0 ≤ U * (U * M) := by positivity
   have a₁ := abs_add_le D t.hi
   have U₁ : U * |D + t.hi| ≤ U * |D| + U * |t.hi| := by rw [← mul_add]; gcongr
-  have U₂ : U * |t.hi| ≤ U * (1.0001 * (U * M)) := by gcongr
   have z : |h - D| ≤ |t.hi| + |h - (D + t.hi)| := by
     calc |h - D| = |t.hi + (h - (D + t.hi))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
   have g : |t.hi - r| ≤ |h - (D + t.hi)| + |r - (h - D)| := by
     calc |t.hi - r| = |-(h - (D + t.hi)) - (r - (h - D))| := by congr 1; ring
       _ ≤ _ := (abs_sub _ _).trans (by rw [abs_neg])
-  have UUD : U * (U * |D|) ≤ 1.2e-16 * (U * |D|) := by gcongr
-  have Uη : U * η ≤ 0.001 * η := by gcongr; linarith
-  have U₃ : U * |h - D| ≤ U * (|t.hi| + (U * |D| + U * |t.hi| + η)) := by gcongr; linarith
-  have U₄ : U * (U * |t.hi|) ≤ 1.2e-16 * (U * |t.hi|) := by gcongr
-  have g' : |t.hi - r| ≤ 1.0001 * (U * |D|) + 2.0001 * (U * |t.hi|) + 3 * η := by linarith
-  have U₅ : U * |t.hi - r| ≤ U * (1.0001 * (U * |D|) + 2.0001 * (U * |t.hi|) + 3 * η) := by gcongr
   have lb : |l| ≤ 1.0002 * (U * |D|) + 2.001 * (U * |t.hi|) + 5 * η := by
     calc |l| = |(t.hi - r) + (l - (t.hi - r))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
-  have U₆ : U * |t.lo| ≤ U * (U * |t.hi|) := by gcongr
-  have a₂ := abs_add_le l t.lo
+      _ ≤ _ := by tri
   have U₇ : U * |l + t.lo| ≤ U * (1.0002 * (U * |D|) + 2.001 * (U * |t.hi|) + 5 * η) + U * |t.lo| := by
-    rw [← mul_add]; gcongr; linarith
+    rw [← mul_add]; gcongr; tri
   -- h + w against the sum
   have near : |h + w - (x.val + y.val)| ≤ 1.0005 * (U * (U * M)) + 3.1 * (U * (U * |D|)) + 4 * η := by
     have e : h + w - (x.val + y.val) = (w - (l + t.lo)) + (l - (t.hi - r)) - (r - (h - D)) := by rw [σ]; ring
     rw [e]
     refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    linarith
+    tri
   have U₈ : U * |h + w| ≤ U * (|x.val + y.val| + |h + w - (x.val + y.val)|) := by
     gcongr
     calc |h + w| = |(x.val + y.val) + (h + w - (x.val + y.val))| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-  have U₉ : U * |h + w - (x.val + y.val)| ≤ 1.2e-16 * |h + w - (x.val + y.val)| := by gcongr
-  have sv := mul_nonneg U₀.le (abs_nonneg (x.val + y.val))
   calc |H - (x.val + y.val)| = |(H - (h + w)) + (h + w - (x.val + y.val))| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _
-    _ ≤ _ := by linarith
+    _ ≤ _ := by tri
 
 theorem isDouble_ulp {x : ℝ} (h : IsDouble x) (hx : 2 ^ (-950 : ℤ) ≤ |x|) : IsDouble (U * |x|) := by
   obtain ⟨M, t, hM, -, rfl⟩ := h
@@ -125,15 +106,11 @@ theorem twoProd_ok (b : Build) {x y : ℝ} (hx : IsDouble x) (hy : IsDouble y) (
   have r := b.rnd_err_result (x := x * y) ((zpow_le_zpow_right₀ (by norm_num) (by norm_num)).trans h)
   have big : 2 ^ (-950 : ℤ) ≤ |b.rnd (x * y)| := by
     have n := b.rnd_err_normal (x := x * y) ((zpow_le_zpow_right₀ (by norm_num) (by norm_num)).trans h)
-    have t : |x * y| ≤ |b.rnd (x * y)| + |b.rnd (x * y) - x * y| := by
-      calc |x * y| = |b.rnd (x * y) - (b.rnd (x * y) - x * y)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
     have e : (2 : ℝ) ^ (-950 : ℤ) ≤ 2 ^ (-1 : ℤ) * 2 ^ (-900 : ℤ) := by
       rw [← zpow_add₀ (by norm_num)]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
     have e' : (2 : ℝ) ^ (-1 : ℤ) = 1 / 2 := by norm_num
     rw [e'] at e
-    have := abs_nonneg (x * y)
-    rw [U_val] at n; linarith
+    tri
   have d := isDouble_ulp (b.rnd_double (x * y)) big
   change |b.rnd (x * y - b.rnd (x * y))| ≤ U * |b.rnd (x * y)|
   rw [abs_le] at r ⊢
@@ -163,9 +140,7 @@ theorem fullCbrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-700 : ℤ
     have hi := l₁.hi_le
     set Y := b.leanCbrt x
     set c := cbrt x.val
-    have c₁ : |Y.val| ≤ |c| + |Y.val - c| := by
-      calc |Y.val| = |c + (Y.val - c)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have c₁ : |Y.val| ≤ |c| + |Y.val - c| := abs_left_le _ _
     have c₀ := abs_nonneg c
     have h₀ := abs_nonneg Y.hi
     have v₀ := abs_nonneg Y.val

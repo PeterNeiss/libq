@@ -933,9 +933,7 @@ theorem ddDiv_wide' {x y : DD ℝ} (hx : x.Ok) (hy : y.Ok) (x₀ : 2 ^ (-800 : �
     calc |x.hi - p.hi| = |-(q * y.hi - x.hi) - (p.hi - q * y.hi)| := by congr 1; ring
       _ ≤ _ := abs_sub _ _
       _ ≤ _ := by rw [abs_neg, hU] at *; linarith
-  have a₂ : |x.hi| ≤ |p.hi| + |x.hi - p.hi| := by
-    calc |x.hi| = |p.hi + (x.hi - p.hi)| := by congr 1; ring
-      _ ≤ _ := abs_add_le _ _
+  have a₂ : |x.hi| ≤ |p.hi| + |x.hi - p.hi| := abs_left_le _ _
   have d₁ : IsDouble (x.hi - p.hi) := hx.hi.sub_of_le p₁ (by rw [hU] at *; linarith) (by rw [hU] at *; linarith)
   rw [b.rnd_eq d₁]
   have a₃ := (b.sum_err d₁ p₂.neg).1

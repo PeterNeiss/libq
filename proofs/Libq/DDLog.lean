@@ -189,9 +189,7 @@ theorem logRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (x₀ : 0 < x.hi) :
   rw [shape]
   have Nv : N.val = f.val - c := by rw [o₂]; unfold DD.val; rw [fh]; ring
   rw [fh, abs_of_nonneg d₀, abs_of_pos (by linarith : 0 < c), UU_val] at q₂
-  have fv : |f.val - d| ≤ 1.7e-16 := by
-    have : f.val - d = f.lo := by unfold DD.val; rw [fh]; ring
-    rw [this]; rw [hU] at fl'; linarith
+  have fv : |f.val - d| ≤ 1.7e-16 := by tri
   obtain ⟨a₁, a₂⟩ := abs_le.1 fv
   obtain ⟨a₃, a₄⟩ := abs_le.1 φf
   obtain ⟨a₅, a₆⟩ := abs_le.1 n₁
@@ -239,17 +237,14 @@ theorem logRest_err (b : Build) {x : DD ℝ} (hx : x.Ok) (x₀ : 0 < x.hi) :
   refine ⟨t₁, φ₁, φ₂, small, ?_⟩
   set S := (b.ddDiv N D).val
   have Sb : |S| ≤ 0.00263 := by
-    have h₁ : |S * D.val| ≤ |N.val| + |S * D.val - N.val| := by
-      calc |S * D.val| = |N.val + (S * D.val - N.val)| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
+    have h₁ : |S * D.val| ≤ |N.val| + |S * D.val - N.val| := by tri
     have h₂ := o₁.val_le
     rw [hU] at h₂
     rw [abs_mul, abs_of_pos (by linarith [Dv.1] : 0 < D.val)] at h₁
     have h₃ : |S| * 1.49 ≤ |S| * D.val := by gcongr; exact Dv.1
     norm_num at t₂; linarith
   have key : |S * (φ + c) - (φ - c)| ≤ 0.104 / 2 ^ 106 := by
-    have e : S * (φ + c) - (φ - c) = (S * D.val - N.val) - S * (D.val - (f.val + c)) - S * (f.val - φ) + (f.val - φ) := by
-      rw [Nv]; ring
+    have e : S * (φ + c) - (φ - c) = (S * D.val - N.val) - S * (D.val - (f.val + c)) - S * (f.val - φ) + (f.val - φ) := by tri
     have h₁ : |S * (D.val - (f.val + c))| ≤ 0.00263 * (2.01 * (1 / 2 ^ 106) * (d + c)) := abs_mul_le Sb q₂
     have h₂ : |S * (f.val - φ)| ≤ 0.00263 * η := abs_mul_le Sb φf
     rw [e]
@@ -307,15 +302,12 @@ theorem atanh_terms_lip {x y : ℝ} (hx : |x| ≤ 0.002613) (hy : |y| ≤ 0.0026
     (abs_mul_le hp hq).trans (by norm_num)
   have three : ∀ {p q r : ℝ}, |p| ≤ 6.827769e-6 → |q| ≤ 6.827769e-6 → |r| ≤ 6.827769e-6 → |p * q * r| ≤ 4e-16 := fun hp hq hr =>
     (abs_mul_le (two hp hq) hr).trans (by norm_num)
-  have t₁ := abs_le.1 xx; have t₂ := abs_le.1 yy; have t₃ := abs_le.1 xy
   have q₁ := abs_le.1 (two xx xx); have q₂ := abs_le.1 (two xx xy); have q₃ := abs_le.1 (two xx yy)
   have q₄ := abs_le.1 (two xy yy); have q₅ := abs_le.1 (two yy yy)
   have r₁ := abs_le.1 (three xx xx xx); have r₂ := abs_le.1 (three xx xx xy); have r₃ := abs_le.1 (three xx xx yy)
   have r₄ := abs_le.1 (three xx xy yy); have r₅ := abs_le.1 (three xx yy yy); have r₆ := abs_le.1 (three xy yy yy)
   have r₇ := abs_le.1 (three yy yy yy)
-  rw [abs_le]
-  constructor <;> linarith [t₁.1, t₁.2, t₂.1, t₂.2, t₃.1, t₃.2, q₁.1, q₁.2, q₂.1, q₂.2, q₃.1, q₃.2, q₄.1, q₄.2, q₅.1, q₅.2,
-    r₁.1, r₁.2, r₂.1, r₂.2, r₃.1, r₃.2, r₄.1, r₄.2, r₅.1, r₅.2, r₆.1, r₆.2, r₇.1, r₇.2]
+  tri
 
 /-- The lean kernel's tail, 2·(atanh s − s) in double. -/
 theorem leanAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0026121) :
@@ -337,26 +329,19 @@ theorem leanAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   set p := s.hi
   set g := b.horner b.atanhCoef z 3 1
   set G := polyFrom (fun k => ((atanhA k : ℚ) : ℝ)) (p * p) 3 1 with hG
-  have P := abs_nonneg p
   have z₃ : |z| ≤ 6.8236e-6 := by have := abs_sub_abs_le_abs_sub z (p * p); rw [hU] at z₂; linarith
   have g₃ : |g| ≤ 0.333336 := by have := abs_sub_abs_le_abs_sub g G; rw [hU] at g₂; linarith
   have pz := abs_mul_le (le_refl |p|) z₃
   have c₁ := b.rnd_err (p * z)
   set c := b.rnd (p * z)
-  have c₂ : |c - p * z| ≤ 6.8237e-6 * U * |p| + η := by rw [hU] at *; linarith
+  have c₂ : |c - p * z| ≤ 6.8237e-6 * U * |p| + η := by tri
   have q : |c * g - p * (p * p) * G| ≤ 2.385e-8 * U ∧ |c * g| ≤ 2.275e-6 * |p| + η := by
     have m₁ := abs_mul_le c₂ g₃
     have m₂ := abs_mul_le (abs_mul_le (le_refl |p|) z₂) g₃
     have m₃ := abs_mul_le (abs_mul_le (le_refl |p|) pp) g₂
     have m₄ := abs_mul_le pz g₃
-    have s₁ : |c * g - p * (p * p) * G| ≤ |(c - p * z) * g| + |p * (z - p * p) * g| + |p * (p * p) * (g - G)| := by
-      calc _ = |(c - p * z) * g + p * (z - p * p) * g + p * (p * p) * (g - G)| := by congr 1; ring
-        _ ≤ _ := (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)
-    have s₂ : |c * g| ≤ |(c - p * z) * g| + |p * z * g| := by
-      calc _ = |(c - p * z) * g + p * z * g| := by congr 1; ring
-        _ ≤ _ := abs_add_le _ _
     rw [hU] at *
-    constructor <;> linarith
+    constructor <;> tri
   obtain ⟨q₁, q₂⟩ := q
   have y₁ := b.rnd_err (c * g)
   have y₂ := abs_sub_abs_le_abs_sub (b.rnd (c * g)) (c * g)
@@ -364,7 +349,7 @@ theorem leanAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
     have := (b.rnd_double (c * g)).mul_zpow (k := 1) (by norm_num)
     rwa [zpow_one, mul_comm] at this
   have ta : |t| = 2 * |b.rnd (c * g)| := by change |2 * b.rnd (c * g)| = _; rw [abs_mul, abs_two]
-  have t₁ : |t| ≤ 1e-5 * |p| + 10 * η := by rw [ta]; rw [hU] at *; linarith
+  have t₁ : |t| ≤ 1e-5 * |p| + 10 * η := by rw [ta]; tri
   refine ⟨dt, ?_, t₁, by rw [ta]; rw [hU] at *; linarith⟩
   have S : p * (p * p) * G = p ^ 3 / 3 + p ^ 5 / 5 + p ^ 7 / 7 := by
     rw [hG, polyFrom_eq]; norm_num [Finset.sum_range_succ, atanhA]; ring
@@ -479,9 +464,7 @@ theorem leanLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
       norm_num at q'
       rw [hU] at p₄; linarith
     · have := one e
-      have : |a.hi| ≤ |a.hi + l.hi| + |l.hi| := by
-        calc |a.hi| = |(a.hi + l.hi) - l.hi| := by congr 1; ring
-          _ ≤ _ := abs_sub _ _
+      have : |a.hi| ≤ |a.hi + l.hi| + |l.hi| := by tri
       rw [hU] at p₄; linarith
   have k₂ : Leads p.hi (2 * s.hi) := by
     by_cases hh : m ≠ 0 ∨ 0.0077 ≤ |c|
@@ -567,12 +550,7 @@ theorem leanLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
     unfold DD.val at *; linear_combination p₂ + q₂
   rw [split]
   have tri : ∀ x₁ x₂ x₃ x₄ x₅ x₆ x₇ x₈ x₉ y₁ y₂ : ℝ, |x₁ + x₂ + x₃ + x₄ + x₅ + x₆ + x₇ + x₈ + x₉ + y₁ + y₂|
-      ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| + |x₇| + |x₈| + |x₉| + |y₁| + |y₂| := fun x₁ x₂ x₃ x₄ x₅ x₆ x₇ x₈ x₉ y₁ y₂ => by
-    rw [abs_le]
-    constructor <;> linarith [le_abs_self x₁, le_abs_self x₂, le_abs_self x₃, le_abs_self x₄, le_abs_self x₅, le_abs_self x₆,
-      le_abs_self x₇, le_abs_self x₈, le_abs_self x₉, le_abs_self y₁, le_abs_self y₂, neg_le_abs x₁, neg_le_abs x₂,
-      neg_le_abs x₃, neg_le_abs x₄, neg_le_abs x₅, neg_le_abs x₆, neg_le_abs x₇, neg_le_abs x₈, neg_le_abs x₉,
-      neg_le_abs y₁, neg_le_abs y₂]
+      ≤ |x₁| + |x₂| + |x₃| + |x₄| + |x₅| + |x₆| + |x₇| + |x₈| + |x₉| + |y₁| + |y₂| := by clear * -; intros; tri
   refine (tri _ _ _ _ _ _ _ _ _ _ _).trans ?_
   rw [hU] at *
   linarith only [c₁, c₂, c₃, c₄, c₅, c₆, g₁, mLl, a₃, mE, lE, t₁, hη, hη', M]
@@ -582,8 +560,6 @@ theorem leanLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
 theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0026121) :
     (b.fullAtanh s).Near (log ((1 + s.val) / (1 - s.val)) / 2) (0.035 / 2 ^ 106) := by
   have hU := U_val
-  have hη := η_pos
-  have hη' := η_le_200
   have hsl := Build.η_le_slack
   have v₂ : |s.val ^ 2| ≤ 6.82307e-6 := by
     rw [abs_pow]; calc _ ≤ (0.0026121 : ℝ) ^ 2 := by gcongr
@@ -605,11 +581,9 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
     have m₁ := abs_mul_le zh' g₃
     have m₂ := abs_mul_le zh g₁
     have m₃ := abs_mul_le zh' g₂
-    have split : b.rnd (z.hi * g) - s.val ^ 2 * G = (b.rnd (z.hi * g) - z.hi * g) + z.hi * (g - G) + (z.hi - s.val ^ 2) * G := by
-      ring
+    have split : b.rnd (z.hi * g) - s.val ^ 2 * G = (b.rnd (z.hi * g) - z.hi * g) + z.hi * (g - G) + (z.hi - s.val ^ 2) * G := by tri
     rw [split]
-    refine (abs_add_le _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
-    rw [hU] at *; norm_num at *; linarith
+    tri
   have i₁ : (b.ddInv 5).Near (1 / 5) (0.2001 / 2 ^ 105) := by
     have := ddInv_near b (n := 5) (by norm_num); push_cast at this; exact this.le (by norm_num)
   have i₂ : (b.ddInv 3).Near (1 / 3) (0.3334 / 2 ^ 105) := by
@@ -637,12 +611,11 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
     have k₃ : |p₃.hi| ≤ 0.33335 := (s₃.hi_le a₃).trans (by norm_num)
     have k₄ : |s.hi| * |z.hi| ≤ |s.hi| * 6.8231e-6 := by gcongr
     have k₅ : |y₁.hi| * |p₃.hi| ≤ |y₁.hi| * 0.33335 := by gcongr
-    linarith
-  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hs t₂.ok (Build.leads_of (by linarith)) (by
+    tri
+  obtain ⟨o₁, o₂⟩ := b.ddAddBig_err hs t₂.ok (Build.leads_of (by tri)) (by
     have : |s.hi| ≤ |s.hi + y₂.hi| + |y₂.hi| := by
-      calc |s.hi| = |(s.hi + y₂.hi) - y₂.hi| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    linarith)
+      tri
+    tri)
   refine ⟨o₁, ?_⟩
   have S : s.val + s.val * s.val ^ 2 * (1 / 3 + s.val ^ 2 * (1 / 5 + s.val ^ 2 * G)) = atanhSum 6 s.val := by
     rw [hG, polyFrom_eq]
@@ -658,8 +631,7 @@ theorem fullAtanh_err (b : Build) {s : DD ℝ} (hs : s.Ok) (hv : |s.val| ≤ 0.0
   refine (abs_sub _ _).trans ((add_le_add (abs_add_le _ _) le_rfl).trans ?_)
   rw [abs_mul (1 / 2 : ℝ), abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
   have e := t₂.err
-  rw [UU_val] at o₂
-  norm_num at *; linarith
+  tri
 
 /-- **The full sum**: every step in double-double. -/
 theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInput m s l c) :
@@ -830,12 +802,7 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
     have g₀ : 0 ≤ g / 2 ^ 106 := (abs_nonneg _).trans hs
     refine (abs_log_le (small.trans (le_trans (by gcongr) (by norm_num : 2.0065 * ((7 : ℝ) / 2 ^ 106) ≤ _)))).trans ?_
     linarith
-  have near : |v - log x| ≤ E + P / 2 ^ 106 * |m| + 2.012 * (g / 2 ^ 106) := by
-    rw [hx, logs]
-    calc _ = |(v - (m * log 2 + log c + log ((1 + σ) / (1 - σ)))) + (log ((1 + σ) / (1 - σ)) - log ((1 + τ) / (1 - τ)))| := by
-          congr 1; ring
-      _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := add_le_add hv move
+  have near : |v - log x| ≤ E + P / 2 ^ 106 * |m| + 2.012 * (g / 2 ^ 106) := by tri
   -- |m| from the result
   have l₁ := log_two_gt_d9
   have φl : |log φ| ≤ 0.4056 := by
@@ -853,25 +820,17 @@ theorem logOf_shift {v m c φ σ x E P h : ℝ} (hφ : 0.7499 ≤ φ) (hφ' : φ
     exact abs_le.2 ⟨h₂, h₁⟩
   have M := abs_nonneg m
   have mb : |m| * log 2 ≤ |log x| + 0.4056 := by
-    have : |m * log 2| ≤ |log x| + |log φ| := by
-      calc _ = |log x - log φ| := by rw [hx]; congr 1; ring
-        _ ≤ _ := abs_sub _ _
+    have : |m * log 2| ≤ |log x| + |log φ| := by tri
     rw [abs_mul, abs_of_pos (by linarith : 0 < log 2)] at this
     linarith
   have m₁ : 0.6931471 * |m| ≤ |m| * log 2 := by rw [mul_comm]; gcongr; linarith
-  have x₁ : |log x| ≤ |v| + |v - log x| := by
-    calc _ = |v - (v - log x)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-  have v₁ : |v| ≤ |h| + |h - v| := by
-    calc _ = |h - (h - v)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
+  have x₁ : |log x| ≤ |v| + |v - log x| := by tri
+  have v₁ : |v| ≤ |h| + |h - v| := by tri
   rw [hU] at hh
   have Pm : P / 2 ^ 106 * |m| ≤ 1e-30 * |m| := by
     gcongr; rw [div_le_iff₀ (by positivity)]; norm_num; linarith
   have top : g / 2 ^ 106 ≤ 7 / 2 ^ 106 := by gcongr
-  have m₂ : |m| ≤ 1.4428 * |h| + 0.5853 := by
-    generalize g / (2 : ℝ) ^ 106 = G at *
-    norm_num at top; linarith [abs_nonneg v]
+  have m₂ : |m| ≤ 1.4428 * |h| + 0.5853 := by tri
   have : P / 2 ^ 106 * |m| ≤ P / 2 ^ 106 * (1.4428 * |h| + 0.5853) := by gcongr
   have e₁ : 1.444 * P / 2 ^ 106 * |h| = 1.444 * (P / 2 ^ 106 * |h|) := by ring
   have e₂ : (2.012 * g + 0.001 + 0.59 * P) / 2 ^ 106 = 2.012 * (g / 2 ^ 106) + 0.001 / 2 ^ 106 + 0.59 * (P / 2 ^ 106) := by ring
@@ -908,9 +867,7 @@ theorem logInput_of (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤
   · have : |m| ≤ 101 := abs_le.2 mr
     rw [← Int.cast_abs]
     exact le_trans (by exact_mod_cast this : ((|m| : ℤ) : ℝ) ≤ 101) (by norm_num)
-  · have := abs_sub_abs_le_abs_sub (b.ddLogRest x).val ((x.val / 2 ^ m - (b.logPoint x.hi : ℝ) / 128)
-      / (x.val / 2 ^ m + (b.logPoint x.hi : ℝ) / 128))
-    norm_num at r₅ this r₄ ⊢; linarith
+  · tri
   · rw [h.2]; norm_num
   · have φ₀ : 0 < x.val / 2 ^ m := by linarith
     rw [← log_zpow, ← log_mul P.ne' φ₀.ne']
@@ -929,14 +886,12 @@ theorem leanLog_err (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤
     have : (96 : ℝ) ≤ (b.logPoint x.hi : ℤ) := by exact_mod_cast j₁
     linarith
   have hi := o₁.hi_near
-  have U₀ := U_pos
   rw [UU_val] at o₂
   refine (logOf_shift (E := 1.25e-7 * U) (P := 14.5) r₂ r₃ c₁ r₄ (g := 0.07) (by norm_num) r₅ e
     (by rw [show (14.5 : ℝ) / 2 ^ 106 = 14.5 * (1 / 2 ^ 106) by ring]; exact o₂)
-    (hi.trans (by gcongr; linarith)) (by rw [U_val]; norm_num) (by norm_num) (by norm_num)).trans ?_
+    (hi.trans (by gcongr; tri)) (by rw [U_val]; norm_num) (by norm_num) (by norm_num)).trans ?_
   change _ ≤ _ + _ * |(b.leanLogOf _ _ _).hi|
-  have H := abs_nonneg (b.leanLogOf (Machine.logScale x.hi) (b.ddLogRest x) (b.logTable (b.logPoint x.hi).toNat)).hi
-  rw [U_val]; linarith
+  tri
 
 /-- **The full kernel** for 2^-100 ≤ x ≤ 2^100, in every build. -/
 theorem fullLog_err (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤ x.hi) (h₂ : x.hi ≤ 2 ^ 100) :
@@ -951,11 +906,9 @@ theorem fullLog_err (b : Build) {x : DD ℝ} (hx : x.Ok) (h₁ : 1 / 2 ^ 100 ≤
     have : (96 : ℝ) ≤ (b.logPoint x.hi : ℤ) := by exact_mod_cast j₁
     linarith
   have hi := o₁.hi_near
-  have U₀ := U_pos
   refine (logOf_shift (E := 3.5 / 2 ^ 106) (P := 7.8) r₂ r₃ c₁ r₄ (g := 0.07) (by norm_num) r₅ e o₂
-    (hi.trans (by gcongr; linarith)) (by norm_num) (by norm_num) (by norm_num)).trans ?_
+    (hi.trans (by gcongr; tri)) (by norm_num) (by norm_num) (by norm_num)).trans ?_
   change _ ≤ _ + _ * |(b.fullLogOf _ _ _).hi|
-  have H := abs_nonneg (b.fullLogOf (Machine.logScale x.hi) (b.ddLogRest x) (b.logTable (b.logPoint x.hi).toNat)).hi
-  linarith
+  tri
 
 end Libq

@@ -25,8 +25,6 @@ theorem quickExp2_near (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   obtain ⟨-, -, -, -, k₇, r₁, r₂⟩ := quickExp2_all b hx hx'
   change |(b.pairOf (b.quickExp2Parts x)).val - _| ≤ 6.5e-20 * (b.quickExp2Parts x).p + 30 * η at k₇
   change |(b.quickExp2Parts x).r| ≤ 3.1 * U * (b.quickExp2Parts x).p + 11 * η at r₁
-  have hU := U_val
-  have hη := η_pos
   have tiny := tiny_η
   have av : (b.quickExp2Parts x).a = (b.quickExp2Parts x).p := rfl
   set v := b.quickExp2Parts x
@@ -35,16 +33,14 @@ theorem quickExp2_near (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   have qv : 6e-20 * v.p ≤ qRel * v.p := by gcongr
   rw [mul_comm (log 2) x]
   have ae : |v.a * v.e| ≤ v.p * 8.462e-5 := by rw [av, abs_mul, abs_of_pos v₀]; gcongr
-  have w := abs_add_le (v.a * v.e) v.r
-  refine ⟨⟨k₁, k₂, k₃, k₄.trans (by norm_num), by rw [hU] at r₁; linarith, k₆⟩, v₀.le, ?_⟩
+  refine ⟨⟨k₁, k₂, k₃, k₄.trans (by norm_num), by tri, k₆⟩, v₀.le, ?_⟩
   unfold Machine.ddExpBound
   rw [ite_eq_left rfl]
   have a₁ := prod_ge b 32 q₀ v₀.le
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
-  have p₀ : 0 ≤ b.prod 32 qRel v.p + τ := by rw [hU] at a₁; linarith
+  have p₀ : 0 ≤ b.prod 32 qRel v.p + τ := by tri
   have a₂ := rnd_ge b p₀
-  rw [hU] at *
-  exact ⟨by linarith, k₇.trans (by linarith)⟩
+  tri
 
 /-- At a whole number the first precision of the integer path has the exact power, so what the code recognises there
 (`known_powers`) is an answer from the table, as `exp2_determinism` asks. -/

@@ -33,7 +33,6 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
     obtain ⟨a₁, a₂⟩ := b.rnd_between (x := p) (by linarith)
     obtain ⟨c₁, c₂⟩ := b.rnd_between (x := q) (by linarith)
     have a₀ : 1 / 2 ≤ b.rnd p := by rw [hU] at a₁; linarith
-    have c₀ : 1 / 2 ≤ b.rnd q := by rw [hU] at c₁; linarith
     have m₀ : 1 / 2 ≤ j * b.rnd p := by nlinarith
     obtain ⟨m₁, m₂⟩ := b.rnd_between (x := j * b.rnd p) (by linarith)
     have hjp : (1 : ℝ) ≤ j * p := by nlinarith
@@ -47,7 +46,7 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
         _ ≤ j * (p * (1 + U)) * (1 + U) := by gcongr
         _ ≤ _ := by rw [hU]; linarith
     have q₀ : (0 : ℝ) < q := by linarith
-    have r₀ : 0 < b.rnd q := by linarith
+    have r₀ : 0 < b.rnd q := by tri
     set y : ℝ := j * p / q with hy
     have yq : y * q = j * p := by rw [hy]; field_simp
     have y₀ : 1 / 2 ^ 64 ≤ y := by
@@ -65,16 +64,11 @@ theorem inputDouble_err4 (b : Build) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) (hq' 
         _ ≤ y * q * ((1 + 3.002 * U) * (1 - U)) := by rw [yq]; gcongr; rw [hU]; norm_num
         _ = y * (1 + 3.002 * U) * (q * (1 - U)) := by ring
         _ ≤ _ := by gcongr
-    have d₀ : (2 : ℝ) ^ (-1022 : ℤ) ≤ b.rnd (j * b.rnd p) / b.rnd q := by
-      refine tiny.trans (le_trans ?_ d₁)
-      rw [hU]; norm_num at y₀ ⊢; linarith
+    have d₀ : (2 : ℝ) ^ (-1022 : ℤ) ≤ b.rnd (j * b.rnd p) / b.rnd q := by tri
     obtain ⟨e₁, e₂⟩ := b.rnd_between d₀
     unfold Machine.inputDouble
     generalize b.rnd (j * b.rnd p) / b.rnd q = d at *
-    have x₀ : 0 < b.rnd d := by
-      have : 0 < d := lt_of_lt_of_le (by positivity) d₀
-      rw [hU] at e₁; linarith
-    have y₁ : 0 < y := lt_of_lt_of_le (by positivity) y₀
+    have x₀ : 0 < b.rnd d := by tri
     rw [abs_of_pos x₀, abs_le]
     rw [hU] at *
     norm_num at *
@@ -237,9 +231,7 @@ theorem decide_of_fp' (b : Build) {o : Out} (ho : o.Small) {v bound y : ℝ} (hv
   have ends : ∀ n : ℤ, |(n : ℝ) * 2 ^ (-a.scale) - y| ≤ 2 * a.error * 2 ^ (-a.scale) → o.exactIndex n a.scale = j := fun n h => by
     rw [o.exactIndex_eq]
     refine (b.fpDecide_sound ho hv hb hr ?_ hj).symm
-    calc |v - n * 2 ^ (-a.scale)| = |(v - y) - (n * 2 ^ (-a.scale) - y)| := by congr 1; ring
-      _ ≤ _ := abs_sub _ _
-      _ ≤ _ := by linarith
+    tri
   have lo := ends (a.value - a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
   have hi := ends (a.value + a.error) (by push_cast at l₁ l₂ ⊢; rw [abs_le]; constructor <;> nlinarith)
   unfold Out.decide

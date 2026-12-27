@@ -82,10 +82,9 @@ theorem ddExp_near (b : Build) (size : DdExpSize) {X : DD ℝ} (r₁ : X.Ok) (X�
     have v₀ : 0 ≤ (b.leanExp X).hi := le_trans (by positivity) k₂
     rw [s₄, zero_mul, add_zero] at K₁ ⊢
     refine ⟨k₁, k₂, k₃.trans (add_le_add (mul_le_mul_of_nonneg_right ?_ v₀) le_rfl), le_rfl, ?_, K₁, ?_⟩
-    · have : 3.03 / 2 ^ 106 * M ≤ 3.03 / 2 ^ 106 * 701 := by gcongr
-      rw [hU] at s₁ ⊢; norm_num at *; linarith
+    · tri
     · rw [hU] at s₁; norm_num at s₁ ⊢; linarith
-    · have := U_pos; linarith
+    · tri
   · obtain ⟨k₁, k₂, k₃, -⟩ := fullExp_err b r₁ X₁
     have v₀ : 0 ≤ (b.fullExp X).hi := le_trans (by positivity) k₂
     have r : 3 / 2 ^ 106 * M ≤ size.Red true * M := by gcongr
@@ -100,7 +99,6 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
   unfold ddExpAttemptBound
   dsimp only
   have hU := U_val
-  have hη := η_pos
   have tiny := tiny_η
   set X := b.ddRead (x : ℝ) rd with hX
   have X₁ : |X.hi| ≤ 701 := by
@@ -120,7 +118,6 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
   set v := ddExpValue b x rd full
   have v₀ : 0 < v.hi := lt_of_lt_of_le (by positivity) k₂
   have va : |v.hi| = v.hi := abs_of_pos v₀
-  have Kv : 0 ≤ K * v.hi := mul_nonneg (le_trans (by positivity) K₀) v₀.le
   -- the bound as the code rounds it
   have base : 0.999 * (K * v.hi) + 990 * η ≤ b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi := by
     unfold Machine.ddExpBound
@@ -128,24 +125,19 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
     have rel : 0.9999 * K - 3 * η ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M))
         ∧ 0 ≤ (if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M)) := by
       split_ifs with h
-      · rw [hK, h, zero_mul, add_zero]; exact ⟨by linarith, A₀⟩
+      · rw [hK, h, zero_mul, add_zero]; exact ⟨by tri, A₀⟩
       · have ft : full = true := by cases full <;> [exact absurd s₄ h; rfl]
         have M₀ : 0 ≤ M := by linarith
         have a₁ := prod_ge b 31 R₀ M₀
         have RM : 0 ≤ size.Red full * M := by positivity
-        have p₀ : 0 ≤ size.Rel full + b.prod 31 (size.Red full) M := by
-          have h₁ := η_le_200
-          have h₂ : 19.41 / 2 ^ 106 ≤ size.Rel full := by rw [ft]; exact s₂
-          have : 0 ≤ size.Red full * M * (1 - U) := by rw [hU]; linarith
-          norm_num at h₁ h₂; linarith
+        have p₀ : 0 ≤ size.Rel full + b.prod 31 (size.Red full) M := by tri
         have a₂ := rnd_ge b p₀
         refine ⟨?_, b.rnd_nonneg p₀⟩
-        rw [hK]; rw [hU] at *; linarith
+        rw [hK]; tri
     obtain ⟨e₁, e₂⟩ := rel
     set R := if size.Red full = 0 then size.Rel full else b.rnd (size.Rel full + b.prod 31 (size.Red full) M)
     have a₃ := prod_ge b 32 e₂ v₀.le
     have a₄ : (0.9999 * K - 3 * η) * v.hi ≤ R * v.hi := by gcongr
-    have t₀ : (0 : ℝ) ≤ 1 / 2 ^ 500 := by positivity
     -- 3η of the relative bound is far below it
     have small : 3 * η * v.hi ≤ 1e-6 * (K * v.hi) := by
       rw [← mul_assoc]
@@ -153,21 +145,21 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
       have h₁ := η_le_200
       norm_num at h₁ K₀; linarith
     generalize (1 : ℝ) / 2 ^ 500 = τ at *
-    have q₀ : 0 ≤ b.prod 32 R v.hi + τ := by rw [hU] at a₃; linarith
+    have q₀ : 0 ≤ b.prod 32 R v.hi + τ := by tri
     have a₅ := rnd_ge b q₀
-    rw [hU] at *; linarith
+    tri
   have total := ddInputBound_ge b rd (x := X.hi) (slope := |v.hi|) (abs_nonneg _)
     (bound := b.ddExpBound (size.Rel full) (size.Red full) X.hi v.hi) (by
       have h₁ := η_le_200
       have h₂ : 1000 * η ≤ 1e-6 * K := by norm_num at h₁ K₀ ⊢; linarith
       have h₄ : 1000 * η * v.hi ≤ 1e-6 * K * v.hi := by gcongr
-      rw [va]; linarith)
+      rw [va]; tri)
   rw [va] at total
   have q₀ : 0 ≤ ((rd.rel : ℚ) : ℝ) * |X.hi| := (abs_nonneg _).trans r₂
   set ρ := ((rd.rel : ℚ) : ℝ) * |X.hi| with hρ
   have ρv : 0 ≤ ρ * v.hi := by positivity
   rw [va]
-  refine ⟨k₁, by linarith, ?_⟩
+  refine ⟨k₁, by tri, ?_⟩
   · -- e^X against the result, and the input's error
     have ηv : η ≤ 1e-9 * v.hi := by
       have e : η * 2 ^ 60 = 2 ^ (-1015 : ℤ) := by
@@ -195,15 +187,13 @@ theorem ddExp_result (b : Build) (size : DdExpSize) {x : ℚ} (hx : |(x : ℝ)| 
         _ ≤ _ := by gcongr; norm_num
     calc |v.val - exp x| = |(v.val - exp X.val) + (exp X.val - exp x)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
 
 /-- The quick kernel's bound as the code rounds it covers its error, and its low part's rounding. -/
 theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 700) (h₁ : 6e-20 ≤ qRel) :
     5 * U * |(b.quickExp x).lo| ≤ b.ddExpBound qRel 0 x (b.quickExp x).hi
       ∧ |(b.quickExp x).val - exp x| ≤ 1.2 * b.ddExpBound qRel 0 x (b.quickExp x).hi := by
   obtain ⟨-, -, k₃, k₄, k₅⟩ := quickExp_err b hx hx'
-  have hU := U_val
-  have hη := η_pos
   have tiny := tiny_η
   have v₀ : 0 < (b.quickExp x).hi := lt_of_lt_of_le (by positivity) k₃
   set v := (b.quickExp x).hi
@@ -213,10 +203,9 @@ theorem quickExp_bound (b : Build) {x qRel : ℝ} (hx : IsDouble x) (hx' : |x| �
   rw [ite_eq_left rfl]
   have a₁ := prod_ge b 32 q₀ v₀.le
   generalize (1 : ℝ) / 2 ^ 500 = τ at *
-  have p₀ : 0 ≤ b.prod 32 qRel v + τ := by rw [hU] at a₁; linarith
+  have p₀ : 0 ≤ b.prod 32 qRel v + τ := by tri
   have a₂ := rnd_ge b p₀
-  rw [hU] at *
-  constructor <;> linarith
+  tri
 
 /-- `quick_kernel<fp_exp>::limit`: half a notch less the bound of a value with the high part v, and the margin. -/
 def Machine.expPartsLimit {α : Type} [Field α] [LinearOrder α] (b : Machine α) (qc v : α) : α :=
@@ -225,12 +214,7 @@ def Machine.expPartsLimit {α : Type} [Field α] [LinearOrder α] (b : Machine �
 /-- It leaves the bound that `parts_answer` asks for, of a kernel within `K` relatively. -/
 theorem partsLimit_le (b : Build) {v f qc K : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (K₀ : 0 ≤ K) (h : 1.07 * K * f ≤ qc) :
     b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((K * v + 40 * η) * f) - 1.01 / 2 ^ 41 := by
-  have hU := U_val
-  have hη := η_pos
-  have ηs : η ≤ 1 / 2 ^ 200 := by
-    have : (1 : ℝ) / 2 ^ 500 ≤ 1 / 2 ^ 200 := one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
-    have := tiny_η.trans this
-    linarith
+  have ηs : η ≤ 1 / 2 ^ 200 := by tri
   have ηf : η * f ≤ 1 / 10 ^ 20 := by
     calc η * f ≤ 1 / 2 ^ 200 * 2 ^ 128 := by gcongr
       _ ≤ _ := by norm_num
@@ -242,9 +226,7 @@ theorem partsLimit_le (b : Build) {v f qc K : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 �
   rw [mul_neg, abs_neg, abs_of_nonneg q₀, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2 - 1 / 2 ^ 40)] at a
   unfold Machine.expPartsLimit
   rw [mul_neg] at r ⊢
-  rw [hU] at r
-  norm_num at r a ηs ηf ⊢
-  linarith
+  tri
 
 theorem expPartsLimit_le (b : Build) {v f qc : ℝ} (v₀ : 0 ≤ v) (f₀ : 0 ≤ f) (f₁ : f ≤ 2 ^ 128) (h : 8.99e-20 * f ≤ qc) :
     b.expPartsLimit qc v ≤ 1 / 2 - 1.0002 * ((8.4e-20 * v + 40 * η) * f) - 1.01 / 2 ^ 41 :=
@@ -391,10 +373,8 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       have hU := U_pos
       have : |b.expValue size.N (rd.double b x)| ≤ expAttemptBound b size x rd * (1 / U) := by
         rw [mul_one_div, le_div_iff₀ hU]; linarith
-      have := (abs_le.1 k₄).1
       have := le_abs_self (b.expValue size.N (rd.double b x))
-      linarith
-    have B₀ : 0 < expAttemptBound b size x rd := lt_of_lt_of_le (by positivity) k₂
+      tri
     have sc : (2 : ℝ) ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (n - 130) = 1 / 2 ^ 138 := by
       rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]
       have : -((V + 8 + KMax : ℕ) : ℤ) + ((n - 130 : ℕ) : ℤ) = -138 := by omega
@@ -404,8 +384,7 @@ theorem exp_determinism {o : Out} {x : ℚ} (hx : |(x : ℝ)| ≤ 700) {Mag E KM
       _ = 1.5 * (2 ^ (-((V + 8 + KMax : ℕ) : ℤ)) * 2 ^ (n - 130)) * exp x := by ring
       _ ≤ 1.5 * (1 / 2 ^ 138) * (B * (1 / U + 1.2)) := by rw [sc]; gcongr
       _ ≤ _ := by
-        have : 1.5 * (1 / 2 ^ 138) * (1 / U + 1.2) ≤ 0.05 := by rw [U_val]; norm_num
-        nlinarith
+        tri
   · rcases h with ⟨h₀, full, hs⟩ | ⟨hb, hs⟩ | ⟨hb, hs⟩
     · -- the lean and the full kernel
       exact dd_answer (c := expCall x Mag E KMax W quick) hin (hdd h₀).1 (ddExp_result b ddSize hx (hdd h₀).2.1 full)

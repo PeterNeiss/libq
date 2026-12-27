@@ -106,11 +106,7 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
       generalize ((hornerBound a e Z Dz (n + 1) (j + 1)).2 : ℝ) = E at *
       generalize b.horner c z' (n + 1) (j + 1) = h at *
       generalize polyFrom (fun k => (a k : ℝ)) z (n + 1) (j + 1) = p at *
-      have z₁ : |z'| ≤ Z * (1 + Dz) := by
-        calc |z'| = |z + (z' - z)| := by congr 1; ring
-          _ ≤ |z| + |z' - z| := abs_add_le _ _
-          _ ≤ Z + Dz * Z := add_le_add hz hz'
-          _ = _ := by ring
+      have z₁ : |z'| ≤ Z * (1 + Dz) := by tri
       have mag : |p * z + a j| ≤ P * Z + |(a j : ℝ)| := by
         refine (abs_add_le _ _).trans ?_
         rw [abs_mul]; gcongr
@@ -125,10 +121,7 @@ theorem horner_err (b : Build) {c : ℕ → ℝ} {a e : ℕ → ℚ} {Z Dz : ℚ
       set S := h * z' + c j
       set T := p * z + (a j : ℝ)
       set B := E * Z * (1 + Dz) + P * Z * Dz + |(a j : ℝ)| * e j
-      have hS : |S| ≤ P * Z + |(a j : ℝ)| + B := by
-        calc |S| = |T + (S - T)| := by congr 1; ring
-          _ ≤ |T| + |S - T| := abs_add_le _ _
-          _ ≤ _ := add_le_add mag err
+      have hS : |S| ≤ P * Z + |(a j : ℝ)| + B := by tri
       calc |b.rnd S - T| = |(b.rnd S - S) + (S - T)| := by congr 1; ring
         _ ≤ |b.rnd S - S| + |S - T| := abs_add_le _ _
         _ ≤ (U * |S| + η) + B := add_le_add (b.rnd_err S) err

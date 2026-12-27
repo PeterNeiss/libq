@@ -64,11 +64,8 @@ theorem piTanBound_ge (b : Build) {Rel t : ℝ} (hR : 0 ≤ Rel) :
   have s₁ := rnd_ge b (by linarith : 0 ≤ P + 2 ^ (-500 : ℤ))
   constructor
   · exact b.zpow_le_rnd (by linarith)
-  · generalize (2 : ℝ) ^ (-500 : ℤ) = τ at *
-    rw [hU] at p₁ s₁
-    nlinarith
+  · tri
 
-set_option maxHeartbeats 4000000 in
 /-- **tan on the double tier** of t = j·A/B half turns, for 0 < B < 2^52, where the code does not stop at a pole of its
 quotient: within `pi_tan_double`'s bound, which is at least 2^-51·|tan|; the angle is no pole. -/
 theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 < B) (hB' : B < 2 ^ 52)
@@ -79,7 +76,7 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
         (tan (π * (ja / B)))
       ∧ |tan (π * (ja / B))|
         ≤ 2 ^ 51 * b.piTanBound size.Rel (b.piTanDouble size.NS size.NC (piQuarter ja B).1 (piQuarter ja B).2 B) := by
-  have hU := U_val; have U₀ := U_pos; have hη := η_pos
+  have hU := U_val; have hη := η_pos
   obtain ⟨e2, rb⟩ := piQuarter_spec ja hB
   obtain ⟨d, r₁⟩ := piTrigR_err b hB hB' rb
   set k := (piQuarter ja B).1
@@ -192,7 +189,6 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
     have : |tan Y| ≤ |t| + |t - tan Y| := by
       calc |tan Y| = |t - (t - tan Y)| := by congr 1; ring
         _ ≤ _ := abs_sub _ _
-    have h₁ : |t - tan Y| ≤ 1.2 * bd := by linarith
     have h₂ : U * |t| ≤ bd / 7.99 := by rw [le_div_iff₀ (by norm_num)]; linarith
     rw [hU] at h₂
     norm_num at h₂ ⊢
@@ -449,11 +445,10 @@ theorem piTan_narrow {o : Out} {KMax : ℕ} {num : ℤ} {den near W : ℕ} (hd :
   obtain ⟨-, t₁⟩ := piTan_far hp
   refine ⟨V, hV, hh, ne, ?_⟩
   set y := tan (π * (num / den : ℝ))
-  have y₀ := abs_nonneg y
   have P₁ : (1 : ℝ) ≤ 2 ^ KMax := one_le_pow₀ (by norm_num)
   -- (1 + |t|)² ≤ 2^67·2^(KMax + 1), as |t| ≤ 2^(KMax − 1)
   have sq : (1 + |y|) ^ 2 ≤ 2 ^ 67 * (2 * 2 ^ KMax) := by
-    rw [sq]; exact mul_le_mul small (by linarith) (by linarith) (by positivity)
+    rw [sq]; exact mul_le_mul small (by tri) (by tri) (by positivity)
   have e : (2 : ℝ) ^ KMax * 2 ^ (-((V + KMax + 14 : ℕ) : ℤ)) * 2 ^ ((W : ℤ) - 9) ≤ 2 ^ (-151 : ℤ) := by
     rw [← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]
     exact zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)

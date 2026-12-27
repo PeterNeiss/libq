@@ -386,9 +386,7 @@ theorem rsqrtQ_err {S m : ℕ} (hS : 24 ≤ S) {M : ℝ} (hm : (m : ℝ) = M * 2
   have e₁ : (4 : ℝ) / 2 ^ S = 4 * (1 / 2 ^ S) := by ring
   have e₂ : (0.0625 : ℝ) / 2 ^ S = 0.0625 * (1 / 2 ^ S) := by ring
   have e₃ : (2.7 : ℝ) / 2 ^ S = 2.7 * (1 / 2 ^ S) := by ring
-  have : (0 : ℝ) < 1 / 2 ^ S := by positivity
-  rw [e₁] at last; rw [e₂] at q₁; rw [e₃]
-  linarith
+  tri
 
 /-! ## The scale -/
 
@@ -453,9 +451,7 @@ theorem asinhArg_err {S a : ℕ} (hS : 24 ≤ S) {A : ℝ} (hA : 0 ≤ A) (ha : 
     rw [e]; refine (abs_add_le _ _).trans ?_; linarith
   set C := 1 + A ^ 2 with hC
   have C₁ : 1 ≤ C := by rw [hC]; linarith [sq_nonneg A]
-  have cC : |(c : ℝ) - C * 2 ^ S| ≤ A + 1.001 := by
-    obtain ⟨e₁, e₂⟩ := abs_le.1 aa
-    rw [cv, hC, abs_le]; constructor <;> linarith
+  have cC : |(c : ℝ) - C * 2 ^ S| ≤ A + 1.001 := by tri
   have AC : A + 1.001 ≤ 1.21 * C := by rw [hC]; nlinarith [sq_nonneg (A - 0.42)]
   have c₀ : 2 ^ S ≤ c := Nat.le_add_left _ _
   -- the exponent
@@ -746,10 +742,8 @@ theorem atanhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
   obtain ⟨g₁, g₂, -⟩ := ahypScale_ge bits mag W
   have hS' := ahypScale_le hb' hW'
   have hS : 24 ≤ ahypScale bits mag W := by omega
-  have x₀ := abs_nonneg x
   have hx' : |(x : ℝ)| < 1 := by rw [← Rat.cast_abs]; exact_mod_cast hx
-  have x₀' := abs_nonneg (x : ℝ)
-  have q₀ : 0 < (1 + |x|) / (1 - |x|) := div_pos (by linarith) (by linarith)
+  have q₀ : 0 < (1 + |x|) / (1 - |x|) := div_pos (by tri) (by tri)
   have qe : (((1 + |x|) / (1 - |x|) : ℚ) : ℝ) = (1 + |(x : ℝ)|) / (1 - |(x : ℝ)|) := by push_cast; rfl
   unfold atanhCore
   dsimp only
@@ -759,7 +753,7 @@ theorem atanhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
     rw [qe, le_div_iff₀ (by linarith)]
     have : (2 : ℝ) ^ (-((bits + 1 : ℕ) : ℤ)) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by omega)
     calc _ ≤ 1 * (1 - |(x : ℝ)|) := by gcongr
-      _ ≤ _ := by linarith
+      _ ≤ _ := by tri
   -- 1 − |x| is at least a unit of the denominator
   have far : 1 / (2 : ℝ) ^ bits ≤ 1 - |(x : ℝ)| := by
     have d₀ : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
@@ -788,9 +782,8 @@ theorem atanhCore_spec {bits mag W : ℕ} (hb : 1 ≤ bits) (hb' : 2 * bits + ma
     have : (v.2 : ℝ) + 1 ≤ 2 * ((v.2 / 2 + 1 : ℕ) : ℝ) := by exact_mod_cast this
     linarith
   have near : |((v.1 / 2 : ℤ) : ℝ) - artanh |(x : ℝ)| * 2 ^ S| ≤ ((v.2 / 2 + 1 : ℕ) : ℝ) := by
-    rw [artanh_eq_half_log ⟨by linarith, hx'.le⟩, ← qe]
-    obtain ⟨l₁, l₂⟩ := abs_le.1 l
-    rw [abs_le]; constructor <;> linarith [half.1, half.2]
+    rw [artanh_eq_half_log ⟨by tri, hx'.le⟩, ← qe]
+    tri
   refine coreSpec_of hb hb' ?_ (by omega)
   split_ifs with hn
   · have xn : (x : ℝ) < 0 := by exact_mod_cast hn
