@@ -60,6 +60,13 @@ foreach(test_src ${LIBQ_TEST_SOURCES})
     )
 endforeach()
 
+if(TARGET libq.tests.reference)
+    target_compile_definitions(
+        libq.tests.reference
+        PRIVATE LIBQ_REFERENCE_MD="${PROJECT_SOURCE_DIR}/docs/reference.md"
+    )
+endif()
+
 if(NOT LIBQ_PART STREQUAL "tests")
     # The math accuracy sweep: every result within half a notch.
     add_executable(libq.accuracy accuracy.test.cpp)

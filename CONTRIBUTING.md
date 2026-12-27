@@ -113,7 +113,8 @@ without), and a public one into the smoke tests that should see it.
 
 `tools/` holds the developer tools: the minimax generator, the perf comparison
 scripts below, `symbol_lengths.sh` (how long the names of types are, mangled and
-printed), `units_compile_time.sh` and the [gdb
+printed), `units_compile_time.sh`, `coverage.sh` (the lines of the headers that no
+test runs) and the [gdb
 printers](docs/advanced/diagnostics.md#values-in-gdb). With `LIBQ_BUILD_TOOLS=ON` the
 `tools_check` test keeps them working against the headers.
 

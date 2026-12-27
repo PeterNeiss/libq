@@ -241,4 +241,17 @@ TEST(UnitsTextTest, each_call_sees_the_units_declared_before_it) {
     EXPECT_EQ(units_text_other::parse_dollars("150 ¢").error(), error::unknown_unit);
     EXPECT_EQ(to_string(*units_text_other::parse_dollars("1.5 USD")), "1.50 USD");
 }
+
+TEST(UnitsTextTest, a_denominator_in_parentheses) {
+    using pressures = id<"[0..1000] 1/1000 [kg/(m*s^2)]">;
+    EXPECT_TRUE(parse<pressures>("5 kg/(m*s^2)").value() == 5_q * si::pascal);
+    EXPECT_TRUE(parse<pressures>("5 Pa").value() == 5_q * si::pascal);
+    EXPECT_EQ(parse<pressures>("5 kg/(m*s^2").error(), error::unknown_unit);
+}
+
+TEST(UnitsTextTest, points_print_to_a_stream) {
+    std::ostringstream os;
+    os << point<si::degree_Celsius>(id<"[-50..50] 1/10">{20.5_q});
+    EXPECT_EQ(os.str(), to_string(point<si::degree_Celsius>(id<"[-50..50] 1/10">{20.5_q})));
+}
 } // namespace q::units::units_text_tests

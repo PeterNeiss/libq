@@ -566,3 +566,25 @@ TEST(MdspanTest, raw_accessor_past_int64) {
     EXPECT_DEATH(((void)raw_view<WE, 1>{e.data()}[0].get()), "libq"); // a precondition
 }
 } // namespace wide_raw_tests
+
+namespace reported_store_tests {
+using namespace q;
+
+// An element that does not fit is the call's error; the elements before it are written.
+TEST(MdspanTest, stores_that_may_fail_report) {
+    using wide  = id<"[0..100]">;
+    using small = id<"[0..10]">;
+    std::array<wide, 4>  in{wide{1}, wide{2}, wide{10}, wide{4}};
+    std::array<small, 4> out{};
+    const std::mdspan    from{in.data(), std::extents<int, 2, 2>{}};
+    const std::mdspan    to{out.data(), std::extents<int, 2, 2>{}};
+    const auto           same = [](wide x) { return x; };
+    EXPECT_TRUE(transform_into(from, to, same).has_value());
+    EXPECT_TRUE(out[2] == 10 && out[3] == 4);
+    in[0] = 3;
+    in[1] = 11;
+    EXPECT_EQ(transform_into(from, to, same).error(), error::overflow);
+    EXPECT_TRUE(out[0] == 3 && out[1] == 2);
+    EXPECT_EQ(matrix_product(from, from, to).error(), error::overflow);
+}
+} // namespace reported_store_tests
