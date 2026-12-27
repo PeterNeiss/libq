@@ -168,7 +168,7 @@ namespace q::detail
     I a{abs(f.Num)}, b{f.Den};
     if (bit_width_of(a) <= 64 && bit_width_of(b) <= 64) // the common case: a one-limb Euclid
     {
-      const std::uint64_t an{static_cast<std::uint64_t>(a)}, bn{static_cast<std::uint64_t>(b)}, g{std::gcd(an, bn)};
+      const std::uint64_t an{static_cast<std::uint64_t>(a)}, bn{static_cast<std::uint64_t>(b)}, g{limb::gcd(an, bn)};
       if (g == 1)
         return f;
       const I n{an / g};

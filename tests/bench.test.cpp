@@ -28,6 +28,7 @@
 #include <fstream>
 #include <iostream>
 #include <numeric>
+#include <random>
 #include <stdexcept>
 #include <vector>
 
@@ -1505,6 +1506,88 @@ static void bench_geoalg() {
 #undef LIBQ_GA_GROUP
 }
 
+// A rotor's turn of a vector, R x R̃, the same divided by R's norm (sandwich), and a quotient of complex numbers,
+// against the same formulas in doubles. The results of num are exact: integers, and reduced fractions.
+static void bench_versors() {
+    using q::multivector;
+    using turn_t = id<"[-1..1] 1/1024">;
+    using vec_t  = id<"[-10..10] 1/64">;
+    using int_t  = id<"[-10..10]">;
+    using rotor =
+        multivector<turn_t, id<quantity_key<ga::i, turn_t>>, id<quantity_key<ga::j, turn_t>>, id<quantity_key<ga::k, turn_t>>>;
+    using vector = multivector<id<quantity_key<ga::e1, vec_t>>, id<quantity_key<ga::e2, vec_t>>, id<quantity_key<ga::e3, vec_t>>>;
+    using complex = multivector<int_t, id<quantity_key<ga::i, int_t>>>;
+    struct native_rotor {
+        double s, i, j, k; // j is e₃e₁
+    };
+    constexpr std::size_t              M = 16384; // enough that the branch predictor cannot learn them
+    std::vector<rotor>                 v_r;
+    std::vector<vector>                v_x;
+    std::vector<complex>               v_z;
+    std::vector<native_rotor>          d_r;
+    std::vector<std::array<double, 3>> d_x;
+    std::vector<std::complex<double>>  d_z;
+    std::mt19937_64                    g{1};
+    const auto any = [&](std::int64_t most) { return static_cast<std::int64_t>(g() % static_cast<std::uint64_t>(2 * most + 1)) - most; };
+    const auto turn = [&] { return input<turn_t>(rational{any(1024), 1024}); };
+    const auto step = [&] { return input<vec_t>(rational{any(640), 64}); };
+    const auto whole = [&] { return input<int_t>(rational{any(10), 1}); };
+    const auto dbl = [](const auto& n) { return static_cast<double>(rational{n}); };
+    for (std::size_t n = 0; n < M; ++n) {
+        const turn_t s = turn(), a = turn(), b = turn(), c = turn();
+        const vec_t  x = step(), y = step(), z = step();
+        const int_t  u = whole(), v = whole();
+        v_r.push_back(rotor{s + a * ga::i + b * ga::j + c * ga::k});
+        v_x.push_back(vector{x * ga::e1 + y * ga::e2 + z * ga::e3});
+        v_z.push_back(complex{u + v * ga::i});
+        d_r.push_back({dbl(s), dbl(a), dbl(b), dbl(c)});
+        d_x.push_back({dbl(x), dbl(y), dbl(z)});
+        d_z.emplace_back(dbl(u), dbl(v));
+    }
+    const auto native_rotate = [](const native_rotor& r, const std::array<double, 3>& x) {
+        const double ss = r.s * r.s, ii = r.i * r.i, jj = r.j * r.j, kk = r.k * r.k;
+        const double si = r.s * r.i, sj = r.s * r.j, sk = r.s * r.k, ij = r.i * r.j, ik = r.i * r.k, jk = r.j * r.k;
+        return std::array<double, 3>{(ss + kk - ii - jj) * x[0] + 2 * ((si + jk) * x[1] + (ik - sj) * x[2]),
+                                     (ss + jj - ii - kk) * x[1] + 2 * ((jk - si) * x[0] + (sk + ij) * x[2]),
+                                     (ss + ii - jj - kk) * x[2] + 2 * ((ik + sj) * x[0] + (ij - sk) * x[1])};
+    };
+    const auto native_sandwich = [&](const native_rotor& r, const std::array<double, 3>& x) {
+        const auto   y = native_rotate(r, x);
+        const double w = 1 / (r.s * r.s + r.i * r.i + r.j * r.j + r.k * r.k);
+        return std::array<double, 3>{y[0] * w, y[1] * w, y[2] * w};
+    };
+    // The formulas agree: the largest difference, relative to the vectors' size.
+    double off = 0;
+    for (std::size_t n = 0; n < M; ++n) {
+        const auto want = native_rotate(d_r[n], d_x[n]);
+        const auto got  = q::rotate(v_r[n], v_x[n]).parts();
+        off             = std::max({off,
+                                    std::abs(want[0] - dbl(std::get<0>(got).numerical_value_in(ga::e1))),
+                                    std::abs(want[1] - dbl(std::get<1>(got).numerical_value_in(ga::e2))),
+                                    std::abs(want[2] - dbl(std::get<2>(got).numerical_value_in(ga::e3)))});
+    }
+    if (!(off < 1e-12))
+        throw std::runtime_error{"bench: rotate differs from the formula in doubles"};
+    std::size_t           i = 0;
+    constexpr std::size_t J = M - 1;
+#define LIBQ_VERSOR_GROUP(title, std_expr, num_expr) \
+    {                                                \
+        auto bench = group(title, 50'000);           \
+        bench.run("double", [&] {                    \
+            ++i;                                     \
+            do_not_optimize(std_expr);               \
+        });                                          \
+        bench.run("num, exact", [&] {                \
+            ++i;                                     \
+            do_not_optimize(num_expr);               \
+        });                                          \
+    }
+    LIBQ_VERSOR_GROUP("geometric algebra: rotate, a rotor on a vector", native_rotate(d_r[i & J], d_x[i & J]), q::rotate(v_r[i & J], v_x[i & J]))
+    LIBQ_VERSOR_GROUP("geometric algebra: sandwich, a rotor on a vector", native_sandwich(d_r[i & J], d_x[i & J]), q::sandwich(v_r[i & J], v_x[i & J]))
+    LIBQ_VERSOR_GROUP("geometric algebra: a quotient of complex numbers", d_z[i & J] / d_z[(i * 7) & J], v_z[i & J] / v_z[(i * 7) & J])
+#undef LIBQ_VERSOR_GROUP
+}
+
 //---------------------------------------------------------------------------
 // STL algorithms over 10k elements (per-element rates via batch()).
 //---------------------------------------------------------------------------
@@ -1674,6 +1757,7 @@ int main(int argc, char** argv) {
     bench_range();
     bench_cmath();
     bench_geoalg();
+    bench_versors();
     bench_algorithms();
     if (g_checked_ec != error{}) { // the inputs are in range: no checked row reports
         std::cerr << "a checked row reported: " << error_message(g_checked_ec) << "\n";

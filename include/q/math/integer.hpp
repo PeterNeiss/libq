@@ -538,6 +538,8 @@ namespace q::math
     {
       if constexpr (wide_integer<U>)
         return wide_gcd(a, b);
+      else if constexpr (sizeof(U) == sizeof(std::uint64_t))
+        return limb::gcd(a, b);
       else
         return std::gcd(a, b);
     }

@@ -553,6 +553,24 @@ namespace q
     return grid{i, n};
   }
 
+  namespace detail
+  {
+    // The bound on the denominators of a / b in lowest terms.
+    // Between multiples i·u of a's unit u and j·v of b's unit v it is (i/j)·(u/v): at most den(u/v)·max|j|,
+    // so two values on one notch give at most the divisor's index.
+    // Otherwise p/a over r/b is p·b/(a·r), at most den_bound(a)·num_bound(b).
+    consteval grid_int quotient_den_bound(const grid& a, const grid& b)
+    {
+      // What every value is a multiple of: the value unit, |c| for a point c, 0 for none.
+      const auto unit = [](const grid& g) { return g.Lower == g.Upper ? abs(g.Lower) : g.value_unit(); };
+      const grid_number u{unit(a)}, v{unit(b)};
+      if (u == 0 || v == 0)
+        return den_bound(a) * num_bound(b);
+      const grid_number lo{abs(b.Lower) / v}, hi{abs(b.Upper) / v}; // the indices j, integers
+      return grid_denominator(u / v) * grid_numerator(lo < hi ? hi : lo);
+    }
+  } // namespace detail
+
   template <std::same_as<grid> G>
   [[nodiscard]] consteval std::expected<grid, error> operator/(const G& lhs, const G& rhs)
   {
@@ -560,9 +578,8 @@ namespace q
     // A nonzero point divisor c does the same: N/|c|.
     if (r.Lower == r.Upper && r.Lower != 0 && lhs.Notch != 0)
       return grid{*(lhs.interval() / r), lhs.Notch / abs(r.Lower)};
-    // Any other quotient is continuous: p/a over r/b is p·b/(a·r),
-    // so denominators stay within den_bound(lhs)·num_bound(rhs).
-    const detail::grid_int qd{detail::den_bound(lhs) * detail::num_bound(rhs)};
+    // Any other quotient is continuous, its denominators within detail::quotient_den_bound.
+    const detail::grid_int qd{detail::quotient_den_bound(lhs, rhs)};
     auto continuous = [&](const interval& i) { return detail::bounded_continuous(i, qd); };
     if (!includes(r, 0))
       return continuous(*(lhs.interval() / r));
