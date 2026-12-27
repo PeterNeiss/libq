@@ -27,29 +27,28 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
 using names = std::set<std::string, std::less<>>;
 
 // The names declared in a namespace: its own, not those of the namespaces in it.
-template <std::meta::info Scope>
-void collect(names& out) {
-    template for (constexpr auto m :
-                  std::define_static_array(std::meta::members_of(Scope, std::meta::access_context::unchecked()))) {
-        if constexpr (std::meta::has_identifier(m))
-            out.emplace(std::define_static_string(std::meta::identifier_of(m)));
-    }
+consteval auto declared_in(std::meta::info scope) {
+    std::vector<const char*> out;
+    for (std::meta::info m : members_of(scope, std::meta::access_context::unchecked()))
+        if (has_identifier(m))
+            out.push_back(std::define_static_string(identifier_of(m)));
+    return std::define_static_array(out);
 }
 
 // The members of a type that a user calls.
-template <std::meta::info Type>
-void collect_members(names& out) {
-    template for (constexpr auto m :
-                  std::define_static_array(std::meta::members_of(Type, std::meta::access_context::current()))) {
-        if constexpr ((std::meta::is_function(m) || std::meta::is_function_template(m)) && std::meta::has_identifier(m))
-            out.emplace(std::define_static_string(std::meta::identifier_of(m)));
-    }
+consteval auto callable_on(std::meta::info type) {
+    std::vector<const char*> out;
+    for (std::meta::info m : members_of(type, std::meta::access_context::current()))
+        if ((is_function(m) || is_function_template(m)) && has_identifier(m))
+            out.push_back(std::define_static_string(identifier_of(m)));
+    return std::define_static_array(out);
 }
 
 bool part_of_name(char c) {
@@ -94,7 +93,7 @@ void expect_named(const names& declared, std::string_view scope) {
 
 TEST(ReferenceTest, names_of_q) {
     names all;
-    collect<^^q>(all);
+    all.insert_range(declared_in(^^q));
     all.erase("detail");
     all.erase("literals"); // the suffix _q, in the page as 1.25_q
     all.erase("math");     // the sections' titles
@@ -103,14 +102,14 @@ TEST(ReferenceTest, names_of_q) {
 
 TEST(ReferenceTest, names_of_math) {
     names all;
-    collect<^^q::math>(all);
+    all.insert_range(declared_in(^^q::math));
     all.erase("detail");
     expect_named(all, "q::math");
 }
 
 TEST(ReferenceTest, names_of_units) {
     names all;
-    collect<^^q::units>(all);
+    all.insert_range(declared_in(^^q::units));
     // A unit's definition object goes with the unit: percent_def, percent.
     std::erase_if(all, [&](const std::string& n) {
         return n == "detail" || (n.ends_with("_def") && all.contains(n.substr(0, n.size() - 4)));
@@ -120,9 +119,9 @@ TEST(ReferenceTest, names_of_units) {
 
 TEST(ReferenceTest, members) {
     names all;
-    collect_members<^^q::id<"[0..100] 1/16">>(all);
-    collect_members<^^q::id<"[0..100] [m]">>(all);
-    collect_members<^^q::id<"[0..400] [K] @absolute_zero">>(all);
+    all.insert_range(callable_on(^^q::id<"[0..100] 1/16">));
+    all.insert_range(callable_on(^^q::id<"[0..100] [m]">));
+    all.insert_range(callable_on(^^q::id<"[0..400] [K] @absolute_zero">));
     all.erase("numerical_value"); // deleted, with a message
     expect_named(all, "id");
 }
