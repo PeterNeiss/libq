@@ -373,8 +373,10 @@ namespace q::detail::gaexp
   }
 
   // The integer path: one part of the result at precision W.
-  // All values are fixed point at scale S, with |e^a| < 2^KE, |C|, |S| < 2^H and |yⱼ| < 2^MagY bounding the products,
-  // so an absolute error of a few units at S is far below 2^-(W + G).
+  // All values are fixed point at scale S, with e^a < 2^(KE-2), |C|, |S| ≤ 2^(H-2) and |yⱼ| ≤ 2^MagY bounding the
+  // products, so an absolute error of a few units at S is far below 2^-(W + G).
+  // The error bounds are doubles in units of 2^(KE - S) for e^a and 2^(H - S) for C and S: near 1 for any KE and H,
+  // where the units themselves, 2^KE·2^H·2^MagY, may be past every double.
   template <std::size_t                E,
             std::size_t                N,
             std::array<signed char, N> Sq,
@@ -424,6 +426,8 @@ namespace q::detail::gaexp
       constexpr int T   {S + MagL + 4};
       using I = eng::fixed_t<T + std::max(Head, 2 * MagY + 2 * MagL + 8) + 8>;
       constexpr std::size_t K   {eng::limbs_of<I>};
+      const auto            in_h{[](std::uint64_t e, int up = 0)
+                                 { return ::q::detail::ldexp(static_cast<double>(e), up - H); }};
       const auto            zr  {z_exact()};
       const I               zq  {eng::to_q<S, K>(zr)}; // within ½
       const I               half{eng::one_q<K>(S - 1)};
@@ -433,8 +437,8 @@ namespace q::detail::gaexp
       {
         cq = eng::horner<eng::series::cos, S, false>(zq);
         sq = eng::horner<eng::series::sin, S, false>(zq);
-        ec = 9;
-        es = 9;
+        ec = in_h(9);
+        es = in_h(9);
       }
       else if (zq > half) // λ = √z ≥ 0.7: sin and cos of λ, reduced by quarter turns
       {
@@ -451,9 +455,9 @@ namespace q::detail::gaexp
         const eng::fixed_approx<K> s{quad(qd)}, c{quad(qd + 1)};
         const I                    lams{eng::round_shift(lam, T - S)}; // within 1
         cq = c.Value;
-        ec = static_cast<double>(c.Error);
+        ec = in_h(c.Error);
         sq = eng::div_q(s.Value, lams, S);
-        es = 2 * static_cast<double>(s.Error) + 6;
+        es = in_h(2 * s.Error + 6);
       }
       else // λ = √-z ≥ 0.7: cosh and sinh from e^λ
       {
@@ -462,14 +466,14 @@ namespace q::detail::gaexp
         const eng::approx<K>    e  {eng::exp_fixed<S>(lam, 1, H + 1)};
         const int               kk {S - e.Scale}; // ≥ 0: e^λ ≥ 2
         const I                 ev {e.Value << kk};
-        const double            eev{static_cast<double>(e.Error) * ::q::detail::ldexp(1.0, kk)};
+        const double            eev{in_h(e.Error, kk)};
         const I                 inv{eng::div_q(eng::one_q<K>(S), ev, S)}; // within eev/e² + 1
-        const double            ei {eev / 2.7 + 1};
+        const double            ei {eev / 2.7 + in_h(1)};
         cq = eng::round_shift(ev + inv, 1);
         const I sh{eng::round_shift(ev - inv, 1)};
-        ec = (eev + ei) / 2 + 1;
+        ec = (eev + ei) / 2 + in_h(1);
         sq = eng::div_q(sh, lam, S);
-        es = 1.5 * ((eev + ei) / 2 + 1) + 3 * ::q::detail::ldexp(1.0, H + 1) + 2;
+        es = 1.5 * ec + 6; // (sinh λ/λ² ≤ 2^H)
       }
       // e^a at scale S: exp_fixed gives e^r·2^k at scale S - k (approx::below is 1 at scale S + 2,
       // which rescales to 0 within 1).
@@ -483,34 +487,31 @@ namespace q::detail::gaexp
         if (kk >= 0)
         {
           eq = e.Value << kk;
-          ee = static_cast<double>(e.Error) * ::q::detail::ldexp(1.0, kk);
+          ee = ::q::detail::ldexp(static_cast<double>(e.Error), kk - KE);
         }
         else
         {
           eq = eng::round_shift(e.Value, -kk);
-          ee = static_cast<double>(eng::shr_bound(e.Error, -kk)) + 1;
+          ee = ::q::detail::ldexp(static_cast<double>(eng::shr_bound(e.Error, -kk) + 1), -KE);
         }
       }
-      const double topE{::q::detail::ldexp(1.0, KE)}, topC{::q::detail::ldexp(1.0, H)},
-                   topY{::q::detail::ldexp(1.0, MagY)};
-      I            v;
-      double       err;
+      // The products, in units of the bounds' product. The tenth holds each product's truncation (ec, es ≥ 9 units).
+      I      v;
+      double err;
       if (Scalar)
       {
         v   = eng::mul_q(eq, cq, S);
-        err = ee * topC + ec * topE + 2;
+        err = 1.1 * (ee + ec);
       }
       else
       {
-        const I      p {eng::mul_q(eq, sq, S)};
-        const double ep{ee * topC + es * topE + 2};
-        const I      yq{eng::to_q<S, K>(Y[Part])}; // within ½
-        v   = eng::mul_q(p, yq, S);
-        err = ep * topY + topE * topC + 2;
+        const I yq{eng::to_q<S, K>(Y[Part])}; // within ½
+        v   = eng::mul_q(eng::mul_q(eq, sq, S), yq, S);
+        err = 1.1 * (ee + es) + ::q::detail::ldexp(1.0, -MagY);
       }
       if (Sign < 0)
         v = -v;
-      return eng::approx_within<60>(v, S, err * 1.01 + 1);
+      return eng::approx_within<60>(v, S, err, KE + H + (Scalar ? 0 : MagY));
     }
   };
 

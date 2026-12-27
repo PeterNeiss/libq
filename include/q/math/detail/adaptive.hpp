@@ -312,19 +312,20 @@ namespace q::math::detail::engine
     static constexpr approx unresolved(int S) noexcept { return {wide_sint<K>{0}, S, ~std::uint64_t{0}}; }
   };
 
-  // v at scale S within err units: past 2^Bits units it moves to a coarser scale until the bound fits
+  // v at scale S within err·2^Up units: past 2^Bits units it moves to a coarser scale until the bound fits
   // (halving a double is exact, and the shift rounds within ½, so 2 more units).
   template <int Bits, std::size_t K>
-  constexpr approx<K> approx_within(const wide_sint<K>& v, int S, double err) noexcept
+  constexpr approx<K> approx_within(const wide_sint<K>& v, int S, double err, int Up = 0) noexcept
   {
     int sh{0};
-    while (!(err < ::q::detail::ldexp(1.0, Bits)))
+    while (!(err < ::q::detail::ldexp(1.0, Bits - Up)))
     {
       err *= 0.5;
       ++sh;
     }
+    err = ::q::detail::ldexp(err, Up);
     if (sh == 0)
-      return {v, S, static_cast<std::uint64_t>(err)};
+      return {v, S, static_cast<std::uint64_t>(err) + 1};
     return {round_shift(v, sh), S - sh, static_cast<std::uint64_t>(err) + 2};
   }
 
