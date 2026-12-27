@@ -297,15 +297,16 @@ namespace q::detail
     using result = id<result_key>;
 
     // The exact quotient of two anchored integer raws as one 64-bit fraction: with p/q the notches' ratio in lowest
-    // terms, |J_L|·p and |J_R|·q stay below 2^62.
+    // terms, |J_L|·p and |J_R|·q stay below 2^63. (The result's raw can be wider: its grid bounds the numerator only
+    // by the largest quotient times the largest denominator, which no one value has both of.)
     static constexpr bool int_quotient_fits = []
     {
-      if constexpr (!rational_storage<result> || !notched<L> || !notched<R> || !anchored<L> || !anchored<R>
+      if constexpr (!(rational_storage<result> || fraction_storage<result>) || !notched<L> || !notched<R> || !anchored<L> || !anchored<R>
                     || wide_valued<L> || wide_valued<R>)
         return false;
       else
       {
-        constexpr grid_int lim{grid_int{1} << 62};
+        constexpr grid_int lim{grid_int{1} << 63};
         auto max_j = []<num_like B>()
         {
           const grid_int lo{exact_quotient(lower_of<B>, notch_of<B>)}, hi{exact_quotient(upper_of<B>, notch_of<B>)};
@@ -425,8 +426,6 @@ namespace q::detail
       else
         return exact_result<result>(exact_of(lhs) / exact_of(rhs));
     }
-    else if constexpr (fraction_storage<result>)
-      return result::from_raw(fraction_raw_of<raw_t<result>>(exact_of(lhs) / exact_of(rhs)), unsafe);
     else if constexpr (int_quotient_fits)
     {
       // Two integer raws: J_L·Notch_L / (J_R·Notch_R) as one fraction, reduced once.
@@ -435,8 +434,18 @@ namespace q::detail
       constexpr std::int64_t b{static_cast<std::int64_t>(grid_denominator(ratio))};
       const std::int64_t d{value_index<std::int64_t>(rhs) * b};
       const std::int64_t n{value_index<std::int64_t>(lhs) * a};
-      return result::from_raw(d < 0 ? rational{-n, -d} : rational{n, d}, unsafe);
+      const rational     r{d < 0 ? rational{-n, -d} : rational{n, d}};
+      if constexpr (rational_storage<result>)
+        return result::from_raw(r, unsafe);
+      else
+      {
+        using fraction = raw_t<result>;
+        using I        = decltype(fraction::Num);
+        return result::from_raw(fraction{r.Den < 0 ? -I{r.Num} : I{r.Num}, I{abs_den(r.Den)}}, unsafe);
+      }
     }
+    else if constexpr (fraction_storage<result>)
+      return result::from_raw(fraction_raw_of<raw_t<result>>(exact_of(lhs) / exact_of(rhs)), unsafe);
     else if constexpr (exact_path_fits<exact_op::div, result, L, R>) // operands wider than the quotient's bound
       return result::from_raw(rational_of(exact_of(lhs) / exact_of(rhs)), unsafe);
     else

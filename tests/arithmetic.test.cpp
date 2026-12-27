@@ -1464,6 +1464,32 @@ TEST(BoundedRationalTest, quotient_bound_is_the_largest_denominator) {
     static_assert(quotient_bound<id<"[0..3]">, odd> == 9);
 }
 
+// The branch-free gcd against std::gcd: small pairs, multiples of a common factor of every size, the limits.
+TEST(BoundedRationalTest, gcd_equals_std_gcd) {
+    using q::detail::limb::gcd;
+    static_assert(gcd(0, 0) == 0 && gcd(0, 6) == 6 && gcd(6, 0) == 6 && gcd(12, 18) == 6);
+    int bad{0};
+    for (std::uint64_t a = 0; a < 200; ++a)
+        for (std::uint64_t b = 0; b < 200; ++b)
+            bad += gcd(a, b) != std::gcd(a, b);
+    std::uint64_t x{88172645463325252U};
+    const auto    next = [&] {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        return x;
+    };
+    for (int k = 0; k < 20'000; ++k) {
+        const std::uint64_t f = next() >> (k % 64), a = (next() >> (next() % 64)) * f, b = (next() >> (next() % 64)) * f;
+        bad += gcd(a, b) != std::gcd(a, b);
+    }
+    constexpr std::uint64_t most{std::numeric_limits<std::uint64_t>::max()};
+    for (const std::uint64_t a : {most, most - 1, most / 2 + 1, most / 3, std::uint64_t{1}})
+        for (const std::uint64_t b : {most, most - 1, most / 2 + 1, most / 5, std::uint64_t{1}})
+            bad += gcd(a, b) != std::gcd(a, b);
+    EXPECT_EQ(bad, 0);
+}
+
 // Operands past 64 bits whose quotient is a 64-bit fraction, as the notch cancels.
 TEST(BoundedRationalTest, wide_operands_with_a_narrow_quotient) {
     using fine = id<"[0..1/1048576] 1/1267650600228229401496703205376">; // to 2^-20 in steps of 2^-100: indices to 2^80
@@ -1477,6 +1503,13 @@ TEST(BoundedRationalTest, wide_operands_with_a_narrow_quotient) {
     EXPECT_TRUE(*(a / b) == "5/3"_q);
     EXPECT_TRUE(*(b / a) == "3/5"_q);
     EXPECT_EQ((a / few{}).error(), error::division_by_zero);
+    // The other way about: 64-bit operands whose quotient's grid needs a wider fraction.
+    using sixteenth = id<"[-10..10] 1/65536">;
+    using area      = id<"[0..200] 1/4294967296">;
+    const auto t    = sixteenth{-3.5} / area{12.25};
+    static_assert(!rational_storage<decltype(t)::value_type>);
+    EXPECT_TRUE(*t == "-2/7"_q);
+    EXPECT_TRUE(*(sixteenth{0} / area{12.25}) == 0);
 }
 
 TEST(BoundedRationalTest, declared_bound_makes_arithmetic_plain) {

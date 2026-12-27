@@ -21,6 +21,8 @@
 - The type of an exact quotient has a tighter bound on its denominators: between two values on one notch the notch
   cancels, so `x / y` on 1/1024 with |y| ≤ 1 is `<1024>` (was `<1048576>`). The values are the same; more quotients fit
   64-bit fractions, and a chain of them stays narrow.
+- Exact fractions compute their gcd without a branch on the values, in half the cycles: a quotient of two values on
+  1/2^30 takes 178 (was 668), of two integers up to 1000 82 (146). The instruction count is higher.
 
 ### Fixed
 
