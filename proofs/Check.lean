@@ -34,7 +34,9 @@ def expTable₁ : Array (DD ℚ) := (Array.range 64).map machine.expTable
 def expTable₂ : Array (DD ℚ) := (Array.range 64).map machine.expTable'
 def quickAtanTable : Array (DD ℚ) := (Array.range 450).map machine.quickAtanTable
 def quickLogTable : Array (DD ℚ) := (Array.range 256).map machine.quickLogTable
-/-- The quick kernels: sin (0), cos (1), exp (2), atan (3), log (4), exp2 (5), log2 (6), log10 (7) and tan (8). -/
+def sineTable : Array (DD ℚ) := (Array.range 256).map fun j : ℕ => machine.sinTable (j : ℤ)
+/-- The quick kernels: sin (0), cos (1), exp (2), atan (3), log (4), exp2 (5), log2 (6), log10 (7), tan (8), asinh (9),
+acosh (10), atanh (11), asin (12) and acos (13). -/
 def quickPartsOf (fn : ℤ) (x : ℚ) : QuickParts ℚ :=
   let log := machine.quickLogPartsWith (quickLogTable[·]!)
   match fn with
@@ -45,12 +47,19 @@ def quickPartsOf (fn : ℤ) (x : ℚ) : QuickParts ℚ :=
   | 6 => machine.quickLogBOf (machine.ddLogE false) (log x)
   | 7 => machine.quickLogBOf (machine.ddLogE true) (log x)
   | 8 => machine.quickTanParts x
+  | 9 => machine.quickAsinhWith (quickLogTable[·]!) x
+  | 10 => machine.quickAcoshWith (quickLogTable[·]!) x
+  | 11 => machine.quickAtanhWith (quickLogTable[·]!) x
+  | 12 => machine.quickArcWith (fun j => sineTable[(j % 256).toNat]!) false x
+  | 13 => machine.quickArcWith (fun j => sineTable[(j % 256).toNat]!) true x
   | _ => machine.quickTrigParts (fn = 1) x
 /-- What their theorems ask of the code's bound (at 0, for those that grow with |x|), and the error in `parts_answer`. -/
 def quickLeast : ℤ → ℚ
-  | 3 => 3 / 10 ^ 22 | 4 => 13 / 10 ^ 21 | 6 => 19 / 10 ^ 21 | 7 => 6 / 10 ^ 21 | 8 => 12 / 10 ^ 20 | _ => 6 / 10 ^ 20
+  | 3 => 3 / 10 ^ 22 | 4 => 13 / 10 ^ 21 | 6 => 19 / 10 ^ 21 | 7 => 6 / 10 ^ 21 | 8 => 12 / 10 ^ 20
+  | 9 | 10 | 11 => 14 / 10 ^ 21 | 12 | 13 => 15 / 10 ^ 22 | _ => 6 / 10 ^ 20
 def quickError (x : ℚ) : ℤ → ℚ
-  | 3 => 31 / 10 ^ 23 | 4 => 26 / 10 ^ 22 | 6 => 11 / 10 ^ 21 | 7 => 34 / 10 ^ 22 | _ => 77 / 10 ^ 21 + 31 / 10 ^ 22 * max 1 |x|
+  | 3 => 31 / 10 ^ 23 | 4 => 26 / 10 ^ 22 | 6 => 11 / 10 ^ 21 | 7 => 34 / 10 ^ 22
+  | 9 | 10 | 11 => 5 / 10 ^ 21 | 12 | 13 => 145 / 10 ^ 23 | _ => 77 / 10 ^ 21 + 31 / 10 ^ 22 * max 1 |x|
 def expTables (k : ℤ) : DD ℚ := machine.ddMul expTable₁[(k / 64 % 64).toNat]! expTable₂[(k % 64).toNat]!
 
 def parseInt (s : String) : ℤ := Id.run do
@@ -91,6 +100,12 @@ def slot (o : Out) (j : Option ℤ) : Option ℤ :=
 def startBits (o : Out) : ℕ := (max (max ((o.q.size : ℤ) - o.p.size + 2) 0 + 8) 16).toNat
 /-- `decide` alone, which gives what `decide_fast` gives where that applies. -/
 def noQuick (o : Out) : ℕ → Quick := fun _ => ⟨false, 1, o.q, 0⟩
+
+/-- What the tiers store of an exact result. -/
+def exactSlot (o : Out) (v : Option ℚ) : Option ℤ :=
+  match v.map fun r => o.store (roundedDiv o.mode (r.num * o.q) (r.den * o.p)) with
+  | some (.slot j) => some j
+  | _ => none
 
 /-- The input in fields `i` to `i + 4`, and how `dd_read` reads it. -/
 def parseReading (f : Array String) (i : ℕ) : DdReading × ℚ :=
@@ -138,14 +153,15 @@ def fpRead (r : DdReading × ℚ) : ℚ × ℚ :=
   | _ => (r.2, 0)
 /-- The double-double tier's decision onto `o` from fields 7 to 11, with the lean set first where the code has it so, for a
 value and a bound where the set answers; and its constants in fields 12 to 18 against what `DdExpSize` and `DdLogSize` ask. -/
-def powDd (o : Out) (f : Array String) (one : Bool → Option (DD ℚ × ℚ)) : Option ℤ × Bool :=
+def powDd (o : Out) (f : Array String) (one : Bool → Option (DD ℚ × ℚ)) (quick exact : Option ℤ := none) (qu : Bool := false) :
+    Option ℤ × Bool :=
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let j (full : Bool) : Option ℤ := match one full with
     | some (v, bound) => match machine.ddAnswer o false (d 9) (d 10) (d 11) v bound with
       | some (.slot j) => some j
       | _ => none
     | none => none
-  ((if f[7]! = "1" then j false else none) <|> j true,
+  (quick <|> (if f[7]! = "1" ∧ !qu then j false else none) <|> exact <|> j true,
     ddConsts o (d 9) (d 10) (d 11) (parseInt f[8]!).toNat
       ∧ 2603 / 10 ^ 11 * u ≤ d 12 ∧ 1941 / 100 / 2 ^ 106 ≤ d 13 ∧ 3 / 2 ^ 106 ≤ d 14 ∧ d 12 ≤ 1 / 10 ^ 6 ∧ d 13 ≤ 1 / 10 ^ 6
       ∧ d 14 ≤ 1 / 10 ^ 9 ∧ 126 / 10 ^ 9 * u ≤ d 15 ∧ 21 / 2 ^ 106 ≤ d 16 ∧ 83 / 10 / 2 ^ 106 ≤ d 17 ∧ 113 / 10 / 2 ^ 106 ≤ d 18
@@ -199,6 +215,7 @@ def check (f : Array String) : Bool := Id.run do
       | "cbrt2" => machine.cbrtTable2 i | "cbrt_point" => some ⟨cbrtNum i / 2 ^ 11, 0⟩
       | "quick_atan" => quickAtanTable[i]? | "quick_atan_point" => some ⟨atanPoint i, 0⟩
       | "quick_log" => quickLogTable[i]? | "quick_log_factor" => some ⟨quickLogNum i / 256, 0⟩
+      | "quick_asin_step" => (quickAsinStep[i]?).map fun k => ⟨k, 0⟩
       | "quick_log_ln2" => some ⟨quickLn2Hi, quickLn2Lo⟩ | "quick_exp2_ln2" => some ⟨ln2Double, 0⟩
       | "angle" => machine.angleTable (i / 65) (i % 65) | "pi_step" => some machine.ddPiStep
       | _ => none
@@ -224,6 +241,18 @@ def check (f : Array String) : Bool := Id.run do
     return v.p = d 3 ∧ v.a = d 4 ∧ v.e = d 5 ∧ v.r = d 6 ∧ d 7 = v.p ∧ d 8 = machine.rnd (v.a * v.e + v.r)
       ∧ quickLeast fn ≤ d 9
       ∧ (fn < 2 → 31 / 10 ^ 22 ≤ d 10) ∧ (fn = 8 → 32 / 10 ^ 22 ≤ d 10)
+  | "quick_pow" =>
+    let x := d 1; let e := d 2
+    let v := machine.quickPowWith (quickLogTable[·]!) (expTable₁[·]!) (expTable₂[·]!) x e
+    return v.p = d 3 ∧ v.a = d 4 ∧ v.e = d 5 ∧ v.r = d 6
+      ∧ machine.quickPowY e (machine.quickLogPartsWith (quickLogTable[·]!) x) = d 7
+  | "exact_cbrt" => -- the candidate from the float root, whose square has to be a double
+    let x := d 1; let c := d 2
+    let t := toDouble (c * (2 ^ 33 + 2))
+    let y := toDouble (t - toDouble (t - c))
+    return toDouble (y * y) = y * y ∧ machine.doubleCbrt y x = if f[3]! = "-" then none else some (d 3)
+  | "exact_hypot" => return machine.doubleHypot (d 1) (d 2) = if f[3]! = "-" then none else some (d 3)
+  | "exact_pow" => return machine.doublePow (d 1) (d 2) = if f[3]! = "-" then none else some (d 3)
   | "parts" =>
     let some o := parseOut f | return false
     return slot o (machine.partsDecide o false (o.q / o.p) (d 7) ⟨d 8, d 9, d 10, d 11⟩) = opt 12
@@ -255,6 +284,17 @@ def check (f : Array String) : Bool := Id.run do
       else if fn = 8 then
         let w := machine.ddTan true X
         (quickPartsOf 8 x, machine.quickTanBound (d 13), w, machine.ddTanBound (machine.ddTrigBound (d 14) (d 15) x) w.hi)
+      else if fn = 9 then
+        let w := machine.ddAsinh true X
+        (quickPartsOf 9 x, fun _ => d 13, w, machine.ddLogPlus (d 14) (d 15) (toDouble (17 / 2 ^ 106 * (1 + 1 / 2 ^ 40))) w.hi)
+      else if fn = 10 then
+        let w := machine.ddAcosh true X
+        (quickPartsOf 10 x, fun _ => d 13, w, machine.ddLogPlus (d 14) (d 15) (toDouble (23 / 2 ^ 106 * (1 + 1 / 2 ^ 40))) w.hi)
+      else if fn = 11 then
+        let w := machine.ddAtanh true X
+        (quickPartsOf 11 x, fun _ => d 13, w,
+          machine.ddAtanhBound (d 14) (d 15) (8 / 2 ^ 106) (12 / 2 ^ 106) (1 + 1 / 2 ^ 40) w.hi)
+      else if fn = 12 ∨ fn = 13 then (quickPartsOf fn x, fun _ => d 13, machine.ddArc true (fn = 13) X, d 14)
       else (quickPartsOf fn x, fun _ => d 13, machine.fullTrig (fn = 1) X, machine.ddTrigBound (d 14) (d 15) x)
     let pair : DD ℚ := ⟨v.p, machine.rnd (v.a * v.e + v.r)⟩
     let W := (z 17).toNat; let KMax := (z 18).toNat
@@ -595,8 +635,18 @@ def check (f : Array String) : Bool := Id.run do
         let v := machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables y
         let (R, Q, A, P) := if full then (d 13, d 14, d 17, d 18) else (d 12, 0, d 15, d 16)
         some (v, machine.ddPowBound (machine.ddExpRel R Q y.hi) (machine.ddLogBound A P l.hi) rdB.rel rdE.rel v.hi y.hi E.hi)
-    let (j, sizes) := powDd o f one
+    let qu := z 32 = 1; let v := machine.quickPowWith (quickLogTable[·]!) (expTable₁[·]!) (expTable₂[·]!) x e
+    let quick : Option ℤ :=
+      if qu ∧ |machine.quickPowY e (machine.quickLogPartsWith (quickLogTable[·]!) x)| ≤ 700 then
+        match machine.partsAnswer o false (machine.expPartsLimit (d 33) v.p) v with
+        | some (.slot j) => some j
+        | _ => none
+      else none
+    let exact : Option ℤ := if rdB.rel = 0 ∧ rdE.rel = 0 then exactSlot o (machine.doublePow x e) else none
+    let (j, sizes) := powDd o f one quick exact qu
+    let F : ℚ := o.q / o.p
     return sizes ∧ ((one false).map (·.2)).getD 0 = d 29 ∧ ((one true).map (·.2)).getD 0 = d 30 ∧ j = opt 31
+      ∧ (qu → F ≤ 2 ^ 128 ∧ |e| ≤ 2 ^ 33 ∧ 107 / 100 * (104 / 10 ^ 21 + 101 / 10 ^ 22 * |e|) * F ≤ d 33)
   | "base_dd" =>
     let some o := parseOut f | return false
     let (rd, x) := parseReading f 20
@@ -684,9 +734,9 @@ def check (f : Array String) : Bool := Id.run do
     let X := machine.ddRead x rx; let Y := machine.ddRead y ry
     let v := machine.ddHypot X Y
     let bound := machine.ddHypotBound (d 13) rx.rel ry.rel X.hi Y.hi v.hi
-    let j := match machine.ddAnswer o false (d 9) (d 10) (d 11) v bound with
+    let j := (match machine.ddAnswer o false (d 9) (d 10) (d 11) v bound with
       | some (.slot j) => some j
-      | _ => none
+      | _ => none) <|> if toDouble x = x ∧ toDouble y = y then exactSlot o (machine.doubleHypot x y) else none
     return 13 / 2 ^ 106 ≤ d 13 ∧ ddConsts o (d 9) (d 10) (d 11) (z 8).toNat ∧ v.hi = d 24 ∧ v.lo = d 25 ∧ bound = d 26 ∧ j = opt 27
   | "ahyp_core" =>
     let x := mkRat (z 4) (z 5).toNat; let bits := (z 2).toNat; let mag := (z 3).toNat; let W := (z 6).toNat

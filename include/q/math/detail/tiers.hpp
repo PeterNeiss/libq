@@ -820,36 +820,144 @@ namespace q::math::detail::engine
     bool Ok;
   };
 
-  // The dd kernels' attempts: kernel.operator()<Set>(bound) is the value from a set (dd.hpp's lean or full),
-  // and sets its bound. With Lean the lean set's first, then the full one's out of line;
-  // else the full set's alone. InRange: every value lies in Out's range (most_in_range).
-  // kernel captures by value, so neither the inputs nor out leave registers on the fast path.
-  template <num_like Out, bool Lean, bool InRange, typename Kernel>
-  [[gnu::always_inline]] inline bool dd_attempts(const Kernel& kernel, Out& out)
+  // Exact results of cbrt, hypot and pow: a rational one lies on a boundary the kernels look at (for a directed mode
+  // every point of Out, for the others a tie), and the integer path finds it in hundreds of cycles, or thousands.
+  // So where a kernel leaves a result open, these look for one that is a double, by products whose errors must be 0.
+  // NaN where they find none, or an argument is NaN.
+  inline constexpr double none = __builtin_nan("");
+
+  // The products below neither underflow nor overflow for magnitudes in this range.
+  inline bool exact_range(double x) noexcept { return __builtin_fabs(x) >= 0x1p-300 && __builtin_fabs(x) <= 0x1p300; }
+  inline bool exact_product(double x, double y, double p) noexcept { return __builtin_fma(x, y, -p) == 0; }
+
+  // The root of a cube of 53 bits has at most 18: the float root, right in its first 21 or more, rounded to 20.
+  inline double double_cbrt(double x) noexcept
   {
-    if constexpr (Lean)
+    const double c{static_cast<double>(__builtin_cbrtf(static_cast<float>(x)))}, t{c * 0x1.00000001p33};
+    const double y{LIBQ_FP_BARRIER(t - LIBQ_FP_BARRIER(t - c))};
+    return x == 0 || (exact_range(x) && exact_product(y * y, y, x)) ? y : none;
+  }
+  inline double double_hypot(double x, double y) noexcept
+  {
+    if (x == 0 || y == 0)
+      return __builtin_fabs(x + y);
+    const double p{x * x}, q{y * y};
+    const auto   s{fpk::two_sum(p, q)};
+    const double r{fpk::fp_sqrt(s.Hi)};
+    return exact_range(x) && exact_range(y) && exact_product(x, x, p) && exact_product(y, y, q) && s.Lo == 0
+             && exact_product(r, r, s.Hi)
+           ? r
+           : none;
+  }
+  // b^e with e = m/2^k: k square roots, then the power m by squaring. Every factor on the way divides the result,
+  // so all of them are doubles when it is.
+  inline double double_pow(double b, double e) noexcept
+  {
+    if (!(b > 0 && exact_range(b) && __builtin_fabs(e) <= 1024))
+      return none;
+    for (int k = 0; e != nearest_int(e); ++k, e *= 2)
     {
-      double        bound;
-      const ddk::dd v{kernel.template operator()<ddk::lean>(bound)};
-      if (dd_decide<Out, InRange>(v, bound, out))
-        return true;
-      const auto r{cold_call(
-        [kernel]
-        {
-          dd_result<Out> f{};
-          f.Ok = dd_attempts<Out, false, InRange>(kernel, f.Value);
-          return f;
-        })};
-      if (r.Ok)
-        out = r.Value;
-      return r.Ok;
+      const double r{fpk::fp_sqrt(b)};
+      if (k == 10 || !exact_product(r, r, b))
+        return none;
+      b = r;
+    }
+    if (e < 0)
+    {
+      const double r{1 / b};
+      if (!exact_product(r, b, 1))
+        return none;
+      b = r;
+    }
+    const auto times = [](double& y, double x)
+    {
+      const double p{y * x};
+      const bool   exact{exact_product(y, x, p)};
+      y = p;
+      return exact;
+    };
+    double y{1};
+    for (int m = static_cast<int>(__builtin_fabs(e)); m != 0;)
+    {
+      if ((m & 1) != 0 && !times(y, b))
+        return none;
+      m >>= 1;
+      if (m != 0 && !times(b, b))
+        return none;
+    }
+    return exact_range(y) ? y : none;
+  }
+
+  // In's value where it is a double, else NaN.
+  template <num_like In>
+  inline double exact_double(const In& x) noexcept
+  {
+    if constexpr (fp_exact_input<In>)
+      return input_double(x);
+    else if constexpr (small_index<In> && grid_numerator(notch_of<In>).bit_width() <= 53
+                       && grid_denominator(notch_of<In>).bit_width() <= 53)
+    {
+      const auto   i{static_cast<double>(value_index<std::int64_t>(x))};
+      const double n{i * notch_p<In>}, v{n / notch_q<In>};
+      return exact_product(i, notch_p<In>, n) && exact_product(v, notch_q<In>, n) ? v : none;
     }
     else
-    {
-      double        bound;
-      const ddk::dd v{kernel.template operator()<ddk::full>(bound)};
-      return dd_decide<Out, InRange>(v, bound, out);
-    }
+      return none;
+  }
+  // Out at the exact value v, by its own rounding and range. (NaN, or a value it reports: false.)
+  template <num_like Out>
+  inline bool store_double(double v, Out& out)
+  {
+    if (!(v == v))
+      return false;
+    const auto r{Out::try_make(v)};
+    if (r)
+      out = *r;
+    return r.has_value();
+  }
+
+  // The dd kernels' attempts: kernel.operator()<Set>(bound) is the value from a set (dd.hpp's lean or full),
+  // and sets its bound. With Lean the lean set's first, then the full one's out of line;
+  // else the full set's alone. exact(out), if given, looks for an exact result in between.
+  // InRange: every value lies in Out's range (most_in_range).
+  // kernel captures by value, so neither the inputs nor out leave registers on the fast path.
+  struct no_exact
+  {
+    static bool operator()(auto&) noexcept { return false; }
+  };
+  template <num_like Out, class Set, bool InRange, typename Kernel>
+  [[gnu::always_inline]] inline bool dd_attempt_with(const Kernel& kernel, Out& out)
+  {
+    double        bound;
+    const ddk::dd v{kernel.template operator()<Set>(bound)};
+    return dd_decide<Out, InRange>(v, bound, out);
+  }
+  // What follows the first attempt: exact, then with Full the full set's.
+  template <num_like Out, bool Full, bool InRange, typename Kernel, typename Exact>
+  inline bool dd_rest(const Kernel& kernel, const Exact& exact, Out& out)
+  {
+    const auto r{cold_call(
+      [=]
+      {
+        dd_result<Out> f{};
+        f.Ok = exact(f.Value);
+        if constexpr (Full)
+          f.Ok = f.Ok || dd_attempt_with<Out, ddk::full, InRange>(kernel, f.Value);
+        return f;
+      })};
+    if (r.Ok)
+      out = r.Value;
+    return r.Ok;
+  }
+  template <num_like Out, bool Lean, bool InRange, typename Kernel, typename Exact = no_exact>
+  [[gnu::always_inline]] inline bool dd_attempts(const Kernel& kernel, Out& out, const Exact& exact = {})
+  {
+    if (dd_attempt_with<Out, std::conditional_t<Lean, ddk::lean, ddk::full>, InRange>(kernel, out))
+      return true;
+    if constexpr (Lean || !std::same_as<Exact, no_exact>)
+      return dd_rest<Out, Lean, InRange>(kernel, exact, out);
+    else
+      return false;
   }
 
   // How far from an integer (from the middle between two, for a directed mode) dd_decide_parts lets u lie:
@@ -873,7 +981,10 @@ namespace q::math::detail::engine
     template <double Max>
     static constexpr double Most = ddk::up(ddk::quick_trig::Abs + ddk::quick_trig::Per * std::max(1.0, Max));
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_sincos<Cos, D>(k, scale); }
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_sincos<Cos, D>(k, scale);
+    }
     template <double Max>
     static double bound(double) { return Most<Max>; }
     template <double Max>
@@ -905,14 +1016,20 @@ namespace q::math::detail::engine
   {
     static constexpr double Reach = 700;
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp_value<D>(k, scale); }
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_exp_value<D>(k, scale);
+    }
   };
   template <>
   struct quick_kernel<fp_exp2> : quick_exp_kernel
   {
     static constexpr double Reach = 1000;
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_exp2_value<D>(k, scale); }
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_exp2_value<D>(k, scale);
+    }
   };
   // tan's bound grows by (1 + |t|)², and is one while Most·(1 + |t|) ≤ 2^-32, as tan_bound (dd.hpp). Past that, next to a
   // pole, the full kernel follows.
@@ -924,7 +1041,10 @@ namespace q::math::detail::engine
     template <double Max>
     static constexpr double Most = ddk::up(ddk::quick_tan::Abs + ddk::quick_tan::Per * std::max(1.0, Max));
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_tan_value<D>(k, scale); }
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_tan_value<D>(k, scale);
+    }
     template <double Max>
     static double bound(double t)
     {
@@ -954,21 +1074,27 @@ namespace q::math::detail::engine
   {
     static constexpr double Reach = 0x1p45;
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_atan_value<D>(k, scale); }
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_atan_value<D>(k, scale);
+    }
   };
   template <>
   struct quick_kernel<fp_log> : quick_abs_kernel<ddk::quick_log::Abs>
   {
     static constexpr double Reach = 0x1p1000;
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale) { return ddk::quick_log_value<D>(k, scale); }
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_log_value<D>(k, scale);
+    }
   };
   template <>
   struct quick_kernel<fp_log2> : quick_abs_kernel<ddk::quick_logb::Abs2>
   {
     static constexpr double Reach = 0x1p1000;
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale)
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
     {
       return ddk::quick_logb_value<D>(k, scale, ddk::consts<D>::Log2e);
     }
@@ -978,9 +1104,59 @@ namespace q::math::detail::engine
   {
     static constexpr double Reach = 0x1p1000;
     template <ddk::dd_type D = ddk::dd>
-    static ddk::quick_parts value(double k, double scale)
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
     {
       return ddk::quick_logb_value<D>(k, scale, ddk::consts<D>::Log10e);
+    }
+  };
+  template <>
+  struct quick_kernel<fp_asinh> : quick_abs_kernel<ddk::quick_ahyp::Abs>
+  {
+    static constexpr double Reach = 0x1p500;
+    template <ddk::dd_type D = ddk::dd>
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_ahyp_value<false, D>(k, scale);
+    }
+  };
+  template <>
+  struct quick_kernel<fp_acosh> : quick_abs_kernel<ddk::quick_ahyp::Abs>
+  {
+    static constexpr double Reach = 0x1p500;
+    template <ddk::dd_type D = ddk::dd>
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_ahyp_value<true, D>(k, scale);
+    }
+  };
+  template <>
+  struct quick_kernel<fp_atanh> : quick_abs_kernel<ddk::quick_ahyp::Abs>
+  {
+    static constexpr double Reach = 1;
+    template <ddk::dd_type D = ddk::dd>
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_atanh_value<D>(k, scale);
+    }
+  };
+  template <>
+  struct quick_kernel<fp_asin> : quick_abs_kernel<ddk::quick_asin::Abs>
+  {
+    static constexpr double Reach = 1;
+    template <ddk::dd_type D = ddk::dd>
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_arc_value<false, D>(k, scale);
+    }
+  };
+  template <>
+  struct quick_kernel<fp_acos> : quick_abs_kernel<ddk::quick_asin::Abs>
+  {
+    static constexpr double Reach = 1;
+    template <ddk::dd_type D = ddk::dd>
+    [[gnu::always_inline]] static ddk::quick_parts value(double k, double scale)
+    {
+      return ddk::quick_arc_value<true, D>(k, scale);
     }
   };
 
@@ -995,45 +1171,53 @@ namespace q::math::detail::engine
       return false;
   }();
 
+  // The quick kernel of K at a double k·scale. Where it leaves a result open, the full one follows: the lean one would
+  // save little there. By value, so that nothing goes through memory where the compiler leaves it out of line.
+  template <num_like Out, typename K, bool Inside, num_like In>
+  inline dd_result<Out> quick_attempt(double k)
+  {
+    using quick = quick_kernel<K>;
+    constexpr double scale{notch_p<In> / notch_q<In>};
+    const auto       v{quick::value(k, scale)};
+    dd_result<Out>   r{};
+    if constexpr (decides_parts<Out>)
+    {
+      constexpr double s{notch_q<Out> / notch_p<Out>};
+      r.Ok = dd_decide_parts<Out, Inside>(v, quick::template limit<in_max<In>>(v.P, s), r.Value);
+    }
+    else
+      r.Ok = dd_decide<Out, Inside, true>(v.value(), quick::template bound<in_max<In>>(v.P), r.Value);
+    if (r.Ok) [[likely]]
+      return r;
+    return cold_call(
+      [k]
+      {
+        const double   x{k * scale};
+        dd_result<Out> f{};
+        // (Far past an end, dd_decide knows that end from the same kernel.)
+        if constexpr (decides_parts<Out> && !Inside)
+        {
+          const ddk::dd w{quick::value(x, 1).value()};
+          if (dd_decide<Out, Inside, true>(w, quick::template bound<in_max<In>>(w.Hi), f.Value))
+          {
+            f.Ok = true;
+            return f;
+          }
+        }
+        f.Ok = dd_attempts<Out, false, Inside>(
+          [x]<class Set>(double& bound) { return K::template dd_value<Set>(ddk::dd{x, 0}, bound); }, f.Value);
+        return f;
+      });
+  }
+
   // A one-input kernel K: its value, and the input's rounding times its slope.
-  // Where the quick kernel leaves a result open, the full one follows: the lean one would save little there.
   // Inside: every value of K over In lies in Out's range (inside_v in entry.hpp).
   template <num_like Out, typename K, bool Inside, num_like In>
   inline bool dd_attempt(const In& in, Out& out)
   {
     if constexpr (quick_first<Out, K, In>)
     {
-      using quick = quick_kernel<K>;
-      constexpr bool inside{Inside};
-      const auto     i{unscaled_double(in)};
-      const auto     v{quick::value(i.Value, i.Scale)};
-      if constexpr (decides_parts<Out>)
-      {
-        constexpr double s{notch_q<Out> / notch_p<Out>};
-        if (dd_decide_parts<Out, inside>(v, quick::template limit<in_max<In>>(v.P, s), out)) [[likely]]
-          return true;
-      }
-      else if (dd_decide<Out, inside, true>(v.value(), quick::template bound<in_max<In>>(v.P), out)) [[likely]]
-        return true;
-      const double x{i.Value * i.Scale};
-      const auto r{cold_call(
-        [x]
-        {
-          dd_result<Out> f{};
-          // (Far past an end, dd_decide knows that end from the same kernel.)
-          if constexpr (decides_parts<Out> && !inside)
-          {
-            const ddk::dd w{quick::value(x, 1).value()};
-            if (dd_decide<Out, inside, true>(w, quick::template bound<in_max<In>>(w.Hi), f.Value))
-            {
-              f.Ok = true;
-              return f;
-            }
-          }
-          f.Ok = dd_attempts<Out, false, inside>(
-            [x]<class Set>(double& bound) { return K::template dd_value<Set>(ddk::dd{x, 0}, bound); }, f.Value);
-          return f;
-        })};
+      const auto r{quick_attempt<Out, K, Inside, In>(unscaled_double(in).Value)};
       if (r.Ok)
         out = r.Value;
       return r.Ok;
@@ -1049,7 +1233,14 @@ namespace q::math::detail::engine
             bound += dd_input_rel<In> * __builtin_fabs(x.Hi) * K::slope(x.Hi, v.Hi);
           return v;
         },
-        out);
+        out,
+        [=](Out& r) -> bool
+        {
+          if constexpr (std::same_as<K, fp_cbrt>)
+            return store_double(double_cbrt(exact_double(in)), r);
+          else
+            return false;
+        });
     }
   }
 
@@ -1071,10 +1262,14 @@ namespace q::math::detail::engine
   inline bool dd_attempt_hypot(const InX& xi, const InY& yi, Out& out)
   {
     const ddk::dd x{dd_read(xi)}, y{dd_read(yi)};
-    double        bound;
-    const ddk::dd v{ddk::hypot(x, y, bound)};
-    bound += dd_input_rel<InX> * __builtin_fabs(x.Hi) + dd_input_rel<InY> * __builtin_fabs(y.Hi);
-    return dd_decide(v, bound, out);
+    return dd_attempts<Out, false, false>(
+      [=]<class Set>(double& bound)
+      {
+        const ddk::dd v{ddk::hypot(x, y, bound)};
+        bound += dd_input_rel<InX> * __builtin_fabs(x.Hi) + dd_input_rel<InY> * __builtin_fabs(y.Hi);
+        return v;
+      },
+      out, [xi, yi](Out& r) { return store_double(double_hypot(exact_double(xi), exact_double(yi)), r); });
   }
 
   // tan: the input's rounding grows by sec² = 1 + t².
@@ -1094,6 +1289,18 @@ namespace q::math::detail::engine
       out);
   }
 
+  // The quick kernel's bound, relative; the decision takes 1.5 times it, which covers what quickPow_near proves (dd.hpp).
+  template <num_like InE>
+  inline constexpr double quick_pow_rel = ddk::up(9e-20 + 8e-21 * in_max<InE>);
+  template <num_like Out, num_like InB, num_like InE>
+  inline constexpr bool quick_pow_first = []
+  {
+    if constexpr (fp_exact_input<InB> && fp_exact_input<InE> && decides_parts<Out>)
+      return in_max<InE> <= 0x1p33 && fp_bits<Out, fp_pow::Mag> <= fp_limit(quick_pow_rel<InE>) - 1;
+    else
+      return false;
+  }();
+
   // pow = e^(e·ln b), as in the double tier; e·ln b within the exp range (else no bound).
   // ln b within the log's bound Bl moves y = e·ln b by |e|·Bl, the product rounds within mul_err of |y|,
   // and e^y adds its own error, all relative to v. The inputs' roundings add |e|·rel(b) and |y|·rel(e).
@@ -1103,25 +1310,35 @@ namespace q::math::detail::engine
     const ddk::dd b{dd_read(bi)}, e{dd_read(ei)};
     if (!(b.Hi > 0))
       return false;
-    return dd_attempts<Out, lean_first<Out, fp_pow>, most_in_range<Out, fp_pow>>(
-      [=]<class Set>(double& bound)
+    const auto exact  = [bi, ei](Out& r) { return store_double(double_pow(exact_double(bi), exact_double(ei)), r); };
+    const auto kernel = [b, e]<class Set>(double& bound)
+    {
+      const ddk::dd l{Set::log_of(ddk::log_reduce(b))};
+      const ddk::dd y{ddk::mul(l, e)};
+      const double  L{__builtin_fabs(y.Hi)};
+      if (!(L <= 700))
       {
-        const ddk::dd l{Set::log_of(ddk::log_reduce(b))};
-        const ddk::dd y{ddk::mul(l, e)};
-        const double  L{__builtin_fabs(y.Hi)};
-        if (!(L <= 700))
-        {
-          bound = __builtin_inf();
-          return ddk::dd{0, 0};
-        }
-        const ddk::dd v{Set::exp_value(y)};
-        bound = __builtin_fabs(v.Hi)
-                  * (Set::exp_rel(y.Hi) + __builtin_fabs(e.Hi) * Set::log_bound(l.Hi) * (1 + 0x1p-40) + ddk::mul_err * L
-                     + dd_input_rel<InB> * __builtin_fabs(e.Hi) + dd_input_rel<InE> * L)
-              + fpk::tiny;
-        return v;
-      },
-      out);
+        bound = __builtin_inf();
+        return ddk::dd{0, 0};
+      }
+      const ddk::dd v{Set::exp_value(y)};
+      bound = __builtin_fabs(v.Hi)
+                * (Set::exp_rel(y.Hi) + __builtin_fabs(e.Hi) * Set::log_bound(l.Hi) * (1 + 0x1p-40) + ddk::mul_err * L
+                   + dd_input_rel<InB> * __builtin_fabs(e.Hi) + dd_input_rel<InE> * L)
+            + fpk::tiny;
+      return v;
+    };
+    if constexpr (quick_pow_first<Out, InB, InE>)
+    {
+      constexpr double s{notch_q<Out> / notch_p<Out>};
+      const auto       v{ddk::quick_pow_value<ddk::dd>(b.Hi, e.Hi)};
+      const double     limit{__builtin_fma(v.V.P, -(1.5 * quick_pow_rel<InE>) * s, 0.5 - parts_margin)};
+      if (__builtin_fabs(v.Y) <= 700 && dd_decide_parts<Out, false>(v.V, limit, out)) [[likely]]
+        return true;
+      return dd_rest<Out, true, false>(kernel, exact, out);
+    }
+    else
+      return dd_attempts<Out, lean_first<Out, fp_pow>, most_in_range<Out, fp_pow>>(kernel, out, exact);
   }
 
   // Base^x = e^(x·ln Base): ln Base within 2^-104 and the product's mul_err.
@@ -1142,7 +1359,7 @@ namespace q::math::detail::engine
               + fpk::tiny;
         return v;
       },
-      out);
+      out, [xi](Out& r) { return store_double(double_pow(static_cast<double>(Base), exact_double(xi)), r); });
   }
 #else
   template <num_like Out, num_like... Ins>

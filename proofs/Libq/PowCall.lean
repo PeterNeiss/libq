@@ -1,6 +1,7 @@
 module
 
 public import Libq.PowDD
+public import Libq.QuickPow
 public import Libq.PowCore
 
 /-!
@@ -56,7 +57,8 @@ theorem powCase_narrow {KMax W V : ℕ} (hW : 16 ≤ W) (hV : 4 * W ≤ V) (hK :
     _ ≤ 2 ^ (D - 34) * (2 ^ (-((W + D + 12 + KMax : ℕ) : ℤ)) * y) := by gcongr
     _ = _ := by rw [← mul_assoc, ex]
 
-/-- **Determinism** from kernels that hold where they answer, and an integer path of the three cases. -/
+/-- **Determinism** from kernels that hold where they answer, and an integer path of the three cases; `more` as in
+`every_tier_and`. -/
 theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W extra : ℕ} {quick : ℕ → Quick}
     (hs : c.steps = steps run quick (precisions W extra)) (y₀ : 0 < c.y) (hW : 16 ≤ W) (hKM : KMax ≤ 2048)
     (hf' : o.factor ≤ 2 ^ ((W : ℤ) - 9)) (cases : ∀ V ∈ precisions W extra, PowCase KMax V (run V) c.y)
@@ -69,10 +71,13 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
     {dd : Bool} {lo hi margin : ℝ} (hd : dd = true → DdConsts o lo hi margin) {ddv : Build → Bool → DD ℝ}
     {ddb : Build → Bool → ℝ} {far : Build → Bool → Prop}
     (ddk : dd = true → ∀ b full, ¬far b full → DdResult (ddv b full) (ddb b full) c.y)
+    {more : Build → Stored → Prop} (hm : c.Narrow o → ∀ b s, more b s → ∃ a : Attempt, a.Proved o c.y
+      ∧ (c.exact = none → o.Resolves c.steps c.y) ∧ ∃ j, a.index b o = some j ∧ o.finish a.inRange j = some s)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, c.tableEntry o n = some s)
       ∨ (dbl = true ∧ ¬pole b ∧ (b.fpDecide o (value b) (bound b)).bind (o.finish false) = some s)
-      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s))
+      ∨ (dd = true ∧ ∃ full, ¬far b full ∧ b.ddAnswer o false lo hi margin (ddv b full) (ddb b full) = some s)
+      ∨ more b s)
     (b₁ b₂ : Build) : c.result o fast b₁ = c.result o fast b₂ := by
   have f₀ : 0 < o.factor := by have := o.hp; have := o.hq; unfold Out.factor; positivity
   obtain ⟨V, last, hV, mem⟩ := precisions_last W extra
@@ -84,9 +89,26 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       _ = 2 ^ (-((V + 12 + KMax : ℕ) + 2 : ℤ) + ((W : ℤ) - 9)) := by rw [zpow_add₀ (by norm_num)]
       _ ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
       _ = _ := by rw [zpow_neg, one_div]; rfl
-  refine every_tier (inRange := false) (by simp) exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound) (pole := pole)
+  -- some precision decides, or leaves far less than the double-double tier's margin
+  have narrow : c.Narrow o := by
+    refine ⟨_, step, rfl, ?_⟩
+    rcases cases V mem with ⟨h, -⟩ | ⟨h, p⟩ | ⟨h₁, h₂, h₃, h₅, h₄⟩
+    · exact .inl (by rw [h]; simp [Out.decide])
+    · refine .inr ⟨by rw [h]; exact below_holds y₀ p, by rw [h]; norm_num, ?_⟩
+      rw [h]
+      dsimp only
+      calc _ = 2 * ((2 : ℝ) ^ (-((V + 12 + KMax : ℕ) + 2 : ℤ)) * o.factor) := by push_cast; ring
+        _ ≤ 2 * (1 / 2 ^ 60) := by gcongr
+        _ ≤ _ := by rw [U_val]; norm_num
+    · refine .inr ⟨h₁, h₃, ?_⟩
+      calc _ ≤ (2 : ℝ) ^ (-((KMax + W + 46 : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by
+            refine mul_le_mul ((powCase_narrow hW hV hKM y₀ h₂ h₄).trans ?_) hf' f₀.le (by positivity); gcongr
+        _ = 2 ^ (-54 : ℤ) := by
+          rw [← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
+        _ ≤ _ := by rw [U_val]; norm_num
+  refine every_tier_and (inRange := false) (by simp) exact_eq (fun s h j hj => ?_) ho (value := value) (bound := bound) (pole := pole)
     (fun hb b j np hj => ⟨double hb b j np hj, fun _ => ?_⟩) hd (ddv := ddv) (ddb := ddb) (far := far)
-    (fun hb b full np => ⟨ddk hb b full np, fun _ => ?_⟩) hf b₁ b₂
+    (fun hb b full np => ⟨ddk hb b full np, fun _ => narrow⟩) (hm narrow) hf b₁ b₂
   · -- what a precision decides is right
     rw [hs] at h
     simp only [steps, List.mem_map] at h
@@ -124,22 +146,6 @@ theorem powLike_determinism {c : Call} {o : Out} {run : ℕ → Approx} {KMax W 
       have p : (2 : ℝ) ^ (-((KMax + W + 46 : ℕ) : ℤ)) ≤ 2 ^ (-60 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
       calc _ ≤ (2 : ℝ) ^ (-60 : ℤ) * c.y := by gcongr
         _ ≤ _ := by rw [U_val] at this; norm_num at this ⊢; linarith
-  · -- after the double-double one
-    refine ⟨_, step, rfl, ?_⟩
-    rcases cases V mem with ⟨h, -⟩ | ⟨h, p⟩ | ⟨h₁, h₂, h₃, h₅, h₄⟩
-    · exact .inl (by rw [h]; simp [Out.decide])
-    · refine .inr ⟨by rw [h]; exact below_holds y₀ p, by rw [h]; norm_num, ?_⟩
-      rw [h]
-      dsimp only
-      calc _ = 2 * ((2 : ℝ) ^ (-((V + 12 + KMax : ℕ) + 2 : ℤ)) * o.factor) := by push_cast; ring
-        _ ≤ 2 * (1 / 2 ^ 60) := by gcongr
-        _ ≤ _ := by rw [U_val]; norm_num
-    · refine .inr ⟨h₁, h₃, ?_⟩
-      calc _ ≤ (2 : ℝ) ^ (-((KMax + W + 46 : ℕ) : ℤ)) * 2 ^ (KMax + 1) * 2 ^ ((W : ℤ) - 9) := by
-            refine mul_le_mul ((powCase_narrow hW hV hKM y₀ h₂ h₄).trans ?_) hf' f₀.le (by positivity); gcongr
-        _ = 2 ^ (-54 : ℤ) := by
-          rw [← zpow_natCast, ← zpow_add₀ (by norm_num), ← zpow_add₀ (by norm_num)]; congr 1; push_cast; ring
-        _ ≤ _ := by rw [U_val]; norm_num
 
 /-- Where no tier answers, every build takes the integer path, or its table. -/
 theorem untiered {c : Call} {o : Out} {fast : Build → Option Stored}
@@ -256,28 +262,36 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
     {dd : Bool} (es : DdExpSize) (ls : DdLogSize) (top : ∀ full, ls.Abs full ≤ 1 / 2 ^ 74 ∧ ls.Per full ≤ 1 / 2 ^ 100)
     {ddB ddE : DdReading} {lo hi margin : ℝ}
     (hdd : dd = true → DdConsts o lo hi margin ∧ ddB.Fits x ∧ ddE.Fits e ∧ |(e : ℝ)| ≤ 2 ^ 62)
+    {qu : Bool} {qc : ℝ} (hqu : qu = true → dd = true ∧ IsDouble (x : ℝ) ∧ IsDouble (e : ℝ) ∧ |(e : ℝ)| ≤ 2 ^ 33 ∧ o.factor ≤ 2 ^ 128
+      ∧ 1.07 * (1.04e-19 + 1.01e-20 * |(e : ℝ)|) * o.factor ≤ qc)
     {fast : Build → Option Stored}
     (hf : ∀ b s, fast b = some s → (∃ n, (powCall x e Mag bits bitsE KMax PL W quick).tableEntry o n = some s)
       ∨ (dbl = true ∧ |powY b size x e rdB rdE| ≤ 745
         ∧ (b.fpDecide o (powFpValue b size x e rdB rdE) (powFpBound b size x e rdB rdE)).bind (o.finish false) = some s)
       ∨ (dd = true ∧ ∃ full, |(ddPowY b (b.ddRead x ddB) (b.ddRead e ddE) full).hi| ≤ 700
         ∧ b.ddAnswer o false lo hi margin (ddPowValue b (b.ddRead x ddB) (b.ddRead e ddE) full)
-          (ddPowAttemptBound b es ls ddB.rel ddE.rel (b.ddRead x ddB) (b.ddRead e ddE) full) = some s))
+          (ddPowAttemptBound b es ls ddB.rel ddE.rel (b.ddRead x ddB) (b.ddRead e ddE) full) = some s)
+      ∨ (qu = true ∧ |b.quickPowY (e : ℝ) (b.quickLogParts (x : ℝ))| ≤ 700
+        ∧ b.partsAnswer o false (b.expPartsLimit qc (b.quickPowParts (x : ℝ) e).p) (b.quickPowParts (x : ℝ) e) = some s))
     (b₁ b₂ : Build) :
     (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₁ = (powCall x e Mag bits bitsE KMax PL W quick).result o fast b₂ := by
   have x₀ : (0 : ℝ) < x := lt_of_lt_of_le (by positivity) x₃
   have hx : 0 < x := by exact_mod_cast x₀
   have y : (x : ℝ) ^ (e : ℝ) = exp (e * log x) := by rw [rpow_def_of_pos x₀, mul_comm]
+  have far₀ : (1 : ℝ) / 2 ^ 1000 ≤ x := le_trans (one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))) x₃
+  have far₁ : (x : ℝ) ≤ 2 ^ 1000 := x₄.trans (pow_le_pow_right₀ (by norm_num) (by norm_num))
   by_cases hT : |(e : ℝ) * log x| ≤ 65536
   swap
   · -- no tier answers that far out
     refine untiered (fun b s h => ?_) b₁ b₂
-    rcases hf b s h with h | ⟨hb, near, -⟩ | ⟨hb, full, near, -⟩
+    rcases hf b s h with h | ⟨hb, near, -⟩ | ⟨hb, full, near, -⟩ | ⟨hb, near, -⟩
     · exact h
     · obtain ⟨-, f₁, f₂, f₃⟩ := hdbl hb
       exact absurd ((powFp_result b size x₃ x₄ he f₁ f₂ f₃ near).2.trans (by norm_num)) hT
     · obtain ⟨-, f₁, f₂, f₃⟩ := hdd hb
       exact absurd ((ddPow_result b es ls (top full) x₃ x₄ f₃ f₁ f₂ near).2.trans (by norm_num)) hT
+    · obtain ⟨-, d₁, d₂, d₃, -⟩ := hqu hb
+      exact absurd ((quickPow_range b d₁ far₀ far₁ d₂ d₃ near).trans (by norm_num)) hT
   refine powLike_determinism (c := powCall x e Mag bits bitsE KMax PL W quick) rfl (rpow_pos_of_pos x₀ _) hW hKM hf'
     (fun V hV => ?_) (fun r h => ?_) hK hK' hq (dbl := dbl) (fun h => (hdbl h).1)
     (value := fun b => powFpValue b size x e rdB rdE) (bound := fun b => powFpBound b size x e rdB rdE)
@@ -285,7 +299,9 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
     (ddv := fun b => ddPowValue b (b.ddRead x ddB) (b.ddRead e ddE))
     (ddb := fun b => ddPowAttemptBound b es ls ddB.rel ddE.rel (b.ddRead x ddB) (b.ddRead e ddE))
     (far := fun b full => ¬|(ddPowY b (b.ddRead x ddB) (b.ddRead e ddE) full).hi| ≤ 700) (fun hb b full np => ?_)
-    (fun b s h => ?_) b₁ b₂
+    (more := fun b s => qu = true ∧ |b.quickPowY (e : ℝ) (b.quickLogParts (x : ℝ))| ≤ 700
+      ∧ b.partsAnswer o false (b.expPartsLimit qc (b.quickPowParts (x : ℝ) e).p) (b.quickPowParts (x : ℝ) e) = some s)
+    (fun narrow b s h => ?_) (fun b s h => ?_) b₁ b₂
   · have := mem_precisions_le hW' hV
     have size₁ : bits.size ≤ 12 := Nat.size_le.2 (by omega)
     change PowCase KMax V _ ((x : ℝ) ^ (e : ℝ))
@@ -299,6 +315,12 @@ theorem pow_determinism {o : Out} {x e : ℚ} (x₃ : 1 / 2 ^ 64 ≤ (x : ℝ)) 
   · obtain ⟨-, f₁, f₂, f₃⟩ := hdd hb
     change DdResult _ _ ((x : ℝ) ^ (e : ℝ))
     rw [y]; exact (ddPow_result b es ls (top full) x₃ x₄ f₃ f₁ f₂ (not_not.1 np)).1
+  · obtain ⟨hb, near, h⟩ := h
+    obtain ⟨-, d₁, d₂, d₃, f₁, hc⟩ := hqu hb
+    obtain ⟨p₀, n⟩ := quickPow_near b d₁ far₀ far₁ d₂ d₃ near
+    rw [← y] at n
+    exact parts_answer (c := powCall x e Mag bits bitsE KMax PL W quick) (inRange := false) (by simp) (fun _ => narrow) b n.p n.a n.r n.e
+      n.err (partsLimit_le b p₀ (by unfold Out.factor; positivity) f₁ (by positivity) hc) h
   · simpa only [not_not] using hf b s h
 
 /-! ## pow_base -/
@@ -357,7 +379,7 @@ theorem powBase_determinism {o : Out} {B : ℕ} (h₂ : 2 ≤ B) (h₆ : B < 2 ^
     (ddv := fun b => ddPowBaseValue b (b.ddRead x ddRd) (b.lnBase B))
     (ddb := fun b => ddPowBaseAttemptBound b es ddRd.rel (b.ddRead x ddRd) (b.lnBase B))
     (far := fun b _ => ¬|(ddPowBaseY b (b.ddRead x ddRd) (b.lnBase B)).hi| ≤ 700) (fun hb b full np => ?_)
-    (fun b s h => ?_) b₁ b₂
+    (more := fun _ _ => False) (fun _ _ _ h => h.elim) (fun b s h => no_more ?_) b₁ b₂
   · have := mem_precisions_le hW' hV
     have size₁ : bits.size ≤ 12 := Nat.size_le.2 (by omega)
     change PowCase KMax V _ ((B : ℝ) ^ (x : ℝ))

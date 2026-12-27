@@ -47,18 +47,21 @@ def quickLogCoef (k : ℕ) : α := b.rnd ((-1) ^ k / ((k + 3 : ℕ) : α))
 /-- The entry's high and low part. -/
 def quickLogTable (i : ℕ) : DD α :=
   ⟨(quickLogHigh i : α) / 2 ^ 42, (b.ofFixed (quickLogFixed i - quickLogHigh i * 2 ^ 110) 152).hi⟩
-/-- From R, its entry, e and z. -/
-def quickLogAt (R : α) (r : DD α) (e z : α) : QuickParts α :=
+/-- From R, its entry, e and z, of a number z·2^e·(1 + δ). -/
+def quickLogAt (R : α) (r : DD α) (e z δ : α) : QuickParts α :=
   let t := b.rnd (z * R - 1)
   let hi := b.rnd (e * (quickLn2Hi : α) + r.hi)
   let s := b.fastTwoSum hi t
-  let lo := b.rnd (e * (quickLn2Lo : α) + b.rnd (r.lo + s.lo))
+  let lo := b.rnd (e * (quickLn2Lo : α) + b.rnd (b.rnd (r.lo + s.lo) + δ))
   ⟨s.hi, b.rnd (-1 / 2 * t), t, b.rnd (b.rnd (b.rnd (t * t) * t) * b.horner b.quickLogCoef t 7 0 + lo)⟩
-/-- `quick_log_value`, with the table as an argument. -/
-def quickLogPartsWith [FloorSemiring α] (table : ℕ → DD α) (x : α) : QuickParts α :=
+/-- `quick_log_of`, with the table as an argument. -/
+def quickLogOfWith [FloorSemiring α] (table : ℕ → DD α) (x δ : α) : QuickParts α :=
   let z := x / 2 ^ quickLogExp x
   let i := quickLogStep z
-  b.quickLogAt ((quickLogNum i : α) / 256) (table i) (quickLogExp x) z
+  b.quickLogAt ((quickLogNum i : α) / 256) (table i) (quickLogExp x) z δ
+def quickLogOf [FloorSemiring α] : α → α → QuickParts α := b.quickLogOfWith b.quickLogTable
+/-- `quick_log_value`: δ = 0. -/
+def quickLogPartsWith [FloorSemiring α] (table : ℕ → DD α) (x : α) : QuickParts α := b.quickLogOfWith table x 0
 def quickLogParts [FloorSemiring α] : α → QuickParts α := b.quickLogPartsWith b.quickLogTable
 /-- Its value as a pair. -/
 def quickLog [FloorSemiring α] (x : α) : DD α :=
@@ -416,11 +419,11 @@ theorem quickLogExp_le {x : ℝ} (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1
   have := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 lo
   rw [abs_le]; constructor <;> omega
 
-/-- **The quick kernel in parts**, in every build: doubles, and their exact sum's error. -/
-theorem quickLogParts_near (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) :
-    let v := b.quickLogParts x
+/-- **The quick kernel in parts**, in every build: doubles, and their exact sum's error against ln x + δ. -/
+theorem quickLogOf_near (b : Build) {x δ : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) (hδ : |δ| ≤ 1e-12) :
+    let v := b.quickLogOf x δ
     IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2 ∧ |v.a * v.e| ≤ 2.22e-5 ∧ |v.r| ≤ 1.1e-7
-      ∧ |v.p + (v.a * v.e + v.r) - log x| ≤ 8e-23 := by
+      ∧ |v.p + (v.a * v.e + v.r) - (log x + δ)| ≤ 8e-23 := by
   have hU := U_val
   have hη := η_pos
   have ηs : η ≤ 1 / 10 ^ 60 := by have := η_le_200; norm_num at this ⊢; linarith
@@ -429,7 +432,7 @@ theorem quickLogParts_near (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
   obtain ⟨z₁, z₂⟩ := quickLogExp_spec xp
   intro v
   have ev : v = b.quickLogAt ((quickLogNum (quickLogStep (x / 2 ^ quickLogExp x)) : ℝ) / 256)
-    (b.quickLogTable (quickLogStep (x / 2 ^ quickLogExp x))) (quickLogExp x) (x / 2 ^ quickLogExp x) := rfl
+    (b.quickLogTable (quickLogStep (x / 2 ^ quickLogExp x))) (quickLogExp x) (x / 2 ^ quickLogExp x) δ := rfl
   set e := quickLogExp x
   set z := x / 2 ^ e with hz
   have P : (0 : ℝ) < 2 ^ e := by positivity
@@ -478,8 +481,12 @@ theorem quickLogParts_near (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
   -- the low part
   have q₁ := b.rnd_err ((b.quickLogTable i).lo + s.lo)
   have q₂ := abs_add_le (b.quickLogTable i).lo s.lo
-  set m₁ := b.rnd ((b.quickLogTable i).lo + s.lo)
-  have q₃ := abs_sub_abs_le_abs_sub m₁ ((b.quickLogTable i).lo + s.lo)
+  set m₀ := b.rnd ((b.quickLogTable i).lo + s.lo)
+  have q₃ := abs_sub_abs_le_abs_sub m₀ ((b.quickLogTable i).lo + s.lo)
+  have d₃ := b.rnd_err (m₀ + δ)
+  have d₄ := abs_add_le m₀ δ
+  set m₁ := b.rnd (m₀ + δ)
+  have d₅ := abs_sub_abs_le_abs_sub m₁ (m₀ + δ)
   have q₄ := b.rnd_err ((e : ℝ) * ((quickLn2Lo : ℚ) : ℝ) + m₁)
   have q₅ := abs_add_le ((e : ℝ) * ((quickLn2Lo : ℚ) : ℝ)) m₁
   set m₂ := b.rnd ((e : ℝ) * ((quickLn2Lo : ℚ) : ℝ) + m₁)
@@ -495,15 +502,23 @@ theorem quickLogParts_near (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2
     calc |(-1 / 2 : ℝ)| * |t * t| ≤ |(-1 / 2 : ℝ)| * (0.006653 * 0.006653) := by gcongr; exact abs_mul_le t₁ t₁
       _ ≤ _ := by norm_num
   refine ⟨s₁.hi, d₂, b.rnd_double _, by linarith, sq, by rw [hU] at *; norm_num at *; linarith, ?_⟩
-  have split : s.hi + (-1 / 2 * t * t + r) - log x = (r - (T + m₂)) + (T - (log (1 + t) - t + t ^ 2 / 2))
-      + (m₂ - ((e : ℝ) * ((quickLn2Lo : ℚ) : ℝ) + m₁)) + (m₁ - ((b.quickLogTable i).lo + s.lo))
+  have split : s.hi + (-1 / 2 * t * t + r) - (log x + δ) = (r - (T + m₂)) + (T - (log (1 + t) - t + t ^ 2 / 2))
+      + (m₂ - ((e : ℝ) * ((quickLn2Lo : ℚ) : ℝ) + m₁)) + (m₁ - (m₀ + δ)) + (m₀ - ((b.quickLogTable i).lo + s.lo))
       + (e : ℝ) * (((quickLn2Hi : ℚ) : ℝ) + ((quickLn2Lo : ℚ) : ℝ) - log 2)
       + ((b.quickLogTable i).hi + (b.quickLogTable i).lo + log ((quickLogNum i : ℝ) / 256)) := by
     rw [lx]; linear_combination s₂ + ehi
   rw [split]
   refine (abs_add_le _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add
-    ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)) le_rfl)) le_rfl).trans ?_)
+    ((abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)) le_rfl)) le_rfl))
+    le_rfl).trans ?_)
   rw [hU] at *; norm_num at *; linarith
+
+theorem quickLogParts_near (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) :
+    let v := b.quickLogParts x
+    IsDouble v.p ∧ IsDouble v.a ∧ IsDouble v.r ∧ |v.e| ≤ 2 ∧ |v.a * v.e| ≤ 2.22e-5 ∧ |v.r| ≤ 1.1e-7
+      ∧ |v.p + (v.a * v.e + v.r) - log x| ≤ 8e-23 := by
+  have h := quickLogOf_near b hx x₀ x₁ (δ := 0) (by norm_num)
+  rwa [add_zero] at h
 
 /-- With the roundings at the size of the rest, as `parts_answer` asks for them: t²/2 makes nearly all of it. -/
 theorem quickLogParts_err (b : Build) {x : ℝ} (hx : IsDouble x) (x₀ : 1 / 2 ^ 1000 ≤ x) (x₁ : x ≤ 2 ^ 1000) :
