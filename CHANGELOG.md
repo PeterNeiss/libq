@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A [reference](docs/reference.md): every public name, one line each. A test compares it with the library by
+  reflection.
+
 ## 0.17.0 — 2026-12-27
 
 Faster math: `sqrt` costs what `std::sqrt` costs, and `log`, `log2`, `log10`, `exp2` and
