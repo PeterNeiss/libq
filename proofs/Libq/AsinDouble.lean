@@ -437,14 +437,14 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have ph := piHalfHi_near
     have d : |((piHalfHi : ℝ) - q) - C| ≤ 0.552 * U + (1.15 * (asinLoRel N : ℝ) * arcsin a + η) := by
       rw [As]
-      exact (abs_of_sub (a := ((piHalfHi : ℝ) - π / 2)) (b := (q - arcsin x)) (by ring)).trans (by rw [se]; linarith)
+      exact (abs_of_sub ((piHalfHi : ℝ) - π / 2) (q - arcsin x) (by ring)).trans (by rw [se]; linarith)
     have k₁ : 1.15 * (asinLoRel N : ℝ) * arcsin a ≤ 1.15 * ((asinLoRel N : ℝ) / 2) * C := by
       have : arcsin a ≤ C / 2 := by rw [As]; linarith
       have := mul_le_mul_of_nonneg_left this L₀
       linarith
     have big : |(piHalfHi : ℝ) - q| ≤ 1.0001 * C := by
       have : |(piHalfHi : ℝ) - q| ≤ |C| + |((piHalfHi : ℝ) - q) - C| :=
-        abs_of_add (a := C) (b := (((piHalfHi : ℝ) - q) - C)) (by ring)
+        abs_of_add C (((piHalfHi : ℝ) - q) - C) (by ring)
       rw [abs_of_nonneg (by linarith : 0 ≤ C)] at this
       tri
     have r := b.rnd_err ((piHalfHi : ℝ) - q)
@@ -506,13 +506,13 @@ theorem acos_err (b : Build) {N : ℕ} (h₁ : 3 ≤ N) (h₂ : N ≤ 14) {x : �
     have C₁ : 2.0943 ≤ arccos x := by rw [Ac]; linarith
     have d : |(-2 * w + (piDouble : ℝ)) - arccos x| ≤ 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U := by
       rw [Ac]
-      exact (abs_of_add (a := -2 * (w - θ)) (b := ((piDouble : ℝ) - π)) (by ring)).trans (by rw [abs_mul]; norm_num; linarith)
+      exact (abs_of_add (-2 * (w - θ)) ((piDouble : ℝ) - π) (by ring)).trans (by rw [abs_mul]; norm_num; linarith)
     have small : 2 * (1.15 * (asinW N : ℝ) * θ + 3 * η) + 1.104 * U ≤ 0.0001 := by
       have : (asinW N : ℝ) * θ ≤ 1 / 20000 * 0.5236 := mul_le_mul W₁ (by linarith) θ₀ (by norm_num)
       tri
     have big : |-2 * w + (piDouble : ℝ)| ≤ 1.0001 * arccos x := by
       have : |-2 * w + (piDouble : ℝ)| ≤ |arccos x| + |(-2 * w + (piDouble : ℝ)) - arccos x| :=
-        abs_of_add (a := arccos x) (b := ((-2 * w + (piDouble : ℝ)) - arccos x)) (by ring)
+        abs_of_add (arccos x) ((-2 * w + (piDouble : ℝ)) - arccos x) (by ring)
       rw [abs_of_nonneg (by linarith : 0 ≤ arccos x)] at this
       linarith
     have r := b.rnd_err (-2 * w + (piDouble : ℝ))

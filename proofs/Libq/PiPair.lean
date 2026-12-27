@@ -48,7 +48,7 @@ theorem ddPi_err (b : Build) : b.ddPi.Ok ∧ |b.ddPi.val - π| ≤ 6.4 / 2 ^ 106
     linarith
   have P₁ : |P.val - π| ≤ 6.4 / 2 ^ 106 := by
     have t : |P.val - π| ≤ |P.val - (piQ 136 : ℝ) / 2 ^ 136| + |(piQ 136 : ℝ) / 2 ^ 136 - π| :=
-      abs_of_add (a := (P.val - (piQ 136 : ℝ) / 2 ^ 136)) (b := ((piQ 136 : ℝ) / 2 ^ 136 - π)) (by ring)
+      abs_of_add (P.val - (piQ 136 : ℝ) / 2 ^ 136) ((piQ 136 : ℝ) / 2 ^ 136 - π) (by ring)
     norm_num at *; linarith
   have Pv : |P.val| ≤ 3.15 ∧ 3.14 ≤ |P.val| := by
     have h₁ := abs_sub_abs_le_abs_sub P.val π

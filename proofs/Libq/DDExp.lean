@@ -515,7 +515,7 @@ theorem expScaled_err (b : Build) {x w : DD ℝ} {X Y τ E : ℝ} (hx : x.Ok) (h
   have τ₀ : 0 < τ := by linarith
   have near : |w.val - τ * exp θ| ≤ (E + 1.0012 * D) * τ := by
     have := abs_mul_le (by rw [abs_of_pos τ₀] : |τ| ≤ τ) move
-    exact (abs_of_add (a := (w.val - τ * exp ρ)) (b := τ * (exp ρ - exp θ)) (by ring)).trans (by linarith)
+    exact (abs_of_add (w.val - τ * exp ρ) (τ * (exp ρ - exp θ)) (by ring)).trans (by linarith)
   obtain ⟨w₁, -, -⟩ := b.fastTwoSum_spec hX hY hl
   rw [← hw] at w₁
   have wτ : 0.9997 * τ ≤ w.hi := by

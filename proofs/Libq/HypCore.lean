@@ -334,7 +334,7 @@ theorem hypCore_spec (cosine : Bool) (KMax : ℕ) {W : ℕ} (hW : 16 ≤ W) {x :
       push_cast at hq
       have d : |(i : ℝ) / 2 ^ N - v * B| ≤ τ / 2 ^ N := by
         rw [hv, ← sub_div, abs_div, abs_of_pos N₀]; gcongr
-      exact (abs_of_add (a := ((q : ℝ) - i / 2 ^ N)) (b := (i / 2 ^ N - v * B)) (by ring)).trans (add_le_add hq d)
+      exact (abs_of_add ((q : ℝ) - i / 2 ^ N) (i / 2 ^ N - v * B) (by ring)).trans (add_le_add hq d)
     have P₁ := shift ρ (ev + od) n s₁ (exp |(x : ℝ)|) (by
       have e : exp |(x : ℝ)| = exp ρ * 2 ^ K := by
         rw [← zpow_natCast, ← exp_int_mul_log_two, ← exp_add]; congr 1; rw [hρ]; push_cast; ring
@@ -461,7 +461,7 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
       have : (g.value : ℝ) / 2 ^ (n + 5) - G * B = -(G * B * 2 ^ (n + 5) - g.value) / 2 ^ (n + 5) := by field_simp; ring
       rw [this, abs_div, abs_neg, abs_of_pos T, div_le_iff₀ T]; linarith
     push_cast at v₁
-    exact (abs_of_add (a := ((v : ℝ) - g.value / 2 ^ (n + 5))) (b := (g.value / 2 ^ (n + 5) - G * B)) (by ring)).trans (by linarith)
+    exact (abs_of_add ((v : ℝ) - g.value / 2 ^ (n + 5)) (g.value / 2 ^ (n + 5) - G * B) (by ring)).trans (by linarith)
   have v₀ : 0 ≤ v := by
     have : (-1 : ℝ) < v := by have : 0 < G * B := by positivity
                               linarith [(abs_le.1 v₂).1]
@@ -485,7 +485,7 @@ theorem tanhCore_spec {W : ℕ} (hW : 16 ≤ W) {x : ℚ} (hx : |(x : ℝ)| ≤ 
       _ ≤ _ := by gcongr <;> linarith
   have main : |(t : ℝ) - tanh |(x : ℝ)| * B| ≤ 4 := by
     rw [tanh_eq_exp]
-    exact (abs_of_add (a := ((t : ℝ) - (B - v) * B / (B + v))) (b := ((B - v) * B / (B + v) - (1 - G) / (1 + G) * B)) (by ring)).trans (by linarith)
+    exact (abs_of_add ((t : ℝ) - (B - v) * B / (B + v)) ((B - v) * B / (B + v) - (1 - G) / (1 + G) * B) (by ring)).trans (by linarith)
   have er : g.error / 2 ^ (n + 5) = 0 := by
     refine Nat.div_eq_of_lt (lt_of_le_of_lt g₂ ?_)
     rw [pow_add]; have : 0 < 2 ^ n := by positivity

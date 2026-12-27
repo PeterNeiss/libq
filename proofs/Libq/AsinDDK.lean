@@ -241,7 +241,7 @@ theorem arcStep_angle (b : Build) {a w : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) 
   have wv : |w.val| ≤ W + 1 / 2 ^ 75 := by
     have := abs_sub_abs_le_abs_sub w.val W; rw [abs_of_nonneg W₀] at this; linarith
   have hw' : |w.hi - W| ≤ 1.001 * U * W + 1 / 2 ^ 74 := by
-    have : |w.hi - W| ≤ |w.hi - w.val| + |w.val - W| := abs_of_add (a := (w.hi - w.val)) (b := (w.val - W)) (by ring)
+    have : |w.hi - W| ≤ |w.hi - w.val| + |w.val - W| := abs_of_add (w.hi - w.val) (w.val - W) (by ring)
     have : 1.001 * U * |w.val| ≤ 1.001 * U * (W + 1 / 2 ^ 75) := by gcongr
     rw [hU] at *; norm_num at *; linarith
   unfold arcStep
@@ -313,7 +313,7 @@ theorem arcStep_angle (b : Build) {a w : DD ℝ} (o : a.Ok) (h₀ : 0 ≤ a.hi) 
       linarith)
     rw [hm] at t
     refine ⟨by omega, ?_⟩
-    exact (abs_of_add (a := (arcsin A - arcsin a.hi)) (b := (arcsin a.hi - j₀ * (π / 128))) (by ring)).trans (by linarith)
+    exact (abs_of_add (arcsin A - arcsin a.hi) (arcsin a.hi - j₀ * (π / 128)) (by ring)).trans (by linarith)
 
 /-! ## d = a·cos θ − w·sin θ -/
 

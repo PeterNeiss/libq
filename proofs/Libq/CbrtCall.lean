@@ -236,7 +236,7 @@ theorem ddCbrt_result (b : Build) (size : DdCbrtSize) {x : ℚ} (x₀ : x = 0 �
       _ = 0.34102068 * (ρ * |V.hi|) := by ring
       _ ≤ _ := by gcongr; norm_num
   refine ⟨k₁, by tri, ?_⟩
-  exact (abs_of_sub (a := (V.val - cbrt X.val)) (b := (cbrt x - cbrt X.val)) (by ring)).trans (by tri)
+  exact (abs_of_sub (V.val - cbrt X.val) (cbrt x - cbrt X.val) (by ring)).trans (by tri)
 
 /-! ## The call -/
 

@@ -217,7 +217,7 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     refine ⟨rfl, ?_⟩
     have : |(cs : ℝ)| ≤ ec := by rw [← na]; exact_mod_cast g₁
     rw [cosZ]
-    exact (abs_of_add (a := (cos y * Z - cs)) (b := cs) (by ring)).trans (by linarith)
+    exact (abs_of_add (cos y * Z - cs) cs (by ring)).trans (by linarith)
   rw [ite_eq_right g₁]
   by_cases g₂ : (cs.natAbs + ec) * 2 ^ KMax + es < sn.natAbs
   · -- past 2^KMax
@@ -292,11 +292,11 @@ theorem tanQuotient_spec {S KMax : ℕ} (hS : 30 + KMax ≤ S) {sn cs : ℤ} {es
     have S₂ : |(sn : ℝ)| ≤ Z + 20 := by
       have : |sin y| * Z ≤ 1 * Z := by gcongr; exact abs_sin_le_one y
       rw [sinZ] at this
-      exact (abs_of_sub (a := sin y * Z) (b := (sin y * Z - sn)) (by ring)).trans (by linarith)
+      exact (abs_of_sub (sin y * Z) (sin y * Z - sn) (by ring)).trans (by linarith)
     have C₂ : |(cs : ℝ)| ≤ Z + 20 := by
       have : |cos y| * Z ≤ 1 * Z := by gcongr; exact abs_cos_le_one y
       rw [cosZ] at this
-      exact (abs_of_sub (a := cos y * Z) (b := (cos y * Z - cs)) (by ring)).trans (by linarith)
+      exact (abs_of_sub (cos y * Z) (cos y * Z - cs) (by ring)).trans (by linarith)
     have far : 536870000 ≤ |(cs : ℝ)| := by
       have a : Z ≤ (|sin y| + |cos y|) * Z := by nlinarith
       have b : (ec : ℝ) * K ≤ 20 * K := by gcongr

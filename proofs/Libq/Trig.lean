@@ -264,7 +264,7 @@ theorem reduced_err (b : Build) {x : ℝ} (hx : IsDouble x) (hx' : |x| ≤ 2 ^ 2
   set H := π / 2
   rw [abs_mul, hc, abs_of_pos (by norm_num : (0 : ℝ) < 5734161139222659 / 9007199254740992)] at t₁
   have k₁ : |(k : ℝ)| ≤ 0.6367 * |x| + 0.5001 := by
-    have a₁ : |(k : ℝ)| ≤ |t| + |t - k| := abs_of_sub (a := t) (b := (t - k)) (by ring)
+    have a₁ : |(k : ℝ)| ≤ |t| + |t - k| := abs_of_sub t (t - k) (by ring)
     have a₂ : |t| ≤ |x| * (5734161139222659 / 9007199254740992)
         + |t - x * (5734161139222659 / 9007199254740992)| := by
       calc |t| = |x * (5734161139222659 / 9007199254740992) + (t - x * (5734161139222659 / 9007199254740992))| := by
@@ -572,7 +572,7 @@ theorem trig_bound (b : Build) {NS NC : ℕ} (hS : 3 ≤ NS ∧ NS ≤ 9) (hC : 
         ≤ |v - sin (x' + shift * (π / 2))| + 1 / 2 ^ 50 * |x'| := by
       have h := abs_sin_sub_sin_le (x' + shift * (π / 2)) (x + shift * (π / 2))
       rw [add_sub_add_right_eq_sub] at h
-      exact (abs_of_add (a := (v - sin (x' + shift * (π / 2)))) (b := (sin (x' + shift * (π / 2)) - sin (x + shift * (π / 2)))) (by ring)).trans (by linarith)
+      exact (abs_of_add (v - sin (x' + shift * (π / 2))) (sin (x' + shift * (π / 2)) - sin (x + shift * (π / 2))) (by ring)).trans (by linarith)
     have X₀ : 0 ≤ 1 / 2 ^ 50 * |x'| := by positivity
     have q₁ := (abs_le.1 (b.prod_err 12 (1 / 2 ^ 50) |x'|)).1
     rw [abs_of_nonneg X₀] at q₁

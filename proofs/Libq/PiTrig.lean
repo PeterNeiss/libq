@@ -365,7 +365,7 @@ theorem piTrigPairR_err (b : Build) {rem : ℤ} {B : ℕ} (hB : 0 < B) (hB' : B 
     rw [this, abs_mul]; gcongr
   have e₃ : |r.val - π * rem / (2 * B)| ≤ 85 / 2 ^ 106 * |τ| + 4 * η := by
     have t : |r.val - π * rem / (2 * B)| ≤ |r.val - c.val * rem| + |c.val * rem - π * rem / (2 * B)| :=
-      abs_of_add (a := (r.val - c.val * rem)) (b := (c.val * rem - π * rem / (2 * B))) (by ring)
+      abs_of_add (r.val - c.val * rem) (c.val * rem - π * rem / (2 * B)) (by ring)
     rw [UU_val] at r₂
     generalize |c.hi| * |(rem : ℝ)| = z at e₁ r₂
     tri
@@ -435,7 +435,7 @@ theorem piTrigPair_result (b : Build) (size : DdTrigSize) (cosine : Bool) (ja : 
   have move : |sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ |r.val - ρ| := by
     convert abs_sin_sub_sin_le (r.val + (if odd then 1 else 0) * (π / 2)) (ρ + (if odd then 1 else 0) * (π / 2)) using 2; ring
   have close : |v.val - sin (ρ + (if odd then 1 else 0) * (π / 2))| ≤ 1.2 * A :=
-    (abs_of_add (a := (v.val - sin (r.val + (if odd then 1 else 0) * (π / 2)))) (b := (sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2)))) (by ring)).trans (by tri)
+    (abs_of_add (v.val - sin (r.val + (if odd then 1 else 0) * (π / 2))) (sin (r.val + (if odd then 1 else 0) * (π / 2)) - sin (ρ + (if odd then 1 else 0) * (π / 2))) (by ring)).trans (by tri)
   have quarter : sin (ρ + (if odd then 1 else 0) * (π / 2)) = if n % 4 % 2 = 1 then cos ρ else sin ρ := by
     by_cases h : n % 4 % 2 = 1
     · rw [show odd = true from hodd.trans (decide_eq_true h), ite_eq_left h, ite_eq_left rfl, one_mul, sin_add_pi_div_two]

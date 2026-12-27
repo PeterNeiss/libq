@@ -436,7 +436,7 @@ theorem leanCbrtCore_err (b : Build) {t f : DD ℝ} {c τ : ℝ} (ot : t.Ok) (τ
     have v : |t.val| ≤ 1.0001 * τ := by tri
     have : U * |t.val| ≤ U * (1.0001 * τ) := by gcongr
     have : U * U * τ ≤ 1.2e-16 * U * τ := by gcongr
-    exact (abs_of_add (a := (t.hi - t.val)) (b := (t.val - τ)) (by ring)).trans (by linarith)
+    exact (abs_of_add (t.hi - t.val) (t.val - τ) (by ring)).trans (by linarith)
   have Uτ₀ : 0 < U * τ := by positivity
   have Uτ : U * τ ≤ 1.2e-16 * τ := by gcongr
   have T₂ := abs_le.1 T₁

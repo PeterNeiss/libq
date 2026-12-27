@@ -174,7 +174,7 @@ theorem powExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h�
         _ = _ := by ring
     have R₂ : ((logRel M : ℚ) : ℝ) * |e * w| ≤ ((logRel M : ℚ) : ℝ) * (1.001 * |y| + 2 * η) := by gcongr
     have R₃ : ((logRel M : ℚ) : ℝ) * η ≤ 1 / 5000 * η := by gcongr
-    exact (abs_of_add (a := (y - e * w)) (b := e * (w - log x)) (by ring)).trans (by tri)
+    exact (abs_of_add (y - e * w) (e * (w - log x)) (by ring)).trans (by tri)
   · -- and as a pair
     obtain ⟨o, l⟩ := logHL_err b x₀ hx hL
     have R₁ : ((hlRel : ℚ) : ℝ) ≤ ((14 / 100 * u : ℚ) : ℝ) := by exact_mod_cast splitRel_facts.2.2.1

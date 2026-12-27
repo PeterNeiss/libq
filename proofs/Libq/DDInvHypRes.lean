@@ -322,7 +322,7 @@ theorem ddHalf_spec (b : Build) {X v : DD ℝ} (o : v.Ok) :
       · have a := abs_sub_abs_le_abs_sub (b.rnd (v.lo * c)) (v.lo * c)
         rw [abs_mul, ca] at a; linarith
   · change |b.rnd (v.hi * c) + b.rnd (v.lo * c) - c * (v.hi + v.lo)| ≤ _
-    exact (abs_of_add (a := (b.rnd (v.hi * c) - v.hi * c)) (b := (b.rnd (v.lo * c) - v.lo * c)) (by ring)).trans (by linarith)
+    exact (abs_of_add (b.rnd (v.hi * c) - v.hi * c) (b.rnd (v.lo * c) - v.lo * c) (by ring)).trans (by linarith)
   · change |v.hi| ≤ 2 * |b.rnd (v.hi * c)| + 2 * η
     have a := abs_sub_abs_le_abs_sub (v.hi * c) (b.rnd (v.hi * c))
     rw [abs_sub_comm] at a
@@ -445,7 +445,7 @@ theorem ddAtanh_result (b : Build) (size : DdAHypSize) {x : ℚ} (x₀ : |(x : �
     have n₀ : 0 < (b.ddAddOne a 1).val := by linarith
     have d₀ : 0 < (b.ddAddOne (Machine.ddNeg a) 1).val := by linarith [N.pos, D.pos]
     rw [log_div n₀.ne' d₀.ne', log_div (by linarith) (by linarith)]
-    exact (abs_of_sub (a := (log (b.ddAddOne a 1).val - log (1 + α))) (b := (log (b.ddAddOne (Machine.ddNeg a) 1).val - log (1 - α))) (by ring)).trans (by linarith)
+    exact (abs_of_sub (log (b.ddAddOne a 1).val - log (1 + α)) (log (b.ddAddOne (Machine.ddNeg a) 1).val - log (1 - α)) (by ring)).trans (by linarith)
   have at₀ : artanh α = 1 / 2 * log ((1 + α) / (1 - α)) := by
     rw [artanh_eq_half_log ⟨by linarith, by linarith⟩]
   -- what the value is within, for the value read

@@ -375,8 +375,8 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
     have m₅ := abs_mul_le zz g₃
     have s₁ : |c * g - p * p * (p * p) * G| ≤ |(c - z * z) * g| + |(z - p * p) * z * g| + |p * p * (z - p * p) * g|
         + |p * p * (p * p) * (g - G)| :=
-      (abs_of_add (a := (c - z * z) * g + (z - p * p) * z * g + p * p * (z - p * p) * g) (b := p * p * (p * p) * (g - G)) (by ring)).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
-    have s₂ : |c * g| ≤ |(c - z * z) * g| + |z * z * g| := abs_of_add (a := (c - z * z) * g) (b := z * z * g) (by ring)
+      (abs_of_add ((c - z * z) * g + (z - p * p) * z * g + p * p * (z - p * p) * g) (p * p * (p * p) * (g - G)) (by ring)).trans (add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
+    have s₂ : |c * g| ≤ |(c - z * z) * g| + |z * z * g| := abs_of_add ((c - z * z) * g) (z * z * g) (by ring)
     rw [hU] at *
     constructor <;> linarith
   have S : p * p * (p * p) * G = cosSum 5 p - 1 + p * p / 2 := by
@@ -406,7 +406,7 @@ theorem leanCos_err (b : Build) {r : DD ℝ} (hr : r.Ok) (hr' : |r.hi| ≤ 0.012
   have m₃ := abs_sub_abs_le_abs_sub m (p * l + n)
   have m₄ : |m - (p * l + 1 / 2 * y)| ≤ 1e-12 * U ∧ |m| ≤ 2.5e-4 * U := by
     have : |m - (p * l + 1 / 2 * y)| ≤ |m - (p * l + n)| + |n - 1 / 2 * y| :=
-      abs_of_add (a := (m - (p * l + n))) (b := (n - 1 / 2 * y)) (by ring)
+      abs_of_add (m - (p * l + n)) (n - 1 / 2 * y) (by ring)
     rw [hU] at *
     constructor <;> linarith
   have f := b.rnd_err (c * g + -m)
@@ -574,7 +574,7 @@ theorem leanRotate_err (b : Build) {x y : DD ℝ} {A B rh ts h tc : ℝ} (hx : x
       rw [hU] at *
       linarith only [k, k₁, k₂, t₄, s₄, p₄, yh', yr, s₆, t₆, p₆, hη, hs, R]
     · have := far h
-      have k₂ : |s.hi| ≤ |s.hi + q.hi| + |q.hi| := abs_of_sub (a := (s.hi + q.hi)) (b := q.hi) (by ring)
+      have k₂ : |s.hi| ≤ |s.hi + q.hi| + |q.hi| := abs_of_sub (s.hi + q.hi) q.hi (by ring)
       refine e₇.trans ?_
       rw [hU] at *; linarith
   obtain ⟨r₁, r₂⟩ := b.fastTwoSum_rnd t₁.hi l₃

@@ -359,7 +359,7 @@ theorem ddHyp_half (b : Build) (cosine : Bool) {e : DD ℝ} {E κ : ℝ} (h : Ex
     refine ⟨v₁, ?_⟩
     rw [show (b.ddAdd e (if cosine then i else Machine.ddNeg i)).val = X + Y by rw [x₄, w₂], zpow_neg_one] at v₃
     change |v.val - _| ≤ _ at v₃
-    exact (abs_of_add (a := (v.val - (X + Y) * 2⁻¹)) (b := (X + Y - hypSum cosine E) / 2) (by ring)).trans (by rw [abs_div, abs_two]; linarith)
+    exact (abs_of_add (v.val - (X + Y) * 2⁻¹) ((X + Y - hypSum cosine E) / 2) (by ring)).trans (by rw [abs_div, abs_two]; linarith)
   have wv := w₁.val_le
   rw [w₂, hU] at wv
   cases cosine

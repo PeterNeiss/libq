@@ -54,7 +54,7 @@ theorem piReduce_spec {num : ℤ} {den : ℕ} (hd : 0 < den) {S P : ℕ} (hP : S
     have : |(A : ℝ)| * |(piQ P : ℝ) - π * 2 ^ P| ≤ den / 2 * 1 := mul_le_mul Aa pq (abs_nonneg _) (by positivity)
     rw [show P - S + 2 = m + 1 by omega, pow_succ]
     nlinarith [pow_pos (two_pos (α := ℝ)) m]
-  exact (abs_of_add (a := ((nearDiv (A * piQ P) (den * 2 ^ m) : ℝ) - A * piQ P / (den * 2 ^ m))) (b := ((A : ℝ) * piQ P / (den * 2 ^ m) - A * (π * 2 ^ P) / (den * 2 ^ m))) (by ring)).trans (add_le_add n e)
+  exact (abs_of_add ((nearDiv (A * piQ P) (den * 2 ^ m) : ℝ) - A * piQ P / (den * 2 ^ m)) ((A : ℝ) * piQ P / (den * 2 ^ m) - A * (π * 2 ^ P) / (den * 2 ^ m)) (by ring)).trans (add_le_add n e)
 
 /-! ## sin and cos -/
 

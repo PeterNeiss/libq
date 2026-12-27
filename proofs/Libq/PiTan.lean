@@ -110,7 +110,7 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
           _ ≤ π * |(rem : ℝ)| * 2 ^ 53 := by
             have : π * 1 ≤ π * |(rem : ℝ)| := by gcongr
             nlinarith
-      have : |ρ| ≤ |r| + |r - ρ| := abs_of_sub (a := r) (b := (r - ρ)) (by ring)
+      have : |ρ| ≤ |r| + |r - ρ| := abs_of_sub r (r - ρ) (by ring)
       have : 3 * U * |r| ≤ 0.001 * |r| := by gcongr; rw [hU]; norm_num
       norm_num at ρ₁ ⊢; linarith
     have Sp : 0.89 / 2 ^ 52 ≤ |sin r| := by
@@ -147,7 +147,7 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
       calc P * |T| ≤ P * (1.0027 * |t| + 5 * η) := by gcongr
         _ = 1.0027 * (P * |t|) + P * (5 * η) := by ring
         _ ≤ _ := by gcongr
-    exact (abs_of_sub (a := (t - T)) (b := (tan Y - T)) (by ring)).trans (by tri)
+    exact (abs_of_sub (t - T) (tan Y - T) (by ring)).trans (by tri)
   -- the bound
   have relU : ((tanRel size.NS size.NC : ℚ) : ℝ) ≤ 1.001 * size.Rel := size.hRel
   have R₀ : 0 ≤ size.Rel := by
@@ -170,7 +170,7 @@ theorem piTan_kernel (b : Build) (size : TanSize) (ja : ℤ) {B : ℕ} (hB : 0 <
   · linarith
   · linarith
   · -- |tan Y| ≤ |t| + 1.2·bd and 2^-50·|t| ≤ bd / 0.999
-    have : |tan Y| ≤ |t| + |t - tan Y| := abs_of_sub (a := t) (b := (t - tan Y)) (by ring)
+    have : |tan Y| ≤ |t| + |t - tan Y| := abs_of_sub t (t - tan Y) (by ring)
     have h₂ : U * |t| ≤ bd / 7.99 := by rw [le_div_iff₀ (by norm_num)]; linarith
     rw [hU] at h₂
     norm_num at h₂ ⊢

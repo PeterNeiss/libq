@@ -222,9 +222,9 @@ theorem log1p_err (b : Build) {uh ul : ℝ} (o : (⟨uh, ul⟩ : DD ℝ).Ok) (h�
     refine (abs_sub _ _).trans ((add_le_add ((abs_add_le _ _).trans (add_le_add (abs_add_le _ _) le_rfl)) le_rfl).trans ?_)
     tri
   have last : |v.hi + p| ≤ 1.0001 * A + 70 * η :=
-    (abs_of_add (a := A) (b := (v.hi + p - A)) (by ring)).trans (by rw [abs_of_nonneg A₀]; linarith)
+    (abs_of_add A (v.hi + p - A) (by ring)).trans (by rw [abs_of_nonneg A₀]; linarith)
   refine ⟨?_, A₀, u₀⟩
-  exact (abs_of_add (a := (b.rnd (v.hi + p) - (v.hi + p))) (b := (v.hi + p - A)) (by ring)).trans (by tri)
+  exact (abs_of_add (b.rnd (v.hi + p) - (v.hi + p)) (v.hi + p - A) (by ring)).trans (by tri)
 
 /-! ## The plain forms -/
 
@@ -296,7 +296,7 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
     have t : arsinh a = log (a + √(a * a + 1)) := by unfold arsinh; congr 3; ring
     rw [t]
     set v := b.logValue N w
-    exact (abs_of_add (a := (v - log w)) (b := (log w - log (a + √(a * a + 1)))) (by ring)).trans (by tri)
+    exact (abs_of_add (v - log w) (log w - log (a + √(a * a + 1))) (by ring)).trans (by tri)
   · push Not at h
     have aa₁ : 1 ≤ a * a := by nlinarith
     have aa₂ : a * a ≤ 2 ^ 200 := by
@@ -327,7 +327,7 @@ theorem asinhPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       rw [this, sqrt_mul (by positivity), sqrt_sq a₀]; ring
     rw [t]
     set v := b.rnd (b.logValue N a + b.logValue N w)
-    exact (abs_of_add (a := (v - (log a + log w))) (b := (log w - log (1 + √(1 + q)))) (by ring)).trans (by linarith)
+    exact (abs_of_add (v - (log a + log w)) (log w - log (1 + √(1 + q))) (by ring)).trans (by linarith)
 
 /-- **acosh's plain form**, past 1: its root is the larger part of its error next to 1. -/
 theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {x : ℝ} (hx : IsDouble x) (x₀ : 1 < x) (x₁ : x ≤ 2 ^ 100) :
@@ -387,7 +387,7 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       have Uq₃ : U * q ≤ U * 0.5001 := by gcongr
       have Uq' : 0 ≤ U * q' := by positivity
       refine ⟨?_, ?_, up⟩
-      · exact (abs_of_add (a := (b.rnd (1 - q') - (1 - q'))) (b := -(q' - q)) (by ring)).trans (by rw [abs_neg]; linarith)
+      · exact (abs_of_add (b.rnd (1 - q') - (1 - q')) (-(q' - q)) (by ring)).trans (by rw [abs_neg]; linarith)
       · have := (abs_le.1 r).1; rw [hU] at this ⊢; linarith
   obtain ⟨d₁, d₂, d₃⟩ := diff
   set d := b.rnd (1 - q')
@@ -458,7 +458,7 @@ theorem acoshPlain_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {
       have : 0.00220572 * U / s ≤ 0.0148 * U / s := by gcongr; norm_num
       linarith
     linarith
-  exact (abs_of_add (a := (v - (log x + log g))) (b := (log g - log (1 + σ))) (by ring)).trans (by linarith)
+  exact (abs_of_add (v - (log x + log g)) (log g - log (1 + σ)) (by ring)).trans (by linarith)
 
 /-- **atanh** below 1. -/
 theorem atanhValue_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {a : ℝ} (ha : IsDouble a) (a₀ : 0 ≤ a) (a₁ : a < 1) :

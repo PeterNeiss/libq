@@ -75,7 +75,7 @@ theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h
     refine ⟨by rw [abs_zero]; positivity, ?_⟩
     have wy : |w| ≤ 3.00001 * |y| + 4 * η := by
       have : |w * (6004799503160661 / 18014398509481984)| ≤ |y| + |y - w * (6004799503160661 / 18014398509481984)| :=
-        abs_of_sub (a := y) (b := (y - w * (6004799503160661 / 18014398509481984))) (by ring)
+        abs_of_sub y (y - w * (6004799503160661 / 18014398509481984)) (by ring)
       rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6004799503160661 / 18014398509481984)] at this
       tri
     have e : y + 0 - log a / 3 = (y - w * (6004799503160661 / 18014398509481984))
@@ -141,7 +141,7 @@ theorem cbrtExponent_err (b : Build) (fine : Bool) {M : ℕ} (h₁ : 2 ≤ M) (h
     refine ⟨by tri, ?_⟩
     have L₁ : |L| ≤ 1.0001 * |h| + 61 * η := by
       have a : |L| ≤ |h| + |lo| + |h + lo - L| :=
-        (abs_of_sub (a := h + lo) (b := (h + lo - L)) (by ring)).trans (add_le_add (abs_add_le _ _) le_rfl)
+        (abs_of_sub (h + lo) (h + lo - L) (by ring)).trans (add_le_add (abs_add_le _ _) le_rfl)
       have : 1.03 * R * |L| ≤ 0.00001 * |L| := by gcongr; rw [hU] at R₁; linarith
       tri
     have RL : R * |L| ≤ R * (3.0004 * |y| + 66 * η) := by gcongr; tri

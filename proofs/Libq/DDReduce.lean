@@ -63,7 +63,7 @@ theorem quotient_near {X inv C : ℝ} (hC : 0 < C) (hi : |inv * C - 1| ≤ 2 * U
   have a₁ : |X * (inv * C - 1)| ≤ |X| * (2 * U) := by rw [abs_mul]; gcongr
   have X₁ : |X| ≤ 1.0001 * (|X * inv| * C) := by
     have e : |X| ≤ |X * inv| * C + |X| * (2 * U) :=
-      (abs_of_sub (a := X * inv * C) (b := X * (inv * C - 1)) (by ring)).trans (by rw [abs_mul _ C, abs_of_pos hC]; linarith)
+      (abs_of_sub (X * inv * C) (X * (inv * C - 1)) (by ring)).trans (by rw [abs_mul _ C, abs_of_pos hC]; linarith)
     tri
   have e : X - k * C = -(X * (inv * C - 1)) + -(t - X * inv) * C + (t - k) * C := by ring
   rw [e]
@@ -166,7 +166,7 @@ theorem ddReduce_err {x : DD ℝ} (hx : x.Ok) {k : ℤ} {c₀ c₁ c₂ c₃ C �
     (.inl (by rw [← hg]; linarith only [g₂, abs_nonneg ((k : ℝ) * c₁)]))
   rw [← hg] at w₁ w₂ w₃
   have v₁ := abs_add_le (k * c₁) g
-  have v₂ : |(k : ℝ) * c₁| ≤ |k * c₁ + g| + |g| := abs_of_sub (a := (k * c₁ + g)) (b := g) (by ring)
+  have v₂ : |(k : ℝ) * c₁| ≤ |k * c₁ + g| + |g| := abs_of_sub (k * c₁ + g) g (by ring)
   set w := b.fastTwoSum (k * c₁) g with hw
   have w₄ := w₁.hi_le
   have w₅ := w₁.val_le

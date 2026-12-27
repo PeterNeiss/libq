@@ -339,7 +339,7 @@ theorem quickCos_err (b : Build) {r : DD ℝ} (hr : |r.hi| ≤ 0.01229) (hl : |r
   have q₁ : |z * g - p * p * G| ≤ 1.5108e-4 * U := by
     have m₁ := abs_mul_le z₂ g₃
     have m₂ := abs_mul_le z₁ g₂
-    exact (abs_of_add (a := (z - p * p) * g) (b := p * p * (g - G)) (by ring)).trans (by tri)
+    exact (abs_of_add ((z - p * p) * g) (p * p * (g - G)) (by ring)).trans (by tri)
   have q₂ : |p * p * G| ≤ 7.5524e-5 := (abs_mul_le z₁ g₁).trans (by norm_num)
   have t₁ := cos_sub_cosSum 3 p
   have t₂ : |p| ^ (2 * 3 + 2) / ((2 * 3 + 2).factorial : ℝ) ≤ 1.291e-20 := by

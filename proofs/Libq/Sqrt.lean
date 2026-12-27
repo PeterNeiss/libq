@@ -243,7 +243,7 @@ theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx 
     have T₁ : 1 / 2 ^ 65 ≤ √t := le_sqrt_of_sq_le (le_trans (by norm_num) T₀)
     set v := b.root s
     have tri : |v - √t| ≤ 2.0015 * (U * √t) + η :=
-      (abs_of_add (a := (v - √s)) (b := (√s - √t)) (by ring)).trans (by tri)
+      (abs_of_add (v - √s) (√s - √t) (by ring)).trans (by tri)
     tri
   set v := b.hypot X Y
   -- the inputs' roundings, and the bound
@@ -270,7 +270,7 @@ theorem hypot_kernel (b : Build) {rel : ℝ} (h₁ : 2 * U ≤ rel) {x y X Y rx 
   obtain ⟨q₃, -⟩ := rel_step b 74 (A₀.trans d₂) ry₀ (abs_nonneg Y)
   set B := b.rnd (A₂ + b.prod 74 ry |Y|)
   have total : |v - √(x ^ 2 + y ^ 2)| ≤ 2.002 * (U * v) + η + (rx * |X| + ry * |Y|) :=
-    (abs_of_add (a := (v - √(X ^ 2 + Y ^ 2))) (b := (√(X ^ 2 + Y ^ 2) - √(x ^ 2 + y ^ 2))) (by ring)).trans (by linarith)
+    (abs_of_add (v - √(X ^ 2 + Y ^ 2)) (√(X ^ 2 + Y ^ 2) - √(x ^ 2 + y ^ 2)) (by ring)).trans (by linarith)
   refine ⟨⟨vd, d₁.trans (d₂.trans d₃), by rw [abs_of_nonneg v₀]; linarith, by linarith⟩, ?_⟩
   rw [abs_of_nonneg v₀]; linarith
 
@@ -397,7 +397,7 @@ theorem ddSqrt_err (b : Build) {x : DD ℝ} (o : x.Ok) (h₀ : 2 ^ (-600 : ℤ) 
   have H₀ : 0 < (b.fastTwoSum y q).hi := by linarith
   have total : |(b.fastTwoSum y q).val - √x.val| ≤ 5.15 * (U * U * S) := by
     rw [o₂]
-    exact (abs_of_add (a := (y + (x.hi + x.lo - y * y) / (2 * y) - √x.val)) (b := (q - (x.hi + x.lo - y * y) / (2 * y))) (by ring)).trans (by tri)
+    exact (abs_of_add (y + (x.hi + x.lo - y * y) / (2 * y) - √x.val) (q - (x.hi + x.lo - y * y) / (2 * y)) (by ring)).trans (by tri)
   refine ⟨o₁, H₀, total.trans (by tri), ?_⟩
   have a := (abs_le.1 total).1
   have c := o₁.val_le
@@ -565,7 +565,7 @@ theorem ddSqrt_result (b : Build) {rel : ℝ} (h₁ : 7 / 2 ^ 106 ≤ rel) {x : 
   have ρs' : ρ * (X.hi * s) = ρ * X.hi * s := by ring
   rw [ρs'] at ρs
   refine ⟨o, by tri, ?_⟩
-  exact (abs_of_add (a := (V.val - T)) (b := (T - √x)) (by ring)).trans (by rw [UU_val] at e; tri)
+  exact (abs_of_add (V.val - T) (T - √x) (by ring)).trans (by rw [UU_val] at e; tri)
 
 /-- A square whose argument is 0 or far from the least doubles. -/
 theorem ddSqr_rel (b : Build) {X : DD ℝ} (o : X.Ok) (n : X = ⟨0, 0⟩ ∨ 2 ^ (-299 : ℤ) ≤ |X.hi|) :
@@ -646,7 +646,7 @@ theorem ddHypot_result (b : Build) {rel : ℝ} (h₁ : 13 / 2 ^ 106 ≤ rel) {X 
     have hi : ∀ {Z : DD ℝ} {z : ℝ}, Z.Ok → 0 ≤ z → |Z.val - z| ≤ 6.1 * (U * U) * z → Z.hi ≤ 1.00001 * z := fun {Z z} o z₀ h => by
       have c := o.hi_le
       have e : |Z.val| ≤ 1.000001 * z :=
-        (abs_of_add (a := z) (b := (Z.val - z)) (by ring)).trans (by rw [abs_of_nonneg z₀]; rw [hU] at h; linarith)
+        (abs_of_add z (Z.val - z) (by ring)).trans (by rw [abs_of_nonneg z₀]; rw [hU] at h; linarith)
       tri
     have a₁ := hi p₁ X₀ p₃
     have a₂ := hi q₁ Y₀ q₃

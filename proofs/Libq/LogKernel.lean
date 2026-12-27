@@ -252,14 +252,14 @@ theorem logFrac_err (b : Build) {m : ℝ} (hm : IsDouble m) (m₁ : 0.7071067 �
         _ ≤ _ := by gcongr
     have r := b.rnd_err_normal big
     rw [fe]
-    have : |(m - 1) / d| ≤ |g| + |(m - 1) / d - g| := abs_of_add (a := g) (b := ((m - 1) / d - g)) (by ring)
+    have : |(m - 1) / d| ≤ |g| + |(m - 1) / d - g| := abs_left_le _ _
     calc _ = |(b.rnd ((m - 1) / d) - (m - 1) / d) + ((m - 1) / d - g)| := by congr 1; ring
       _ ≤ _ := abs_add_le _ _
       _ ≤ _ := by have := abs_nonneg g
                   rw [hU] at *; linarith
   have fF : |f| ≤ ((fMax : ℚ) : ℝ) := by
     rw [F]
-    exact (abs_of_add (a := g) (b := (f - g)) (by ring)).trans (by rw [hU] at f₁; linarith)
+    exact (abs_of_add g (f - g) (by ring)).trans (by rw [hU] at f₁; linarith)
   have fF' := fF
   rw [F] at fF'
   have lm : log m = log ((1 + g) / (1 - g)) := by
@@ -352,7 +352,7 @@ theorem logm_err (b : Build) {N : ℕ} (h₁ : 2 ≤ N) (h₂ : N ≤ 9) {m : �
   have r := b.rnd_err (2 * f * h)
   have w₂ : |2 * f * h| ≤ |L| * 1.001 := by
     have : |L| * (1.0001 * E + 1.1502 * D + 2.066 * U) ≤ |L| * 0.001 := by gcongr; rw [hU]; linarith
-    exact (abs_of_add (a := L) (b := (2 * f * h - L)) (by ring)).trans (by linarith)
+    exact (abs_of_add L (2 * f * h - L) (by ring)).trans (by linarith)
   refine ⟨?_, by linarith⟩
   calc _ = |(b.rnd (2 * f * h) - 2 * f * h) + (2 * f * h - L)| := by congr 1; ring
     _ ≤ _ := abs_add_le _ _

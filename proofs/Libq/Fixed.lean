@@ -308,7 +308,7 @@ theorem quadrantQ_holds {S : ℕ} (hS : 26 ≤ S) {ρ : ℝ} (h₁ : |ρ| ≤ 0.
       by_contra hc
       push Not at hc
       nlinarith
-    exact (abs_of_add (a := (R - ρ)) (b := ρ) (by ring)).trans (by linarith)
+    exact (abs_of_add (R - ρ) ρ (by ring)).trans (by linarith)
   have y₀ : 0 ≤ R ^ 2 := sq_nonneg R
   have y₁ : R ^ 2 ≤ 0.63 := by
     rw [← sq_abs]

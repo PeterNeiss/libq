@@ -505,7 +505,7 @@ theorem leanLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
   have k₃ : Leads q.hi (b.rnd (r₅ + t)) := by
     by_cases hh : m ≠ 0 ∨ 0.0077 ≤ |c|
     · have := far hh
-      have : |p.hi| ≤ |p.hi + 2 * s.hi| + |2 * s.hi| := abs_of_sub (a := (p.hi + 2 * s.hi)) (b := 2 * s.hi) (by ring)
+      have : |p.hi| ≤ |p.hi + 2 * s.hi| + |2 * s.hi| := abs_of_sub (p.hi + 2 * s.hi) (2 * s.hi) (by ring)
       refine .inl (e₆.trans ?_)
       rw [hU] at *; linarith
     · -- only 2s is left
@@ -658,7 +658,7 @@ theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
   have Lm : |b.ddLn2.hi| * |(m : ℝ)| ≤ 0.69315 * |(m : ℝ)| := by gcongr
   rw [UU_val] at a₂
   have a₃ : |a.val - m * log 2| ≤ 3.51 / 2 ^ 106 * |(m : ℝ)| + 4 * η :=
-    (abs_of_add (a := (a.val - b.ddLn2.val * m)) (b := (b.ddLn2.val - log 2) * m) (by ring)).trans (by linarith)
+    (abs_of_add (a.val - b.ddLn2.val * m) ((b.ddLn2.val - log 2) * m) (by ring)).trans (by linarith)
   have mL : |(m : ℝ) * log 2| = |(m : ℝ)| * log 2 := by rw [abs_mul, la]
   have mL₁ : |(m : ℝ)| * log 2 ≤ 0.6931472 * |(m : ℝ)| := by rw [mul_comm]; gcongr; linarith
   have mL₂ : 0.6931471 * |(m : ℝ)| ≤ |(m : ℝ)| * log 2 := by rw [mul_comm |(m : ℝ)|]; gcongr; linarith
@@ -672,8 +672,8 @@ theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
   have a₈ : |a.hi| ≤ 0.6932 * |(m : ℝ)| + 5 * η := by linarith [abs_nonneg a.val]
   have zero : m = 0 → |a.hi| ≤ 5 * η := fun e => by rw [e] at a₈; simpa using a₈
   -- with ln c
-  have h₁ : |a.hi| ≤ |a.hi + l.hi| + |l.hi| := abs_of_sub (a := (a.hi + l.hi)) (b := l.hi) (by ring)
-  have h₂ : |l.hi| ≤ |a.hi + l.hi| + |a.hi| := abs_of_sub (a := (a.hi + l.hi)) (b := a.hi) (by ring)
+  have h₁ : |a.hi| ≤ |a.hi + l.hi| + |l.hi| := abs_of_sub (a.hi + l.hi) l.hi (by ring)
+  have h₂ : |l.hi| ≤ |a.hi + l.hi| + |a.hi| := abs_of_sub (a.hi + l.hi) a.hi (by ring)
   obtain ⟨t₁, t₂⟩ := b.ddAdd_err a₁ hl.ok (by
     by_cases e : m = 0
     · have := zero e; linarith [abs_nonneg (a.hi + l.hi)]
@@ -698,8 +698,8 @@ theorem fullLogOf_err (b : Build) {m : ℤ} {s l : DD ℝ} {c : ℝ} (h : LogInp
     have := abs_add_le a.hi l.hi
     linarith [abs_nonneg t.val]
   have last : |t.hi| + |2 * p.hi| ≤ 1000 * |t.hi + 2 * p.hi| + Build.slack := by
-    have h₃ : |t.hi| ≤ |t.hi + 2 * p.hi| + |2 * p.hi| := abs_of_sub (a := (t.hi + 2 * p.hi)) (b := 2 * p.hi) (by ring)
-    have h₄ : |2 * p.hi| ≤ |t.hi + 2 * p.hi| + |t.hi| := abs_of_sub (a := (t.hi + 2 * p.hi)) (b := t.hi) (by ring)
+    have h₃ : |t.hi| ≤ |t.hi + 2 * p.hi| + |2 * p.hi| := abs_of_sub (t.hi + 2 * p.hi) (2 * p.hi) (by ring)
+    have h₄ : |2 * p.hi| ≤ |t.hi + 2 * p.hi| + |t.hi| := abs_of_sub (t.hi + 2 * p.hi) t.hi (by ring)
     by_cases e : m = 0
     · have hz' := zero e
       rcases hz with ⟨e₁, -⟩ | h

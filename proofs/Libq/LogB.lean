@@ -132,7 +132,7 @@ theorem logE_near (ten : Bool) : |((logE ten : ℚ) : ℝ) * lnB ten - 1| ≤ 1 
   have near : |lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100| ≤ 1 / 2 ^ 100 := by
     rw [abs_sub_comm, div_sub' P.ne', abs_div, abs_of_pos P, mul_comm]; gcongr
   have m := abs_mul_le (abs_le.2 ⟨by linarith, q₃'⟩ : |((logE ten : ℚ) : ℝ)| ≤ 14427 / 10000) near
-  exact (abs_of_add (a := (((logE ten : ℚ) : ℝ) * ((lnBQ ten 100 : ℝ) / 2 ^ 100) - 1)) (b := ((logE ten : ℚ) : ℝ) * (lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100)) (by ring)).trans (by norm_num at *; linarith)
+  exact (abs_of_add (((logE ten : ℚ) : ℝ) * ((lnBQ ten 100 : ℝ) / 2 ^ 100) - 1) (((logE ten : ℚ) : ℝ) * (lnB ten - (lnBQ ten 100 : ℝ) / 2 ^ 100)) (by ring)).trans (by norm_num at *; linarith)
 
 /-! ## The double tier -/
 
@@ -479,7 +479,7 @@ theorem ddLogB_result (b : Build) {ten : Bool} (size : DdLogBSize ten) {x : ℚ}
       _ ≤ _ := by gcongr; norm_num
   rw [UU_val] at m₂
   have p₃ : |w.val - u.val * (1 / lnB ten)| ≤ 10.04 / 2 ^ 106 * T + 8 * η :=
-    (abs_of_add (a := (w.val - u.val * (b.ddLogE ten).val)) (b := u.val * ((b.ddLogE ten).val - 1 / lnB ten)) (by ring)).trans (by linarith)
+    (abs_of_add (w.val - u.val * (b.ddLogE ten).val) (u.val * ((b.ddLogE ten).val - 1 / lnB ten)) (by ring)).trans (by linarith)
   -- T against |w|
   have uT : |u.val * (1 / lnB ten)| ≤ 1.000001 * T ∧ 0.999999 * T ≤ |u.val * (1 / lnB ten)| := by
     rw [abs_mul, abs_of_pos ip, hT]
