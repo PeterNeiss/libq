@@ -24,6 +24,7 @@ using q::test::exact;
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -770,3 +771,52 @@ TEST(DivRoundTest, remainder_by_a_constant_on_any_lattice) {
     static_assert(!has_remainder<bounded, decltype(1_q)> && !has_remainder<halves, bounded>);    // no lattice
 }
 } // namespace constant_divisor_tests
+
+// ---------------------------------------------------------------------------
+// Quotients against exact integers
+// ---------------------------------------------------------------------------
+namespace exact_quotient_tests {
+using namespace q;
+
+// ⌊1000·x/y⌋ of random fractions x and y.
+TEST(ExactQuotientTest, fractions_by_fractions) {
+    using whole    = id<"[-100'000..100'000]">;
+    using part     = id<"[1..1000]">;
+    using fraction = id<"[-100..100] <1000>">;
+    using out      = id<"[-1'000'000..1'000'000] 1/1000 round_floor">;
+    std::mt19937_64 g{1};
+    const auto      random = [&](std::int64_t& n, std::int64_t& d) {
+        d = static_cast<std::int64_t>(1 + g() % 1000);
+        n = static_cast<std::int64_t>(g() % static_cast<std::uint64_t>(200 * d + 1)) - 100 * d;
+        return fraction::try_make(*whole::try_make(n) / *part::try_make(d)).value();
+    };
+    for (int k = 0; k < 50'000; ++k) {
+        std::int64_t an, ad, bn, bd;
+        const auto   a = random(an, ad), b = random(bn, bd);
+        const auto   r = div<out>(a, b);
+        if (bn == 0) {
+            ASSERT_EQ(r.error(), error::division_by_zero);
+            continue;
+        }
+        const std::int64_t n = an * bd * 1000 * (bn < 0 ? -1 : 1), d = ad * std::abs(bn);
+        const std::int64_t want = n / d - (n % d < 0 ? 1 : 0);
+        if (std::abs(want) > 1'000'000'000) {
+            ASSERT_EQ(r.error(), error::overflow);
+            continue;
+        }
+        ASSERT_TRUE(r.has_value());
+        ASSERT_EQ(std::llround(r->to<double>() * 1000), want) << an << '/' << ad << " by " << bn << '/' << bd;
+    }
+}
+
+TEST(ExactQuotientTest, divmod_past_64_bits) {
+    const id<"[-1e25..1e25] 1/8"> a{12345678901234567890123.125_q};
+    using divisor = id<"[-1e20..1e20] 1/8">;
+    const divisor d{-987654321.5_q};
+    const auto    r = divmod(a, d);
+    ASSERT_TRUE(r.has_value());
+    EXPECT_EQ(to_string(r->Quotient), "-12499999881015"); // (Python's fractions)
+    EXPECT_TRUE(r->Quotient * d + r->Remainder == a);
+    EXPECT_EQ(divmod(a, divisor{0}).error(), error::division_by_zero);
+}
+} // namespace exact_quotient_tests

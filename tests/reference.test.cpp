@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// docs/reference.md has every public name: the names come from reflection, so a new one fails here until the page has it.
+// docs/reference.md has every public name: the names come from reflection,
+// so a new one fails here until the page has it.
 // (Reflection leaves out a member function whose return type is a plain auto, such as x.step().)
 #include <q/id.hpp>
 #include <q/id/formats.hpp>
