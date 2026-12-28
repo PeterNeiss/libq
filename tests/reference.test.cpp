@@ -2,6 +2,7 @@
 // docs/reference.md has every public name: the names come from reflection,
 // so a new one fails here until the page has it.
 // (Reflection leaves out a member function whose return type is a plain auto, such as x.step().)
+#include <q/dynid.hpp>
 #include <q/id.hpp>
 #include <q/id/formats.hpp>
 #include <q/id/io.hpp>
@@ -97,6 +98,7 @@ TEST(ReferenceTest, names_of_q) {
     all.erase("detail");
     all.erase("literals"); // the suffix _q, in the page as 1.25_q
     all.erase("math");     // the sections' titles
+    std::erase_if(all, [](const std::string& n) { return n.starts_with("type_bits_"); }); // dynid's, below
     expect_named(all, "q");
 }
 
@@ -123,5 +125,7 @@ TEST(ReferenceTest, members) {
     all.insert_range(callable_on(^^q::id<"[0..100] [m]">));
     all.insert_range(callable_on(^^q::id<"[0..400] [K] @absolute_zero">));
     all.erase("numerical_value"); // deleted, with a message
+    all.insert_range(callable_on(^^q::dynid));
+    all.insert("dynid");
     expect_named(all, "id");
 }

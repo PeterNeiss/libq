@@ -29,6 +29,10 @@ namespace q::detail
   template <typename T>
   concept expected_like = is_expected_v<T>;
 
+  // A class whose own operators take an expected (dynid).
+  template <class T>
+  inline constexpr bool lifts_itself_v = false;
+
   // expected<X, E> stripped to X; anything else unchanged.
   template <class T>
   struct unwrap

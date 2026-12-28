@@ -4,6 +4,9 @@
 
 ### Added
 
+- `<q/dynid.hpp>`: [`dynid`](docs/advanced/dynid.md), a number whose type is an id's text that the program reads at run
+  time: `dynid::try_make("[0..300] 1/10 [km/h]", 42.5, si::kilo(si::metre) / si::hour)`. It rounds, clamps, reports,
+  converts and computes as that id, in 8 bytes.
 - A [reference](docs/reference.md): every public name, one line each. A test compares it with the library by
   reflection.
 - How to [precompile the headers](docs/guide/fast-code.md#building), which halves the compile time of a small file.

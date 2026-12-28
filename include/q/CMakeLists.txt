@@ -5,6 +5,7 @@ target_sources(
     PUBLIC
         FILE_SET HEADERS
             FILES
+                dynid.hpp
                 fwd.hpp
                 id.hpp
                 id/arithmetic.hpp
@@ -22,6 +23,8 @@ target_sources(
                 id/detail/count_slot.hpp
                 id/detail/diag_text.hpp
                 id/detail/division.hpp
+                id/detail/dyn_plan.hpp
+                id/detail/dyn_type.hpp
                 id/detail/error.hpp
                 id/detail/float_bits.hpp
                 id/detail/grid_rational.hpp

@@ -27,6 +27,7 @@ The [Reference](reference.md) lists every public name in one line each.
 | [Exact arithmetic](advanced/exact-arithmetic.md) | how result grids and policies are formed, division, rounding on every kind of grid, fractions |
 | [Storage](advanced/storage.md) | which raw integer a grid gets, offset grids, wide raws, grids past 64 bits, raw access |
 | [Hooks and errors](advanced/hooks-and-errors.md) | `on_wrap`, `on_clamp`, `on_error`, the error codes, the error handler |
+| [Types read at run time](advanced/dynid.md) | `dynid`: an id whose type comes from a text that the program reads |
 | [Text in detail](advanced/text.md) | the printed forms, format specs, the parse grammar |
 | [The units model](advanced/units-model.md) | dimensions, magnitudes, kinds, origins, the catalog, num's algorithms on quantities |
 | [Levels](advanced/levels.md) | dB, dBm, octaves: levels, their references, and the ratios they stand for |
@@ -70,6 +71,7 @@ cover the math engine's decisions.
 | `<q/id/formats.hpp>` | the native formats `uint8` … `int64`, `unorm8` …, `uq8_8` …, and the counters |
 | `<q/id/random.hpp>` | `uniform<B>(rng)` |
 | `<q/id/mdspan.hpp>` | `std::mdspan` support: `extents_of`, `index_for`, `indices`, the accessors, `sum`, `dot`, the matrix products |
+| `<q/dynid.hpp>` | `dynid`: a number whose type is an id's text, read at run time |
 | `<q/math.hpp>` | `q::math`: the functions, the counting functions, the constants |
 | `<q/math/integer.hpp>` | the counting functions alone: `factorial`, `binomial`, `gcd`, … |
 | `<q/math/constants.hpp>` | the constants alone (`math::pi`, …), with the engine that computes them |
@@ -100,7 +102,7 @@ and runs as a test (`ctest --preset gcc-debug -L example`).
 | first steps | [`basics`](../examples/basics.cpp) (clamp, wrap, bounded loops), [`errors`](../examples/errors.cpp) (every way to handle an error), [`casts`](../examples/casts.cpp) (one-shot stores), [`division`](../examples/division.cpp) (exact and integer division) |
 | the standard library | [`algorithms`](../examples/algorithms.cpp), [`ranges`](../examples/ranges.cpp), [`id_pool`](../examples/id_pool.cpp) (an `unordered_set` of nums), [`storage`](../examples/storage.cpp) (which raw a grid gets) |
 | units | [`units`](../examples/units.cpp) (a tour), [`kitchen`](../examples/kitchen.cpp) (lb and g, oven temperatures), [`circuit`](../examples/circuit.cpp) (Ohm's law, an RC filter), [`moon_rocket`](../examples/moon_rocket.cpp) (a flight to the Moon) |
-| units of your own | [`own_units`](../examples/own_units.cpp) (fathoms, °R, EUR, bytes), [`money`](../examples/money.cpp) (USD and ¢, a tax), [`wei`](../examples/wei.cpp) (ETH to the wei), [`adc_calibration`](../examples/adc_calibration.cpp) (ADC counts), [`json_io`](../examples/json_io.cpp) (exact JSON numbers) |
+| units of your own | [`own_units`](../examples/own_units.cpp) (fathoms, °R, EUR, bytes), [`money`](../examples/money.cpp) (USD and ¢, a tax), [`wei`](../examples/wei.cpp) (ETH to the wei), [`adc_calibration`](../examples/adc_calibration.cpp) (ADC counts), [`json_io`](../examples/json_io.cpp) (exact JSON numbers), [`sensor_log`](../examples/sensor_log.cpp) (types from a config text) |
 | wrap, clamp and hooks | [`clock`](../examples/clock.cpp) (s → min → h → months), [`game_hp`](../examples/game_hp.cpp) (hit points), [`rifle`](../examples/rifle.cpp) (rounds), [`torus_map`](../examples/torus_map.cpp) (pixels), [`sequence_number`](../examples/sequence_number.cpp) and [`jitter_buffer`](../examples/jitter_buffer.cpp) (packets) |
 | signal and control | [`audio_mixer`](../examples/audio_mixer.cpp), [`oscillator`](../examples/oscillator.cpp) (a phase counter), [`decibels`](../examples/decibels.cpp), [`pid_controller`](../examples/pid_controller.cpp), [`sensor_fusion`](../examples/sensor_fusion.cpp) (a mean of ℃ points), [`histogram`](../examples/histogram.cpp), [`fixed_point`](../examples/fixed_point.cpp) (Q formats) |
 | math | [`navigation`](../examples/navigation.cpp) (range and bearing), [`audio_math`](../examples/audio_math.cpp), [`huge_angles`](../examples/huge_angles.cpp) (the sine of 10¹⁸ rad), [`geometry`](../examples/geometry.cpp) (`dot`, `cross`, `lerp`), [`expected_pipeline`](../examples/expected_pipeline.cpp) (errors with their cause), [`polynomials`](../examples/polynomials.cpp) (values, composition, calculus, divmod) |

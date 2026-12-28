@@ -36,11 +36,15 @@ elseif(LIBQ_PART STREQUAL "tests")
     list(FILTER LIBQ_TEST_SOURCES EXCLUDE REGEX "${LIBQ_MATH_TESTS}")
 endif()
 
-# These take 3 to 4.2 GB each to compile with the sanitizers. Four at a time pass the 16 GB of a CI machine, so Ninja
-# compiles only as many at once as the machine has 5 GB for each.
-set(LIBQ_HEAVY_TESTS "^(geoalg|geoalg_exp|geoalg_wide|math|math_engine|math_instrument)$")
+# These take 3 to 4.2 GB each to compile with the sanitizers, units 4.7 and fast_paths 7.8. Four at a time pass the
+# 16 GB of a CI machine, so Ninja compiles fewer: one per 5 GB of the math tests, one per 8 GB with the largest two.
+set(LIBQ_HEAVY_TESTS "^(fast_paths|geoalg|geoalg_exp|geoalg_wide|math|math_engine|math_instrument|units)$")
 cmake_host_system_information(RESULT host_memory QUERY TOTAL_PHYSICAL_MEMORY)
-math(EXPR heavy_jobs "${host_memory} / 5000")
+if(LIBQ_PART STREQUAL "math")
+    math(EXPR heavy_jobs "${host_memory} / 5000")
+else()
+    math(EXPR heavy_jobs "${host_memory} / 8000")
+endif()
 if(heavy_jobs LESS 1)
     set(heavy_jobs 1)
 endif()
@@ -146,6 +150,49 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     # `template for` has a flag of its own.
     target_compile_options(libq.tests.units_parity PRIVATE -fexpansion-statements)
 endif()
+
+# dynid's reference, ids of many types, is half a minute's compilation in each of seven parts, so its objects serve the
+# test in every LIBQ_DYNID_TYPE_BITS.
+foreach(part RANGE 6)
+    add_library(libq.tests.dynid_reference.${part} OBJECT dynid_reference.cpp)
+    target_compile_definitions(
+        libq.tests.dynid_reference.${part}
+        PRIVATE DYNID_PART=${part}
+    )
+    target_link_libraries(
+        libq.tests.dynid_reference.${part}
+        PRIVATE libq::libq libq.warnings
+    )
+endforeach()
+foreach(bits 4 10 20)
+    if(bits EQUAL 10) # the default: the test that the loop above made
+        set(test_target libq.tests.dynid)
+    else()
+        set(test_target libq.tests.dynid_${bits})
+        add_executable(${test_target} dynid.test.cpp)
+        target_link_libraries(
+            ${test_target}
+            PRIVATE libq::libq libq.warnings GTest::gtest_main
+        )
+        target_compile_definitions(
+            ${test_target}
+            PRIVATE LIBQ_DYNID_TYPE_BITS=${bits}
+        )
+        gtest_discover_tests(
+            ${test_target}
+            TEST_PREFIX "${bits}_bits."
+            DISCOVERY_MODE PRE_TEST
+            DISCOVERY_TIMEOUT 60
+        )
+    endif()
+    target_sources(${test_target} PRIVATE dynid_other_bits.cpp)
+    foreach(part RANGE 6)
+        target_sources(
+            ${test_target}
+            PRIVATE $<TARGET_OBJECTS:libq.tests.dynid_reference.${part}>
+        )
+    endforeach()
+endforeach()
 
 # units_text has a second translation unit that sees fewer units (each call site's set is its own).
 target_sources(libq.tests.units_text PRIVATE units_text_other.cpp)
