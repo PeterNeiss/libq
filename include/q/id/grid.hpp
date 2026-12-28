@@ -175,7 +175,7 @@ namespace q
 
   public:
     // Whether a num may have this grid: validate's conditions as one value, which is cheap to check.
-    [[nodiscard]] consteval bool valid() const
+    [[nodiscard]] constexpr bool valid() const
     {
       return Lower <= Upper && Notch >= 0 && interval().divides_evenly(Notch)
           && (MaxDenominator == 0 || (Notch == 0 && Lower != Upper))
@@ -206,21 +206,11 @@ namespace q
     }
 
     // (Upper − Lower)/Notch: the largest index, one less than the number of values, exact however large;
-    // 0 for a continuous grid. With Upper = a/b, Lower = c/d and Notch = e/f it is (a·d − c·b)·f / (b·d·e).
-    [[nodiscard]] consteval detail::grid_int step_count() const
-    {
-      using detail::grid_numerator, detail::grid_denominator;
-      if (Notch == 0)
-        return detail::grid_int{0};
-      const auto&            U{Upper};
-      const auto&            L{Lower};
-      const detail::grid_int num{(grid_numerator(U) * grid_denominator(L) - grid_numerator(L) * grid_denominator(U))
-                                 * grid_denominator(Notch)};
-      return num / (grid_denominator(U) * grid_denominator(L) * grid_numerator(Notch));
-    }
+    // 0 for a continuous grid.
+    [[nodiscard]] consteval detail::grid_int step_count() const;
 
     // Bits needed to hold every slot index 0..step_count().
-    [[nodiscard]] consteval int slot_bits() const { return bit_width_of(step_count()); }
+    [[nodiscard]] consteval int slot_bits() const;
 
     // Whether `v` is a value of the grid.
     [[nodiscard]] constexpr bool representable(grid_number v) const noexcept
@@ -264,24 +254,46 @@ namespace q
 
     // The largest number that divides every value: gcd(Notch, Lower), the notch on an anchored grid,
     // 1/2 for {{0.5, 10.5}, 1}. 0 for a continuous grid.
-    [[nodiscard]] consteval grid_number value_unit() const
-    {
-      if (Notch == 0 || anchored())
-        return Notch;
-      return gcd(Notch, Lower);
-    }
+    [[nodiscard]] consteval grid_number value_unit() const;
 
     [[nodiscard]] constexpr bool operator==(const grid& rhs) const = default;
-    [[nodiscard]] consteval grid operator-() const
-    {
-      grid g{-interval(), Notch};
-      g.MaxDenominator = MaxDenominator;
-      return g;
-    }
+    [[nodiscard]] consteval grid operator-() const;
 
     // (Raw → double: `detail::as_double`, id/detail/storage.hpp. It depends on the storage,
     // not on the raw's signedness: a whole-number grid above 0 has an unsigned raw that IS the value.)
   };
+
+  // The formulas of the grids, by name: the operators below and the members are consteval, so that a program forms
+  // a grid at compile time only, while these also run for <q/dynid.hpp>.
+  namespace detail
+  {
+    // With Upper = a/b, Lower = c/d and Notch = e/f it is (a·d − c·b)·f / (b·d·e).
+    constexpr grid_int step_count_of_grid(const grid& g)
+    {
+      if (g.Notch == 0)
+        return grid_int{0};
+      const grid_int ud{grid_denominator(g.Upper)}, ld{grid_denominator(g.Lower)};
+      const grid_int span{grid_int::sub(grid_int::mul(grid_numerator(g.Upper), ld),
+                                        grid_int::mul(grid_numerator(g.Lower), ud))};
+      return grid_int::quot(grid_int::mul(span, grid_denominator(g.Notch)),
+                            grid_int::mul(grid_int::mul(ud, ld), grid_numerator(g.Notch)));
+    }
+    constexpr grid_number value_unit_of(const grid& g)
+    {
+      return g.Notch == 0 || g.anchored() ? g.Notch : gcd(g.Notch, g.Lower);
+    }
+    constexpr grid grid_negated(const grid& g)
+    {
+      grid n{interval::neg(g.interval()), g.Notch};
+      n.MaxDenominator = g.MaxDenominator;
+      return n;
+    }
+  } // namespace detail
+
+  consteval detail::grid_int grid::step_count() const { return detail::step_count_of_grid(*this); }
+  consteval int              grid::slot_bits() const { return bit_width_of(step_count()); }
+  consteval grid_number      grid::value_unit() const { return detail::value_unit_of(*this); }
+  consteval grid             grid::operator-() const { return detail::grid_negated(*this); }
 
   namespace detail
   {
@@ -303,7 +315,7 @@ namespace q
     // Whether a num on g exists: a lattice, a point, or a continuous grid with a bound.
     constexpr bool bounded_grid(const grid& g) { return !continuous_grid(g) || g.MaxDenominator != 0; }
 
-    consteval grid_int den_bound(const grid& g)
+    constexpr grid_int den_bound(const grid& g)
     {
       if (continuous_grid(g))
         return grid_numerator(g.MaxDenominator);
@@ -311,21 +323,24 @@ namespace q
         return grid_denominator(g.Lower);
       // The value unit gcd(Lower, Notch) has denominator lcm(den Lower, den Notch).
       const grid_int a{grid_denominator(g.Lower)}, b{grid_denominator(g.Notch)};
-      return a / gcd(a, b) * b;
+      return grid_int::mul(grid_int::quot(a, gcd(a, b)), b);
     }
 
     // floor(max(|Lower|, |Upper|) · d): the largest numerator over denominator d.
-    consteval grid_int num_bound(const interval& iv, const grid_int& d)
+    constexpr grid_int num_bound(const interval& iv, const grid_int& d)
     {
-      auto mag = [&](const grid_number& x) { return abs(grid_numerator(x)) * d / grid_denominator(x); };
+      auto mag = [&](const grid_number& x)
+      {
+        return grid_int::quot(grid_int::mul(abs(grid_numerator(x)), d), grid_denominator(x));
+      };
       const grid_int a{mag(iv.Lower)}, b{mag(iv.Upper)};
       return a < b ? b : a;
     }
-    consteval grid_int num_bound(const grid& g) { return num_bound(g.interval(), den_bound(g)); }
+    constexpr grid_int num_bound(const grid& g) { return num_bound(g.interval(), den_bound(g)); }
 
     // The result grid of an exact op whose values are continuous on `iv` with denominators ≤ d (0: unbounded).
     // The bound is kept while its fractions stay within detail::max_fraction_bits.
-    consteval grid bounded_continuous(const interval& iv, grid_int d)
+    constexpr grid bounded_continuous(const interval& iv, grid_int d)
     {
       grid g{iv, grid_number{0}};
       if (d == grid_int{0} || iv.Lower == iv.Upper) // a point has its own denominator
@@ -508,18 +523,97 @@ namespace q
 
     // The notch of a × b. A product (La + i·Na)(Lb + j·Nb) differs from La·Lb by multiples of Na·Nb, Na·Lb and Nb·La;
     // an anchored operand's term is already a multiple of Na·Nb. A point c scales the other lattice: N·|c|.
-    consteval grid_number product_notch(const grid& a, const grid& b)
+    constexpr grid_number product_notch(const grid& a, const grid& b)
     {
       const bool  ap{a.Lower == a.Upper}, bp{b.Lower == b.Upper};
-      grid_number n{((ap && !bp) ? abs(a.Lower) : a.Notch)
-                    * ((bp && !ap) ? abs(b.Lower) : b.Notch)};
+      grid_number n{grid_number::mul((ap && !bp) ? abs(a.Lower) : a.Notch, (bp && !ap) ? abs(b.Lower) : b.Notch)};
       if (ap || bp)
         return n;
       if (!b.anchored())
-        n = gcd(n, a.Notch * b.Lower);
+        n = gcd(n, grid_number::mul(a.Notch, b.Lower));
       if (!a.anchored())
-        n = gcd(n, b.Notch * a.Lower);
+        n = gcd(n, grid_number::mul(b.Notch, a.Lower));
       return n;
+    }
+
+    // The grid of a + b.
+    constexpr grid grid_sum(const grid& a, const grid& b)
+    {
+      // A continuous operand makes the sum continuous, with denominators at most the product of the bounds.
+      // (A point, also notch 0, only shifts the other lattice.)
+      const interval i{interval::add(a.interval(), b.interval())};
+      if (continuous_grid(a) || continuous_grid(b))
+        return bounded_continuous(i, grid_int::mul(den_bound(a), den_bound(b)));
+      return grid{i, gcd(a.Notch, b.Notch)};
+    }
+
+    // The grid of a · b.
+    constexpr grid grid_product(const grid& a, const grid& b)
+    {
+      // A point operand c scales the other lattice exactly, to the notch N·|c|, which keeps integer storage.
+      const interval    i{interval::mul(a.interval(), b.interval())};
+      const grid_number n{product_notch(a, b)};
+      if (n == 0 && i.Lower != i.Upper)
+        return bounded_continuous(i, grid_int::mul(den_bound(a), den_bound(b)));
+      return grid{i, n};
+    }
+
+    // The bound on the denominators of a / b in lowest terms.
+    // Between multiples i·u of a's unit u and j·v of b's unit v it is (i/j)·(u/v): at most den(u/v)·max|j|,
+    // so two values on one notch give at most the divisor's index.
+    // Otherwise p/a over r/b is p·b/(a·r), at most den_bound(a)·num_bound(b).
+    constexpr grid_int quotient_den_bound(const grid& a, const grid& b)
+    {
+      // What every value is a multiple of: the value unit, |c| for a point c, 0 for none.
+      const auto unit = [](const grid& g) { return g.Lower == g.Upper ? abs(g.Lower) : value_unit_of(g); };
+      const grid_number u{unit(a)}, v{unit(b)};
+      if (u == 0 || v == 0)
+        return grid_int::mul(den_bound(a), num_bound(b));
+      const grid_number lo{grid_number::div(abs(b.Lower), v)}, hi{grid_number::div(abs(b.Upper), v)}; // the indices j
+      return grid_int::mul(grid_denominator(grid_number::div(u, v)), grid_numerator(lo < hi ? hi : lo));
+    }
+
+    // The grid of a / b.
+    constexpr std::expected<grid, error> grid_quotient(const grid& a, const grid& b)
+    {
+      const interval l{a.interval()}, r{b.interval()};
+      // A nonzero point divisor c scales the lattice: N/|c|.
+      if (r.Lower == r.Upper && r.Lower != 0 && a.Notch != 0)
+        return grid{interval::div(l, r), grid_number::div(a.Notch, abs(r.Lower))};
+      // Any other quotient is continuous, its denominators within quotient_den_bound.
+      const grid_int qd{quotient_den_bound(a, b)};
+      auto continuous = [&](const interval& i) { return bounded_continuous(i, qd); };
+      if (!includes(r, 0))
+        return continuous(interval::div(l, r));
+      if (r.Lower == 0 && r.Upper == 0)
+        return std::unexpected{error::division_by_zero};
+
+      // The divisor's interval holds 0. `step` bounds the nonzero divisors from below, which splits it into
+      // [step, Upper] and [Lower, −step]; the result is the union of both quotients. The step is the value unit,
+      // or 1/MaxDenominator. An unbounded continuous divisor comes arbitrarily close to 0: no quotient.
+      if (b.Notch == 0 && b.MaxDenominator == 0)
+        return std::unexpected{error::overflow};
+      const grid_number step{b.Notch != 0 ? value_unit_of(b) : grid_number::div(grid_number{1}, b.MaxDenominator)};
+      const interval    pos{step, r.Upper}, neg{r.Lower, grid_number::neg(step)};
+      if (0 < r.Upper && 0 > r.Lower)
+        return continuous(interval_hull(interval::div(l, pos), interval::div(l, neg)));
+      return continuous(interval::div(l, 0 < r.Upper ? pos : neg));
+    }
+
+    constexpr grid grid_hull(const grid& a, const grid& b)
+    {
+      const interval iv{interval_hull(a.interval(), b.interval())};
+      // A continuous operand makes the hull continuous, with the larger bound;
+      // a point joins the other lattice through its offset.
+      if (continuous_grid(a) || continuous_grid(b))
+      {
+        const grid_int x{den_bound(a)}, y{den_bound(b)};
+        return bounded_continuous(iv, x.is_zero() || y.is_zero() ? grid_int{0} : x < y ? y : x);
+      }
+      grid_number n{gcd(a.Notch, b.Notch)};
+      if (n == 0 || !grid_same_lattice(a.Lower, b.Lower, n))
+        n = gcd(n, grid_number::sub(b.Lower, a.Lower));
+      return grid{iv, n};
     }
   } // namespace detail
 
@@ -528,75 +622,22 @@ namespace q
   template <std::same_as<grid> G>
   [[nodiscard]] consteval grid operator+(const G& lhs, const G& rhs)
   {
-    // A continuous operand makes the sum continuous, with denominators at most the product of the bounds.
-    // (A point, also notch 0, only shifts the other lattice.)
-    if (detail::continuous_grid(lhs) || detail::continuous_grid(rhs))
-      return detail::bounded_continuous(lhs.interval() + rhs.interval(),
-                                        detail::den_bound(lhs) * detail::den_bound(rhs));
-    return grid{lhs.interval() + rhs.interval(), gcd(lhs.Notch, rhs.Notch)};
+    return detail::grid_sum(lhs, rhs);
   }
-
   template <std::same_as<grid> G>
   [[nodiscard]] consteval grid operator-(const G& lhs, const G& rhs)
   {
-    return operator+(lhs, -rhs);
+    return detail::grid_sum(lhs, -rhs);
   }
-
   template <std::same_as<grid> G>
   [[nodiscard]] consteval grid operator*(const G& lhs, const G& rhs)
   {
-    // A point operand c scales the other lattice exactly, to the notch N·|c|, which keeps integer storage.
-    const interval    i{lhs.interval() * rhs.interval()};
-    const grid_number n{detail::product_notch(lhs, rhs)};
-    if (n == 0 && i.Lower != i.Upper)
-      return detail::bounded_continuous(i, detail::den_bound(lhs) * detail::den_bound(rhs));
-    return grid{i, n};
+    return detail::grid_product(lhs, rhs);
   }
-
-  namespace detail
-  {
-    // The bound on the denominators of a / b in lowest terms.
-    // Between multiples i·u of a's unit u and j·v of b's unit v it is (i/j)·(u/v): at most den(u/v)·max|j|,
-    // so two values on one notch give at most the divisor's index.
-    // Otherwise p/a over r/b is p·b/(a·r), at most den_bound(a)·num_bound(b).
-    consteval grid_int quotient_den_bound(const grid& a, const grid& b)
-    {
-      // What every value is a multiple of: the value unit, |c| for a point c, 0 for none.
-      const auto unit = [](const grid& g) { return g.Lower == g.Upper ? abs(g.Lower) : g.value_unit(); };
-      const grid_number u{unit(a)}, v{unit(b)};
-      if (u == 0 || v == 0)
-        return den_bound(a) * num_bound(b);
-      const grid_number lo{abs(b.Lower) / v}, hi{abs(b.Upper) / v}; // the indices j, integers
-      return grid_denominator(u / v) * grid_numerator(lo < hi ? hi : lo);
-    }
-  } // namespace detail
-
   template <std::same_as<grid> G>
   [[nodiscard]] consteval std::expected<grid, error> operator/(const G& lhs, const G& rhs)
   {
-    const interval& r{rhs.interval()};
-    // A nonzero point divisor c does the same: N/|c|.
-    if (r.Lower == r.Upper && r.Lower != 0 && lhs.Notch != 0)
-      return grid{*(lhs.interval() / r), lhs.Notch / abs(r.Lower)};
-    // Any other quotient is continuous, its denominators within detail::quotient_den_bound.
-    const detail::grid_int qd{detail::quotient_den_bound(lhs, rhs)};
-    auto continuous = [&](const interval& i) { return detail::bounded_continuous(i, qd); };
-    if (!includes(r, 0))
-      return continuous(*(lhs.interval() / r));
-    if (r.Lower == 0 && r.Upper == 0)
-      return std::unexpected{error::division_by_zero};
-
-    // The divisor's interval holds 0. `step` bounds the nonzero divisors from below, which splits it into [step, Upper]
-    // and [Lower, −step]; the result is the union of both quotients. The step is the value unit, or 1/MaxDenominator.
-    // An unbounded continuous divisor comes arbitrarily close to 0: no quotient.
-    if (rhs.Notch == 0 && rhs.MaxDenominator == 0)
-      return std::unexpected{error::overflow};
-    const grid_number step{rhs.Notch != 0 ? rhs.value_unit() : 1 / rhs.MaxDenominator};
-    const interval    pos{step, r.Upper}, neg{r.Lower, -step};
-    auto over = [&](const interval& part) { return *(lhs.interval() / part); }; // zero-free: no error
-    if (0 < r.Upper && 0 > r.Lower)
-      return continuous(detail::interval_hull(over(pos), over(neg)));
-    return continuous(over(0 < r.Upper ? pos : neg));
+    return detail::grid_quotient(lhs, rhs);
   }
 
   namespace detail
@@ -612,24 +653,7 @@ namespace q
 
   // hull: the smallest grid that holds every value of both operands: the interval hull on the gcd of the notches,
   // refined by the offset between two lattices that do not line up ({{0, 2}, 1} and {{0.5, 1.5}, 1} give notch 1/2).
-  [[nodiscard]] consteval grid hull(const grid& lhs, const grid& rhs)
-  {
-    const interval iv{detail::interval_hull(lhs.interval(), rhs.interval())};
-    // A continuous operand makes the hull continuous, with the larger bound;
-    // a point joins the other lattice through its offset.
-    if (detail::continuous_grid(lhs) || detail::continuous_grid(rhs))
-    {
-      const detail::grid_int a{detail::den_bound(lhs)}, b{detail::den_bound(rhs)};
-      return detail::bounded_continuous(iv,
-                                        a == detail::grid_int{0} || b == detail::grid_int{0} ? a * b
-                                      : a < b                                                ? b
-                                                                                             : a);
-    }
-    grid_number n{gcd(lhs.Notch, rhs.Notch)};
-    if (n == 0 || !detail::grid_same_lattice(lhs.Lower, rhs.Lower, n))
-      n = gcd(n, rhs.Lower - lhs.Lower);
-    return grid{iv, n};
-  }
+  [[nodiscard]] consteval grid hull(const grid& lhs, const grid& rhs) { return detail::grid_hull(lhs, rhs); }
 } // namespace q
 
 #endif // LIBQ_ID_GRID_HPP

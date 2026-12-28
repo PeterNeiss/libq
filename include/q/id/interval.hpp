@@ -34,7 +34,16 @@ namespace q
     }
 
     [[nodiscard]] constexpr bool     operator==(const interval& rhs) const = default;
-    [[nodiscard]] consteval interval operator-() const { return interval{-Upper, -Lower}; }
+    // By name, for grids computed at run time (<q/dynid.hpp>). div's divisor holds no 0.
+    static constexpr interval neg(const interval& a) { return {grid_number::neg(a.Upper), grid_number::neg(a.Lower)}; }
+    static constexpr interval add(const interval& a, const interval& b)
+    {
+      return {grid_number::add(a.Lower, b.Lower), grid_number::add(a.Upper, b.Upper)};
+    }
+    static constexpr interval mul(const interval& a, const interval& b);
+    static constexpr interval div(const interval& a, const interval& b);
+
+    [[nodiscard]] consteval interval operator-() const { return neg(*this); }
 
     // (Without forming Upper − Lower, so no number past 64 bits is made.)
     [[nodiscard]] constexpr bool divides_evenly(const grid_number& notch) const
@@ -110,26 +119,34 @@ namespace q
     }
   } // namespace detail
 
+  constexpr interval interval::mul(const interval& a, const interval& b)
+  {
+    return detail::corner_hull(grid_number::mul(a.Lower, b.Lower), grid_number::mul(a.Lower, b.Upper),
+                               grid_number::mul(a.Upper, b.Lower), grid_number::mul(a.Upper, b.Upper));
+  }
+  constexpr interval interval::div(const interval& a, const interval& b)
+  {
+    return detail::corner_hull(grid_number::div(a.Lower, b.Lower), grid_number::div(a.Lower, b.Upper),
+                               grid_number::div(a.Upper, b.Lower), grid_number::div(a.Upper, b.Upper));
+  }
+
   [[nodiscard]] consteval interval operator+(const interval& lhs, const interval& rhs)
   {
-    return interval{lhs.Lower + rhs.Lower, lhs.Upper + rhs.Upper};
+    return interval::add(lhs, rhs);
   }
 
   [[nodiscard]] consteval interval operator-(const interval& lhs, const interval& rhs) { return operator+(lhs, -rhs); }
 
   [[nodiscard]] consteval interval operator*(const interval& lhs, const interval& rhs)
   {
-    return detail::corner_hull(lhs.Lower * rhs.Lower, lhs.Lower * rhs.Upper, lhs.Upper * rhs.Lower,
-                               lhs.Upper * rhs.Upper);
+    return interval::mul(lhs, rhs);
   }
 
   [[nodiscard]] consteval std::expected<interval, error> operator/(const interval& lhs, const interval& rhs)
   {
     if (includes(rhs, 0))
       return std::unexpected{error::division_by_zero};
-
-    return detail::corner_hull(lhs.Lower / rhs.Lower, lhs.Lower / rhs.Upper, lhs.Upper / rhs.Lower,
-                               lhs.Upper / rhs.Upper);
+    return interval::div(lhs, rhs);
   }
 
   [[nodiscard]] inline constexpr auto operator<=>(const interval& lhs, const interval& rhs) -> std::partial_ordering

@@ -102,6 +102,14 @@ namespace q
       }
       else
       {
+#if __STDC_HOSTED__
+        if (const detail::big_rational* const held{detail::run_time_numbers::hold(&b, 1)}; held != nullptr)
+        {
+          Num = 1;
+          Big = held;
+          return;
+        }
+#endif
         detail::fail_hard<"grid number past 64 bits at run time">(error::overflow);
       }
     }
@@ -342,7 +350,7 @@ namespace q::detail
 
   // An unsigned number in [first, last) in the whole literal grammar, exactly and of any size: the scan's failure,
   // else none and the value in out. The _g and _q literals and an id's text (id/detail/id_text.hpp) read numbers here.
-  consteval parse_fail scan_exact(const char* first, const char* last, grid_number& out, int max_exp = 10000)
+  constexpr parse_fail scan_exact(const char* first, const char* last, grid_number& out, int max_exp = 10000)
   {
     // The value is m·B^e (B the radix), times 2^±n or 10^±n. Zero digits are held back and multiplied in only before
     // a later nonzero digit, so trailing zeros never grow m, a transient magnitude interned once at the end.
@@ -373,10 +381,22 @@ namespace q::detail
       return parse_fail::none;
     }
     grid_int num{grid_int::from_mag(std::move(m), false)}, den{1};
+    const auto power = [](grid_int x, unsigned n) // x^n
+    {
+      grid_int r{1};
+      for (; n != 0; n >>= 1)
+      {
+        if (n & 1u)
+          r = grid_int::mul(r, x);
+        if (n > 1)
+          x = grid_int::mul(x, x);
+      }
+      return r;
+    };
     const auto scale = [&](int x, int k) // ·x^k
     {
-      const grid_int p{pow_by_squaring(grid_int{x}, static_cast<unsigned>(k < 0 ? -k : k))};
-      (k < 0 ? den : num) = (k < 0 ? den : num) * p;
+      grid_int& side{k < 0 ? den : num};
+      side = grid_int::mul(side, power(grid_int{x}, static_cast<unsigned>(k < 0 ? -k : k)));
     };
     scale(sc.Base, e + zeros);
     if (sc.HasP || sc.HasE)

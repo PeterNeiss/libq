@@ -12,13 +12,17 @@
 // (std::define_static_array). Every value has one canonical form, so equal values are the same template argument.
 // Interning is consteval, and so are the operators: a value past 64 bits exists only at compile time,
 // and run-time code computes with nums. The same arithmetic by name (big_int::add, …) is constexpr,
-// for grid constructors and printing; at run time a result past one limb reports error::overflow.
-// Arithmetic on large values runs on transient vectors of limbs, in constant evaluation only.
+// for grid constructors and printing; at run time a result past one limb reports error::overflow,
+// unless a run_time_numbers holds it: <q/dynid.hpp> computes grids at run time.
+// Arithmetic on large values runs on transient vectors of limbs.
 #include <algorithm>
 #include <bit>
 #include <compare>
 #include <cstddef>
 #include <meta>
+#include <new>
+#include <type_traits>
+#include <utility> // std::exchange
 #include <vector>
 
 namespace q::detail
@@ -212,6 +216,45 @@ namespace q::detail
     }
   } // namespace big
 
+#if __STDC_HOSTED__
+  // Where numbers past 64 bits are held at run time: by the innermost run_time_numbers of the thread that makes them,
+  // as long as it lives. Without one such a number is an error.
+  class run_time_numbers
+  {
+  public:
+    run_time_numbers() noexcept : Outer{innermost} { innermost = this; }
+    ~run_time_numbers()
+    {
+      innermost = Outer;
+      while (Last != nullptr)
+        ::operator delete(std::exchange(Last, *static_cast<void**>(Last)));
+    }
+    run_time_numbers(const run_time_numbers&)            = delete;
+    run_time_numbers& operator=(const run_time_numbers&) = delete;
+
+    // A copy of p[0, n), held; null without a run_time_numbers.
+    template <class T>
+    static const T* hold(const T* p, std::size_t n)
+    {
+      static_assert(std::is_trivially_copyable_v<T> && alignof(T) <= alignof(void*));
+      if (innermost == nullptr)
+        return nullptr;
+      void** const block{static_cast<void**>(::operator new(sizeof(void*) + n * sizeof(T)))};
+      *block = std::exchange(innermost->Last, block);
+      return static_cast<const T*>(__builtin_memcpy(block + 1, p, n * sizeof(T)));
+    }
+
+    // What it holds stays until the program ends.
+    void keep() noexcept { Last = nullptr; }
+
+  private:
+    void*             Last{nullptr}; // the blocks held: each starts with the address of the one before
+    run_time_numbers* Outer;
+
+    static inline constinit thread_local run_time_numbers* innermost{nullptr};
+  };
+#endif
+
   // A signed integer of any size; structural.
   struct big_int
   {
@@ -299,6 +342,15 @@ namespace q::detail
       }
       else
       {
+#if __STDC_HOSTED__
+        if (const std::uint64_t* const limbs{run_time_numbers::hold(m.data(), m.size())}; limbs != nullptr)
+        {
+          r.Limbs    = limbs;
+          r.Size     = m.size();
+          r.Negative = neg;
+          return r;
+        }
+#endif
         raise(error::overflow, "big_int: a value past 64 bits exists only at compile time");
       }
     }
