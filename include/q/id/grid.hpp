@@ -263,8 +263,8 @@ namespace q
     // not on the raw's signedness: a whole-number grid above 0 has an unsigned raw that IS the value.)
   };
 
-  // The formulas of the grids, by name: the operators below and the members are consteval, so that a program forms a grid
-  // at compile time only, while these also run for <q/dynid.hpp>.
+  // The formulas of the grids, by name: the operators below and the members are consteval, so that a program forms
+  // a grid at compile time only, while these also run for <q/dynid.hpp>.
   namespace detail
   {
     // With Upper = a/b, Lower = c/d and Notch = e/f it is (a·d − c·b)·f / (b·d·e).

@@ -244,6 +244,9 @@ namespace q::detail
       return static_cast<const T*>(__builtin_memcpy(block + 1, p, n * sizeof(T)));
     }
 
+    // What it holds stays until the program ends.
+    void keep() noexcept { Last = nullptr; }
+
   private:
     void*             Last{nullptr}; // the blocks held: each starts with the address of the one before
     run_time_numbers* Outer;
