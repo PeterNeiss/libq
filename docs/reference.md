@@ -132,6 +132,25 @@ convert units exactly.
 | `transform_into(in, out, f)` | `<q/id/mdspan.hpp>` | out[idx] = f(in[idx]) |
 | `mdspan_like` | `<q/id/mdspan.hpp>` | concept: a `std::mdspan` |
 
+## Types read at run time: `<q/dynid.hpp>`
+
+[Types read at run time](advanced/dynid.md)
+
+| Name | Does |
+|---|---|
+| `dynid{text}`, `dynid{x}` | a number, quantity or point whose type is an id's text (the program's own), or `x`'s |
+| `dynid::try_make(text)`, `dynid::try_make(text, v, F)`, `dynid::try_make(text, v, u, F)` | **e** the same for a text from outside, with a value, or a builtin number of the unit `u` |
+| `dynid::parse(text, value_text, F)` | **e** the value from a text too |
+| `x = y` | takes y's value and type |
+| `x.store(v, F)`, `x.store(v, u, F)` | **e** a store that keeps x's type |
+| `x.with(F) = v`, `x.on_error(ec, F) = v`, `x.with(F) += v` | **e** the same under other flags, or into an error channel |
+| `x + y`, and `-`, `*`, `/`, `%` | **e** exact, of the type of the ids' result |
+| `x.to<double>()`, `x.to<double>(u)`, `x.to<T>(F)` | **e** the nearest double, in the unit `u`; as an integer, a num, a quantity or a point |
+| `x.type_text()` | the canonical text of its type |
+| `x.swap(y)`, `dynid::result`, `dynid::status` | swaps; `std::expected<dynid, error>`, `std::expected<void, error>` |
+| `id_text_error(text)` | where a type's text goes wrong and what was expected there; empty for a good one |
+| `LIBQ_DYNID_TYPE_BITS` | how many of a dynid's 64 bits number its type: 10, or 4 to 20 |
+
 ## Math: namespace `q::math`, `<q/math.hpp>`
 
 [Math](guide/math.md), [every function's domain](advanced/math-engine.md). Each is correctly rounded, onto a grid

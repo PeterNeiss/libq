@@ -15,6 +15,7 @@
 //---------------------------------------------------------------------------
 #include "bench_harness.hpp"
 
+#include <q/dynid.hpp>
 #include <q/id.hpp>
 #include <q/math.hpp>
 #include <q/units.hpp>
@@ -1615,6 +1616,75 @@ static void bench_versors() {
 #undef LIBQ_VERSOR_GROUP
 }
 
+// A dynid beside the id of the same text: the same values in, equal results out. Its types are planned before.
+static void bench_dynid() {
+    using a_t    = id<"[-100..100] 1/8">;
+    using b_t    = id<"[0..50] 1/10">;
+    using to_t   = id<"[-1000..1000] 1/4 clamp|round_half_even">;
+    using speed  = id<quantity_key<reference_of(si::kilo(si::metre) / si::hour), a_t>>;
+    using metres = id<quantity_key<reference_of(si::metre / si::second), b_t>>;
+    constexpr std::size_t M = 1024;
+    std::vector<a_t>      v_a;
+    std::vector<b_t>      v_b;
+    std::vector<speed>    v_v;
+    std::vector<metres>   v_w;
+    std::vector<dynid>    d_a, d_b, d_v, d_w;
+    std::vector<double>   x;
+    std::mt19937_64       g{3};
+    for (std::size_t n = 0; n < M; ++n) {
+        v_a.push_back(input<a_t>(rational{static_cast<std::int64_t>(g() % 1601) - 800, 8}));
+        v_b.push_back(input<b_t>(rational{static_cast<std::int64_t>(g() % 501), 10}));
+        v_v.push_back(quantity_access::make<speed>(v_a.back()));
+        v_w.push_back(quantity_access::make<metres>(v_b.back()));
+        d_a.emplace_back(v_a.back());
+        d_b.emplace_back(v_b.back());
+        d_v.emplace_back(v_v.back());
+        d_w.emplace_back(v_w.back());
+        x.push_back(static_cast<double>(g() % 100000) / 64);
+    }
+    std::size_t i = 0;
+    const auto  next = [&] { return i = (i + 1) % M; };
+    const auto  pair = [&](const char* title, const auto& of_ids, const auto& of_dynids) {
+        for (std::size_t n = 0; n < M; ++n)
+            if (to_string(of_ids(n)) != to_string(*of_dynids(n)))
+                throw std::logic_error(title);
+        auto t = group(title);
+        t.run("id", [&] { do_not_optimize(of_ids(next())); });
+        t.run("dynid", [&] { do_not_optimize(of_dynids(next())); });
+    };
+    pair("dynid a + b, notches 1/8 and 1/10", [&](std::size_t n) { return v_a[n] + v_b[n]; },
+         [&](std::size_t n) { return d_a[n] + d_b[n]; });
+    pair("dynid a * b", [&](std::size_t n) { return v_a[n] * v_b[n]; },
+         [&](std::size_t n) { return d_a[n] * d_b[n]; });
+    pair("dynid a / b, exact", [&](std::size_t n) { return (v_b[n] / v_a[n]).value_or(0_q); },
+         [&](std::size_t n) {
+             const auto q = d_b[n] / d_a[n];
+             return q ? q : dynid::result{dynid{}};
+         });
+    pair("dynid v + w, km/h and m/s", [&](std::size_t n) { return v_v[n] + v_w[n]; },
+         [&](std::size_t n) { return d_v[n] + d_w[n]; });
+
+    std::vector<to_t>  v_to(M);
+    std::vector<dynid> d_to(M, dynid{to_t{}});
+    const auto         store = [&](const char* title, const auto& from, const auto& dyn_from) {
+        for (std::size_t n = 0; n < M; ++n)
+            if (v_to[n].on_error(g_checked_ec) = from[n]; !d_to[n].store(dyn_from[n]) || d_to[n] != v_to[n])
+                throw std::logic_error(title);
+        auto t = group(title);
+        t.run("id", [&] {
+            const auto n = next();
+            v_to[n].on_error(g_checked_ec) = from[n];
+            do_not_optimize(v_to[n]);
+        });
+        t.run("dynid", [&] {
+            const auto n = next();
+            do_not_optimize(d_to[n].store(dyn_from[n]));
+        });
+    };
+    store("dynid x = b, rounded and clamped", v_b, d_b);
+    store("dynid x = double, rounded and clamped", x, x);
+}
+
 //---------------------------------------------------------------------------
 // STL algorithms over 10k elements (per-element rates via batch()).
 //---------------------------------------------------------------------------
@@ -1785,6 +1855,7 @@ int main(int argc, char** argv) {
     bench_cmath();
     bench_geoalg();
     bench_versors();
+    bench_dynid();
     bench_algorithms();
     if (g_checked_ec != error{}) { // the inputs are in range: no checked row reports
         std::cerr << "a checked row reported: " << error_message(g_checked_ec) << "\n";

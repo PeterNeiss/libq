@@ -880,7 +880,8 @@ namespace q
     template <class L, class R>
     concept lift_operands = constant_operands<L, R>
                          || ((expected_like<L> || expected_like<R>)
-                             && (lift_operand_v<unwrap_t<L>> || lift_operand_v<unwrap_t<R>>));
+                             && (lift_operand_v<unwrap_t<L>> || lift_operand_v<unwrap_t<R>>)
+                             && !lifts_itself_v<unwrap_t<L>> && !lifts_itself_v<unwrap_t<R>>);
 
     // An operand's value as the lift operators combine it: an expected's value, a wrapper's point.
     template <class T>

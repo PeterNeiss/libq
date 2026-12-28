@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The compile-time algebra of units: dimensions, magnitudes, kinds, point origins, units, named units,
+// The algebra of units: dimensions, magnitudes, kinds, point origins, units, named units,
 // references and the exact unit conversion of a number.
 // Internal: include <q/units.hpp> or <q/units/core.hpp>. Defines LIBQ_UNITS_WHY_PI, which units/core.hpp undefines.
 #ifndef LIBQ_UNITS_DETAIL_ALGEBRA_HPP
@@ -172,7 +172,7 @@ namespace q
           return false;
       return true;
     }
-    friend consteval dimension operator*(const dimension& a, const dimension& b)
+    friend constexpr dimension operator*(const dimension& a, const dimension& b)
     {
       if (b.Size == 0)
         return a;
@@ -184,7 +184,7 @@ namespace q
       return u.intern();
     }
     // (Merged in one pass, interned once: a * b.pow(-1) interns twice.)
-    friend consteval dimension operator/(const dimension& a, const dimension& b)
+    friend constexpr dimension operator/(const dimension& a, const dimension& b)
     {
       if (b.Size == 0)
         return a;
@@ -194,7 +194,7 @@ namespace q
       return u.intern();
     }
     // Merged afresh: a basis vector's exponent is taken mod 2 and drops out at 0.
-    consteval dimension pow(int n) const
+    constexpr dimension pow(int n) const
     {
       detail::exponents u;
       for (std::size_t i = 0; i < Size; ++i)
@@ -265,6 +265,11 @@ namespace q
       }
       else
       {
+#if __STDC_HOSTED__
+        // (At run time a run_time_numbers holds them, as it holds big numbers.)
+        if (const auto* const names{run_time_numbers::hold(D.data(), D.size())}; names != nullptr)
+          return {names, run_time_numbers::hold(E.data(), E.size()), D.size()};
+#endif
         q::detail::constexpr_error<"units: a dimension is formed at compile time">();
       }
     }
@@ -468,7 +473,7 @@ namespace q
       return blade_sign(b, b);
     }
     // B·B for an inverse, B⁻¹ = B·B²: a null blade has none.
-    consteval int inverse_square(const blade& b)
+    constexpr int inverse_square(const blade& b)
     {
       const int s{blade_sign(b, b)};
       if (s == 0)
@@ -490,7 +495,7 @@ namespace q
     std::int8_t Pi{0};
 
     // A power of π past ±127 is an error, not a wrap (as a dimension exponent is).
-    static consteval std::int8_t pi_exponent(int e)
+    static constexpr std::int8_t pi_exponent(int e)
     {
       if (e < -127 || e > 127)
         q::detail::constexpr_error<"units: a pi exponent past 127">();
@@ -498,15 +503,15 @@ namespace q
     }
 
     friend constexpr bool operator==(const magnitude&, const magnitude&) = default;
-    friend consteval magnitude operator*(const magnitude& a, const magnitude& b)
+    friend constexpr magnitude operator*(const magnitude& a, const magnitude& b)
     {
-      return {a.Ratio * b.Ratio, pi_exponent(a.Pi + b.Pi)};
+      return {grid_number::mul(a.Ratio, b.Ratio), pi_exponent(a.Pi + b.Pi)};
     }
-    friend consteval magnitude operator/(const magnitude& a, const magnitude& b)
+    friend constexpr magnitude operator/(const magnitude& a, const magnitude& b)
     {
-      return {a.Ratio / b.Ratio, pi_exponent(a.Pi - b.Pi)};
+      return {grid_number::div(a.Ratio, b.Ratio), pi_exponent(a.Pi - b.Pi)};
     }
-    consteval magnitude pow(int n) const
+    constexpr magnitude pow(int n) const
     {
       magnitude r{};
       for (int i = 0; i < (n < 0 ? -n : n); ++i)
@@ -681,14 +686,14 @@ namespace q
     }
 
     // The kind's kind root: the first Distinct kind on the way up, else the root.
-    consteval const kind_def* kind_root(const kind_def* s)
+    constexpr const kind_def* kind_root(const kind_def* s)
     {
       while (!s->Distinct && has(s->Parent))
         s = s->Parent;
       return s;
     }
     // Whether a is s or an ancestor of s within s's kind (not above a Distinct boundary).
-    consteval bool is_within_kind_ancestor(const kind_def* s, const kind_def* a)
+    constexpr bool is_within_kind_ancestor(const kind_def* s, const kind_def* a)
     {
       for (;;)
       {
@@ -701,7 +706,7 @@ namespace q
     }
 
     // r · f^e, merged and kept sorted by name; an exponent that reaches 0 drops out. False when the recipe is full.
-    consteval bool recipe_add(recipe& r, const kind_def* f, int e)
+    constexpr bool recipe_add(recipe& r, const kind_def* f, int e)
     {
       return sorted_add(
         r.F, r.Size, kind_factor{f, 0}, e,
@@ -710,7 +715,7 @@ namespace q
     }
 
     // a · b^sign; false when the product does not fit a recipe.
-    consteval bool recipe_merge(recipe& a, const recipe& b, int sign)
+    constexpr bool recipe_merge(recipe& a, const recipe& b, int sign)
     {
       for (std::int8_t i = 0; i < b.Size; ++i)
         if (!recipe_add(a, b.F[i].Kind, b.F[i].Exp * sign))
@@ -718,7 +723,7 @@ namespace q
       return true;
     }
 
-    consteval recipe recipe_of(const kind_def* s)
+    constexpr recipe recipe_of(const kind_def* s)
     {
       if (s->Recipe.Size > 0)
         return s->Recipe;
@@ -728,7 +733,7 @@ namespace q
     }
 
     // The recipe with every factor replaced by its kind root, summed.
-    consteval recipe recipe_by_kind(const recipe& r)
+    constexpr recipe recipe_by_kind(const recipe& r)
     {
       recipe out{};
       for (std::int8_t i = 0; i < r.Size; ++i)
@@ -738,7 +743,7 @@ namespace q
 
     // Each factor of `want` matched, one to one, by a factor of `have` with the same exponent
     // that is it or descends from it.
-    consteval bool recipe_matches(const recipe& have, const recipe& want)
+    constexpr bool recipe_matches(const recipe& have, const recipe& want)
     {
       if (have.Size != want.Size)
         return false;
@@ -894,7 +899,7 @@ namespace q
   {
     // Whether an origin reference names an origin: everything but origin_def::none.
     constexpr bool has(origin_ref o) { return !o->Name.empty(); }
-    consteval origin_ref absolute_of(origin_ref o) { return has(o) && has(o->Absolute) ? o->Absolute : o; }
+    constexpr origin_ref absolute_of(origin_ref o) { return has(o) && has(o->Absolute) ? o->Absolute : o; }
     // By content, as same() for kinds and units.
     constexpr bool same(origin_ref a, origin_ref b)
     {
@@ -902,7 +907,7 @@ namespace q
         return !has(a) && !has(b);
       return a->Name == b->Name && a->Dim == b->Dim && a->Offset == b->Offset && same(a->Absolute, b->Absolute);
     }
-    consteval grid_number offset_of(origin_ref o)
+    constexpr grid_number offset_of(origin_ref o)
     {
       return has(o) && has(o->Absolute) ? o->Offset : grid_number{0};
     }
@@ -1137,7 +1142,7 @@ namespace q
       return a.Prefix < b.Prefix;
     }
 
-    consteval void unit_add(unit_value& u, unit_atom a)
+    constexpr void unit_add(unit_value& u, unit_atom a)
     {
       std::int8_t size{u.size()};
       if (!sorted_add(
@@ -1155,9 +1160,9 @@ namespace q
       return std::any_of(u.Atoms, u.Atoms + u.size(), [](const unit_atom& a) { return is_blade_atom(a); });
     }
 
-    consteval unit_value blade_unit_mul(const unit_value& a, const unit_value& b, int sign);
+    constexpr unit_value blade_unit_mul(const unit_value& a, const unit_value& b, int sign);
 
-    consteval unit_value unit_mul(unit_value a, const unit_value& b, int sign)
+    constexpr unit_value unit_mul(unit_value a, const unit_value& b, int sign)
     {
       if (has_blade_atoms(a) || has_blade_atoms(b))
         return blade_unit_mul(a, b, sign);
@@ -1172,7 +1177,7 @@ namespace q
       return a;
     }
 
-    consteval unit_value unit_pow(const unit_value& u, int n)
+    constexpr unit_value unit_pow(const unit_value& u, int n)
     {
       if (has_blade_atoms(u)) // repeated products: the blades do not commute
       {
@@ -1188,7 +1193,7 @@ namespace q
       return r;
     }
 
-    consteval unit_value unit_scaled(unit_value u, const magnitude& m)
+    constexpr unit_value unit_scaled(unit_value u, const magnitude& m)
     {
       u.Scale = m * u.Scale;
       return u;
@@ -1199,7 +1204,7 @@ namespace q
       return u;
     }
 
-    consteval magnitude ten_pow(int p)
+    constexpr magnitude ten_pow(int p)
     {
       magnitude ten{grid_number{10}};
       return ten.pow(p);
@@ -1207,7 +1212,7 @@ namespace q
   } // namespace detail
 
   // A unit's dimension, magnitude (relative to the coherent unit of its dimension) and kind.
-  consteval dimension dimension_of(const unit_value& u)
+  constexpr dimension dimension_of(const unit_value& u)
   {
     if (u.size() == 1 && u.Atoms[0].Exp == 1) // a named unit: its dimension, interned already
       return u.Atoms[0].U->Dim;
@@ -1234,7 +1239,7 @@ namespace q
   {
     // The sign of the product of u's blade atoms in stored order against the canonical blade:
     // ±1, or 0 for a product that vanishes.
-    consteval int atoms_blade_sign(const unit_value& u)
+    constexpr int atoms_blade_sign(const unit_value& u)
     {
       blade acc;
       int   s{1};
@@ -1252,7 +1257,7 @@ namespace q
     }
   } // namespace detail
 
-  consteval magnitude magnitude_of(const unit_value& u)
+  constexpr magnitude magnitude_of(const unit_value& u)
   {
     magnitude m{u.Scale};
     for (std::int8_t i = 0; i < u.size(); ++i)
@@ -1275,7 +1280,7 @@ namespace q
     // else the blade of the product is spelled by its basis vectors (i·i is 1, e₁·e₁₂₃ is e₂e₃).
     // The scale makes the magnitude the true one, sign included: a negative scale is the number's sign,
     // a zero scale a product that vanishes (ε·ε).
-    consteval unit_value blade_unit_mul(const unit_value& a, const unit_value& b, int sign)
+    constexpr unit_value blade_unit_mul(const unit_value& a, const unit_value& b, int sign)
     {
       const dimension da{dimension_of(a)}, db{dimension_of(b)};
       blade           bl = blade_of(da);
@@ -1325,24 +1330,24 @@ namespace q
     }
 
     // One named unit (with a prefix too) to the power 1, unscaled: the unit's kind, origin and spacing are that one's.
-    consteval bool is_single_named(const unit_value& u)
+    constexpr bool is_single_named(const unit_value& u)
     {
       return u.size() == 1 && u.Atoms[0].Exp == 1 && u.Scale.is_one();
     }
     // Whether a quantity's text puts a space before the unit: not before °, but in ASCII before deg,
     // a word of its own (90 deg, 30 arcmin).
-    consteval bool space_before(const unit_value& u)
+    constexpr bool space_before(const unit_value& u)
     {
       return !(is_single_named(u) && !u.Atoms[0].U->SpaceBefore);
     }
-    consteval bool space_before_ascii(const unit_value& u)
+    constexpr bool space_before_ascii(const unit_value& u)
     {
       return space_before(u) || u.Atoms[0].U->ascii() != u.Atoms[0].U->Utf8;
     }
   } // namespace detail
 
   // The kind a unit measures: a named unit's (with a prefix too), else none.
-  consteval detail::kind_ref kind_of(const unit_value& u)
+  constexpr detail::kind_ref kind_of(const unit_value& u)
   {
     return detail::is_single_named(u) ? u.Atoms[0].U->Kind : &kind_def::none;
   }
@@ -1350,12 +1355,12 @@ namespace q
   namespace detail
   {
     // The default origin of a unit's points: its named unit's (K, ℃, ℉), else none.
-    consteval origin_ref origin_of_unit(const unit_value& u)
+    constexpr origin_ref origin_of_unit(const unit_value& u)
     {
       return is_single_named(u) ? u.Atoms[0].U->Origin : &origin_def::none;
     }
     // Two origins at one place: the same absolute origin, the same offset from it (K and mK: absolute zero).
-    consteval bool same_place(origin_ref a, origin_ref b)
+    constexpr bool same_place(origin_ref a, origin_ref b)
     {
       return same(absolute_of(a), absolute_of(b)) && offset_of(a) == offset_of(b);
     }
@@ -1539,7 +1544,7 @@ namespace q
     }
   };
 
-  consteval reference reference_of(const unit_value& u)
+  constexpr reference reference_of(const unit_value& u)
   {
     const detail::kind_ref k{kind_of(u)};
     return reference{k, detail::has(k), recipe{}, u};
@@ -1625,10 +1630,10 @@ namespace q
   namespace detail
   {
     // Which kind facts a reference carries.
-    consteval bool is_generic(const reference& r) { return !has(r.kind()) && r.derived().Size == 0; }
+    constexpr bool is_generic(const reference& r) { return !has(r.kind()) && r.derived().Size == 0; }
 
     // Whether a reference's quantity may convert implicitly to a named kind `to`.
-    consteval bool derived_converts_to(const reference& from, const kind_def* to)
+    constexpr bool derived_converts_to(const reference& from, const kind_def* to)
     {
       if (to->Distinct && !from.kind_of())
         return false;
@@ -1642,7 +1647,7 @@ namespace q
     }
 
     // Implicit conversion between the kinds of two references of one dimension.
-    consteval bool kind_converts(const reference& from, const reference& to)
+    constexpr bool kind_converts(const reference& from, const reference& to)
     {
       if (is_generic(to)) // a dimension's quantity takes any of its kinds but a Distinct one
         return !has(from.kind()) || !kind_root(from.kind())->Distinct;
@@ -1679,7 +1684,7 @@ namespace q
       reference R{};
     };
 
-    consteval kind_result common_kind(const reference& a, const reference& b)
+    constexpr kind_result common_kind(const reference& a, const reference& b)
     {
       if (same(a.kind(), b.kind()) && a.kind_of() == b.kind_of() && a.derived() == b.derived())
         return {true, a};
@@ -1710,15 +1715,15 @@ namespace q
     }
 
     // The kind part of a product: named factors multiply into a recipe.
-    consteval reference kind_product(const reference& a, const reference& b, int sign, const unit_value& u)
+    constexpr reference kind_product(const reference& a, const reference& b, int sign, const unit_value& u)
     {
-      const auto empty = [](const reference& r) consteval
+      const auto empty = [](const reference& r)
       {
         return !has(r.kind()) && r.kind_of() && r.derived().Size == 0;
       };
       if ((is_generic(a) && !empty(a)) || (is_generic(b) && !empty(b)))
         return reference::generic(u);
-      const auto factors = [](const reference& r) consteval
+      const auto factors = [](const reference& r)
       {
         if (!has(r.kind()))
           return r.derived();
@@ -1764,7 +1769,7 @@ namespace q
     inline constexpr magnitude conversion_factor = magnitude_of<From>() / magnitude_of<To>();
 
     // A fixed order of units: fewer atoms first, then by symbol and exponent.
-    consteval bool unit_before(const unit_value& a, const unit_value& b)
+    constexpr bool unit_before(const unit_value& a, const unit_value& b)
     {
       if (a.size() != b.size())
         return a.size() < b.size();
@@ -1782,7 +1787,7 @@ namespace q
     // (km + m → m), else the smaller unit scaled to the gcd of the magnitudes (ft + m → [1/381 ft]);
     // of two spellings of one size, the shorter (J + N m → J).
     // A magnitude may carry a sign (e₃₁ := e₃e₁ is -1 of the canonical e₁e₃): sizes compare without it.
-    consteval unit_value common_unit(const unit_value& a, const unit_value& b)
+    constexpr unit_value common_unit(const unit_value& a, const unit_value& b)
     {
       if (a == b)
         return a;
@@ -1800,7 +1805,7 @@ namespace q
         return b;
       const bool a_smaller{sa < sb};
       unit_value u{a_smaller ? a : b};
-      u.Scale = u.Scale * magnitude{g / (a_smaller ? sa : sb)};
+      u.Scale = u.Scale * magnitude{grid_number::div(g, a_smaller ? sa : sb)};
       return u;
     }
 
