@@ -29,7 +29,7 @@ math::sin<amplitude>(30_q * si::degree);               // exactly 0.5
 math::sqrt(id<"[0..10] 1/1000 round_half_away">{2});   // 1.414, correctly rounded
 ```
 
-[Try it on Compiler Explorer](https://godbolt.org/z/ed43zdxY5): libq 0.17.0 with GCC 16.
+[Try it on Compiler Explorer](https://godbolt.org/z/6MTacaKK6): libq 0.18.0 with GCC 16.
 
 ## What you get
 
