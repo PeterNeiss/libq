@@ -39,7 +39,7 @@ namespace q::detail
       denominator = (denominator < 0) ? -static_cast<std::int64_t>(ad) : static_cast<std::int64_t>(ad);
       return;
     }
-    auto g{std::gcd(numerator, ad)};
+    const std::uint64_t g{limb::gcd(numerator, ad)};
     if (g <= 1)
       return;
     numerator /= g;
@@ -59,7 +59,7 @@ namespace q::detail
       b >>= s;
       return;
     }
-    auto g{std::gcd(a, b)};
+    const std::uint64_t g{limb::gcd(a, b)};
     if (g <= 1)
       return;
     a /= g;
@@ -408,7 +408,7 @@ namespace q::detail
   [[gnu::cold]] [[gnu::noinline]] constexpr std::expected<rational, error> add_wide(rational a, rational b)
   {
     using W = wide_sint<3>;
-    const std::uint64_t ad{abs_den(a.Den)}, bd{abs_den(b.Den)}, g{std::gcd(ad, bd)};
+    const std::uint64_t ad{abs_den(a.Den)}, bd{abs_den(b.Den)}, g{limb::gcd(ad, bd)};
     W                   num{signed_numerator<W>(a) * W{bd / g} + signed_numerator<W>(b) * W{ad / g}};
     W                   den{W{ad} * W{bd / g}};
     // (num is nonzero: a + b == 0 has equal denominators, a 64-bit step.)
@@ -430,7 +430,7 @@ namespace q::detail
     if (g == 1)
       return;
     // A power-of-two g: the gcd is the lowest set bit of n | g.
-    const std::uint64_t h{std::has_single_bit(g) ? (n | g) & (std::uint64_t{0} - (n | g)) : std::gcd(n, g)};
+    const std::uint64_t h{std::has_single_bit(g) ? (n | g) & (std::uint64_t{0} - (n | g)) : limb::gcd(n, g)};
     n /= h;
     d /= h;
   }
@@ -478,7 +478,7 @@ namespace q::detail
     }
 
     // The common denominator is a_ad·(b_ad/g), which overflows far less often than a_ad·b_ad.
-    std::uint64_t g{std::gcd(a_ad, b_ad)};
+    std::uint64_t g{limb::gcd(a_ad, b_ad)};
     std::uint64_t a_ad_r{a_ad / g}; // a_ad / gcd, coprime with b_ad_r
     std::uint64_t b_ad_r{b_ad / g};
 
@@ -611,8 +611,8 @@ namespace q::detail
         return ret_t{fail<"rational /: division by zero", Loud>(error::division_by_zero)};
       if (a.Num == 0)
         return ret_t{rational{0}};
-      const std::uint64_t g1{std::gcd(a.Num, b.Num)};
-      const std::uint64_t g2{std::gcd(abs_den(a.Den), abs_den(b.Den))};
+      const std::uint64_t g1{limb::gcd(a.Num, b.Num)};
+      const std::uint64_t g2{limb::gcd(abs_den(a.Den), abs_den(b.Den))};
       std::uint64_t       num, den;
       if (mul_overflow(a.Num / g1, abs_den(b.Den) / g2, &num)
           || mul_overflow(abs_den(a.Den) / g2, b.Num / g1, &den) || !std::in_range<std::int64_t>(den))
