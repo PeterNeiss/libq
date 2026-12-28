@@ -120,16 +120,19 @@ theorem quickTimes_near (b : Build) {a c : DD ℝ} {X y e : ℝ} (a₀ : 0 < a.h
     tri
   · rw [hU] at *; tri
 
-/-- yⱼ/λ times the pair `c`, next to `w` within `e` and `k·η`, both relatively to `h`: `t` is a ratio of at most 1. -/
-theorem quickTimesTight_near (b : Build) {t c : DD ℝ} {q w e h k : ℝ} (h₀ : 0 < h) (t₁ : IsDouble t.hi)
+/-- yⱼ/λ times the pair `c`, next to `w` within `e` and `k·η`, both relatively to `h`: `t` is a ratio of at most 1, and
+the low part of `c` at most `κ·h`. -/
+theorem quickTimesTight_within (b : Build) {t c : DD ℝ} {q w e h k κ : ℝ} (h₀ : 0 < h) (t₁ : IsDouble t.hi)
     (t₃ : |t.lo| ≤ 3.1 * U) (t₄ : |t.val - q| ≤ 1 / 2 ^ 87) (hq : |q| ≤ 1) (c₁ : IsDouble c.hi)
-    (c₃ : |c.lo| ≤ 1.63e-4 * h) (c₄ : |c.val - w| ≤ e * h + k * η) (hw : |w| ≤ 1.0002 * h)
-    (k₁ : k ≤ 1000) (he : e ≤ 1e-14)
-    (h₁ : h ≤ 2 ^ 110) :
-    (b.quickTimesTight t c).Near (q * w) ((e + 7.6e-20) * h + (k + 10) * η) (1.64e-4 * h + 10 * η) := by
+    (c₃ : |c.lo| ≤ κ * h) (κ₀ : 0 ≤ κ) (κ₁ : κ ≤ 1.63e-4) (c₄ : |c.val - w| ≤ e * h + k * η) (hw : |w| ≤ 1.0002 * h)
+    (k₁ : k ≤ 1000) (he : e ≤ 1e-14) (h₁ : h ≤ 2 ^ 110) :
+    (b.quickTimesTight t c).Near (q * w) ((e + 4.15 * U * κ + 1e-26) * h + (k + 10) * η)
+      ((1.001 * κ + 6 * U) * h + 10 * η) := by
   have hU := U_val
   have hη := η_pos
   have η₁ : η ≤ 1e-60 := by have := η_tri; norm_num at this ⊢; linarith
+  have K₀ : 0 ≤ κ * h := by positivity
+  have K₁ : κ * h ≤ 1.63e-4 * h := by gcongr
   have cv : |c.val| ≤ 1.00021 * h + k * η := by
     have : e * h ≤ 1e-14 * h := by gcongr
     tri
@@ -147,23 +150,35 @@ theorem quickTimesTight_near (b : Build) {t c : DD ℝ} {q w e h k : ℝ} (h₀ 
   have small : ∀ {x y A B : ℝ}, |x| ≤ A → |y| ≤ B * h + k * η → 0 ≤ A → |x * y| ≤ A * B * h + A * (k * η) :=
     fun {x y A B} hx hy _ => (abs_mul_le hx hy).trans (le_of_eq (by ring))
   have m₁ := small tv ch (by norm_num)
-  have m₂ : |t.hi * c.lo| ≤ 1.6301e-4 * h := by refine (abs_mul_le tv c₃).trans ?_; linarith
+  have m₂ : |t.hi * c.lo| ≤ 1.0000001 * (κ * h) := by refine (abs_mul_le tv c₃).trans ?_; linarith
   have m₃ := small t₃ ch (by positivity)
-  have m₄ : |t.lo * c.lo| ≤ 3.1 * U * (1.63e-4 * h) := abs_mul_le t₃ c₃
+  have m₄ : |t.lo * c.lo| ≤ 3.1 * U * (κ * h) := abs_mul_le t₃ c₃
   have q₁ := b.prod_err 114 t.lo c.hi
   set s := b.prod 114 t.lo c.hi
   have r₁ := b.rnd_err (p.lo + s)
   set r := b.rnd (p.lo + s)
   have m₅ := small (x := t.val - q) t₄ cv (by positivity)
   have m₆ : |q * (c.val - w)| ≤ 1 * (e * h + k * η) := abs_mul_le hq c₄
-  have rest : |t.hi * c.lo + r| ≤ 1.64e-4 * h + 10 * η := by rw [hU] at *; tri
+  have rest : |t.hi * c.lo + r| ≤ (1.001 * κ + 6 * U) * h + 10 * η := by rw [hU] at *; tri
   refine ⟨p₁, t₁, b.rnd_double _, ?_, rest, ?_⟩
-  · refine c₃.trans ((mul_le_mul_of_nonneg_left h₁ (by norm_num)).trans (by norm_num))
+  · refine c₃.trans (K₁.trans ((mul_le_mul_of_nonneg_left h₁ (by norm_num)).trans (by norm_num)))
   · have split : p.hi + (t.hi * c.lo + r) - q * w = (p.val - t.hi * c.hi) + (r - (p.lo + s)) + (s - t.lo * c.hi)
         - t.lo * c.lo + (t.val - q) * c.val + q * (c.val - w) := by unfold DD.val; ring
     rw [split]
     rw [hU] at *
     tri
+
+/-- With the low parts of e^a's product. -/
+theorem quickTimesTight_near (b : Build) {t c : DD ℝ} {q w e h k : ℝ} (h₀ : 0 < h) (t₁ : IsDouble t.hi)
+    (t₃ : |t.lo| ≤ 3.1 * U) (t₄ : |t.val - q| ≤ 1 / 2 ^ 87) (hq : |q| ≤ 1) (c₁ : IsDouble c.hi)
+    (c₃ : |c.lo| ≤ 1.63e-4 * h) (c₄ : |c.val - w| ≤ e * h + k * η) (hw : |w| ≤ 1.0002 * h)
+    (k₁ : k ≤ 1000) (he : e ≤ 1e-14) (h₁ : h ≤ 2 ^ 110) :
+    (b.quickTimesTight t c).Near (q * w) ((e + 7.6e-20) * h + (k + 10) * η) (1.64e-4 * h + 10 * η) := by
+  have n := quickTimesTight_within b h₀ t₁ t₃ t₄ hq c₁ c₃ (by norm_num) le_rfl c₄ hw k₁ he h₁
+  have := U_val
+  have e₁ : (e + 4.15 * U * 1.63e-4 + 1e-26) * h ≤ (e + 7.6e-20) * h := by gcongr ?_ * h; rw [this]; linarith
+  have e₂ : (1.001 * 1.63e-4 + 6 * U) * h ≤ 1.64e-4 * h := by gcongr; rw [this]; norm_num
+  exact ⟨n.p, n.a, n.r, n.e, n.rest.trans (by linarith), n.err.trans (by linarith)⟩
 
 /-- The ratio y/λ, from λ's inverse. -/
 theorem quickRatio_near (b : Build) {y l : ℝ} {i : DD ℝ} (hy : IsDouble y) (i₁ : i.Ok) (l₀ : 0 < l) (hl : |y| ≤ l)

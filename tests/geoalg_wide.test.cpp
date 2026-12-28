@@ -99,11 +99,8 @@ TEST(GeoalgWideTest, wide_grids_agree_with_the_exact_engine) {
 // exp's quick pass (doubles in, every blade squaring to -1, notches past 2^-47) against the integer path: the same
 // values under every rounding mode, down to notches of which its bound is a tenth.
 namespace {
-template <class Cod, class Dom, bool Quick = true>
-void quick_exp_agrees(const char* what, int samples = 4000) {
-#ifndef LIBQ_MATH_NO_FP
-    static_assert(detail::gaexp::quick_tier<detail::gaexp::facts<Dom, Cod>>::ok == Quick);
-#endif
+template <class Cod, class Dom, class Fn>
+void quick_pass_agrees(const char* what, int samples, Fn fn) {
     std::mt19937_64 g{29};
     int             bad{0};
     const auto      before = driver.Guesses.load();
@@ -111,13 +108,32 @@ void quick_exp_agrees(const char* what, int samples = 4000) {
         const Dom x = [&]<class... P>(std::type_identity<multivector<P...>>) {
             return Dom{detail::part_of_number<P>(random_part<typename detail::number_traits<P>::number>(g))...};
         }(std::type_identity<Dom>{});
-        const Cod fast     = math::exp<Cod>(x);
+        const auto fast    = fn(x);
         driver.IntegerOnly = true;
-        bad += !(fast == math::exp<Cod>(x));
+        bad += !(fast == fn(x));
         driver.IntegerOnly = false;
     }
     EXPECT_EQ(bad, 0) << what;
     EXPECT_EQ(driver.Guesses.load(), before) << what;
+}
+template <class Cod, class Dom, bool Quick = true>
+void quick_exp_agrees(const char* what, int samples = 4000) {
+#ifndef LIBQ_MATH_NO_FP
+    static_assert(detail::gaexp::quick_tier<detail::gaexp::facts<Dom, Cod>>::ok == Quick);
+#endif
+    quick_pass_agrees<Cod, Dom>(what, samples, [](const Dom& x) { return math::exp<Cod>(x); });
+}
+template <class Cod, class Dom, bool QuickLog = true, bool QuickSqrt = true>
+void quick_log_and_sqrt_agree(const char* what, int samples = 4000) {
+#ifndef LIBQ_MATH_NO_FP
+    namespace ga = detail::gaexp;
+    using F      = ga::facts<Dom, Cod>;
+    using L      = ga::log_facts<Dom>;
+    static_assert(ga::quick_closed<F, ga::closed_fn::log, L>::ok == QuickLog);
+    static_assert(ga::quick_closed<F, ga::closed_fn::sqrt, L>::ok == QuickSqrt);
+#endif
+    quick_pass_agrees<Cod, Dom>(what, samples, [](const Dom& x) { return math::log<Cod>(x); });
+    quick_pass_agrees<Cod, Dom>(what, samples, [](const Dom& x) { return math::sqrt<Cod>(x); });
 }
 template <class T>
 using rotation = multivector<T, id<quantity_key<i, T>>>;
@@ -152,6 +168,39 @@ TEST(GeoalgWideTest, the_quick_pass_of_exp_agrees_with_the_integer_path) {
     using boost = multivector<large, id<quantity_key<e1, large>>>;
     quick_exp_agrees<boost, multivector<near, id<quantity_key<e1, near>>>, false>("split", 500);
     quick_exp_agrees<quaternion<id<"[-1..1] 0x1p-20 round_half_away">>, bivector<near>, false>("rotor, 2^-20", 500);
+}
+
+TEST(GeoalgWideTest, the_quick_passes_of_log_and_sqrt_agree_with_the_integer_path) {
+    using near = id<"[-4..4] 1/16384">;
+    using fine = id<"[-2..2] 0x1p-44">;
+    using far  = id<"[-100000..100000] 1/8">;
+    using neg  = id<"[-4..-1/16] 1/16384">;
+    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-52 round_half_away">>, rotation<near>>("complex, 2^-52");
+    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-56 round_floor">>, rotation<fine>>("complex, floor");
+    quick_log_and_sqrt_agree<rotation<id<"[-1000..1000] 0x1p-50 round_ceil">>, rotation<far>>("complex, large");
+    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 1e-15 round_half_even">>, rotation<near>>(
+        "complex, a decimal notch");
+    quick_log_and_sqrt_agree<rotation<id<"[-8..8] 0x1p-59 round_half_away">>, rotation<near>>(
+        "complex, 2^-59", 8'000);
+    quick_log_and_sqrt_agree<quaternion<id<"[-64..64] 0x1p-52 round_half_away">>, quaternion<near>>(
+        "quaternion, 2^-52");
+    quick_log_and_sqrt_agree<quaternion<id<"[-8..8] 0x1p-59 round_toward_zero">>, quaternion<fine>>(
+        "quaternion, 2^-59", 8'000);
+    quick_log_and_sqrt_agree<quaternion<id<"[-1000..1000] 0x1p-50 round_half_even">>, quaternion<far>>(
+        "quaternion, large");
+    // A negative scalar part, and an output in the other order of a blade.
+    using turned = multivector<neg, id<quantity_key<j, near>>>;
+    using out    = id<"[-8..8] 0x1p-54 round_half_away">;
+    quick_log_and_sqrt_agree<multivector<out, id<quantity_key<e1 * e3, out>>>, turned>("left of 0");
+    // A clamp leaves values past its ends to the integer path.
+    quick_log_and_sqrt_agree<rotation<id<"[-1/2..1/2] 0x1p-52 round_half_away|clamp">>, rotation<near>>("clamped");
+    // Too fine for the kernel of ln.
+    quick_log_and_sqrt_agree<rotation<id<"[-8..8] 0x1p-64 round_half_away">>, rotation<near>, false>(
+        "complex, 2^-64", 500);
+    // A notch of 1/3: no doubles.
+    using thirds = id<"[-4..4] 1/3000">;
+    quick_log_and_sqrt_agree<rotation<id<"[-64..64] 0x1p-52 round_half_away">>, rotation<thirds>, false, false>(
+        "thirds", 500);
 }
 
 // The same kernels on one blade and on three, 60 s of compile time: in the weekly CI run.

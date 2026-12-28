@@ -259,6 +259,33 @@ def check (f : Array String) : Bool := Id.run do
     let eq (v : QuickParts ℚ) (k : ℕ) : Bool := v.p = d k ∧ v.a = d (k + 1) ∧ v.e = d (k + 2) ∧ v.r = d (k + 3)
     return (n = 1 ∨ (S.hi = d 7 ∧ S.lo = d 8)) ∧ (E.map (·.hi)).getD 1 = d 9 ∧ eq (scale (trig true)) 10
       ∧ (List.range n).all fun j => eq (blade (d (4 + j))) (14 + 4 * j)
+  | "ga_log" => -- the quick passes of a multivector's log and sqrt
+    let n := (z 1).toNat
+    let s := d 2
+    let y := ((List.range n).map fun j => d (3 + j))
+    let q := machine.quickSquares (y ++ [s])
+    let Z := machine.quickSquares y
+    let (l, i) : DD ℚ × DD ℚ := if n = 1 then (⟨d 3, 0⟩, ⟨1, 0⟩) else machine.sqrtInv Z
+    let reach := |machine.rnd (l.hi / s)| ≤ 2 ^ 45
+    let theta := machine.gaLogAngleWith (quickAtanTable[·]!) s l q.hi
+    let blade (x : ℚ) : QuickParts ℚ :=
+      if n = 1 then theta else machine.quickTimesTight (machine.quickRatio x i) (machine.pairOf theta)
+    let eq (v : QuickParts ℚ) (k : ℕ) : Bool := v.p = d k ∧ v.a = d (k + 1) ∧ v.e = d (k + 2) ∧ v.r = d (k + 3)
+    let same (v : DD ℚ) (k : ℕ) : Bool := v.hi = d k ∧ v.lo = d (k + 1)
+    let (w, w') := machine.gaRoots s q
+    let (l', i') : DD ℚ × DD ℚ := if n = 1 then (⟨1, 0⟩, ⟨1, 0⟩) else (l, i)
+    let m := 15 + 4 * n
+    let factor := machine.ddMul i' w
+    return same q 6 ∧ (n = 1 ∨ same Z 8) ∧ (reach ↔ z 10 = 1) ∧ eq (machine.gaLogScalarWith (quickLogTable[·]!) q) 11
+      ∧ (reach → (List.range n).all fun j => eq (blade (d (3 + j))) (15 + 4 * j))
+      ∧ same w m ∧ same w' (m + 2) ∧ same (machine.ddMul l' w') (m + 4)
+      ∧ (List.range n).all fun j => same (machine.quickRatio (d (3 + j)) w') (m + 6 + 4 * j)
+        ∧ same (machine.quickRatio (d (3 + j)) factor) (m + 8 + 4 * j)
+  | "ga_log_bounds" => -- as for ga_bounds; sqrt's, for 2, 3 and 13 squares
+    let ok (e b r : ℚ) : Bool := 10003 / 10000 * e ≤ 3 / 2 * b ∧ e ≤ 6 / 5 * b ∧ 502 / 100 * u * r ≤ b
+    let root (n : ℕ) (b : ℚ) : Bool := (752 / 1000 * (5001 / 1000 * n ^ 2) + 47) * u ^ 2 ≤ b
+    return ok (14 / 10 ^ 22) (d 1) (114 / 10 ^ 7) ∧ ok (15 / 10 ^ 22) (d 2) (2 / 10 ^ 7)
+      ∧ root 2 (d 3) ∧ root 3 (d 4) ∧ root 13 (d 5)
   | "ga_bounds" => -- each part's error within 1.5 of the bound, its pair's within 1.2, and its rest's rounding
     let one := z 1 = 1; let scaled := z 2 = 1
     let M := max 1 (d 3)

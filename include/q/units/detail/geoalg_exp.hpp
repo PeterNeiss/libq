@@ -1262,6 +1262,16 @@ namespace q::detail::gaexp
     static constexpr double Blade  = N == 1 ? Scalar : ddk::up(Scalar + (HasA ? 8 : 4) * One);
   };
 
+  // The decision on a part from its unsummed pair, bound its error: in parts on a dyadic notch, else on the pair.
+  template <class O, bool InRange>
+  [[gnu::always_inline]] inline bool quick_decide(const ddk::quick_parts& v, double bound, O& out) noexcept
+  {
+    if constexpr (eng::decides_parts<O>)
+      return eng::dd_decide_parts<O, InRange>(v, eng::parts_limit(bound, eng::notch_q<O> / eng::notch_p<O>), out);
+    else
+      return eng::dd_decide<O, InRange, true>(v.value(), bound + fpk::tiny, out);
+  }
+
   // Whether the quick pass goes first: every part that takes a value has a notch of which the bound,
   // at the largest e^a, is at most 1/8 (as fp_limit's), and e^a's index stays below 2^62 (dd_decide_parts' second sum).
   // Not where the double tier takes every part.
@@ -1318,13 +1328,8 @@ namespace q::detail::gaexp
     const quick_values v{quick_values_of<F::has_scalar, N, D>(a, y, z)};
     const auto decide = [&]<std::size_t Q, class O>(const ddk::quick_parts& w, double bound)
     {
-      const ddk::quick_parts val{F::osign[Q] < 0 ? negated(w) : w};
-      if constexpr (eng::decides_parts<O>)
-        st.Done[Q] = eng::dd_decide_parts<O, F::in_range[Q]>(
-          val, eng::parts_limit(bound * v.E.Hi, eng::notch_q<O> / eng::notch_p<O>), std::get<Q>(st.Out));
-      else
-        st.Done[Q] =
-          eng::dd_decide<O, F::in_range[Q], true>(val.value(), bound * v.E.Hi + fpk::tiny, std::get<Q>(st.Out));
+      st.Done[Q] =
+        quick_decide<O, F::in_range[Q]>(F::osign[Q] < 0 ? negated(w) : w, bound * v.E.Hi, std::get<Q>(st.Out));
     };
     ddk::dd w{0, 0};
     if constexpr (N > 1)

@@ -855,6 +855,48 @@ void ga_bounds()
   std::cout << '\n';
 }
 
+// ga_log  the quick passes of a multivector's log and sqrt, of N blades: N, s, three inputs, q and z as pairs, whether
+// log takes the values; the parts of log's scalar and of every blade; then w, 1/2w, λ/2w, and of every blade y/2w and
+// y·w/λ.
+template <std::size_t N>
+void ga_logs(int n)
+{
+  while (n-- > 0)
+  {
+    const int                 top{20 - below(60)};
+    const double              s  {(2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 60 : 4))};
+    std::array<double, 3>     in {};
+    std::array<double, N>     y  {};
+    std::array<double, N + 1> all{};
+    for (std::size_t j = 0; j < N; ++j)
+      all[j] = in[j] = y[j] =
+        below(8) == 0 ? 0.0 : (2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 60 : 4));
+    all[N] = s;
+    const ddk::dd q{gaexp::quick_squares(all)}, z{N > 1 ? gaexp::quick_squares(y) : ddk::dd{0, 0}};
+    if (s == 0 || (N > 1 && z.Hi == 0))
+      continue;
+    const auto    v{gaexp::quick_logs_of<N, ddk::dd>(s, y, z, q)};
+    const auto    r{gaexp::quick_roots_of(s, q)};
+    const ddk::dd w{v.Th.value()};
+    const auto    parts = [](const ddk::quick_parts& p) { put(p.P), put(p.A), put(p.E), put(p.Rest); };
+    const auto    pair  = [](ddk::dd p) { put(p.Hi), put(p.Lo); };
+    std::cout << "ga_log";
+    put(static_cast<std::int64_t>(N)), put(s);
+    for (const double d : in)
+      put(d);
+    pair(q), pair(z), put(std::int64_t{v.Ok}), parts(v.V);
+    for (std::size_t j = 0; j < N; ++j)
+      parts(N == 1 ? v.Th : gaexp::quick_blade(y[j], v.IL, w));
+    pair(r.W), pair(r.IW2);
+    const auto    root  {N > 1 ? gaexp::sqrt_inv(z) : gaexp::root_and_inverse{{1, 0}, {1, 0}}};
+    const ddk::dd scalar{ddk::mul(root.L, r.IW2)}, factor{ddk::mul(root.IL, r.W)};
+    pair(scalar);
+    for (std::size_t j = 0; j < N; ++j)
+      pair(gaexp::quick_ratio(y[j], r.IW2)), pair(gaexp::quick_ratio(y[j], factor));
+    std::cout << '\n';
+  }
+}
+
 void quick_powers(int n)
 {
   while (n-- > 0)
@@ -3610,6 +3652,11 @@ int main(int argc, char** argv)
   quick_kernels(4000), quick_powers(400), exact_doubles(300);
   ga_quick<false, 1>(100), ga_quick<false, 2>(200), ga_quick<false, 3>(300);
   ga_quick<true, 1>(200), ga_quick<true, 2>(200), ga_quick<true, 3>(300);
+  ga_logs<1>(400), ga_logs<2>(300), ga_logs<3>(300);
+  std::cout << "ga_log_bounds";
+  put(gaexp::quick_log_bounds::Scalar), put(gaexp::quick_log_bounds::Blade);
+  put(gaexp::quick_sqrt_rel<1>), put(gaexp::quick_sqrt_rel<2>), put(gaexp::quick_sqrt_rel<12>);
+  std::cout << '\n';
   [&]<double... Lam>()
   {
     (ga_bounds<false, 1, Lam>(), ...), (ga_bounds<false, 2, Lam>(), ...);

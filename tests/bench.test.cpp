@@ -1435,8 +1435,9 @@ static void bench_cmath() {
 // exp of multivectors: a complex number (the even part of G(2,0)) against
 // std::exp(std::complex<double>), and a rotor from a bivector of G(3,0)
 // against sqrt + sin + cos + 3 multiplies in doubles. Every part correctly
-// rounded onto a 2^-20 grid (the double tier) and a 2^-52 grid (the dd
-// tier).
+// rounded onto a 2^-20 grid (the double tier) and a 2^-52 grid (the quick
+// pass). log and sqrt of a complex number against <complex>, and of a
+// quaternion against the closed forms in doubles.
 //---------------------------------------------------------------------------
 namespace q::units::ga { // (in q::units, where a unit's text finds them)
 inline constexpr auto e1 = q::basis_vector<"e₁", q::geometric<+1>, {.ascii = "e1"}>;
@@ -1458,14 +1459,18 @@ static void bench_geoalg() {
     using bdom  = multivector<id<quantity_key<ga::i, in_t>>, id<quantity_key<ga::j, in_t>>, id<quantity_key<ga::k, in_t>>>;
     using r20   = multivector<o20_t, id<quantity_key<ga::i, o20_t>>, id<quantity_key<ga::j, o20_t>>, id<quantity_key<ga::k, o20_t>>>;
     using r52   = multivector<o52_t, id<quantity_key<ga::i, o52_t>>, id<quantity_key<ga::j, o52_t>>, id<quantity_key<ga::k, o52_t>>>;
+    using qdom =
+        multivector<in_t, id<quantity_key<ga::i, in_t>>, id<quantity_key<ga::j, in_t>>, id<quantity_key<ga::k, in_t>>>;
     struct rotor { // the native rotor: cos λ + (sin λ / λ)·(u i + v j + w k)
         double s, i, j, k;
     };
     constexpr std::size_t              M = 4096;
     std::vector<cdom>                  v_c;
     std::vector<bdom>                  v_b;
+    std::vector<qdom>                  v_q;
     std::vector<std::complex<double>>  d_c;
     std::vector<std::array<double, 3>> d_b;
+    std::vector<rotor>                 d_q;
     for (std::size_t n = 0; n < M; ++n) {
         const std::int64_t a = static_cast<std::int64_t>((n * 16) & 0xFFFF) - 32768;
         const std::int64_t b = static_cast<std::int64_t>((n * 40503) & 0xFFFF) - 32768;
@@ -1475,7 +1480,21 @@ static void bench_geoalg() {
         d_c.emplace_back(static_cast<double>(ra), static_cast<double>(rb));
         v_b.push_back(bdom{input<in_t>(ra) * ga::i + input<in_t>(rb) * ga::j + input<in_t>(rc) * ga::k});
         d_b.push_back({static_cast<double>(ra), static_cast<double>(rb), static_cast<double>(rc)});
+        const rational rs{static_cast<std::int64_t>((n * 30011) & 0xFFFF) - 32768, 8192};
+        v_q.push_back(qdom{input<in_t>(rs) + v_b.back()});
+        d_q.push_back({static_cast<double>(rs), d_b.back()[0], d_b.back()[1], d_b.back()[2]});
     }
+    const auto native_log = [](const rotor& x) {
+        const double z = x.i * x.i + x.j * x.j + x.k * x.k, l = std::sqrt(z);
+        const double f = l == 0 ? 0 : std::atan2(l, x.s) / l;
+        return rotor{0.5 * std::log(x.s * x.s + z), f * x.i, f * x.j, f * x.k};
+    };
+    const auto native_sqrt = [](const rotor& x) {
+        const double z = x.i * x.i + x.j * x.j + x.k * x.k;
+        const double w = std::sqrt(0.5 * (std::sqrt(x.s * x.s + z) + std::fabs(x.s)));
+        const double l = std::sqrt(z), f = x.s >= 0 ? 0.5 / w : w / l;
+        return rotor{x.s >= 0 ? w : 0.5 * l / w, f * x.i, f * x.j, f * x.k};
+    };
     const auto native_rotor = [](const std::array<double, 3>& y) {
         const double l = std::sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]);
         const double s = l == 0 ? 1 : std::sin(l) / l;
@@ -1503,6 +1522,14 @@ static void bench_geoalg() {
         "math: exp of a bivector, a rotor (onto 2^-20)", native_rotor(d_b[i & J]), (q::math::exp<r20>(v_b[i & J])))
     LIBQ_GA_GROUP(
         "math: exp of a bivector, a rotor (onto 2^-52)", native_rotor(d_b[i & J]), (q::math::exp<r52>(v_b[i & J])))
+    LIBQ_GA_GROUP(
+        "math: log of a complex number (onto 2^-52)", std::log(d_c[i & J]), (q::math::log<c52>(v_c[i & J])))
+    LIBQ_GA_GROUP(
+        "math: log of a quaternion (onto 2^-52)", native_log(d_q[i & J]), (q::math::log<r52>(v_q[i & J])))
+    LIBQ_GA_GROUP(
+        "math: sqrt of a complex number (onto 2^-52)", std::sqrt(d_c[i & J]), (q::math::sqrt<c52>(v_c[i & J])))
+    LIBQ_GA_GROUP(
+        "math: sqrt of a quaternion (onto 2^-52)", native_sqrt(d_q[i & J]), (q::math::sqrt<r52>(v_q[i & J])))
 #undef LIBQ_GA_GROUP
 }
 

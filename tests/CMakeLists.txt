@@ -36,6 +36,16 @@ elseif(LIBQ_PART STREQUAL "tests")
     list(FILTER LIBQ_TEST_SOURCES EXCLUDE REGEX "${LIBQ_MATH_TESTS}")
 endif()
 
+# These take 3 to 4.2 GB each to compile with the sanitizers. Four at a time pass the 16 GB of a CI machine, so Ninja
+# compiles only as many at once as the machine has 5 GB for each.
+set(LIBQ_HEAVY_TESTS "^(geoalg|geoalg_exp|geoalg_wide|math|math_engine|math_instrument)$")
+cmake_host_system_information(RESULT host_memory QUERY TOTAL_PHYSICAL_MEMORY)
+math(EXPR heavy_jobs "${host_memory} / 5000")
+if(heavy_jobs LESS 1)
+    set(heavy_jobs 1)
+endif()
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS libq_heavy=${heavy_jobs})
+
 foreach(test_src ${LIBQ_TEST_SOURCES})
     get_filename_component(test_name ${test_src} NAME)
     string(REGEX REPLACE "\\.test\\.cpp$" "" test_name "${test_name}")
@@ -50,6 +60,12 @@ foreach(test_src ${LIBQ_TEST_SOURCES})
         ${test_target}
         PRIVATE $<$<BOOL:${LIBQ_SLOW_TESTS}>:LIBQ_SLOW_TESTS>
     )
+    if(test_name MATCHES "${LIBQ_HEAVY_TESTS}")
+        set_target_properties(
+            ${test_target}
+            PROPERTIES JOB_POOL_COMPILE libq_heavy
+        )
+    endif()
     # DISCOVERY_MODE PRE_TEST: enumerate tests at `ctest` time, not at build
     # time, so cross builds (where the host can't run the target binary)
     # discover through the configured emulator.

@@ -49,6 +49,7 @@ public import Libq.Hyperbolic
 public import Libq.HypCore
 public import Libq.GaExpCore
 public import Libq.GaExpQuick
+public import Libq.GaLogQuick
 public import Libq.DDHyp
 public import Libq.HypCall
 public import Libq.Tan
@@ -248,6 +249,26 @@ public import Libq.PiArc
 /-- info: 'Libq.gaQuickRoot_near' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.gaQuickRoot_near
+
+/-- info: 'Libq.gaLogScalar_near' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLogScalar_near
+
+/-- info: 'Libq.gaLogAngle_near' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLogAngle_near
+
+/-- info: 'Libq.gaLogBlade_near' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLogBlade_near
+
+/-- info: 'Libq.gaSqrt_near' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaSqrt_near
+
+/-- info: 'Libq.quickSquares_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.quickSquares_rel
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

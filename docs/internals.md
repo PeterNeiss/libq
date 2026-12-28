@@ -297,6 +297,8 @@ less. It goes first where its bound is at most about 1/16 of a notch:
 | `asinh`, `acosh`, `atanh` | 2⁻⁶⁶ |
 | `pow` (relative), an exponent up to E | 2⁻⁶³·³ + 2⁻⁶⁶·⁸·E |
 | `exp` of a multivector whose blades square to −1 (relative to e^a), λ ≤ 1 | 2⁻⁶²·⁶, with a scalar part 2⁻⁶¹·⁴ |
+| `log` of one: the scalar part; a blade | 2⁻⁶⁶·⁸; 2⁻⁶⁹·⁴ |
+| `sqrt` of one (relative), N blades | (4(N + 1)² + 64)·2⁻¹⁰⁶ |
 
 It rounds only where a rounding stays below its bound. Onto a 2⁻⁵² grid `sin`, `cos` and `exp`
 leave about one result in 800 to the full kernel.

@@ -30,6 +30,8 @@
 - `math::exp` of a multivector whose blades square to −1 has a quick kernel for fine notches. Onto 2⁻⁵² from inputs on
   1/16384, in cycles: a complex number 62 (was 116), a bivector to a rotor 128 (241), a quaternion 171 (244). The Lean
   proofs cover its bounds.
+- `math::log` and `math::sqrt` of a multivector whose blades square to −1 have the same: in cycles, `log` of a complex
+  number 79 (was 216) and of a quaternion 160 (386), `sqrt` 99 (195) and 195 (350).
 - The type of an exact quotient has a tighter bound on its denominators: between two values on one notch the notch
   cancels, so `x / y` on 1/1024 with |y| ≤ 1 is `<1024>` (was `<1048576>`). The values are the same; more quotients fit
   64-bit fractions, and a chain of them stays narrow.
