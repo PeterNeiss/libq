@@ -84,6 +84,7 @@ includes:
 | `<q/math.hpp>` | `q::math`: correctly rounded functions and constants |
 | `<q/units.hpp>` | quantities, the SI and ISQ catalog |
 | `<q/units/math.hpp>` | the math functions on quantities: degrees, roots of units, … |
+| `<q/dynid.hpp>` | [`dynid`](docs/advanced/dynid.md): a number whose type is a text read at run time |
 | `<q/id/io.hpp>`, `<q/units/io.hpp>` | text: `to_string`, `<<`, `std::format`, `parse` |
 
 Everything is in namespace `q`, the math functions in `q::math`. The
@@ -117,6 +118,8 @@ Then read the guides for everyday use:
 - [`clock.cpp`](examples/clock.cpp): a wrapping carry through s, min, h and months.
 - [`navigation.cpp`](examples/navigation.cpp): range and bearing with the math functions.
 - [`fixed_point.cpp`](examples/fixed_point.cpp): Q formats as grids.
+- [`sensor_log.cpp`](examples/sensor_log.cpp): sensors whose types come from a config
+  text, at run time.
 - [`solar_system.cpp`](examples/solar_system.cpp): nanometres across the solar
   system, on a grid past 64 bits.
 
