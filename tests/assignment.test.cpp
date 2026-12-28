@@ -2007,3 +2007,41 @@ TEST(AssignmentArmTest, raw_mapping_past_64_bits_and_rounding_past_a_limit) {
     EXPECT_EQ(C::try_make(rational{test::at_run_time(16), 15}).error(), error::overflow);
 }
 } // namespace reached_arms_tests
+
+// x /= y rounds once: it is the store of the exact quotient, also where the grid has other steps than the integers
+// (10 / 4 onto {0, 2, 4, ...} was 4, by way of 3) or does not hold the multiples of its notch.
+template <q::key T, q::key D>
+void check_divide_and_store() {
+    using X          = q::id<T>;
+    using Y          = q::id<D>;
+    const auto check = [](const X& x, const Y& y, auto flags) {
+        const auto want = X::try_make(x / y, flags);
+        X          a{x}, b{x};
+        q::error   ec{};
+        a.on_error(ec, flags) /= y;
+        ASSERT_EQ(ec, want ? q::error{} : want.error()) << x << " / " << y;
+        ASSERT_EQ(a, want.value_or(x)) << x << " / " << y;
+        b.with(flags | q::clamp) /= y;
+        ASSERT_EQ(b, X::try_make(x / y, flags | q::clamp).value()) << x << " / " << y;
+        q::id<q::key{q::grid_of<X>, q::policy_flag(flags | q::clamp)}> c{x};
+        c /= y;
+        ASSERT_EQ(c, b) << x << " / " << y;
+    };
+    for (const X x : q::values<X>)
+        for (const Y y : q::values<Y>) {
+            check(x, y, q::round_half_away);
+            check(x, y, q::round_half_even);
+            check(x, y, q::round_floor);
+            check(x, y, q::round_ceil);
+            check(x, y, q::round_toward_zero);
+        }
+}
+TEST(AssignmentTest, divide_and_store_rounds_once) {
+    check_divide_and_store<"[0..100] 2", "[1..10]">();
+    check_divide_and_store<"[-70..70] 7", "[-9..-1]">();
+    check_divide_and_store<"[0.5..10.5] 1", "[1..10]">();
+    check_divide_and_store<"[-7/3..11/3] 2/3", "[1/2..5] 1/2">();
+    check_divide_and_store<"[-10..10] 1/4", "[1/4..5] 1/4">();
+    check_divide_and_store<"[-20..20]", "[1..9]">();
+    check_divide_and_store<"[10..90] 20", "[1/3..2] 1/3">();
+}

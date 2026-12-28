@@ -1126,7 +1126,8 @@ namespace q
         return *this;
       // (This is a store, so the type's mode divides on the native grids;
       // any other quotient is exact and rounds once onto this lattice.)
-      if constexpr (has_flag(P, detail::snap) && detail::division<id, R, P>::native_div)
+      if constexpr (has_flag(P, detail::snap) && detail::division<id, R, P>::native_div
+                    && detail::division<id, R, P>::rounds_onto_dividend)
         return assign_op_result(div(*this, rhs, make_policy<P>()));
       else
         return assign_op_result(*this / rhs);
