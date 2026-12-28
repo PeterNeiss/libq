@@ -849,10 +849,10 @@ namespace q::detail
         return false;
       else
       {
-        const rational lo{Offset + rational{raw_lo<L>}};
-        const rational hi{lo + Factor * rational{max_index_of<R>}};
-        return lo >= rational{std::numeric_limits<std::int64_t>::min()}
-            && hi <= rational{std::numeric_limits<std::int64_t>::max()};
+        // (As grid numbers: Factor times R's steps may pass 64 bits, [0..100] into steps of 1e-18.)
+        const grid_number lo{grid_number{Offset} + grid_number{raw_lo<L>}};
+        const grid_number hi{lo + grid_number{Factor} * grid_number{max_index_of<R>}};
+        return lo >= std::numeric_limits<std::int64_t>::min() && hi <= std::numeric_limits<std::int64_t>::max();
       }
     }();
 

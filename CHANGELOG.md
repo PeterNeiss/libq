@@ -24,6 +24,9 @@
 - `math::exp` of a multivector did not return where the argument's type reaches results near the largest double (a scalar
   part in ±350 with a hyperbolic one in ±354, or a scalar part up to 708) and the integer path decides: without an FPU,
   and next to a rounding boundary.
+- `0_q % x` aborted for an `x` on a grid past 64 bits.
+- A store of a whole-number type into steps so fine that the range counts past 64 bits did not compile:
+  `id<"[-1..1] 1e-18 clamp">::try_make(n)` for an `n` on `[0..100]`.
 
 ## 0.17.0 — 2026-12-27
 
