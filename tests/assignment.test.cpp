@@ -1885,11 +1885,43 @@ TEST(AssignmentArmTest, non_finite_doubles_into_a_wide_grid) {
     EXPECT_TRUE(c == 0 && ec == error{});
 }
 
-// wrap onto a continuous grid folds only values with a 64-bit rational form:
-// a double of 2^63 or more reports overflow.
-TEST(AssignmentArmTest, wrap_of_a_huge_double_onto_a_continuous_grid) {
+// wrap onto a continuous grid folds far values exactly.
+TEST(AssignmentArmTest, wrap_of_far_values_onto_a_continuous_grid) {
     using C = id<"[0..1] <10> wrap">;
-    EXPECT_EQ(C::try_make(test::at_run_time(0x1p70)).error(), error::overflow);
+    EXPECT_EQ(C::try_make(test::at_run_time(0x1p70)), C{0});
+    using D        = id<"[1/7..5/3] <21> wrap|round_half_away">; // a period of 32/21
+    const auto far = std::numeric_limits<std::int64_t>::max();
+    EXPECT_EQ(D::try_make(test::at_run_time(far)), (D{rational{11, 21}}));
+    EXPECT_EQ(D::try_make(test::at_run_time(std::numeric_limits<std::int64_t>::min())), (D{rational{32, 21}}));
+}
+
+// An integer whose distance to Lower passes int64 folded by the wrong period.
+TEST(AssignmentArmTest, wrap_of_far_integers_onto_a_fraction_of_one) {
+    using T = id<"[-10..10] 1/10">; // a period of 20.1
+    EXPECT_EQ((T{test::at_run_time(std::numeric_limits<std::int64_t>::max()), wrap}), T{-5.9_q});
+    using Big = id<"[-9223372036854775808..9223372036854775807]">;
+    for (const std::int64_t n : {std::numeric_limits<std::int64_t>::max(), std::numeric_limits<std::int64_t>::max() - 9,
+                                 std::numeric_limits<std::int64_t>::min(), std::numeric_limits<std::int64_t>::min() + 7})
+        EXPECT_EQ((T{n, wrap}), (T{Big{n}, wrap})) << n;
+}
+
+// A value inside a large range stays itself under wrap: the source's raw does not start at 0, and its notch is no 1.
+TEST(AssignmentArmTest, wrap_leaves_values_inside_a_large_range) {
+    const auto check = []<class S, class T>(std::type_identity<S>, std::type_identity<T>) {
+        for (std::int64_t i = 0; S::from_step(i); ++i) {
+            const S s = S::from_step(i).value();
+            if (s < 0)
+                continue;
+            EXPECT_EQ((T{s, wrap | round_floor}), (T{s, clamp | round_floor})) << s;
+            EXPECT_EQ((T{s, wrap | round_ceil}), (T{s, clamp | round_ceil})) << s;
+            EXPECT_EQ((T{s, wrap | round_half_even}), (T{s, clamp | round_half_even})) << s;
+        }
+    };
+    using S = id<"[-1..1] 1/64">;
+    check(std::type_identity<S>{}, std::type_identity<id<"[0..18446744073709551615]">>{});
+    check(std::type_identity<S>{}, std::type_identity<id<"[0..9223372036854775807]">>{});
+    check(std::type_identity<S>{}, std::type_identity<id<"[0..4611686018427387904]">>{});
+    check(std::type_identity<id<"[-3..2] 1/32">>{}, std::type_identity<id<"[-5..9223372036854775807]">>{});
 }
 
 // on_clamp's overshoot keeps the source's storage: a 64-bit rational for a
@@ -1975,3 +2007,41 @@ TEST(AssignmentArmTest, raw_mapping_past_64_bits_and_rounding_past_a_limit) {
     EXPECT_EQ(C::try_make(rational{test::at_run_time(16), 15}).error(), error::overflow);
 }
 } // namespace reached_arms_tests
+
+// x /= y rounds once: it is the store of the exact quotient, also where the grid has other steps than the integers
+// (10 / 4 onto {0, 2, 4, ...} was 4, by way of 3) or does not hold the multiples of its notch.
+template <q::key T, q::key D>
+void check_divide_and_store() {
+    using X          = q::id<T>;
+    using Y          = q::id<D>;
+    const auto check = [](const X& x, const Y& y, auto flags) {
+        const auto want = X::try_make(x / y, flags);
+        X          a{x}, b{x};
+        q::error   ec{};
+        a.on_error(ec, flags) /= y;
+        ASSERT_EQ(ec, want ? q::error{} : want.error()) << x << " / " << y;
+        ASSERT_EQ(a, want.value_or(x)) << x << " / " << y;
+        b.with(flags | q::clamp) /= y;
+        ASSERT_EQ(b, X::try_make(x / y, flags | q::clamp).value()) << x << " / " << y;
+        q::id<q::key{q::grid_of<X>, q::policy_flag(flags | q::clamp)}> c{x};
+        c /= y;
+        ASSERT_EQ(c, b) << x << " / " << y;
+    };
+    for (const X x : q::values<X>)
+        for (const Y y : q::values<Y>) {
+            check(x, y, q::round_half_away);
+            check(x, y, q::round_half_even);
+            check(x, y, q::round_floor);
+            check(x, y, q::round_ceil);
+            check(x, y, q::round_toward_zero);
+        }
+}
+TEST(AssignmentTest, divide_and_store_rounds_once) {
+    check_divide_and_store<"[0..100] 2", "[1..10]">();
+    check_divide_and_store<"[-70..70] 7", "[-9..-1]">();
+    check_divide_and_store<"[0.5..10.5] 1", "[1..10]">();
+    check_divide_and_store<"[-7/3..11/3] 2/3", "[1/2..5] 1/2">();
+    check_divide_and_store<"[-10..10] 1/4", "[1/4..5] 1/4">();
+    check_divide_and_store<"[-20..20]", "[1..9]">();
+    check_divide_and_store<"[10..90] 20", "[1/3..2] 1/3">();
+}

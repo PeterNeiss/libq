@@ -860,7 +860,10 @@ namespace q::detail
   template <num_like Result, std::size_t K>
   constexpr Result exact_result(const wide_rational<K>& v) noexcept
   {
-    return Result::from_raw(raw_of_slot<Result>(exact_index<Result, round_mode::trunc>(v).Index), unsafe);
+    if constexpr (point_storage<Result>) // (0 % x: one value, and no notch to divide by)
+      return Result::from_raw({}, unsafe);
+    else
+      return Result::from_raw(raw_of_slot<Result>(exact_index<Result, round_mode::trunc>(v).Index), unsafe);
   }
 
 } // namespace q::detail

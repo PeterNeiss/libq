@@ -218,7 +218,7 @@ namespace q
     }                                                                                                      \
     return finalize_arith(fn(Ref, rhs, store_policy<B>(Policy)));                                          \
   }
-      LIBQ_REF_DIVIDE(/, div)
+      LIBQ_REF_DIVIDE(/, quotient_to_store)
       LIBQ_REF_DIVIDE(%, mod)
 #undef LIBQ_REF_DIVIDE
 

@@ -1135,4 +1135,23 @@ TEST(BigGridsSweepTest, every_operation_past_64_bits) {
     run(std::type_identity<WU>{}, std::uint64_t{18446744073709551615u}, std::uint64_t{3});
     run(std::type_identity<WS>{}, -1180591620717411303423_q, 5_q);
 }
+
+TEST(BigGridsSweepTest, zero_by_a_wide_divisor) { // the results are points
+    const id<"(0..1) 0x1p-80"> x{0.5};
+    EXPECT_EQ(0_q % x, 0);
+    EXPECT_EQ(0_q / x, 0);
+    const auto [q, r] = divmod(0_q, x);
+    EXPECT_EQ(q, 0);
+    EXPECT_EQ(r, 0);
+}
+
+TEST(BigGridsSweepTest, whole_numbers_into_steps_of_1e_18) { // 100 * 10^18 passes 64 bits
+    using fine = id<"[-1..1] 1e-18 clamp">;
+    const id<"[0..100]"> one{1}, seven{7};
+    EXPECT_EQ(fine::try_make(one), fine{1});
+    EXPECT_EQ(fine::try_make(seven), fine{1});
+    using plain = id<"[-1..1] 1e-18">;
+    EXPECT_EQ(plain::try_make(one), plain{1});
+    EXPECT_EQ(plain::try_make(seven), std::unexpected{error::overflow});
+}
 } // namespace sweep_tests
