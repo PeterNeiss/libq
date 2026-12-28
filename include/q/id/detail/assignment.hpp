@@ -225,11 +225,11 @@ namespace q::detail
                     lhs = L::from_raw(endpoint_raw<L>(std::cmp_less(rhs, lower_int64<L>)), unsafe);
                   else
                   {
+                    // (Each side on its own: rhs − Lower may pass int64.)
                     constexpr std::int64_t k{notch_int64<L>.Q};
-                    const std::int64_t     t{static_cast<std::int64_t>(fold_slot<L>(
-                      static_cast<std::int64_t>(static_cast<std::uint64_t>(rhs)
-                                                - static_cast<std::uint64_t>(lower_int64<L>))))};
-                    lhs = L::from_raw(raw_from_offset<L>(fold_slot<L>(t * k)), unsafe);
+                    constexpr std::int64_t lo{static_cast<std::int64_t>(fold_slot<L>(lower_int64<L>))};
+                    const std::int64_t     n{static_cast<std::int64_t>(fold_slot<L>(static_cast<std::int64_t>(rhs)))};
+                    lhs = L::from_raw(raw_from_offset<L>(fold_slot<L>((n - lo) * k)), unsafe);
                   }
                   return lhs;
                 }
@@ -367,7 +367,8 @@ namespace q::detail
     }
 
     // The exact fold, for a double past 2^63 or a far value on a fine grid:
-    // the exact store's wrap, with its exact carry. A continuous L has no lattice to fold on: still overflow.
+    // the exact store's wrap, with its exact carry. (On a continuous L, overflow where the folded value has no
+    // 64-bit rational.)
     template <typename P, typename A, std::size_t K>
     [[gnu::cold]] [[gnu::noinline]] static constexpr void
     wrap_exact(L& lhs, const wide_rational<K>& v, P&& policy, A&& action)
@@ -375,7 +376,16 @@ namespace q::detail
       if constexpr (integer_storage<L>)
         assign_exact<R>(lhs, v, policy, action);
       else
-        report_failure(lhs, policy, action, error::overflow);
+      {
+        constexpr std::size_t KK{std::max(K, exact_limbs<L>)};
+        const auto f{wide_fold(wide_rational<KK>{v}, exact_of<KK>(lower_of<L>), exact_of<KK>(upper_of<L>))};
+        const auto r{try_rational(f.Value)};
+        if (!r)
+          return report_failure(lhs, policy, action, error::overflow);
+        assignment<L, rational>::store_checked(lhs, *r, policy, action);
+        if constexpr (wrap_action<plain_t<A>>)
+          action.Fn(lhs, make_wrap_carry<L, R>(f.Carry));
+      }
     }
 
     // The exact wide slot for a quotient past the 64-bit rational, kept off the hot path.
@@ -1015,7 +1025,7 @@ namespace q::detail
           else if constexpr (raw_lo<R> == 0)
             return std::expected<rational, error>{rational{rhs.raw()}};
           else
-            return try_sub(rational{rhs.raw()}, lower64<R>);
+            return try_sub(rational{rhs.raw()}, rational{raw_lo<R>});
         }();
         const auto scaled{r_offset ? try_mul(Factor, *r_offset) : r_offset};
         const auto mapped{scaled ? try_add(Offset, *scaled) : scaled};
