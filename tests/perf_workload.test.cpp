@@ -33,6 +33,7 @@
 //   math_powers       — pow, cbrt and hypot, the same
 //   math_rotor        — exp of a bivector of G(3,0) onto a rotor, each part
 //                       onto a 2^-20 grid (units/geoalg.hpp, the double tier)
+//   versors           — rotate, sandwich and a quotient of complex numbers, exact
 //
 // The work is intentionally small and scaled by LIBQ_PERF_SCALE so cachegrind
 // (~20-50x slowdown) stays short. Bump the scale for a deeper run; baselines are
@@ -358,6 +359,39 @@ std::int64_t run_math_rotor() {
     }
     return acc;
 }
+
+// A random rotor turns a random vector (rotate, sandwich), and a quotient of two complex numbers: exact.
+std::int64_t run_versors() {
+    using turn    = q::id<"[-1..1] 1/1024">;
+    using coord   = q::id<"[-10..10] 1/64">;
+    using turner  = q::multivector<turn, q::id<q::quantity_key<e1 * e2, turn>>, q::id<q::quantity_key<e1 * e3, turn>>,
+                                   q::id<q::quantity_key<e2 * e3, turn>>>;
+    using vector  = q::multivector<q::id<q::quantity_key<e1, coord>>, q::id<q::quantity_key<e2, coord>>,
+                                   q::id<q::quantity_key<e3, coord>>>;
+    using complex = q::multivector<coord, q::id<q::quantity_key<e1 * e2, coord>>>;
+    std::int64_t acc = 0, x = 1;
+    const auto   any = [&]<class N>(std::type_identity<N>) {
+        constexpr auto slots = static_cast<std::uint64_t>(static_cast<std::int64_t>(grid_of<N>.step_count())) + 1;
+        lcg(x);
+        return N::from_raw(detail::raw_from_offset<N>((static_cast<std::uint64_t>(x) >> 20) % slots), unsafe);
+    };
+    const std::type_identity<turn>  t;
+    const std::type_identity<coord> c;
+    for (long i = 0; i < math_iters / 4; ++i) {
+        const turn    s = any(t), a = any(t), b = any(t), d = any(t);
+        const coord   u = any(c), v = any(c), w = any(c);
+        const turner  r{s + a * (e1 * e2) + b * (e1 * e3) + d * (e2 * e3)};
+        const vector  p{u * e1 + v * e2 + w * e3};
+        const complex y{u + v * (e1 * e2)}, z{w + u * (e1 * e2)};
+        const auto    turned = sandwich(r, p);
+        const auto    ratio  = y / z;
+        // (Compared with values they hardly ever equal, so every part is computed.)
+        acc += rotate(r, p) == p;
+        acc += turned ? *turned == p : 2;
+        acc += ratio ? *ratio == y : 2;
+    }
+    return acc;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -410,6 +444,8 @@ int main(int argc, char** argv) {
         acc = run_math_powers();
     else if (std::strcmp(key, "math_rotor") == 0)
         acc = run_math_rotor();
+    else if (std::strcmp(key, "versors") == 0)
+        acc = run_versors();
     else {
         std::fprintf(stderr, "unknown workload key: %s\n", key);
         return 2;
