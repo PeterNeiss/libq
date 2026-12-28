@@ -135,6 +135,18 @@ namespace q::units
 }
 ```
 
+## A text read at run time
+
+An `id` needs its text while the program compiles. For a text from a config file or a
+protocol, `<q/dynid.hpp>` has `dynid`, which behaves as the id of that text:
+
+```cpp
+auto x = q::dynid::try_make(text, 42.5);   // std::expected<dynid, error>; text: "[0..100] 1/4 clamp"
+```
+
+It has units too, and costs more than an id:
+[Types read at run time](../advanced/dynid.md).
+
 ## Generic code
 
 Every num, quantity and point is an `id<K>` for a `key K`, so a function
