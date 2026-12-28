@@ -9,10 +9,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -183,7 +185,9 @@ TEST(GeoalgTest, multivectors_sum_per_blade_in_order) {
     EXPECT_EQ(to_string(a - xy), "3 + 2 x + 1 y - 1 xy");
     EXPECT_EQ(to_string(-a), "-3 - 2 x - 1 y");
     EXPECT_EQ(to_string(a + a), "6 + 4 x + 2 y");
-    EXPECT_EQ(to_string(a - a), "0 + 0 x + 0 y");
+    // Parts that can only be 0 drop out: of constants, a - a is the zero.
+    static_assert(std::same_as<decltype(a - a), multivector<>>);
+    EXPECT_EQ(to_string(a - a), "0");
     EXPECT_TRUE(a - a == multivector<>{});
     // The parts of one blade add in their common unit.
     const auto d = km * x + 500_q * si::metre * x + 2_q * si::metre * y;
@@ -270,12 +274,28 @@ constexpr auto fold_product(const A& a, const B& b) {
         return sum(multivector<>{}, product(std::index_sequence<K / NB, K % NB>{})...);
     }(std::make_index_sequence<NA * NB>{});
 }
-// The same type (checked while compiling) and the same value.
+// The same blades, each part on the same grid (checked while compiling), and the same value. (The unit's spelling can
+// differ: a sum that is 0 midway drops out of the fold, and with it the shorter of two names.)
+template <class A, class B>
+consteval bool same_parts() {
+    namespace d = q::detail;
+    using PA = d::parts_t<A>;
+    using PB = d::parts_t<B>;
+    if constexpr (std::tuple_size_v<PA> != std::tuple_size_v<PB>)
+        return false;
+    else
+        return []<std::size_t... K>(std::index_sequence<K...>) {
+            return ((d::blade_equal(d::dims_of<PA>()[K], d::dims_of<PB>()[K])
+                     && grid_of<typename d::number_traits<std::tuple_element_t<K, PA>>::number>
+                          == grid_of<typename d::number_traits<std::tuple_element_t<K, PB>>::number>)
+                    && ...);
+        }(std::make_index_sequence<std::tuple_size_v<PA>>{});
+}
 template <q::detail::product_rule Rule, class A, class B>
 bool plan_is_fold(const A& a, const B& b) {
     const auto p = q::detail::mv_product<Rule>(a, b);
     const auto f = fold_product<Rule>(a, b);
-    static_assert(std::same_as<decltype(p), decltype(f)>);
+    static_assert(same_parts<std::remove_const_t<decltype(p)>, std::remove_const_t<decltype(f)>>());
     return p == f;
 }
 TEST(GeoalgTest, products_by_plan_equal_the_sum_one_after_another) {
@@ -310,6 +330,82 @@ TEST(GeoalgTest, products_by_plan_equal_the_sum_one_after_another) {
     EXPECT_TRUE(plan_is_fold<geometric>(2_q * x, 3_q * x));
     EXPECT_TRUE(plan_is_fold<geometric>(a, multivector<>{}));
     EXPECT_TRUE(plan_is_fold<geometric>(multivector<>{}, a));
+}
+
+// Every value of an element's type: f(x) for each combination of its parts' values.
+template <class X, class F>
+void for_each_value(const F& f) {
+    namespace d = q::detail;
+    using P = d::parts_t<X>;
+    [&]<std::size_t... K>(std::index_sequence<K...>) {
+        const auto walk = [&]<std::size_t I>(this const auto& self, std::integral_constant<std::size_t, I>, auto... p) {
+            if constexpr (I == sizeof...(K))
+                f(d::collapse(p...));
+            else {
+                using T = std::tuple_element_t<I, P>;
+                using N = typename d::number_traits<T>::number;
+                for (int v = -2; v <= 2; ++v) // integer grids within ±2
+                    if (const auto n = N::try_make(v))
+                        self(std::integral_constant<std::size_t, I + 1>{}, p..., d::part_of_number<T>(*n));
+            }
+        };
+        walk(std::integral_constant<std::size_t, 0>{});
+    }(std::make_index_sequence<std::tuple_size_v<P>>{});
+}
+// Whether each part of op's result type is other than 0 for some values of the operands.
+template <class A, class B, class Op>
+bool every_part_occurs(const Op& op) {
+    namespace d = q::detail;
+    using P = d::parts_t<decltype(op(std::declval<const A&>(), std::declval<const B&>()))>;
+    std::array<bool, std::tuple_size_v<P>> seen{};
+    for_each_value<A>([&](const auto& a) {
+        for_each_value<B>([&](const auto& b) {
+            const auto r = d::parts_of(op(a, b));
+            [&]<std::size_t... K>(std::index_sequence<K...>) {
+                ((seen[K] = seen[K] || !d::part_is_zero(std::get<K>(r))), ...);
+            }(std::make_index_sequence<seen.size()>{});
+        });
+    });
+    return std::ranges::all_of(seen, std::identity{});
+}
+TEST(GeoalgTest, a_part_that_can_only_be_0_is_not_in_the_type) {
+    using N = id<"[-1..1]">;
+    using V = multivector<id<"[-1..1] [x]">, id<"[-1..1] [y]">, id<"[-1..1] [z]">>;
+    using R = multivector<N, id<"[-1..1] [xy]">>;
+    using U = std::remove_cvref_t<decltype(x + y)>;       // constants: x + y and 1 + xy
+    using C = std::remove_cvref_t<decltype(1_q + 1_q * xy)>;
+    const auto all = []<class A, class B>(std::type_identity<A>, std::type_identity<B>) {
+        return every_part_occurs<A, B>([](const auto& a, const auto& b) { return a + b; })
+            && every_part_occurs<A, B>([](const auto& a, const auto& b) { return a - b; })
+            && every_part_occurs<A, B>([](const auto& a, const auto& b) { return a * b; })
+            && every_part_occurs<A, B>([](const auto& a, const auto& b) { return b * a; })
+            && every_part_occurs<A, B>([](const auto& a, const auto& b) { return wedge(a, b); })
+            && every_part_occurs<A, B>([](const auto& a, const auto& b) { return left_contraction(a, b); })
+            && every_part_occurs<A, B>([](const auto& a, const auto& b) { return scalar_product(a, b); })
+            && every_part_occurs<A, B>([](const auto& a, const auto&) { return reverse(a); });
+    };
+    const std::type_identity<V> v;
+    const std::type_identity<R> r;
+    const std::type_identity<U> u;
+    const std::type_identity<C> c;
+    EXPECT_TRUE(all(v, r));
+    EXPECT_TRUE(all(u, u));
+    EXPECT_TRUE(all(u, v));
+    EXPECT_TRUE(all(u, c));
+    EXPECT_TRUE(all(c, c));
+    EXPECT_TRUE(all(c, r));
+
+    static_assert(num_like<decltype((x + y) * (x + y))>); // 2: x y + y x cancels
+    static_assert(quantity_like<decltype(0_q * x + 1_q * y)>);
+    static_assert(std::same_as<decltype(0_q * x + 0_q * y), multivector<>>);
+    // The zero is the scalar 0 too, so it compares with a number.
+    static_assert(multivector<>{} == 0 && multivector<>{} == 0_q && !(multivector<>{} == 1) && 0 == multivector<>{});
+    // A type you name keeps its parts, the ones that hold only 0 too; so do in() and unary +.
+    using named = multivector<id<"[-1..1]">, id<"[0] [xy]">>;
+    static_assert(std::tuple_size_v<named::parts_type> == 2);
+    EXPECT_EQ(to_string(named{1_q}), "1 + 0 xy");
+    static_assert(std::same_as<decltype(+named{}), named>);
+    static_assert(num_like<decltype(-named{})>);
 }
 
 TEST(GeoalgTest, results_collapse) {
@@ -398,7 +494,6 @@ TEST(GeoalgTest, sandwich_and_rotate_keep_the_grades) {
     const auto v = 4_q * si::metre * x + 5_q * si::metre * y + 6_q * si::metre * z;
     // A reflection: sandwich(n, v) is -n v n⁻¹ without its grade-3 part, which is 0.
     const auto n = x + y;
-    static_assert(std::same_as<decltype(sandwich(n, v)), decltype(grade<1>(-n * v * inverse(n)))>);
     EXPECT_TRUE(sandwich(n, v) == grade<1>(-n * v * inverse(n)));
     EXPECT_TRUE(grade<3>(-n * v * inverse(n)) == multivector<>{});
     // A rotor of norm 2 turns by 90° about z, exactly: V v V⁻¹.
@@ -425,6 +520,120 @@ TEST(GeoalgTest, sandwich_and_rotate_keep_the_grades) {
     static_assert(!can_sandwich<decltype(1_q + x), decltype(v)>);
     static_assert(!can_sandwich<decltype(b1 + b2), decltype(b1)>);
     static_assert(!can_rotate<decltype(n), decltype(v)> && can_rotate<decltype(t), decltype(v)>);
+}
+
+// The products a versor's action is defined by, x's grades kept: V x̂ Ṽ for an odd V, V x Ṽ for an even one.
+template <class V, class X>
+constexpr auto versor_by_products(const V& v, const X& w) {
+    const auto keep = [](const auto& y) {
+        return q::detail::each_part(y, []<class P>(const P& p) {
+            if constexpr (std::ranges::any_of(q::detail::dims_of<q::detail::parts_t<X>>(), [](const auto& d) {
+                              return q::detail::grade_of(d) == q::detail::grade_of(q::detail::part_dim<P>());
+                          }))
+                return p;
+            else
+                return multivector<>{};
+        });
+    };
+    if constexpr (q::detail::parity_of<V>() == 1)
+        return keep(v * involute(w) * reverse(v));
+    else
+        return keep(v * w * reverse(v));
+}
+// The value of an expected or a plain result.
+template <class T>
+constexpr const auto& value_in(const T& t) {
+    if constexpr (q::detail::is_expected_v<T>)
+        return *t;
+    else
+        return t;
+}
+// sandwich (and rotate, for an even V) over all values of V and X, against the products; and each part occurs.
+template <class V, class X>
+void check_versor() {
+    const auto norm = [](const V& v) { return grade<0>(v * reverse(v)); };
+    int        bad{0}, zeros{0};
+    for_each_value<V>([&](const V& v) {
+        for_each_value<X>([&](const X& w) {
+            const auto want = versor_by_products(v, w);
+            if constexpr (q::detail::parity_of<V>() == 0)
+                bad += !(rotate(v, w) == want);
+            const auto got = sandwich(v, w);
+            if (norm(v) == 0) {
+                ++zeros;
+                if constexpr (q::detail::is_expected_v<decltype(got)>)
+                    bad += got.has_value() || got.error() != error::division_by_zero;
+                else
+                    ++bad;
+            } else
+                bad += !(value_in(got) * norm(v) == want);
+        });
+    });
+    EXPECT_EQ(bad, 0);
+    using S = decltype(sandwich(std::declval<const V&>(), std::declval<const X&>()));
+    EXPECT_EQ(zeros > 0, q::detail::is_expected_v<S>);
+    const auto occurs = [](const auto& op) { return every_part_occurs<V, X>(op); };
+    if constexpr (q::detail::parity_of<V>() == 0) {
+        EXPECT_TRUE(occurs([](const V& v, const X& w) { return rotate(v, w); }));
+    }
+    EXPECT_TRUE(occurs([](const V& v, const X& w) {
+        const auto r = sandwich(v, w);
+        using R      = std::remove_cvref_t<decltype(value_in(r))>;
+        if constexpr (q::detail::is_expected_v<decltype(r)>)
+            return r.has_value() ? *r : R{};
+        else
+            return r;
+    }));
+}
+template <auto U>
+using sign_of_part = id<quantity_key<U, id<"[-1..1]">>>; // -1, 0 or 1 times the blade U
+template <auto... U>
+using signs = multivector<sign_of_part<U>...>;
+
+TEST(GeoalgTest, versors_equal_the_products_they_abbreviate) {
+    using N       = id<"[-1..1]">;
+    using complex = multivector<N, sign_of_part<xy>>;
+    using rotor   = multivector<N, sign_of_part<xy>, sign_of_part<zx>, sign_of_part<yz>>; // zx is -(x z)
+    check_versor<complex, signs<x, y>>();
+    check_versor<complex, signs<x, y, z>>();
+    check_versor<complex, multivector<N, sign_of_part<z>, sign_of_part<xy>, sign_of_part<yz>>>();
+    check_versor<rotor, signs<x, y, z>>();
+    check_versor<rotor, sign_of_part<x>>();
+    check_versor<rotor, multivector<sign_of_part<x>, sign_of_part<x * y * z>>>();
+    // Reflections, by a vector and by one blade.
+    check_versor<signs<x, y, z>, signs<x, y, z>>();
+    check_versor<signs<x, y>, multivector<N, sign_of_part<z>, sign_of_part<zx>>>();
+    check_versor<sign_of_part<x>, multivector<N, sign_of_part<x>, sign_of_part<y>, sign_of_part<zx>, sign_of_part<yz>>>();
+    check_versor<sign_of_part<zx>, signs<x, y, z>>();
+    check_versor<N, signs<x, y>>();
+    // Spacetime: a boost's norm is s² - b². The projective plane: a null vector in x, and in a motor.
+    check_versor<multivector<N, sign_of_part<g0 * g1>>, signs<g0, g1, g2>>();
+    check_versor<signs<g0, g1>, signs<g0, g1, g2>>();
+    check_versor<multivector<N, sign_of_part<p1 * p2>>, signs<p0, p1, p2>>();
+    check_versor<multivector<N, sign_of_part<p0 * p1>, sign_of_part<p0 * p2>, sign_of_part<p1 * p2>>, signs<p0, p1, p2>>();
+    // No 0 in the norm's type: plain results.
+    using far = multivector<id<"[1..2]">, sign_of_part<xy>>;
+    check_versor<far, signs<x, y, z>>();
+    static_assert(!q::detail::is_expected_v<decltype(inverse(far{}))>);
+    static_assert(!q::detail::is_expected_v<decltype(complex{} / far{})>);
+}
+
+TEST(GeoalgTest, versor_results_have_the_range_of_their_formula) {
+    using R      = id<"[-1..1] 1/1024">;
+    using rotor2 = multivector<R, id<"[-1..1] 1/1024 [xy]">>;
+    using rotor3 = multivector<R, id<"[-1..1] 1/1024 [xy]">, id<"[-1..1] 1/1024 [zx]">, id<"[-1..1] 1/1024 [yz]">>;
+    using vector = multivector<id<"[-10..10] [x]">, id<"[-10..10] [y]">, id<"[-10..10] [z]">>;
+    // A turn in the plane x y leaves z alone. Its part x y z only cancels, though x has a part of grade 3.
+    using mixed  = decltype(std::declval<id<"[-10..10] [z]">>() + 1_q * x * g0 * g1);
+    using turned = decltype(rotate(rotor2{}, std::declval<mixed>()));
+    static_assert(std::tuple_size_v<turned::parts_type> == 3);
+    static_assert(std::same_as<decltype(part(turned{}, x * y * z)), multivector<>>);
+    using part_x = std::tuple_element_t<0, decltype(rotate(rotor3{}, vector{}))::parts_type>;
+    static_assert(upper_of<part_x::rep> == 100 && lower_of<part_x::rep> == -100); // not ±120
+    using norm = decltype(squared_norm(rotor3{}));
+    static_assert(lower_of<norm> == 0 && upper_of<norm> == 4 && notch_of<norm> == notch_of<R> * notch_of<R>);
+    static_assert(std::same_as<decltype(sandwich(id<"[1..3] [x]">{}, vector{})), vector>); // V's number cancels
+    static_assert(grid_of<decltype(squared_norm(std::declval<id<"[1/2..5/2] 1 [x]">>()))> == grid{{0.25, 6.25}, 0.5});
 }
 
 TEST(GeoalgTest, inner_basis_vectors_multiply_by_the_dot_product) {
@@ -461,10 +670,10 @@ TEST(GeoalgTest, polynomial_variables_add_powers_and_commute) {
     static_assert(std::same_as<std::remove_const_t<decltype(p)>, decltype(3_q + 2_q * t + 1_q * t * t)>);
     EXPECT_EQ(to_string(p), "3 + 2 u + 1 u²");
     EXPECT_TRUE(part(p, t * t) == 1);
-    // Products multiply out; a cancelled term stays in the type.
+    // Products multiply out; a term that can only be 0 drops out.
     const auto a = 1_q + t;
     EXPECT_TRUE(a * a == 1_q + 2_q * t + t * t);
-    EXPECT_EQ(to_string(a * (1_q - t)), "1 + 0 u - 1 u²");
+    EXPECT_EQ(to_string(a * (1_q - t)), "1 - 1 u²");
     // Two variables, by total degree, then the higher power of the first variable first.
     const auto b = t + q;
     EXPECT_TRUE(b * b == q * q + 2_q * q * t + t * t);

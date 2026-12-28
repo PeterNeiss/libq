@@ -454,6 +454,13 @@ namespace q
       return s;
     }
     constexpr int blade_sign(const dimension& a, const dimension& b) { return blade_sign(blade_of(a), blade_of(b)); }
+    // The sign of A·B·C.
+    constexpr int blade_sign(const dimension& a, const dimension& b, const dimension& c)
+    {
+      blade     x = blade_of(a);
+      const int s{blade_mul(x, blade_of(b))};
+      return s * blade_mul(x, blade_of(c));
+    }
     // B·B: +1 or -1, 0 for a blade with a null vector.
     constexpr int blade_square(const dimension& d)
     {

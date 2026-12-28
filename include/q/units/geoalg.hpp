@@ -125,7 +125,18 @@ namespace q
         return num_like<P>;
     }
 
-    // 0, 1 or more parts (in order, distinct blades): the zero, the part itself, or a multivector.
+    // A part whose type holds only the value 0: terms that cancel, a product with 0.
+    template <class P>
+    inline constexpr bool zero_part_v = std::same_as<P, multivector<>>;
+    template <class P>
+      requires(num_like<P> || quantity_like<P>)
+    inline constexpr bool zero_part_v<P> = []
+    {
+      using N = typename number_traits<P>::number;
+      return lower_of<N> == 0 && upper_of<N> == 0;
+    }();
+
+    // 0, 1 or more parts (in order, distinct blades) as they are: the zero, the part itself, or a multivector.
     template <class... P>
     constexpr auto collapse(const P&... p)
     {
@@ -135,6 +146,29 @@ namespace q
         return (p, ...);
       else
         return multivector<P...>{p...};
+    }
+
+    // The same without the parts that can only be 0: the result of a sum or a product.
+    template <class... P>
+    constexpr auto collapse_nonzero(const P&... p)
+    {
+      if constexpr (!(zero_part_v<P> || ...))
+        return collapse(p...);
+      else
+      {
+        static constexpr auto kept = []
+        {
+          std::array<std::size_t, sizeof...(P)> at{};
+          std::size_t                           n{0}, i{0};
+          ((zero_part_v<P> ? void(++i) : void(at[n++] = i++)), ...);
+          return std::pair{at, n};
+        }();
+        const auto all{std::tie(p...)};
+        return [&]<std::size_t... K>(std::index_sequence<K...>)
+        {
+          return collapse(std::get<kept.first[K]>(all)...);
+        }(std::make_index_sequence<kept.second>{});
+      }
     }
 
     // Where each blade of a sum comes from: from A, from B, or from both (InA, InB),
@@ -216,7 +250,7 @@ namespace q
       const PB              pb   = parts_of(b);
       return [&]<std::size_t... K>(std::index_sequence<K...>)
       {
-        return collapse(
+        return collapse_nonzero(
           [&]
           {
             constexpr merge_item it{plan.Items[K]};
@@ -243,7 +277,7 @@ namespace q
       // the multivector of them, formed once.
       if constexpr (std::same_as<T, multivector<>> && (is_part<U>() && ... && is_part<R>()))
         if constexpr (canonical_parts<U, R...>())
-          return collapse(u, r...);
+          return collapse_nonzero(u, r...);
         else
           return mv_sum(mv_add(t, u), r...);
       else
@@ -393,7 +427,7 @@ namespace q
       };
       return [&]<std::size_t... G>(std::index_sequence<G...>)
       {
-        return collapse(group(std::integral_constant<std::size_t, G>{})...);
+        return collapse_nonzero(group(std::integral_constant<std::size_t, G>{})...);
       }(std::make_index_sequence<plan.Groups>{});
     }
 
@@ -416,6 +450,28 @@ namespace q
       return e;
     }
 
+    // A part that is 0.
+    template <class P>
+    constexpr bool part_is_zero(const P& p)
+    {
+      if constexpr (quantity_like<P>)
+        return q::detail::value_of(p) == 0_q;
+      else
+        return p == 0_q;
+    }
+
+    // v, a result of dividing by the part s: an expected when s's grid holds 0, with that error where s is 0.
+    template <class S, class V>
+    constexpr auto unless_zero(const S& s, const V& v)
+    {
+      using N = typename number_traits<S>::number;
+      if constexpr (lower_of<N> <= 0 && upper_of<N> >= 0)
+        return part_is_zero(s) ? std::expected<V, error>{std::unexpect, error::division_by_zero}
+                               : std::expected<V, error>{v};
+      else
+        return v;
+    }
+
     // x / s for one part s (a number, or a quantity of any blade): each part divided.
     // When a quotient can fail (s's grid holds 0), the result is an expected, with the first part's error.
     template <class X, class S>
@@ -425,7 +481,9 @@ namespace q
       return [&]<std::size_t... K>(std::index_sequence<K...>)
       {
         const P p = parts_of(x);
-        if constexpr ((is_expected_v<decltype(std::get<K>(p) / s)> || ...))
+        if constexpr (sizeof...(K) == 0) // 0 / s
+          return unless_zero(s, x);
+        else if constexpr ((is_expected_v<decltype(std::get<K>(p) / s)> || ...))
         {
           const auto q{std::tuple{as_expected(std::get<K>(p) / s)...}};
           using R = decltype(mv_sum(multivector<>{}, as_part(*std::get<K>(q))...));
@@ -440,16 +498,6 @@ namespace q
 
     template <class X>
     inline constexpr bool is_zero_multivector_v = std::same_as<std::remove_cvref_t<X>, multivector<>>;
-
-    // A part that is 0.
-    template <class P>
-    constexpr bool part_is_zero(const P& p)
-    {
-      if constexpr (quantity_like<P>)
-        return q::detail::value_of(p) == 0_q;
-      else
-        return p == 0_q;
-    }
 
     template <class A, class B>
     constexpr bool mv_equal(const A& a, const B& b)
@@ -525,11 +573,65 @@ namespace q
       else
         return graded_sign<conjugate_sign>(x);
     }
+    // Number N on the grid of its values between lo and hi: the ends move inward onto N's lattice.
+    template <num_like N, grid_number Lo, grid_number Hi>
+    constexpr auto narrowed(const N& n)
+    {
+      constexpr grid g = []
+      {
+        grid r{grid_of<N>};
+        if (r.Notch == 0)
+        {
+          r.Lower = Lo;
+          r.Upper = Hi;
+        }
+        else
+        {
+          const grid_number base{r.Lower};
+          r.Lower = base + grid_round<q::detail::round_mode::ceil>((Lo - base) / r.Notch) * r.Notch;
+          r.Upper = base + grid_round<q::detail::round_mode::floor>((Hi - base) / r.Notch) * r.Notch;
+        }
+        return r;
+      }();
+      return id<key{g, policy_of<N>}>(n, unsafe);
+    }
+    // p·p for one part p, on the range of a square: of [min², max²] times the sign of its blade's square.
+    // (The product of two operands of p's type also takes the values between -max² and min².)
+    template <class P>
+    constexpr auto part_square(const P& p)
+    {
+      const auto s{as_part(p * p)};
+      using S = std::remove_cvref_t<decltype(s)>;
+      if constexpr (zero_part_v<S>)
+        return s;
+      else
+      {
+        using N = typename number_traits<P>::number;
+        using M = typename number_traits<S>::number;
+        constexpr grid_number a{abs(lower_of<N>)}, b{abs(upper_of<N>)}, most{a < b ? b : a};
+        constexpr grid_number least{lower_of<N> <= 0 && upper_of<N> >= 0 ? grid_number{0} : a < b ? a : b};
+        // M's magnitude over most²: the scale of p's unit.
+        constexpr grid_number m{abs(lower_of<M>)}, n{abs(upper_of<M>)}, scale{(m < n ? n : m) / (most * most)};
+        constexpr grid_number lo{least * least * scale}, hi{most * most * scale};
+        constexpr bool        minus{blade_square(part_dim<P>()) < 0};
+        const auto n2{narrowed<M, minus ? -hi : lo, minus ? -lo : hi>(number_of_part(s))};
+        return part_of_number<typename number_traits<S>::template with<std::remove_const_t<decltype(n2)>>>(n2);
+      }
+    }
     // Σ partᵢ·α(partᵢ): the scalar x·α(x) when the cross terms cancel.
     template <adjoint_kind K, class X>
     constexpr auto adjoint_norm(const X& x)
     {
-      return each_part(x, [](const auto& p) { return as_part(p * adjoint<K>(p)); });
+      return each_part(
+        x,
+        []<class P>(const P& p)
+        {
+          constexpr int k{grade_of(part_dim<P>())};
+          if constexpr ((K == adjoint_kind::reverse ? reverse_sign(k) : conjugate_sign(k)) > 0)
+            return part_square(p);
+          else
+            return mv_negate(part_square(p));
+        });
     }
     template <class X>
     concept invertible = multivector_like<X> && (adjoint_of<std::remove_cvref_t<X>>() != adjoint_kind::none)
@@ -825,7 +927,7 @@ namespace q
   {
     return detail::mv_add(a, detail::mv_negate(b));
   }
-  // Equality: a multivector with a multivector or a quantity, never with a plain number.
+  // Equality: a multivector with a multivector or a quantity, never with a plain number (but for the zero).
   // (A scalar quantity without a unit compares with one: x * x == 1.)
   template <class A, class B>
     requires detail::mv_operands<A, B> && detail::mv_addable<A, B> && (!num_like<A>) && (!num_like<B>)
@@ -1001,7 +1103,7 @@ namespace q
     "units: x times its reverse (or conjugate) is no scalar for every value of this type "
     "- no inverse of the form x~ / (x x~)");
 
-  // a / b: by a part (each part divided), or by a multivector (a · b⁻¹).
+  // a / b: by a part (each part divided), or by a multivector: a·b⁻¹ = a α(b) / (b α(b)), divided once.
   template <class A, class B>
     requires detail::mv_operands<A, B>
   [[nodiscard]] constexpr auto operator/(const A& a, const B& b)
@@ -1014,11 +1116,8 @@ namespace q
                     "units: the divisor is a polynomial - divmod(p, d) of units/polynomial.hpp divides with a "
                     "remainder");
       static_assert(detail::invertible<B>, "units: the divisor has no inverse of the form x~ / (x x~)");
-      const auto inv{inverse(b)};
-      if constexpr (detail::is_expected_v<std::remove_cvref_t<decltype(inv)>>)
-        return inv.transform([&](const auto& i) { return a * i; });
-      else
-        return a * inv;
+      constexpr auto k{detail::adjoint_of<std::remove_cvref_t<B>>()};
+      return detail::divide_parts(a * detail::adjoint<k>(b), detail::adjoint_norm<k>(b));
     }
   }
 
@@ -1041,24 +1140,159 @@ namespace q
       }
       return p == -2 ? 0 : p;
     }
-    // Whether X has a part of grade k.
-    template <class X>
-    consteval bool has_grade(int k)
+    // V x Ṽ for a versor V, x's grades kept, planned at compile time: Σ vᵢ·x_k·ṽⱼ over all i, j, k.
+    // The terms (i, j) and (j, i) are ± the same product vᵢ·vⱼ·x_k: they cancel, or add to twice it. A blade all of whose
+    // terms cancel is not in the result, and the squares vᵢ² keep their range, both of which V * x * reverse(V) cannot know.
+    // A term stands for i ≤ j: Sign·(vᵢ·vⱼ)·x_k, twice where i ≠ j. The terms are in the order of their blades, then of k.
+    struct versor_term
     {
-      return std::ranges::any_of(dims_of<parts_t<X>>(), [k](const dimension& d) { return grade_of(d) == k; });
+      std::size_t I{0}, J{0}, K{0};
+      int         Sign{0};
+    };
+    template <std::size_t N>
+    struct versor_plan
+    {
+      std::array<versor_term, N>     Terms{};
+      std::array<std::size_t, N + 1> Start{}; // of each blade's terms
+      std::size_t                    Blades{0};
+    };
+    // Odd: x̂ for x (an odd V).
+    template <bool Odd, class PV, class PX>
+    consteval auto make_versor_plan()
+    {
+      constexpr auto        dv{dims_of<PV>()};
+      constexpr auto        dx{dims_of<PX>()};
+      constexpr std::size_t N{dv.size() * (dv.size() + 1) / 2 * dx.size()};
+      std::array<versor_term, N> found{};
+      std::array<dimension, N>   dim{};
+      std::size_t                n{0};
+      for (std::size_t k = 0; k < dx.size(); ++k)
+        for (std::size_t i = 0; i < dv.size(); ++i)
+          for (std::size_t j = i; j < dv.size(); ++j)
+          {
+            int f{reverse_sign(grade_of(dv[j])) * blade_sign(dv[i], dx[k], dv[j])};
+            if (i != j)
+              f += reverse_sign(grade_of(dv[i])) * blade_sign(dv[j], dx[k], dv[i]);
+            if (f == 0)
+              continue;
+            const dimension d{dv[i] * dv[j] * dx[k]};
+            if (std::ranges::none_of(dx, [&](const dimension& x) { return grade_of(x) == grade_of(d); }))
+              continue; // 0 for a versor
+            const int x{Odd ? involute_sign(grade_of(dx[k])) : 1};
+            dim[n]     = d;
+            found[n++] = {i, j, k, f * x * blade_sign(dv[i], dv[j], dx[k]) > 0 ? 1 : -1};
+          }
+      versor_plan<N>      p;
+      std::array<bool, N> placed{};
+      std::size_t         m{0};
+      while (m < n)
+      {
+        std::size_t least{n};
+        for (std::size_t t = 0; t < n; ++t)
+          if (!placed[t] && (least == n || blade_less(dim[t], dim[least])))
+            least = t;
+        p.Start[p.Blades++] = m;
+        for (std::size_t t = least; t < n; ++t)
+          if (!placed[t] && blade_equal(dim[t], dim[least]))
+          {
+            p.Terms[m++] = found[t];
+            placed[t]    = true;
+          }
+      }
+      p.Start[p.Blades] = n;
+      return p;
     }
-    // y's parts of the grades X has.
-    template <class X, class Y>
-    constexpr auto keep_grades_of(const Y& y)
+
+    template <bool Odd, class V, class X>
+    constexpr auto versor_product(const V& v, const X& x)
+    {
+      using PV = parts_t<V>;
+      using PX = parts_t<X>;
+      static constexpr auto plan = make_versor_plan<Odd, PV, PX>();
+      const PV              pv   = parts_of(v);
+      const PX              px   = parts_of(x);
+      // ±vᵢ·vⱼ of term T.
+      const auto pair = [&]<std::size_t T>(std::integral_constant<std::size_t, T>)
+      {
+        constexpr versor_term t{plan.Terms[T]};
+        const auto            w = [&]
+        {
+          if constexpr (t.I == t.J)
+            return part_square(std::get<t.I>(pv));
+          else
+            return part_product<t.I, t.J>(pv, pv);
+        }();
+        if constexpr (t.Sign > 0)
+          return w;
+        else
+          return as_part(-w);
+      };
+      // The terms from T on, before End, of one x_k and with equal (or different) indices: Σ ±vᵢ·vⱼ, times x_k.
+      const auto one = [&]<std::size_t First, std::size_t... E>(std::integral_constant<std::size_t, First>,
+                                                                std::index_sequence<E...>)
+      {
+        return as_part(add_parts(pair(std::integral_constant<std::size_t, First + E>{})...)
+                       * std::get<plan.Terms[First].K>(px));
+      };
+      // The sum of a blade's terms: x_k's own blade takes the squares, the other parts of x twice the mixed products.
+      const auto sum = [&]<bool Squares, std::size_t First, std::size_t End>(this const auto& self, const auto&... acc)
+      {
+        if constexpr (First == End)
+        {
+          if constexpr (sizeof...(acc) == 0)
+            return multivector<>{};
+          else
+            return add_parts(acc...);
+        }
+        else
+        {
+          constexpr std::size_t next = []
+          {
+            std::size_t t{First};
+            while (t < End && plan.Terms[t].K == plan.Terms[First].K)
+              ++t;
+            return t;
+          }();
+          if constexpr ((plan.Terms[First].I == plan.Terms[First].J) == Squares)
+            return self.template operator()<Squares, next, End>(
+              acc...,
+              one(std::integral_constant<std::size_t, First>{}, std::make_index_sequence<next - First>{}));
+          else
+            return self.template operator()<Squares, next, End>(acc...);
+        }
+      };
+      const auto blade_part = [&]<std::size_t B>(std::integral_constant<std::size_t, B>)
+      {
+        constexpr std::size_t first{plan.Start[B]}, end{plan.Start[B + 1]};
+        const auto            own  {sum.template operator()<true, first, end>()};
+        const auto            mixed{sum.template operator()<false, first, end>()};
+        if constexpr (std::same_as<std::remove_const_t<decltype(mixed)>, multivector<>>)
+          return own;
+        else if constexpr (std::same_as<std::remove_const_t<decltype(own)>, multivector<>>)
+          return as_part(point_v<2> * mixed);
+        else
+          return as_part(own + point_v<2> * mixed);
+      };
+      return [&]<std::size_t... B>(std::index_sequence<B...>)
+      {
+        return collapse_nonzero(blade_part(std::integral_constant<std::size_t, B>{})...);
+      }(std::make_index_sequence<plan.Blades>{});
+    }
+
+    // V x V⁻¹ for a V of one blade B, which is ±x part by part: B B_k B⁻¹ = ±B_k, and V's number cancels.
+    template <bool Odd, class V, class X>
+    constexpr auto blade_versor(const X& x)
     {
       return each_part(
-        y,
+        x,
         []<class P>(const P& p)
         {
-          if constexpr (has_grade<X>(grade_of(part_dim<P>())))
+          constexpr dimension b{dims_of<parts_t<V>>()[0]}, a{part_dim<P>()};
+          constexpr int       s{blade_sign(b, a, b) * blade_square(b)}; // B⁻¹ = B·B²
+          if constexpr (s * (Odd ? involute_sign(grade_of(a)) : 1) > 0)
             return p;
           else
-            return multivector<>{};
+            return as_part(-p);
         });
     }
     // A versor's type: one parity, and geometric basis vectors only.
@@ -1069,22 +1303,17 @@ namespace q
   // sandwich(V, x): the versor V acting on x, x's grades kept (the others are 0 for a versor): V x V⁻¹
   // for an even V (a rotor), V x̂ V⁻¹ for an odd one, so sandwich(n, v) reflects v in the plane orthogonal to n.
   // V is invertible by its type (see inverse); like inverse, an expected when the grid of V's norm holds 0.
+  // It is (V x Ṽ) / (V Ṽ), divided once: V's parts are all even or all odd, so its reverse is its adjoint.
   template <multivector_like V, multivector_like X>
     requires detail::invertible<V> && detail::versor_type<std::remove_cvref_t<V>>
   [[nodiscard]] constexpr auto sandwich(const V& v, const X& x)
   {
-    const auto apply = [&](const auto& inv)
-    {
-      if constexpr (detail::parity_of<std::remove_cvref_t<V>>() == 0)
-        return detail::keep_grades_of<std::remove_cvref_t<X>>(v * x * inv);
-      else
-        return detail::keep_grades_of<std::remove_cvref_t<X>>(v * involute(x) * inv);
-    };
-    const auto inv{inverse(v)};
-    if constexpr (detail::is_expected_v<std::remove_cvref_t<decltype(inv)>>)
-      return inv.transform(apply);
+    using W = std::remove_cvref_t<V>;
+    constexpr bool odd{detail::parity_of<W>() == 1};
+    if constexpr (std::tuple_size_v<detail::parts_t<W>> == 1)
+      return detail::unless_zero(std::get<0>(detail::parts_of(v)), detail::blade_versor<odd, W>(x));
     else
-      return apply(inv);
+      return detail::divide_parts(detail::versor_product<odd>(v, x), squared_norm(v));
   }
 
   // rotate(R, x): R x R̃ for a rotor R (even, |R| = 1 assumed), x's grades kept: no division, never an expected.
@@ -1093,7 +1322,7 @@ namespace q
     requires detail::versor_type<std::remove_cvref_t<R>> && (detail::parity_of<std::remove_cvref_t<R>>() == 0)
   [[nodiscard]] constexpr auto rotate(const R& r, const X& x)
   {
-    return detail::keep_grades_of<std::remove_cvref_t<X>>(r * x * reverse(r));
+    return detail::versor_product<false>(r, x);
   }
 
 

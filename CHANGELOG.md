@@ -18,6 +18,20 @@
 - The Lean proofs cover both: the new kernels' bounds, and that an exact result found in `double`s is the one the
   integer path finds.
 - The Lean proofs cover the integer path of `math::exp` of a multivector.
+- A multivector result has only parts that can be other than 0: of constants, `(e1 + e2) * (e1 + e2)` is the number 2
+  (it had a part 0 e₁e₂), and the polynomial `(1_q + x) * (1_q - x)` is 1 − 1 x². With nothing left the result is the
+  zero `multivector<>`, which now also compares with a number. A type you name keeps every part.
+- `rotate(R, x)` and `sandwich(V, x)` leave out the parts that cancel for every rotor, and have the range of their
+  formula: ±100 per part for a rotor on [-1, 1] and a vector on [-10, 10] (was ±120). `squared_norm(x)` starts at 0, not
+  below. `inverse(x)`, `a / b` and `sandwich(V, x)` are plain, not a `std::expected`, where the type proves the norm other
+  than 0: `inverse` of a complex number with its real part in [1, 10].
+- `sandwich(V, x)` and `a / b` of multivectors divide once, at the end, so their denominators are at most the norm. In
+  cycles: `sandwich` of a rotor and a vector 430 (was 25,700), a reflection 240 (1,870), `z / w` 140 (580).
+- The type of an exact quotient has a tighter bound on its denominators: between two values on one notch the notch
+  cancels, so `x / y` on 1/1024 with |y| ≤ 1 is `<1024>` (was `<1048576>`). The values are the same; more quotients fit
+  64-bit fractions, and a chain of them stays narrow.
+- Exact fractions compute their gcd without a branch on the values, in half the cycles: a quotient of two values on
+  1/2^30 takes 178 (was 668), of two integers up to 1000 82 (146). The instruction count is higher.
 
 ### Fixed
 
