@@ -378,6 +378,11 @@ if(LIBQ_BUILD_TOOLS)
         libq.bench
         PRIVATE libq::libq libq.warnings
     )
+    # Unaligned, a loop of a few instructions takes up to three times as long, by its place in the program.
+    target_compile_options(
+        libq.bench
+        PRIVATE -falign-functions=64 -falign-loops=64
+    )
 
     # Regenerates the committed performance tables: every group
     # prints native first, so the relative column is the num-vs-native ratio.

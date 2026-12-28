@@ -36,11 +36,11 @@ The last five releases:
 
 | Release | What an upgrade had to change |
 |---|---|
+| 0.18.0 | geometric algebra: a `*` after an `inverse` or a quotient that cannot fail; parts that can only be 0 |
 | 0.17.0 | nothing |
 | 0.16.0 | code that reads `raw()` of a signed grid with a fractional notch; a `*` after a `mul<Out>` that cannot fail |
 | 0.15.0 | flags became arguments: `T::try_make(v, clamp)` for `T::try_make<clamp>(v)` |
 | 0.14.0 | nothing |
-| 0.13.0 | the library's name: namespaces, headers, macros, CMake targets |
 
 ## Writing code that lasts
 

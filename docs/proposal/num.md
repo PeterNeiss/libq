@@ -36,9 +36,9 @@ This is the first of three papers and stands alone. [*A number that knows its ra
 std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md)
 (*the quantity paper*) shows what `std::quantity` of [@P3045R10] gains from such a number.
 [*Correctly rounded math for
-qty*](https://github.com/PeterNeiss/libq/blob/v0.17.0/docs/proposal/math.md)
+qty*](https://github.com/PeterNeiss/libq/blob/v0.18.0/docs/proposal/math.md)
 (*the math paper*) adds the functions of `<cmath>`. All of it is implemented in
-[libq](https://github.com/PeterNeiss/libq/tree/v0.17.0), which this paper calls
+[libq](https://github.com/PeterNeiss/libq/tree/v0.18.0), which this paper calls
 *the implementation*.
 
 # Revision history {- .unlisted}
@@ -629,7 +629,7 @@ references:
     author:
       - family: Neiss
         given: Peter
-    URL: https://github.com/PeterNeiss/libq/blob/v0.17.0/docs/int-considered-harmful.tex
+    URL: https://github.com/PeterNeiss/libq/blob/v0.18.0/docs/int-considered-harmful.tex
   - id: BRNO2026
     citation-label: Brno2026
     title: "Report from the Brno 2026 ISO C++ Committee meeting"

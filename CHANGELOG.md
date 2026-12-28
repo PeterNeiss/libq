@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.18.0 — 2026-12-28
+
+`dynid` is a number whose type is read at run time, from a configuration file for example, and that behaves as the `id`
+of the same text. Geometric algebra computes only the parts that can be other than 0; its quotients, `sandwich`, `exp`,
+`log` and `sqrt` run 1.4 to 60 times as fast. `asin`, `acos`, `asinh`, `acosh`, `atanh` and `pow` onto fine notches run
+2.4 to 3.3 times as fast. Six errors of `id` in rare stores and quotients are fixed.
+
+### Upgrading from 0.17.0
+
+Only geometric algebra, and code that spells out the type of an exact quotient, may need a change:
+
+- `inverse(x)`, `a / b` and `sandwich(V, x)` return the value itself, no longer a `std::expected`, where the type proves
+  the norm other than 0: drop the `*` or `.value()` after it, which does not compile.
+- A deduced multivector has no part that can only be 0, so its type and its text are shorter: `v * v` of a constant
+  vector is a number, and `v - v` is `multivector<>`. `part(x, u)` reads a missing part as 0, as before. To keep a part,
+  name the result's type.
+- The deduced type of `x / y` can have a smaller bound on its denominators: `<1024>` where it was `<1048576>`. Stores and
+  `auto` are not affected.
+
 ### Added
 
 - `<q/dynid.hpp>`: [`dynid`](docs/advanced/dynid.md), a number whose type is an id's text that the program reads at run
