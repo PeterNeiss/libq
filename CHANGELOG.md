@@ -43,6 +43,15 @@
 - `math::exp` of a multivector did not return where the argument's type reaches results near the largest double (a scalar
   part in ±350 with a hyperbolic one in ±354, or a scalar part up to 708) and the integer path decides: without an FPU,
   and next to a rounding boundary.
+- `wrap` onto a range of 2⁶² or more steps stored a wrong value, without an error, from a type with a negative lower
+  limit and a finer notch: 1 on `[-1..1] 1/1024` became 0 on `[0..18446744073709551615]`.
+- `wrap` of an integer near ±2⁶³ onto a notch of 1/n stored a wrong value where `n − Lower` passes 64 bits.
+- `wrap` of a far value onto a continuous grid with bounded denominators folds; it reported `overflow`.
+- `x /= y` under a rounding mode rounded twice on grids whose steps are not the integers or the multiples of the notch:
+  10 / 4 onto `[0..100] 2 round_half_away` gave 4 (by way of 3), and is 2.
+- `0_q % x` aborted for an `x` on a grid past 64 bits.
+- A store of a whole-number type into steps so fine that the range counts past 64 bits did not compile:
+  `id<"[-1..1] 1e-18 clamp">::try_make(n)` for an `n` on `[0..100]`.
 
 ## 0.17.0 — 2026-12-27
 

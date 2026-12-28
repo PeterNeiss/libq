@@ -435,6 +435,21 @@ namespace q
   template <num_like L, num_like R>
     requires(!detail::mod_defined<L, R, detail::operator_flags<L, R>>)
   auto operator%(L, R) = delete (LIBQ_WHY_mod);
+
+  namespace detail
+  {
+    // a/b for a store back into a's type, x.with(F) /= b: rounded by the policy where that is the store's own
+    // rounding, else exact, so that the store rounds once.
+    template <num_like L, num_like R, typename Policy>
+      requires div_defined<L, R, policy_of<std::remove_cvref_t<Policy>>>
+    constexpr auto quotient_to_store(const L& a, const R& b, Policy&& policy)
+    {
+      if constexpr (division<L, R, policy_of<std::remove_cvref_t<Policy>>>::rounds_onto_dividend)
+        return q::div(a, b, policy);
+      else
+        return a / b;
+    }
+  } // namespace detail
 #undef LIBQ_WHY_arith_action
 #undef LIBQ_WHY_add
 #undef LIBQ_WHY_sub
