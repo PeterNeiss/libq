@@ -179,7 +179,7 @@ namespace q::detail
 
   // The flags of p. A mode and unsafe carry snap, so round_toward_zero is written only for snap alone;
   // bits that no word names are written as a number.
-  consteval void write_flags(text_out& t, policy_flag p)
+  constexpr void write_flags(text_out& t, policy_flag p)
   {
     if (p == 0)
       return; // checked, the default
@@ -211,7 +211,7 @@ namespace q::detail
 
   // The canonical text of a grid and a policy, with a quantity's unit,
   // kind and origin before the flags: [km/h]{speed} @origin.
-  consteval void write_id_text(text_out& t, const grid& g, policy_flag p, std::string_view unit = {},
+  constexpr void write_id_text(text_out& t, const grid& g, policy_flag p, std::string_view unit = {},
                                std::string_view kind = {}, std::string_view origin = {})
   {
     const auto unit_and_flags = [&]
@@ -262,7 +262,7 @@ namespace q::detail
       const auto        den = [](const grid_number& a, const grid_number& b)
       {
         const grid_int x{grid_denominator(a)}, y{grid_denominator(b)};
-        return x / gcd(x, y) * y;
+        return grid_int::mul(grid_int::quot(x, gcd(x, y)), y);
       };
       grid_int best{den(lo, hi)};
       const auto try_form = [&](const grid_number& l, const grid_number& h, char o, char c)
@@ -335,7 +335,7 @@ namespace q::detail
     }
 
     // An unsigned number from At: digits and letters, ' separators, a point (not "..") and an exponent's sign.
-    consteval bool unsigned_number(grid_number& out)
+    constexpr bool unsigned_number(grid_number& out)
     {
       const std::size_t first{At};
       if (!is_digit(peek()))
@@ -376,7 +376,7 @@ namespace q::detail
       return true;
     }
     // ["-"] number ["/" number]: true with the value, or false with what was expected.
-    consteval bool number(grid_number& out, std::string_view& expected)
+    constexpr bool number(grid_number& out, std::string_view& expected)
     {
       skip_spaces();
       const bool neg{peek() == '-'};
@@ -409,7 +409,7 @@ namespace q::detail
   // Reads any spelling of an id's text into its grid and policy.
   // check: whether the grid must be one a num holds. A key's own canonical text is read without it, so that it reads
   // back every grid a type names, also a result past a bound, which an operator's constraint tests by its grid.
-  consteval id_spec parse_id_text(std::string_view text, bool check = true)
+  constexpr id_spec parse_id_text(std::string_view text, bool check = true)
   {
     id_reader r{text};
     id_spec   s;
