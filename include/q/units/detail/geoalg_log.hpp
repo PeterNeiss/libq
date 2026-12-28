@@ -482,6 +482,7 @@ namespace q::detail::gaexp
   struct double_arithmetic
   {
     using real = double;
+    static constexpr real   one{1};
     static constexpr double Op = fpk::unit_roundoff, Widen = 1 + 0x1p-16;
     template <class In>
     static constexpr double input_rel = eng::input_rel<In>;
@@ -511,6 +512,7 @@ namespace q::detail::gaexp
   struct dd_arithmetic
   {
     using real = ddk::dd;
+    static constexpr real   one{1, 0};
     static constexpr double Op = ddk::div_err, Widen = 2;
     template <class In>
     static constexpr double input_rel = eng::dd_input_rel<In>;
@@ -904,7 +906,7 @@ namespace q::detail::gaexp
       {
         v  = w;
         bv = A::hi(w) * rw;
-        f  = A::div(real{1}, w2);
+        f  = A::div(A::one, w2);
         bf = A::hi(f) * (rw + e);
       }
     }
