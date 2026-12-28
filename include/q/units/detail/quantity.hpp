@@ -101,7 +101,7 @@ namespace q
   } // namespace detail
 
   // A sum of quantities of different blades (units/geoalg.hpp). The empty one is the zero of any dimension:
-  // a product that vanishes, ε·ε with ε² = 0.
+  // a product that vanishes, ε·ε with ε² = 0. It is the scalar 0 as well, so it compares with a number.
   template <class... Parts>
   class multivector;
   template <>
@@ -109,6 +109,12 @@ namespace q
   {
   public:
     friend constexpr bool operator==(const multivector&, const multivector&) = default;
+    template <class N>
+      requires num_like<N> || (std::is_arithmetic_v<N> && !std::same_as<N, bool>)
+    friend constexpr bool operator==(const multivector&, const N& n)
+    {
+      return n == 0;
+    }
   };
 
   namespace detail

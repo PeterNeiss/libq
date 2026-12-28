@@ -125,7 +125,18 @@ namespace q
         return num_like<P>;
     }
 
-    // 0, 1 or more parts (in order, distinct blades): the zero, the part itself, or a multivector.
+    // A part whose type holds only the value 0: terms that cancel, a product with 0.
+    template <class P>
+    inline constexpr bool zero_part_v = std::same_as<P, multivector<>>;
+    template <class P>
+      requires(num_like<P> || quantity_like<P>)
+    inline constexpr bool zero_part_v<P> = []
+    {
+      using N = typename number_traits<P>::number;
+      return lower_of<N> == 0 && upper_of<N> == 0;
+    }();
+
+    // 0, 1 or more parts (in order, distinct blades) as they are: the zero, the part itself, or a multivector.
     template <class... P>
     constexpr auto collapse(const P&... p)
     {
@@ -135,6 +146,29 @@ namespace q
         return (p, ...);
       else
         return multivector<P...>{p...};
+    }
+
+    // The same without the parts that can only be 0: the result of a sum or a product.
+    template <class... P>
+    constexpr auto collapse_nonzero(const P&... p)
+    {
+      if constexpr (!(zero_part_v<P> || ...))
+        return collapse(p...);
+      else
+      {
+        static constexpr auto kept = []
+        {
+          std::array<std::size_t, sizeof...(P)> at{};
+          std::size_t                           n{0}, i{0};
+          ((zero_part_v<P> ? void(++i) : void(at[n++] = i++)), ...);
+          return std::pair{at, n};
+        }();
+        const auto all{std::tie(p...)};
+        return [&]<std::size_t... K>(std::index_sequence<K...>)
+        {
+          return collapse(std::get<kept.first[K]>(all)...);
+        }(std::make_index_sequence<kept.second>{});
+      }
     }
 
     // Where each blade of a sum comes from: from A, from B, or from both (InA, InB),
@@ -216,7 +250,7 @@ namespace q
       const PB              pb   = parts_of(b);
       return [&]<std::size_t... K>(std::index_sequence<K...>)
       {
-        return collapse(
+        return collapse_nonzero(
           [&]
           {
             constexpr merge_item it{plan.Items[K]};
@@ -243,7 +277,7 @@ namespace q
       // the multivector of them, formed once.
       if constexpr (std::same_as<T, multivector<>> && (is_part<U>() && ... && is_part<R>()))
         if constexpr (canonical_parts<U, R...>())
-          return collapse(u, r...);
+          return collapse_nonzero(u, r...);
         else
           return mv_sum(mv_add(t, u), r...);
       else
@@ -393,7 +427,7 @@ namespace q
       };
       return [&]<std::size_t... G>(std::index_sequence<G...>)
       {
-        return collapse(group(std::integral_constant<std::size_t, G>{})...);
+        return collapse_nonzero(group(std::integral_constant<std::size_t, G>{})...);
       }(std::make_index_sequence<plan.Groups>{});
     }
 
@@ -825,7 +859,7 @@ namespace q
   {
     return detail::mv_add(a, detail::mv_negate(b));
   }
-  // Equality: a multivector with a multivector or a quantity, never with a plain number.
+  // Equality: a multivector with a multivector or a quantity, never with a plain number (but for the zero).
   // (A scalar quantity without a unit compares with one: x * x == 1.)
   template <class A, class B>
     requires detail::mv_operands<A, B> && detail::mv_addable<A, B> && (!num_like<A>) && (!num_like<B>)
