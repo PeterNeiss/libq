@@ -187,6 +187,19 @@ namespace q::detail
         return (grid_of<L> / grid_of<R>).has_value();
     }();
 
+    // Whether the quotient is exact or rounded onto L's own lattice, so that /= stores it back without a second
+    // rounding. (Integers divide onto the integers, the others onto multiples of the notch: {0, 2, 4, …} and
+    // {1/2, 3/2, …} are neither.)
+    static constexpr bool rounds_onto_dividend = []
+    {
+      if constexpr (native_div_integer || wide_div_integer)
+        return anchored<L> && notch_of<L> == 1;
+      else if constexpr (notch_div)
+        return anchored<L>;
+      else
+        return true;
+    }();
+
     // The rounding mode of the native paths, the grid's and the run time's.
     static constexpr round_mode rmode = rounding_of(F);
 
