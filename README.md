@@ -107,7 +107,7 @@ Then read the guides for everyday use:
 
 ## Examples
 
-[`examples/`](examples/) holds 46 programs, each checking its own output
+[`examples/`](examples/) holds 47 programs, each checking its own output
 ([all by theme](docs/README.md#examples)). A few to start with:
 
 - [`basics.cpp`](examples/basics.cpp): clamp, wrap and bounded loops.

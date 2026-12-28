@@ -153,6 +153,8 @@ TEST(DynidTest, operators_give_the_ids_results_and_types) {
 TEST(DynidTest, stores_give_the_ids_values_and_errors) {
     check_all(store_cases_0());
     check_all(store_cases_1());
+    check_all(store_cases_2());
+    check_all(store_cases_3());
 }
 
 TEST(DynidTest, quantities_give_the_ids_results_types_and_errors) {

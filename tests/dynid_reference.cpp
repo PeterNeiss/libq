@@ -3,7 +3,7 @@
 
 #include <q/id.hpp>
 #include <q/id/io.hpp>
-#if DYNID_PART >= 4
+#if DYNID_PART >= 6
   #include <q/units.hpp>
   #include <q/units/international.hpp>
   #include <q/units/io.hpp>
@@ -15,13 +15,13 @@
 #include <type_traits>
 #include <utility>
 
-// DYNID_PART 0 and 1: the operators on half of the types each; 2 and 3: the stores.
-// With units: 4 and 5 the operators, 6 the stores.
+// DYNID_PART 0 and 1: the operators on half of the types each; 2 to 5: the stores into a quarter of them each.
+// With units: 6 and 7 the operators, 8 the stores.
 using namespace q;
 
 namespace {
 
-#if DYNID_PART < 4
+#if DYNID_PART < 6
 constexpr key types[] = {
     "[0]",
     "[5]",
@@ -91,13 +91,13 @@ std::vector<T> samples(std::mt19937_64& rng, int more) {
 
 template <class T>
 std::string type_text() {
-#if DYNID_PART < 4
+#if DYNID_PART < 6
     return std::string{key{grid_of<T>, policy_of<T>}.text()};
 #else
     return []<key K>(const id<K>*) { return std::string{K.text()}; }(static_cast<const T*>(nullptr));
 #endif
 }
-#if DYNID_PART >= 4
+#if DYNID_PART >= 6
 template <class T>
     requires quantity_like<T> || point_like<T>
 std::vector<T> samples(std::mt19937_64& rng, int more) {
@@ -188,7 +188,7 @@ void add_num_stores(std::vector<store_case>& out, std::mt19937_64& rng) {
 // A quantity on a continuous grid, which has no remainder.
 template <class T>
 constexpr bool of_fractions = false;
-#if DYNID_PART >= 4
+#if DYNID_PART >= 6
 template <quantity_like T>
 constexpr bool of_fractions<T> = !detail::notched<typename T::rep>;
 #endif
@@ -242,13 +242,13 @@ void add_builtin_stores(std::vector<store_case>& out, std::mt19937_64& rng) {
 
 } // namespace
 
-#if DYNID_PART == 4 || DYNID_PART == 5
-  #if DYNID_PART == 4
+#if DYNID_PART == 6 || DYNID_PART == 7
+  #if DYNID_PART == 6
 std::vector<operator_case> unit_operator_cases_0() {
   #else
 std::vector<operator_case> unit_operator_cases_1() {
   #endif
-    constexpr std::size_t      half = operator_types / 2, first = (DYNID_PART - 4) * half;
+    constexpr std::size_t      half = operator_types / 2, first = (DYNID_PART - 6) * half;
     std::vector<operator_case> out;
     std::mt19937_64            rng{42 + DYNID_PART};
     [&]<std::size_t... I>(std::index_sequence<I...>) {
@@ -256,7 +256,7 @@ std::vector<operator_case> unit_operator_cases_1() {
     }(std::make_index_sequence<half * operator_types>{});
     return out;
 }
-#elif DYNID_PART == 6
+#elif DYNID_PART == 8
 namespace {
 // Where the ids do not compile, for another reason than the flags: no conversion of the units.
 template <class T, class S, class... F>
@@ -348,20 +348,24 @@ std::vector<operator_case> operator_cases_1() {
 #else
   #if DYNID_PART == 2
 std::vector<store_case> store_cases_0() {
-  #else
+  #elif DYNID_PART == 3
 std::vector<store_case> store_cases_1() {
+  #elif DYNID_PART == 4
+std::vector<store_case> store_cases_2() {
+  #else
+std::vector<store_case> store_cases_3() {
   #endif
-    constexpr std::size_t   half = count / 2, first = (DYNID_PART - 2) * half;
+    constexpr std::size_t   half = count / 2, quarter = count / 4, first = (DYNID_PART - 2) * quarter;
     std::vector<store_case> out;
     std::mt19937_64         rng{44 + DYNID_PART};
-    // Every other type as a source, all of this half as targets.
+    // Every other type as a source, all of this quarter as targets.
     [&]<std::size_t... I>(std::index_sequence<I...>) {
         (add_num_stores<types[(I % half) * 2 + 1], types[first + I / half]>(out, rng), ...);
         (add_compounds<types[(I % half) * 2 + 1], types[first + I / half]>(out, rng), ...);
-    }(std::make_index_sequence<half * half>{});
+    }(std::make_index_sequence<half * quarter>{});
     [&]<std::size_t... I>(std::index_sequence<I...>) {
         (add_builtin_stores<types[first + I]>(out, rng), ...);
-    }(std::make_index_sequence<half>{});
+    }(std::make_index_sequence<quarter>{});
     return out;
 }
 #endif

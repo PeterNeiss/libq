@@ -24,6 +24,8 @@ std::vector<operator_case> operator_cases_0();
 std::vector<operator_case> operator_cases_1();
 std::vector<store_case>    store_cases_0();
 std::vector<store_case>    store_cases_1();
+std::vector<store_case>    store_cases_2();
+std::vector<store_case>    store_cases_3();
 // With units: quantities, points and numbers.
 std::vector<operator_case> unit_operator_cases_0();
 std::vector<operator_case> unit_operator_cases_1();

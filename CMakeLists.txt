@@ -66,8 +66,8 @@ option(
 # builds them in parallel jobs:
 #   math      the math and geometric-algebra tests, accuracy and certify
 #   tests     every other test in tests/
-#   programs  the examples and the programs of the papers (and, as its own
-#             target, all_verify_interface_header_sets)
+#   programs  the examples, the programs of the papers and the tests of dynid
+#             (and, as its own target, all_verify_interface_header_sets)
 set(LIBQ_PART
     all
     CACHE STRING
@@ -243,9 +243,7 @@ endif()
 
 if(LIBQ_BUILD_TESTS)
     enable_testing()
-    if(NOT LIBQ_PART STREQUAL "programs")
-        add_subdirectory(tests)
-    endif()
+    add_subdirectory(tests)
     if(LIBQ_PART MATCHES "^(all|programs)$")
         add_subdirectory(docs/proposal)
         add_subdirectory(docs/int-considered-harmful)

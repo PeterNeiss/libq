@@ -94,7 +94,7 @@ in about 1.1 s.
 
 ## Examples
 
-Each of the 46 programs in [`examples/`](../examples/) checks its own output
+Each of the 47 programs in [`examples/`](../examples/) checks its own output
 and runs as a test (`ctest --preset gcc-debug -L example`).
 
 | Theme | Programs |
