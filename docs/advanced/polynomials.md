@@ -19,11 +19,12 @@ namespace q::units
 }
 
 auto p = 3_q + 2_q * x + x * x;   // 3 + 2 x + 1 x²
-auto s = (1_q + x) * (1_q - x);   // 1 + 0 x - 1 x²
+auto s = (1_q + x) * (1_q - x);   // 1 - 1 x²
 ```
 
-A term that cancels stays in the type with the value 0, as `0 x` above: the
-type is fixed before the values are known.
+A term whose type holds only 0 is no part of the result, as the `x` term above.
+Where the operands have ranges, a term that may be other than 0 stays: the type
+is fixed before the values are known.
 
 ## Operations
 
