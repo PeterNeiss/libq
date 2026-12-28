@@ -2,6 +2,7 @@
 // Results of the library's own functions on random inputs, one case per line, for Check.lean to compute again with the
 // definitions that the proofs are about. check.sh builds and runs it. Doubles print as their bits.
 #include <q/math.hpp>
+#include <q/units/geoalg.hpp>
 #include <q/units/levels.hpp>
 #include <q/units/math.hpp>
 
@@ -20,6 +21,7 @@ using namespace q::detail;
 namespace engine = q::math::detail::engine;
 namespace fpk    = q::math::detail::fp;
 namespace ddk    = q::math::detail::dd;
+namespace gaexp  = q::detail::gaexp;
 
 // Angle units with a factor of π besides the degree, for tan across π (in q::units, where a unit's text finds them).
 namespace q::units::proof_units
@@ -812,6 +814,45 @@ void quick_kernels(int n)
       put(d);
     std::cout << '\n';
   }
+}
+
+// ga_quick  the quick pass of a multivector's exp, of N blades: N, whether there is a scalar part, a, three inputs,
+// then λ² (0 for one blade), e^a's high part, and the parts of the scalar and of every blade.
+template <bool HasA, std::size_t N>
+void ga_quick(int n)
+{
+  while (n-- > 0)
+  {
+    const double          a{HasA ? (2 * unit01() - 1) * std::ldexp(1.0, 6 - below(30)) : 0.0};
+    std::array<double, 3> all{};
+    std::array<double, N> y{};
+    const int             top{9 - below(40)};
+    for (std::size_t j = 0; j < N; ++j)
+      all[j] = y[j] = below(8) == 0 ? 0.0 : (2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 60 : 4));
+    const ddk::dd z{N > 1 ? gaexp::quick_squares(y) : ddk::dd{0, 0}};
+    if (N > 1 && z.Hi == 0)
+      continue;
+    const auto    v{gaexp::quick_values_of<HasA, N, ddk::dd>(a, y, z)};
+    const ddk::dd w{v.Sin.value()};
+    const auto    parts = [](const ddk::quick_parts& p) { put(p.P), put(p.A), put(p.E), put(p.Rest); };
+    std::cout << "ga_quick";
+    put(static_cast<std::int64_t>(N)), put(std::int64_t{HasA}), put(a);
+    for (const double d : all)
+      put(d);
+    put(z.Hi), put(z.Lo), put(v.E.Hi), parts(v.Cos);
+    for (std::size_t j = 0; j < N; ++j)
+      parts(N == 1 ? v.Sin : gaexp::quick_blade(y[j], v.IL, w));
+    std::cout << '\n';
+  }
+}
+// ga_bounds  what the code takes for the bounds, for λ ≤ Lam.
+template <bool HasA, std::size_t N, double Lam>
+void ga_bounds()
+{
+  using B = gaexp::quick_bounds<HasA, N, Lam>;
+  std::cout << "ga_bounds";
+  put(static_cast<std::int64_t>(N)), put(std::int64_t{HasA}), put(Lam), put(B::Scalar), put(B::Blade);
+  std::cout << '\n';
 }
 
 void quick_powers(int n)
@@ -3567,6 +3608,13 @@ int main(int argc, char** argv)
   constants(), tables(), operations(200);
   dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
   quick_kernels(4000), quick_powers(400), exact_doubles(300);
+  ga_quick<false, 1>(100), ga_quick<false, 2>(200), ga_quick<false, 3>(300);
+  ga_quick<true, 1>(200), ga_quick<true, 2>(200), ga_quick<true, 3>(300);
+  [&]<double... Lam>()
+  {
+    (ga_bounds<false, 1, Lam>(), ...), (ga_bounds<false, 2, Lam>(), ...);
+    (ga_bounds<true, 1, Lam>(), ...), (ga_bounds<true, 3, Lam>(), ...);
+  }.template operator()<0.0, 1.0, 7.0, 0x1p10>();
   dd_exp<ddk::lean>(0, ddk::lean_exp::Rel, 0, 500), dd_exp<ddk::full>(1, ddk::full_exp::Rel, ddk::full_exp::RelX, 500);
   dd_log<ddk::lean>(0, ddk::lean_log::Abs, ddk::lean_log::Per, 500);
   dd_log<ddk::full>(1, ddk::full_log::Abs, ddk::full_log::Per, 500);

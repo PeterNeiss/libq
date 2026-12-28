@@ -27,6 +27,9 @@
   than 0: `inverse` of a complex number with its real part in [1, 10].
 - `sandwich(V, x)` and `a / b` of multivectors divide once, at the end, so their denominators are at most the norm. In
   cycles: `sandwich` of a rotor and a vector 430 (was 25,700), a reflection 240 (1,870), `z / w` 140 (580).
+- `math::exp` of a multivector whose blades square to −1 has a quick kernel for fine notches. Onto 2⁻⁵² from inputs on
+  1/16384, in cycles: a complex number 62 (was 116), a bivector to a rotor 128 (241), a quaternion 171 (244). The Lean
+  proofs cover its bounds.
 - The type of an exact quotient has a tighter bound on its denominators: between two values on one notch the notch
   cancels, so `x / y` on 1/1024 with |y| ≤ 1 is `<1024>` (was `<1048576>`). The values are the same; more quotients fit
   64-bit fractions, and a chain of them stays narrow.
