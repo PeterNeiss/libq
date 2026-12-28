@@ -633,7 +633,7 @@ namespace q::detail::gaexp
     }(std::make_index_sequence<F::NC>{});
     // Whether part P's range holds every value, so its decision skips the range check (a clamp alone does not do that).
     template <std::size_t P>
-    static constexpr bool inside = []
+    static constexpr bool holds_all = []
     {
       using O = num_t<std::tuple_element_t<P, typename F::CP>>;
       const grid_number m{F::src[P].Kind == part_source::scalar ? scalar_bound_of<Fn, L> : part_bound_of_fn<Fn, L>};
@@ -673,9 +673,9 @@ namespace q::detail::gaexp
           if constexpr (F::src[Q].Kind == part_source::zero)
             std::get<Q>(out) = O(0_q);
           else if constexpr (F::src[Q].Kind == part_source::scalar)
-            done = scalar.template operator()<O, C::template inside<Q>>(std::get<Q>(out)) && done;
+            done = scalar.template operator()<O, C::template holds_all<Q>>(std::get<Q>(out)) && done;
           else
-            done = blade.template operator()<O, C::template inside<Q>, F::osign[Q] < 0>(
+            done = blade.template operator()<O, C::template holds_all<Q>, F::osign[Q] < 0>(
                      y[F::src[Q].Blade], std::get<Q>(out)) && done;
         });
     };
