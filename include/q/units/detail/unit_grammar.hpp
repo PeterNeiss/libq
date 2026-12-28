@@ -142,6 +142,7 @@ namespace q::detail
 
   inline constexpr int max_text_exponent  = 9;  // |exponent| of one symbol
   inline constexpr int max_text_exponents = 12; // the sum of |exponent| over a unit's symbols
+  inline constexpr int max_dimension_exponents = 100; // … and over a kind's names (a dimension holds up to 127)
   inline constexpr int text_prefix_bits   = 100; // 10^30, the largest prefix
   inline constexpr std::size_t text_scale_limbs = 4; // a scaled unit's [N/D …]
 

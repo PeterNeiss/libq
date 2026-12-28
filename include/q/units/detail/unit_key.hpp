@@ -87,7 +87,8 @@ namespace q::detail
     for (const bool main : {true, false})
       for (const std::meta::info m : std::meta::members_of(^^catalog_index, std::meta::access_context::unchecked()))
         if (std::meta::is_variable(m) && std::meta::remove_cvref(std::meta::type_of(m)) == (^^catalog_sets)
-            && (std::meta::identifier_of(m) == "table") == main && c.Size < std::size(c.Sets))
+            && (std::meta::identifier_of(m) == "table") == main
+            && c.Size < std::size(c.Sets) - 1) // (one is left for readable_names)
         {
           c.Sets[c.Size++] = std::meta::extract<const catalog_sets&>(m);
           c.Complete       = c.Complete || main;
@@ -130,6 +131,18 @@ namespace q::detail
     return {u.data(), p.data(), e.data(), e.size(), u.size()};
   }
 
+  // The units, kinds and origins that a type's text may name when it is read at run time (dynid):
+  // the catalog's tables, then every other tag visible where the call is.
+  using name_sets = catalog_list;
+  template <class Context>
+  consteval name_sets readable_names()
+  {
+    name_sets   c{catalog_table<Context>()};
+    tag_vectors others;
+    collect_tags(^^q::units, others, c.Complete);
+    c.Sets[c.Size++] = intern_tags(others);
+    return c;
+  }
 
   // What a name names: the unit (kind, origin) of that name in the first of the catalog's tables that has it,
   // else the program's own tag (every tag in q::units and the namespaces in it, but the catalog's once its tables have
@@ -150,7 +163,7 @@ namespace q::detail
 
   // The units u[0, n) (with prefixes p) that w names, counted into f. The last bytes are compared first,
   // as a call per unit is most of a search.
-  consteval void count_units(const unit_def* const* u, const std::int8_t* p, std::size_t n, std::string_view w,
+  constexpr void count_units(const unit_def* const* u, const std::int8_t* p, std::size_t n, std::string_view w,
                              name_found<unit_atom>& f)
   {
     const char last{w.back()};
@@ -163,7 +176,7 @@ namespace q::detail
     }
   }
   template <class Def>
-  consteval void count_defs(const Def* const* d, std::size_t n, std::string_view w, name_found<const Def*>& f)
+  constexpr void count_defs(const Def* const* d, std::size_t n, std::string_view w, name_found<const Def*>& f)
   {
     for (std::size_t i = 0; i < n; ++i)
       if (d[i]->Name == w && f.Hits++ == 0)
@@ -185,6 +198,24 @@ namespace q::detail
       f = {x, 1};
     else if (!same(f.Found, x))
       f.Hits = 2;
+  }
+
+  // The same at run time, in the sets of readable_names.
+  template <class T>
+  constexpr name_found<T> found_in(const name_sets& names, std::string_view w)
+  {
+    name_found<T> f;
+    for (std::size_t t = 0; t < names.Size && f.Hits == 0; ++t)
+    {
+      const catalog_sets& c{names.Sets[t]};
+      if constexpr (std::is_same_v<T, unit_atom>)
+        count_units(c.Units.Units, c.Units.Prefixes, c.Units.Size, w, f);
+      else if constexpr (std::is_same_v<T, const kind_def*>)
+        count_defs(c.Kinds.Data, c.Kinds.Size, w, f);
+      else
+        count_defs(c.Origins.Data, c.Origins.Size, w, f);
+    }
+    return f;
   }
 
   // The program's own tags in ns (and the namespaces in it) that have the name w, counted into f:
@@ -294,11 +325,13 @@ namespace q::detail
   // A symbol is a whole one: a unit's own, or a prefixed unit's that a tag names (the catalog's km, ms, kHz, …; a tag
   // of your own, inline constexpr auto kftm = si::kilo(ftm)). No prefix is read into a symbol (rd is no ronto-day).
   // Each symbol or name is looked up once, in the catalog first (find_named).
+  // At run time the names are looked up in the sets that readable_names found where the text is read.
   struct quantity_key_reader
   {
     std::string_view Expected{};
+    const name_sets* Names{}; // (only at run time)
 
-    consteval bool fail(std::string_view expected)
+    constexpr bool fail(std::string_view expected)
     {
       Expected = expected;
       return false;
@@ -306,21 +339,34 @@ namespace q::detail
 
     // The one definition a name names (ambiguous: several have it).
     template <class T>
-    static consteval bool match(std::meta::info cache, std::string_view w, T& found, bool& ambiguous)
+    constexpr bool match(std::string_view w, T& found, bool& ambiguous) const
     {
-      const name_found<T> f{named<T>(cache, w)};
+      name_found<T> f;
+      if consteval
+      {
+        if constexpr (std::is_same_v<T, unit_atom>)
+          f = named<T>(^^unit_named, w);
+        else if constexpr (std::is_same_v<T, const kind_def*>)
+          f = named<T>(^^kind_named, w);
+        else
+          f = named<T>(^^origin_named, w);
+      }
+      else
+      {
+        f = found_in<T>(*Names, w);
+      }
       ambiguous = f.Hits > 1;
       found     = f.Found;
       return f.Hits == 1;
     }
     // The unit a symbol names (unit_grammar.hpp: names_unit).
-    consteval bool match_symbol(std::string_view w, unit_atom& a, bool& ambiguous)
+    constexpr bool match_symbol(std::string_view w, unit_atom& a, bool& ambiguous)
     {
-      return match(^^unit_named, w, a, ambiguous);
+      return match(w, a, ambiguous);
     }
 
     // A plain unit, each symbol a visible unit's.
-    consteval bool read_plain(std::string_view t, unit_value& u)
+    constexpr bool read_plain(std::string_view t, unit_value& u)
     {
       const plain_unit_syntax p{read_plain_syntax(t)};
       if (!p.Expected.empty())
@@ -351,7 +397,7 @@ namespace q::detail
     }
 
     // [N/D π^k·unit]: a scale (a number, π with an exponent, or both: 2*pi, pi^-1), then the unit.
-    consteval bool read_scaled(std::string_view s, unit_value& u)
+    constexpr bool read_scaled(std::string_view s, unit_value& u)
     {
       const unit_scale_syntax c{read_scale_syntax(s)};
       if (!c.Expected.empty())
@@ -370,7 +416,7 @@ namespace q::detail
       return true;
     }
 
-    consteval bool read_unit(std::string_view t, unit_value& u)
+    constexpr bool read_unit(std::string_view t, unit_value& u)
     {
       if (t == "1")
         return true; // the unit one
@@ -384,17 +430,17 @@ namespace q::detail
     }
 
     // The kind a name names, the catalog's first.
-    consteval bool match_kind(std::string_view w, const kind_def*& k)
+    constexpr bool match_kind(std::string_view w, const kind_def*& k)
     {
       bool ambiguous{false};
-      if (match(^^kind_named, w, k, ambiguous))
+      if (match(w, k, ambiguous))
         return true;
       return fail(ambiguous ? "a name one kind in q::units has (several have this one)"
                             : "a kind in q::units (your own: in namespace q::units)");
     }
 
     // The kind of a quantity on unit u: r, its reference.
-    consteval bool read_kind(std::string_view t, const unit_value& u, reference& r)
+    constexpr bool read_kind(std::string_view t, const unit_value& u, reference& r)
     {
       if (t == "none" || t == "any")
       {
@@ -411,7 +457,7 @@ namespace q::detail
       recipe      f{};
       dimension   d{dim_one};
       std::size_t i{0};
-      int         sign{1};
+      int         sign{1}, total{0};
       while (true)
       {
         std::size_t end{i};
@@ -424,7 +470,8 @@ namespace q::detail
           return false;
         i = end;
         const int e{read_text_exponent(t, i)};
-        if (e == 0)
+        total += e < 0 ? -e : e;
+        if (e == 0 || total > max_dimension_exponents)
           return fail("an exponent");
         if (!recipe_add(f, k, sign * e))
           return fail("at most 6 kinds in a product");
@@ -450,7 +497,7 @@ namespace q::detail
       return true;
     }
 
-    consteval bool read_origin(std::string_view t, origin_ref& o)
+    constexpr bool read_origin(std::string_view t, origin_ref& o)
     {
       if (t == "0")
       {
@@ -458,7 +505,7 @@ namespace q::detail
         return true;
       }
       bool ambiguous{false};
-      if (match(^^origin_named, t, o, ambiguous))
+      if (match(t, o, ambiguous))
         return true;
       return fail(ambiguous ? "a name one origin in q::units has (several have this one)"
                             : "an origin in q::units (its name, or 0; your own: in namespace q::units)");
@@ -468,7 +515,7 @@ namespace q::detail
   // ---- Writing ----
 
   // A symbol's exponent: ^e, ^-e, nothing for 1.
-  consteval void put_exponent(text_out& t, int e)
+  constexpr void put_exponent(text_out& t, int e)
   {
     if (e == 1)
       return;
@@ -482,7 +529,7 @@ namespace q::detail
   // in the unit's order, those with a positive exponent first, then '/' and the others;
   // a unit with a basis vector all in its order (e1*e2); a scale in brackets; 1 for the unit one.
   // False for an empty symbol, or a prefix that has no symbol (a unit's definition rejects a symbol no text reads).
-  consteval bool write_unit_text(text_out& t, const unit_value& u)
+  constexpr bool write_unit_text(text_out& t, const unit_value& u)
   {
     const auto prefix = [&](int p, std::string_view& sym)
     {
@@ -560,7 +607,7 @@ namespace q::detail
 
   // A reference's kind when it is not its unit's own: none, any, [any] a name, or [any] a recipe (those with a positive
   // exponent first, then '/' and the others, in the recipe's order: by name). Nothing for the unit's own kind.
-  consteval bool write_kind_text(text_out& t, const reference& r)
+  constexpr bool write_kind_text(text_out& t, const reference& r)
   {
     if (r == reference_of(r.unit()))
       return true;
@@ -597,7 +644,7 @@ namespace q::detail
   }
 
   // A point's origin: its name, or 0 for the zero of the dimension.
-  consteval bool write_origin_text(text_out& t, origin_ref o)
+  constexpr bool write_origin_text(text_out& t, origin_ref o)
   {
     t.put(has(o) ? o->Name : "0");
     return true;
@@ -614,9 +661,10 @@ namespace q::detail
     std::string_view Expected{};
     std::size_t      At{0}; // which part went wrong: 0 the unit, 1 the kind, 2 the origin
   };
-  consteval quantity_read read_quantity(std::string_view unit, std::string_view kind, std::string_view origin)
+  constexpr quantity_read read_quantity(std::string_view unit, std::string_view kind, std::string_view origin,
+                                        const name_sets* names = nullptr)
   {
-    quantity_key_reader r;
+    quantity_key_reader r{{}, names};
     quantity_read       q;
     unit_value          u;
     if (!r.read_unit(unit, u))
@@ -661,7 +709,7 @@ namespace q::detail
     quantity_name Name;
     bool          Ok{false};
   };
-  consteval quantity_name_or_none quantity_name_for(const reference& r, origin_ref o, bool point)
+  constexpr quantity_name_or_none quantity_name_for(const reference& r, origin_ref o, bool point)
   {
     quantity_name_or_none n;
     text_out              tu{n.Name.Unit.Text, sizeof n.Name.Unit.Text};
