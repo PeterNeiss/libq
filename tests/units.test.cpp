@@ -17,6 +17,7 @@
 #include <concepts>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <random>
 #include <sstream>
 #include <string>
@@ -265,7 +266,8 @@ TEST(UnitsTest, separate_kinds_do_not_mix) {
         !std::is_convertible_v<id<"[0..10] [Hz]">, id<"[0..10] [Bq]">>);
     // Gy and Sv: both J/kg, different kinds.
     static_assert(!addable<decltype(1_q * si::gray), decltype(1_q * si::sievert)>());
-    static_assert(!q::detail::kind_casts(std::remove_cvref_t<decltype(rad)>::reference, isq::dimensionless.value));
+    static_assert(q::detail::kind_cast_error(reference_of(si::radian), isq::dimensionless.value)
+                  == q::detail::unit_error::kinds);
 }
 
 TEST(UnitsTest, text) {
@@ -325,6 +327,82 @@ TEST(UnitsTest, points_shift_their_grid_between_origins) {
     using kelvin_point    = id<"[0..400] 1/100 [K] @absolute_zero">;
     const kelvin_point kp = t;
     EXPECT_EQ(rational{kp.quantity_from_origin().numerical_value_in(si::kelvin)}, rational(29315, 100));
+}
+
+// A shift of 0 is exact in every unit, one with a factor of pi too.
+TEST(UnitsTest, points_in_degrees_meet_at_one_origin) {
+    using heading = id<"[0..360] [deg] @0">;
+    const heading a{350, si::degree}, b{20, si::degree};
+    EXPECT_EQ(a - b, 330_q * si::degree);
+    EXPECT_EQ(b - a, -330_q * si::degree);
+    EXPECT_TRUE(b < a && a != b && a == a);
+    EXPECT_EQ(min(a, b), b);
+    EXPECT_EQ(max(a, b), a);
+    EXPECT_EQ(midpoint(a, b), (point<si::degree>(185_q)));
+    EXPECT_EQ(a.quantity_from_zero(), 350_q * si::degree);
+    const id<"[0..720] 1/2 [deg] @0"> wider{a};
+    EXPECT_EQ(wider, a);
+    static_assert(std::invocable<std::minus<>, heading, heading>);
+    static_assert(!std::invocable<std::minus<>, heading, id<"[0..7] 1/8 [rad] @0">>); // a factor of pi between them
+}
+
+// The rules of units are plain functions: id's answers while compiling are dynid's at run time.
+TEST(UnitsTest, rules_give_the_same_answers_at_run_time) {
+    using namespace q::detail;
+    static constexpr reference refs[] = {
+        reference_of(si::metre),
+        reference_of(si::kilo(si::metre)),
+        reference_of(international::foot),
+        reference_of(isq::height[si::metre]),
+        reference_of(isq::width[si::metre]),
+        reference_of(si::metre / si::second),
+        reference_of(si::kilo(si::metre) / si::hour),
+        reference_of(si::newton * si::metre),
+        reference_of(si::joule),
+        reference_of(si::hertz),
+        reference_of(si::becquerel),
+        reference_of(si::radian),
+        reference_of(si::degree),
+        reference_of(one),
+        reference_of(percent),
+        reference_of(si::degree_Celsius),
+        reference_of(si::kelvin),
+    };
+    constexpr std::size_t n{std::size(refs)};
+    struct answers {
+        unit_error  Converts, Sum;
+        grid_number Factor;
+        reference   Common, Product, Quotient;
+        bool        Implicit, Number;
+        constexpr bool operator==(const answers&) const = default;
+    };
+    constexpr auto ask = [](const reference& a, const reference& b) {
+        const auto c = conversion_of(a.unit(), b.unit());
+        const auto s = sum_of(a, b);
+        return answers{c.Why, s.Why, c.Factor.Ratio, s.Ref, product_of(a, b, 1), product_of(a, b, -1), converts(a, b),
+                       number_like(a)};
+    };
+    static constexpr auto expected = [&] {
+        std::array<std::array<answers, n>, n> r{};
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t k = 0; k < n; ++k)
+                r[i][k] = ask(refs[i], refs[k]);
+        return r;
+    }();
+    std::size_t sums = 0;
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t k = 0; k < n; ++k) {
+            const reference *volatile a = &refs[i], *volatile b = &refs[k];
+            EXPECT_TRUE(ask(*a, *b) == expected[i][k]) << i << ' ' << k;
+            EXPECT_EQ(expected[i][k].Sum, expected[k][i].Sum) << i << ' ' << k;
+            sums += expected[i][k].Sum == unit_error::none;
+        }
+    static_assert(expected[0][1].Converts == unit_error::none && expected[0][5].Converts == unit_error::dimensions);
+    static_assert(expected[0][1].Factor == 1_g / 1000_g && expected[2][0].Factor == 381_g / 1250_g);
+    static_assert(expected[11][12].Converts == unit_error::pi && expected[9][10].Sum == unit_error::kinds);
+    static_assert(expected[13][14].Number && !expected[11][0].Number && !expected[12][0].Number);
+    static_assert(shift_of(&si::ice_point_def, &si::ice_point_def, unit_value{}).By == 0);
+    EXPECT_GT(sums, n);
 }
 
 TEST(UnitsTest, points_from_a_number_and_their_unit) {

@@ -47,16 +47,6 @@ namespace q
 
   namespace detail
   {
-    // What takes a quantity's number in unit U from origin From to origin To: (offset(From) − offset(To)) / mag(U).
-    template <origin_ref From, origin_ref To, unit_value U>
-    consteval grid_number origin_shift()
-    {
-      static_assert(same(absolute_of(From), absolute_of(To)), "units: points of different absolute origins");
-      constexpr magnitude m{magnitude_of(U)};
-      static_assert(m.Pi == 0, "units: an origin shift in a unit with a pi magnitude has no exact grid");
-      return (offset_of(From) - offset_of(To)) / m.Ratio;
-    }
-
     // Whether shift<C> forms on V: num's v + C exists.
     template <grid_number C, class V>
     concept shift_forms = C == grid_number{0} || requires(const V& v) { v + detail::point_v<C>; };
@@ -285,20 +275,20 @@ namespace q
     // The quantity from this point's origin, or from another one.
     [[nodiscard]] constexpr const Q& quantity_from_origin() const noexcept { return Value; }
     template <origin_ref O2>
-      requires(detail::same(detail::absolute_of(O2), detail::absolute_of(O)) && magnitude_of(R.unit()).Pi == 0
-               && detail::shift_forms<detail::origin_shift<O, O2, R.unit()>(), Rep>)
+      requires(detail::shift_v<O, O2, R.unit()>.Why == detail::unit_error::none
+               && detail::shift_forms<detail::shift_v<O, O2, R.unit()>.By, Rep>)
     [[nodiscard]] constexpr auto quantity_from(origin_t<O2>) const
     {
-      constexpr grid_number c{detail::origin_shift<O, O2, R.unit()>()};
+      constexpr grid_number c{detail::shift_v<O, O2, R.unit()>.By};
       return detail::quantity_access::make<
         id<quantity_key<R, std::remove_cvref_t<decltype(detail::shift<c>(q::detail::value_of(Value)))>>>>(
         detail::shift<c>(q::detail::value_of(Value)));
     }
     template <origin_ref O2>
-      requires(!detail::same(detail::absolute_of(O2), detail::absolute_of(O)))
+      requires(detail::shift_v<O, O2, R.unit()>.Why == detail::unit_error::origins)
     void quantity_from(origin_t<O2>) const = delete ("units: points of different absolute origins");
     template <origin_ref O2>
-      requires(detail::same(detail::absolute_of(O2), detail::absolute_of(O)) && magnitude_of(R.unit()).Pi != 0)
+      requires(detail::shift_v<O, O2, R.unit()>.Why == detail::unit_error::pi)
     void quantity_from(origin_t<O2>) const
       = delete ("units: an origin shift in a unit with a pi magnitude has no exact grid");
     // The quantity from the absolute origin of the dimension (absolute zero, or the implicit zero):

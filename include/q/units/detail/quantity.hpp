@@ -8,6 +8,7 @@
 #include <q/id/detail/config.hpp>
 
 #include <q/units/detail/algebra.hpp>
+#include <q/units/detail/rules.hpp>
 #include <q/units/detail/unit_key.hpp>
 
 // A unit whose spelling carries a sign (units/core.hpp undefines it).
@@ -17,6 +18,52 @@
 
 namespace q
 {
+  // Unit conversion of a number: the value in unit From as a value in unit To, value · mag(From) / mag(To).
+  // A rational factor rescales the grid (the raw is kept where the storage allows); a π factor has no exact rescale.
+  namespace detail
+  {
+    template <magnitude M>
+    inline constexpr bool exact_factor_v = M.Pi == 0;
+
+    template <magnitude M, num_like V>
+    constexpr auto rescale(const V& v)
+    {
+      static_assert(exact_factor_v<M>, LIBQ_UNITS_WHY_PI);
+      if constexpr (M.is_one())
+        return v;
+      else
+      {
+        // The product's grid with v's policy: a conversion keeps clamp, wrap and the rounding mode.
+        const auto x{v * detail::point_v<M.Ratio>};
+        if constexpr (policy_of<decltype(x)> == policy_of<V>)
+          return x;
+        else
+          return with_flags_t<decltype(x), policy_of<V>>::from_raw(x.raw(), unsafe);
+      }
+    }
+
+    template <unit_value From, unit_value To>
+    inline constexpr magnitude conversion_factor = conversion_v<From, To>.Factor;
+
+    // Whether rescale<M>(v) forms: num's v · M exists. A pi factor passes, for rescale's static_assert to explain.
+    template <magnitude M, class V>
+    concept rescale_forms = !exact_factor_v<M> || M.is_one() || requires(const V& v) { v * detail::point_v<M.Ratio>; };
+
+    // Whether a number of V in unit From rescales to unit To.
+    template <unit_value From, unit_value To, class V>
+    concept rescalable = rescale_forms<conversion_factor<From, To>, V>;
+
+    // Whether num's x Op y exists (Op one of + - % * / = <, the last two for == and <=>).
+    template <class X, class Y, char Op>
+    concept number_op = (Op == '+' && requires(const X& x, const Y& y) { x + y; })
+                     || (Op == '-' && requires(const X& x, const Y& y) { x - y; })
+                     || (Op == '%' && requires(const X& x, const Y& y) { x % y; })
+                     || (Op == '*' && requires(const X& x, const Y& y) { x * y; })
+                     || (Op == '/' && requires(const X& x, const Y& y) { x / y; })
+                     || (Op == '=' && requires(const X& x, const Y& y) { x == y; })
+                     || (Op == '<' && requires(const X& x, const Y& y) { x <=> y; });
+  } // namespace detail
+
   // A quantity: id<K> for a key with a unit (and no origin).
   namespace detail
   {
@@ -138,48 +185,20 @@ namespace q
         return T(std::forward<N>(n), reference_type<T::reference>{}, pol...);
     }
 
-    // An exact conversion factor from unit From to unit To: it holds no π.
+    // No factor of π from unit From to unit To.
     template <unit_value From, unit_value To>
-    inline constexpr bool exact_rescale_v = exact_factor_v<conversion_factor<From, To>>;
+    inline constexpr bool exact_rescale_v = conversion_v<From, To>.Why != unit_error::pi;
 
-    // A quantity of From converts implicitly to To: an exact factor, one dimension, and a kind that converts.
-    // A quantity of its own reference skips the test, in a branch:
-    // in an && chain every operand's consteval calls run when the expression is formed, whatever the first decides.
-    template <reference From, reference To>
-    consteval bool implicit_conversion()
-    {
-      if constexpr (From == To)
-        return true;
-      else
-        return exact_rescale_v<From.unit(), To.unit()> && dimension_of<From.unit()>() == dimension_of<To.unit()>()
-            && kind_converts(From, To);
-    }
-    template <reference From, reference To>
-    inline constexpr bool implicit_v = implicit_conversion<From, To>();
     // A quantity of From on V that converts implicitly to To; one of R that converts to unit U (q.in<U>()).
     template <reference From, reference To, class V>
     concept implicit_rescalable = implicit_v<From, To> && rescalable<From.unit(), To.unit(), V>;
     template <reference R, unit_value U, class V>
-    concept in_rescalable = in_error_of<R.unit(), U>() == in_error::none && rescalable<R.unit(), U, V>;
+    concept in_rescalable = conversion_v<R.unit(), U>.Why == unit_error::none && rescalable<R.unit(), U, V>;
     // The same of a quantity type Q: its number, in To's unit.
     template <class Q, reference To>
     concept rescalable_into = implicit_rescalable<Q::reference, To, typename Q::rep>;
 
-    // A dimensionless quantity that is a plain number: no distinct kind (an angle), and an exact factor to unit one.
-    // (A branch: every quantity type forms number_like_v<R>, and the factor to one exists only for dimension one.)
-    template <reference R>
-    consteval bool number_like()
-    {
-      if constexpr (!(dimension_of<R.unit()>() == dim_one))
-        return false;
-      else
-        return exact_factor_v<conversion_factor<R.unit(), unit_value{}>>
-            && (!has(R.kind()) || !kind_root(R.kind())->Distinct);
-    }
-    template <reference R>
-    inline constexpr bool number_like_v = number_like<R>();
-
-    // Its number's type; void for any other quantity (never forming the rescale,
+    // The number's type of a dimensionless quantity that is one (number_like); void for any other (never forming the rescale,
     // whose pi check would fire for an angle in degrees).
     template <reference R, class V, bool = number_like_v<R>>
     struct number_type
@@ -309,15 +328,6 @@ namespace q
         return Q{std::forward<V>(v)};
     }
 
-    // R with the sign of its scale dropped (see below).
-    template <reference R>
-    consteval reference unsigned_reference()
-    {
-      unit_value u{R.unit()};
-      u.Scale.Ratio = abs(u.Scale.Ratio);
-      return R.with_unit(u);
-    }
-
     // A quantity of reference R on a number that num's arithmetic returned: a num, or an expected of one
     // (division by a grid holding 0). A product of blades can leave a sign in R's scale (e₂e₁ = -e₁e₂):
     // it goes to the number. A zero scale is a product that vanishes: the zero multivector.
@@ -328,7 +338,7 @@ namespace q
         return multivector<>{};
       else if constexpr (R.unit().Scale.Ratio.negative())
       {
-        constexpr reference P{unsigned_reference<R>()};
+        constexpr reference P{unsigned_reference(R)};
         if constexpr (is_expected_v<std::remove_cvref_t<V>>)
           return make_quantity<P>(std::forward<V>(v).transform([](const auto& x) { return -x; }));
         else
@@ -578,13 +588,13 @@ namespace q
     id(const QR2&) = delete ("units: the number, in this unit, may fall off this quantity's grid - store it with "
                              "Q{q, round_half_away} or Q{q, clamp}, or check it with exact_cast<Q>(q)");
     template <q::quantity_like QR2>
-      requires(detail::in_error_of<QR2::reference.unit(), R.unit()>() == detail::in_error::dimension)
+      requires(detail::conversion_v<QR2::reference.unit(), R.unit()>.Why == detail::unit_error::dimensions)
     id(const QR2&) = delete ("units: a quantity of another dimension");
     template <q::quantity_like QR2>
-      requires(detail::in_error_of<QR2::reference.unit(), R.unit()>() == detail::in_error::pi)
+      requires(detail::conversion_v<QR2::reference.unit(), R.unit()>.Why == detail::unit_error::pi)
     id(const QR2&) = delete (LIBQ_UNITS_WHY_PI);
     template <q::quantity_like QR2>
-      requires(detail::in_error_of<QR2::reference.unit(), R.unit()>() == detail::in_error::none
+      requires(detail::conversion_v<QR2::reference.unit(), R.unit()>.Why == detail::unit_error::none
                && !detail::kind_converts(QR2::reference, R))
     id(const QR2&) = delete ("units: a quantity of another kind - read it as this kind with kind_cast<K>(q)");
 
@@ -615,16 +625,16 @@ namespace q
         return detail::value_of(in<q::unit_t<U>::value>());
     }
     template <q::unit_value U>
-      requires(detail::in_error_of<R.unit(), U>() == detail::in_error::dimension)
+      requires(detail::conversion_v<R.unit(), U>.Why == detail::unit_error::dimensions)
     void in() const = delete ("units: in() - the unit has another dimension");
     template <q::unit_key U>
-      requires(detail::in_error_of<R.unit(), q::unit_t<U>::value>() == detail::in_error::dimension)
+      requires(detail::conversion_v<R.unit(), q::unit_t<U>::value>.Why == detail::unit_error::dimensions)
     void in(q::unit_t<U>) const = delete ("units: in() - the unit has another dimension");
     template <q::unit_value U>
-      requires(detail::in_error_of<R.unit(), U>() == detail::in_error::pi)
+      requires(detail::conversion_v<R.unit(), U>.Why == detail::unit_error::pi)
     void in() const = delete (LIBQ_UNITS_WHY_PI);
     template <q::unit_key U>
-      requires(detail::in_error_of<R.unit(), q::unit_t<U>::value>() == detail::in_error::pi)
+      requires(detail::conversion_v<R.unit(), q::unit_t<U>::value>.Why == detail::unit_error::pi)
     void in(q::unit_t<U>) const = delete (LIBQ_UNITS_WHY_PI);
 
     // A dimensionless quantity is a number: its value in unit one (km/m is ×1000, % is ×1/100), into any num
@@ -929,49 +939,15 @@ namespace q
 
   namespace detail
   {
-    template <reference A, reference B>
-    consteval reference sum_reference()
-    {
-      static_assert(dimension_of<A.unit()>() == dimension_of<B.unit()>(),
-                    "units: adding or comparing quantities of different dimensions");
-      constexpr kind_result s{common_kind(A, B)};
-      static_assert(s.Ok, "units: adding or comparing quantities of different kinds");
-      static constexpr reference sum = s.R.with_unit(common_unit(A.unit(), B.unit())); // (once)
-      return sum;
-    }
-
-    // Why a sum or comparison of A and B is a unit error, if it is:
-    // other dimensions or kinds, or no common unit. Each reason is a deleted overload with its message.
-    // Dimensions that differ only in basis vectors are a blade error: their sum is a multivector (units/geoalg.hpp).
-    enum class sum_error : unsigned char { none, dimensions, blades, kinds, pi };
-
-    template <reference A, reference B>
-    consteval sum_error sum_error_of()
-    {
-      static constexpr sum_error why = [] // (once for each pair, as dimension_of<U>)
-      {
-        constexpr dimension da{dimension_of<A.unit()>()}, db{dimension_of<B.unit()>()};
-        if (da != db)
-          return same_outside_blade(da, db) ? sum_error::blades : sum_error::dimensions;
-        if (!common_kind(A, B).Ok)
-          return sum_error::kinds;
-        if (magnitude_of<A.unit()>().Pi != magnitude_of<B.unit()>().Pi)
-          return sum_error::pi;
-        return sum_error::none;
-      }();
-      return why;
-    }
-    template <reference A, reference B>
-    consteval bool sum_diagnosed()
-    {
-      return sum_error_of<A, B>() != sum_error::none;
-    }
+    // Why a sum or comparison of two quantities is a unit error, if it is: each reason is a deleted overload with its
+    // message. Dimensions that differ only in basis vectors are a blade error: their sum is a multivector
+    // (units/geoalg.hpp).
+    template <class QA, class QB, unit_error E>
+    concept sum_error_is = sum_v<QA::reference, QB::reference>.Why == E;
     // Two quantities of different blades: units/geoalg.hpp adds them,
     // its overloads more constrained than the deleted ones here.
-    template <class QA, class QB, sum_error E>
-    concept sum_error_is = sum_error_of<QA::reference, QB::reference>() == E;
     template <class QA, class QB>
-    concept blade_sum = sum_error_is<QA, QB, sum_error::blades>;
+    concept blade_sum = sum_error_is<QA, QB, unit_error::blades>;
     // A number and a quantity of a blade without a unit (3 + 4 i).
     template <class Q>
     concept number_blade_sum = has_basis(dimension_of(Q::reference.unit()))
@@ -980,29 +956,22 @@ namespace q
     // Whether the quantities QA and QB have a common unit (no sum diagnostic) and both numbers rescale to it.
     template <class QA, class QB>
     concept common_rescalable =
-      (!sum_diagnosed<QA::reference, QB::reference>())
-      && rescalable<QA::reference.unit(), sum_reference<QA::reference, QB::reference>().unit(), typename QA::rep>
-      && rescalable<QB::reference.unit(), sum_reference<QA::reference, QB::reference>().unit(), typename QB::rep>;
+      sum_error_is<QA, QB, unit_error::none>
+      && rescalable<QA::reference.unit(), sum_v<QA::reference, QB::reference>.Ref.unit(), typename QA::rep>
+      && rescalable<QB::reference.unit(), sum_v<QA::reference, QB::reference>.Ref.unit(), typename QB::rep>;
     // QA's number in QA and QB's common unit.
     template <class QA, class QB>
-    using common_number_t = rescaled_t<QA::reference, sum_reference<QA::reference, QB::reference>(), typename QA::rep>;
+    using common_number_t = rescaled_t<QA::reference, sum_v<QA::reference, QB::reference>.Ref, typename QA::rep>;
 
     // The quantities QA and QB add (subtract, compare, …: Op) in their common unit.
     template <class QA, class QB, char Op>
     concept summable = common_rescalable<QA, QB> && number_op<common_number_t<QA, QB>, common_number_t<QB, QA>, Op>;
 
-    template <reference A, reference B, int Sign>
-    consteval reference product_reference()
-    {
-      const unit_value u{unit_mul(A.unit(), B.unit(), Sign)};
-      return kind_product(A, B, Sign, u);
-    }
-
     // q's number in the common unit of A and B: the unit of their sum.
     template <reference A, reference B, quantity_like QR>
     constexpr auto in_common_unit(const QR& q)
     {
-      return number_in_unit<sum_reference<A, B>().unit()>(q);
+      return number_in_unit<sum_v<A, B>.Ref.unit()>(q);
     }
     // f of a's and b's numbers in their common unit; common_quantity: as a quantity of their sum's reference.
     template <class QA, class QB, class F>
@@ -1014,7 +983,7 @@ namespace q
     template <class QA, class QB, class F>
     constexpr auto common_quantity(const QA& a, const QB& b, F f)
     {
-      return make_quantity<sum_reference<QA::reference, QB::reference>()>(in_common(a, b, f));
+      return make_quantity<sum_v<QA::reference, QB::reference>.Ref>(in_common(a, b, f));
     }
   } // namespace detail
 
@@ -1059,8 +1028,8 @@ namespace q
   // a unit without an origin of its own is a step and compares with either. (std::same_as tells the same unit.)
   namespace detail
   {
-    template <class A, class B, sum_error E>
-    concept tag_error_is = sum_error_of<reference_of_tag<A>, reference_of_tag<B>>() == E;
+    template <class A, class B, unit_error E>
+    concept tag_error_is = sum_v<reference_of_tag<A>, reference_of_tag<B>>.Why == E;
     template <class A, class B>
     concept tag_origins_differ = has(origin_of_unit(tag_unit<A>)) && has(origin_of_unit(tag_unit<B>))
                               && !same_place(origin_of_unit(tag_unit<A>), origin_of_unit(tag_unit<B>));
@@ -1079,17 +1048,17 @@ namespace q
   }
 #define LIBQ_UNITS_TAG_DELETED(ret, op)                                                                      \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::sum_error::dimensions>                                       \
+    requires detail::tag_error_is<A, B, detail::unit_error::dimensions>                                       \
   ret op(A, B) = delete ("units: comparing units of different dimensions");                                  \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::sum_error::kinds>                                            \
+    requires detail::tag_error_is<A, B, detail::unit_error::kinds>                                            \
   ret op(A, B) = delete ("units: comparing units of different kinds");                                       \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::sum_error::pi>                                               \
+    requires detail::tag_error_is<A, B, detail::unit_error::pi>                                               \
   ret op(A, B) = delete ("units: no common unit of a pi multiple and a rational one - compare quantities "   \
                          "after a value_cast");                                                              \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::sum_error::none> && detail::tag_origins_differ<A, B>         \
+    requires detail::tag_error_is<A, B, detail::unit_error::none> && detail::tag_origins_differ<A, B>         \
   ret op(A, B) = delete ("units: comparing units of different origins: their points count from different "   \
                          "zeros (℃ from the ice point, K from absolute zero) - compare one step of each as " \
                          "quantities, 1_q * si::degree_Celsius == 1_q * si::kelvin, or cast a point to the " \
@@ -1099,7 +1068,7 @@ namespace q
 #undef LIBQ_UNITS_TAG_DELETED
   // (Two blades compare with <q/units/geoalg.hpp>, as their quantities do; they have no order.)
   template <detail::reference_tag A, detail::reference_tag B>
-    requires detail::tag_error_is<A, B, detail::sum_error::blades>
+    requires detail::tag_error_is<A, B, detail::unit_error::blades>
   std::strong_ordering operator<=>(A, B) = delete ("units: units of different blades have no order");
 
   // The same in arithmetic: x + u is x + 1 u, and so are x - u, u ± x, u ± v, x += u, x -= u, x % u, divmod(x, u)
@@ -1290,18 +1259,18 @@ namespace q
   // a deleted overload per reason, so a requires-test is false and a call says why.
 #define LIBQ_UNITS_SUM_DELETED(ret, op, blades)                                          \
   template <quantity_like QA, quantity_like QB>                                          \
-    requires detail::sum_error_is<QA, QB, detail::sum_error::dimensions>                 \
+    requires detail::sum_error_is<QA, QB, detail::unit_error::dimensions>                 \
   ret op(const QA&, const QB&)                                                           \
     = delete ("units: adding or comparing quantities of different dimensions");          \
   template <quantity_like QA, quantity_like QB>                                          \
     requires detail::blade_sum<QA, QB>                                                   \
   ret op(const QA&, const QB&) = delete (blades);                                        \
   template <quantity_like QA, quantity_like QB>                                          \
-    requires detail::sum_error_is<QA, QB, detail::sum_error::kinds>                      \
+    requires detail::sum_error_is<QA, QB, detail::unit_error::kinds>                      \
   ret op(const QA&, const QB&)                                                           \
     = delete ("units: adding or comparing quantities of different kinds");               \
   template <quantity_like QA, quantity_like QB>                                          \
-    requires detail::sum_error_is<QA, QB, detail::sum_error::pi>                         \
+    requires detail::sum_error_is<QA, QB, detail::unit_error::pi>                         \
   ret op(const QA&, const QB&)                                                           \
     = delete ("units: no common unit of a pi multiple and a rational one - convert one " \
               "side with value_cast first");
@@ -1339,7 +1308,7 @@ namespace q
   [[nodiscard]] constexpr auto operator*(const QA& a, const QB& b)
   {
     constexpr q::reference A{QA::reference}, B{QB::reference};
-    constexpr auto         R{detail::product_reference<A, B, 1>()}; // (named, so that Clang shows why it fails)
+    constexpr auto         R{detail::product_v<A, B, 1>}; // (named, so that Clang shows why it fails)
     return detail::make_quantity<R>(q::detail::value_of(a) * q::detail::value_of(b));
   }
   template <quantity_like QA, num_like V>
@@ -1380,13 +1349,13 @@ namespace q
   [[nodiscard]] constexpr auto operator*(const QA& a, Tag)
   {
     constexpr q::reference A{QA::reference};
-    return detail::make_quantity<detail::product_reference<A, reference_of(Tag{}), 1>()>(q::detail::value_of(a));
+    return detail::make_quantity<detail::product_v<A, reference_of(Tag{}), 1>>(q::detail::value_of(a));
   }
   template <quantity_like QA, detail::reference_tag Tag>
   [[nodiscard]] constexpr auto operator/(const QA& a, Tag)
   {
     constexpr q::reference A{QA::reference};
-    return detail::make_quantity<detail::product_reference<A, reference_of(Tag{}), -1>()>(q::detail::value_of(a));
+    return detail::make_quantity<detail::product_v<A, reference_of(Tag{}), -1>>(q::detail::value_of(a));
   }
   // No raw scalars: q * 2 needs a grid for the 2.
   template <quantity_like QA, class N>
@@ -1426,21 +1395,8 @@ namespace q
 
   // kind_cast<kind>(q): the same number as another kind of the dimension:
   // down the tree (length → height) or across one kind; never across Distinct.
-  namespace detail
-  {
-    // Why kind_cast<To> cannot take R, if it cannot.
-    enum class cast_error : unsigned char { none, dimension, distinct };
-    template <reference R, const kind_def* To>
-    consteval cast_error cast_error_of()
-    {
-      if (!(To->Dim == dimension_of(R.unit())))
-        return cast_error::dimension;
-      return kind_casts(R, To) ? cast_error::none : cast_error::distinct;
-    }
-  } // namespace detail
-
   template <class KindTag, quantity_like QR>
-    requires(detail::cast_error_of<QR::reference, KindTag::value>() == detail::cast_error::none)
+    requires(detail::kind_cast_error(QR::reference, KindTag::value) == detail::unit_error::none)
   [[nodiscard]] constexpr auto kind_cast(const QR& q)
   {
     constexpr q::reference R{QR::reference};
@@ -1449,22 +1405,22 @@ namespace q
       q::detail::value_of(q));
   }
   template <auto Kind, quantity_like QR>
-    requires(detail::cast_error_of<QR::reference, decltype(Kind)::value>() == detail::cast_error::none)
+    requires(detail::kind_cast_error(QR::reference, decltype(Kind)::value) == detail::unit_error::none)
   [[nodiscard]] constexpr auto kind_cast(const QR& q)
   {
     return kind_cast<decltype(Kind)>(q);
   }
   template <class KindTag, quantity_like QR>
-    requires(detail::cast_error_of<QR::reference, KindTag::value>() == detail::cast_error::dimension)
+    requires(detail::kind_cast_error(QR::reference, KindTag::value) == detail::unit_error::dimensions)
   void kind_cast(const QR&) = delete ("units: kind_cast - another dimension");
   template <auto Kind, quantity_like QR>
-    requires(detail::cast_error_of<QR::reference, decltype(Kind)::value>() == detail::cast_error::dimension)
+    requires(detail::kind_cast_error(QR::reference, decltype(Kind)::value) == detail::unit_error::dimensions)
   void kind_cast(const QR&) = delete ("units: kind_cast - another dimension");
   template <class KindTag, quantity_like QR>
-    requires(detail::cast_error_of<QR::reference, KindTag::value>() == detail::cast_error::distinct)
+    requires(detail::kind_cast_error(QR::reference, KindTag::value) == detail::unit_error::kinds)
   void kind_cast(const QR&) = delete ("units: kind_cast - across a distinct kind's boundary");
   template <auto Kind, quantity_like QR>
-    requires(detail::cast_error_of<QR::reference, decltype(Kind)::value>() == detail::cast_error::distinct)
+    requires(detail::kind_cast_error(QR::reference, decltype(Kind)::value) == detail::unit_error::kinds)
   void kind_cast(const QR&) = delete ("units: kind_cast - across a distinct kind's boundary");
 
   namespace detail
@@ -1588,17 +1544,17 @@ namespace q
       (quantity_like<A> || quantity_like<B> || quantity_like<Out>)
       && requires
          {
-           requires implicit_v<product_reference<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>(),
+           requires implicit_v<product_v<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>,
                                number_traits<Out>::ref>;
          }
-      && rescalable<product_reference<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>().unit(),
+      && rescalable<product_v<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>.unit(),
                     number_traits<Out>::unit,
                     typename as_quantity_t<A>::rep>;
     template <class Out, int E, class A>
     constexpr auto into_scaled(const A& a, const auto& b)
     {
       constexpr reference P{
-        product_reference<as_quantity_t<A>::reference, std::remove_cvref_t<decltype(as_quantity(b))>::reference, E>()};
+        product_v<as_quantity_t<A>::reference, std::remove_cvref_t<decltype(as_quantity(b))>::reference, E>};
       return rescale<conversion_factor<P.unit(), number_traits<Out>::unit>>(q::detail::value_of(as_quantity(a)));
     }
     // The output of mul<C> / div<C> (E = ±1) of a and b: C, a quantity type or a plain number
@@ -1610,11 +1566,11 @@ namespace q
     };
     template <num_like C, int E, class A, class B>
       requires(quantity_like<A> || quantity_like<B>)
-           && (!number_like_v<product_reference<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>()>)
+           && (!number_like_v<product_v<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>>)
     struct named_product<C, E, A, B>
     {
       using type = id<quantity_key<
-        unsigned_reference<product_reference<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>()>(), C>>;
+        unsigned_reference(product_v<as_quantity_t<A>::reference, as_quantity_t<B>::reference, E>), C>>;
     };
     template <class C, int E, class A, class B>
     using named_product_t = typename named_product<C, E, A, B>::type;
@@ -1739,7 +1695,7 @@ namespace q
                       Args&&... args) { q::divmod(x, y, std::forward<Args>(args)...); }
   [[nodiscard]] constexpr auto divmod(const QA& a, const QB& b, Args&&... args)
   {
-    return detail::quantity_divmod<detail::sum_reference<QA::reference, QB::reference>()>(detail::in_common(
+    return detail::quantity_divmod<detail::sum_v<QA::reference, QB::reference>.Ref>(detail::in_common(
       a, b, [&](const auto& x, const auto& y) { return q::divmod(x, y, std::forward<Args>(args)...); }));
   }
   // By a unit, one of itself: divmod(t, si::hour).
@@ -1776,7 +1732,7 @@ namespace q
   {                                                                                                           \
     constexpr q::reference A{QA::reference};                                                                  \
     constexpr q::reference B{QB::reference};                                                                  \
-    return detail::make_quantity<detail::product_reference<A, B, sign>()>(                                    \
+    return detail::make_quantity<detail::product_v<A, B, sign>>(                                    \
       q::name(q::detail::value_of(a), q::detail::value_of(b), std::forward<Args>(args)...));                  \
   }                                                                                                           \
   template <int&... Barrier, quantity_like QA, num_like V, class... Args>                                     \
@@ -1800,7 +1756,7 @@ namespace q
   [[nodiscard]] constexpr auto div(const V& v, const QA& a, Args&&... args)
   {
     constexpr q::reference A{QA::reference};
-    constexpr reference R{detail::product_reference<reference::empty_product(), A, -1>()};
+    constexpr reference R{detail::product_v<reference::empty_product(), A, -1>};
     return detail::make_quantity<R>(q::div(v, q::detail::value_of(a), std::forward<Args>(args)...));
   }
 

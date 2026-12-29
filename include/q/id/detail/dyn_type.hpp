@@ -571,35 +571,8 @@ namespace q::detail
       return s.is_zero() ? scaled : grid_sum(scaled, grid{s});
     }
 
-    // The number that takes a value in unit `from` to unit `to`; 0 for another dimension or a factor of π.
-    inline grid_number unit_ratio(const unit_value& from, const unit_value& to)
-    {
-      if (from == to)
-        return 1;
-      if (!(dimension_of(from) == dimension_of(to)))
-        return 0;
-      const magnitude m{magnitude_of(from) / magnitude_of(to)};
-      return m.Pi == 0 ? m.Ratio : grid_number{0};
-    }
-    // What takes a point's number, counted from origin a in unit u, to origin b, if one absolute origin holds both.
-    inline std::expected<grid_number, error> origin_ratio(origin_ref a, origin_ref b, const unit_value& u)
-    {
-      if (!same(absolute_of(a), absolute_of(b)))
-        return std::unexpected{error::incompatible_unit};
-      const grid_number apart{grid_number::sub(offset_of(a), offset_of(b))};
-      if (apart.is_zero())
-        return apart;
-      const magnitude m{magnitude_of(u)};
-      if (m.Pi != 0)
-        return std::unexpected{error::incompatible_unit};
-      return grid_number::div(apart, m.Ratio);
-    }
-    // A dimensionless quantity that is a plain number (quantity.hpp's number_like): it meets numbers, in unit one.
-    inline bool number_like_meaning(const dyn_meaning& m)
-    {
-      return m.Quantity && !m.Point && !unit_ratio(m.Ref.unit(), unit_value{}).is_zero()
-          && (!has(m.Ref.kind()) || !kind_root(m.Ref.kind())->Distinct);
-    }
+    // A quantity that is a plain number: it meets numbers, in unit one.
+    inline bool number_like_meaning(const dyn_meaning& m) { return m.Quantity && !m.Point && number_like(m.Ref); }
 
     // a·b^sign, where a unit holds it: at most 6 factors, and exponents far below a dimension's ±127.
     inline bool unit_product(unit_value& a, const unit_value& b, int sign)
@@ -640,7 +613,7 @@ namespace q::detail
       dyn_meaning Meaning;
       grid_number FA{1}, SA{}, FB{1}, SB{};
     };
-    inline dyn_sum sum_of(dyn_meaning a, dyn_meaning b, dyn_op op, bool compare)
+    inline dyn_sum sum_meaning(dyn_meaning a, dyn_meaning b, dyn_op op, bool compare)
     {
       dyn_sum    r;
       const auto fail = [&]
@@ -661,10 +634,10 @@ namespace q::detail
       {
         if (!compare && op != dyn_op::sub)
           return fail();
-        const auto s{origin_ratio(b.Origin, a.Origin, b.Ref.unit())};
-        if (!s)
+        const origin_shift s{shift_of(b.Origin, a.Origin, b.Ref.unit())};
+        if (s.Why != unit_error::none)
           return fail();
-        r.SB = *s;
+        r.SB = s.By;
       }
       else if (a.Point || b.Point) // the quantity in the point's unit
       {
@@ -672,32 +645,30 @@ namespace q::detail
           return fail();
         dyn_meaning&       q{a.Point ? b : a};
         const dyn_meaning& p{a.Point ? a : b};
-        const grid_number  f{unit_ratio(q.Ref.unit(), p.Ref.unit())};
-        if (f.is_zero())
+        const unit_conversion c{conversion_of(q.Ref.unit(), p.Ref.unit())};
+        if (c.Why != unit_error::none)
           return fail();
-        (a.Point ? r.FB : r.FA) = f;
+        (a.Point ? r.FB : r.FA) = c.Factor.Ratio;
         q.Ref                   = q.Ref.with_unit(p.Ref.unit());
         r.Meaning.Point         = true;
         r.Meaning.Origin        = p.Origin;
       }
-      if (unit_ratio(a.Ref.unit(), b.Ref.unit()).is_zero())
+      const unit_sum s{sum_of(a.Ref, b.Ref)};
+      if (s.Why != unit_error::none)
         return fail();
-      const kind_result k{common_kind(a.Ref, b.Ref)};
-      if (!k.Ok)
-        return fail();
-      const unit_value  u{common_unit(a.Ref.unit(), b.Ref.unit())};
-      const grid_number fa{unit_ratio(a.Ref.unit(), u)}, fb{unit_ratio(b.Ref.unit(), u)};
+      const grid_number fa{conversion_of(a.Ref.unit(), s.Ref.unit()).Factor.Ratio};
+      const grid_number fb{conversion_of(b.Ref.unit(), s.Ref.unit()).Factor.Ratio};
       r.FA               = grid_number::mul(r.FA, fa);
       r.FB               = grid_number::mul(r.FB, fb);
       r.SB               = grid_number::mul(r.SB, fb);
-      r.Meaning.Ref      = k.R.with_unit(u);
+      r.Meaning.Ref      = s.Ref;
       r.Meaning.Quantity = true;
       return r;
     }
 
     // A value of a, as a store into b takes it: units of one dimension, a kind that converts, one absolute origin.
     // (any_kind: read out in a unit, whatever the kind.)
-    inline dyn_sum conversion_of(const dyn_meaning& a, const dyn_meaning& b, bool any_kind = false)
+    inline dyn_sum conversion_meaning(const dyn_meaning& a, const dyn_meaning& b, bool any_kind = false)
     {
       dyn_sum    r;
       const auto fail = [&]
@@ -711,20 +682,21 @@ namespace q::detail
         return r;
       if (!b.Quantity && number_like_meaning(a))
       {
-        r.FA = unit_ratio(a.Ref.unit(), unit_value{});
+        r.FA = conversion_of(a.Ref.unit(), unit_value{}).Factor.Ratio;
         return r;
       }
       if (!a.Quantity || !b.Quantity || !(any_kind || kind_converts(a.Ref, b.Ref)))
         return fail();
-      r.FA = unit_ratio(a.Ref.unit(), b.Ref.unit());
-      if (r.FA.is_zero())
+      const unit_conversion c{conversion_of(a.Ref.unit(), b.Ref.unit())};
+      if (c.Why != unit_error::none)
         return fail();
+      r.FA = c.Factor.Ratio;
       if (a.Point)
       {
-        const auto s{origin_ratio(a.Origin, b.Origin, b.Ref.unit())};
-        if (!s)
+        const origin_shift s{shift_of(a.Origin, b.Origin, b.Ref.unit())};
+        if (s.Why != unit_error::none)
           return fail();
-        r.SA = *s;
+        r.SA = s.By;
       }
       return r;
     }
@@ -765,7 +737,7 @@ namespace q::detail
       }
       else
       {
-        const dyn_sum s{sum_of(details(a).Meaning, details(b).Meaning, op, false)};
+        const dyn_sum s{sum_meaning(details(a).Meaning, details(b).Meaning, op, false)};
         if (s.Code != error{})
           return no_fit(s.Code);
         m    = s.Meaning;
@@ -811,7 +783,7 @@ namespace q::detail
     // How a value of a (null: a builtin integer) comes into b's unit.
     inline dyn_fit conversion_fit(const dyn_type* a, const dyn_type& b, bool any_kind = false)
     {
-      const dyn_sum s{conversion_of(meaning_of(a), details(b).Meaning, any_kind)};
+      const dyn_sum s{conversion_meaning(meaning_of(a), details(b).Meaning, any_kind)};
       if (s.Code != error{})
         return no_fit(s.Code);
       dyn_fit f;
@@ -836,10 +808,10 @@ namespace q::detail
       {
         if (!number_like_meaning(to))
           return no_fit(error::incompatible_unit);
-        f.FB = unit_ratio(unit_value{}, to.Ref.unit());
+        f.FB = conversion_of(unit_value{}, to.Ref.unit()).Factor.Ratio;
         return f;
       }
-      const dyn_sum s{conversion_of(by, to)};
+      const dyn_sum s{conversion_meaning(by, to)};
       if (s.Code != error{} || by.Quantity != to.Quantity)
         return no_fit(error::incompatible_unit);
       if (op == dyn_op::mod && (x.Continuous || (b != nullptr && b->Continuous)))
@@ -849,7 +821,7 @@ namespace q::detail
     }
     inline dyn_fit comparison_fit(const dyn_type* a, const dyn_type* b)
     {
-      const dyn_sum s{sum_of(meaning_of(a), meaning_of(b), dyn_op::sub, true)};
+      const dyn_sum s{sum_meaning(meaning_of(a), meaning_of(b), dyn_op::sub, true)};
       if (s.Code != error{})
         return no_fit(s.Code);
       dyn_fit f;
@@ -959,7 +931,7 @@ namespace q::detail
                && (!has(k) || !has(mine) || is_within_kind_ancestor(k, mine) || is_within_kind_ancestor(mine, k))))
         return std::unexpected{error::incompatible_unit};
       const dyn_sum c{
-        conversion_of({q.Ref, m.Point ? origin_of_unit(u) : origin_ref{&origin_def::none}, true, m.Point}, m, true)};
+        conversion_meaning({q.Ref, m.Point ? origin_of_unit(u) : origin_ref{&origin_def::none}, true, m.Point}, m, true)};
       if (c.Code != error{})
         return std::unexpected{c.Code};
       return moved(*v, c.FA, c.SA);

@@ -25,6 +25,7 @@
 
 - `constexpr auto r = math::exp<C>(0.5_q * i + 0.25_q * j)`, a function of a multivector whose coefficients are
   constants, did not compile in constant evaluation.
+- Two points in degrees from one origin, `id<"[0..360] [deg] @0">`, did not subtract or compare. `dynid` already did.
 
 ## 0.18.0 — 2026-12-28
 

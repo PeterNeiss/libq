@@ -80,6 +80,7 @@ target_sources(
                 units/detail/point.hpp
                 units/detail/define.hpp
                 units/detail/quantity.hpp
+                units/detail/rules.hpp
                 units/detail/unit_grammar.hpp
                 units/detail/unit_key.hpp
                 units/detail/unit_text.hpp
