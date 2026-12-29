@@ -86,10 +86,17 @@ namespace q
       {
         return Q{typename Q::from_number{}, std::forward<V>(v)};
       }
+      // (A constant has no bits. In a tuple, GCC 16 does not read such a member in constant evaluation.)
       template <quantity_like QR>
       static constexpr const typename QR::rep& number(const QR& q) noexcept
       {
-        return q.Value;
+        if constexpr (std::is_empty_v<typename QR::rep> && std::is_default_constructible_v<typename QR::rep>)
+        {
+          static constexpr typename QR::rep constant{};
+          return constant;
+        }
+        else
+          return q.Value;
       }
     };
     // q's number in its own unit R.

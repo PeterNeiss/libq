@@ -185,9 +185,27 @@ exp(x) = e^a (cosh λ + y sinh λ / λ)     for z < 0 (boosts, split-complex)
 exp(x) = e^a (1 + y)                     for z = 0 (dual numbers)
 ```
 
-Whether the parts anticommute is decided from the type. Where they do not, as in
-e₁e₂ + e₃e₄, `exp` is a deleted overload that says so. The parts may carry blades
-and `rad`, nothing physical.
+Whether the parts anticommute is decided from the type. Where some commute, as in
+e₁e₂ + e₃e₄, `exp` takes them if one blade I commutes with every part and is the
+product of each two other parts that commute, up to its sign. Then y·y = −(z₀ + z₁ I),
+and the same formulas hold with numbers u + v I in place of real ones. That covers
+
+| Argument | I |
+|---|---|
+| the bivectors, and all even elements, of 4-D space: a rotation of two planes at once | e₁e₂e₃e₄, I² = 1 |
+| those of spacetime: a boost with a rotation | γ₀γ₁γ₂γ₃, I² = −1 |
+| those of 3-D PGA: a screw motion, a turn about an axis with a shift along it | e₀e₁e₂e₃, I² = 0 |
+| every element of 3-D space | e₁e₂e₃, I² = −1 |
+
+```cpp
+using angle = id<"[-4..4] 1/1024 round_half_away">;
+math::exp(angle{1} * (e1 * e2) + angle{0.5} * (e3 * e4));   // a part of e1·e2·e3·e4 too
+```
+
+The result has the blades of the argument and of their products with I. For any other
+argument, such as e₁e₂ + e₃e₄ + e₅e₆, `exp` is a deleted overload that says so. These
+arguments have no fast path: a call takes 8,000 to 14,000 cycles, where a quaternion's
+takes 170. The parts may carry blades and `rad`, nothing physical.
 
 The output is chosen [as for the scalar
 functions](../guide/math.md#choosing-the-output-grid):
@@ -229,6 +247,20 @@ negative complex number has its principal values, log(−r) = log r + π i and
 argument's type proves the domain, the result is plain, as for √ of any complex
 number; elsewhere it is a `std::expected` with `error::domain_error`.
 
+Where parts commute, the formulas hold with numbers u + v I, as for `exp`. Then each
+value a ± √−z of x takes the place of s ± √−z above, and none of them may be 0 for
+`log`, or lie on the negative real axis. With I² = −1 that axis is allowed: the result
+is the one with +I, so √−1 = I in 3-D space. `log` undoes `exp` as long as the angles
+of the planes add to less than π, and the root of such a motion is half of it. A call
+takes 11,000 to 32,000 cycles.
+
+```cpp
+using coef  = id<"[-4..4] 0x1p-30 round_half_away">;
+using angle = id<"[-2..2] 1/64">;
+auto r = math::exp<coef>(angle{0.5} * (e1 * e2) + angle{1.25} * (e3 * e4));
+math::log<per<1024>>(r);   // an expected: 0 + 0.5 e1·e2 + 1.25 e3·e4 + 0 e1·e2·e3·e4
+```
+
 ```cpp
 using part  = id<"[-4..4] 1/64 round_half_away">;
 using coef  = id<"[-8..8] 1/1024 round_half_away">;
@@ -262,8 +294,8 @@ auto r  = v * i;                     // -1 m·e₁ + 2 m·e₂: a quarter turn
   together, as everywhere in the units. A blade spelled by its basis vectors
   uses one per vector, so m·e₁·e₂·e₃·e₄·e₅ fits, and CGA's pseudoscalar times
   N·m does not.
-- **`exp`, `log` and `sqrt` are the only functions,** and the non-scalar parts of
-  their argument must anticommute.
+- **`exp`, `log` and `sqrt` are the only functions.** The non-scalar parts of the
+  argument must anticommute, up to one blade ([above](#exp)).
 - **No hooks on whole multivectors.** num's store hooks (`on_wrap`, …) and
   the algorithms on quantities work on the parts, not on a whole multivector.
 - **Compile time.** Each multivector operation forms its result type part by

@@ -2,10 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- `math::exp`, `math::log` and `math::sqrt` of a multivector take parts that commute, where one blade commutes with
+  every part and is the product of each two others that do: rotations of two planes in 4-D space, a boost with a
+  rotation, screw motions, and every element of 3-D space. Each part is correctly rounded.
+
 ### Changed
 
 - The Lean proofs cover every step of `exp`, `log` and `sqrt` of multivectors whose parts anticommute. One bound in
   `exp` was too small to be proved from 6 parts on, though no input is known that exceeds it. It is now the proved one.
+
+### Fixed
+
+- `constexpr auto r = math::exp<C>(0.5_q * i + 0.25_q * j)`, a function of a multivector whose coefficients are
+  constants, did not compile in constant evaluation.
 
 ## 0.18.0 — 2026-12-28
 

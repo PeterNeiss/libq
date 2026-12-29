@@ -9,17 +9,16 @@ is a promise of a date; the [changelog](../CHANGELOG.md) records what has shippe
   ([limits](advanced/freestanding.md#limits)).
 - **Released compilers other than GCC 16** have no C++26 static reflection yet. An
   [experimental Clang](advanced/clang.md) with it compiles the library.
-- **`exp`, `log` and `sqrt` of any multivector.** They exist where the non-scalar
-  parts anticommute ([geometric algebra](advanced/geometric-algebra.md#exp)); an
-  argument such as e₁e₂ + e₃e₄ would need another method.
+- **`exp`, `log` and `sqrt` of any multivector.** They take arguments whose
+  non-scalar parts anticommute up to one blade
+  ([geometric algebra](advanced/geometric-algebra.md#exp)), so all of 3-D space and the
+  even elements of 4-D space, but not every element of four or more dimensions.
 - **Interval unions in the type**, such as [−1000, −1] ∪ [1, 1000], would make a
   division by a range around zero total. Every operator and predicate would have to
   handle them, so this waits for a use case.
 
 ## Declined
 
-- **Bounds known only at run time.** There is no implementation that is efficient
-  in space and time.
 - **Representations other than a num** for a quantity, such as `double`. The exact
   conversions and sums rest on the num
   ([differences from mp-units](advanced/units-model.md#differences-from-mp-units)).

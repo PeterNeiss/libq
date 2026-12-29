@@ -53,6 +53,8 @@ inline constexpr auto g0  = basis_vector<"γ₀", geometric<+1>, {.ascii = "g0"}
 inline constexpr auto g1  = basis_vector<"γ₁", geometric<-1>, {.ascii = "g1"}>;
 inline constexpr auto g2  = basis_vector<"γ₂", geometric<-1>, {.ascii = "g2"}>;
 inline constexpr auto g3  = basis_vector<"γ₃", geometric<-1>, {.ascii = "g3"}>;
+inline constexpr auto g4  = basis_vector<"γ₄", geometric<-1>, {.ascii = "g4"}>;
+inline constexpr auto g5  = basis_vector<"γ₅", geometric<-1>, {.ascii = "g5"}>;
 
 template <policy_flag M>
 using in_t = id<key{grid{{-4, 4}, per<64>}, M}>;
@@ -298,10 +300,11 @@ concept can_exp = requires(const D& d) { math::exp<C>(d); };
 TEST(GeoalgExpTest, the_closed_form_is_required) {
     using I = in_t<round_half_away>;
     using O = out_t<round_half_away>;
-    // e₁e₂ and γ... in 4-D: two commuting bivectors.
-    using four = multivector<id<quantity_key<g0 * g1, I>>, id<quantity_key<g2 * g3, I>>>;
-    using cod  = multivector<O, id<quantity_key<g0 * g1, O>>, id<quantity_key<g2 * g3, O>>, id<quantity_key<g0 * g1 * g2 * g3, O>>>;
-    static_assert(!can_exp<four, cod>);
+    // Two planes that commute have one blade that is their product; three have three.
+    using two = multivector<id<quantity_key<g0 * g1, I>>, id<quantity_key<g2 * g3, I>>>;
+    static_assert(can_exp<two, O>);
+    using three = multivector<id<quantity_key<g0 * g1, I>>, id<quantity_key<g2 * g3, I>>, id<quantity_key<g4 * g5, I>>>;
+    static_assert(!can_exp<three, O>);
     using ok = multivector<id<quantity_key<i, I>>, id<quantity_key<j, I>>, id<quantity_key<k, I>>>;
     static_assert(can_exp<ok, multivector<O, id<quantity_key<i, O>>, id<quantity_key<j, O>>, id<quantity_key<k, O>>>>);
 }

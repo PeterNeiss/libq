@@ -1282,6 +1282,8 @@ namespace q::math
 
 // exp, log and sqrt of multivectors.
 #include <q/units/detail/geoalg_exp.hpp>
+#include <q/units/detail/geoalg_exp_center.hpp>
 #include <q/units/detail/geoalg_log.hpp>
+#include <q/units/detail/geoalg_log_center.hpp>
 
 #endif // LIBQ_UNITS_MATH_HPP
