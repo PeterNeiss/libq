@@ -185,9 +185,27 @@ exp(x) = e^a (cosh λ + y sinh λ / λ)     for z < 0 (boosts, split-complex)
 exp(x) = e^a (1 + y)                     for z = 0 (dual numbers)
 ```
 
-Whether the parts anticommute is decided from the type. Where they do not, as in
-e₁e₂ + e₃e₄, `exp` is a deleted overload that says so. The parts may carry blades
-and `rad`, nothing physical.
+Whether the parts anticommute is decided from the type. Where some commute, as in
+e₁e₂ + e₃e₄, `exp` takes them if one blade I commutes with every part and is the
+product of each two other parts that commute, up to its sign. Then y·y = −(z₀ + z₁ I),
+and the same formulas hold with numbers u + v I in place of real ones. That covers
+
+| Argument | I |
+|---|---|
+| the bivectors, and all even elements, of 4-D space: a rotation of two planes at once | e₁e₂e₃e₄, I² = 1 |
+| those of spacetime: a boost with a rotation | γ₀γ₁γ₂γ₃, I² = −1 |
+| those of 3-D PGA: a screw motion, a turn about an axis with a shift along it | e₀e₁e₂e₃, I² = 0 |
+| every element of 3-D space | e₁e₂e₃, I² = −1 |
+
+```cpp
+using angle = id<"[-4..4] 1/1024 round_half_away">;
+math::exp(angle{1} * (e1 * e2) + angle{0.5} * (e3 * e4));   // a part of e1·e2·e3·e4 too
+```
+
+The result has the blades of the argument and of their products with I. For any other
+argument, such as e₁e₂ + e₃e₄ + e₅e₆, `exp` is a deleted overload that says so. These
+arguments have no fast path: a call takes 8,000 to 14,000 cycles, where a quaternion's
+takes 170. The parts may carry blades and `rad`, nothing physical.
 
 The output is chosen [as for the scalar
 functions](../guide/math.md#choosing-the-output-grid):
@@ -213,8 +231,8 @@ engine](math-engine.md#how-it-works) is, so they are the same in every build.
 
 ## log and sqrt
 
-`math::log(x)` and `math::sqrt(x)` take what `exp` takes, and also round every part
-once. With x = s + y and z = −y·y:
+`math::log(x)` and `math::sqrt(x)` take an argument whose non-scalar parts anticommute,
+and also round every part once. With x = s + y and z = −y·y:
 
 ```text
 log x = ½·log(s² + z) + y·atan2(√z, s)/√z     for z > 0 (complex, quaternions, rotors)
@@ -262,8 +280,8 @@ auto r  = v * i;                     // -1 m·e₁ + 2 m·e₂: a quarter turn
   together, as everywhere in the units. A blade spelled by its basis vectors
   uses one per vector, so m·e₁·e₂·e₃·e₄·e₅ fits, and CGA's pseudoscalar times
   N·m does not.
-- **`exp`, `log` and `sqrt` are the only functions,** and the non-scalar parts of
-  their argument must anticommute.
+- **`exp`, `log` and `sqrt` are the only functions.** The non-scalar parts of the
+  argument must anticommute, for `exp` up to one blade ([above](#exp)).
 - **No hooks on whole multivectors.** num's store hooks (`on_wrap`, …) and
   the algorithms on quantities work on the parts, not on a whole multivector.
 - **Compile time.** Each multivector operation forms its result type part by

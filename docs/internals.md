@@ -408,4 +408,4 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `units/detail/unit_grammar.hpp` | the grammar of a unit's text and the units a text may name (found by reflection in `q::units`) |
 | `units/detail/unit_key.hpp` | a quantity's type as text: its unit, kind and origin read where the type is named, written back canonically |
 | `units/detail/unit_text.hpp` | a quantity read from text: the unit it names and the exact factor into the quantity's (`units/io.hpp`) |
-| `units/detail/geoalg_exp.hpp`, `geoalg_log.hpp` | `math::exp`, `log` and `sqrt` of a multivector, each part rounded once (`units/math.hpp`) |
+| `units/detail/geoalg_exp.hpp`, `geoalg_exp_center.hpp`, `geoalg_log.hpp` | `math::exp` (the second where parts commute), `log` and `sqrt` of a multivector, each part rounded once (`units/math.hpp`) |

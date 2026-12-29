@@ -28,7 +28,7 @@ list(
 # LIBQ_PART: these are "math" (with accuracy and certify below), dynid is in "programs" (the shortest part), every
 # other test is "tests", so a new test file runs in CI without being named here.
 set(LIBQ_MATH_TESTS
-    "/(geoalg|geoalg_exp|geoalg_wide|math|math_engine|math_instrument)\\.test\\.cpp$"
+    "/(geoalg|geoalg_exp|geoalg_exp_center|geoalg_wide|math|math_engine|math_instrument)\\.test\\.cpp$"
 )
 if(LIBQ_PART STREQUAL "math")
     list(FILTER LIBQ_TEST_SOURCES INCLUDE REGEX "${LIBQ_MATH_TESTS}")

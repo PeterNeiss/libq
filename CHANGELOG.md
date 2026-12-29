@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- `math::exp` of a multivector takes parts that commute, where one blade commutes with every part and is the product
+  of each two others that do: rotations of two planes in 4-D space, a boost with a rotation, screw motions, and every
+  element of 3-D space. Each part is correctly rounded.
+
+### Fixed
+
+- `constexpr auto r = math::exp<C>(0.5_q * i + 0.25_q * j)`, a function of a multivector whose coefficients are
+  constants, did not compile in constant evaluation.
+
 ## 0.18.0 — 2026-12-28
 
 `dynid` is a number whose type is read at run time, from a configuration file for example, and that behaves as the `id`
