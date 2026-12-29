@@ -49,6 +49,16 @@ public import Libq.Hyperbolic
 public import Libq.HypCore
 public import Libq.GaExpCore
 public import Libq.GaExpQuick
+public import Libq.GaRootCore
+public import Libq.GaLogCore
+public import Libq.GaExpDouble
+public import Libq.GaExpDoubleKernel
+public import Libq.GaExpDoubleMany
+public import Libq.GaExpDoubleCall
+public import Libq.GaExpPair
+public import Libq.GaExpPairKernel
+public import Libq.GaExpPairMany
+public import Libq.GaExpPairCall
 public import Libq.GaLogQuick
 public import Libq.DDHyp
 public import Libq.HypCall
@@ -230,6 +240,34 @@ public import Libq.PiArc
 #guard_msgs in
 #print axioms Libq.gaExpCore_holds
 
+/-- info: 'Libq.gaRootCore_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaRootCore_holds
+
+/-- info: 'Libq.gaRootPrincipal_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaRootPrincipal_holds
+
+/-- info: 'Libq.gaRoot_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaRoot_sq
+
+/-- info: 'Libq.gaLogScalar_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLogScalar_holds
+
+/-- info: 'Libq.gaLogBlade_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLogBlade_holds
+
+/-- info: 'Libq.gaLogPrincipal_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLogPrincipal_holds
+
+/-- info: 'Libq.gaLog_exp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaLog_exp
+
 /-- info: 'Libq.gaQuick_near' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.gaQuick_near
@@ -269,6 +307,22 @@ public import Libq.PiArc
 /-- info: 'Libq.quickSquares_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Libq.quickSquares_rel
+
+/-- info: 'Libq.gaPartD_proved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaPartD_proved
+
+/-- info: 'Libq.gaPass_decides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaPass_decides
+
+/-- info: 'Libq.gaPartP_proved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaPartP_proved
+
+/-- info: 'Libq.gaPairPass_decides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Libq.gaPairPass_decides
 
 /-- info: 'Libq.someBuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
