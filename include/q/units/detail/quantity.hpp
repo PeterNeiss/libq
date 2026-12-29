@@ -365,7 +365,10 @@ namespace q
     {
       return [&q, f = std::forward<F>(f)](auto&, auto&& over) mutable -> decltype(auto)
       {
-        return f(q, make_quantity<Q::reference>(std::forward<decltype(over)>(over)));
+        if constexpr (quantity_like<decltype(over)>)
+          return f(q, std::forward<decltype(over)>(over));
+        else
+          return f(q, make_quantity<Q::reference>(std::forward<decltype(over)>(over)));
       };
     }
 
@@ -394,7 +397,8 @@ namespace q
                               requires std::invocable<Op, decltype(n.on_error(ec)), const V&>;
                             };
     template <class Rep>
-    concept step_needs_channel = num_like<Rep> && notch_of<Rep> != 0 && !requires(Rep& n) { ++n; };
+    concept step_needs_channel =
+      carries_number<Rep> && notch_of<carried_number_t<Rep>> != 0 && !requires(Rep& n) { ++n; };
 
     // The compound ops of a quantity and of its action ref (the quantity undefines the macro):
     // the number target (of type Num) op= the other quantity's number in this unit (+=, -=, %=),
@@ -466,10 +470,14 @@ namespace q
       Q& operator=(const QR2&) = delete (LIBQ_WHY_never);
       LIBQ_UNITS_COMPOUND(Q, Ref, NumRef, Self)
     };
-    template <class Q, class Ref>
-    constexpr auto make_action_ref(Q& q, Ref&& r)
+    // A reference's kind as a value.
+    template <reference R>
+    consteval auto kind_tag_of()
     {
-      return quantity_action_ref<Q, std::remove_cvref_t<Ref>>{q, std::forward<Ref>(r)};
+      if constexpr (has(R.kind()))
+        return kind_t<R.kind()>{};
+      else
+        return kind_expr{R.derived(), dimension_of<R.unit()>()};
     }
 
     // Where a quantity keeps its number (and a point its quantity). A point number (5_q, 1.8288_q)
@@ -482,10 +490,10 @@ namespace q
       constexpr public_member() = default;
       constexpr explicit public_member(const T& v) : Value(v) {}
     };
-    template <class T, class Owner>
+    template <class T>
     class private_member
     {
-      friend Owner;
+    protected:
       T Value;
 
     public:
@@ -495,21 +503,140 @@ namespace q
     };
     template <key K, class T>
     using member_holder =
-      std::conditional_t<key_grid<K>.Lower == key_grid<K>.Upper, public_member<T>, private_member<T, id<K>>>;
+      std::conditional_t<key_grid<K>.Lower == key_grid<K>.Upper, public_member<T>, private_member<T>>;
+
+    // What id<K> does alike as a quantity, which holds a number, and as a point, which holds a quantity:
+    // T's own member on the value held, and the result in id<K>'s kind.
+    // Ref: its one-shot store (quantity_action_ref, point_action_ref).
+    template <key K, class T, template <class, class> class Ref>
+    struct lifted_members : member_holder<K, T>
+    {
+    private:
+      using holder = member_holder<K, T>;
+      using Self   = id<K>;
+      constexpr Self&       self() { return static_cast<Self&>(*this); }
+      constexpr const Self& self() const { return static_cast<const Self&>(*this); }
+      template <class R>
+      constexpr auto ref(R&& r)
+      {
+        return Ref<Self, std::remove_cvref_t<R>>{self(), std::forward<R>(r)};
+      }
+
+    protected:
+      using holder::Value;
+
+    public:
+      using holder::holder;
+
+      // One notch of the number up or down, as on a num, under its policy.
+      constexpr Self& operator++()
+        requires requires(T& v) { ++v; }
+      {
+        ++Value;
+        return self();
+      }
+      constexpr Self& operator--()
+        requires requires(T& v) { --v; }
+      {
+        --Value;
+        return self();
+      }
+      constexpr Self operator++(int)
+        requires requires(T& v) { ++v; }
+      {
+        Self old{self()};
+        ++Value;
+        return old;
+      }
+      constexpr Self operator--(int)
+        requires requires(T& v) { --v; }
+      {
+        Self old{self()};
+        --Value;
+        return old;
+      }
+#define LIBQ_UNITS_WHY_step                                                                                        \
+  "units: ++ and -- may step out of this quantity's number - use a clamp or wrap number, q.on_error(ec) += step, " \
+  "or iterate with a cursor"
+      Self& operator++() requires step_needs_channel<T> = delete (LIBQ_UNITS_WHY_step);
+      Self& operator--() requires step_needs_channel<T> = delete (LIBQ_UNITS_WHY_step);
+      Self  operator++(int) requires step_needs_channel<T> = delete (LIBQ_UNITS_WHY_step);
+      Self  operator--(int) requires step_needs_channel<T> = delete (LIBQ_UNITS_WHY_step);
+#undef LIBQ_UNITS_WHY_step
+
+      // step(), from_step(i): the number's count of notches above Lower, and back, as on a num: a value where every i is
+      // a step of the type, else a std::expected of it; a flag may follow (from_step(i, clamp)).
+      [[nodiscard]] constexpr auto step() const noexcept
+        requires requires(const T& v) { v.step(); }
+      {
+        return Value.step();
+      }
+      template <class I, class... Pol>
+        requires(sizeof...(Pol) <= 1) && requires(const I& i, Pol&&... pol) { T::from_step(i, pol...); }
+      [[nodiscard]] static constexpr auto from_step(const I& i, Pol&&... pol)
+      {
+        return lift_to<Self>(T::from_step(i, std::forward<Pol>(pol)...));
+      }
+
+      // *t of a cursor (cursor<Q, Step>): its value on Q's grid without the end, as on a num cursor.
+      [[nodiscard]] constexpr auto operator*() const
+        requires requires(const T& v) { *v; }
+      {
+        return carrier<Self>::make(*carrier<Self>::number_of(self()));
+      }
+
+      // A store with a hook, as on a num: q.on_wrap(f) += d calls f(q, carry) when the sum wraps. Stores take quantities
+      // (a point's = a point); f gets the quantity or point, then the carry (a count of periods), the overshoot
+      // (a quantity) or the error.
+      template <class F>
+      [[nodiscard]] constexpr auto on_wrap(F&& f)
+      {
+        return ref(Value.on_wrap(on_quantity(self(), std::forward<F>(f))));
+      }
+      template <class F>
+      [[nodiscard]] constexpr auto on_clamp(F&& f)
+      {
+        return ref(Value.on_clamp(on_quantity_clamp(self(), std::forward<F>(f))));
+      }
+      template <class F>
+        requires(!std::same_as<std::remove_cvref_t<F>, error> && !std::same_as<std::remove_cvref_t<F>, error_set>)
+      [[nodiscard]] constexpr auto on_error(F&& f)
+      {
+        return ref(Value.on_error(on_quantity(self(), std::forward<F>(f))));
+      }
+
+      // A store under other flags, as num's with(clamp): =, += and -= take quantities, *= and /= numbers.
+      // on_error(ec) sets ec on a failure; a flag may follow, on_error(ec, round_floor).
+      template <store_flags Pol>
+      [[nodiscard]] constexpr auto with(Pol&& pol) &
+      {
+        return ref(Value.with(pol));
+      }
+      template <class E, class... Pol>
+        requires(std::same_as<E, error> || std::same_as<E, error_set>) && optional_flags<Pol...>
+      [[nodiscard]] constexpr auto on_error(E& e, Pol&&... pol)
+      {
+        return ref(Value.on_error(e, pol...));
+      }
+      template <policy_flag F>
+      void with() const = delete (LIBQ_WHY_flag_argument);
+      template <policy_flag F, class E>
+      void on_error(E&) = delete (LIBQ_WHY_flag_argument);
+    };
   } // namespace detail
 
   // A quantity, id<"[0..100] [km/h]">: a number Rep (a num, the key's grid and policy)
   // of the reference R (the key's unit and kind).
   template <key K>
     requires detail::quantity_id_key<K>
-  struct id<K> : public detail::member_holder<K, detail::key_rep<K>>
+  struct id<K> : public detail::lifted_members<K, detail::key_rep<K>, detail::quantity_action_ref>
   {
   private:
     static constexpr q::reference R{detail::key_reference<K>};
     using Rep = detail::key_rep<K>;
 
     static_assert(!R.unit().Scale.Ratio.negative() && !R.unit().Scale.Ratio.is_zero(), LIBQ_UNITS_WHY_SIGN);
-    using holder = detail::member_holder<K, Rep>;
+    using holder = detail::lifted_members<K, Rep, detail::quantity_action_ref>;
     using holder::Value;
 
   public:
@@ -519,13 +646,7 @@ namespace q
     static constexpr q::dimension  dimension = dimension_of<R.unit()>();
     // The kind as a value: its tag for a named kind (isq::height), else the expression of its recipe.
     // Compare with ==: q.kind == isq::length.
-    static constexpr auto kind = []
-    {
-      if constexpr (detail::has(R.kind()))
-        return kind_t<R.kind()>{};
-      else
-        return detail::kind_expr{R.derived(), dimension_of<R.unit()>()};
-    }();
+    static constexpr auto kind = detail::kind_tag_of<R>();
 
     constexpr id() = default;
 
@@ -694,101 +815,6 @@ namespace q
     id& operator%=(const QR2&) = delete (
       "units: the divisor's grid holds 0, or the remainder may miss this quantity's number - report it with "
       "q.on_error(ec) %= d, or give the divisor a grid without 0");
-
-    // One notch of the number up or down, as on a num, under Rep's policy.
-    constexpr id& operator++()
-      requires requires(Rep& n) { ++n; }
-    {
-      ++Value;
-      return *this;
-    }
-    constexpr id& operator--()
-      requires requires(Rep& n) { --n; }
-    {
-      --Value;
-      return *this;
-    }
-    constexpr id operator++(int)
-      requires requires(Rep& n) { ++n; }
-    {
-      id old{*this};
-      ++Value;
-      return old;
-    }
-    constexpr id operator--(int)
-      requires requires(Rep& n) { --n; }
-    {
-      id old{*this};
-      --Value;
-      return old;
-    }
-#define LIBQ_UNITS_WHY_step                                                                                        \
-  "units: ++ and -- may step out of this quantity's number - use a clamp or wrap number, q.on_error(ec) += step, " \
-  "or iterate with a cursor"
-    id& operator++() requires detail::step_needs_channel<Rep> = delete (LIBQ_UNITS_WHY_step);
-    id& operator--() requires detail::step_needs_channel<Rep> = delete (LIBQ_UNITS_WHY_step);
-    id  operator++(int) requires detail::step_needs_channel<Rep> = delete (LIBQ_UNITS_WHY_step);
-    id  operator--(int) requires detail::step_needs_channel<Rep> = delete (LIBQ_UNITS_WHY_step);
-#undef LIBQ_UNITS_WHY_step
-
-    // step(), from_step(i): the number's count of notches above Lower, and back, as on a num:
-    // Q where every i is a step of Q, else a std::expected<Q, error>; a flag may follow (from_step(i, clamp)).
-    [[nodiscard]] constexpr auto step() const noexcept
-      requires requires(const Rep& n) { n.step(); }
-    {
-      return Value.step();
-    }
-    template <class I, class... Pol>
-      requires(sizeof...(Pol) <= 1) && requires(const I& i, Pol&&... pol) { Rep::from_step(i, pol...); }
-    [[nodiscard]] static constexpr auto from_step(const I& i, Pol&&... pol)
-    {
-      return detail::lift_to<id>(Rep::from_step(i, std::forward<Pol>(pol)...));
-    }
-
-    // *t of a quantity cursor (cursor<Q, Step>):
-    // its value as a quantity of Q's grid without the end, as on a num cursor.
-    [[nodiscard]] constexpr auto operator*() const
-      requires requires(const Rep& n) { *n; }
-    {
-      return detail::make_quantity<R>(*Value);
-    }
-
-    // A store with a hook, as on a num: q.on_wrap(f) += d calls f(q, carry) when the sum wraps. Stores take quantities;
-    // f gets the quantity, then the carry (a count of periods), the overshoot (a quantity) or the error.
-    template <class F>
-    [[nodiscard]] constexpr auto on_wrap(F&& f)
-    {
-      return detail::make_action_ref(*this, Value.on_wrap(detail::on_quantity(*this, std::forward<F>(f))));
-    }
-    template <class F>
-    [[nodiscard]] constexpr auto on_clamp(F&& f)
-    {
-      return detail::make_action_ref(*this, Value.on_clamp(detail::on_quantity_clamp(*this, std::forward<F>(f))));
-    }
-    template <class F>
-      requires(!std::same_as<std::remove_cvref_t<F>, error>)
-    [[nodiscard]] constexpr auto on_error(F&& f)
-    {
-      return detail::make_action_ref(*this, Value.on_error(detail::on_quantity(*this, std::forward<F>(f))));
-    }
-
-    // A store under other flags, as num's with(clamp): its =, += and -= take quantities, *= and /= numbers.
-    // on_error(ec) sets ec on a failure; a flag may follow, on_error(ec, round_floor).
-    template <q::detail::store_flags Pol>
-    [[nodiscard]] constexpr auto with(Pol&& pol) &
-    {
-      return detail::make_action_ref(*this, Value.with(pol));
-    }
-    template <class E, class... Pol>
-      requires(std::same_as<E, error> || std::same_as<E, error_set>) && q::detail::optional_flags<Pol...>
-    [[nodiscard]] constexpr auto on_error(E& e, Pol&&... pol)
-    {
-      return detail::make_action_ref(*this, Value.on_error(e, pol...));
-    }
-    template <policy_flag F>
-    void with() const = delete (LIBQ_WHY_flag_argument);
-    template <policy_flag F, class E>
-    void on_error(E&) = delete (LIBQ_WHY_flag_argument);
 
     // Rep's try_make of a number and its unit, with flags for the store:
     // Q::try_make(12.5, si::metre, clamp), an expected quantity.
@@ -1106,24 +1132,17 @@ namespace q
 
   // min, max and midpoint of two quantities of one kind, in their common unit as + takes it;
   // the number is num's min, max or midpoint (exact).
-  template <quantity_like QA, quantity_like QB>
-    requires detail::summable<QA, QB, '<'>
-  [[nodiscard]] constexpr auto min(const QA& a, const QB& b)
-  {
-    return detail::common_quantity(a, b, [](const auto& x, const auto& y) { return q::min(x, y); });
+#define LIBQ_UNITS_SUM_FN(name, Op)                                                         \
+  template <quantity_like QA, quantity_like QB>                                             \
+    requires detail::summable<QA, QB, Op>                                                   \
+  [[nodiscard]] constexpr auto name(const QA& a, const QB& b)                               \
+  {                                                                                         \
+    return detail::common_quantity(a, b, [](const auto& x, const auto& y) { return q::name(x, y); }); \
   }
-  template <quantity_like QA, quantity_like QB>
-    requires detail::summable<QA, QB, '<'>
-  [[nodiscard]] constexpr auto max(const QA& a, const QB& b)
-  {
-    return detail::common_quantity(a, b, [](const auto& x, const auto& y) { return q::max(x, y); });
-  }
-  template <quantity_like QA, quantity_like QB>
-    requires detail::summable<QA, QB, '+'>
-  [[nodiscard]] constexpr auto midpoint(const QA& a, const QB& b)
-  {
-    return detail::common_quantity(a, b, [](const auto& x, const auto& y) { return q::midpoint(x, y); });
-  }
+  LIBQ_UNITS_SUM_FN(min, '<')
+  LIBQ_UNITS_SUM_FN(max, '<')
+  LIBQ_UNITS_SUM_FN(midpoint, '+')
+#undef LIBQ_UNITS_SUM_FN
 
   // A dimensionless quantity that is a plain number (5 %, 2 one, i * i: no kind, no pi, no blade) meets numbers.
   // A comparison needs no grid: any number a num compares with, against the quantity's value in unit one
@@ -1682,42 +1701,33 @@ namespace q
   // mod(a, b, args...) of two quantities of one kind, in their common unit as + takes it,
   // and div of two quantities (the units divide) or of a quantity and a number (the number scales):
   // num's free arithmetic on the numbers, with its per-call policy, flag or error&.
-#define LIBQ_UNITS_SUM_FN(name)                                                                           \
-  template <quantity_like QA, quantity_like QB, class... Args>                                            \
-    requires detail::common_rescalable<QA, QB>                                                            \
-          && requires(const detail::common_number_t<QA, QB>& x, const detail::common_number_t<QB, QA>& y, \
-                      Args&&... args) { q::name(x, y, std::forward<Args>(args)...); }                     \
-  [[nodiscard]] constexpr auto name(const QA& a, const QB& b, Args&&... args)                             \
-  {                                                                                                       \
-    return detail::common_quantity(                                                                       \
-      a, b, [&](const auto& x, const auto& y) { return q::name(x, y, std::forward<Args>(args)...); });    \
+  template <quantity_like QA, quantity_like QB, class... Args>
+    requires detail::common_rescalable<QA, QB>
+          && requires(const detail::common_number_t<QA, QB>& x,
+                      const detail::common_number_t<QB, QA>& y,
+                      Args&&... args) { q::mod(x, y, std::forward<Args>(args)...); }
+  [[nodiscard]] constexpr auto mod(const QA& a, const QB& b, Args&&... args)
+  {
+    return detail::common_quantity(
+      a, b, [&](const auto& x, const auto& y) { return q::mod(x, y, std::forward<Args>(args)...); });
   }
-  LIBQ_UNITS_SUM_FN(mod)
-#undef LIBQ_UNITS_SUM_FN
-
-#define LIBQ_UNITS_PRODUCT_FN(name, sign)                                                                     \
-  template <int&... Barrier, quantity_like QA, quantity_like QB, class... Args>                               \
-    requires requires(const typename QA::rep& x, const typename QB::rep& y, Args&&... args) {                 \
-      q::name(x, y, std::forward<Args>(args)...);                                                             \
-    }                                                                                                         \
-  [[nodiscard]] constexpr auto name(const QA& a, const QB& b, Args&&... args)                                 \
-  {                                                                                                           \
-    constexpr q::reference A{QA::reference};                                                                  \
-    constexpr q::reference B{QB::reference};                                                                  \
-    return detail::make_quantity<detail::product_v<A, B, sign>>(                                    \
-      q::name(q::detail::value_of(a), q::detail::value_of(b), std::forward<Args>(args)...));                  \
-  }                                                                                                           \
-  template <int&... Barrier, quantity_like QA, num_like V, class... Args>                                     \
-    requires requires(const typename QA::rep& x, const V& y, Args&&... args) {                                \
-      q::name(x, y, std::forward<Args>(args)...);                                                             \
-    }                                                                                                         \
-  [[nodiscard]] constexpr auto name(const QA& a, const V& v, Args&&... args)                                  \
-  {                                                                                                           \
-    constexpr q::reference A{QA::reference};                                                                  \
-    return detail::make_quantity<A>(q::name(q::detail::value_of(a), v, std::forward<Args>(args)...));         \
+  template <int&... Barrier, quantity_like QA, quantity_like QB, class... Args>
+    requires requires(const typename QA::rep& x, const typename QB::rep& y, Args&&... args) {
+      q::div(x, y, std::forward<Args>(args)...);
+    }
+  [[nodiscard]] constexpr auto div(const QA& a, const QB& b, Args&&... args)
+  {
+    return detail::make_quantity<detail::product_v<QA::reference, QB::reference, -1>>(
+      q::div(q::detail::value_of(a), q::detail::value_of(b), std::forward<Args>(args)...));
   }
-  LIBQ_UNITS_PRODUCT_FN(div, -1)
-#undef LIBQ_UNITS_PRODUCT_FN
+  template <int&... Barrier, quantity_like QA, num_like V, class... Args>
+    requires requires(const typename QA::rep& x, const V& y, Args&&... args) {
+      q::div(x, y, std::forward<Args>(args)...);
+    }
+  [[nodiscard]] constexpr auto div(const QA& a, const V& v, Args&&... args)
+  {
+    return detail::make_quantity<QA::reference>(q::div(q::detail::value_of(a), v, std::forward<Args>(args)...));
+  }
 
   // A number over a quantity, as the operator. (The leading int&... takes no argument:
   // div<C>(a, b) is the named form above.)
@@ -1750,38 +1760,6 @@ namespace q
   LIBQ_UNITS_HOOK_DELETED(divmod)
 #undef LIBQ_UNITS_HOOK_DELETED
 } // namespace q
-
-// std::hash and std::numeric_limits of a quantity: its number's, the limits as quantities in its unit.
-template <q::quantity_like Q>
-struct std::hash<Q>
-{
-  constexpr std::size_t operator()(const Q& q) const noexcept
-  {
-    return std::hash<typename Q::rep>{}(q::detail::value_of(q));
-  }
-};
-
-template <q::quantity_like Q>
-struct std::numeric_limits<Q> : std::numeric_limits<typename Q::rep>
-{
-private:
-  using N = std::numeric_limits<typename Q::rep>;
-
-public:
-  static constexpr Q min() noexcept { return q::detail::quantity_access::make<Q>(N::min()); }
-  static constexpr Q max() noexcept { return q::detail::quantity_access::make<Q>(N::max()); }
-  static constexpr Q lowest() noexcept { return q::detail::quantity_access::make<Q>(N::lowest()); }
-  static constexpr Q epsilon() noexcept
-    requires requires { N::epsilon(); }
-  {
-    return q::detail::quantity_access::make<Q>(N::epsilon());
-  }
-  static constexpr Q round_error() noexcept
-    requires requires { N::round_error(); }
-  {
-    return q::detail::quantity_access::make<Q>(N::round_error());
-  }
-};
 
 // A cursor over a quantity or a point is a bidirectional iterator, as one over a num is (id/detail/core.hpp).
 namespace q::detail

@@ -102,24 +102,19 @@ namespace q
         return Self;
       }
     };
-    template <class P, class Ref>
-    constexpr auto make_point_ref(P& p, Ref&& r)
-    {
-      return point_action_ref<P, std::remove_cvref_t<Ref>>{p, std::forward<Ref>(r)};
-    }
   } // namespace detail
 
   template <key K>
     requires detail::origin_key<K>
   struct id<K>
-    : public detail::member_holder<K, detail::point_quantity_t<K>>
+    : public detail::lifted_members<K, detail::point_quantity_t<K>, detail::point_action_ref>
   {
   private:
     static constexpr q::reference R{detail::key_reference<K>};
     static constexpr origin_ref     O{detail::key_origin<K>};
     using Rep    = detail::key_rep<K>;
     using Q      = detail::point_quantity_t<K>;
-    using holder = detail::member_holder<K, Q>;
+    using holder = detail::lifted_members<K, Q, detail::point_action_ref>;
     using holder::Value; // the quantity from the origin
 
     static_assert(!R.unit().Scale.Ratio.negative() && !R.unit().Scale.Ratio.is_zero(), LIBQ_UNITS_WHY_SIGN);
@@ -193,84 +188,6 @@ namespace q
       "units: a point from a number takes the point's own unit - write point<u>(v) and check it with exact_cast<P>(p)");
     template <class V>
     static void try_make(const V&) = delete ("units: a number alone has no unit - write P::try_make(v, u)");
-
-    // A store with a hook, as on a quantity: p.on_wrap(f) += d. f gets the point, then the carry (a count of periods),
-    // the overshoot (a quantity) or the error.
-    template <class F>
-    [[nodiscard]] constexpr auto on_wrap(F&& f)
-    {
-      return detail::make_point_ref(*this, Value.on_wrap(detail::on_quantity(*this, std::forward<F>(f))));
-    }
-    template <class F>
-    [[nodiscard]] constexpr auto on_clamp(F&& f)
-    {
-      return detail::make_point_ref(*this, Value.on_clamp(detail::on_quantity(*this, std::forward<F>(f))));
-    }
-    template <class F>
-      requires(!std::same_as<std::remove_cvref_t<F>, error> && !std::same_as<std::remove_cvref_t<F>, error_set>)
-    [[nodiscard]] constexpr auto on_error(F&& f)
-    {
-      return detail::make_point_ref(*this, Value.on_error(detail::on_quantity(*this, std::forward<F>(f))));
-    }
-    // A store that reports into an error& or an error_set, with flags for it: p.on_error(ec, round_floor) = p2.
-    template <class E, class... Pol>
-      requires(std::same_as<E, error> || std::same_as<E, error_set>) && detail::optional_flags<Pol...>
-    [[nodiscard]] constexpr auto on_error(E& e, Pol&&... pol)
-    {
-      return detail::make_point_ref(*this, Value.on_error(e, pol...));
-    }
-    // A store under the type's policy plus the flags: p.with(clamp) = p2, p.with(wrap) += d.
-    template <detail::store_flags Pol>
-    [[nodiscard]] constexpr auto with(Pol&& pol) &
-    {
-      return detail::make_point_ref(*this, Value.with(pol));
-    }
-
-    // The count of notches above Lower, and back, as on the quantity.
-    [[nodiscard]] constexpr auto step() const noexcept
-      requires requires(const Q& q) { q.step(); }
-    {
-      return Value.step();
-    }
-    template <class I, class... Pol>
-      requires(sizeof...(Pol) <= 1) && requires(const I& i, Pol&&... pol) { Q::from_step(i, pol...); }
-    [[nodiscard]] static constexpr auto from_step(const I& i, Pol&&... pol)
-    {
-      return detail::lift_to<id>(Q::from_step(i, std::forward<Pol>(pol)...));
-    }
-
-    // One notch up or down, and a cursor's value, as on the quantity.
-    constexpr id& operator++()
-      requires requires(Q& q) { ++q; }
-    {
-      ++Value;
-      return *this;
-    }
-    constexpr id& operator--()
-      requires requires(Q& q) { --q; }
-    {
-      --Value;
-      return *this;
-    }
-    constexpr id operator++(int)
-      requires requires(Q& q) { ++q; }
-    {
-      id old{*this};
-      ++Value;
-      return old;
-    }
-    constexpr id operator--(int)
-      requires requires(Q& q) { --q; }
-    {
-      id old{*this};
-      --Value;
-      return old;
-    }
-    [[nodiscard]] constexpr auto operator*() const
-      requires requires(const Q& q) { *q; }
-    {
-      return detail::make_point<O>(*Value);
-    }
 
     // The quantity from this point's origin, or from another one.
     [[nodiscard]] constexpr const Q& quantity_from_origin() const noexcept { return Value; }
@@ -539,27 +456,38 @@ namespace q
 #undef LIBQ_UNITS_POINT_OP
 } // namespace q
 
-// std::hash and std::numeric_limits of a point: its quantity's. The limits are points;
-// the steps between values (epsilon, round_error) are quantities.
-template <q::point_like P>
-struct std::hash<P>
+// std::hash and std::numeric_limits of a quantity or a point: its number's, the limits as values in its unit,
+// the steps between values (epsilon, round_error) as quantities.
+template <q::detail::quantity_or_point T>
+struct std::hash<T>
 {
-  constexpr std::size_t operator()(const P& p) const noexcept
+  constexpr std::size_t operator()(const T& x) const noexcept
   {
-    return std::hash<typename P::quantity_type>{}(p.quantity_from_origin());
+    return std::hash<typename T::rep>{}(q::detail::carrier<T>::number_of(x));
   }
 };
 
-template <q::point_like P>
-struct std::numeric_limits<P> : std::numeric_limits<typename P::quantity_type>
+template <q::detail::quantity_or_point T>
+struct std::numeric_limits<T> : std::numeric_limits<typename T::rep>
 {
 private:
-  using N = std::numeric_limits<typename P::quantity_type>;
+  using N       = std::numeric_limits<typename T::rep>;
+  using carrier = q::detail::carrier<T>;
 
 public:
-  static constexpr P min() noexcept { return P{N::min()}; }
-  static constexpr P max() noexcept { return P{N::max()}; }
-  static constexpr P lowest() noexcept { return P{N::lowest()}; }
+  static constexpr T min() noexcept { return carrier::make(N::min()); }
+  static constexpr T max() noexcept { return carrier::make(N::max()); }
+  static constexpr T lowest() noexcept { return carrier::make(N::lowest()); }
+  static constexpr auto epsilon() noexcept
+    requires requires { N::epsilon(); }
+  {
+    return carrier::difference(N::epsilon());
+  }
+  static constexpr auto round_error() noexcept
+    requires requires { N::round_error(); }
+  {
+    return carrier::difference(N::round_error());
+  }
 };
 
 #endif // LIBQ_UNITS_DETAIL_POINT_HPP

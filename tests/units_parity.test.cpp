@@ -178,6 +178,10 @@ std::vector<std::string> function_names() {
                 if (!std::meta::identifier_of(m).starts_with("__"))
                     names.emplace_back(std::meta::identifier_of(m));
     }
+    if constexpr (Members) // (a quantity and a point have the members they share from a base)
+        template for (constexpr auto b : std::define_static_array(
+                          std::meta::bases_of(std::meta::dealias(Scope), std::meta::access_context::current())))
+            names.append_range(function_names<std::meta::type_of(b), true>());
     std::ranges::sort(names);
     names.erase(std::ranges::unique(names).begin(), names.end());
     return names;
