@@ -187,7 +187,7 @@ void double_sweep() {
         const double u = static_cast<double>(next() >> 11) * 0x1p-53;
         each((u - 0.5) * 2400.0);
         each((u - 0.5) * 9.0e18);
-        each((u - 0.5) * 1e13); // past double_slot_reach for some grids
+        each((u - 0.5) * 1e13); // past the reach of some kernels
     }
     // around the limits, a period away, and at both ends of double
     for (const double limit : {-1000.0, -180.0, -1.0 / 3, 179.999, 179.9995, 180.0, 10.0 / 3, 3.5, 540.0, 1e17, 0x1p63,

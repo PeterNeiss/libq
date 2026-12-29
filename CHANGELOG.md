@@ -13,6 +13,13 @@
 
 - The Lean proofs cover every step of `exp`, `log` and `sqrt` of multivectors whose parts anticommute. One bound in
   `exp` was too small to be proved from 6 parts on, though no input is known that exceeds it. It is now the proved one.
+- Stores compile faster and to less code. Storing a `double` takes the compiler 5 to 13 times less work for each further
+  type, and such stores into 20 wrapping types are 16 KB of code (was 228). The example `money` is 30 % smaller,
+  `sensor_fusion` 72 %.
+- Some stores run faster, in cycles: a `double` that wraps onto 1/1000 16 (was 23), one onto steps of 1e-17 33 (45), an
+  integer onto steps of 60 8 (24), and a number onto a grid that lacks its value, with the error reported, 6 (164).
+  A single `long` that clamps takes 4 (3).
+- `conversion_overflows` and `conversion_rounds` of a `double` onto a grid with steps take 16 to 34 cycles (were 46 to 275).
 
 ### Fixed
 

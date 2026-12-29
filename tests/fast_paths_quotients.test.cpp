@@ -159,7 +159,7 @@ TEST(FastPathTest, doubles_next_to_ties_match_the_exact_store) {
 template <class L, policy_flag F>
 void fine_doubles() {
 #if LIBQ_HAS_INT128
-    static_assert(bd::fine_double_lattice<L>);
+    static_assert(bd::double_plan_of<grid_of<L>, round_half_even, false>.Kernel == bd::double_kernel::fine);
 #endif
     std::mt19937_64 gen{5};
     ties_of_doubles<L, F>();
