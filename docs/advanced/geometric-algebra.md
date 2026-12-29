@@ -231,8 +231,8 @@ engine](math-engine.md#how-it-works) is, so they are the same in every build.
 
 ## log and sqrt
 
-`math::log(x)` and `math::sqrt(x)` take an argument whose non-scalar parts anticommute,
-and also round every part once. With x = s + y and z = −y·y:
+`math::log(x)` and `math::sqrt(x)` take what `exp` takes, and also round every part
+once. With x = s + y and z = −y·y:
 
 ```text
 log x = ½·log(s² + z) + y·atan2(√z, s)/√z     for z > 0 (complex, quaternions, rotors)
@@ -246,6 +246,20 @@ negative complex number has its principal values, log(−r) = log r + π i and
 √(−r) = √r i. A negative quaternion scalar has no axis to turn about. Where the
 argument's type proves the domain, the result is plain, as for √ of any complex
 number; elsewhere it is a `std::expected` with `error::domain_error`.
+
+Where parts commute, the formulas hold with numbers u + v I, as for `exp`. Then each
+value a ± √−z of x takes the place of s ± √−z above, and none of them may be 0 for
+`log`, or lie on the negative real axis. With I² = −1 that axis is allowed: the result
+is the one with +I, so √−1 = I in 3-D space. `log` undoes `exp` as long as the angles
+of the planes add to less than π, and the root of such a motion is half of it. A call
+takes 11,000 to 32,000 cycles.
+
+```cpp
+using coef  = id<"[-4..4] 0x1p-30 round_half_away">;
+using angle = id<"[-2..2] 1/64">;
+auto r = math::exp<coef>(angle{0.5} * (e1 * e2) + angle{1.25} * (e3 * e4));
+math::log<per<1024>>(r);   // an expected: 0 + 0.5 e1·e2 + 1.25 e3·e4 + 0 e1·e2·e3·e4
+```
 
 ```cpp
 using part  = id<"[-4..4] 1/64 round_half_away">;
@@ -281,7 +295,7 @@ auto r  = v * i;                     // -1 m·e₁ + 2 m·e₂: a quarter turn
   uses one per vector, so m·e₁·e₂·e₃·e₄·e₅ fits, and CGA's pseudoscalar times
   N·m does not.
 - **`exp`, `log` and `sqrt` are the only functions.** The non-scalar parts of the
-  argument must anticommute, for `exp` up to one blade ([above](#exp)).
+  argument must anticommute, up to one blade ([above](#exp)).
 - **No hooks on whole multivectors.** num's store hooks (`on_wrap`, …) and
   the algorithms on quantities work on the parts, not on a whole multivector.
 - **Compile time.** Each multivector operation forms its result type part by

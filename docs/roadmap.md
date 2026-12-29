@@ -9,10 +9,10 @@ is a promise of a date; the [changelog](../CHANGELOG.md) records what has shippe
   ([limits](advanced/freestanding.md#limits)).
 - **Released compilers other than GCC 16** have no C++26 static reflection yet. An
   [experimental Clang](advanced/clang.md) with it compiles the library.
-- **`log` and `sqrt` where parts of a multivector commute.** They exist where the
-  non-scalar parts anticommute. `exp` also takes e₁e₂ + e₃e₄ and the like
-  ([geometric algebra](advanced/geometric-algebra.md#exp)), but no element of six or
-  more dimensions in general.
+- **`exp`, `log` and `sqrt` of any multivector.** They take arguments whose
+  non-scalar parts anticommute up to one blade
+  ([geometric algebra](advanced/geometric-algebra.md#exp)), so all of 3-D space and the
+  even elements of 4-D space, but not every element of four or more dimensions.
 - **Interval unions in the type**, such as [−1000, −1] ∪ [1, 1000], would make a
   division by a range around zero total. Every operator and predicate would have to
   handle them, so this waits for a use case.

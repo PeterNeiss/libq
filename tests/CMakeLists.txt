@@ -28,7 +28,7 @@ list(
 # LIBQ_PART: these are "math" (with accuracy and certify below), dynid is in "programs" (the shortest part), every
 # other test is "tests", so a new test file runs in CI without being named here.
 set(LIBQ_MATH_TESTS
-    "/(geoalg|geoalg_exp|geoalg_exp_center|geoalg_wide|math|math_engine|math_instrument)\\.test\\.cpp$"
+    "/(geoalg|geoalg_exp|geoalg_exp_center|geoalg_log_center|geoalg_wide|math|math_engine|math_instrument)\\.test\\.cpp$"
 )
 if(LIBQ_PART STREQUAL "math")
     list(FILTER LIBQ_TEST_SOURCES INCLUDE REGEX "${LIBQ_MATH_TESTS}")
@@ -41,7 +41,7 @@ endif()
 
 # These take 3 to 4.2 GB each to compile with the sanitizers, units and fast_paths_quotients 4.8. Four at a time pass the
 # 16 GB of a CI machine, so Ninja compiles fewer: one per 5 GB of the math tests, one per 8 GB of the others.
-set(LIBQ_HEAVY_TESTS "^(fast_paths_quotients|geoalg|geoalg_exp|geoalg_wide|math|math_engine|math_instrument|units)$")
+set(LIBQ_HEAVY_TESTS "^(fast_paths_quotients|geoalg|geoalg_exp|geoalg_log_center|geoalg_wide|math|math_engine|math_instrument|units)$")
 cmake_host_system_information(RESULT host_memory QUERY TOTAL_PHYSICAL_MEMORY)
 if(LIBQ_PART STREQUAL "math")
     math(EXPR heavy_jobs "${host_memory} / 5000")

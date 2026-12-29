@@ -63,7 +63,8 @@ namespace q::detail::gaexp
     template <std::size_t P>
     using number = num_t<std::tuple_element_t<P, DP>>;
 
-    // The blade I: the product of two parts that commute, or one of them; the first in blade order that serves.
+    // The blade I: the product of two parts that commute, or one of them; the last in blade order that serves,
+    // so that it is the same one for a type with fewer blades of the same algebra.
     static constexpr std::optional<dimension> found = []
     {
       std::optional<dimension> best;
@@ -87,7 +88,7 @@ namespace q::detail::gaexp
       };
       const auto offer = [&](const dimension& c)
       {
-        if (serves(c) && (!best || blade_less(c, *best)))
+        if (serves(c) && (!best || blade_less(*best, c)))
           best = c;
       };
       for (std::size_t i = 0; i < ND; ++i)
@@ -216,8 +217,6 @@ namespace q::detail::gaexp
       return s * (1 + 0x1p-40);
     }
     static constexpr double grow = lead + sum_of(1, true), null = sum_of(0, true);
-    static_assert(grow <= 700, "math::exp: e^x of the argument's type passes every double - bound its scalar part and "
-                               "the parts whose blades square to +1");
     static consteval double bound(const dimension& b)
     {
       int d{0};
@@ -232,19 +231,23 @@ namespace q::detail::gaexp
       return (d == 0 ? 1.0 : s * (1 + 0x1p-40)) * (grow == 0 ? 1.0 : exp_upper(grow));
     }
 
-    // x's parts over one denominator: n/Q with |n| < 2^NBits.
+    // x's parts over one denominator: n/Q with |n| < 2^NBits. Unit divides every value of every part;
+    // it is 0 where a part has neither a notch nor a single value.
+    template <class V>
+    static constexpr bool constant = lower_of<V> == upper_of<V>;
     static constexpr grid_number unit = []<std::size_t... P>(std::index_sequence<P...>)
     {
-      if constexpr (!(notched<typename C::template number<P>> && ...))
+      if constexpr (!((constant<typename C::template number<P>> || notched<typename C::template number<P>>) && ...))
         return grid_number{0};
       else
       {
         grid_number g{0};
-        for (const grid_number& n :
-             {notch_of<typename C::template number<P>>..., lower_of<typename C::template number<P>>...})
+        for (const grid_number& n : {(constant<typename C::template number<P>>
+                                        ? grid_number{0} : notch_of<typename C::template number<P>>)...,
+                                     lower_of<typename C::template number<P>>...})
           if (n != 0)
             g = g == 0 ? n : gcd(g, n);
-        return g;
+        return g == 0 ? grid_number{1} : g;
       }
     }(std::make_index_sequence<ND>{});
     static constexpr int QBits = []<std::size_t... P>(std::index_sequence<P...>)
@@ -266,6 +269,7 @@ namespace q::detail::gaexp
   template <class F>
   struct center_core
   {
+    using facts = F;
     static constexpr std::size_t E = F::E;
     using Z = wide_sint<E>;
     std::array<Z, F::ND> N; // x's parts against their canonical blades, over Q
@@ -622,10 +626,9 @@ namespace q::detail::gaexp
   };
 
   // One part of a core for the engine's driver: the precisions past the first, and the exact cases.
-  template <class F, center_part P, bool Neg>
+  template <class core, center_part P, bool Neg>
   struct center_one
   {
-    using core = center_core<F>;
     const core&          X;
     static constexpr int deep_extra = core::deep_extra;
     constexpr auto exact() const
@@ -642,11 +645,11 @@ namespace q::detail::gaexp
     }
   };
   // The first precision, whose values every part shares.
-  template <class F, center_part P, bool Neg, int W0>
+  template <class core, center_part P, bool Neg, int W0>
   struct center_first
   {
-    const center_core<F>&                              X;
-    const typename center_core<F>::template values<W0>& V;
+    const core&                              X;
+    const typename core::template values<W0>& V;
     template <int W>
     constexpr auto run() const
     {
@@ -654,11 +657,11 @@ namespace q::detail::gaexp
     }
   };
 
-  // The call onto CoDomain.
-  template <class Domain, class CoDomain>
+  // The call onto CoDomain; Facts has the bounds of the function's parts.
+  template <class Facts, class CoDomain>
   struct center_call
   {
-    using F  = center_domain<Domain>;
+    using F  = Facts;
     using CP = parts_t<CoDomain>;
     static constexpr std::size_t NC    = std::tuple_size_v<CP>;
     static constexpr auto        cdims = dims_of<CP>();
@@ -706,7 +709,7 @@ namespace q::detail::gaexp
     {
       using O = number<Q>;
       constexpr grid_number n{notch_of<O>};
-      static_assert(n != 0, "math::exp: each CoDomain part's grid has a notch");
+      static_assert(n != 0, "math::exp, log, sqrt: each CoDomain part's grid has a notch");
       const grid_number lim{grid_round<round_mode::ceil>(grid_number{F::bound(cdims[Q])} / n) * n};
       return grid{interval{lower_of<O> < -lim ? lower_of<O> : -lim, lim < upper_of<O> ? upper_of<O> : lim}, n};
     }
@@ -719,32 +722,33 @@ namespace q::detail::gaexp
                                    }(std::make_index_sequence<NC>{}))::type;
   };
 
-  template <class Domain, class CoDomain>
-  constexpr CoDomain center_run(const Domain& x)
+  // The parts of a function of x, whose values are in Core, onto CoDomain.
+  template <class Core, class CoDomain>
+  constexpr CoDomain center_store(const Core& core)
   {
-    using T = center_call<Domain, CoDomain>;
-    using F = typename T::F;
+    using F  = typename Core::facts;
+    using T  = center_call<F, CoDomain>;
     using CP = typename T::CP;
-    static_assert(T::covers, "math::exp: CoDomain must hold the scalar part, every blade of the argument, and those of "
-                             "their products with the blade that commutes with all of them");
+    static_assert(T::covers,
+                  "math::exp, log, sqrt: CoDomain must hold the scalar part, every blade of the argument, and those of "
+                  "their products with the blade that commutes with all of them");
     []<std::size_t... P>(std::index_sequence<P...>)
     {
       static_assert((plain_part<std::tuple_element_t<P, typename F::DP>>() && ...),
-                    "math::exp: the argument's parts are numbers times blades (rad allowed), with no other unit "
-                    "and no factor of pi");
+                    "math::exp, log, sqrt: the argument's parts are numbers times blades (rad allowed), with no other "
+                    "unit and no factor of pi");
     }(std::make_index_sequence<F::ND>{});
     constexpr int W0 = []<std::size_t... Q>(std::index_sequence<Q...>)
     {
       static_assert((plain_part<std::tuple_element_t<Q, CP>>() && ...),
-                    "math::exp: CoDomain's parts are numbers times blades, with no other unit");
+                    "math::exp, log, sqrt: CoDomain's parts are numbers times blades, with no other unit");
       static_assert((::q::detail::anchored<typename T::template number<Q>> && ...),
-                    "math::exp: each CoDomain part's grid must pass through 0");
+                    "math::exp, log, sqrt: each CoDomain part's grid must pass through 0");
       (::q::math::detail::entry::require_rounding<typename T::template number<Q>>(), ...);
       return std::max({eng::start_bits<typename T::template number<Q>>...});
     }(std::make_index_sequence<T::NC>{});
 
-    const center_core<F> core{parts_view(x)};
-    const auto           shared{core.template compute<W0>()};
+    const auto shared{core.template compute<W0>()};
     eng::note<eng::probe::integer_run>();
     const auto one = [&]<std::size_t Q>()
     {
@@ -757,14 +761,23 @@ namespace q::detail::gaexp
       {
         const auto policy{make_policy<policy_of<O>>()};
         return eng::escalate<O, W0, W0>(
-          center_first<F, from, neg, W0>{core, shared}, [&](const auto& index) { return eng::store<O>(index, policy); },
-          [&](const auto&) { return eng::evaluate<O, 2 * W0>(center_one<F, from, neg>{core}, policy); });
+          center_first<Core, from, neg, W0>{core, shared},
+          [&](const auto& index) { return eng::store<O>(index, policy); },
+          [&](const auto&) { return eng::evaluate<O, 2 * W0>(center_one<Core, from, neg>{core}, policy); });
       }
     };
     return [&]<std::size_t... Q>(std::index_sequence<Q...>)
     {
       return CoDomain{q::detail::part_of_number<std::tuple_element_t<Q, CP>>(one.template operator()<Q>())...};
     }(std::make_index_sequence<T::NC>{});
+  }
+  template <class Domain, class CoDomain>
+  constexpr CoDomain center_run(const Domain& x)
+  {
+    using F = center_domain<Domain>;
+    static_assert(F::grow <= 700, "math::exp: e^x of the argument's type passes every double - bound its scalar part "
+                                  "and the parts whose blades square to +1");
+    return center_store<center_core<F>, CoDomain>(center_core<F>{parts_view(x)});
   }
 
   // The result's type: 1, I, y's blades and those of I·y, part J on the number N<J>. A blade of x keeps its unit.
@@ -792,13 +805,12 @@ namespace q::detail::gaexp
                                        multivector<typename decltype(part_type<J>())::type...>>{};
                                    }(std::make_index_sequence<F::NR>{}))::type;
   };
-  template <class Domain, ::q::math::detail::out_spec S>
+  template <class Domain, ::q::math::detail::out_spec S, class F = center_domain<Domain>>
   struct center_deduced
   {
-    using F = center_domain<Domain>;
     static constexpr grid_number notch = S.HasNotch ? S.Notch : parts_notch<Domain>;
     static_assert(notch != 0,
-                  "math::exp: a deduced output takes the argument's notch - its parts need one, or name it: "
+                  "math::exp, log, sqrt: a deduced output takes the argument's notch - its parts need one, or name it: "
                   "exp<per<K>>(x)");
     static constexpr policy_flag flags = ::q::math::detail::spec_flags(
       ::q::detail::with_default_rounding(::q::detail::value_policy<num_t<std::tuple_element_t<0, typename F::DP>>>), S);
@@ -886,7 +898,7 @@ namespace q::math::detail
       namespace ge = q::detail::gaexp;
       if constexpr (!closed)
       {
-        using call = ge::center_call<Domain, O>;
+        using call = ge::center_call<ge::center_domain<Domain>, O>;
         if constexpr (call::all_fit)
           return ge::center_run<Domain, O>(x);
         else

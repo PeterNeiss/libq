@@ -4,9 +4,9 @@
 
 ### Added
 
-- `math::exp` of a multivector takes parts that commute, where one blade commutes with every part and is the product
-  of each two others that do: rotations of two planes in 4-D space, a boost with a rotation, screw motions, and every
-  element of 3-D space. Each part is correctly rounded.
+- `math::exp`, `math::log` and `math::sqrt` of a multivector take parts that commute, where one blade commutes with
+  every part and is the product of each two others that do: rotations of two planes in 4-D space, a boost with a
+  rotation, screw motions, and every element of 3-D space. Each part is correctly rounded.
 
 ### Fixed
 

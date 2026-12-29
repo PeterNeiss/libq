@@ -73,6 +73,7 @@ target_sources(
                 units/detail/geoalg_exp.hpp
                 units/detail/geoalg_exp_center.hpp
                 units/detail/geoalg_log.hpp
+                units/detail/geoalg_log_center.hpp
                 units/detail/keys.hpp
                 units/detail/point.hpp
                 units/detail/define.hpp

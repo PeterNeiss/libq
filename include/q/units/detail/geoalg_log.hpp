@@ -23,7 +23,6 @@
 #include <q/id/detail/config.hpp>
 
 #include <q/units/detail/geoalg_exp.hpp>
-#include <q/units/detail/geoalg_exp_center.hpp>
 
 #include <array>
 #include <cstddef>
@@ -1140,40 +1139,6 @@ namespace q::math::detail
       return q::detail::gaexp::closed_run<Domain, O, true, Fn>(x);
     }
   };
-  template <class Domain>
-  struct kind<entry::log_fn, 3, Domain> : closed_kind<Domain, q::detail::gaexp::closed_fn::log>
-  {
-  };
-  template <class Domain>
-  struct kind<entry::sqrt_fn, 3, Domain> : closed_kind<Domain, q::detail::gaexp::closed_fn::sqrt>
-  {
-  };
 } // namespace q::math::detail
-
-namespace q::math
-{
-  // exp, log and sqrt (both call forms) of an argument without a closed form.
-#define LIBQ_UNITS_NOT_CLOSED(fn)                                              \
-  template <auto... Spec, class D>                                             \
-    requires(detail::rank_of<D> == 3 && !detail::kind<detail::entry::fn##_fn, 3, D>::takes) \
-  void fn(const D&) = delete (LIBQ_WHY_not_closed_##fn);                       \
-  template <class C, class D>                                                  \
-    requires(detail::rank_of<D> == 3 && !detail::kind<detail::entry::fn##_fn, 3, D>::takes) \
-  void fn(const D&) = delete (LIBQ_WHY_not_closed_##fn);
-#define LIBQ_WHY_not_closed_exp                                                                                 \
-  "math::exp: no closed form - two parts of the argument commute, and no one blade commutes with every part and is " \
-  "the product of each such two"
-#define LIBQ_WHY_not_closed_log                                                                                 \
-  "math::log: no closed form - two parts of the argument commute (e12 and e34 in 4-D), so its square is no scalar"
-#define LIBQ_WHY_not_closed_sqrt                                                                                 \
-  "math::sqrt: no closed form - two parts of the argument commute (e12 and e34 in 4-D), so its square is no scalar"
-  LIBQ_UNITS_NOT_CLOSED(exp)
-  LIBQ_UNITS_NOT_CLOSED(log)
-  LIBQ_UNITS_NOT_CLOSED(sqrt)
-#undef LIBQ_WHY_not_closed_exp
-#undef LIBQ_WHY_not_closed_log
-#undef LIBQ_WHY_not_closed_sqrt
-#undef LIBQ_UNITS_NOT_CLOSED
-} // namespace q::math
 
 #endif // LIBQ_UNITS_DETAIL_GEOALG_LOG_HPP
