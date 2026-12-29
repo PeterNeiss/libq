@@ -19,8 +19,6 @@ is a promise of a date; the [changelog](../CHANGELOG.md) records what has shippe
 
 ## Declined
 
-- **Bounds known only at run time.** There is no implementation that is efficient
-  in space and time.
 - **Representations other than a num** for a quantity, such as `double`. The exact
   conversions and sums rest on the num
   ([differences from mp-units](advanced/units-model.md#differences-from-mp-units)).
