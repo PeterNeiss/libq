@@ -801,14 +801,16 @@ TEST(WideIntTest, long_division_with_a_reciprocal) {
     rng next{17};
     for (int t = 0; t < 50000; ++t) {
         const std::size_t m = 1 + next() % 8, n = 1 + next() % m;
-        std::vector<L>    u(m), v(n), q(m - n + 1), r(n), un(m + 1), vn(n);
+        std::vector<L>    u(m), v(n), q(m - n + 1), r(n);
         for (auto& x : u)
             x = t % 7 == 0 ? ((next() & 1) ? ~L{0} : L{0}) : next();
         for (auto& x : v)
             x = t % 5 == 0 ? ((next() & 1) ? ~L{0} : L{1} << (next() % 64)) : next();
         if (v[n - 1] == 0)
             v[n - 1] = 1 + (next() >> 40);
-        lb::divmod(u.data(), m, v.data(), n, q.data(), r.data(), un.data(), vn.data());
+        std::vector<L> un{u}, vn{v}; // (overwritten)
+        un.push_back(0);
+        lb::divmod(un.data(), m, vn.data(), n, q.data(), r.data());
         bool less = false;
         for (std::size_t i = n; i-- > 0;)
             if (r[i] != v[i]) {
@@ -828,6 +830,34 @@ TEST(WideIntTest, long_division_with_a_reciprocal) {
         const auto a = lb::div_preinv(u1, u0, d, lb::reciprocal(d)), b = lb::div(u1, u0, d);
         ASSERT_EQ(a.Hi, b.Hi);
         ASSERT_EQ(a.Lo, b.Lo);
+    }
+}
+
+// The quotient limb of three limbs by two, on 8-bit limbs against plain integers: the reciprocal of every normalized
+// divisor, and dividends at both ends, around multiples of the divisor (where the estimate is corrected) and between.
+TEST(WideIntTest, three_limbs_by_two) {
+    namespace lb = q::detail::limb;
+    using L      = std::uint8_t;
+    rng next{23};
+    for (unsigned d = 0x8000; d <= 0xffff; ++d) {
+        const L d1 = static_cast<L>(d >> 8), d0 = static_cast<L>(d);
+        const L v = lb::reciprocal(d1, d0);
+        ASSERT_EQ(v, 0xffffffu / d - 256) << d;
+        const auto check = [&](unsigned u) {
+            L       u2 = static_cast<L>(u >> 16), u1 = static_cast<L>(u >> 8);
+            const L q = lb::div_preinv(u2, u1, static_cast<L>(u), d1, d0, v);
+            ASSERT_EQ(q, u / d) << u << " / " << d;
+            ASSERT_EQ(u2 * 256u + u1, u % d) << u << " % " << d;
+        };
+        const unsigned end = d << 8; // the dividends below it have a quotient of one limb
+        check(0);
+        check(end - 1);
+        for (int i = 0; i < 8; ++i) {
+            const unsigned multiple = d * static_cast<unsigned>(1 + next() % 255);
+            check(multiple - 1);
+            check(multiple);
+            check(static_cast<unsigned>(next() % end));
+        }
     }
 }
 
@@ -892,6 +922,61 @@ TEST(WideIntTest, three_uint64_limbs_division_identity) {
         ASSERT_TRUE(wide_uint<3>(ar) < wide_uint<3>(ab));
         ASSERT_TRUE(r.Remainder.is_zero() || r.Remainder.negative() == a.negative());
     }
+}
+
+// Every width divides through limb::divide, whose work follows the limbs in use: operands of every length and sign,
+// with the powers of the base, the least number and results of 0, by the identity a = q·b + r.
+namespace {
+template <std::size_t N, class L>
+void check_division(rng& next, int count) {
+    using W      = wide_int<N, true, L>;
+    using U      = wide_int<N, false, L>;
+    constexpr int bits = std::numeric_limits<L>::digits;
+    const auto pick = [&next] {
+        W                 w{0};
+        const std::size_t n = 1 + next() % N;
+        const auto        k = next() % 6;
+        for (std::size_t i = 0; i < n; ++i)
+            w.Word[i] = k == 0 ? L{0} : k == 1 ? static_cast<L>(~L{0}) : static_cast<L>(next());
+        if (k == 0) // a power of the base, or the least number
+            w.Word[n - 1] = (next() & 1) ? L{1} : static_cast<L>(L{1} << (bits - 1));
+        return (next() & 1) ? -w : w;
+    };
+    const auto size = [](const W& w) { return U(w.negative() ? -w : w); };
+    for (int t = 0; t < count; ++t) {
+        const W a = pick(), b = t % 9 == 0 ? a : pick();
+        if (b.is_zero())
+            continue;
+        const auto [q, r] = W::divmod(a, b);
+        ASSERT_TRUE(q * b + r == a) << N;
+        ASSERT_TRUE(size(r) < size(b)) << N;
+        ASSERT_TRUE(r.is_zero() || r.negative() == a.negative()) << N;
+        if (!q.is_zero() && !(b == W{-1})) { // (least / −1 wraps)
+            ASSERT_EQ(q.negative(), a.negative() != b.negative()) << N;
+        }
+        // The same number in one limb more gives the same results.
+        const auto [q1, r1] = wide_int<N + 1, true, L>::divmod(a, b);
+        ASSERT_TRUE(static_cast<W>(q1) == q && static_cast<W>(r1) == r) << N;
+        const auto [qu, ru] = U::divmod(U(a), U(b));
+        ASSERT_TRUE(qu * U(b) + ru == U(a) && ru < U(b)) << N;
+    }
+}
+} // namespace
+TEST(WideIntTest, division_of_every_length_and_sign) {
+    rng next{99};
+    check_division<1, std::uint64_t>(next, 20000);
+    check_division<2, std::uint64_t>(next, 20000);
+    check_division<3, std::uint64_t>(next, 20000);
+    check_division<5, std::uint64_t>(next, 20000);
+    check_division<8, std::uint64_t>(next, 20000);
+    check_division<16, std::uint64_t>(next, 5000);
+    check_division<3, std::uint8_t>(next, 50000);
+    check_division<4, std::uint16_t>(next, 20000);
+    // The same in constant evaluation.
+    using W = wide_sint<3>;
+    static_assert((W{-1} << 64) / W{7} * W{7} + (W{-1} << 64) % W{7} == W{-1} << 64);
+    static_assert(W{-3} / W{5} == W{0} && W{-3} % W{5} == W{-3});
+    static_assert((W{1} << 191) / (W{1} << 128) == -(W{1} << 63)); // the least number
 }
 
 TEST(WideIntTest, conversions) {

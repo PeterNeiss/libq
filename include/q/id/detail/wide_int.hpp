@@ -291,25 +291,12 @@ namespace q::detail
   {
     if (b.is_zero())
       fail_hard<"wide_int: division by zero">(error::division_by_zero);
-    // The magnitudes divide; −min reads correctly as an unsigned one.
-    const bool        na{a.negative()}, nb{b.negative()};
-    const wide_int    ua{na ? -a : a}, ub{nb ? -b : b};
-    const std::size_t m{limb::top_size(ua.Word, N)};
-    std::size_t       n{N}; // b ≠ 0: no n > 0 test, which GCC's bounds warnings would need
-    while (ub.Word[n - 1] == 0)
-      --n;
-    divmod_result res{wide_int{0}, wide_int{0}};
-    if (m < n)
-      res.Remainder = ua;
+    divmod_result res;
+    L             u[N + 1], v[N];
+    if constexpr (N <= 4)
+      limb::divide(res.Quotient.Word, res.Remainder.Word, a.Word, a.negative(), b.Word, b.negative(), N, u, v);
     else
-    {
-      L un[N + 1]{}, vn[N]{};
-      limb::divmod(ua.Word, m, ub.Word, n, res.Quotient.Word, res.Remainder.Word, un, vn);
-    }
-    if (na != nb)
-      res.Quotient = -res.Quotient;
-    if (na)
-      res.Remainder = -res.Remainder;
+      limb::divide_any(res.Quotient.Word, res.Remainder.Word, a.Word, a.negative(), b.Word, b.negative(), N, u, v);
     return res;
   }
 

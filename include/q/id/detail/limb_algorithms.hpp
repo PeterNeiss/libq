@@ -167,17 +167,15 @@ namespace q::detail
       }
     }
 
-    // Division by a normalized 64-bit d through its reciprocal v = ⌊(2^128 − 1)/d⌋ − 2^64 (Möller and Granlund,
-    // "Improved division by invariant integers", 2011): two multiplications and no divide, for hi < d.
-    // One reciprocal serves every limb of a long division.
+    // Division by a normalized d (its top bit set) through its reciprocal v = ⌊(b² − 1)/d⌋ − b, b the limbs' base
+    // (Möller and Granlund, "Improved division by invariant integers", 2011): two multiplications and no divide,
+    // for hi < d. One reciprocal serves every limb of a long division.
     template <std::unsigned_integral L>
-      requires(bits<L> == 64)
     constexpr L reciprocal(L d) noexcept
     {
       return div(static_cast<L>(~d), static_cast<L>(~L{0}), d).Hi; // ~d < d: d is normalized
     }
     template <std::unsigned_integral L>
-      requires(bits<L> == 64)
     constexpr pair<L> div_preinv(L u1, L u0, L d, L v) noexcept
     {
       const pair<L> p {mul(v, u1)};
@@ -187,14 +185,72 @@ namespace q::detail
       if (r > q0)
       {
         --q1;
-        r += d;
+        r = static_cast<L>(r + d);
       }
       if (r >= d) [[unlikely]]
       {
         ++q1;
-        r -= d;
+        r = static_cast<L>(r - d);
       }
       return {q1, r};
+    }
+    // The same for a divisor of two limbs, their algorithms 6 and 4: v = ⌊(b³ − 1)/{d1, d0}⌋ − b, and one quotient limb
+    // of {u2, u1, u0}, for {u2, u1} < {d1, d0}. The remainder replaces {u2, u1}.
+    template <std::unsigned_integral L>
+    constexpr L reciprocal(L d1, L d0) noexcept
+    {
+      L v{reciprocal(d1)};
+      L p{static_cast<L>(d1 * v + d0)};
+      if (p < d0)
+      {
+        --v;
+        if (p >= d1)
+        {
+          --v;
+          p = static_cast<L>(p - d1);
+        }
+        p = static_cast<L>(p - d1);
+      }
+      const pair<L> t{mul(v, d0)};
+      p = static_cast<L>(p + t.Hi);
+      if (p < t.Hi)
+      {
+        --v;
+        if (p > d1 || (p == d1 && t.Lo >= d0))
+          --v;
+      }
+      return v;
+    }
+    template <std::unsigned_integral L>
+    constexpr L div_preinv(L& u2, L& u1, L u0, L d1, L d0, L v) noexcept
+    {
+      const pair<L> p {mul(v, u2)};
+      const L       q0{static_cast<L>(p.Lo + u1)};
+      L             q {static_cast<L>(p.Hi + u2 + (q0 < p.Lo))};
+      const pair<L> t {mul(d0, q)};
+      L             b1{0}, b2{0};
+      L             r0{sub_borrow(u0, d0, b1)};
+      L             r1{static_cast<L>(u1 - d1 * q - d1 - b1)};
+      r0 = sub_borrow(r0, t.Lo, b2);
+      r1 = static_cast<L>(r1 - t.Hi - b2);
+      ++q;
+      if (r1 >= q0)
+      {
+        --q;
+        L c{0};
+        r0 = add_carry(r0, d0, c);
+        r1 = static_cast<L>(r1 + d1 + c);
+      }
+      if (r1 > d1 || (r1 == d1 && r0 >= d0)) [[unlikely]]
+      {
+        ++q;
+        L b{0};
+        r0 = sub_borrow(r0, d0, b);
+        r1 = static_cast<L>(r1 - d1 - b);
+      }
+      u2 = r1;
+      u1 = r0;
+      return q;
     }
 
     // Array kernels over (pointer, length), least significant limb first, after GMP's mpn layer.
@@ -266,6 +322,21 @@ namespace q::detail
       }
       return carry;
     }
+    // r[0, n) −= a·q; what the limb above still has to give.
+    template <std::unsigned_integral L>
+    constexpr L submul_1(L* r, const L* a, std::size_t n, L q) noexcept
+    {
+      L carry{0}, borrow{0};
+      for (std::size_t i = 0; i < n; ++i)
+      {
+        const pair<L> p {mul(q, a[i])};
+        L             c {0};
+        const L       lo{add_carry(p.Lo, carry, c)};
+        carry = static_cast<L>(p.Hi + c);
+        r[i]  = sub_borrow(r[i], lo, borrow);
+      }
+      return static_cast<L>(carry + borrow);
+    }
     // r[0, an + bn) = a·b (schoolbook; r aliases neither).
     template <std::unsigned_integral L>
     constexpr void mul_basecase(L* r, const L* a, std::size_t an, const L* b, std::size_t bn) noexcept
@@ -308,6 +379,19 @@ namespace q::detail
         }
       }
     }
+    // a[0, n) << s in place, for s below a limb's bits; the bits shifted out.
+    template <std::unsigned_integral L>
+    constexpr L shift_up(L* a, std::size_t n, int s) noexcept
+    {
+      if (s == 0)
+        return 0;
+      const int back{bits<L> - s};
+      const L   out {static_cast<L>(a[n - 1] >> back)};
+      for (std::size_t i = n; i-- > 1;)
+        a[i] = static_cast<L>(static_cast<L>(a[i] << s) | static_cast<L>(a[i - 1] >> back));
+      a[0] = static_cast<L>(a[0] << s);
+      return out;
+    }
     // r[0, rn) = a[0, an) << s, the bits past rn dropped. Pre: r is 0 and aliases nothing.
     template <std::unsigned_integral L>
     constexpr void shift_left(L* r, std::size_t rn, const L* a, std::size_t an, int s) noexcept
@@ -337,102 +421,143 @@ namespace q::detail
       return n;
     }
 
-    // Knuth's algorithm D (TAOCP 4.3.1): u has m limbs, v has n ≤ m with v[n−1] != 0.
-    // Writes m−n+1 quotient limbs to q and n remainder limbs to r; un (m+1 limbs) and vn (n) are scratch.
+    // Long division (Knuth's algorithm D, TAOCP 4.3.1, each quotient limb from the divisor's top two limbs):
+    // u has m limbs and room for one more, v has n ≤ m with v[n−1] != 0.
+    // Writes m−n+1 quotient limbs to q and n remainder limbs to r, and overwrites u and v.
     template <std::unsigned_integral L>
-    constexpr void divmod(const L* u, std::size_t m, const L* v, std::size_t n, L* q, L* r, L* un, L* vn) noexcept
+    constexpr void divmod(L* u, std::size_t m, L* v, std::size_t n, L* q, L* r) noexcept
     {
-      if (n == 1) // (written out: through div_1, GCC loses that this returns for n == 1)
+      const int s{std::countl_zero(v[n - 1])}; // normalize: the divisor's top bit set
+      if (n == 1)
       {
-        if constexpr (bits<L> == 64)
-          if (m >= 3)
-          {
-            // One divisor limb: normalized, one reciprocal, two multiplications per limb.
-            const int s  {std::countl_zero(v[0])};
-            const L   d  {static_cast<L>(v[0] << s)};
-            const L   inv{reciprocal(d)};
-            L         rem = s == 0 ? L{0} : static_cast<L>(u[m - 1] >> (64 - s));
-            for (std::size_t i = m; i-- > 0;)
-            {
-              const L lo = s == 0 ? u[i] : static_cast<L>((u[i] << s) | (i > 0 ? u[i - 1] >> (64 - s) : L{0}));
-              const pair<L> qr{div_preinv(rem, lo, d, inv)};
-              q[i] = qr.Hi;
-              rem  = qr.Lo;
-            }
-            r[0] = static_cast<L>(rem >> s);
-            return;
-          }
         L rem{0};
+        if (m < 3) // too short to earn a reciprocal
+        {
+          for (std::size_t i = m; i-- > 0;)
+          {
+            const pair<L> d{div(rem, u[i], v[0])};
+            q[i] = d.Hi;
+            rem  = d.Lo;
+          }
+          r[0] = rem;
+          return;
+        }
+        const L d{static_cast<L>(v[0] << s)}, inv{reciprocal(d)};
+        const int back{bits<L> - 1 - s}; // (a shift by 1 and by this one: s may be 0)
+        rem = static_cast<L>(static_cast<L>(u[m - 1] >> 1) >> back);
         for (std::size_t i = m; i-- > 0;)
         {
-          const pair<L> d{div(rem, u[i], v[0])};
-          q[i] = d.Hi;
-          rem  = d.Lo;
+          const L       below{i > 0 ? static_cast<L>(static_cast<L>(u[i - 1] >> 1) >> back) : L{0}};
+          const pair<L> qr{div_preinv(rem, static_cast<L>(static_cast<L>(u[i] << s) | below), d, inv)};
+          q[i] = qr.Hi;
+          rem  = qr.Lo;
         }
-        r[0] = rem;
+        r[0] = static_cast<L>(rem >> s);
         return;
       }
-      // Normalize: shift so the divisor's top limb has its high bit set.
-      const int s{std::countl_zero(v[n - 1])};
-      shift_left(vn, n, v, n, s);
-      shift_left(un, m + 1, u, m, s);
-      // More than one quotient limb: the top divisor limb's reciprocal, once.
-      [[maybe_unused]] L inv{0};
-      if constexpr (bits<L> == 64)
-        if (m - n >= 1)
-          inv = reciprocal(vn[n - 1]);
-
+      shift_up(v, n, s);
+      const L d1{v[n - 1]}, d0{v[n - 2]}, inv{reciprocal(d1, d0)};
+      L       top{shift_up(u, m, s)};
       for (std::size_t j = m - n + 1; j-- > 0;)
       {
-        // Estimate q̂ from the top two dividend limbs, then correct it with the next limb (at most two steps).
-        L    qhat, rhat;
-        bool rhat_big{false}; // r̂ ≥ base: skip the test
-        if (un[j + n] == vn[n - 1])
+        L* const w{u + j}; // {top, w[n−1], …, w[0]} less than b·v: one quotient limb
+        L        qhat;
+        if (top == d1 && w[n - 1] == d0) [[unlikely]]
         {
-          qhat     = static_cast<L>(~L{0});
-          rhat     = static_cast<L>(un[j + n - 1] + vn[n - 1]);
-          rhat_big = rhat < vn[n - 1];
+          qhat = static_cast<L>(~L{0});
+          submul_1(w, v, n, qhat);
+          top = w[n - 1];
         }
         else
         {
-          pair<L> d;
-          if constexpr (bits<L> == 64)
-            d = m - n >= 1 ? div_preinv(un[j + n], un[j + n - 1], vn[n - 1], inv)
-                           : div(un[j + n], un[j + n - 1], vn[n - 1]);
-          else
-            d = div(un[j + n], un[j + n - 1], vn[n - 1]);
-          qhat = d.Hi;
-          rhat = d.Lo;
-        }
-        while (!rhat_big)
-        {
-          const pair<L> p{mul(qhat, vn[n - 2])};
-          if (p.Hi < rhat || (p.Hi == rhat && p.Lo <= un[j + n - 2]))
-            break;
-          --qhat;
-          const L old{rhat};
-          rhat     = static_cast<L>(rhat + vn[n - 1]);
-          rhat_big = rhat < old;
-        }
-        // Multiply and subtract q̂·vn from un[j .. j+n].
-        L carry{0}, borrow{0};
-        for (std::size_t i = 0; i < n; ++i)
-        {
-          const pair<L> p {mul(qhat, vn[i])};
-          L             c {0};
-          const L       lo{add_carry(p.Lo, carry, c)};
-          carry = static_cast<L>(p.Hi + c);
-          un[i + j] = sub_borrow(un[i + j], lo, borrow);
-        }
-        un[j + n] = sub_borrow(un[j + n], carry, borrow);
-        if (borrow != 0) // q̂ was one too large: add back
-        {
-          --qhat;
-          un[j + n] = static_cast<L>(un[j + n] + add_n(un + j, un + j, vn, n));
+          L next{w[n - 1]};
+          qhat = div_preinv(top, next, w[n - 2], d1, d0, inv);
+          const L below{submul_1(w, v, n - 2, qhat)};
+          L       b1{0}, b2{0};
+          w[n - 2] = sub_borrow(next, below, b1);
+          top      = sub_borrow(top, b1, b2);
+          if (b2 != 0) [[unlikely]] // one too large: add back
+          {
+            --qhat;
+            top = static_cast<L>(top + d1 + add_n(w, w, v, n - 1));
+          }
         }
         q[j] = qhat;
       }
-      shift_right(r, n, un, n, s); // denormalize the remainder
+      u[n - 1] = top;
+      shift_right(r, n, u, n, s); // denormalize the remainder
+    }
+
+    // a = −a, of n limbs.
+    template <std::unsigned_integral L>
+    [[gnu::always_inline]] constexpr void negate(L* a, std::size_t n) noexcept
+    {
+      L carry{1};
+#pragma GCC unroll 4
+      for (std::size_t i = 0; i < n; ++i)
+        a[i] = add_carry(static_cast<L>(~a[i]), L{0}, carry);
+    }
+
+    // The truncated quotient q and remainder r of a and b ≠ 0, all of size limbs, a and b negative where said.
+    // u (size + 1 limbs) and v are scratch. Inlined with a small constant size, its limbs stay in registers.
+    template <std::unsigned_integral L>
+    [[gnu::always_inline]] constexpr void divide(L* q, L* r, const L* a, bool a_negative, const L* b, bool b_negative,
+                                                 std::size_t size, L* u, L* v) noexcept
+    {
+#pragma GCC unroll 4
+      for (std::size_t i = 0; i < size; ++i)
+      {
+        u[i] = a[i];
+        v[i] = b[i];
+        q[i] = r[i] = 0;
+      }
+      if (a_negative) // (the least number reads correctly as an unsigned magnitude)
+        negate(u, size);
+      if (b_negative)
+        negate(v, size);
+      const std::size_t m{top_size(u, size)}, n{top_size(v, size)};
+      if (m < n)
+      {
+#pragma GCC unroll 4
+        for (std::size_t i = 0; i < size; ++i)
+          r[i] = a[i];
+        return;
+      }
+      if (m == 1)
+      {
+        q[0] = static_cast<L>(u[0] / v[0]);
+        r[0] = static_cast<L>(u[0] % v[0]);
+      }
+      else
+        divmod(u, m, v, n, q, r);
+      if (a_negative != b_negative)
+        negate(q, size);
+      if (a_negative)
+        negate(r, size);
+    }
+
+    // The same as one function for every size (inlined, it was 1 to 3 KB for each), whose work follows the limbs in use.
+    template <std::unsigned_integral L>
+    [[gnu::noinline]] constexpr void divide_any(L* q, L* r, const L* a, bool a_negative, const L* b, bool b_negative,
+                                                std::size_t size, L* u, L* v) noexcept
+    {
+      // The top limbs that only repeat the signs drop out, but for one: −b^k has k limbs below its sign, b^k has k + 1.
+      const auto  sign_limb = [](bool negative) { return negative ? static_cast<L>(~L{0}) : L{0}; };
+      const L     fa{sign_limb(a_negative)}, fb{sign_limb(b_negative)};
+      std::size_t used{size};
+      while (used > 1 && a[used - 1] == fa && b[used - 1] == fb)
+        --used;
+      if (used < size)
+        ++used;
+      divide(q, r, a, a_negative, b, b_negative, used, u, v);
+      if (used == size)
+        return;
+      const L fq{sign_limb(q[used - 1] >> (bits<L> - 1) != 0)}, fr{sign_limb(r[used - 1] >> (bits<L> - 1) != 0)};
+      for (std::size_t i = used; i < size; ++i)
+      {
+        q[i] = fq;
+        r[i] = fr;
+      }
     }
   } // namespace limb
 
