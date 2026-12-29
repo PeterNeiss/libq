@@ -4,10 +4,12 @@ Lean 4 proofs that the math engine gives the same result in every build, and tha
 
 They cover every function that rounds a number: the roots and `hypot`, the trigonometric, exponential and hyperbolic
 functions, the logarithms, the powers, and all their inverses. They also cover the functions of angles in degrees or
-turns, `value_cast` across π, and the sum of two levels. Of the functions of multivectors, the integer
-path of `exp` is covered: it stays within its error and always returns. So are the quick passes of `exp`, `log` and
-`sqrt`: their parts stay within the bounds. Not covered are the other fast tiers, whose bounds the code itself computes
-in doubles, and the integer paths of `log` and `sqrt`; random inputs against MPFR test those.
+turns, `value_cast` across π, and the sum of two levels.
+
+Of `exp`, `log` and `sqrt` of multivectors whose parts anticommute they cover every step: in the quick passes, in the
+two slower fast tiers of `exp`, and in the integer paths, each part stays within the bound that the code computes for
+it. What the slower fast tiers of `exp` decide is shown to be the correctly rounded part. Not joined into one theorem
+is that two builds store the same multivector; random inputs against MPFR test that.
 
 | Claim | Proved |
 |---|---|
@@ -26,7 +28,7 @@ proofs/check.sh
 
 It checks the proofs, and then compares the Lean definitions with the C++. It needs
 [elan](https://github.com/leanprover/elan), Lean's version manager, and GCC 16. The first run downloads about 2.5 GB
-into `proofs/.lake`, which git ignores; after that it takes about three minutes, or a quarter of an hour on six cores
+into `proofs/.lake`, which git ignores; after that it takes about six minutes, or a quarter of an hour on six cores
 when all proofs are built again. `-DLIBQ_PROOFS=ON` runs it as the ctest `libq.tests.proofs`. A `sorry`, any warning, or
 an axiom besides Lean's three standard ones fails it.
 
@@ -116,8 +118,12 @@ A call that no tier answers takes the integer path in every build, so there is n
 | `Libq/Hyperbolic.lean` | the double kernels of `sinh` (both forms), `cosh` and `tanh` | `exp_k::sinh`, `cosh`, `tanh` |
 | `Libq/HypCore.lean` | `hypCore_spec`, `tanhCore_spec` | `hyp_core` |
 | `Libq/GaExpCore.lean` | `gaExpCore_holds`: each part of `exp` of a multivector, `e^a (C + S y)` | `ga_exp_core`, `approx_within` |
+| `Libq/GaExpDouble.lean`, `GaExpDoubleKernel.lean`, `GaExpDoubleMany.lean`, `GaExpDoubleCall.lean` | `gaPartD_proved`: each part of `exp` of a multivector in `double`, within the bound computed for it; `gaPass_decides`: what the tier decides is correct | `shared_values`, `fp_pass` |
+| `Libq/GaExpPair.lean`, `GaExpPairKernel.lean`, `GaExpPairMany.lean`, `GaExpPairCall.lean` | `gaPartP_proved`, `gaPairPass_decides`: the same in double-double, with both sets of kernels | `shared_dd_values`, `dd_pass` |
 | `Libq/GaExpQuick.lean` | `gaQuick_near`, `gaQuick_scaled`, `gaQuick_one`: the parts of the quick pass; `quickSquares_near`, `gaQuickRoot_near`: λ and 1/λ as pairs | `quick_values_of`, `quick_blade`, `quick_squares`, `sqrt_inv`, `quick_bounds` |
 | `Libq/GaLogQuick.lean` | `gaLogScalar_near`, `gaLogAngle_near`, `gaLogBlade_near`: the parts of log; `gaRoots_near`, `gaSqrt_near`: those of sqrt | `quick_logs_of`, `quick_roots_of`, `quick_log_bounds`, `quick_sqrt_rel` |
+| `Libq/GaRootCore.lean` | `gaRootCore_holds`: each part of `sqrt` of a multivector, at every precision | `ga_sqrt_core` |
+| `Libq/GaLogCore.lean` | `gaLogScalar_holds`, `gaLogBlade_holds`: each part of `log` of a multivector; `gaLogPrincipal_holds`: the principal value | `ga_log_core` |
 | `Libq/DDHyp.lean` | `ddHyp_err`, `ddTanh_err`, `ddAnswer_far` | `kernels::sinh`, `cosh`, `tanh` |
 | `Libq/HypCall.lean` | `hyp_determinism`, `tanh_determinism` | `sinh_fn`, `cosh_fn`, `tanh_fn` |
 | `Libq/Tan.lean` | `tan_quot`, `tan_move`; `tanQuotient_spec`: the integer path's quotient, or its stand-in | `tan_quotient`, `trig_core` for tan |

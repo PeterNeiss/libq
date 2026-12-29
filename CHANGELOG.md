@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- The Lean proofs cover every step of `exp`, `log` and `sqrt` of multivectors whose parts anticommute. One bound in
+  `exp` was too small to be proved from 6 parts on, though no input is known that exceeds it. It is now the proved one.
+
 ## 0.18.0 — 2026-12-28
 
 `dynid` is a number whose type is read at run time, from a configuration file for example, and that behaves as the `id`

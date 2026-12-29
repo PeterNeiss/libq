@@ -188,6 +188,15 @@ def arcHalfOf (fn : ℤ) (y x : ℚ) : Option ℚ :=
 def arcUnitOk (Amp Down N D : ℕ) : Bool :=
   0 < N ∧ 0 < D ∧ N < 2 ^ 53 ∧ D < N * 2 ^ Amp ∧ D * 2 ^ Down < N * 2 ^ (Amp + 1) ∧ N < D * 2 ^ (Down + 1) ∧ Amp ≤ 40
 
+/-- A set of kernels for exp of a multivector, and what `GaExpPair.lean` asks of its constants. -/
+def gaSet (full : Bool) (Rel RelX Abs Red : ℚ) : GaSet ℚ :=
+  ⟨machine.expOf (if full then machine.fullExpCore else machine.leanExpCore) expTables,
+    if full then machine.fullTrig else machine.leanTrig, Rel, RelX, Abs, Red⟩
+def gaSetOk (full : Bool) (Rel RelX Abs Red : ℚ) : Bool :=
+  (if full then 1941 / 100 / 2 ^ 106 ≤ Rel ∧ 3 / 2 ^ 106 ≤ RelX ∧ 183 / 2 ^ 106 ≤ Abs
+    else 2603 / 10 ^ 11 * u ≤ Rel ∧ RelX = 0 ∧ 412 / 10 ^ 24 ≤ Abs)
+    ∧ 302 / 100 / 2 ^ 106 ≤ Red ∧ Rel ≤ 1 / 10 ^ 6 ∧ RelX ≤ 1 / 10 ^ 9 ∧ Abs ≤ 1 / 10 ^ 6 ∧ Red ≤ 1 / 10 ^ 20
+
 def check (f : Array String) : Bool := Id.run do
   let d (i : ℕ) : ℚ := parseDouble f[i]!
   let z (i : ℕ) : ℤ := parseInt f[i]!
@@ -259,6 +268,64 @@ def check (f : Array String) : Bool := Id.run do
     let eq (v : QuickParts ℚ) (k : ℕ) : Bool := v.p = d k ∧ v.a = d (k + 1) ∧ v.e = d (k + 2) ∧ v.r = d (k + 3)
     return (n = 1 ∨ (S.hi = d 7 ∧ S.lo = d 8)) ∧ (E.map (·.hi)).getD 1 = d 9 ∧ eq (scale (trig true)) 10
       ∧ (List.range n).all fun j => eq (blade (d (4 + j))) (14 + 4 * j)
+  | "ga_fp" => -- the shared values of exp's double tier for a multivector
+    let k : GaSizes ℚ := ⟨(z 1).toNat, (z 2).toNat, (z 3).toNat, (z 4).toNat, (z 5).toNat, d 6, d 7, d 8, d 9, d 10⟩
+    let e := machine.gaScaleD k (if z 11 = 1 then some (d 12, d 13) else none)
+    let n := (z 16).toNat
+    let ys := (List.range n).map fun j => (⟨z (17 + 3 * j), d (18 + 3 * j), d (19 + 3 * j)⟩ : GaInput ℚ)
+    let v := match ys with
+      | [i] => machine.gaSharedOne k e i
+      | _ => let t := machine.gaZ ys (if z 14 = 1 then some (d 15) else none); machine.gaSharedMany k e t.1 t.2
+    let w := 17 + 3 * n
+    return k.Ok ∧ [v.E, v.bE, v.C, v.bC, v.S, v.bS, v.SY, v.bSY, v.Cmax, v.Smax] =
+      (List.range 10).map fun j => d (w + j)
+  | "ga_pass" => -- the parts that exp's double tier decides
+    let some o := parseOut f | return false
+    let k : GaSizes ℚ := ⟨(z 7).toNat, (z 8).toNat, (z 9).toNat, (z 10).toNat, (z 11).toNat,
+      d 12, d 13, d 14, d 15, d 16⟩
+    let a := if z 17 = 1 then some (d 18, d 19) else none
+    let n := (z 22).toNat
+    let ys := (List.range n).map fun j => (⟨z (23 + 3 * j), d (24 + 3 * j), d (25 + 3 * j)⟩ : GaInput ℚ)
+    let w := 23 + 3 * n
+    return k.Ok ∧ (List.range (z w).toNat).all fun p =>
+      let part := if z (w + 1 + 3 * p) < 0 then none else ys[(z (w + 1 + 3 * p)).toNat]?
+      let v := machine.gaPartD k a ys (if z 20 = 1 then some (d 21) else none) part
+      slot o (machine.fpDecide o (z (w + 2 + 3 * p) * v.1) (machine.gaFinal v.2)) = opt (w + 3 + 3 * p)
+  | "ga_pair" => -- the shared values of exp's pair tier for a multivector
+    let k : GaSet ℚ := gaSet (z 1 = 1) (d 2) (d 3) (d 4) (d 5)
+    let a := if z 6 = 1 then some ((⟨d 7, d 8⟩ : DD ℚ), d 9) else none
+    let e := machine.gaScaleP k a
+    let n := (z 13).toNat
+    let ys := (List.range n).map fun j =>
+      (⟨z (14 + 4 * j), ⟨d (15 + 4 * j), d (16 + 4 * j)⟩, d (17 + 4 * j)⟩ : GaPair ℚ)
+    let v := match ys with
+      | [i] => some (machine.gaPairOne k e i)
+      | _ => let t := machine.gaPairZ (z 10 = 1) ys (if z 11 = 1 then some (d 12) else none);
+        machine.gaPairMany k e t.1 t.2
+    let w := 14 + 4 * n
+    let same : Bool := match v with
+      | none => z w = 0
+      | some v => z w = 1 ∧ [v.E.hi, v.E.lo, v.C.hi, v.C.lo, v.W.hi, v.W.lo,
+        v.I.hi, v.I.lo, v.bE, v.bC, v.bW, v.rL, v.Cmax, v.Wmax]
+          = (List.range 14).map fun j => d (w + 1 + j)
+    return gaSetOk (z 1 = 1) (d 2) (d 3) (d 4) (d 5) ∧ same
+  | "ga_pair_pass" => -- the parts that exp's pair tier decides
+    let some o := parseOut f | return false
+    let k : GaSet ℚ := gaSet (z 10 = 1) (d 11) (d 12) (d 13) (d 14)
+    let a := if z 15 = 1 then some ((⟨d 16, d 17⟩ : DD ℚ), d 18) else none
+    let n := (z 22).toNat
+    let ys := (List.range n).map fun j =>
+      (⟨z (23 + 4 * j), ⟨d (24 + 4 * j), d (25 + 4 * j)⟩, d (26 + 4 * j)⟩ : GaPair ℚ)
+    let w := 23 + 4 * n
+    return (List.range (z w).toNat).all fun p =>
+      let part := if z (w + 1 + 3 * p) < 0 then none else ys[(z (w + 1 + 3 * p)).toNat]?
+      let v := machine.gaPartP k a (z 19 = 1) ys (if z 20 = 1 then some (d 21) else none) part
+      let j : Option ℤ := v.bind fun v =>
+        match machine.ddAnswer o false (d 7) (d 8) (d 9) (if z (w + 2 + 3 * p) < 0 then Machine.ddNeg v.1 else v.1)
+            (machine.gaPairFinal v.2) with
+        | some (.slot j) => some j
+        | _ => none
+      j = opt (w + 3 + 3 * p)
   | "ga_log" => -- the quick passes of a multivector's log and sqrt
     let n := (z 1).toNat
     let s := d 2
@@ -485,6 +552,35 @@ def check (f : Array String) : Bool := Id.run do
       ∧ |y| ≤ (2 : ℚ) ^ MagY -- what the theorem asks for
     -- the bound is a double in the code: the same to a few parts in 2^50
     return hyp ∧ c.value = z 15 ∧ c.scale = z 16 ∧ |(c.error : ℚ) - z 17| ≤ 1 + c.error / 2 ^ 50
+  | "ga_root" | "ga_logc" => -- the integer paths of sqrt and log: G, s, q, z, scalar, y, sign, W, value, scale, error
+    let G := (z 1).toNat; let W := (z 13).toNat; let T := W + 12 + G; let sign := z 12
+    let s : ℚ := z 2 / z 3; let q : ℚ := z 4 / z 5; let zz : ℚ := z 6 / z 7
+    let y : ℚ := mkRat (z 10) (z 11).toNat
+    let part : Option ℚ := if z 9 = 1 then none else some y
+    let sq := nearDiv (s.num * 2 ^ T) s.den
+    if f[0]! = "ga_root" then
+      if z 8 = 1 then -- the principal value
+        let c := gaRootPrincipal G (-s) sign W
+        return c.value = z 14 ∧ c.scale = z 15 ∧ c.error = (z 16).toNat
+      let e := (gaRootPart T s q part).2
+      let c := gaRootCore G s q part (if part.isNone then 1 else sign) e W
+      let w := gaRootW T s q
+      let hyp : Bool := 0 ≤ q ∧ 16 < gaTwice T s q ∧ (w : ℚ) ≤ 2 ^ (2 * T) / 100 ∧ gaRootWError T w < w
+      return hyp ∧ c.value = z 14 ∧ c.scale = z 15 ∧ |(c.error : ℚ) - z 16| ≤ 1 + c.error / 2 ^ 28
+    else
+      if z 8 = 1 then
+        let c := gaLogPrincipal G sign W
+        return c.value = z 14 ∧ c.scale = z 15 ∧ c.error = (z 16).toNat
+      let e := match part with
+        | none => 0
+        | some y => (timesPart (if 0 < zz then gaAngleQ T s zz else gaRapidity T s zz) y).2
+      let c := gaLogCore G s q zz part sign e W
+      let r := sqrtQ (if 0 < zz then zz else -zz) T
+      let a := truncDiv ((sq + r) * 2 ^ T) (sq - r).toNat
+      let hyp : Bool := match part with
+        | none => 0 < q ∧ T ≤ 2 ^ 14
+        | some _ => 3 ≤ r ∧ T ≤ 8192 ∧ (0 < zz ∨ (zz < 0 ∧ 6 ≤ sq - r ∧ quotError T (sq - r) 2 2 a < a))
+      return hyp ∧ c.value = z 14 ∧ c.scale = z 15 ∧ |(c.error : ℚ) - z 16| ≤ 1 + c.error / 2 ^ 36
   | "h" =>
     let x := mkRat (z 3) (z 4).toNat; let W := (z 5).toNat
     let a := if z 1 = 2 then tanhCore x W else hypCore (z 1 = 1) (z 2).toNat x W
