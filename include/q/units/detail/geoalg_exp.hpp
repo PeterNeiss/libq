@@ -829,9 +829,11 @@ namespace q::detail::gaexp
     else if constexpr (HasNeg || HasPos)
     {
       // z = Σ -sqⱼ·yⱼ²: the squares' high parts summed exactly (two_sum), their low parts and the sums' errors
-      // in double, then one two_sum; within 4N·U²·Σ yⱼ² (the low sums' roundings) plus each square's own mul_err.
-      ddk::dd z{z_exact, 0};
-      double  bz{fpk::tiny};
+      // in double, then one two_sum; within N(N+3)/2·U²·Σ yⱼ² (the k-th low sum is at most k·U·Σ yⱼ²)
+      // plus each square's own mul_err.
+      constexpr double LowSums{static_cast<double>(N * (N + 3) / 2)};
+      ddk::dd          z{z_exact, 0};
+      double           bz{fpk::tiny};
       if constexpr (!ZExact)
       {
         double hi{0}, lo{0}, ss{0}, sr{0};
@@ -867,7 +869,7 @@ namespace q::detail::gaexp
             }
           });
         z  = fpk::two_sum(hi, lo);
-        bz = fpk::up((4 * static_cast<double>(N) * U2 + ddk::mul_err) * ss + 2 * sr) + fpk::tiny;
+        bz = fpk::up((LowSums * U2 + ddk::mul_err) * ss + 2 * sr) + fpk::tiny;
       }
       const double az{__builtin_fabs(z.Hi)};
       if (!(az > 2 * bz)) // z's sign unknown, or λ too small for W/λ
