@@ -29,6 +29,13 @@ namespace q::units::proof_units
   inline constexpr auto turn = q::unit<"tr", 360_q * si::degree>;
   inline constexpr auto gon  = q::unit<"gon", 0.9_q * si::degree>;
   inline constexpr auto gturn = q::unit<"Gtr", 2'000'000'000_q * pi * si::radian>; // 10⁹ turns: Down = 30
+  // Vectors and planes of a geometric algebra, for exp.
+  inline constexpr auto ga_e1 = q::basis_vector<"e₁", q::geometric<+1>, {.ascii = "e1"}>;
+  inline constexpr auto ga_e2 = q::basis_vector<"e₂", q::geometric<+1>, {.ascii = "e2"}>;
+  inline constexpr auto ga_e3 = q::basis_vector<"e₃", q::geometric<+1>, {.ascii = "e3"}>;
+  inline constexpr auto ga_i  = q::unit<"i", ga_e1 * ga_e2>;
+  inline constexpr auto ga_j  = q::unit<"j", ga_e3 * ga_e1>;
+  inline constexpr auto ga_k  = q::unit<"k", ga_e2 * ga_e3>;
 } // namespace q::units::proof_units
 
 std::mt19937_64 rng;
@@ -845,6 +852,48 @@ void ga_quick(int n)
     std::cout << '\n';
   }
 }
+// ga_fp  shared_values, exp's double tier for a multivector, to T bits: the sizes and the errors stated for them,
+// whether there is a scalar part, a and its input error, whether z comes from the indices, z; the parts; the ten values.
+template <int T, bool HasA, bool Exact, bool ZExact, auto Sq>
+void ga_fp(int n)
+{
+  constexpr std::size_t N  {Sq.size()};
+  constexpr bool        Neg{std::ranges::count(Sq, -1) > 0};
+  constexpr bool        Pos{std::ranges::count(Sq, 1) > 0};
+  using tk = fpk::trig_k<T>;
+  using ek = fpk::exp_k<T>;
+  while (n-- > 0)
+  {
+    const auto            r{[] { return Exact || below(4) == 0 ? 0.0 : 0x1p-50; }};
+    const double          a{HasA ? (2 * unit01() - 1) * std::ldexp(700.0, -below(below(2) == 0 ? 3 : 30)) : 0.0};
+    const double          ra{HasA ? r() : 0.0};
+    std::array<double, N> y{}, ry{};
+    const int             top{below(3) == 0 ? 0 : Pos ? 8 : 18};
+    double                z{0};
+    for (std::size_t j = 0; j < N; ++j)
+    {
+      y[j] = (2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 40 : 4));
+      if (ZExact)
+        y[j] = std::nearbyint(y[j] * 0x1p5) * 0x1p-5;
+      if (below(8) == 0)
+        y[j] = 0;
+      ry[j]  = r();
+      z     -= Sq[j] * y[j] * y[j]; // exact for ZExact
+    }
+    const auto v{gaexp::shared_values<T, HasA, Exact, Neg, Pos, N, Sq, ZExact>(a, ra, y, ry, z)};
+    std::cout << "ga_fp";
+    put(std::int64_t{ek::N}), put(std::int64_t{tk::NS}), put(std::int64_t{tk::NC});
+    put(std::int64_t{gaexp::s_terms<T>}), put(std::int64_t{gaexp::c_terms<T>});
+    put(ek::Rel), put(tk::Rel), put(tk::AbsX), put(gaexp::c_small_err<T>), put(gaexp::s_small_err<T>);
+    put(std::int64_t{HasA}), put(a), put(ra), put(std::int64_t{ZExact}), put(z), put(static_cast<std::int64_t>(N));
+    for (std::size_t j = 0; j < N; ++j)
+      put(std::int64_t{Sq[j]}), put(y[j]), put(ry[j]);
+    for (const double d : {v.E, v.bE, v.C, v.bC, v.S, v.bS, v.SY, v.bSY, v.Cmax, v.Smax})
+      put(d);
+    std::cout << '\n';
+  }
+}
+
 // ga_bounds  what the code takes for the bounds, for λ ≤ Lam.
 template <bool HasA, std::size_t N, double Lam>
 void ga_bounds()
@@ -853,6 +902,222 @@ void ga_bounds()
   std::cout << "ga_bounds";
   put(static_cast<std::int64_t>(N)), put(std::int64_t{HasA}), put(Lam), put(B::Scalar), put(B::Blade);
   std::cout << '\n';
+}
+
+// ga_pass  fp_pass, the parts that exp's double tier decides: the output, then as ga_fp the sizes and the inputs; for
+// each part of the output the index of its blade (-1: the scalar part), its sign, and its index or -.
+template <class Domain, class CoDomain, class Out>
+void ga_pass(int n, auto make)
+{
+  using F  = gaexp::facts<Domain, CoDomain>;
+  using TF = gaexp::tier_facts<F>;
+  constexpr int T{std::min(std::max(gaexp::part_fp_bits<Out> + 10, 24), fpk::full_bits)};
+  using tk = fpk::trig_k<T>;
+  using ek = fpk::exp_k<T>;
+  static_assert(TF::fp_ok && gaexp::part_fp<Out>);
+  while (n-- > 0)
+  {
+    const Domain     x(make());
+    const auto&      px{gaexp::parts_view(x)};
+    gaexp::state<F>  st{};
+    gaexp::fp_pass<F>(px, st);
+    output<Out>("ga_pass");
+    put(std::int64_t{ek::N}), put(std::int64_t{tk::NS}), put(std::int64_t{tk::NC});
+    put(std::int64_t{gaexp::s_terms<T>}), put(std::int64_t{gaexp::c_terms<T>});
+    put(ek::Rel), put(tk::Rel), put(tk::AbsX), put(gaexp::c_small_err<T>), put(gaexp::s_small_err<T>);
+    put(std::int64_t{F::has_scalar});
+    if constexpr (F::has_scalar)
+      put(engine::input_double(gaexp::anum<F>(px))),
+        put(engine::input_rel<std::remove_cvref_t<decltype(gaexp::anum<F>(px))>>);
+    else
+      put(0.0), put(0.0);
+    put(std::int64_t{TF::int_z}), put(gaexp::exact_z<F>(px)), put(static_cast<std::int64_t>(F::N));
+    gaexp::for_index<F::N>(
+      [&]<std::size_t J>()
+      {
+        put(std::int64_t{F::sq[J]});
+        put(F::dsign[J] * engine::input_double(gaexp::ynum<F, J>(px)));
+        put(engine::input_rel<std::remove_cvref_t<decltype(gaexp::ynum<F, J>(px))>>);
+      });
+    put(static_cast<std::int64_t>(F::NC));
+    gaexp::for_index<F::NC>(
+      [&]<std::size_t P>()
+      {
+        const bool scalar{F::src[P].Kind == gaexp::part_source::scalar};
+        put(scalar ? std::int64_t{-1} : static_cast<std::int64_t>(F::src[P].Blade)), put(std::int64_t{F::osign[P]});
+        put(st.Done[P], std::get<P>(st.Out));
+      });
+    std::cout << '\n';
+  }
+}
+// ga_pair  shared_dd_values, exp's pair tier for a multivector: the set and its constants, whether there is a scalar
+// part, its pair and input error, whether the inputs are doubles, whether z comes from the indices, z; the parts;
+// whether the tier takes the call, and its values.
+template <class Set, bool HasA, bool Exact, bool ZExact, auto Sq>
+void ga_pair(int n)
+{
+  constexpr std::size_t N   {Sq.size()};
+  constexpr bool        Neg {std::ranges::count(Sq, -1) > 0};
+  constexpr bool        Pos {std::ranges::count(Sq, 1) > 0};
+  constexpr bool        Full{std::same_as<Set, ddk::full>};
+  const auto pair = [](double hi)
+  {
+    return Exact ? ddk::dd{hi, 0} : fpk::fast_two_sum(hi, hi * std::ldexp(2 * unit01() - 1, -53));
+  };
+  while (n-- > 0)
+  {
+    const auto             r{[] { return Exact || below(4) == 0 ? 0.0 : 0x1p-100; }};
+    const ddk::dd          a{HasA ? pair((2 * unit01() - 1) * std::ldexp(700.0, -below(below(2) == 0 ? 3 : 30)))
+                           : ddk::dd{0, 0}};
+    const double           ra{HasA ? r() : 0.0};
+    std::array<ddk::dd, N> y{};
+    std::array<double, N>  ry{};
+    const int              top{below(3) == 0 ? 0 : Pos ? 8 : 18};
+    double                 z{0};
+    for (std::size_t j = 0; j < N; ++j)
+    {
+      double t{(2 * unit01() - 1) * std::ldexp(1.0, top - below(below(4) == 0 ? 40 : 4))};
+      if (ZExact)
+        t = std::nearbyint(t * 0x1p5) * 0x1p-5;
+      y[j]   = below(8) == 0 ? ddk::dd{0, 0} : pair(t);
+      ry[j]  = r();
+      z     -= Sq[j] * y[j].Hi * y[j].Hi; // exact for ZExact
+    }
+    if constexpr (Neg && Pos && !ZExact)
+      if (below(2) == 0) // two squares that nearly cancel: z is not far above its bound
+      {
+        const auto    m {std::ranges::find(Sq, -1) - Sq.begin()}, p{std::ranges::find(Sq, 1) - Sq.begin()};
+        const ddk::dd ym{y[m]};
+        y    = {};
+        y[m] = ym;
+        y[p] = Exact ? ddk::dd{ym.Hi * (1 + 0x1p-50), 0}
+                     : fpk::fast_two_sum(ym.Hi, ym.Lo + ym.Hi * std::ldexp(1.0, -60 - below(45)));
+      }
+    const auto v{gaexp::shared_dd_values<Set, HasA, Exact, Neg, Pos, N, Sq, ZExact>(a, ra, y, ry, z)};
+    std::cout << "ga_pair";
+    put(std::int64_t{Full});
+    put(Full ? ddk::full_exp::Rel : ddk::lean_exp::Rel), put(Full ? ddk::full_exp::RelX : 0.0);
+    put(Full ? ddk::full_trig::Abs : ddk::lean_trig::Abs), put(ddk::trig_reduce_err);
+    put(std::int64_t{HasA}), put(a.Hi), put(a.Lo), put(ra), put(std::int64_t{Exact}), put(std::int64_t{ZExact}), put(z);
+    put(static_cast<std::int64_t>(N));
+    for (std::size_t j = 0; j < N; ++j)
+      put(std::int64_t{Sq[j]}), put(y[j].Hi), put(y[j].Lo), put(ry[j]);
+    put(std::int64_t{v.Ok});
+    for (const double d : {v.E.Hi, v.E.Lo, v.C.Hi, v.C.Lo, v.W.Hi, v.W.Lo, v.IL.Hi, v.IL.Lo,
+                           v.bE, v.bC, v.bW, v.rL, v.Cmax, v.Wmax})
+      put(d);
+    std::cout << '\n';
+  }
+}
+template <class Set>
+void ga_pairs(int n)
+{
+  using one = std::array<signed char, 1>;
+  using two = std::array<signed char, 2>;
+  ga_pair<Set, true, false, false, one{-1}>(n), ga_pair<Set, false, true, false, one{-1}>(n);
+  ga_pair<Set, true, false, false, one{1}>(n), ga_pair<Set, false, true, false, one{1}>(n);
+  ga_pair<Set, true, false, false, one{0}>(n);
+  ga_pair<Set, true, false, false, two{-1, -1}>(n), ga_pair<Set, true, true, true, two{-1, -1}>(n);
+  ga_pair<Set, true, false, false, two{1, 1}>(n);
+  ga_pair<Set, false, false, false, std::array<signed char, 4>{-1, 1, 0, -1}>(n);
+  ga_pair<Set, true, true, false, std::array<signed char, 3>{1, 0, -1}>(n);
+}
+
+// ga_pair_pass  dd_pass, the parts that exp's pair tier decides with a set of kernels: the output and the decision's
+// constants, then the set and the inputs as ga_pair has them, then the parts of the output as ga_pass has them.
+template <class Set, class Domain, class CoDomain, class Out>
+void ga_pair_pass(int n, auto make)
+{
+  using F  = gaexp::facts<Domain, CoDomain>;
+  using TF = gaexp::tier_facts<F>;
+  constexpr bool Full{std::same_as<Set, ddk::full>};
+  if constexpr (Full ? TF::full_ok : TF::lean_ok)
+    while (n-- > 0)
+    {
+      const Domain    x(make());
+      const auto&     px{gaexp::parts_view(x)};
+      gaexp::state<F> st{};
+      gaexp::dd_pass<F, Set>(px, st);
+      output<Out>("ga_pair_pass");
+      using I = wide_sint<4>;
+      constexpr double slack{engine::dd_index64<Out> ? 1024 : 0x1p60};
+      constexpr double lo{static_cast<double>(static_cast<I>(slot_base<Out>)) - slack};
+      constexpr double hi{static_cast<double>(static_cast<I>(slot_base<Out> + grid_of<Out>.step_count())) + slack};
+      constexpr double most{std::max(-lo, hi)};
+      put(lo), put(hi), put((engine::dyadic_notch<Out> ? 0.0 : most * 0x1p-100) + (most * 0x1p-53 + 2) * 0x1p-52);
+      put(std::int64_t{Full});
+      put(Full ? ddk::full_exp::Rel : ddk::lean_exp::Rel), put(Full ? ddk::full_exp::RelX : 0.0);
+      put(Full ? ddk::full_trig::Abs : ddk::lean_trig::Abs), put(ddk::trig_reduce_err);
+      const auto pair = [](const auto& v, int sign)
+      {
+        const ddk::dd d{engine::dd_read(v)};
+        put(sign * d.Hi), put(sign * d.Lo), put(engine::dd_input_rel<std::remove_cvref_t<decltype(v)>>);
+      };
+      put(std::int64_t{F::has_scalar});
+      if constexpr (F::has_scalar)
+        pair(gaexp::anum<F>(px), 1);
+      else
+        put(0.0), put(0.0), put(0.0);
+      put(std::int64_t{TF::exact_in}), put(std::int64_t{TF::int_z}), put(gaexp::exact_z<F>(px));
+      put(static_cast<std::int64_t>(F::N));
+      gaexp::for_index<F::N>(
+        [&]<std::size_t J>()
+        {
+          put(std::int64_t{F::sq[J]});
+          pair(gaexp::ynum<F, J>(px), F::dsign[J]);
+        });
+      put(static_cast<std::int64_t>(F::NC));
+      gaexp::for_index<F::NC>(
+        [&]<std::size_t P>()
+        {
+          const bool scalar{F::src[P].Kind == gaexp::part_source::scalar};
+          put(scalar ? std::int64_t{-1} : static_cast<std::int64_t>(F::src[P].Blade)), put(std::int64_t{F::osign[P]});
+          if (st.Done[P])
+            put(static_cast<wide_sint<4>>(value_index<wide_sint<2>>(std::get<P>(st.Out))));
+          else
+            std::cout << " -";
+        });
+      std::cout << '\n';
+    }
+}
+
+using namespace q::units::proof_units;
+template <class I>
+I ga_random()
+{
+  const auto steps{static_cast<std::uint64_t>(grid_of<I>.step_count()) + 1};
+  return I::from_raw(raw_of_slot<I>(static_cast<std::int64_t>(rng() % steps)), unsafe);
+}
+// Inputs A (the scalar part) and I, outputs O: complex numbers, e₁'s hyperbolic ones, bivectors, and mixed squares.
+template <class A, class I, class O>
+void ga_kinds(auto pass)
+{
+  using oi = id<quantity_key<ga_i, O>>;
+  pass.template operator()<multivector<A, id<quantity_key<ga_i, I>>>, multivector<O, oi>>(
+    [] { return ga_random<A>() + ga_random<I>() * ga_i; });
+  pass.template operator()<multivector<A, id<quantity_key<ga_e1, I>>>, multivector<O, id<quantity_key<ga_e1, O>>>>(
+    [] { return ga_random<A>() + ga_random<I>() * ga_e1; });
+  pass.template operator()<multivector<id<quantity_key<ga_i, I>>, id<quantity_key<ga_j, I>>, id<quantity_key<ga_k, I>>>,
+                           multivector<O, oi, id<quantity_key<ga_j, O>>, id<quantity_key<ga_k, O>>>>(
+    [] { return ga_random<I>() * ga_i + ga_random<I>() * ga_j + ga_random<I>() * ga_k; });
+  pass.template operator()<multivector<A, id<quantity_key<ga_e1, I>>, id<quantity_key<ga_i, I>>>,
+                           multivector<O, id<quantity_key<ga_e1, O>>, oi>>(
+    [] { return ga_random<A>() + ga_random<I>() * ga_e1 + ga_random<I>() * ga_i; });
+}
+template <class A, class I, class O>
+void ga_passes(int n)
+{
+  ga_kinds<A, I, O>([n]<class Domain, class CoDomain>(auto make) { ga_pass<Domain, CoDomain, O>(n, make); });
+}
+template <class A, class I, class O>
+void ga_pair_passes(int lean, int full)
+{
+  ga_kinds<A, I, O>(
+    [lean, full]<class Domain, class CoDomain>(auto make)
+    {
+      ga_pair_pass<ddk::lean, Domain, CoDomain, O>(lean, make);
+      ga_pair_pass<ddk::full, Domain, CoDomain, O>(full, make);
+    });
 }
 
 // ga_log  the quick passes of a multivector's log and sqrt, of N blades: N, s, three inputs, q and z as pairs, whether
@@ -3644,12 +3909,100 @@ void ga_exp_cores(int n)
   }
 }
 
+// ga_root, ga_logc: ga_sqrt_core and ga_log_core at precision W for s, |s| ≤ SMax, and yⱼ, |yⱼ| ≤ YMax, over
+// denominators up to 2^Den, for each square in Sq: G, s, q = s² + z, z, whether it is the principal value,
+// whether it is the scalar part, y, its sign, W; the result. Only inputs in the function's domain, and results that are
+// not "unresolved".
+template <int SMax, int YMax, int Den, auto Sq, int... W>
+void ga_log_cores(int n)
+{
+  namespace ga = q::detail::gaexp;
+  constexpr std::size_t N        {Sq.size()};
+  constexpr bool        Principal{N == 1 && Sq[0] < 0};
+  constexpr int         Ms       {static_cast<int>(std::bit_width(static_cast<unsigned>(SMax)))};
+  constexpr int         Mb       {static_cast<int>(std::bit_width(static_cast<unsigned>(YMax)))};
+  constexpr int         Rs       {Den + 1};
+  constexpr int         Rz       {2 * Rs * static_cast<int>(N)};
+  constexpr int         G        {Mb + Rs + Rz + 2 * Rs + Rz + 2 * Ms + 24}; // log_facts::G
+  const auto part = [](int most)
+  {
+    const auto den{(std::int64_t{1} << below(Den)) + below(3)};
+    const auto x  {below(8) == 0 ? 0.0 : (2 * unit01() - 1) * most};
+    return wide_rational<1>{wide_sint<1>{static_cast<std::int64_t>(x * static_cast<double>(den))}, wide_sint<1>{den}};
+  };
+  const auto put_ratio = [](const auto& v) { put(v.Num); put(v.Den); };
+  while (n > 0)
+  {
+    using log_core  = ga::ga_log_core<1, N, Sq, G, Mb, Principal>;
+    using sqrt_core = ga::ga_sqrt_core<1, N, Sq, G, Mb, Principal>;
+    log_core c{};
+    c.A = part(SMax);
+    for (auto& y : c.Y)
+      y = part(YMax);
+    c.Part   = static_cast<std::size_t>(below(static_cast<int>(N)));
+    c.Scalar = below(3) == 0;
+    c.Sign   = below(2) == 0 ? 1 : -1;
+    const auto q{c.q_exact()};
+    const auto z{c.z_exact()};
+    const bool z0       {z.Num.is_zero()};
+    const bool principal{Principal && z0 && c.A.Num.negative()};
+    if (q.Num.negative() || q.Num.is_zero() || ((z0 || z.Num.negative()) && c.A.Num.negative() && !principal))
+      continue;
+    --n;
+    const auto line = [&](const char* name, const auto& a, int P, bool pr)
+    {
+      if (a.Error == ~std::uint64_t{0})
+        return;
+      std::cout << name;
+      put(std::int64_t{G});
+      put_ratio(c.A), put_ratio(q), put_ratio(z);
+      put(std::int64_t{pr}), put(std::int64_t{c.Scalar});
+      put_ratio(c.Y[c.Part]);
+      put(std::int64_t{c.Sign}), put(std::int64_t{P});
+      put(a.Value), put(std::int64_t{a.Scale}), put(static_cast<std::int64_t>(a.Error));
+      std::cout << '\n';
+    };
+    const auto one = [&]<int P>()
+    {
+      if (!principal || !c.Scalar) // (the scalar part of √(-r) is 0, by exact())
+        line("ga_root", sqrt_core{{c.A, c.Y, c.Scalar, c.Part, c.Sign}}.template run<P>(), P, principal);
+      if (c.Scalar || !z0 || principal) // (y/s at z = 0, by exact())
+        line("ga_logc", c.template run<P>(), P, principal && !c.Scalar);
+    };
+    (one.template operator()<W>(), ...);
+  }
+}
+
 int main(int argc, char** argv)
 {
   rng.seed(argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1);
   constants(), tables(), operations(200);
   dd_trig<ddk::lean>(0, ddk::lean_trig::Abs, 500), dd_trig<ddk::full>(1, ddk::full_trig::Abs, 500);
   quick_kernels(4000), quick_powers(400), exact_doubles(300);
+  {
+    using one = std::array<signed char, 1>;
+    using two = std::array<signed char, 2>;
+    ga_fp<53, true, false, false, one{-1}>(150), ga_fp<40, false, true, false, one{-1}>(100);
+    ga_fp<53, true, false, false, one{1}>(150), ga_fp<30, false, true, false, one{1}>(100);
+    ga_fp<45, true, false, false, one{0}>(60);
+    ga_fp<53, true, false, false, two{-1, -1}>(150), ga_fp<35, true, true, true, two{-1, -1}>(150);
+    ga_fp<53, true, false, false, two{1, 1}>(100);
+    ga_fp<53, false, false, false, std::array<signed char, 4>{-1, 1, 0, -1}>(150);
+    ga_fp<25, true, true, true, std::array<signed char, 3>{1, 1, -1}>(100);
+    ga_pairs<ddk::lean>(40), ga_pairs<ddk::full>(40);
+    ga_passes<id<"[-2..2] 1/64">, id<"[-3..3] 1/1024">, id<"[-600..600] 1/1048576 clamp">>(60);
+    ga_passes<id<"[-1..1] 1/10">, id<"[-5..5] 1/1000">, id<"[-1000..1000] 1/1000000000 round_floor | clamp">>(60);
+    ga_passes<id<"[-1..1] 1/1073741824">, id<"[-1..1] 1/3">,
+              id<"[-16..16] 1/2199023255552 wrap | round_half_even">>(60);
+    ga_pair_passes<id<"[-2..2] 1/64">, id<"[-3..3] 1/1024">, id<"[-600..600] 1/2251799813685248 clamp">>(15, 15);
+    ga_pair_passes<id<"[-1..1] 1/10">, id<"[-5..5] 1/1000">,
+                   id<"[-1000..1000] 1/100000000000000000000 round_floor | clamp">>(15, 15);
+    ga_pair_passes<id<"[-1..1] 1/1073741824">, id<"[-1..1] 1/3">,
+                   id<"[-1..1] 1/4951760157141521099596496896 clamp">>(25, 250);
+    ga_pair_passes<id<"[-1..1] 1/3">, id<"[-1..1] 1/1073741824">,
+                   id<"[-1..1] 1/4951760157141521099596496896 clamp">>(0, 250);
+    ga_pair_passes<id<"[-1..1] 1/10">, id<"[-3..3] 1/1000">, id<"[-1..1] 1/147573952589676412928 clamp">>(25, 25);
+  }
   ga_quick<false, 1>(100), ga_quick<false, 2>(200), ga_quick<false, 3>(300);
   ga_quick<true, 1>(200), ga_quick<true, 2>(200), ga_quick<true, 3>(300);
   ga_logs<1>(400), ga_logs<2>(300), ga_logs<3>(300);
@@ -3743,6 +4096,9 @@ int main(int argc, char** argv)
   ga_exp_cores<0, 3, squares{1}, 16, 60>(60), ga_exp_cores<20, 20, squares{1}, 16, 33>(60);      // sinh and cosh
   ga_exp_cores<2, 100, std::array<signed char, 3>{-1, -1, -1}, 16, 40>(60);
   ga_exp_cores<2, 5, std::array<signed char, 4>{1, -1, -1, 0}, 16, 40>(120);
+  ga_log_cores<8, 7, 12, squares{-1}, 16, 40, 200>(80), ga_log_cores<100, 60, 12, squares{1}, 16, 40>(120);
+  ga_log_cores<2, 3, 20, std::array<signed char, 3>{-1, -1, -1}, 16, 40>(100);
+  ga_log_cores<6, 5, 12, std::array<signed char, 4>{1, -1, -1, 0}, 16, 40>(150);
   ga_exp_cores<350, 354, squares{1}, 16>(30), ga_exp_cores<700, 9, squares{-1}, 16>(20);         // near the largest double
   hyp_cores<10, 1, 16, 40, 64, 1200>(40), hyp_cores<10, 8, 16, 33, 144>(80), hyp_cores<10, 17, 16, 33, 144>(80);
   using engine::hyp;
