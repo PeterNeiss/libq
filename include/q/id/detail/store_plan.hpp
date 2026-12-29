@@ -295,6 +295,7 @@ namespace q::detail
   {
     const auto [m, e] = abs_fields(v);
     const double_word mod{two_periods(p)}, x{static_cast<double_word>(m) * static_cast<double_word>(p.K)}; // x < 2^116
+    const double_word far{static_cast<double_word>(1) << (has_native_int128 ? 120 : 62)};
     double_word       n{x};
     remainder_class   t{remainder_class::zero};
     if (e < -126)
@@ -314,7 +315,7 @@ namespace q::detail
       n += n;
       if (p.Wraps)
         n -= n >= mod ? mod : 0;
-      else if (n >> 120 != 0) // every numerator within the limits is below 2^117
+      else if (n >= far) // every numerator within the limits is below 2^117
         return {0, reports(p) ? store_status::overflow : store_status::ok};
     }
     const floored_class<store_word> f{static_cast<store_word>(n), t}, g{v < 0 ? negated(f) : f};
