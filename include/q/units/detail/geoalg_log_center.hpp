@@ -33,149 +33,6 @@
 
 namespace q::detail::gaexp
 {
-  // A real number V at scale S, within Error units; Error 0 is exact, and infinity knows nothing.
-  template <int S, std::size_t K>
-  struct ball
-  {
-    using I = wide_sint<K>;
-    static constexpr double unknown{std::numeric_limits<double>::infinity()};
-    static constexpr double up{1 + 0x1p-40};
-    I      V{0};
-    double Error{0};
-
-    template <std::size_t E>
-    static constexpr ball of(const wide_sint<E>& n, const wide_sint<E>& d) // n/d, d > 0
-    {
-      return {eng::to_q<S, K>(wide_rational<E>{n, d}), n.is_zero() ? 0.0 : 1.0};
-    }
-    constexpr bool   zero() const { return V.is_zero() && Error == 0; }
-    constexpr double size() const { return scaled_double(V.negative() ? -V : V, S) * up; } // of V, rounded up
-    constexpr double least() const // of the number's magnitude
-    {
-      return size() * (1 - 0x1p-38) - ::q::detail::ldexp(Error, -S);
-    }
-    constexpr bool clear() const { return least() > 0; } // its sign is V's
-
-    friend constexpr ball operator-(const ball& a) { return {-a.V, a.Error}; }
-    friend constexpr ball operator+(const ball& a, const ball& b) { return {a.V + b.V, (a.Error + b.Error) * up}; }
-    friend constexpr ball operator-(const ball& a, const ball& b) { return a + -b; }
-    friend constexpr ball operator*(const ball& a, const ball& b)
-    {
-      if (a.zero() || b.zero())
-        return {};
-      return {eng::mul_q(a.V, b.V, S),
-              (a.size() * b.Error + b.size() * a.Error + ::q::detail::ldexp(a.Error, -S) * b.Error) * up + 1};
-    }
-    friend constexpr ball operator/(const ball& a, const ball& b)
-    {
-      if (a.zero())
-        return {};
-      const double l{b.least()};
-      if (!(l > 0) || !(a.Error < unknown))
-        return {I{0}, unknown};
-      const I q{eng::div_q(a.V, b.V, S)};
-      return {q, (a.Error + scaled_double(q.negative() ? -q : q, S) * up * b.Error) / l * up + 2};
-    }
-    constexpr ball half() const { return {V >> 1, Error * 0.5 + 1}; }
-    constexpr ball twice() const { return {V << 1, Error * 2}; }
-    // √a, a ≥ 0: an error of e in a moves the root by e/(√a + √a′) < e/√a.
-    friend constexpr ball sqrt(const ball& a)
-    {
-      if (a.zero())
-        return {};
-      if (!(a.least() > 0) || a.V.negative())
-        return {I{0}, unknown};
-      const I r{eng::sqrt_q(a.V, S)};
-      return {r, a.Error / (scaled_double(r, S) * (1 - 0x1p-40)) * up + 2};
-    }
-  };
-
-  template <int S, std::size_t K>
-  constexpr ball<S, K> unknown_ball() { return {wide_sint<K>{0}, ball<S, K>::unknown}; }
-  template <int S, std::size_t K>
-  constexpr ball<S, K> one_ball() { return {eng::one_q<K>(S), 0}; }
-  template <int S, std::size_t K>
-  constexpr ball<S, K> pi_ball() { return {static_cast<wide_sint<K>>(eng::pi_q<S>), 1}; }
-
-  // log a, a > 0.
-  template <int S, std::size_t K>
-  constexpr ball<S, K> log(const ball<S, K>& a)
-  {
-    const double l{a.least()};
-    if (!(l > 0) || a.V.negative())
-      return unknown_ball<S, K>();
-    const auto one{one_ball<S, K>()};
-    if (a.V < one.V)
-      return -log(one / a);
-    const eng::fixed_approx<K> r{eng::log_fixed<S>(a.V, 0)};
-    return {r.Value, (static_cast<double>(r.Error) + a.Error / l) * ball<S, K>::up + 1};
-  }
-  // The angle of (x, y) in (-π, π]; π where y is exactly 0 and x < 0.
-  template <int S, std::size_t K>
-  constexpr ball<S, K> angle_of(const ball<S, K>& y, const ball<S, K>& x)
-  {
-    using B = ball<S, K>;
-    const auto atan = [](const B& t) -> B
-    {
-      if (!(t.Error < ::q::detail::ldexp(1.0, S)))
-        return unknown_ball<S, K>();
-      const eng::fixed_approx<K> r{eng::atan_fixed<S>(t.V, 0)};
-      return {r.Value, (static_cast<double>(r.Error) + t.Error) * B::up + 1};
-    };
-    const bool y_neg{y.V.negative()}, x_neg{x.V.negative()};
-    const B    pi{pi_ball<S, K>()};
-    if (y.zero())
-      return !x.clear() ? unknown_ball<S, K>() : x_neg ? pi : B{};
-    if (eng::magnitude(x.V) < eng::magnitude(y.V)) // ±π/2 - atan(x/y)
-      return (y_neg ? -pi.half() : pi.half()) - atan(x / y);
-    const B t{atan(y / x)};
-    if (!x_neg)
-      return t;
-    return !y.clear() ? unknown_ball<S, K>() : y_neg ? t - pi : t + pi;
-  }
-
-  // Complex numbers of balls.
-  template <int S, std::size_t K>
-  struct complex_ball
-  {
-    using B = ball<S, K>;
-    B Re, Im;
-    friend constexpr complex_ball operator-(const complex_ball& a) { return {-a.Re, -a.Im}; }
-    friend constexpr complex_ball operator+(const complex_ball& a, const complex_ball& b)
-    {
-      return {a.Re + b.Re, a.Im + b.Im};
-    }
-    friend constexpr complex_ball operator*(const complex_ball& a, const complex_ball& b)
-    {
-      return {a.Re * b.Re - a.Im * b.Im, a.Re * b.Im + a.Im * b.Re};
-    }
-    constexpr B norm() const { return Re * Re + Im * Im; }
-    friend constexpr complex_ball inverse(const complex_ball& a)
-    {
-      const B n{a.norm()};
-      return {a.Re / n, -a.Im / n};
-    }
-    friend constexpr complex_ball log(const complex_ball& a) { return {log(a.norm()).half(), angle_of(a.Im, a.Re)}; }
-    // The principal root; +i√r for a number -r that is exactly on the axis.
-    friend constexpr complex_ball sqrt(const complex_ball& a)
-    {
-      const B r{sqrt(a.norm())};
-      if (r.zero())
-        return {};
-      if (!a.Re.V.negative())
-      {
-        const B u{sqrt((r + a.Re).half())};
-        return {u, a.Im / u.twice()};
-      }
-      const B v{sqrt((r - a.Re).half())};
-      if (a.Im.zero())
-        return {B{}, v};
-      if (!a.Im.clear())
-        return {unknown_ball<S, K>(), unknown_ball<S, K>()};
-      return a.Im.V.negative() ? complex_ball{-a.Im / v.twice(), -v} : complex_ball{a.Im / v.twice(), v};
-    }
-  };
-
   // What the type says of √x.
   template <class Domain>
   struct center_sqrt_facts : center_domain<Domain>
@@ -302,36 +159,30 @@ namespace q::detail::gaexp
     template <int W>
     static constexpr std::size_t limbs{eng::limbs_of<eng::fixed_t<scale<W> + 6 * G + 2 * F::MagX + 8>>};
     template <int W>
-    struct values
-    {
-      using B = ball<scale<W>, limbs<W>>;
-      B C0, C1, G0, G1; // w/2 and 1/w
-    };
+    using number = ball<scale<W>, limbs<W>>;
+    template <int W>
+    using values = center_values<number<W>>; // w/2 and 1/w
     // w of a real problem in its domain, w > 0.
     template <class B>
     constexpr std::array<B, 2> real_root(const real_problem& p) const // m and w
     {
-      const Z q2{Q * Q};
-      const B s{B::of(p.A, Q)}, m{sqrt(B::of(p.q(), q2))};
-      const B t{p.A.negative() ? B::of(p.Zz, q2) / (m - s) : s + m};
+      const B s{B::of(p.A, this->over_q())}, m{sqrt(B::of(p.q(), this->over_q2()))};
+      const B t{p.A.negative() ? B::of(p.Zz, this->over_q2()) / (m - s) : s + m};
       return {m, sqrt(t.twice())};
     }
     // I² = -1: a, √-z and the values a ± √-z of x.
-    template <int W>
+    template <class B>
     struct complex_values
     {
-      using CB = complex_ball<scale<W>, limbs<W>>;
-      CB                A, Root;
-      std::array<CB, 2> Mu;
+      complex_ball<B>                A, Root;
+      std::array<complex_ball<B>, 2> Mu;
     };
-    template <int W>
-    constexpr complex_values<W> eigenvalues() const
+    template <class B>
+    constexpr complex_values<B> eigenvalues() const
     {
-      using CB = typename complex_values<W>::CB;
-      using B  = typename CB::B;
-      const Z           q2{Q * Q};
-      const CB          a {B::of(a0(), Q), B::of(a1(), Q)};
-      const CB          r {sqrt(CB{B::of(-Z0, q2), B::of(-Z1, q2)})};
+      using CB = complex_ball<B>;
+      const CB          a {B::of(a0(), this->over_q()), B::of(a1(), this->over_q())};
+      const CB          r {sqrt(CB{B::of(-Z0, this->over_q2()), B::of(-Z1, this->over_q2())})};
       std::array<CB, 2> mu{a + r, a + -r};
       // A value exactly on the real axis: Im √-z = ±a₁. It is the one with the smaller imaginary part.
       const X A1{X{a1()} * X{a1()}}, zi{Z1};
@@ -341,7 +192,7 @@ namespace q::detail::gaexp
           mu[0].Im = mu[1].Im = B{};
       }
       else if (zi * zi + X{4} * A1 * (X{Z0} - A1) == X{0})
-        mu[eng::magnitude(mu[1].Im.V) < eng::magnitude(mu[0].Im.V) ? 1 : 0].Im = B{};
+        mu[mu[1].Im.size() < mu[0].Im.size() ? 1 : 0].Im = B{};
       // A value that is 0: a² + z = 0.
       if (q0().is_zero() && q1().is_zero())
       {
@@ -353,11 +204,19 @@ namespace q::detail::gaexp
     template <int W>
     constexpr values<W> compute() const
     {
-      using B = typename values<W>::B;
-      const B one{one_ball<scale<W>, limbs<W>>()};
-      const Z q2{Q * Q};
+      return formula<number<W>>();
+    }
+    template <class B>
+    constexpr center_values<B> formula() const
+    {
+      const B one{B::one()};
       if (all_zero())
         return {};
+      if (const real_problem p{at(0)}; this->real() && p.ok())
+      {
+        const B w{real_root<B>(p)[1]};
+        return {w.half(), {}, one / w, {}};
+      }
       if constexpr (F::Sigma > 0)
       {
         std::array<B, 2> w, g;
@@ -374,13 +233,13 @@ namespace q::detail::gaexp
         const auto [m, w]{real_root<B>(at(0))};
         const B g {one / w};
         const Z qi{q1()};
-        const B m1{qi.is_zero() ? B{} : B::of(qi, q2) / m.twice()};
-        const B w1{(B::of(a1(), Q) + m1) * g};
+        const B m1{qi.is_zero() ? B{} : B::of(qi, this->over_q2()) / m.twice()};
+        const B w1{(B::of(a1(), this->over_q()) + m1) * g};
         return {w.half(), w1.half(), g, -(w1 * g * g)};
       }
       else
       {
-        const auto [a, root, mu]{eigenvalues<W>()};
+        const auto [a, root, mu]{eigenvalues<B>()};
         const auto w{sqrt(mu[0]) + sqrt(mu[1])}, g{inverse(w)};
         return {w.Re.half(), w.Im.half(), g.Re, g.Im};
       }
@@ -388,18 +247,7 @@ namespace q::detail::gaexp
     template <center_part P, bool Neg, int W>
     constexpr auto part(const values<W>& v) const
     {
-      using B = typename values<W>::B;
-      B r;
-      if constexpr (P.Kind == center_part::kind::scalar)
-        r = v.C0;
-      else if constexpr (P.Kind == center_part::kind::center)
-        r = v.C1;
-      else
-      {
-        r = B::of(this->template own<P>(), Q) * v.G0;
-        // (I·y has the coefficient of 1/w at I.)
-        r = r + B::of(this->template moved<P>(), Q) * v.G1;
-      }
+      const auto r{this->template part_of<P>(v)};
       return approx_of(Neg ? -r.V : r.V, scale<W>, r.Error);
     }
 
@@ -498,6 +346,8 @@ namespace q::detail::gaexp
     using typename base::Z;
     using typename base::real_problem;
     template <int W>
+    using number = typename base::template number<W>;
+    template <int W>
     using values = typename base::template values<W>;
     static constexpr int deep_extra{4 * F::NBits};
 
@@ -517,24 +367,31 @@ namespace q::detail::gaexp
     template <class B>
     constexpr std::array<B, 2> real_log(const real_problem& p, const B& one) const // ½·log(s² + z) and h
     {
-      const Z q2{Q * Q};
-      const B s{B::of(p.A, Q)}, q{B::of(p.q(), q2)}, l{log(q).half()};
+      const B s{B::of(p.A, this->over_q())}, q{B::of(p.q(), this->over_q2())}, l{log(q).half()};
       if (p.Zz.is_zero())
         return {l, one / s};
       if (!p.Zz.negative())
       {
-        const B r{sqrt(B::of(p.Zz, q2))};
+        const B r{sqrt(B::of(p.Zz, this->over_q2()))};
         return {l, angle_of(r, s) / r};
       }
-      const B r{sqrt(B::of(-p.Zz, q2))}, t{s + r};
+      const B r{sqrt(B::of(-p.Zz, this->over_q2()))}, t{s + r};
       return {l, log(t * t / q) / r.twice()}; // (s + r)/(s - r) = (s + r)²/q
     }
     template <int W>
     constexpr values<W> compute() const
     {
-      using B = typename values<W>::B;
-      const B one{one_ball<base::template scale<W>, base::template limbs<W>>()};
-      const Z q2{Q * Q};
+      return formula<number<W>>();
+    }
+    template <class B>
+    constexpr center_values<B> formula() const
+    {
+      const B one{B::one()};
+      if (const real_problem p{at(0)}; this->real() && p.ok())
+      {
+        const auto [l, h]{real_log<B>(p, one)};
+        return {l, {}, h, {}};
+      }
       if constexpr (F::Sigma > 0)
       {
         const auto [l, h]{real_log<B>(at(1), one)};
@@ -545,18 +402,18 @@ namespace q::detail::gaexp
       {
         const real_problem p{at(0)};
         const auto [l, h]{real_log<B>(p, one)};
-        const B s {B::of(p.A, Q)}, q{B::of(p.q(), q2)}, z1{B::of(Z1, q2)};
+        const B s {B::of(p.A, this->over_q())}, q{B::of(p.q(), this->over_q2())}, z1{B::of(Z1, this->over_q2())};
         const B hz{p.Zz.is_zero() ? -(one / (s * s * s * (one + one + one))) // at z = 0: -1/(3a³)
-                                  : (s / q - h) / B::of(p.Zz, q2).twice()};
-        return {l, B::of(q1(), q2) / q.twice(), h, hz * z1 - B::of(a1(), Q) / q};
+                                  : (s / q - h) / B::of(p.Zz, this->over_q2()).twice()};
+        return {l, B::of(q1(), this->over_q2()) / q.twice(), h, hz * z1 - B::of(a1(), this->over_q()) / q};
       }
       else
       {
-        const auto [a, root, mu]{this->template eigenvalues<W>()};
+        const auto [a, root, mu]{this->template eigenvalues<B>()};
         const auto l{log(mu[0])}, m{log(mu[1])}, sum{l + m};
         const auto h{Z0.is_zero() && Z1.is_zero()
                        ? inverse(a)
-                       : (l + -m) * inverse(std::remove_cvref_t<decltype(root)>{root.Re.twice(), root.Im.twice()})};
+                       : (l + -m) * inverse(root.twice())};
         return {sum.Re.half(), sum.Im.half(), h.Re, h.Im};
       }
     }
@@ -710,7 +567,7 @@ namespace q::detail::gaexp
       if constexpr (fits)
         return center_store<core, CoDomain>(c);
       else
-        return store_named<CoDomain>(center_store<core, typename call::twin>(c));
+        return center_store_named<core, CoDomain>(c);
     };
     if constexpr (F::domain_proven)
       return run();

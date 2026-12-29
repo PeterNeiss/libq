@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // math::sqrt and math::log of multivectors whose parts commute (units/detail/geoalg_log_center.hpp):
 // 4-D space, spacetime, screw motions, 3-D space and two null vectors, against a table from 60-digit arithmetic;
-// the exact parts, the domain, the deduced type, and constant evaluation.
+// the double-double path and the integer one; the exact parts, the domain, the deduced type, constant evaluation.
 
 #define LIBQ_MATH_INSTRUMENT 1
 #include <q/units.hpp>
@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <random>
 #include <span>
 #include <tuple>
 #include <type_traits>
@@ -76,11 +77,41 @@ int mismatches(std::span<const row> rows, bool down, Call f) {
 template <class X>
 void check(std::span<const row> roots, std::span<const row> logs) {
     driver.Guesses.store(0);
-    EXPECT_EQ((mismatches<X>(roots, false, [](const X& x) { return math::sqrt<out<round_half_away>>(x); })), 0);
-    EXPECT_EQ((mismatches<X>(roots, true, [](const X& x) { return math::sqrt<out<round_floor>>(x); })), 0);
-    EXPECT_EQ((mismatches<X>(logs, false, [](const X& x) { return math::log<out<round_half_away>>(x); })), 0);
-    EXPECT_EQ((mismatches<X>(logs, true, [](const X& x) { return math::log<out<round_floor>>(x); })), 0);
+    for (const bool integers : {false, true}) {
+        driver.IntegerOnly.store(integers);
+        EXPECT_EQ((mismatches<X>(roots, false, [](const X& x) { return math::sqrt<out<round_half_away>>(x); })), 0);
+        EXPECT_EQ((mismatches<X>(roots, true, [](const X& x) { return math::sqrt<out<round_floor>>(x); })), 0);
+        EXPECT_EQ((mismatches<X>(logs, false, [](const X& x) { return math::log<out<round_half_away>>(x); })), 0);
+        EXPECT_EQ((mismatches<X>(logs, true, [](const X& x) { return math::log<out<round_floor>>(x); })), 0);
+    }
+    driver.IntegerOnly.store(false);
     EXPECT_EQ(driver.Guesses.load(), 0u);
+}
+
+// The double-double path against the integer one, onto fine notches: f(x) for random x, some parts 0.
+template <class X, class Call>
+void both_paths(int count, int most_by_integers, Call f) {
+    std::mt19937 rng{5};
+    int          integers = 0;
+    for (int n = 0; n < count; ++n) {
+        row r{};
+        for (int& v : r.X)
+            v = n % 3 == 0 && rng() % 2 ? 0 : static_cast<int>(rng() % (n % 2 ? 9 : 2049)) - (n % 2 ? 4 : 1024);
+        const X    x    = make<X>(r, std::make_index_sequence<8>{});
+        const auto runs = driver.IntegerRuns.load();
+        const auto fast = f(x);
+        integers += driver.IntegerRuns.load() != runs;
+        driver.IntegerOnly.store(true);
+        const auto slow = f(x);
+        driver.IntegerOnly.store(false);
+        ASSERT_EQ(fast.has_value(), slow.has_value()) << to_string(x);
+        if (fast) {
+            ASSERT_TRUE(*fast == *slow) << to_string(x);
+        }
+    }
+    if (q::math::detail::engine::fp_tier_available) {
+        EXPECT_LE(integers, most_by_integers);
+    }
 }
 } // namespace
 
@@ -103,6 +134,20 @@ TEST(GeoalgLogCenterTest, log_and_exp) {
     const auto half = math::sqrt<back>(r);
     ASSERT_TRUE(half.has_value());
     EXPECT_EQ(*half, math::exp<back>(angle{0.25} * (e1 * e2) + angle{0.625} * (e3 * e4)));
+}
+
+TEST(GeoalgLogCenterTest, both_paths_agree) {
+    using fine = id<"[-1048576..1048576] 0x1p-60 round_half_even">;
+    using down = id<"[-1000000..1000000] 1/1000000000 round_floor">;
+    const auto check = []<class X>(X*) {
+        both_paths<X>(400, 40, [](const X& x) { return math::sqrt<fine>(x); });
+        both_paths<X>(400, 80, [](const X& x) { return math::sqrt<down>(x); });
+        both_paths<X>(400, 40, [](const X& x) { return math::log<fine>(x); });
+        both_paths<X>(400, 80, [](const X& x) { return math::log<down>(x); });
+    };
+    check(static_cast<even4<e1, e2, e3, e4>*>(nullptr));
+    check(static_cast<even4<n0, e1, e2, e3>*>(nullptr));
+    check(static_cast<all3<e1, e2, e3>*>(nullptr));
 }
 
 // Angles in a rational ratio: (1 + e12)² (1 + e34) has the angles π/2 and π/4, so the parts are π/2 and π/4,

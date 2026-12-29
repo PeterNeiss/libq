@@ -7,12 +7,14 @@
 //   exp(x) = e^a · (C(z) + S(z)·y),   C(z) = Σ (-z)ⁿ/(2n)!,   S(z) = Σ (-z)ⁿ/(2n+1)!
 // These numbers commute, whether I·I is -1 (complex numbers), +1 or 0 (dual numbers). C and S come from their series at
 // z/4ᵐ and m doublings, C(4z) = 2C² - 1 and S(4z) = S·C, which need no root and no case for the sign of z.
-// Everything is computed on the integer path, once per call; each part is then decided onto its own grid.
+// At run time the closed forms come first, in double-double (geoalg_center_num.hpp); the parts whose rounding they leave
+// open, and constant evaluation, take the integer path. Each path computes the values once per call for all parts.
 #ifndef LIBQ_UNITS_DETAIL_GEOALG_EXP_CENTER_HPP
 #define LIBQ_UNITS_DETAIL_GEOALG_EXP_CENTER_HPP
 
 #include <q/id/detail/config.hpp>
 
+#include <q/units/detail/geoalg_center_num.hpp>
 #include <q/units/detail/geoalg_exp.hpp>
 
 #include <algorithm>
@@ -20,6 +22,8 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <functional>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -276,19 +280,41 @@ namespace q::detail::gaexp
     Z                    Q;
     Z                    Z0, Z1; // z over Q²
 
+    struct known_denominator
+    {
+      static consteval grid_int value() { return grid_denominator(F::unit); }
+    };
+    constexpr auto over_q() const { return center_denominator<known_denominator, 1, F::unit != 0, Z>{Q}; }
+    constexpr auto over_q2() const { return center_denominator<known_denominator, 2, F::unit != 0, Z>{Q * Q}; }
+
     constexpr explicit center_core(const typename F::DP& px)
     {
-      std::array<wide_rational<E>, F::ND> r{};
-      for_index<F::ND>([&]<std::size_t P>() { r[P] = exact_widened<E>(number_of_part(std::get<P>(px)), F::dsign[P]); });
       if constexpr (F::unit != 0)
       {
         static constexpr Z denominator{eng::exact_of<E>(grid_number{grid_denominator(F::unit)}).Num};
         Q = denominator;
-        for (std::size_t i = 0; i < F::ND; ++i)
-          N[i] = r[i].Num * (Q / r[i].Den);
+        for_index<F::ND>(
+          [&]<std::size_t P>()
+          {
+            using V = typename F::template number<P>;
+            const V& v{number_of_part(std::get<P>(px))};
+            if constexpr (notched<V> && !rational_storage<V> && ::q::detail::anchored<V> && eng::index_bits<V> <= 63)
+            {
+              constexpr Z step{eng::exact_of<E>(notch_of<V> * grid_number{grid_denominator(F::unit)}).Num};
+              N[P] = Z{value_index<std::int64_t>(v)} * (F::dsign[P] < 0 ? -step : step);
+            }
+            else
+            {
+              const auto r{exact_widened<E>(v, F::dsign[P])};
+              N[P] = r.Num * (Q / r.Den);
+            }
+          });
       }
       else
       {
+        std::array<wide_rational<E>, F::ND> r{};
+        for_index<F::ND>(
+          [&]<std::size_t P>() { r[P] = exact_widened<E>(number_of_part(std::get<P>(px)), F::dsign[P]); });
         Q = Z{1};
         for (std::size_t i = 0; i < F::ND; ++i)
           Q = Q * r[i].Den;
@@ -307,7 +333,10 @@ namespace q::detail::gaexp
               [&]<std::size_t B>()
               {
                 if constexpr (F::role[B] == center_part::kind::blade && blades_commute(F::ddims[A], F::ddims[B]))
-                  Z1 = Z1 + Z{-2 * blade_sign(F::ddims[A], F::ddims[B])} * N[A] * N[B];
+                {
+                  constexpr int t{-2 * blade_sign(F::ddims[A], F::ddims[B])};
+                  Z1 = Z1 + Z{t} * N[A] * N[B];
+                }
               });
           }
         });
@@ -342,6 +371,25 @@ namespace q::detail::gaexp
         return P.Sign < 0 ? -N[P.Moved] : N[P.Moved];
       else
         return Z{0};
+    }
+
+    // Nothing at I in a and z, so the function is the real one, with C₁ = G₁ = 0 exactly.
+    constexpr bool real() const { return a1().is_zero() && Z1.is_zero(); }
+
+    // Part P of C + G·y: y's coefficient of its blade with G₀, and that of I·y with G₁.
+    template <center_part P, class B>
+    constexpr B part_of(const center_values<B>& v) const
+    {
+      if constexpr (P.Kind == center_part::kind::scalar)
+        return v.C0;
+      else if constexpr (P.Kind == center_part::kind::center)
+        return v.C1;
+      else if constexpr (!P.HasMoved)
+        return B::of(own<P>(), over_q()) * v.G0;
+      else if constexpr (!P.HasOwn)
+        return B::of(moved<P>(), over_q()) * v.G1;
+      else
+        return B::of(own<P>(), over_q()) * v.G0 + B::of(moved<P>(), over_q()) * v.G1;
     }
 
     // The rational parts; every other one is transcendental. By Lindemann and Weierstrass, exponentials of distinct
@@ -534,6 +582,126 @@ namespace q::detail::gaexp
       return r;
     }
 
+#ifndef LIBQ_MATH_NO_FP
+    // The fast path's values, from the closed forms: C(z) = cos √z and S(z) = sin √z/√z. For |z| ≤ 1/16, where these
+    // lose digits, S and S′ come from their series, and C = S + 2z·S′. The first term left out is below 2^-110.
+    static constexpr int  last{10};
+    static constexpr auto series = [] // 1/(2n + 1)!, within 32U²·n
+    {
+      std::array<ddk::dd, last + 1> r{ddk::dd{1, 0}};
+      for (int n = 1; n <= last; ++n)
+        r[n] = ddk::div(r[n - 1], ddk::dd{2.0 * n * (2 * n + 1), 0});
+      return r;
+    }();
+    template <class N>
+    struct near_zero
+    {
+      N S, D; // at t = -z: Σ tⁿ/(2n + 1)! and its derivative, -S′(z)
+    };
+    template <class B, class N>
+    static near_zero<N> near_zero_of(const N& t)
+    {
+      const auto term = [](int n, double factor)
+      {
+        const ddk::dd c{ddk::mul(series[n], factor)};
+        return N{B{c, (32 * n + 9) * fpk::unit_roundoff2 * c.Hi + 0x1p-110}};
+      };
+      N s{term(last, 1)}, d{term(last, last)};
+      for (int n = last - 1; n >= 0; --n)
+      {
+        s = s * t + term(n, 1);
+        if (n > 0)
+          d = d * t + term(n, n);
+      }
+      return {s, d};
+    }
+    template <class B>
+    struct real_values
+    {
+      B C, S, D; // D = S′, where it is asked for
+    };
+    template <bool Slope, class B>
+    static real_values<B> real_formula(const B& z)
+    {
+      if (z.size() <= 0x1p-4)
+      {
+        const auto [s, d]{near_zero_of<B>(-z)};
+        return {s - (d * z).twice(), s, -d};
+      }
+      real_values<B> r;
+      if (z.negative())
+      {
+        const B root{sqrt(-z)}, e{exp(root)}, f{B::one() / e};
+        r.C = (e + f).half();
+        r.S = (e - f).half() / root;
+      }
+      else
+      {
+        const B    root{sqrt(z)};
+        const auto [c, s]{cos_and_sin(root)};
+        r.C = c;
+        r.S = s / root;
+      }
+      if constexpr (Slope)
+        r.D = (r.C - r.S) / z.twice();
+      return r;
+    }
+    template <class B>
+    static complex_ball<B> complex_exp(const complex_ball<B>& a)
+    {
+      const B    e{exp(a.Re)};
+      const auto [c, s]{cos_and_sin(a.Im)};
+      return {e * c, e * s};
+    }
+    template <class B>
+    center_values<B> formula() const
+    {
+      if (real())
+      {
+        const B    ea{exp(B::of(a0(), over_q()))};
+        const auto r {real_formula<false>(B::of(Z0, over_q2()))};
+        return {ea * r.C, {}, ea * r.S, {}};
+      }
+      if constexpr (F::Sigma > 0) // the values at I = 1 and I = -1
+      {
+        const auto at = [&](int e) -> std::array<B, 2>
+        {
+          const B    ea{exp(B::of(a0() + Z{e} * a1(), over_q()))};
+          const auto r {real_formula<false>(B::of(Z0 + Z{e} * Z1, over_q2()))};
+          return {ea * r.C, ea * r.S};
+        };
+        const auto p{at(1)}, n{at(-1)};
+        return {(p[0] + n[0]).half(), (p[0] - n[0]).half(), (p[1] + n[1]).half(), (p[1] - n[1]).half()};
+      }
+      else if constexpr (F::Sigma == 0) // the value at I = 0 and its derivative: C′ = -S/2
+      {
+        const B    ea{exp(B::of(a0(), over_q()))}, a{B::of(a1(), over_q())}, z{B::of(Z1, over_q2())};
+        const auto r {real_formula<true>(B::of(Z0, over_q2()))};
+        return {ea * r.C, ea * (r.C * a - (r.S * z).half()), ea * r.S, ea * (r.S * a + r.D * z)};
+      }
+      else // complex numbers: the sum and the difference of e^(a ± √-z)
+      {
+        using CB = complex_ball<B>;
+        const CB a{B::of(a0(), over_q()), B::of(a1(), over_q())}, t{B::of(-Z0, over_q2()), B::of(-Z1, over_q2())};
+        CB       c, g;
+        if (t.Re.size() + t.Im.size() <= 0x1p-4)
+        {
+          const auto [s, d]{near_zero_of<B>(t)};
+          const CB e{complex_exp(a)};
+          c = e * (s + (d * t).twice());
+          g = e * s;
+        }
+        else
+        {
+          const CB w{sqrt(t)}, p{complex_exp(a + w)}, n{complex_exp(a + -w)};
+          c = (p + n).half();
+          g = (p + -n) * inverse(w.twice());
+        }
+        return {c.Re, c.Im, g.Re, g.Im};
+      }
+    }
+#endif
+
     // exp(x) = P + R·y, at precision W.
     template <int W>
     static constexpr int scale{W + 14 + KE + H + MagX + 2 * Doublings};
@@ -661,8 +829,9 @@ namespace q::detail::gaexp
   template <class Facts, class CoDomain>
   struct center_call
   {
-    using F  = Facts;
-    using CP = parts_t<CoDomain>;
+    using F        = Facts;
+    using CP       = parts_t<CoDomain>;
+    using codomain = CoDomain;
     static constexpr std::size_t NC    = std::tuple_size_v<CP>;
     static constexpr auto        cdims = dims_of<CP>();
     template <std::size_t Q>
@@ -722,6 +891,113 @@ namespace q::detail::gaexp
                                    }(std::make_index_sequence<NC>{}))::type;
   };
 
+  // CoDomain's parts so far, and which of them are decided.
+  template <class T>
+  struct center_state
+  {
+    decltype([]<std::size_t... Q>(std::index_sequence<Q...>)
+             {
+               return std::tuple<typename T::template number<Q>...>{};
+             }(std::make_index_sequence<T::NC>{})) Out{};
+    std::array<bool, T::NC> Done = [] // the function does not have the parts that are done here
+    {
+      std::array<bool, T::NC> d{};
+      for (std::size_t q = 0; q < T::NC; ++q)
+        d[q] = T::src[q].Kind == center_part::kind::zero;
+      return d;
+    }();
+    constexpr bool rest() const { return !std::ranges::all_of(Done, std::identity{}); }
+    constexpr auto result() const
+    {
+      return [&]<std::size_t... Q>(std::index_sequence<Q...>)
+      {
+        const auto number = [&]<std::size_t R>()
+        {
+          if constexpr (T::src[R].Kind == center_part::kind::zero)
+            return typename T::template number<R>(0_q);
+          else
+            return std::get<R>(Out);
+        };
+        return typename T::codomain{
+          q::detail::part_of_number<std::tuple_element_t<Q, typename T::CP>>(number.template operator()<Q>())...};
+      }(std::make_index_sequence<T::NC>{});
+    }
+  };
+
+#ifndef LIBQ_MATH_NO_FP
+  // The fast path: Core's formula in double-double, and each part it can tell the rounding of. The kernels are
+  // the lean ones where they decide most values of every part, else the full ones.
+  template <class O>
+  consteval bool center_fast_part()
+  {
+    if constexpr (notched<O> && ::q::detail::anchored<O>)
+      return eng::index_bits<O> <= eng::dd_index_bits && eng::dd_notch<O>;
+    else
+      return false;
+  }
+  template <class Core, class T>
+  inline void center_fast(const Core& core, center_state<T>& st)
+  {
+    using F = typename Core::facts;
+    constexpr bool any = []<std::size_t... Q>(std::index_sequence<Q...>)
+    {
+      return (center_fast_part<typename T::template number<Q>>() || ...);
+    }(std::make_index_sequence<T::NC>{});
+    if constexpr (any && eng::fp_tier_available && F::NBits <= 200) // every number is far within a double's range
+    {
+      constexpr bool lean = []<std::size_t... Q>(std::index_sequence<Q...>)
+      {
+        return ((!center_fast_part<typename T::template number<Q>>()
+                 || part_dd_bits<typename T::template number<Q>> <= ga_lean_limit) && ...);
+      }(std::make_index_sequence<T::NC>{});
+      using B = dd_ball<std::conditional_t<lean, ddk::lean, ddk::full>>;
+      const auto v{core.template formula<B>()};
+      for_index<T::NC>(
+        [&]<std::size_t Q>()
+        {
+          using O = typename T::template number<Q>;
+          if constexpr (T::src[Q].Kind != center_part::kind::zero && center_fast_part<O>())
+          {
+            const B r{core.template part_of<T::src[Q]>(v)};
+            constexpr bool neg{part_sign<std::tuple_element_t<Q, typename T::CP>>() < 0};
+            if constexpr (lower_of<O> <= 0 && upper_of<O> >= 0)
+              if (r.zero()) // exactly: decided in every rounding mode
+              {
+                std::get<Q>(st.Out) = O(0_q);
+                st.Done[Q]          = true;
+                return;
+              }
+            st.Done[Q] = eng::dd_decide<O>(neg ? ddk::neg(r.V) : r.V, r.Error, std::get<Q>(st.Out));
+          }
+        });
+    }
+  }
+#endif
+
+  // The integer path for the parts of CoDomain that are left: the first precision for all of them at once.
+  template <int W0, class Core, class T>
+  constexpr void center_rest(const Core& core, center_state<T>& st)
+  {
+    const auto shared{core.template compute<W0>()};
+    eng::note<eng::probe::integer_run>();
+    for_index<T::NC>(
+      [&]<std::size_t Q>()
+      {
+        using O = typename T::template number<Q>;
+        constexpr center_part from{T::src[Q]};
+        constexpr bool        neg {part_sign<std::tuple_element_t<Q, typename T::CP>>() < 0};
+        if constexpr (from.Kind != center_part::kind::zero)
+          if (!st.Done[Q])
+          {
+            const auto policy{make_policy<policy_of<O>>()};
+            std::get<Q>(st.Out) = eng::escalate<O, W0, W0>(
+              center_first<Core, from, neg, W0>{core, shared},
+              [&](const auto& index) { return eng::store<O>(index, policy); },
+              [&](const auto&) { return eng::evaluate<O, 2 * W0>(center_one<Core, from, neg>{core}, policy); });
+          }
+      });
+  }
+
   // The parts of a function of x, whose values are in Core, onto CoDomain.
   template <class Core, class CoDomain>
   constexpr CoDomain center_store(const Core& core)
@@ -748,36 +1024,47 @@ namespace q::detail::gaexp
       return std::max({eng::start_bits<typename T::template number<Q>>...});
     }(std::make_index_sequence<T::NC>{});
 
-    const auto shared{core.template compute<W0>()};
-    eng::note<eng::probe::integer_run>();
-    const auto one = [&]<std::size_t Q>()
+    center_state<T> st{};
+#ifndef LIBQ_MATH_NO_FP
+    if !consteval
     {
-      using O = typename T::template number<Q>;
-      constexpr center_part from{T::src[Q]};
-      constexpr bool        neg {part_sign<std::tuple_element_t<Q, CP>>() < 0};
-      if constexpr (from.Kind == center_part::kind::zero)
-        return O(0_q);
-      else
-      {
-        const auto policy{make_policy<policy_of<O>>()};
-        return eng::escalate<O, W0, W0>(
-          center_first<Core, from, neg, W0>{core, shared},
-          [&](const auto& index) { return eng::store<O>(index, policy); },
-          [&](const auto&) { return eng::evaluate<O, 2 * W0>(center_one<Core, from, neg>{core}, policy); });
-      }
-    };
-    return [&]<std::size_t... Q>(std::index_sequence<Q...>)
-    {
-      return CoDomain{q::detail::part_of_number<std::tuple_element_t<Q, CP>>(one.template operator()<Q>())...};
-    }(std::make_index_sequence<T::NC>{});
+      if (!eng::integer_only())
+        center_fast(core, st);
+    }
+#endif
+    if (st.rest())
+      center_rest<W0>(core, st);
+    return st.result();
   }
-  template <class Domain, class CoDomain>
-  constexpr CoDomain center_run(const Domain& x)
+  // The same as a std::expected, for a CoDomain that a value may miss: rounded onto CoDomain itself where the fast path
+  // can tell, as a value it decides lies within, else onto CoDomain's twin and then stored.
+  template <class Core, class CoDomain>
+  constexpr std::expected<CoDomain, error> center_store_named(const Core& core)
+  {
+    using T = center_call<typename Core::facts, CoDomain>;
+#ifndef LIBQ_MATH_NO_FP
+    if !consteval
+    {
+      center_state<T> st{};
+      if (!eng::integer_only())
+        center_fast(core, st);
+      if (!st.rest())
+        return st.result();
+    }
+#endif
+    return store_named<CoDomain>(center_store<Core, typename T::twin>(core));
+  }
+  template <class Domain, class CoDomain, bool Named = false> // Named: a std::expected
+  constexpr auto center_run(const Domain& x)
   {
     using F = center_domain<Domain>;
     static_assert(F::grow <= 700, "math::exp: e^x of the argument's type passes every double - bound its scalar part "
                                   "and the parts whose blades square to +1");
-    return center_store<center_core<F>, CoDomain>(center_core<F>{parts_view(x)});
+    const center_core<F> core{parts_view(x)};
+    if constexpr (Named)
+      return center_store_named<center_core<F>, CoDomain>(core);
+    else
+      return center_store<center_core<F>, CoDomain>(core);
   }
 
   // The result's type: 1, I, y's blades and those of I·y, part J on the number N<J>. A blade of x keeps its unit.
@@ -902,7 +1189,7 @@ namespace q::math::detail
         if constexpr (call::all_fit)
           return ge::center_run<Domain, O>(x);
         else
-          return ge::store_named<O>(ge::center_run<Domain, typename call::twin>(x));
+          return ge::center_run<Domain, O, true>(x);
       }
       else if constexpr (ge::named_fits<Domain, O>())
         return ge::run<Domain, O>(x);

@@ -203,9 +203,11 @@ math::exp(angle{1} * (e1 * e2) + angle{0.5} * (e3 * e4));   // a part of e1·e2�
 ```
 
 The result has the blades of the argument and of their products with I. For any other
-argument, such as e₁e₂ + e₃e₄ + e₅e₆, `exp` is a deleted overload that says so. These
-arguments have no fast path: a call takes 8,000 to 14,000 cycles, where a quaternion's
-takes 170. The parts may carry blades and `rad`, nothing physical.
+argument, such as e₁e₂ + e₃e₄ + e₅e₆, `exp` is a deleted overload that says so. A
+call takes 1,200 to 2,300 cycles, where a quaternion's takes 170: these formulas are
+computed in double-double with a bound of the error carried along, and only a part that
+this cannot round, such as one exactly on a notch, takes the integer path. The parts may
+carry blades and `rad`, nothing physical.
 
 The output is chosen [as for the scalar
 functions](../guide/math.md#choosing-the-output-grid):
@@ -252,7 +254,7 @@ value a ± √−z of x takes the place of s ± √−z above, and none of them 
 `log`, or lie on the negative real axis. With I² = −1 that axis is allowed: the result
 is the one with +I, so √−1 = I in 3-D space. `log` undoes `exp` as long as the angles
 of the planes add to less than π, and the root of such a motion is half of it. A call
-takes 11,000 to 32,000 cycles.
+takes 1,300 to 3,000 cycles.
 
 ```cpp
 using coef  = id<"[-4..4] 0x1p-30 round_half_away">;

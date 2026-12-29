@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // math::exp of multivectors whose parts commute (units/detail/geoalg_exp_center.hpp): rotors of 4-D space and of
 // spacetime, screw motions, and all of 3-D space, against a power series over the blades in long double; the
-// exact parts; the deduced type and the rules for a named one; constant evaluation.
+// exact parts; the double-double path against the integer one; the deduced type and the rules for a named one;
+// constant evaluation.
 
 #define LIBQ_MATH_INSTRUMENT 1
 #include <q/units.hpp>
@@ -158,6 +159,60 @@ TEST(GeoalgExpCenterTest, screw_motions) {
 TEST(GeoalgExpCenterTest, all_of_3d_space) {
     EXPECT_EQ((mismatches<all3<e1, e2, e3>, round_half_away>(algebra{{1, 1, 1, 0}}, all_masks, 1500)), 0);
     EXPECT_EQ((mismatches<all3<e1, e2, g1>, round_half_away>(algebra{{1, 1, -1, 0}}, all_masks, 1500)), 0);
+}
+
+// The double-double path stores what the integer path does, and leaves it only the parts it can't tell:
+// fine and coarse notches, directed rounding, a clamp; arguments from tiny to past the range.
+namespace {
+using any = id<"[-8..8] 0x1p-26 round_half_away">;
+template <class X>
+X any_argument(std::mt19937& rng, int n) {
+    const auto pick = [&](std::size_t) {
+        const double size = n % 4 == 0 ? 8 : n % 4 == 1 ? 1 : std::ldexp(8.0, -static_cast<int>(rng() % 24));
+        const double unit = static_cast<double>(rng() % 2001) / 1000 - 1;
+        return n % 3 == 0 && rng() % 2 ? any{0_q} : *any::try_make(unit * size);
+    };
+    return [&]<std::size_t... J>(std::index_sequence<J...>) {
+        return X{detail::part_of_number<std::tuple_element_t<J, typename X::parts_type>>(pick(J))...};
+    }(std::make_index_sequence<8>{});
+}
+template <class X, class Out>
+void both_paths(int count, int most_by_integers) {
+    std::mt19937 rng{11};
+    int          integers = 0;
+    for (int n = 0; n < count; ++n) {
+        const X    x    = any_argument<X>(rng, n);
+        const auto runs = driver.IntegerRuns.load();
+        const auto fast = math::exp<Out>(x);
+        integers += driver.IntegerRuns.load() != runs;
+        driver.IntegerOnly.store(true);
+        const auto slow = math::exp<Out>(x);
+        driver.IntegerOnly.store(false);
+        if constexpr (requires { fast.has_value(); }) {
+            ASSERT_EQ(fast.has_value(), slow.has_value()) << to_string(x);
+            if (!fast)
+                continue;
+        }
+        ASSERT_TRUE(value(fast) == value(slow)) << to_string(x);
+    }
+    if (q::math::detail::engine::fp_tier_available) {
+        EXPECT_LE(integers, most_by_integers);
+    }
+}
+} // namespace
+TEST(GeoalgExpCenterTest, both_paths_agree) {
+    using fine   = id<"[-1000000..1000000] 0x1p-45 round_half_even">;
+    using down   = id<"[-1000000..1000000] 1/1000000000 round_floor">;
+    using coarse = id<"[-1..1] 1/100 round_half_away | clamp">;
+    using space  = even4<e1, e2, e3, e4, any>;
+    using time   = even4<e1, g1, g2, g3, any>;
+    using motion = even4<n0, e1, e2, e3, any>;
+    both_paths<space, fine>(600, 90);
+    both_paths<space, down>(600, 90);
+    both_paths<time, fine>(600, 90);
+    both_paths<time, coarse>(600, 90);
+    both_paths<motion, fine>(600, 90);
+    both_paths<motion, down>(600, 90);
 }
 
 // A rotor of two planes is the product of the two rotors.
