@@ -1,4 +1,4 @@
-#include <https://raw.githubusercontent.com/PeterNeiss/libq/compiler-explorer/mp-units-libq-b4b0cd920.hpp>
+#include <https://raw.githubusercontent.com/PeterNeiss/libq/compiler-explorer/mp-units-libq-8407c1646.hpp>
 #include <iostream>
 
 using namespace mp_units;
