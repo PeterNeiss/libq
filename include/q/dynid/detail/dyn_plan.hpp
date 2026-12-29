@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Internal: include <q/dynid.hpp>, not this.
-#ifndef LIBQ_ID_DETAIL_DYN_PLAN_HPP
-#define LIBQ_ID_DETAIL_DYN_PLAN_HPP
+#ifndef LIBQ_DYNID_DETAIL_DYN_PLAN_HPP
+#define LIBQ_DYNID_DETAIL_DYN_PLAN_HPP
 
 #include <q/id/detail/config.hpp>
 
-#include <q/id/detail/dyn_type.hpp>
+#include <q/dynid/detail/dyn_type.hpp>
 #include <q/id/detail/limb_algorithms.hpp>
 
 #include <bit>
@@ -23,11 +23,11 @@ namespace q::detail
 {
   inline namespace LIBQ_DYNID_VERSION
   {
-    // What a plan is for: a dyn_op with a result of its own type, or one of these.
+    // What a plan is for: a arith_op with a result of its own type, or one of these.
     enum class dyn_task : std::uint8_t
     {
-      result       = 1, // + dyn_op: a op b
-      compound     = 6, // + dyn_op: a = a op b, in a's type
+      result       = 1, // + arith_op: a op b
+      compound     = 6, // + arith_op: a = a op b, in a's type
       store        = 11, // b = a
       compare      = 12,
       store_double = 13,
@@ -40,12 +40,12 @@ namespace q::detail
     inline constexpr std::uint32_t dyn_integer = (std::uint32_t{1} << dyn_number_bits) - 1;
 
     // (Bits 0 to 3 of the flags are free, 4 to 8 round, 32 and 33 clamp and wrap, 36 is unsafe.)
-    constexpr std::uint64_t how(dyn_task t, dyn_op op, policy_flag flags) noexcept
+    constexpr std::uint64_t how(dyn_task t, arith_op op, policy_flag flags) noexcept
     {
       return (static_cast<std::uint64_t>(t) + static_cast<std::uint64_t>(op)) | (flags & 0x1f0) | (flags >> 32 & 3) << 9
            | (flags >> 36 & 1) << 11;
     }
-    constexpr std::uint64_t how(dyn_task t, policy_flag flags = 0) noexcept { return how(t, dyn_op::add, flags); }
+    constexpr std::uint64_t how(dyn_task t, policy_flag flags = 0) noexcept { return how(t, arith_op::add, flags); }
     constexpr policy_flag flags_of_how(std::uint64_t h) noexcept
     {
       return (h & 0x1f0) | (h >> 9 & 3) << 32 | (h >> 11 & 1) << 36;
@@ -137,7 +137,7 @@ namespace q::detail
     }
 
     // The fit of a task for the types a and b, null for a builtin integer.
-    inline dyn_fit fit_of(dyn_task task, dyn_op op, const dyn_type* a, const dyn_type* b)
+    inline dyn_fit fit_of(dyn_task task, arith_op op, const dyn_type* a, const dyn_type* b)
     {
       switch (task)
       {
@@ -165,7 +165,7 @@ namespace q::detail
     }
 
     // The plan of `kind` for types a and b, null for an integer; the exact path where its numbers do not fit.
-    inline dyn_plan make_plan(dyn_task task, dyn_op op, policy_flag flags, const dyn_type* a, const dyn_type* b,
+    inline dyn_plan make_plan(dyn_task task, arith_op op, policy_flag flags, const dyn_type* a, const dyn_type* b,
                               const dyn_fit& f)
     {
       using N = grid_number;
@@ -217,7 +217,7 @@ namespace q::detail
       const bool lattices{!x.Continuous && !y.Continuous};
       if (to.Continuous)
       {
-        if (task == dyn_task::result && op != dyn_op::mod
+        if (task == dyn_task::result && op != arith_op::mod
             && dyn_factors::scaled({&x.From, &x.Step}, {&p.C, &p.A}, p.Div)
             && dyn_factors::scaled({&y.From, &y.Step}, {&p.D, &p.B}, p.DivB))
           p.Kind = dyn_kind::fraction;
@@ -227,11 +227,11 @@ namespace q::detail
         return p;
       if (to.Step.is_zero())
       {
-        if (task == dyn_task::result && op != dyn_op::div && op != dyn_op::mod)
+        if (task == dyn_task::result && op != arith_op::div && op != arith_op::mod)
           p.Kind = dyn_kind::zero;
         return p;
       }
-      if (op == dyn_op::mod && task != dyn_task::store)
+      if (op == arith_op::mod && task != dyn_task::store)
       {
         // In whole units, which are the result's notches.
         if (task == dyn_task::result && p.Anchored
@@ -247,15 +247,15 @@ namespace q::detail
       if (task != dyn_task::store)
         switch (op)
         {
-          case dyn_op::add:
+          case arith_op::add:
             vb = y.Step;
             c  = N::add(x.From, y.From);
             break;
-          case dyn_op::sub:
+          case arith_op::sub:
             vb = N::neg(y.Step);
             c  = N::sub(x.From, y.From);
             break;
-          case dyn_op::mul:
+          case arith_op::mul:
             both = N::mul(x.Step, y.Step);
             va   = N::mul(x.Step, y.From);
             vb   = N::mul(y.Step, x.From);
@@ -290,9 +290,9 @@ namespace q::detail
       return p;
     }
 
-    inline dyn_op op_of_how(std::uint64_t h) noexcept
+    inline arith_op op_of_how(std::uint64_t h) noexcept
     {
-      return (h & 15) < 11 ? static_cast<dyn_op>(((h & 15) - 1) % 5) : dyn_op::add;
+      return (h & 15) < 11 ? static_cast<arith_op>(((h & 15) - 1) % 5) : arith_op::add;
     }
     inline dyn_task task_of_how(std::uint64_t h) noexcept
     {
@@ -757,7 +757,7 @@ namespace q::detail
     }
 
     // a op b with a continuous result: the word, or 0 for the exact path.
-    inline dyn_word fraction_result(const dyn_plan& p, dyn_op op, const dyn_operand& a, const dyn_operand& b)
+    inline dyn_word fraction_result(const dyn_plan& p, arith_op op, const dyn_operand& a, const dyn_operand& b)
     {
       std::int64_t n, m, d, e, t{0}, u{0}, num{0}, den{0}; // a = n/d, b = m/e
       if (!line(p.A, fraction_of(a), p.C, p.Div, &n, &d) || !line(p.B, fraction_of(b), p.D, p.DivB, &m, &e))
@@ -765,12 +765,12 @@ namespace q::detail
       bool over{false};
       switch (op)
       {
-        case dyn_op::add:
-        case dyn_op::sub:
+        case arith_op::add:
+        case arith_op::sub:
           over |= mul_overflow(n, e, &t) || mul_overflow(m, d, &u) || mul_overflow(d, e, &den);
-          over |= op == dyn_op::add ? add_overflow(t, u, &num) : __builtin_sub_overflow(t, u, &num);
+          over |= op == arith_op::add ? add_overflow(t, u, &num) : __builtin_sub_overflow(t, u, &num);
           break;
-        case dyn_op::mul:
+        case arith_op::mul:
           over |= mul_overflow(n, m, &num) || mul_overflow(d, e, &den);
           break;
         default:
@@ -795,7 +795,7 @@ namespace q::detail
     }
 
     // a op b: the word, or 0 for the exact path.
-    template <dyn_op Op>
+    template <arith_op Op>
     [[gnu::always_inline]] inline dyn_word planned(const dyn_operand& a, const dyn_operand& b)
     {
       const dyn_plan& p{plan_of(a, b, how(dyn_task::result, Op, 0))};
@@ -870,4 +870,4 @@ namespace q::detail
   } // namespace LIBQ_DYNID_VERSION
 } // namespace q::detail
 
-#endif // LIBQ_ID_DETAIL_DYN_PLAN_HPP
+#endif // LIBQ_DYNID_DETAIL_DYN_PLAN_HPP

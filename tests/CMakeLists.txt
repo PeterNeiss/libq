@@ -299,6 +299,15 @@ add_test(
 )
 set_tests_properties(libq.tests.header_set PROPERTIES LABELS "tooling")
 
+# No header includes a layer above its own: numbers know nothing of units (layers.cmake).
+add_test(
+    NAME libq.tests.layers
+    COMMAND
+        ${CMAKE_COMMAND} -D LIBQ_ROOT=${PROJECT_SOURCE_DIR} -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/layers.cmake
+)
+set_tests_properties(libq.tests.layers PROPERTIES LABELS "tooling")
+
 # Freestanding-leaning smoke: every public header but the text ones, with
 # exceptions off, installing an error handler of its own (set_error_handler) in place of the
 # default. Proves the library compiles with neither <string> nor the C++

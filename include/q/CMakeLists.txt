@@ -6,6 +6,8 @@ target_sources(
         FILE_SET HEADERS
             FILES
                 dynid.hpp
+                dynid/detail/dyn_plan.hpp
+                dynid/detail/dyn_type.hpp
                 fwd.hpp
                 id.hpp
                 id/arithmetic.hpp
@@ -23,8 +25,6 @@ target_sources(
                 id/detail/count_slot.hpp
                 id/detail/diag_text.hpp
                 id/detail/division.hpp
-                id/detail/dyn_plan.hpp
-                id/detail/dyn_type.hpp
                 id/detail/error.hpp
                 id/detail/float_bits.hpp
                 id/detail/grid_rational.hpp
@@ -77,9 +77,11 @@ target_sources(
                 units/detail/geoalg_log.hpp
                 units/detail/geoalg_log_center.hpp
                 units/detail/keys.hpp
+                units/detail/meaning.hpp
                 units/detail/point.hpp
                 units/detail/define.hpp
                 units/detail/quantity.hpp
+                units/detail/rules.hpp
                 units/detail/unit_grammar.hpp
                 units/detail/unit_key.hpp
                 units/detail/unit_text.hpp

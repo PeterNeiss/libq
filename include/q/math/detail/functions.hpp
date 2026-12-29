@@ -116,10 +116,10 @@ namespace q::math::detail
   template <class F, out_spec S, class... In>
   using number_output_t = typename decltype(number_output<F, S, In...>())::type;
 
-  // An argument's rank: 1 a num, 2 a quantity, 3 a multivector (the units headers add theirs).
+  // An argument's rank: 1 a num, 2 a quantity, 3 a multivector (id/detail/introspection.hpp: carrier).
   // A call's rank is its highest, 0 when an argument is none of them.
   template <class T>
-  inline constexpr int kind_rank = num_like<T> ? 1 : 0;
+  inline constexpr int kind_rank = ::q::detail::carrier_of<T>::math_rank;
 
   template <class... Args>
   inline constexpr int rank_of = []

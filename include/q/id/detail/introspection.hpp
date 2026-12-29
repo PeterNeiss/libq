@@ -102,24 +102,51 @@ namespace q
   template <std::integral I>
   inline constexpr interval interval_of<I> = {std::numeric_limits<I>::lowest(), std::numeric_limits<I>::max()};
 
-  // The limits and the notch: grid numbers of a num, quantities of a quantity;
-  // of a point type the limits as points and the notch as a difference (units/detail/quantity.hpp and point.hpp).
+  // A type that carries numbers. This is all that the number headers know of a type with a unit: the units headers
+  // describe a quantity, a point and a multivector by it, and nothing else of theirs is known here.
   namespace detail
   {
-    // A type with a unit: a quantity or a point.
-    template <class>
-    inline constexpr bool has_unit_v = false;
-    template <key K>
-      requires(!num_key<K>)
-    inline constexpr bool has_unit_v<id<K>> = true;
-    template <class B>
-    concept has_limits = num_like<B> || has_unit_v<std::remove_cvref_t<B>>;
+    //   number, number_of(x)      the one number that x carries (a multivector carries several, and has neither)
+    //   rebind<N>, make(n)        the same type on the number N, and the value n of it
+    //   difference(n)             n as the distance of two values (of points a quantity, else make(n))
+    //   math_rank                 how the math functions take it (math/detail/functions.hpp), 0 where they do not
+    //   map(x, f), twin<Flags>    without a number: f on each of them, and the type under a call's flags (store_twin)
+    template <class T>
+    struct carrier
+    {
+      static constexpr int math_rank = 0;
+    };
+    template <num_like T>
+    struct carrier<T>
+    {
+      using number = T;
+      template <class N>
+      using rebind = N;
+      static constexpr int math_rank = 1;
+      static constexpr const T& number_of(const T& x) noexcept { return x; }
+      template <class N>
+      static constexpr N make(const N& n)
+      {
+        return n;
+      }
+    };
+    template <class T>
+    using carrier_of = carrier<std::remove_cvref_t<T>>;
+    template <class T>
+    concept carries_number = requires { typename carrier_of<T>::number; };
+    template <carries_number T>
+    using carried_number_t = typename carrier_of<T>::number;
+    template <class T, class N>
+    using on_number_t = typename carrier_of<T>::template rebind<N>;
   } // namespace detail
-  template <detail::has_limits B>
+
+  // The limits and the notch: grid numbers of a num, quantities of a quantity;
+  // of a point type the limits as points and the notch as a difference (id/detail/core.hpp).
+  template <detail::carries_number B>
   inline constexpr grid_number lower_of = grid_of<B>.Lower;
-  template <detail::has_limits B>
+  template <detail::carries_number B>
   inline constexpr grid_number upper_of = grid_of<B>.Upper;
-  template <detail::has_limits B>
+  template <detail::carries_number B>
   inline constexpr grid_number notch_of = grid_of<B>.Notch;
 
   namespace detail

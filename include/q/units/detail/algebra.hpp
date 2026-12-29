@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The algebra of units: dimensions, magnitudes, kinds, point origins, units, named units,
-// references and the exact unit conversion of a number.
+// The algebra of units: dimensions, magnitudes, kinds, point origins, units, named units and references.
 // Internal: include <q/units.hpp> or <q/units/core.hpp>. Defines LIBQ_UNITS_WHY_PI, which units/core.hpp undefines.
 #ifndef LIBQ_UNITS_DETAIL_ALGEBRA_HPP
 #define LIBQ_UNITS_DETAIL_ALGEBRA_HPP
@@ -139,8 +138,9 @@ namespace q
       constexpr explicit exponents(const dimension& d);
       // b^e merged in: an exponent reaching 0 drops out.
       constexpr void add(const base_dimension_def* b, int e);
-      // The dimension of these, interned.
+      // The dimension of these: interned, or a view of them, to compare while they live.
       constexpr dimension intern() const;
+      constexpr dimension view() const;
     };
   } // namespace detail
 
@@ -273,6 +273,8 @@ namespace q
         q::detail::constexpr_error<"units: a dimension is formed at compile time">();
       }
     }
+
+    constexpr dimension exponents::view() const { return {D.data(), E.data(), D.size()}; }
 
     // x^e merged into the sorted items[0, size): an item `same` as x takes the summed exponent and drops out at 0;
     // otherwise x goes in at its place by `before`. False when items is full.
@@ -1211,19 +1213,28 @@ namespace q
     }
   } // namespace detail
 
+  namespace detail
+  {
+    // The base dimensions of a unit, not interned.
+    constexpr exponents exponents_of(const unit_value& u)
+    {
+      exponents d;
+      for (std::int8_t i = 0; i < u.size(); ++i)
+      {
+        const dimension& a{u.Atoms[i].U->Dim};
+        for (std::size_t j = 0; j < a.Size; ++j)
+          d.add(a.Base[j], a.Exp[j] * u.Atoms[i].Exp);
+      }
+      return d;
+    }
+  } // namespace detail
+
   // A unit's dimension, magnitude (relative to the coherent unit of its dimension) and kind.
   constexpr dimension dimension_of(const unit_value& u)
   {
     if (u.size() == 1 && u.Atoms[0].Exp == 1) // a named unit: its dimension, interned already
       return u.Atoms[0].U->Dim;
-    detail::exponents d;
-    for (std::int8_t i = 0; i < u.size(); ++i)
-    {
-      const dimension& a{u.Atoms[i].U->Dim};
-      for (std::size_t j = 0; j < a.Size; ++j)
-        d.add(a.Base[j], a.Exp[j] * u.Atoms[i].Exp);
-    }
-    return d.intern();
+    return detail::exponents_of(u).intern();
   }
   // The same of a constant unit, computed once for each unit in a static constexpr variable:
   // GCC keeps the result of a consteval call, but not of one that interns or reflects, which runs again at every use.
@@ -1264,12 +1275,6 @@ namespace q
       m = m * (u.Atoms[i].U->Mag * detail::ten_pow(u.Atoms[i].Prefix)).pow(u.Atoms[i].Exp);
     if (detail::has_blade_atoms(u))
       m = m * magnitude{grid_number{detail::atoms_blade_sign(u)}};
-    return m;
-  }
-  template <unit_value U>
-  consteval magnitude magnitude_of() // (once for each unit, as dimension_of<U>)
-  {
-    static constexpr magnitude m = magnitude_of(U);
     return m;
   }
 
@@ -1626,224 +1631,6 @@ namespace q
                   "units: kind[unit] - the unit measures another kind of quantity (Hz for activity?)");
     return detail::reference_type<reference{S, false, recipe{}, u}>{};
   }
-
-  namespace detail
-  {
-    // Which kind facts a reference carries.
-    constexpr bool is_generic(const reference& r) { return !has(r.kind()) && r.derived().Size == 0; }
-
-    // Whether a reference's quantity may convert implicitly to a named kind `to`.
-    constexpr bool derived_converts_to(const reference& from, const kind_def* to)
-    {
-      if (to->Distinct && !from.kind_of())
-        return false;
-      // Any quantity of the dimension names a kind root: m/s → speed, N·m → energy.
-      if (!has(to->Parent) && !to->Distinct)
-        return true;
-      if (from.kind_of())
-        return derived_converts_to(reference{&kind_def::none, false, from.derived(), from.unit()}, kind_root(to))
-               || recipe_matches(from.derived(), recipe_of(kind_root(to)));
-      return to->Recipe.Size > 0 && recipe_matches(from.derived(), to->Recipe);
-    }
-
-    // Implicit conversion between the kinds of two references of one dimension.
-    constexpr bool kind_converts(const reference& from, const reference& to)
-    {
-      if (is_generic(to)) // a dimension's quantity takes any of its kinds but a Distinct one
-        return !has(from.kind()) || !kind_root(from.kind())->Distinct;
-      if (is_generic(from))
-        return !has(to.kind()) || !kind_root(to.kind())->Distinct;
-      if (!has(to.kind())) // a derived target: the source's recipe, by kind
-      {
-        const recipe have{has(from.kind()) ? recipe_of(from.kind()) : from.derived()};
-        return recipe_by_kind(have) == recipe_by_kind(to.derived());
-      }
-      if (!has(from.kind()))
-        return derived_converts_to(from, to.kind_of() ? kind_root(to.kind()) : to.kind());
-      if (to.kind_of() || from.kind_of()) // a unit's kind takes and gives any kind of that kind
-        return same(kind_root(from.kind()), kind_root(to.kind()));
-      return is_within_kind_ancestor(from.kind(), to.kind());
-    }
-
-    // Explicit conversion (kind_cast): any kind of the same dimension, but not across Distinct kinds.
-    consteval bool kind_casts(const reference& from, const kind_def* to)
-    {
-      const kind_ref  fk{has(from.kind()) ? kind_root(from.kind()) : &kind_def::none};
-      const kind_def* tk{kind_root(to)};
-      if (same(fk, tk))
-        return true;
-      if (has(fk) && fk->Distinct)
-        return false;
-      return !tk->Distinct || !has(from.kind());
-    }
-
-    // The kind part of a sum's reference; ok = false when the two cannot add.
-    struct kind_result
-    {
-      bool      Ok{false};
-      reference R{};
-    };
-
-    constexpr kind_result common_kind(const reference& a, const reference& b)
-    {
-      if (same(a.kind(), b.kind()) && a.kind_of() == b.kind_of() && a.derived() == b.derived())
-        return {true, a};
-      if (kind_converts(a, b) && !kind_converts(b, a))
-        return {true, b};
-      if (kind_converts(b, a) && !kind_converts(a, b))
-        return {true, a};
-      if (has(a.kind()) && has(b.kind()))
-      {
-        if (a.kind_of() && b.kind_of() && same(kind_root(a.kind()), kind_root(b.kind())))
-          return {true, reference{kind_root(a.kind()), true, {}, a.unit()}};
-        // A unit's kind and a named kind of it.
-        if (a.kind_of() != b.kind_of() && same(kind_root(a.kind()), kind_root(b.kind())))
-          return {true, a.kind_of() ? b : a};
-        // The nearest common ancestor within one kind.
-        for (const kind_def* s = a.kind();; s = s->Parent)
-        {
-          if (is_within_kind_ancestor(b.kind(), s))
-            return {true, reference{s, false, {}, a.unit()}};
-          if (s->Distinct || !has(s->Parent))
-            break;
-        }
-        return {};
-      }
-      if (kind_converts(a, b) && kind_converts(b, a)) // e.g. two recipes of one kind
-        return {true, reference::generic(a.unit())};
-      return {};
-    }
-
-    // The kind part of a product: named factors multiply into a recipe.
-    constexpr reference kind_product(const reference& a, const reference& b, int sign, const unit_value& u)
-    {
-      const auto empty = [](const reference& r)
-      {
-        return !has(r.kind()) && r.kind_of() && r.derived().Size == 0;
-      };
-      if ((is_generic(a) && !empty(a)) || (is_generic(b) && !empty(b)))
-        return reference::generic(u);
-      const auto factors = [](const reference& r)
-      {
-        if (!has(r.kind()))
-          return r.derived();
-        recipe f{};
-        recipe_add(f, r.kind_of() ? kind_root(r.kind()) : r.kind(), 1);
-        return f;
-      };
-      recipe f{factors(a)};
-      if (!recipe_merge(f, factors(b), sign) || f.Size == 0) // too many factors, or a pure ratio
-        return reference::generic(u);
-      const bool kind_of{(a.kind_of() || empty(a)) && (b.kind_of() || empty(b))};
-      if (f.Size == 1 && f.F[0].Exp == 1)
-        return reference{f.F[0].Kind, kind_of, {}, u};
-      return reference{&kind_def::none, kind_of, f, u};
-    }
-  } // namespace detail
-
-  // Unit conversion of a number: the value in unit From as a value in unit To, value · mag(From) / mag(To).
-  // A rational factor rescales the grid (the raw is kept where the storage allows); a π factor has no exact rescale.
-  namespace detail
-  {
-    template <magnitude M>
-    inline constexpr bool exact_factor_v = M.Pi == 0;
-
-    template <magnitude M, num_like V>
-    constexpr auto rescale(const V& v)
-    {
-      static_assert(exact_factor_v<M>, LIBQ_UNITS_WHY_PI);
-      if constexpr (M.is_one())
-        return v;
-      else
-      {
-        // The product's grid with v's policy: a conversion keeps clamp, wrap and the rounding mode.
-        const auto x{v * detail::point_v<M.Ratio>};
-        if constexpr (policy_of<decltype(x)> == policy_of<V>)
-          return x;
-        else
-          return with_flags_t<decltype(x), policy_of<V>>::from_raw(x.raw(), unsafe);
-      }
-    }
-
-    template <unit_value From, unit_value To>
-    inline constexpr magnitude conversion_factor = magnitude_of<From>() / magnitude_of<To>();
-
-    // A fixed order of units: fewer atoms first, then by symbol and exponent.
-    constexpr bool unit_before(const unit_value& a, const unit_value& b)
-    {
-      if (a.size() != b.size())
-        return a.size() < b.size();
-      return std::lexicographical_compare(
-        a.Atoms, a.Atoms + a.size(), b.Atoms, b.Atoms + b.size(),
-        [](const unit_atom& x, const unit_atom& y)
-        {
-          if (atom_before(x, y) || atom_before(y, x))
-            return atom_before(x, y);
-          return x.Exp < y.Exp;
-        });
-    }
-
-    // The common unit of a sum, the same whichever operand comes first: the smaller unit when it divides the other
-    // (km + m → m), else the smaller unit scaled to the gcd of the magnitudes (ft + m → [1/381 ft]);
-    // of two spellings of one size, the shorter (J + N m → J).
-    // A magnitude may carry a sign (e₃₁ := e₃e₁ is -1 of the canonical e₁e₃): sizes compare without it.
-    constexpr unit_value common_unit(const unit_value& a, const unit_value& b)
-    {
-      if (a == b)
-        return a;
-      const magnitude   ma{magnitude_of(a)}, mb{magnitude_of(b)};
-      const grid_number sa{abs(ma.Ratio)}, sb{abs(mb.Ratio)};
-      if (ma.Pi == mb.Pi && sa == sb) // one size, two spellings (J, N m): the shorter, then by symbol
-        return unit_before(b, a) ? b : a;
-      if (ma.Pi != mb.Pi)
-        q::detail::constexpr_error<
-          "units: no common unit of a pi multiple and a rational one - convert one side with value_cast first">();
-      const grid_number g{gcd(sa, sb)};
-      if (g == sa)
-        return a;
-      if (g == sb)
-        return b;
-      const bool a_smaller{sa < sb};
-      unit_value u{a_smaller ? a : b};
-      u.Scale = u.Scale * magnitude{grid_number::div(g, a_smaller ? sa : sb)};
-      return u;
-    }
-
-    // Whether rescale<M>(v) forms: num's v · M exists. A pi factor passes, for rescale's static_assert to explain.
-    template <magnitude M, class V>
-    concept rescale_forms = !exact_factor_v<M> || M.is_one() || requires(const V& v) { v * detail::point_v<M.Ratio>; };
-
-    // Whether a number of V in unit From rescales to unit To.
-    template <unit_value From, unit_value To, class V>
-    concept rescalable = rescale_forms<conversion_factor<From, To>, V>;
-
-    // Whether num's x Op y exists (Op one of + - % * / = <, the last two for == and <=>).
-    template <class X, class Y, char Op>
-    concept number_op = (Op == '+' && requires(const X& x, const Y& y) { x + y; })
-                     || (Op == '-' && requires(const X& x, const Y& y) { x - y; })
-                     || (Op == '%' && requires(const X& x, const Y& y) { x % y; })
-                     || (Op == '*' && requires(const X& x, const Y& y) { x * y; })
-                     || (Op == '/' && requires(const X& x, const Y& y) { x / y; })
-                     || (Op == '=' && requires(const X& x, const Y& y) { x == y; })
-                     || (Op == '<' && requires(const X& x, const Y& y) { x <=> y; });
-
-    // Why q.in(To) cannot convert from From, if it cannot:
-    // another dimension, or a factor of pi (which value_cast rounds). One deleted overload per reason.
-    enum class in_error : unsigned char { none, dimension, pi };
-    template <unit_value From, unit_value To>
-    consteval in_error in_error_of()
-    {
-      static constexpr in_error why = [] // (once for each pair, as dimension_of<U>: every overload's constraint asks)
-      {
-        if (dimension_of<From>() != dimension_of<To>())
-          return in_error::dimension;
-        if (magnitude_of<From>().Pi != magnitude_of<To>().Pi)
-          return in_error::pi;
-        return in_error::none;
-      }();
-      return why;
-    }
-  } // namespace detail
 } // namespace q
 
 #endif // LIBQ_UNITS_DETAIL_ALGEBRA_HPP

@@ -127,19 +127,13 @@ namespace q
   // Accessors: E (a num, or a quantity with units/mdspan.hpp) viewed over storage that is not E.
   namespace detail
   {
-    // What an element is made of: its number (a num); rebind<N>, the same kind of element on the number N;
-    // and total<Target>(r), the exact total of a range into Target, checked once.
-    // units/mdspan.hpp specializes it for quantities.
+    // What an element is made of (carrier), and total<Target>(r), the exact total of a range into Target,
+    // checked once. units/mdspan.hpp adds the totals of quantities.
     template <class E>
     struct element_traits;
     template <num_like E>
-    struct element_traits<E>
+    struct element_traits<E> : carrier<E>
     {
-      using number = E;
-      template <num_like N>
-      using rebind = N;
-      static constexpr const E& number_of(const E& e) noexcept { return e; }
-      static constexpr E        make(const number& n) noexcept { return n; }
       // The exact total into E: total where the caller proved that it fits, try_total reporting it.
       template <class Rng>
       static constexpr E total(Rng&& r)

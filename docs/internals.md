@@ -215,7 +215,7 @@ value, never in a member, a container or an iterator.
 
 The operators take an `expected` operand and pass on the first error
 (`id/detail/lift.hpp`), so `a / b * gain + offset` needs no unwrapping.
-`detail::lift_operand_v<T>` says for which types.
+One operand carries a number (`detail::carrier`, §7).
 
 ## 7. The units
 
@@ -238,16 +238,30 @@ names users write are tags:
 M as a point, which scales the grid and keeps the raw (§1). A factor with π has no
 exact grid: `in()` refuses it, and `value_cast` goes through `engine::pi_scale_core`.
 
+**The rules are plain functions.** `units/detail/rules.hpp` takes references as values
+and says what an operation makes of them, or why it does not exist (`unit_error`):
+`conversion_of` two units, `sum_of` and `product_of` two references, `converts`,
+`shift_of` two origins. An `id` asks while it compiles, and a variable keeps the answer
+for each pair (`sum_v<A, B>`). `dynid` calls the same functions at run time, through
+`units/detail/meaning.hpp`. So a rule has one place, and both classes agree.
+
 **The common unit.** `+`, `-`, `%` and the comparisons convert both operands to
-`sum_reference<A, B>()`, whose magnitude is the gcd of the two and whose kind is the
-nearest common ancestor. `*` and `/` use `product_reference<A, B, ±1>()`.
+`sum_v<A, B>.Ref`, whose magnitude is the gcd of the two and whose kind is the
+nearest common ancestor. `*` and `/` use `product_v<A, B, ±1>`.
 `implicit_v<From, To>` decides which kinds convert.
+
+**What numbers know of units** is one trait, `detail::carrier<T>`
+(`id/detail/introspection.hpp`): the number that T carries, T on another number, and a
+value of it. Cursors, limits, the lift operators, a call's flags and the math functions
+work with quantities and points through it. No header in `id/` or `math/` includes one of
+`units/` (`tests/layers.cmake`).
 
 **num's algorithms on quantities** follow one pattern: convert the operands exactly
 into the target's unit, call the num function on the numbers, wrap the result.
 `mul<C>` and `div<C>` fold the factor between the units into the operand's grid, so
 there is still one rounding. `quantity_action_ref` wraps a num's `policy_ref`, and
-`on_quantity` a hook, so that it sees the quantity.
+`on_quantity` a hook, so that it sees the quantity. A point holds a quantity as a quantity
+holds a number, so what the two do alike is written once, in `lifted_members`.
 
 **Trigonometry of degrees.** `engine::pi_trig_core` takes x in a unit of r·π. Then
 t = x·r half turns and k = round(2t) quarter turns are exact, and only
@@ -373,8 +387,8 @@ one:
 
 ## 9. The headers
 
-There are three components, each a header in `q/` and a folder of the same name:
-`id` (the number), `math` and `units`. The public headers are in the [documentation
+There are four components, each a header in `q/` and a folder of the same name:
+`id` (the number), `math`, `units`, and `dynid`, which nothing else includes. The public headers are in the [documentation
 map](README.md#headers); each folder's `detail/` has the implementation. Text, random
 numbers and mdspan are opt-in headers, which keeps `<ostream>`, `<format>` and
 `<cmath>` out of the core.
@@ -392,7 +406,7 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `id/detail/numbers.hpp` | the internal `add_overflow`/`sub_overflow`/`mul_overflow`, `plain_number`/`fractional`, `wide_builtin`, `safe_abs` |
 | `id/detail/call_policy.hpp` | `call_policy<F, E>`, `make_policy`, `store_policy<L>(pol)`: the flags of one store over the type's |
 | `id/detail/error.hpp` | `error`, `error_message`, `error_exception` (compile time only), the error handler, `raise`, `constexpr_error` |
-| `id/detail/introspection.hpp` | `grid_of`, `policy_of`, `interval_of`, `lower_of`, `upper_of`, `notch_of`, the `num_like` concept (and `detail::numeric`), `raw_t`, `as_rational` |
+| `id/detail/introspection.hpp` | `grid_of`, `policy_of`, `interval_of`, `lower_of`, `upper_of`, `notch_of`, the `num_like` concept (and `detail::numeric`), `carrier`, `raw_t`, `as_rational` |
 | `id/detail/storage.hpp` | the storage concepts, `as_double`, `to_value`/`from_value`, `raw_int64`, the lattice codec (`lattice_codec`, a Q format its S = 1 case), `max_index_of`, `round_quotient` |
 | `id/detail/policy_ref.hpp` | `policy_ref`, `policy_buffer`: what `b.with(F)`, `b.on_error(ec)` and `on_*()` return |
 | `id/detail/lift.hpp` | `lift`, the combinator behind the lift operators; `is_expected_v`, `unwrap_t` |
@@ -420,9 +434,11 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `math/detail/tiers.hpp` | the `double` and double-double tiers: which kernel applies, the per-call error bound, the decision |
 | `math/detail/entry.hpp` | the engine's functions as tags in `math::detail::entry` (`exp_fn`, …): each one's domain, deduced output and evaluation onto a named output; the table, the unanchored grids |
 | `math/detail/functions.hpp` | the call forms of every math function (`f(x)`, `f<per<K>>(x)`, `f<Out>(x)`, `f<Out, In>(x)`, each with trailing flags), for every kind of argument, and the macro that declares them |
-| `units/detail/algebra.hpp` | dimensions, magnitudes, kinds, origins, units, their definition objects, references, the exact unit conversion |
+| `units/detail/algebra.hpp` | dimensions, magnitudes, kinds, origins, units, their definition objects, references |
+| `units/detail/rules.hpp` | which conversions, sums, products and origin shifts there are, and in what unit: plain functions of references |
+| `units/detail/meaning.hpp` | the same for types known only at run time: a number, a quantity or a point as a value |
 | `units/detail/define.hpp` | the declarations of your own: `unit`, `kind`, `base_dimension`, `base_unit`, `origin`, `basis_vector`, `pi` |
-| `units/detail/quantity.hpp` | `id<quantity_key<R, Rep>>`: construction, arithmetic, casts, num's algorithms on quantities |
+| `units/detail/quantity.hpp` | `id<quantity_key<R, Rep>>`: the exact unit conversion of a number, construction, arithmetic, casts, num's algorithms on quantities, what a quantity and a point do alike |
 | `units/detail/point.hpp` | `id<point_key<R, O, Rep>>`: points from an origin, their shifts and comparisons |
 | `units/detail/keys.hpp` | `unit_key`, `detail::reference_key` and the tag types they key (`unit_t`, `reference_t`, `kind_t`, `origin_t`): what `fwd.hpp` names of the units |
 | `units/detail/unit_grammar.hpp` | the grammar of a unit's text and the units a text may name (found by reflection in `q::units`) |
@@ -431,3 +447,5 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `units/detail/geoalg_exp.hpp`, `geoalg_log.hpp` | `math::exp`, `log` and `sqrt` of a multivector, each part rounded once (`units/math.hpp`) |
 | `units/detail/geoalg_exp_center.hpp`, `geoalg_log_center.hpp` | the same where parts of the argument commute, over the blade that commutes with every part |
 | `units/detail/geoalg_center_num.hpp` | the numbers those two compute with, each with a bound of its error: fixed point at any precision, double-double for the fast path |
+| `dynid/detail/dyn_type.hpp` | the table of `dynid`'s types, the word that holds a type and a value, the exact operations |
+| `dynid/detail/dyn_plan.hpp` | `dynid`'s fast paths: a plan for each pair of types |

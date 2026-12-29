@@ -287,9 +287,10 @@ namespace q
       return r;
     }
 
-    // The root of a reference's spec: its recipe's, when n divides the exponents.
-    consteval reference root_reference(const reference& a, int n, const unit_value& u)
+    // The n-th root of a reference: the unit's, and the recipe's when n divides the exponents.
+    consteval reference root_of(const reference& a, int n)
     {
+      const unit_value u{unit_root(a.unit(), n)};
       if (is_generic(a))
         return reference::generic(u);
       const recipe f{detail::has(a.kind()) ? recipe_of(a.kind_of() ? kind_root(a.kind()) : a.kind()) : a.derived()};
@@ -303,13 +304,6 @@ namespace q
       if (r.Size == 1 && r.F[0].Exp == 1)
         return reference{r.F[0].Kind, a.kind_of(), {}, u};
       return reference{&kind_def::none, a.kind_of(), r, u};
-    }
-
-    template <reference R, int N>
-    consteval reference root_reference()
-    {
-      const unit_value u{unit_root(R.unit(), N)};
-      return root_reference(R, N, u);
     }
 
     // An angle in radians: a dimensionless quantity of magnitude one.
@@ -1104,8 +1098,8 @@ namespace q
       static constexpr bool      takes  = NK::takes;
       static constexpr bool      number = false;
       static constexpr reference to     = Rule == math_rule::same  ? R
-                                        : Rule == math_rule::root2 ? root_reference<R, 2>()
-                                        : root_reference<R, 3>();
+                                        : Rule == math_rule::root2 ? root_of(R, 2)
+                                        : root_of(R, 3);
     };
 
     // An angle in radians: the number's function. With a factor of π (sin and cos):
@@ -1164,7 +1158,7 @@ namespace q
     struct common_rule<F, QA, QB, true>
     {
       using NK = m::kind<F, 1, common_number_t<QA, QB>, common_number_t<QB, QA>>;
-      static constexpr reference to = sum_reference<QA::reference, QB::reference>();
+      static constexpr reference to = sum_v<QA::reference, QB::reference>.Ref;
     };
     template <math_rule Rule, class F, quantity_like QA, quantity_like QB>
       requires(Rule == math_rule::arc2 || Rule == math_rule::common)
@@ -1191,12 +1185,6 @@ namespace q
 
 namespace q::math::detail
 {
-  // A quantity's rank: 2, or 3 when its unit holds a blade (a part of a multivector, which exp takes:
-  // units/detail/geoalg_exp.hpp).
-  template <class T>
-    requires q::quantity_like<T>
-  inline constexpr int kind_rank<T> = q::detail::has_blade(dimension_of(T::reference.unit())) ? 3 : 2;
-
   // Quantities: the rule of F.
   template <class F, class... Args>
   struct kind<F, 2, Args...>
@@ -1270,7 +1258,7 @@ namespace q::math
   // atan2, hypot, gcd and lcm of two quantities that do not add (another dimension or kind, no common unit).
 #define LIBQ_UNITS_COMMON_DELETED(fn)                                                                         \
   template <auto... Spec, q::quantity_like QA, q::quantity_like QB>                                           \
-    requires(q::detail::sum_diagnosed<QA::reference, QB::reference>())                                        \
+    requires(!q::detail::sum_error_is<QA, QB, q::detail::unit_error::none>)                                   \
   void fn(const QA&, const QB&) = delete ("units: " #fn " takes two quantities that add - one dimension and " \
                                           "kind, a common unit");
   LIBQ_UNITS_COMMON_DELETED(atan2)

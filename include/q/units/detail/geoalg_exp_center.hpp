@@ -1127,11 +1127,6 @@ namespace q::detail::gaexp
 
 namespace q::math::detail
 {
-  // A multivector's rank: 3 (a quantity of a blade has it too: units/math.hpp).
-  template <class T>
-    requires q::detail::is_multivector_v<T>
-  inline constexpr int kind_rank<T> = 3;
-
   // exp of a multivector, or of a quantity of a blade: in real numbers where y·y is one (closed),
   // else with the blade that commutes with every part.
   template <class Domain>

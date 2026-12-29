@@ -19,7 +19,7 @@
 //   sum<Target>                    a range's total, checked once
 //   min, max, midpoint, lerp       exact on mixed grids
 //   std::common_type               the hull of two grids
-// and the operators, with the overloads that pass a std::expected on (detail::lift_operand_v names their operands).
+// and the operators, with the overloads that pass a std::expected on (detail::lift_operands names their operands).
 namespace q
 {
   // div, mod and divmod take one trailing argument:
@@ -802,16 +802,12 @@ namespace q
   // and calls the plain operator on the values.
   namespace detail
   {
-    // Other types whose results chain the same way (units.hpp: quantity).
-    template <class T>
-    inline constexpr bool lift_operand_v = num_like<T>;
-
     // An expected operand, or a std::cw<V> on exactly one side, which is its point (id/detail/constant.hpp):
     // x * std::cw<N>. (Without these an integer num and a wrapper would both convert to builtins.)
     template <class L, class R>
     concept lift_operands = constant_operands<L, R>
                          || ((expected_like<L> || expected_like<R>)
-                             && (lift_operand_v<unwrap_t<L>> || lift_operand_v<unwrap_t<R>>)
+                             && (carries_number<unwrap_t<L>> || carries_number<unwrap_t<R>>)
                              && !lifts_itself_v<unwrap_t<L>> && !lifts_itself_v<unwrap_t<R>>);
 
     // An operand's value as the lift operators combine it: an expected's value, a wrapper's point.

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Internal: include <q/dynid.hpp>, not this.
-#ifndef LIBQ_ID_DETAIL_DYN_TYPE_HPP
-#define LIBQ_ID_DETAIL_DYN_TYPE_HPP
+#ifndef LIBQ_DYNID_DETAIL_DYN_TYPE_HPP
+#define LIBQ_DYNID_DETAIL_DYN_TYPE_HPP
 
 #include <q/id/detail/config.hpp>
 
 #include <q/id.hpp>
 #include <q/id/io.hpp>
 #include <q/units/core.hpp>
+#include <q/units/detail/meaning.hpp>
 #include <q/units/detail/unit_text.hpp>
 #include <q/units/io.hpp>
 
@@ -47,20 +48,11 @@ namespace q::detail
 
     // ---- Types ----
 
-    // What a type's numbers count: nothing (a number), a unit, or a point's distance from an origin in a unit.
-    struct dyn_meaning
-    {
-      reference  Ref{};
-      origin_ref Origin{&origin_def::none};
-      bool       Quantity{false};
-      bool       Point{false}; // then Quantity too
-    };
-
     // What a type is, apart from what an operation reads each time.
     struct dyn_details
     {
       grid        Grid;
-      dyn_meaning Meaning;
+      unit_meaning Meaning;
       std::string Text;        // the canonical text of the id
       grid_number Zero;        // a lattice's value is Zero + count·Notch: 0, or Lower off the multiples and on points
       grid_int    Lo, Hi;      // the counts of a lattice's limits
@@ -96,7 +88,7 @@ namespace q::detail
       out.resize(t.Size);
       return out;
     }
-    inline std::string grid_text(const grid& g, policy_flag p, const dyn_meaning& m)
+    inline std::string grid_text(const grid& g, policy_flag p, const unit_meaning& m)
     {
       // (Six units or kinds with symbols and names of at most 63 characters, a prefix and an exponent.)
       std::string unit, kind, origin;
@@ -131,7 +123,7 @@ namespace q::detail
       r.Den = held(b.Den);
       return grid_number{r};
     }
-    inline dyn_meaning held(dyn_meaning m)
+    inline unit_meaning held(unit_meaning m)
     {
       unit_value u{m.Ref.unit()};
       u.Scale.Ratio = held(u.Scale.Ratio);
@@ -161,7 +153,7 @@ namespace q::detail
     class [[gnu::visibility("default")]] dyn_types
     {
     public:
-      static const dyn_type& of(const grid& g, policy_flag p, const dyn_meaning& m = {})
+      static const dyn_type& of(const grid& g, policy_flag p, const unit_meaning& m = {})
       {
         const run_time_numbers scratch;
         const std::string      text{grid_text(g, p, m)};
@@ -190,7 +182,7 @@ namespace q::detail
         return t;
       }
 
-      const dyn_type& add(const grid& g, policy_flag p, const dyn_meaning& m, const std::string& text)
+      const dyn_type& add(const grid& g, policy_flag p, const unit_meaning& m, const std::string& text)
       {
         const run_time_numbers scratch;
         const grid_number      zero{g.Notch != 0 && g.anchored() ? grid_number{} : g.Lower};
@@ -512,8 +504,6 @@ namespace q::detail
 
     // ---- Operators ----
 
-    enum class dyn_op : unsigned char { add, sub, mul, div, mod };
-
     // The policy both operands share; a point with the default one does not count (introspection.hpp's result_flags).
     inline policy_flag result_policy(const dyn_type& a, const dyn_type& b)
     {
@@ -562,7 +552,7 @@ namespace q::detail
     }
 
     // The meaning of a type; null is a builtin integer's.
-    inline dyn_meaning meaning_of(const dyn_type* t) { return t == nullptr ? dyn_meaning{} : details(*t).Meaning; }
+    inline unit_meaning meaning_of(const dyn_type* t) { return t == nullptr ? unit_meaning{} : details(*t).Meaning; }
 
     // The grid of value·f + s.
     inline grid grid_moved(const grid& g, const grid_number& f, const grid_number& s)
@@ -571,201 +561,22 @@ namespace q::detail
       return s.is_zero() ? scaled : grid_sum(scaled, grid{s});
     }
 
-    // The number that takes a value in unit `from` to unit `to`; 0 for another dimension or a factor of π.
-    inline grid_number unit_ratio(const unit_value& from, const unit_value& to)
-    {
-      if (from == to)
-        return 1;
-      if (!(dimension_of(from) == dimension_of(to)))
-        return 0;
-      const magnitude m{magnitude_of(from) / magnitude_of(to)};
-      return m.Pi == 0 ? m.Ratio : grid_number{0};
-    }
-    // What takes a point's number, counted from origin a in unit u, to origin b, if one absolute origin holds both.
-    inline std::expected<grid_number, error> origin_ratio(origin_ref a, origin_ref b, const unit_value& u)
-    {
-      if (!same(absolute_of(a), absolute_of(b)))
-        return std::unexpected{error::incompatible_unit};
-      const grid_number apart{grid_number::sub(offset_of(a), offset_of(b))};
-      if (apart.is_zero())
-        return apart;
-      const magnitude m{magnitude_of(u)};
-      if (m.Pi != 0)
-        return std::unexpected{error::incompatible_unit};
-      return grid_number::div(apart, m.Ratio);
-    }
-    // A dimensionless quantity that is a plain number (quantity.hpp's number_like): it meets numbers, in unit one.
-    inline bool number_like_meaning(const dyn_meaning& m)
-    {
-      return m.Quantity && !m.Point && !unit_ratio(m.Ref.unit(), unit_value{}).is_zero()
-          && (!has(m.Ref.kind()) || !kind_root(m.Ref.kind())->Distinct);
-    }
-
-    // a·b^sign, where a unit holds it: at most 6 factors, and exponents far below a dimension's ±127.
-    inline bool unit_product(unit_value& a, const unit_value& b, int sign)
-    {
-      for (std::int8_t i = 0; i < b.size(); ++i)
-      {
-        unit_atom t{b.Atoms[i]};
-        t.Exp = static_cast<std::int8_t>(t.Exp * sign);
-        const auto same_atom = [&](const unit_atom& x) { return same(x.U, t.U) && x.Prefix == t.Prefix; };
-        const auto* const at{std::find_if(a.Atoms, a.Atoms + a.size(), same_atom)};
-        if (at == a.Atoms + a.size() ? a.size() == static_cast<std::int8_t>(max_unit_atoms)
-                                     : std::abs(at->Exp + t.Exp) > max_dimension_exponents)
-          return false;
-        unit_add(a, t);
-      }
-      int total{std::abs(a.Scale.Pi) + std::abs(b.Scale.Pi)};
-      for (std::int8_t i = 0; i < a.size(); ++i)
-      {
-        const unit_atom& t{a.Atoms[i]};
-        total += std::abs(t.U->Mag.Pi * t.Exp);
-        for (std::size_t j = 0; j < t.U->Dim.Size; ++j)
-          total += std::abs(t.U->Dim.Exp[j] * t.Exp);
-      }
-      if (total > max_dimension_exponents)
-        return false;
-      a.Scale = sign > 0 ? a.Scale * b.Scale : a.Scale / b.Scale;
-      return true;
-    }
-    inline bool small_exponents(const reference& r)
-    {
-      return std::ranges::all_of(r.derived().F, [](const kind_factor& f) { return std::abs(f.Exp) <= 60; });
-    }
-
-    // Two operands that add, subtract or compare: how each value comes into the common unit, and what the result means.
-    struct dyn_sum
-    {
-      error       Code{};
-      dyn_meaning Meaning;
-      grid_number FA{1}, SA{}, FB{1}, SB{};
-    };
-    inline dyn_sum sum_of(dyn_meaning a, dyn_meaning b, dyn_op op, bool compare)
-    {
-      dyn_sum    r;
-      const auto fail = [&]
-      {
-        r.Code = error::incompatible_unit;
-        return r;
-      };
-      if (!a.Quantity && !b.Quantity)
-        return r;
-      const auto one = [] { return dyn_meaning{reference::generic(unit_value{}), &origin_def::none, true, false}; };
-      if (!a.Quantity || !b.Quantity) // a number meets a quantity that is one
-      {
-        if (!number_like_meaning(a.Quantity ? a : b))
-          return fail();
-        (a.Quantity ? b : a) = one();
-      }
-      if (a.Point && b.Point) // the second counted from the first's origin
-      {
-        if (!compare && op != dyn_op::sub)
-          return fail();
-        const auto s{origin_ratio(b.Origin, a.Origin, b.Ref.unit())};
-        if (!s)
-          return fail();
-        r.SB = *s;
-      }
-      else if (a.Point || b.Point) // the quantity in the point's unit
-      {
-        if (compare || op == dyn_op::mod || (op == dyn_op::sub && b.Point))
-          return fail();
-        dyn_meaning&       q{a.Point ? b : a};
-        const dyn_meaning& p{a.Point ? a : b};
-        const grid_number  f{unit_ratio(q.Ref.unit(), p.Ref.unit())};
-        if (f.is_zero())
-          return fail();
-        (a.Point ? r.FB : r.FA) = f;
-        q.Ref                   = q.Ref.with_unit(p.Ref.unit());
-        r.Meaning.Point         = true;
-        r.Meaning.Origin        = p.Origin;
-      }
-      if (unit_ratio(a.Ref.unit(), b.Ref.unit()).is_zero())
-        return fail();
-      const kind_result k{common_kind(a.Ref, b.Ref)};
-      if (!k.Ok)
-        return fail();
-      const unit_value  u{common_unit(a.Ref.unit(), b.Ref.unit())};
-      const grid_number fa{unit_ratio(a.Ref.unit(), u)}, fb{unit_ratio(b.Ref.unit(), u)};
-      r.FA               = grid_number::mul(r.FA, fa);
-      r.FB               = grid_number::mul(r.FB, fb);
-      r.SB               = grid_number::mul(r.SB, fb);
-      r.Meaning.Ref      = k.R.with_unit(u);
-      r.Meaning.Quantity = true;
-      return r;
-    }
-
-    // A value of a, as a store into b takes it: units of one dimension, a kind that converts, one absolute origin.
-    // (any_kind: read out in a unit, whatever the kind.)
-    inline dyn_sum conversion_of(const dyn_meaning& a, const dyn_meaning& b, bool any_kind = false)
-    {
-      dyn_sum    r;
-      const auto fail = [&]
-      {
-        r.Code = error::incompatible_unit;
-        return r;
-      };
-      if (a.Point != b.Point)
-        return fail();
-      if (!a.Quantity && !b.Quantity)
-        return r;
-      if (!b.Quantity && number_like_meaning(a))
-      {
-        r.FA = unit_ratio(a.Ref.unit(), unit_value{});
-        return r;
-      }
-      if (!a.Quantity || !b.Quantity || !(any_kind || kind_converts(a.Ref, b.Ref)))
-        return fail();
-      r.FA = unit_ratio(a.Ref.unit(), b.Ref.unit());
-      if (r.FA.is_zero())
-        return fail();
-      if (a.Point)
-      {
-        const auto s{origin_ratio(a.Origin, b.Origin, b.Ref.unit())};
-        if (!s)
-          return fail();
-        r.SA = *s;
-      }
-      return r;
-    }
-
-    // The meaning of a·b or a/b: the units multiply, the kinds too.
-    inline std::expected<dyn_meaning, error> product_meaning(const dyn_meaning& a, const dyn_meaning& b, int sign)
-    {
-      if (!a.Quantity && !b.Quantity)
-        return dyn_meaning{};
-      if (a.Point || b.Point)
-        return std::unexpected{error::incompatible_unit};
-      if (!b.Quantity)
-        return a;
-      if (!a.Quantity && sign > 0)
-        return b;
-      const reference one{reference::empty_product()}, &ra{a.Quantity ? a.Ref : one};
-      unit_value      u{ra.unit()};
-      if (!unit_product(u, b.Ref.unit(), sign) || !small_exponents(ra) || !small_exponents(b.Ref))
-        return std::unexpected{error::incompatible_unit};
-      dyn_meaning m;
-      m.Ref      = kind_product(ra, b.Ref, sign, u);
-      m.Quantity = true;
-      return m;
-    }
-
     // The type of a op b.
-    inline dyn_fit result_fit(dyn_op op, const dyn_type& a, const dyn_type& b)
+    inline dyn_fit result_fit(arith_op op, const dyn_type& a, const dyn_type& b)
     {
       dyn_fit     f;
-      dyn_meaning m;
+      unit_meaning m;
       grid        x{details(a).Grid}, y{details(b).Grid}, g;
-      if (op == dyn_op::mul || op == dyn_op::div)
+      if (op == arith_op::mul || op == arith_op::div)
       {
-        const auto p{product_meaning(details(a).Meaning, details(b).Meaning, op == dyn_op::mul ? 1 : -1)};
+        const auto p{product_meaning(details(a).Meaning, details(b).Meaning, op == arith_op::mul ? 1 : -1)};
         if (!p)
           return no_fit(p.error());
         m = *p;
       }
       else
       {
-        const dyn_sum s{sum_of(details(a).Meaning, details(b).Meaning, op, false)};
+        const meaning_sum s{sum_meaning(details(a).Meaning, details(b).Meaning, op, false)};
         if (s.Code != error{})
           return no_fit(s.Code);
         m    = s.Meaning;
@@ -778,16 +589,16 @@ namespace q::detail
       }
       switch (op)
       {
-        case dyn_op::add:
+        case arith_op::add:
           g = grid_sum(x, y);
           break;
-        case dyn_op::sub:
+        case arith_op::sub:
           g = grid_sum(x, grid_negated(y));
           break;
-        case dyn_op::mul:
+        case arith_op::mul:
           g = grid_product(x, y);
           break;
-        case dyn_op::div:
+        case arith_op::div:
         {
           const auto q{grid_quotient(x, y)};
           if (!q)
@@ -795,7 +606,7 @@ namespace q::detail
           g = *q;
           break;
         }
-        case dyn_op::mod:
+        case arith_op::mod:
           if (a.Continuous || b.Continuous)
             return no_fit(error::domain_error);
           if (y.Lower == 0 && y.Upper == 0)
@@ -811,7 +622,7 @@ namespace q::detail
     // How a value of a (null: a builtin integer) comes into b's unit.
     inline dyn_fit conversion_fit(const dyn_type* a, const dyn_type& b, bool any_kind = false)
     {
-      const dyn_sum s{conversion_of(meaning_of(a), details(b).Meaning, any_kind)};
+      const meaning_sum s{conversion_meaning(meaning_of(a), details(b).Meaning, any_kind)};
       if (s.Code != error{})
         return no_fit(s.Code);
       dyn_fit f;
@@ -821,35 +632,35 @@ namespace q::detail
       return f;
     }
     // x op= b: b's value in x's unit, and x's type stays. Only a number scales.
-    inline dyn_fit compound_fit(dyn_op op, const dyn_type& x, const dyn_type* b)
+    inline dyn_fit compound_fit(arith_op op, const dyn_type& x, const dyn_type* b)
     {
-      dyn_meaning       to{details(x).Meaning};
-      const dyn_meaning by{meaning_of(b)};
+      unit_meaning       to{details(x).Meaning};
+      const unit_meaning by{meaning_of(b)};
       dyn_fit           f;
       f.Target = &x;
-      if (op == dyn_op::mul || op == dyn_op::div)
+      if (op == arith_op::mul || op == arith_op::div)
         return by.Quantity || to.Point ? no_fit(error::incompatible_unit) : f;
-      if (op == dyn_op::mod && (to.Point || (to.Quantity && !by.Quantity)))
+      if (op == arith_op::mod && (to.Point || (to.Quantity && !by.Quantity)))
         return no_fit(error::incompatible_unit);
       to.Point = false; // a point moves by a quantity
       if (!by.Quantity && to.Quantity)
       {
         if (!number_like_meaning(to))
           return no_fit(error::incompatible_unit);
-        f.FB = unit_ratio(unit_value{}, to.Ref.unit());
+        f.FB = conversion_of(unit_value{}, to.Ref.unit()).Factor.Ratio;
         return f;
       }
-      const dyn_sum s{conversion_of(by, to)};
+      const meaning_sum s{conversion_meaning(by, to)};
       if (s.Code != error{} || by.Quantity != to.Quantity)
         return no_fit(error::incompatible_unit);
-      if (op == dyn_op::mod && (x.Continuous || (b != nullptr && b->Continuous)))
+      if (op == arith_op::mod && (x.Continuous || (b != nullptr && b->Continuous)))
         return no_fit(error::domain_error);
       f.FB = s.FA;
       return f;
     }
     inline dyn_fit comparison_fit(const dyn_type* a, const dyn_type* b)
     {
-      const dyn_sum s{sum_of(meaning_of(a), meaning_of(b), dyn_op::sub, true)};
+      const meaning_sum s{sum_meaning(meaning_of(a), meaning_of(b), arith_op::sub, true)};
       if (s.Code != error{})
         return no_fit(s.Code);
       dyn_fit f;
@@ -862,20 +673,20 @@ namespace q::detail
 
     // a op b, exactly.
     // (The quotient of a remainder is rounded as p says, toward zero without a rounding flag.)
-    inline std::expected<grid_number, error> exact_operation(dyn_op op, const grid_number& a, const grid_number& b,
+    inline std::expected<grid_number, error> exact_operation(arith_op op, const grid_number& a, const grid_number& b,
                                                              policy_flag p = 0)
     {
-      if ((op == dyn_op::div || op == dyn_op::mod) && b.is_zero())
+      if ((op == arith_op::div || op == arith_op::mod) && b.is_zero())
         return std::unexpected{error::division_by_zero};
       switch (op)
       {
-        case dyn_op::add:
+        case arith_op::add:
           return grid_number::add(a, b);
-        case dyn_op::sub:
+        case arith_op::sub:
           return grid_number::sub(a, b);
-        case dyn_op::mul:
+        case arith_op::mul:
           return grid_number::mul(a, b);
-        case dyn_op::div:
+        case arith_op::div:
           return grid_number::div(a, b);
         default:
         {
@@ -895,7 +706,7 @@ namespace q::detail
       const grid_number scaled{f == 1 ? v : grid_number::mul(v, f)};
       return s.is_zero() ? scaled : grid_number::add(scaled, s);
     }
-    inline std::expected<dyn_word, error> exact_binary(dyn_op op, dyn_word a, dyn_word b, const dyn_fit& f)
+    inline std::expected<dyn_word, error> exact_binary(arith_op op, dyn_word a, dyn_word b, const dyn_fit& f)
     {
       if (f.Code != error{})
         return std::unexpected{f.Code};
@@ -937,7 +748,7 @@ namespace q::detail
       return neg ? grid_number::neg(n) : n;
     }
     // A value's text for a type of meaning m, in its unit: "42.5 km/h", as parse<Q> reads one.
-    inline std::expected<grid_number, error> read_value(std::string_view text, const dyn_meaning& m,
+    inline std::expected<grid_number, error> read_value(std::string_view text, const unit_meaning& m,
                                                         const name_sets& names)
     {
       if (!m.Quantity)
@@ -958,8 +769,9 @@ namespace q::detail
           && !(dimension_of(u) == dimension_of(m.Ref.unit()) && common_kind(q.Ref, m.Ref).Ok
                && (!has(k) || !has(mine) || is_within_kind_ancestor(k, mine) || is_within_kind_ancestor(mine, k))))
         return std::unexpected{error::incompatible_unit};
-      const dyn_sum c{
-        conversion_of({q.Ref, m.Point ? origin_of_unit(u) : origin_ref{&origin_def::none}, true, m.Point}, m, true)};
+      const meaning_sum c{
+        conversion_meaning({q.Ref, m.Point ? origin_of_unit(u) : origin_ref{&origin_def::none}, true, m.Point},
+                           m, true)};
       if (c.Code != error{})
         return std::unexpected{c.Code};
       return moved(*v, c.FA, c.SA);
@@ -989,7 +801,7 @@ namespace q::detail
     using number_part_t = std::remove_cvref_t<decltype(number_part(std::declval<const T&>()))>;
 
     template <static_number T>
-    dyn_meaning static_meaning()
+    unit_meaning static_meaning()
     {
       if constexpr (num_like<T>)
         return {};
@@ -1134,4 +946,4 @@ namespace q::detail
   } // namespace LIBQ_DYNID_VERSION
 } // namespace q::detail
 
-#endif // LIBQ_ID_DETAIL_DYN_TYPE_HPP
+#endif // LIBQ_DYNID_DETAIL_DYN_TYPE_HPP

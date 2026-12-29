@@ -8,6 +8,7 @@
   every part and is the product of each two others that do: rotations of two planes in 4-D space, a boost with a
   rotation, screw motions, and every element of 3-D space. Each part is correctly rounded. A call takes 1,200 to 3,000
   cycles.
+- The operators pass a `std::expected` point on, as they do a quantity: `celsius::try_make(v, si::degree_Celsius) - p`.
 
 ### Changed
 
@@ -25,6 +26,7 @@
 
 - `constexpr auto r = math::exp<C>(0.5_q * i + 0.25_q * j)`, a function of a multivector whose coefficients are
   constants, did not compile in constant evaluation.
+- Two points in degrees from one origin, `id<"[0..360] [deg] @0">`, did not subtract or compare. `dynid` already did.
 
 ## 0.18.0 — 2026-12-28
 

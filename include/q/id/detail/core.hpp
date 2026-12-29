@@ -59,29 +59,6 @@ namespace q
       && !(lower_of<B> < grid_number{std::numeric_limits<T>::min()})
       && !(upper_of<B> > grid_number{std::numeric_limits<T>::max()});
 
-    // The number a type steps over in cursor<T>, values<T> and end(t): a num itself, or a quantity's number
-    // (the units specialize it). rebind<N> wraps a number N back into the type's kind, and make(n) is that value.
-    template <class T>
-    struct stepping {};
-    template <num_like T>
-    struct stepping<T>
-    {
-      using number = T;
-      template <class N>
-      using rebind = N;
-      template <class N>
-      static constexpr N make(const N& n)
-      {
-        return n;
-      }
-    };
-    template <class T>
-    concept steppable = requires { typename stepping<T>::number; };
-    template <class T>
-    using step_number_t = typename stepping<T>::number;
-    template <class T, class N>
-    using step_rebind_t = typename stepping<T>::template rebind<N>;
-
     // A store into a fresh B through store(b, policy): b, or the error it reported.
     template <class B, policy_flag F, class Store>
     constexpr std::expected<B, error> try_store(Store store)
@@ -167,15 +144,22 @@ namespace q
         return T::from_raw(v.raw(), unsafe);
     }
 
-    // f on the numbers of a V that is no num, the units kept: apply(v, f). (Quantities: units/detail/quantity.hpp;
-    // multivectors: units/geoalg.hpp.)
-    template <class V>
-    struct map_numbers;
+    // f on the numbers that x carries, its unit kept.
+    template <class T, class F>
+    constexpr auto map_numbers(const T& x, F f)
+    {
+      if constexpr (carries_number<T>)
+        return carrier<T>::make(f(carrier<T>::number_of(x)));
+      else
+        return carrier<T>::map(x, f);
+    }
 
     // T under a call's flags F over its own, for a result computed onto T: `type`, the same grid under those flags,
     // and `back`, its value (or an expected of it) as T. T may be the number of a result with a unit.
     template <class T, policy_flag F>
-    struct store_twin;
+    struct store_twin : carrier<T>::template twin<F>
+    {
+    };
     template <num_like T, policy_flag F>
     struct store_twin<T, F>
     {
@@ -185,11 +169,15 @@ namespace q
       {
         if constexpr (is_expected_v<V>)
           return v.transform([](const auto& x) { return back(x); });
-        else if constexpr (num_like<V>)
-          return twin_value<T>(v);
         else
-          return map_numbers<V>::apply(v, [](const auto& n) { return twin_value<T>(n); });
+          return map_numbers(v, [](const auto& n) { return twin_value<T>(n); });
       }
+    };
+    template <carries_number T, policy_flag F>
+      requires(!num_like<T>)
+    struct store_twin<T, F> : store_twin<carried_number_t<T>, F>
+    {
+      using type = on_number_t<T, typename store_twin<carried_number_t<T>, F>::type>;
     };
 
     // v stored into T under T's policy, past the constructors' gate: for values whose fit the library knows
@@ -244,6 +232,20 @@ namespace q
     template <auto V>
     inline constexpr auto point_v = id<key{grid{V}}>::from_raw({}, unsafe);
   } // namespace detail
+
+  // The limits and the notch of a type with a unit: those of its number, in its unit, as points (no storage).
+  template <detail::carries_number T>
+    requires(!num_like<T>)
+  inline constexpr auto lower_of<T> =
+    detail::carrier_of<T>::make(detail::point_v<lower_of<detail::carried_number_t<T>>>);
+  template <detail::carries_number T>
+    requires(!num_like<T>)
+  inline constexpr auto upper_of<T> =
+    detail::carrier_of<T>::make(detail::point_v<upper_of<detail::carried_number_t<T>>>);
+  template <detail::carries_number T>
+    requires(!num_like<T>)
+  inline constexpr auto notch_of<T> =
+    detail::carrier_of<T>::difference(detail::point_v<notch_of<detail::carried_number_t<T>>>);
 
   template <key Key>
   struct id : detail::raw_holder<Key>
@@ -1442,14 +1444,14 @@ namespace q
   //   - step_t<T>: what t.step() returns and T::from_step(i) takes back.
   //   - step_count_of<T>: (Upper − Lower)/Notch as a point, the largest index, one less than the number of values.
   // T may be a quantity or a point: its number's steps.
-  template <detail::steppable T>
-    requires(!detail::continuous_grid(grid_of<detail::step_number_t<T>>))
-  using step_t = id<key{detail::index_grid(grid_of<detail::step_number_t<T>>)}>;
+  template <detail::carries_number T>
+    requires(!detail::continuous_grid(grid_of<detail::carried_number_t<T>>))
+  using step_t = id<key{detail::index_grid(grid_of<detail::carried_number_t<T>>)}>;
 
-  template <detail::steppable T>
-    requires(!detail::continuous_grid(grid_of<detail::step_number_t<T>>))
+  template <detail::carries_number T>
+    requires(!detail::continuous_grid(grid_of<detail::carried_number_t<T>>))
   inline constexpr auto step_count_of =
-    detail::point_v<grid_number{grid_of<detail::step_number_t<T>>.step_count()}>;
+    detail::point_v<grid_number{grid_of<detail::carried_number_t<T>>.step_count()}>;
 
   // The _q literal: a point, read exactly and of any size, as _g reads it (id/detail/grid_rational.hpp).
   //   5_q         id<"[5]">

@@ -31,17 +31,17 @@ namespace q
     }
   } // namespace detail
 
-  template <detail::steppable T, auto Step = notch_of<detail::step_number_t<T>>>
-  using cursor = detail::step_rebind_t<T, id<key{detail::cursor_grid<detail::step_number_t<T>>(Step),
-                                                 policy_of<detail::step_number_t<T>> | detail::cursor_marker}>>;
+  template <detail::carries_number T, auto Step = notch_of<detail::carried_number_t<T>>>
+  using cursor = detail::on_number_t<T, id<key{detail::cursor_grid<detail::carried_number_t<T>>(Step),
+                                               policy_of<detail::carried_number_t<T>> | detail::cursor_marker}>>;
 
   // end(t): one step past T's Upper. Only a cursor has one: on any other num Upper is a value.
-  template <detail::steppable B>
-    requires(has_flag(policy_of<detail::step_number_t<B>>, detail::cursor_marker))
+  template <detail::carries_number B>
+    requires(has_flag(policy_of<detail::carried_number_t<B>>, detail::cursor_marker))
   [[nodiscard]] constexpr auto end(const B&) noexcept
   {
-    constexpr auto top{detail::point_v<upper_of<detail::step_number_t<B>>>};
-    return detail::stepping<B>::make(top);
+    constexpr auto top{detail::point_v<upper_of<detail::carried_number_t<B>>>};
+    return detail::carrier<B>::make(top);
   }
 } // namespace q
 

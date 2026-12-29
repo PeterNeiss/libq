@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# The headers' layers: a number knows nothing of units, and nothing knows dynid. Each folder of include/q (and the
+# header of its name) includes only the folders listed for it here.
+#
+#   cmake -D LIBQ_ROOT=<source dir> -P layers.cmake
+cmake_minimum_required(VERSION 3.30)
+set(dir "${LIBQ_ROOT}/include/q")
+set(id_uses id)
+set(math_uses id math)
+set(units_uses id math units)
+set(dynid_uses id units dynid)
+
+set(found "")
+set(count 0)
+foreach(layer IN ITEMS id math units dynid)
+    file(GLOB_RECURSE headers "${dir}/${layer}/*.hpp")
+    list(APPEND headers "${dir}/${layer}.hpp")
+    foreach(header IN LISTS headers)
+        math(EXPR count "${count} + 1")
+        file(STRINGS "${header}" lines REGEX "^#include <q/")
+        foreach(line IN LISTS lines)
+            string(REGEX REPLACE "^#include <q/([a-z_]+).*" "\\1" used "${line}")
+            if(NOT used IN_LIST ${layer}_uses)
+                file(RELATIVE_PATH name "${LIBQ_ROOT}" "${header}")
+                string(APPEND found "\n  ${name}: ${line}")
+            endif()
+        endforeach()
+    endforeach()
+endforeach()
+if(NOT found STREQUAL "")
+    message(FATAL_ERROR "a header includes a layer above its own:${found}")
+endif()
+if(count LESS 80)
+    message(FATAL_ERROR "only ${count} headers found under ${dir}")
+endif()
+message(STATUS "${count} headers, each within its layer")
