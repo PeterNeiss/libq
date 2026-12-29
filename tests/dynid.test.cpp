@@ -453,7 +453,7 @@ detail::dyn_word word_of(const dynid& x) {
     std::memcpy(&w, static_cast<const void*>(&x), sizeof w);
     return w;
 }
-std::expected<detail::dyn_word, error> exact_binary(detail::dyn_op op, detail::dyn_word a, detail::dyn_word b) {
+std::expected<detail::dyn_word, error> exact_binary(detail::arith_op op, detail::dyn_word a, detail::dyn_word b) {
     const detail::run_time_numbers numbers;
     return detail::exact_binary(op, a, b, detail::result_fit(op, detail::type_of(a), detail::type_of(b)));
 }
@@ -493,7 +493,7 @@ std::vector<dynid> edges(const std::string& type, std::mt19937_64& rng) {
 } // namespace
 
 TEST(DynidTest, plans_equal_the_exact_path) {
-    using detail::dyn_op;
+    using detail::arith_op;
     std::mt19937_64   rng{11};
     const std::string types[] = {
         "[-4503599627370496..4503599627370496]",
@@ -516,11 +516,11 @@ TEST(DynidTest, plans_equal_the_exact_path) {
                 for (const dynid& b : bs) {
                     const auto what = to_string(a) + " " + s + " and " + to_string(b) + " " + t;
                     const auto wa = word_of(a), wb = word_of(b);
-                    ASSERT_EQ(exactly(a + b), shown(exact_binary(dyn_op::add, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a - b), shown(exact_binary(dyn_op::sub, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a * b), shown(exact_binary(dyn_op::mul, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a / b), shown(exact_binary(dyn_op::div, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a % b), shown(exact_binary(dyn_op::mod, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a + b), shown(exact_binary(arith_op::add, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a - b), shown(exact_binary(arith_op::sub, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a * b), shown(exact_binary(arith_op::mul, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a / b), shown(exact_binary(arith_op::div, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a % b), shown(exact_binary(arith_op::mod, wa, wb))) << what;
                     const detail::run_time_numbers numbers;
                     const auto                     x = detail::exact_value(wa), y = detail::exact_value(wb);
                     ASSERT_TRUE((a <=> b) == (x <=> y)) << what;
@@ -544,15 +544,15 @@ TEST(DynidTest, plans_equal_the_exact_path) {
                     check("clamp", R{y}, [&](dynid& z) { return z.store(b, clamp | round_half_even); },
                           clamp | round_half_even);
                     check("wrap", R{y}, [&](dynid& z) { return z.store(b, wrap | round_ceil); }, wrap | round_ceil);
-                    check("+=", detail::exact_operation(dyn_op::add, x, y), [&](dynid& z) { return z += b; });
-                    check("-=", detail::exact_operation(dyn_op::sub, x, y), [&](dynid& z) { return z -= b; });
-                    check("*=", detail::exact_operation(dyn_op::mul, x, y),
+                    check("+=", detail::exact_operation(arith_op::add, x, y), [&](dynid& z) { return z += b; });
+                    check("-=", detail::exact_operation(arith_op::sub, x, y), [&](dynid& z) { return z -= b; });
+                    check("*=", detail::exact_operation(arith_op::mul, x, y),
                           [&](dynid& z) -> dynid::status { return z.with(round_half_away) *= b; }, round_half_away);
-                    check("/=", detail::exact_operation(dyn_op::div, x, y),
+                    check("/=", detail::exact_operation(arith_op::div, x, y),
                           [&](dynid& z) -> dynid::status { return z.with(clamp | round_toward_zero) /= b; },
                           clamp | round_toward_zero);
                     if (!into.Continuous && !detail::type_of(wb).Continuous)
-                        check("%=", detail::exact_operation(dyn_op::mod, x, y, into.Policy),
+                        check("%=", detail::exact_operation(arith_op::mod, x, y, into.Policy),
                               [&](dynid& z) { return z %= b; });
                 }
         }
@@ -560,7 +560,7 @@ TEST(DynidTest, plans_equal_the_exact_path) {
 
 // The same with units: sums and comparisons in a common unit, products, and stores by a factor and a shift.
 TEST(DynidTest, plans_with_units_equal_the_exact_path) {
-    using detail::dyn_op;
+    using detail::arith_op;
     std::mt19937_64   rng{14};
     const std::string types[] = {
         "[-0x1p60..0x1p60] 1/10 [km/h] clamp|round_half_even",
@@ -581,11 +581,11 @@ TEST(DynidTest, plans_with_units_equal_the_exact_path) {
                 for (const dynid& b : bs) {
                     const auto what = to_string(a) + " " + s + " and " + to_string(b) + " " + t;
                     const auto wa = word_of(a), wb = word_of(b);
-                    ASSERT_EQ(exactly(a + b), shown(exact_binary(dyn_op::add, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a - b), shown(exact_binary(dyn_op::sub, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a * b), shown(exact_binary(dyn_op::mul, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a / b), shown(exact_binary(dyn_op::div, wa, wb))) << what;
-                    ASSERT_EQ(exactly(a % b), shown(exact_binary(dyn_op::mod, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a + b), shown(exact_binary(arith_op::add, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a - b), shown(exact_binary(arith_op::sub, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a * b), shown(exact_binary(arith_op::mul, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a / b), shown(exact_binary(arith_op::div, wa, wb))) << what;
+                    ASSERT_EQ(exactly(a % b), shown(exact_binary(arith_op::mod, wa, wb))) << what;
 
                     const detail::run_time_numbers numbers;
                     const auto &ta = detail::type_of(wa), &tb = detail::type_of(wb);
@@ -610,7 +610,7 @@ TEST(DynidTest, plans_with_units_equal_the_exact_path) {
                     const auto into = detail::conversion_fit(&tb, ta);
                     stored(into, [&] { return detail::moved(y, into.FA, into.SA); },
                            [&](dynid& z) { return z.store(b); });
-                    const auto by = detail::compound_fit(dyn_op::add, ta, &tb);
+                    const auto by = detail::compound_fit(arith_op::add, ta, &tb);
                     stored(by, [&] { return grid_number::add(x, detail::moved(y, by.FB, by.SB)); },
                            [&](dynid& z) { return z += b; });
                 }

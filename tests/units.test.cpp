@@ -346,6 +346,16 @@ TEST(UnitsTest, points_in_degrees_meet_at_one_origin) {
     static_assert(!std::invocable<std::minus<>, heading, id<"[0..7] 1/8 [rad] @0">>); // a factor of pi between them
 }
 
+// A point carries a number as a quantity does, so an expected one chains through the operators.
+TEST(UnitsTest, expected_points_chain) {
+    using celsius = id<"[-40..60] 1/2 [deg_C] @ice_point">;
+    const celsius p{20, si::degree_Celsius};
+    const auto    warm = celsius::try_make(23.5, si::degree_Celsius), far = celsius::try_make(99, si::degree_Celsius);
+    EXPECT_EQ(*(warm - p), 3.5_q * si::kelvin);
+    EXPECT_EQ(*(p - warm), -3.5_q * si::kelvin);
+    EXPECT_EQ((far - p).error(), error::overflow);
+}
+
 // The rules of units are plain functions: id's answers while compiling are dynid's at run time.
 TEST(UnitsTest, rules_give_the_same_answers_at_run_time) {
     using namespace q::detail;

@@ -198,8 +198,8 @@ namespace q
     template <class Q, reference To>
     concept rescalable_into = implicit_rescalable<Q::reference, To, typename Q::rep>;
 
-    // The number's type of a dimensionless quantity that is one (number_like); void for any other (never forming the rescale,
-    // whose pi check would fire for an angle in degrees).
+    // The number's type of a dimensionless quantity that is one (number_like); void for any other quantity
+    // (never forming the rescale, whose pi check would fire for an angle in degrees).
     template <reference R, class V, bool = number_like_v<R>>
     struct number_type
     {
@@ -470,6 +470,7 @@ namespace q
       Q& operator=(const QR2&) = delete (LIBQ_WHY_never);
       LIBQ_UNITS_COMPOUND(Q, Ref, NumRef, Self)
     };
+
     // A reference's kind as a value.
     template <reference R>
     consteval auto kind_tag_of()
@@ -564,8 +565,8 @@ namespace q
       Self  operator--(int) requires step_needs_channel<T> = delete (LIBQ_UNITS_WHY_step);
 #undef LIBQ_UNITS_WHY_step
 
-      // step(), from_step(i): the number's count of notches above Lower, and back, as on a num: a value where every i is
-      // a step of the type, else a std::expected of it; a flag may follow (from_step(i, clamp)).
+      // step(), from_step(i): the number's count of notches above Lower, and back, as on a num:
+      // a value where every i is a step of the type, else a std::expected of it; a flag may follow (from_step(i, clamp)).
       [[nodiscard]] constexpr auto step() const noexcept
         requires requires(const T& v) { v.step(); }
       {
@@ -1046,17 +1047,17 @@ namespace q
   }
 #define LIBQ_UNITS_TAG_DELETED(ret, op)                                                                      \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::unit_error::dimensions>                                       \
+    requires detail::tag_error_is<A, B, detail::unit_error::dimensions>                                      \
   ret op(A, B) = delete ("units: comparing units of different dimensions");                                  \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::unit_error::kinds>                                            \
+    requires detail::tag_error_is<A, B, detail::unit_error::kinds>                                           \
   ret op(A, B) = delete ("units: comparing units of different kinds");                                       \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::unit_error::pi>                                               \
+    requires detail::tag_error_is<A, B, detail::unit_error::pi>                                              \
   ret op(A, B) = delete ("units: no common unit of a pi multiple and a rational one - compare quantities "   \
                          "after a value_cast");                                                              \
   template <detail::reference_tag A, detail::reference_tag B>                                                \
-    requires detail::tag_error_is<A, B, detail::unit_error::none> && detail::tag_origins_differ<A, B>         \
+    requires detail::tag_error_is<A, B, detail::unit_error::none> && detail::tag_origins_differ<A, B>        \
   ret op(A, B) = delete ("units: comparing units of different origins: their points count from different "   \
                          "zeros (℃ from the ice point, K from absolute zero) - compare one step of each as " \
                          "quantities, 1_q * si::degree_Celsius == 1_q * si::kelvin, or cast a point to the " \
@@ -1132,11 +1133,11 @@ namespace q
 
   // min, max and midpoint of two quantities of one kind, in their common unit as + takes it;
   // the number is num's min, max or midpoint (exact).
-#define LIBQ_UNITS_SUM_FN(name, Op)                                                         \
-  template <quantity_like QA, quantity_like QB>                                             \
-    requires detail::summable<QA, QB, Op>                                                   \
-  [[nodiscard]] constexpr auto name(const QA& a, const QB& b)                               \
-  {                                                                                         \
+#define LIBQ_UNITS_SUM_FN(name, Op)                                                                   \
+  template <quantity_like QA, quantity_like QB>                                                       \
+    requires detail::summable<QA, QB, Op>                                                             \
+  [[nodiscard]] constexpr auto name(const QA& a, const QB& b)                                         \
+  {                                                                                                   \
     return detail::common_quantity(a, b, [](const auto& x, const auto& y) { return q::name(x, y); }); \
   }
   LIBQ_UNITS_SUM_FN(min, '<')
@@ -1231,12 +1232,12 @@ namespace q
   LIBQ_UNITS_NUMBER_ASSIGN(+=)
   LIBQ_UNITS_NUMBER_ASSIGN(-=)
   // No raw scalars: 5 % + 1 needs a grid for the 1.
-#define LIBQ_UNITS_NUMBER_NO_SCALAR(op)                                                         \
-  template <detail::number_quantity Q, class N>                                                 \
-    requires std::is_arithmetic_v<N>                                                            \
+#define LIBQ_UNITS_NUMBER_NO_SCALAR(op)                                                          \
+  template <detail::number_quantity Q, class N>                                                  \
+    requires std::is_arithmetic_v<N>                                                             \
   void operator op(const Q&, N) = delete ("units: a raw number has no grid - write 1_q, not 1"); \
-  template <class N, detail::number_quantity Q>                                                 \
-    requires std::is_arithmetic_v<N>                                                            \
+  template <class N, detail::number_quantity Q>                                                  \
+    requires std::is_arithmetic_v<N>                                                             \
   void operator op(N, const Q&) = delete ("units: a raw number has no grid - write 1_q, not 1");
   LIBQ_UNITS_NUMBER_NO_SCALAR(+)
   LIBQ_UNITS_NUMBER_NO_SCALAR(-)
@@ -1250,18 +1251,18 @@ namespace q
   // a deleted overload per reason, so a requires-test is false and a call says why.
 #define LIBQ_UNITS_SUM_DELETED(ret, op, blades)                                          \
   template <quantity_like QA, quantity_like QB>                                          \
-    requires detail::sum_error_is<QA, QB, detail::unit_error::dimensions>                 \
+    requires detail::sum_error_is<QA, QB, detail::unit_error::dimensions>                \
   ret op(const QA&, const QB&)                                                           \
     = delete ("units: adding or comparing quantities of different dimensions");          \
   template <quantity_like QA, quantity_like QB>                                          \
     requires detail::blade_sum<QA, QB>                                                   \
   ret op(const QA&, const QB&) = delete (blades);                                        \
   template <quantity_like QA, quantity_like QB>                                          \
-    requires detail::sum_error_is<QA, QB, detail::unit_error::kinds>                      \
+    requires detail::sum_error_is<QA, QB, detail::unit_error::kinds>                     \
   ret op(const QA&, const QB&)                                                           \
     = delete ("units: adding or comparing quantities of different kinds");               \
   template <quantity_like QA, quantity_like QB>                                          \
-    requires detail::sum_error_is<QA, QB, detail::unit_error::pi>                         \
+    requires detail::sum_error_is<QA, QB, detail::unit_error::pi>                        \
   ret op(const QA&, const QB&)                                                           \
     = delete ("units: no common unit of a pi multiple and a rational one - convert one " \
               "side with value_cast first");
@@ -1765,7 +1766,8 @@ namespace q
 namespace q::detail
 {
   template <key K>
-  concept unit_cursor_key = !num_key<K> && carries_number<id<K>> && has_flag(policy_of<carried_number_t<id<K>>>, cursor_marker);
+  concept unit_cursor_key =
+    !num_key<K> && carries_number<id<K>> && has_flag(policy_of<carried_number_t<id<K>>>, cursor_marker);
 } // namespace q::detail
 
 template <q::key K>

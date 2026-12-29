@@ -33,7 +33,7 @@ namespace q
 
   template <detail::carries_number T, auto Step = notch_of<detail::carried_number_t<T>>>
   using cursor = detail::on_number_t<T, id<key{detail::cursor_grid<detail::carried_number_t<T>>(Step),
-                                                 policy_of<detail::carried_number_t<T>> | detail::cursor_marker}>>;
+                                               policy_of<detail::carried_number_t<T>> | detail::cursor_marker}>>;
 
   // end(t): one step past T's Upper. Only a cursor has one: on any other num Upper is a value.
   template <detail::carries_number B>

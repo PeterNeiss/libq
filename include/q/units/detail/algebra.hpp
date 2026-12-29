@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// The algebra of units: dimensions, magnitudes, kinds, point origins, units, named units,
-// references and the exact unit conversion of a number.
+// The algebra of units: dimensions, magnitudes, kinds, point origins, units, named units and references.
 // Internal: include <q/units.hpp> or <q/units/core.hpp>. Defines LIBQ_UNITS_WHY_PI, which units/core.hpp undefines.
 #ifndef LIBQ_UNITS_DETAIL_ALGEBRA_HPP
 #define LIBQ_UNITS_DETAIL_ALGEBRA_HPP
@@ -1276,12 +1275,6 @@ namespace q
       m = m * (u.Atoms[i].U->Mag * detail::ten_pow(u.Atoms[i].Prefix)).pow(u.Atoms[i].Exp);
     if (detail::has_blade_atoms(u))
       m = m * magnitude{grid_number{detail::atoms_blade_sign(u)}};
-    return m;
-  }
-  template <unit_value U>
-  consteval magnitude magnitude_of() // (once for each unit, as dimension_of<U>)
-  {
-    static constexpr magnitude m = magnitude_of(U);
     return m;
   }
 

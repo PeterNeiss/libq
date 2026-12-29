@@ -15,8 +15,8 @@
 
 #include <q/id/detail/config.hpp>
 
-#include <q/id/detail/dyn_plan.hpp>
-#include <q/id/detail/dyn_type.hpp>
+#include <q/dynid/detail/dyn_plan.hpp>
+#include <q/dynid/detail/dyn_type.hpp>
 
 #include <compare>
 #include <concepts>
@@ -189,27 +189,27 @@ namespace q
       template <detail::dynid_operand V>
       [[nodiscard]] status operator+=(const V& v)
       {
-        return compound(detail::dyn_op::add, v, 0);
+        return compound(detail::arith_op::add, v, 0);
       }
       template <detail::dynid_operand V>
       [[nodiscard]] status operator-=(const V& v)
       {
-        return compound(detail::dyn_op::sub, v, 0);
+        return compound(detail::arith_op::sub, v, 0);
       }
       template <detail::dynid_operand V>
       [[nodiscard]] status operator*=(const V& v)
       {
-        return compound(detail::dyn_op::mul, v, 0);
+        return compound(detail::arith_op::mul, v, 0);
       }
       template <detail::dynid_operand V>
       [[nodiscard]] status operator/=(const V& v)
       {
-        return compound(detail::dyn_op::div, v, 0);
+        return compound(detail::arith_op::div, v, 0);
       }
       template <detail::dynid_operand V>
       [[nodiscard]] status operator%=(const V& v)
       {
-        return compound(detail::dyn_op::mod, v, 0);
+        return compound(detail::arith_op::mod, v, 0);
       }
 
       // ---- Reading ----
@@ -287,32 +287,32 @@ namespace q
         requires detail::dynid_operands<A, B>
       [[nodiscard]] friend result operator+(const A& a, const B& b)
       {
-        return binary<detail::dyn_op::add>(a, b);
+        return binary<detail::arith_op::add>(a, b);
       }
       template <class A, class B>
         requires detail::dynid_operands<A, B>
       [[nodiscard]] friend result operator-(const A& a, const B& b)
       {
-        return binary<detail::dyn_op::sub>(a, b);
+        return binary<detail::arith_op::sub>(a, b);
       }
       template <class A, class B>
         requires detail::dynid_operands<A, B>
       [[nodiscard]] friend result operator*(const A& a, const B& b)
       {
-        return binary<detail::dyn_op::mul>(a, b);
+        return binary<detail::arith_op::mul>(a, b);
       }
       template <class A, class B>
         requires detail::dynid_operands<A, B>
       [[nodiscard]] friend result operator/(const A& a, const B& b)
       {
-        return binary<detail::dyn_op::div>(a, b);
+        return binary<detail::arith_op::div>(a, b);
       }
       // The remainder of the quotient truncated toward zero; a continuous grid has none (error::domain_error).
       template <class A, class B>
         requires detail::dynid_operands<A, B>
       [[nodiscard]] friend result operator%(const A& a, const B& b)
       {
-        return binary<detail::dyn_op::mod>(a, b);
+        return binary<detail::arith_op::mod>(a, b);
       }
 
       // Exact, whatever the types: with another dynid, a num, a quantity, a point or an integer.
@@ -355,7 +355,7 @@ namespace q
       dynid(detail::dyn_word w, word_tag) noexcept : Word{w} {}
 
       // The operators' work: the exact result, of the type the ids' result has.
-      template <detail::dyn_op Op, class A, class B>
+      template <detail::arith_op Op, class A, class B>
       static result binary(const A& a, const B& b)
       {
         if constexpr (detail::dynid_result<A>)
@@ -462,7 +462,7 @@ namespace q
         else
           return detail::counts_in_64<detail::number_part_t<T>>;
       }
-      template <detail::dyn_op Op, class A, class B>
+      template <detail::arith_op Op, class A, class B>
       [[gnu::noinline]] static result planned_binary(const A& a, const B& b)
       {
         if (const detail::dyn_word w{detail::planned<Op>(operand(a), operand(b))}; w != 0) [[likely]]
@@ -470,7 +470,7 @@ namespace q
         return exact_binary(Op, a, b);
       }
       template <class A, class B>
-      [[gnu::cold]] [[gnu::noinline]] static result exact_binary(detail::dyn_op op, const A& a, const B& b)
+      [[gnu::cold]] [[gnu::noinline]] static result exact_binary(detail::arith_op op, const A& a, const B& b)
       {
         if constexpr (!detail::dynid_like<A>)
           return exact_binary(op, dynid{a}, b);
@@ -654,7 +654,7 @@ namespace q
         }
       }
       template <class V>
-      [[gnu::always_inline]] status compound(detail::dyn_op op, const V& v, policy_flag flags)
+      [[gnu::always_inline]] status compound(detail::arith_op op, const V& v, policy_flag flags)
       {
         if constexpr (detail::dynid_result<V>)
           return v ? compound(op, *v, flags) : status{std::unexpected{v.error()}};
@@ -672,7 +672,7 @@ namespace q
         }
       }
       template <class V>
-      [[gnu::noinline]] status planned_compound(detail::dyn_op op, const V& v, policy_flag flags)
+      [[gnu::noinline]] status planned_compound(detail::arith_op op, const V& v, policy_flag flags)
       {
         {
           status                    s;
@@ -692,7 +692,7 @@ namespace q
         }
       }
       template <class V>
-      [[gnu::cold]] [[gnu::noinline]] status compound_slowly(detail::dyn_op op, const V& v, policy_flag flags)
+      [[gnu::cold]] [[gnu::noinline]] status compound_slowly(detail::arith_op op, const V& v, policy_flag flags)
       {
         const detail::run_time_numbers numbers;
         const detail::dyn_fit          f{detail::planned_fit(detail::word_operand(Word), operand(v),
@@ -729,27 +729,27 @@ namespace q
         template <dynid_operand V>
         auto operator+=(const V& v)
         {
-          return Report(X.compound(dyn_op::add, v, Flags));
+          return Report(X.compound(arith_op::add, v, Flags));
         }
         template <dynid_operand V>
         auto operator-=(const V& v)
         {
-          return Report(X.compound(dyn_op::sub, v, Flags));
+          return Report(X.compound(arith_op::sub, v, Flags));
         }
         template <dynid_operand V>
         auto operator*=(const V& v)
         {
-          return Report(X.compound(dyn_op::mul, v, Flags));
+          return Report(X.compound(arith_op::mul, v, Flags));
         }
         template <dynid_operand V>
         auto operator/=(const V& v)
         {
-          return Report(X.compound(dyn_op::div, v, Flags));
+          return Report(X.compound(arith_op::div, v, Flags));
         }
         template <dynid_operand V>
         auto operator%=(const V& v)
         {
-          return Report(X.compound(dyn_op::mod, v, Flags));
+          return Report(X.compound(arith_op::mod, v, Flags));
         }
 
       private:

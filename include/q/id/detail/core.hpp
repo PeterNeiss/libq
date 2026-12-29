@@ -175,15 +175,9 @@ namespace q
     };
     template <carries_number T, policy_flag F>
       requires(!num_like<T>)
-    struct store_twin<T, F>
+    struct store_twin<T, F> : store_twin<carried_number_t<T>, F>
     {
-      using number = store_twin<carried_number_t<T>, F>;
-      using type   = on_number_t<T, typename number::type>;
-      template <class V>
-      static constexpr auto back(const V& v)
-      {
-        return number::back(v);
-      }
+      using type = on_number_t<T, typename store_twin<carried_number_t<T>, F>::type>;
     };
 
     // v stored into T under T's policy, past the constructors' gate: for values whose fit the library knows
@@ -242,10 +236,12 @@ namespace q
   // The limits and the notch of a type with a unit: those of its number, in its unit, as points (no storage).
   template <detail::carries_number T>
     requires(!num_like<T>)
-  inline constexpr auto lower_of<T> = detail::carrier_of<T>::make(detail::point_v<lower_of<detail::carried_number_t<T>>>);
+  inline constexpr auto lower_of<T> =
+    detail::carrier_of<T>::make(detail::point_v<lower_of<detail::carried_number_t<T>>>);
   template <detail::carries_number T>
     requires(!num_like<T>)
-  inline constexpr auto upper_of<T> = detail::carrier_of<T>::make(detail::point_v<upper_of<detail::carried_number_t<T>>>);
+  inline constexpr auto upper_of<T> =
+    detail::carrier_of<T>::make(detail::point_v<upper_of<detail::carried_number_t<T>>>);
   template <detail::carries_number T>
     requires(!num_like<T>)
   inline constexpr auto notch_of<T> =
