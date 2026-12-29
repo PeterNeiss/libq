@@ -40,6 +40,7 @@ target_sources(
                 id/detail/rational.hpp
                 id/detail/rounding.hpp
                 id/detail/storage.hpp
+                id/detail/store_plan.hpp
                 id/detail/wide_int.hpp
                 id/detail/wide_value.hpp
                 id/formats.hpp

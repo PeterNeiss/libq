@@ -6,6 +6,7 @@
 
 #include <q/id/detail/assign_exact.hpp> // the exact store and the out-of-range cascade
 #include <q/id/detail/count_slot.hpp>
+#include <q/id/detail/store_plan.hpp>
 #include <q/id/generic.hpp>
 #include <q/id/detail/wide_value.hpp>
 #include <q/id/grid.hpp>
@@ -15,297 +16,240 @@
 
 namespace q::detail
 {
-  // Stores into a num. Three specializations by source: integral, fractional (floating point or rational), num.
+  // Stores into a num. Four specializations by source: integral, floating point, rational, num.
   // Each stores an in-range value and hands any other to the policy (apply_clamp, apply_wrap, or a report).
-  // A num source maps its raw by a pure-integer formula in the hot path (is_integer_mapping, map_raw).
 
-  // The integer folds of a wrap without 128-bit steps: a Q format's slot (rhs − Lower)·K after a reduction
-  // by the period, and the lattice codec's (n·K − M)/S after reducing n by S·period. Each product is checked to fit.
+  // The flags of a store into L under the policy P with the action A: a hook brings the flag of its kind.
+  template <num_like L, typename P, typename A>
+  inline constexpr policy_flag plan_flags =
+    override_flags(store_flags_of<L, plain_t<P>::Flags>, implied_flags<plain_t<A>>);
+
+  // The overshoot of a clamp, the source minus the limit now in lhs, L's Lower (low) or Upper.
   template <num_like L, typename R>
-  inline constexpr bool q_format_fold = []
+  constexpr auto overshoot_of(const L& lhs, const R& rhs, bool low)
   {
-    if constexpr (!q_format_fits<L> || wide_builtin<R> || (std::is_unsigned_v<R> && sizeof(R) >= 8))
-      return false;
+    if constexpr (std::floating_point<R>)
+      return is_finite(rhs) ? make_clamp_overshoot<L, R>(exact_of_source<L>(rhs) + -exact_of(lhs))
+                            : infinite_clamp_overshoot<L, R>(rhs < 0);
+    else if constexpr (std::integral<R>)
+      return make_clamp_overshoot<L, R>(exact_of(rhs) + -exact_of(lhs));
     else
     {
-      std::int64_t p;
-      return max_index_of<L> < (std::uint64_t{1} << 62)
-          && !mul_overflow(slot_period<L>, notch_int64<L>.Q, &p);
+      // R's grid minus the two-point grid of L's limits (assign_exact.hpp): by nums where they give that type.
+      using limits = id<key{limits_grid<L>}>;
+      if constexpr (!wide_valued<R> && !wide_valued<L>
+                    && requires(const R& r, const limits& l)
+                       {
+                         { r - l } -> std::same_as<clamp_overshoot_t<L, R>>;
+                       })
+        return rhs - limits::from_raw(raw_of_slot<limits>(point_grid<L> || low ? 0 : 1), unsafe);
+      else
+        return make_clamp_overshoot<L, R>(exact_of(rhs) + -exact_of(lhs));
     }
-  }();
-  template <num_like L>
-  inline constexpr bool codec_fold = []
+  }
+
+  // A policy that records failures without a branch: an error_set, with no hook.
+  template <typename P, typename A>
+  inline constexpr bool records_branch_free = []
   {
-    if constexpr (!lattice_codec<L>.Ok)
-      return false;
+    if constexpr (requires { plain_t<P>::records_branch_free; })
+      return plain_t<P>::records_branch_free && std::same_as<plain_t<A>, no_action>;
     else
-    {
-      constexpr auto c{lattice_codec<L>};
-      std::int64_t   np, x;
-      return max_index_of<L> < (std::uint64_t{1} << 62) && !mul_overflow(c.S, slot_period<L>, &np)
-          && !mul_overflow(np, c.K, &x) && x < (std::int64_t{1} << 61) - c.M;
-    }
+      return false;
   }();
 
-  // From an integer
+  // Stores what a kernel decided under Plan and tells the hook or the policy; `exactly` stores what it left open.
+  // (A generic lambda, so that its body is not even formed where the kernel decides everything.)
+  template <const auto& Plan, num_like L, typename R, typename P, typename A, typename Exactly>
+  [[gnu::always_inline]] constexpr void finish_store(L& lhs, const R& rhs, const planned_raw& r, P& policy, A& action,
+                                                     Exactly exactly)
+  {
+    const auto raw{static_cast<raw_t<L>>(r.Raw)};
+    if constexpr (!std::floating_point<R> && Plan.S == 1 && !Plan.Clamps && !Plan.Wraps && records_branch_free<P, A>)
+    {
+      // Only an overflow can fail: lhs stays by a select, so an element-wise loop vectorizes.
+      const bool out{r.Status != store_status::ok};
+      lhs = L::from_raw(out ? lhs.raw() : raw, unsafe);
+      policy.record(out, error::overflow);
+      return;
+    }
+    if (r.Status == store_status::ok) [[likely]]
+    {
+      lhs = L::from_raw(raw, unsafe);
+      return;
+    }
+    if constexpr (clamp_action<A>)
+      if (r.Status == store_status::clamped)
+      {
+        lhs = L::from_raw(raw, unsafe);
+        action.Fn(lhs, overshoot_of(lhs, rhs, r.Raw == Plan.First));
+        return;
+      }
+    if constexpr (wrap_action<A>)
+      if (r.Status == store_status::folded)
+      {
+        lhs = L::from_raw(raw, unsafe);
+        action.Fn(lhs, make_wrap_carry<L, R>(r.Carry));
+        return;
+      }
+    if constexpr (!Plan.Every)
+      if (r.Status == store_status::open)
+        return exactly();
+    report_failure(lhs, policy, action, error_of(r.Status));
+  }
+
+  // From an integer: by its plan (store_plan.hpp). A continuous or wide target has none, and takes the integer
+  // as a 64-bit rational, or exactly.
   template <num_like L, std::integral R>
   struct assignment<L, R>
   {
-  private:
-    // The bounds and the cold clamp and wrap paths in exact integers: an interval may reach past int64 ({0, 2^64−1}),
-    // and rhs − Lower may need 65 bits.
-    using fold = unit_fold<L, source_lo<R>, source_hi<R>>;
-    using W    = typename fold::W;
-
-    // The hot range test. Bounds within int64 compare as plain integers, and a 64-bit unsigned source sign-safe.
-    // (Not std::cmp_* throughout: GCC then misses folding lo ≤ x ≤ hi into one unsigned compare.)
-    // Other bounds compare in the fold's work type.
-    static constexpr bool out_of_range(R rhs) noexcept
-    {
-      if constexpr (fits_int64(interval_of<L>) && !wide_builtin<R>)
-      {
-        constexpr std::int64_t lower{lower_int64<L>}, upper{upper_int64<L>};
-        if constexpr (std::is_unsigned_v<R> && sizeof(R) >= sizeof(std::int64_t))
-          return std::cmp_less(rhs, lower) || std::cmp_greater(rhs, upper);
-        else
-          return static_cast<std::int64_t>(rhs) < lower || static_cast<std::int64_t>(rhs) > upper;
-      }
-      else
-      {
-        const W v{static_cast<W>(rhs)};
-        return v < fold::lower || fold::upper < v;
-      }
-    }
-
-    template <typename A>
-    static constexpr void apply_clamp(L& lhs, R rhs, A&& action)
-    {
-      // Pre: rhs is out of range, so the two-way pick is the full clamp.
-      const W    v{static_cast<W>(rhs)};
-      const bool low{v < fold::lower};
-      lhs = L::from_raw(raw_of_slot<L>(low ? W{0} : fold::span), unsafe);
-      if constexpr (clamp_action<plain_t<A>>) // the source minus the limit, exact
-        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of_source<L>(rhs) + -exact_of(lhs)));
-    }
-
-    template <typename A>
-    static constexpr void apply_wrap(L& lhs, R rhs, A&& action)
-    {
-      // The offset rhs − Lower modulo span + 1, and the exact carry (wrap_carry_grid).
-      const auto [carry, w] = fold::fold(static_cast<W>(rhs));
-      lhs = L::from_raw(raw_of_slot<L>(w), unsafe);
-      if constexpr (wrap_action<plain_t<A>>)
-        action.Fn(lhs, make_wrap_carry<L, R>(carry));
-    }
-
-    template <typename P, typename A>
-    static constexpr bool handle_out_of_range(L& lhs, R rhs, P&& policy, A&& action)
-    {
-      return dispatch_out_of_range<true>(
-        lhs, policy, action, [&] { apply_clamp(lhs, rhs, action); }, [&] { apply_wrap(lhs, rhs, action); });
-    }
-
-    static constexpr void store(L& lhs, R rhs)
-    {
-      if constexpr (value_storage<L>)
-        lhs = L::from_raw(raw_cast<L>(rhs), unsafe);
-      else if constexpr (point_grid<L>)
-        lhs = L::from_raw(0, unsafe); // a point grid: 0 is the only offset
-      else if constexpr (q_format_fits<L>)
-        lhs = L::from_raw(q_format_encode<L>(static_cast<std::int64_t>(rhs)), unsafe);
-      else
-      {
-        // Index storage on a notch 1/K over an integer Lower:
-        // the offset (rhs − Lower)·K of an in-range rhs is below 2^64, so uint64 steps give it exactly.
-        constexpr std::uint64_t K{abs_den(notch64<L>.Den)};
-        constexpr std::uint64_t lo{lower64<L>.Den < 0 ? std::uint64_t{0} - lower64<L>.Num
-                                                      : lower64<L>.Num}; // Lower mod 2^64
-        lhs = L::from_raw(raw_from_offset<L>((static_cast<std::uint64_t>(rhs) - lo) * K), unsafe);
-      }
-    }
-
-  public:
-    // An integer lands on L's grid when the notch is 1/K over an integer Lower, or the grid is continuous.
-    // Otherwise it may fall between notches, and rounds or reports like the same value as a rational.
-    static constexpr bool integers_on_grid = !notched<L> || (notch64<L>.Num == 1 && abs_den(lower64<L>.Den) == 1);
-
     template <typename P, typename A = no_action>
     static constexpr L& assign(L& lhs, const R& rhs, P&& policy, A&& action = {})
     {
       // wrap and clamp bring any value into range.
       static_assert(assign_intervals_ok<L, R, plain_t<P>::Flags>,
                     "rhs type's range lies entirely outside lhs interval and the policy cannot bring it into range");
-
-      // (Separate arms: naming integers_on_grid instantiates L's 64-bit views.)
-      // A source past 64 bits has no 64-bit rational, so off L's integers it stores exactly.
-      if constexpr (wide_valued<L>)
-        return assign_exact<R>(lhs, exact_of(rhs), policy, std::forward<A>(action));
-      else if constexpr (wide_builtin<R> && !integers_on_grid)
-        return assign_exact<R>(lhs, exact_of(rhs), policy, std::forward<A>(action));
-      else if constexpr (!integers_on_grid && lattice_codec<L>.Ok && !std::is_unsigned_v<R>)
+      if constexpr (wide_builtin<R>)
       {
-        // A lattice that an integer may miss (a notch of 60 or 7/2, an unanchored one): the slot offset (rhs·K − M)/S,
-        // one division by the constant S. Only an rhs past the limits takes the general path.
-        constexpr auto         c{lattice_codec<L>};
-        constexpr std::int64_t nlo{static_cast<std::int64_t>(ceil(lower64<L>))};
-        constexpr std::int64_t nhi{static_cast<std::int64_t>(floor(upper64<L>))};
-        const std::int64_t     n{static_cast<std::int64_t>(rhs)};
-        if (n < nlo || n > nhi) [[unlikely]]
-        {
-          // Past a limit, a clamp stores the endpoint, where rounding first would land too; a wrap folds an exact slot.
-          if constexpr (uses_flag<L, P, clamp> && no_range_hook<A>)
-          {
-            lhs = L::from_raw(endpoint_raw<L>(n < nlo), unsafe);
-            return lhs;
-          }
-          else if constexpr (uses_flag<L, P, wrap> && no_range_hook<A> && codec_fold<L>)
-          {
-            // n and n + S·period land on the same slot, so reduce n by whole S·periods first.
-            // Rounding still takes n's sign and the parity of the unreduced floor.
-            constexpr std::int64_t np{c.S * slot_period<L>};
-            const auto [j, nr] = floor_divmod(n, np);
-            auto [q, r]        = floor_divmod(nr * c.K - c.M, c.S);
-            if (r == 0)
-            {
-              lhs = L::from_raw(raw_from_offset<L>(fold_slot<L>(q)), unsafe);
-              return lhs;
-            }
-            if constexpr (uses_flag<L, P, snap>)
-            {
-              constexpr round_mode m{rounding_for<L, P>};
-              constexpr bool       step_odd{((slot_period<L> * c.K) & 1) != 0};
-              const bool odd{(((q ^ (step_odd ? j : std::int64_t{0})) & 1) != 0) != lower_index_odd<L>};
-              q += rounds_up(
-                m,
-                n < 0,
-                classify_remainder(m, static_cast<std::uint64_t>(r), static_cast<std::uint64_t>(c.S)),
-                odd);
-              lhs = L::from_raw(raw_from_offset<L>(fold_slot<L>(q)), unsafe);
-              return lhs;
-            }
-          }
-          return assignment<L, rational>::assign(lhs, rational{rhs}, policy, std::forward<A>(action));
-        }
-        const std::uint64_t onum{static_cast<std::uint64_t>(n * c.K - c.M)}; // ≥ 0: n ≥ Lower
-        const std::uint64_t q{onum / static_cast<std::uint64_t>(c.S)}, r{onum % static_cast<std::uint64_t>(c.S)};
-        if (r == 0) [[likely]]
-          lhs = L::from_raw(raw_from_offset<L>(q), unsafe);
-        else if (!uses_flag<L, P, snap> && policy.checks_rounding())
-          report_failure(lhs, policy, action, error::rounding_error);
-        else // rounded by the policy (unsafe without a mode: toward zero)
-          lhs = L::from_raw(raw_from_offset<L>(round_split<L, P>(q, r, static_cast<std::uint64_t>(c.S))), unsafe);
+        // (A range hook gets a number on R's grid.)
+        constexpr R most{std::numeric_limits<std::int64_t>::max()};
+        if (no_range_hook<A> && rhs <= most && (rhs >= R{0} || -(rhs + R{1}) <= most)) [[likely]]
+          return assignment<L, std::int64_t>::assign(lhs, static_cast<std::int64_t>(rhs), policy, action);
+        return assign_exact<R>(lhs, exact_of(rhs), policy, std::forward<A>(action));
+      }
+      else if constexpr (constexpr const auto& plan{
+                           integer_plan_of<grid_of<L>, plan_flags<L, P, A>, !no_range_hook<A>, R>};
+                         plan.S != 0)
+      {
+        finish_store<plan>(lhs, rhs, store_integer(static_cast<decltype(plan.Least)>(rhs), plan), policy, action,
+                           [&](auto...) { assign_exact<R>(lhs, exact_of(rhs), policy, action); });
         return lhs;
       }
-      else if constexpr (!integers_on_grid)
+      else if constexpr (wide_valued<L> || !no_range_hook<A>)
+        return assign_exact<R>(lhs, exact_of(rhs), policy, std::forward<A>(action));
+      else
         return assignment<L, rational>::assign(lhs, rational{rhs}, policy, std::forward<A>(action));
+    }
+  };
+
+  // From a floating point: by the kernel of its plan (store_plan.hpp), which leaves little open.
+  // A target without one is continuous or wide, or a lattice off 0 past 2^51: through the 64-bit rational, or exactly.
+  template <num_like L, std::floating_point R>
+  struct assignment<L, R>
+  {
+  private:
+    // An exact store without a range hook, out of line: by value and with the flags only, so neither lhs
+    // nor a caller's error leaves its register. A failure is returned, since a failed store leaves lhs intact.
+    struct exact_result
+    {
+      L     Value;
+      error Code;
+    };
+    template <policy_flag F>
+    [[gnu::cold]] [[gnu::noinline]] static constexpr exact_result exact_value(double v)
+    {
+      exact_result r{};
+      const auto   policy{make_policy<F>(r.Code)};
+      // Past 2^64 only a fold needs the value itself.
+      if (!has_flag(F, wrap) && past_64_bits(v))
+        assign_exact<R>(r.Value, exact_of_large<L>(v), policy, no_action{});
+      else
+        assign_exact<R>(r.Value, exact_of_double<L>(v), policy, no_action{});
+      return r;
+    }
+
+    // What the kernel leaves open.
+    template <typename P, typename A>
+    static constexpr void store_exact(L& lhs, double v, P&& policy, A&& action)
+    {
+      if constexpr (no_range_hook<A>)
+      {
+        const auto r{exact_value<store_flags_of<L, plain_t<P>::Flags>>(v)};
+        if (r.Code == error{}) [[likely]]
+          lhs = r.Value;
+        else
+          report_failure(lhs, policy, action, r.Code);
+      }
+      else if (is_finite(v))
+        assign_exact<R>(lhs, exact_of_double<L>(v), policy, action);
+      else if constexpr (!uses_flag<L, P, clamp>)
+        report_failure(lhs, policy, action, error::not_finite);
       else
       {
-        if constexpr (not includes(interval_of<L>, interval_of<R>))
-        {
-          if constexpr (integer_limits<L>)
-          {
-            // No range branch where every handler would be dead: the dead branch prevents vectorization.
-            if constexpr (needs_runtime_range_check<L, plain_t<P>, plain_t<A>>)
-            {
-              if (out_of_range(rhs)) [[unlikely]]
-              {
-                // The integer clamp and wrap need consecutive integers to be adjacent points (notch 1);
-                // a finer notch takes the rational path.
-                if constexpr (notch64<L> == 1)
-                {
-                  if (handle_out_of_range(lhs, rhs, policy, action))
-                    return lhs;
-                }
-                else if constexpr (q_format_fold<L, R> && no_range_hook<A>
-                                   && (uses_flag<L, P, clamp> || uses_flag<L, P, wrap>))
-                {
-                  // A notch 1/K over integer limits: the clamp is an endpoint, and the fold is on the slot
-                  // (rhs − Lower)·K, reduced by the period first so that it stays in int64.
-                  if constexpr (uses_flag<L, P, clamp>)
-                    lhs = L::from_raw(endpoint_raw<L>(std::cmp_less(rhs, lower_int64<L>)), unsafe);
-                  else
-                  {
-                    // (Each side on its own: rhs − Lower may pass int64.)
-                    constexpr std::int64_t k{notch_int64<L>.Q};
-                    constexpr std::int64_t lo{static_cast<std::int64_t>(fold_slot<L>(lower_int64<L>))};
-                    const std::int64_t     n{static_cast<std::int64_t>(fold_slot<L>(static_cast<std::int64_t>(rhs)))};
-                    lhs = L::from_raw(raw_from_offset<L>(fold_slot<L>((n - lo) * k)), unsafe);
-                  }
-                  return lhs;
-                }
-                else if constexpr (wide_builtin<R>)
-                  return assign_exact<R>(lhs, exact_of(rhs), policy, action);
-                else
-                  return assignment<L, rational>::assign(lhs, rational{rhs}, policy, action);
-              }
-            }
-          }
-          else if constexpr (wide_builtin<R>)
-          {
-            return assign_exact<R>(lhs, exact_of(rhs), policy, action); // fractional limits: exactly
-          }
-          else
-          {
-            // Limits that are no integers: an integer is in range when it lies in [⌈Lower⌉, ⌊Upper⌋], two compares.
-            // Past them the rational path decides.
-            constexpr std::int64_t nlo{static_cast<std::int64_t>(ceil(lower64<L>))};
-            constexpr std::int64_t nhi{static_cast<std::int64_t>(floor(upper64<L>))};
-            if (std::cmp_less(rhs, nlo) || std::cmp_greater(rhs, nhi)) [[unlikely]]
-              return assignment<L, rational>::assign(lhs, rational{rhs}, policy, action);
-          }
-        }
+        // An on_clamp hears of an infinity too, with the end of the overshoot's grid.
+        assign_exact<R>(lhs, exact_of_large<L>(v), policy, no_action{});
+        if constexpr (clamp_action<plain_t<A>>)
+          action.Fn(lhs, infinite_clamp_overshoot<L, R>(v < 0));
+      }
+    }
 
-        store(lhs, rhs);
+    // Without a kernel.
+    template <typename P, typename A>
+    static constexpr void store_general(L& lhs, double v, P&& policy, A&& action)
+    {
+      if (v != v || (!uses_flag<L, P, clamp> && !is_finite(v))) [[unlikely]]
+        return report_failure(lhs, policy, action, error::not_finite);
+      // (A range hook gets a number on R's grid, so past the limits it takes the exact store.)
+      if (!past_64_bits(v) && abs_fraction_exact(v) && (no_range_hook<A> || includes(interval_of<L>, v))) [[likely]]
+      {
+        if constexpr (wide_valued<L>)
+          assign_exact<R>(lhs, exact_of(rational{v}), policy, action);
+        else
+          assignment<L, rational>::assign(lhs, rational{v}, policy, action);
+      }
+      else
+        store_exact(lhs, v, policy, action);
+    }
+
+  public:
+    template <typename P, typename A = no_action>
+    static constexpr L& assign(L& lhs, const R& rhs, P&& policy, A&& action = {})
+    {
+      const double v{static_cast<double>(rhs)};
+      if constexpr (wide_float<R>)
+      {
+        // A long double that is a double stores as that double; one with bits past it stores exactly.
+        if (!is_finite(rhs) || static_cast<R>(v) == rhs) [[likely]]
+          return assignment<L, double>::assign(lhs, v, policy, std::forward<A>(action));
+        // Past the double range: a stand-in past every limit clamps or overflows, but a fold needs the exact value.
+        if constexpr (uses_flag<L, P, wrap>)
+          if (!is_finite(v))
+          {
+            report_failure(lhs, policy, action, error::overflow);
+            return lhs;
+          }
+        return assign_exact<R>(lhs, exact_of_long_double<L>(rhs), policy, std::forward<A>(action));
+      }
+      else
+      {
+        constexpr const double_plan& plan{
+          double_plan_of<grid_of<L>, plan_flags<L, P, A>, !no_range_hook<A>>};
+        if constexpr (plan.Kernel == double_kernel::none)
+          store_general(lhs, v, policy, action);
+        else
+          finish_store<plan>(lhs, rhs, store_double<plan.Kernel>(v, plan), policy, action,
+                             [&](auto...) { store_exact(lhs, v, policy, action); });
         return lhs;
       }
     }
   };
 
-  // From a floating point or a rational
-  template <num_like L, typename R>
-    requires fractional<R>
-  struct assignment<L, R>
+  // From a rational
+  template <num_like L>
+  struct assignment<L, rational>
   {
   private:
-    // A floating source with |rhs| ≥ 2^64 lies outside every such grid and has no rational form: decided by its sign.
-    static constexpr bool huge(const R& rhs) noexcept
-    {
-      if constexpr (std::floating_point<R>)
-        return past_64_bits(rhs);
-      else
-        return false;
-    }
-
-    // (Out of line for a double:
-    // its exact comparison has a cold tail whose call would cost the inlined store registers.)
-    [[gnu::noinline]] static constexpr bool below_lower(R rhs)
-      requires std::floating_point<R>
-    {
-      return huge(rhs) ? rhs < 0 : rhs < lower64<L>;
-    }
-    static constexpr bool below_lower(const R& rhs)
-      requires(!std::floating_point<R>)
-    {
-      return rhs < lower64<L>;
-    }
+    using R = rational;
 
     template <typename P, typename A>
     static constexpr void apply_clamp(L& lhs, R rhs, P&&, A&& action)
     {
-      const bool low{below_lower(rhs)};
+      const bool low{rhs < lower64<L>};
       // The clamp target is an endpoint: no rounding.
       lhs = L::from_raw(endpoint_raw<L>(low), unsafe);
 
       if constexpr (clamp_action<plain_t<A>>) // the source minus the limit, exact
-      {
-        if constexpr (std::floating_point<R>)
-          if (!is_finite(rhs))
-          {
-            action.Fn(lhs, infinite_clamp_overshoot<L, R>(low));
-            return;
-          }
-        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of_source<L>(rhs) + -exact_of(lhs)));
-      }
+        action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of(rhs) + -exact_of(lhs)));
     }
 
   public:
@@ -314,10 +258,7 @@ namespace q::detail
     static constexpr void apply_wrap(L& lhs, R rhs, P&& policy, A&& action)
     {
       // Round first, by the policy, then fold: a value on the lattice folds onto a point, so rounding never carries it
-      // past Upper. A floating source of 2^63 or more has no rational form and folds exactly.
-      if constexpr (std::floating_point<R>)
-        if (!(rhs < 0x1p63 && rhs > -0x1p63)) [[unlikely]]
-          return wrap_exact(lhs, exact_of_double<L>(static_cast<double>(rhs)), policy, action);
+      // past Upper.
       rational rhs_r{rhs};
       if constexpr (!notched<L> && grid_of<L>.MaxDenominator != 0 && uses_flag<L, P, snap>)
       {
@@ -366,7 +307,7 @@ namespace q::detail
       finish(*w, q);
     }
 
-    // The exact fold, for a double past 2^63 or a far value on a fine grid:
+    // The exact fold, for a far value on a fine grid:
     // the exact store's wrap, with its exact carry. (On a continuous L, overflow where the folded value has no
     // 64-bit rational.)
     template <typename P, typename A, std::size_t K>
@@ -403,93 +344,12 @@ namespace q::detail
       return {static_cast<std::uint64_t>(r.Index), r.Exact}; // in range: fits 64 bits
     }
 
-    // The source as a rational, converted once. A double finer than 2^-62 has none:
-    // exact comes back false, and store_fine_double takes its true value.
-    static constexpr rational source_of(const R& rhs, bool& exact)
-    {
-      if constexpr (std::floating_point<R>)
-        return rational_of_double(static_cast<double>(rhs), exact);
-      else
-        return rational{rhs};
-    }
-    // fine_double_value's result, sized to return in registers. A rational raw marks a failure by the denominator 0,
-    // with the error as numerator; an integer raw carries the error beside it.
-    struct fine_result
-    {
-      raw_t<L> Raw;
-      error    Code;
-      constexpr error code() const { return Code; }
-    };
-    struct fine_rational_result
-    {
-      rational Raw;
-      constexpr error code() const { return Raw.Den == 0 ? static_cast<error>(Raw.Num) : error{}; }
-    };
-    using fine_result_t = std::conditional_t<rational_storage<L>, fine_rational_result, fine_result>;
-
-    // P's flags, recording the first failure into an error.
-    template <typename P>
-    using recording_policy = call_policy<P::Flags, error_ref>;
-
-    // Out of line, by value, and with P's flags only,
-    // since a reference to a caller's local would make it escape the hot path's frame. The store runs on a copy,
-    // and a failure is returned: a failed store leaves lhs intact, and the caller's policy hears of it.
-    template <typename P, typename A>
-    [[gnu::cold]] [[gnu::noinline]] static constexpr fine_result_t fine_double_value(double rhs, A action)
-    {
-      L r = []
-      {
-        if constexpr (rational_storage<L>)
-          return L::from_raw(lower64<L>, unsafe);
-        else if constexpr (point_storage<L>)
-          return L::from_raw(raw_t<L>{}, unsafe);
-        else
-          return L::from_raw(static_cast<raw_t<L>>(raw_lo_exact<L>), unsafe);
-      }();
-      error code{};
-      // A recording on_error stands in for the caller's (it ranks below clamp and wrap).
-      if constexpr (error_action<plain_t<A>>)
-        assign_exact<R>(r,
-                        exact_of_double<L>(rhs),
-                        recording_policy<P>{code},
-                        on_error([&code](L&, error c, auto&&) { code = c; }));
-      else
-        assign_exact<R>(r, exact_of_double<L>(rhs), recording_policy<P>{code}, std::forward<A>(action));
-      if constexpr (rational_storage<L>)
-      {
-        if (code == error{})
-          return {r.raw()};
-        rational failed{};
-        failed.Num = static_cast<std::uint64_t>(code);
-        failed.Den = 0;
-        return {failed};
-      }
-      else
-        return {r.raw(), code};
-    }
-    template <typename P, typename A>
-    static constexpr void store_fine_double(L& lhs, double rhs, P&& policy, A&& action)
-    {
-      using Act = std::conditional_t<std::is_empty_v<plain_t<A>>, plain_t<A>, A&&>;
-      const auto r{fine_double_value<call_policy<plain_t<P>::Flags>, Act>(rhs, std::forward<A>(action))};
-      if (r.code() == error{}) [[likely]]
-        lhs = L::from_raw(r.Raw, unsafe);
-      else if constexpr (error_action<plain_t<A>>)
-        action.Fn(lhs, r.code(), error_message(r.code()));
-      else
-        policy.report(r.code()); // records into an error&, or raises
-    }
-
     template <typename P, typename A = no_action>
     static constexpr void store_checked(L& lhs, R rhs, P&& policy, A&& action = {})
     {
       if constexpr (rational_storage<L>)
       {
-        bool           exact{true};
-        const rational rv{source_of(rhs, exact)};
-        if constexpr (std::floating_point<R>)
-          if (!exact) [[unlikely]]
-            return store_fine_double(lhs, static_cast<double>(rhs), policy, action);
+        const rational rv{rhs};
         // Continuous: the value itself. A denominator past the bound is off the grid:
         // rounded by a policy that rounds, else reported.
         if (abs_den(rv.Den) > to_rational(grid_of<L>.MaxDenominator).Num) [[unlikely]]
@@ -529,53 +389,7 @@ namespace q::detail
           return false;
         };
 
-        // A floating source on another anchored lattice within 2^51 (a decimal or coarse notch):
-        // the slot from the exact v·K, one rounding (double_slot).
-        if constexpr (std::floating_point<R> && !wide_float<R> && double_lattice<L>
-                      && !(anchored<L> && double_exact<grid_of<L>> && std::has_single_bit(notch64<L>.Num)))
-        {
-          if constexpr (has_round_flag)
-            lhs = L::from_raw(double_raw<L, rounding_for<L, P>>(static_cast<double>(rhs)), unsafe);
-          else
-          {
-            const auto s{double_slot<L, rounding_for<L, P>>(static_cast<double>(rhs))};
-            if (!s.Exact && policy.checks_rounding()) [[unlikely]]
-              return report_failure(lhs, policy, action, error::rounding_error);
-            store_slot(static_cast<std::uint64_t>(s.Slot));
-          }
-          return;
-        }
-        // A floating source on an anchored grid with a power-of-two notch whose values double holds:
-        // v/Notch is exact, so round it in double and read the slot off the value index.
-        if constexpr (std::floating_point<R> && anchored<L> && double_exact<grid_of<L>>
-                      && std::has_single_bit(notch64<L>.Num))
-        {
-          constexpr std::int64_t lo{signed_numerator(lower_index64<L>)};
-          const double           v{static_cast<double>(rhs)};
-          const std::int64_t     j{snap_double_index<grid_of<L>, rounding_for<L, P>>(v)};
-          if constexpr (!has_round_flag)
-            if (static_cast<double>(j) * static_cast<double>(notch64<L>) != v && policy.checks_rounding())
-              [[unlikely]]
-              return report_failure(lhs, policy, action, error::rounding_error);
-          store_slot(static_cast<std::uint64_t>(j - lo));
-          return;
-        }
-        // On a finer lattice yet: v·K in 128 bits.
-        if constexpr (std::floating_point<R> && !wide_float<R> && fine_double_lattice<L>)
-        {
-          const auto s{fine_double_slot<L, rounding_for<L, P>>(static_cast<double>(rhs))};
-          if constexpr (!has_round_flag)
-            if (!s.Exact && policy.checks_rounding()) [[unlikely]]
-              return report_failure(lhs, policy, action, error::rounding_error);
-          store_slot(static_cast<std::uint64_t>(s.Slot));
-          return;
-        }
-        bool           exact{true};
-        const rational rv{source_of(rhs, exact)};
-        if constexpr (std::floating_point<R>)
-          if (!exact) [[unlikely]]
-            return store_fine_double(lhs, static_cast<double>(rhs), policy, action);
-
+        const rational rv{rhs};
         // The integer shortcut of a lattice: with Notch = S/K and Lower = M/K, the offset is (num·K − M·aden)/(aden·S),
         // without two rational operations. MaxDen keeps every product inside int64; larger denominators fall through.
         // round_quotient does not change under reduction, so the slot is the rational path's.
@@ -625,24 +439,12 @@ namespace q::detail
       return rational_slot<P>(v);
     }
 
-    // The range test of a floating source, in double for any limits: against the outermost doubles within them.
-    static constexpr double lowest_double  = double_within(lower_of<L>, false);
-    static constexpr double highest_double = double_within(upper_of<L>, true);
-    static constexpr bool   in_interval(double d) noexcept
-    {
-      if constexpr (lowest_double == -highest_double)
-        return __builtin_fabs(d) <= highest_double;
-      else
-        return d >= lowest_double && d <= highest_double;
-    }
-
     // A rational source on integer limits: n/d ≤ m ⇔ n ≤ m·d, exact and without a division
     // (an overflowing m·d exceeds any n).
-    static constexpr bool integer_bounds = std::same_as<R, rational> && abs_den(lower64<L>.Den) == 1
+    static constexpr bool integer_bounds = abs_den(lower64<L>.Den) == 1
                                         && abs_den(upper64<L>.Den) == 1 && fits_int64(interval_of<L>);
 
     static constexpr bool out_of_interval(const R& rhs)
-      requires(!std::floating_point<R>)
     {
       if constexpr (integer_bounds)
       {
@@ -691,115 +493,8 @@ namespace q::detail
     template <typename P, typename A = no_action>
     static constexpr L& assign(L& lhs, const R& rhs, P&& policy, A&& action = {})
     {
-      // A long double that is a double stores as that double; one with bits past it stores exactly.
-      if constexpr (wide_float<R>)
-      {
-        const double d{static_cast<double>(rhs)};
-        if (is_finite(rhs) && static_cast<R>(d) != rhs) [[unlikely]]
-        {
-          // Past the double range: a stand-in past every limit clamps or overflows, but a fold needs the exact value.
-          if constexpr (uses_flag<L, P, wrap>)
-            if (!is_finite(d))
-            {
-              report_failure(lhs, policy, action, error::overflow);
-              return lhs;
-            }
-          return assign_exact<R>(lhs, exact_of_long_double<L>(rhs), policy, std::forward<A>(action));
-        }
-        return assignment<L, double>::assign(lhs, d, policy, std::forward<A>(action));
-      }
-      else if constexpr (wide_valued<L>)
-      {
-        // NaN and ±inf first; a finite |rhs| ≥ 2^64 is an integer, taken exactly.
-        if constexpr (std::floating_point<R>)
-          if (!is_finite(rhs) || huge(rhs)) [[unlikely]]
-          {
-            if (rhs != rhs)
-            {
-              report_failure(lhs, policy, action, error::not_finite);
-              return lhs;
-            }
-            if (!is_finite(rhs) && !uses_flag<L, P, clamp>)
-            {
-              report_failure(lhs, policy, action, error::not_finite);
-              return lhs;
-            }
-            // ±∞ clamps by its stand-in and reports the end of the overshoot's grid.
-            if constexpr (clamp_action<plain_t<A>>)
-              if (!is_finite(rhs))
-              {
-                assign_exact<R>(lhs, exact_of_large<L>(static_cast<double>(rhs)), policy, no_action{});
-                action.Fn(lhs, infinite_clamp_overshoot<L, R>(rhs < 0));
-                return lhs;
-              }
-            if constexpr (uses_flag<L, P, wrap> || clamp_action<plain_t<A>> || wrap_action<plain_t<A>>)
-              if (is_finite(rhs))
-                return assign_exact<R>(
-                  lhs, exact_of_double<L>(static_cast<double>(rhs)), policy, std::forward<A>(action));
-            return assign_exact<R>(lhs, exact_of_large<L>(static_cast<double>(rhs)), policy, std::forward<A>(action));
-          }
-        if constexpr (std::floating_point<R>)
-          if (!abs_fraction_exact(static_cast<double>(rhs))) [[unlikely]] // finer than 2^-62
-            return assign_exact<R>(lhs, exact_of_double<L>(static_cast<double>(rhs)), policy, std::forward<A>(action));
-        return assign_exact<R>(lhs, exact_of(rational{rhs}), policy, std::forward<A>(action));
-      }
-      else
-        return assign_builtin(lhs, rhs, policy, std::forward<A>(action));
-    }
-
-  private:
-    template <typename P, typename A>
-    static constexpr L& assign_builtin(L& lhs, const R& rhs, P&& policy, A&& action)
-    {
-      if constexpr (std::floating_point<R>)
-      {
-        // One test passes a value in range and fails NaN, ±inf and every |v| ≥ 2^64,
-        // so only the rest takes the checks below.
-        const double d{static_cast<double>(rhs)};
-        if (in_interval(d)) [[likely]]
-        {
-          store_checked(lhs, rhs, policy, action);
-          return lhs;
-        }
-        // A clamp without a hook: the nearer end, for an infinity too.
-        if constexpr (uses_flag<L, P, clamp> && no_range_hook<A> && !point_storage<L>)
-          if (d == d)
-          {
-            lhs = L::from_raw(endpoint_raw<L>(d < lowest_double), unsafe);
-            return lhs;
-          }
-        // No rational value to round or compare: clamp saturates an infinity, everything else reports not_finite.
-        if (!is_finite(rhs)) [[unlikely]]
-        {
-          if constexpr (uses_flag<L, P, clamp>)
-            if (rhs == rhs)
-            {
-              // An on_clamp hears of it, with an overshoot of ±inf.
-              apply_clamp(lhs, rhs, policy, action);
-              return lhs;
-            }
-          report_failure(lhs, policy, action, error::not_finite);
-          return lhs;
-        }
-        // Rounded onto the lattice, a value past a limit is a slot: an end, a fold or an overflow.
-        if constexpr (constexpr policy_flag F{store_flags_of<L, plain_t<P>::Flags>};
-                      double_lattice<L> && has_flag(F, snap) && is_checked(F) && no_range_hook<A>)
-          if (constexpr double reach{double_slot_reach<L>}; d > -reach && d < reach) [[likely]]
-          {
-            const auto s{slot_in_range<L, F>(double_slot<L, rounding_of(F)>(d).Slot)};
-            if (s.Status == lattice_status::ok)
-              lhs = L::from_raw(raw_from_offset<L>(s.Slot), unsafe);
-            else
-              report_failure(lhs, policy, action, error::overflow);
-            return lhs;
-          }
-        if (!abs_fraction_exact(d))
-        {
-          store_fine_double(lhs, d, policy, action);
-          return lhs;
-        }
-        store_past_limit(lhs, rhs, policy, action);
-      }
+      if constexpr (wide_valued<L>)
+        return assign_exact<R>(lhs, exact_of(rhs), policy, std::forward<A>(action));
       else if (out_of_interval(rhs)) [[unlikely]]
         store_past_limit(lhs, rhs, policy, action);
       else
@@ -807,17 +502,17 @@ namespace q::detail
       return lhs;
     }
 
+  private:
     template <typename P, typename A>
     static constexpr void store_past_limit(L& lhs, const R& rhs, P&& policy, A&& action)
     {
       // Round first: a value just outside may round onto an endpoint.
       if constexpr (rounds_before_range_check<L, plain_t<P>>)
-        if (!huge(rhs))
-          if (const auto rr = raw_if_rounds_inside<L, plain_t<P>>(rational{rhs}); rr.Ok)
-          {
-            lhs = L::from_raw(rr.Raw, unsafe);
-            return;
-          }
+        if (const auto rr = raw_if_rounds_inside<L, plain_t<P>>(rhs); rr.Ok)
+        {
+          lhs = L::from_raw(rr.Raw, unsafe);
+          return;
+        }
       // (No wrap action here: Wrappable = false.)
       if (!dispatch_out_of_range<false>(
             lhs,
@@ -829,400 +524,144 @@ namespace q::detail
     }
   };
 
-  // From a num
+  // From a num. Its value is a count n of its unit U, so it stores as the integer n does on L's grid over U:
+  // by the plan of that integer, or where every count rounds, clamps or folds without a branch, or needs more
+  // than 64 bits, by count_onto (count_slot.hpp).
   template <num_like L, num_like R>
   struct assignment<L, R>
   {
   private:
-    // lhs.raw = Factor·rhs.raw + Offset between two integer raws. A continuous side stores through the rational path,
-    // and a point L holds one value (both 0).
-    static constexpr bool integer_raws = integer_storage<L> && integer_storage<R>;
+    static constexpr bool        counted = integer_storage<R>; // (the point 0 counts in ones)
+    static constexpr grid_number unit    = !counted || unit_of<R> == 0 ? grid_number{1} : unit_of<R>;
 
-    // (A point R's raw is 0: the mapping is Offset alone.)
-    static constexpr grid_number offset_exact =
-      integer_raws && notched<L> ? (lower_of<R> - lower_of<L>) / notch_of<L> : grid_number{0};
-    static constexpr grid_number factor_exact =
-      integer_raws && notched<L> && !point_storage<R> ? notch_of<R> / notch_of<L> : grid_number{0};
-
-    // A mapping past the 64-bit rational stores through the rational path.
-    static constexpr bool maps_raws = integer_raws && fits_rational(offset_exact) && fits_rational(factor_exact);
-
-  public:
-    static constexpr rational Offset = maps_raws ? to_rational(offset_exact) : rational{0};
-    static constexpr rational Factor = maps_raws ? to_rational(factor_exact) : rational{0};
-
-    // An integer-only mapping: integer raws on both sides, and every raw and mapped raw within int64.
-    static constexpr bool is_integer_mapping = []
+    template <policy_flag F, bool Hooked>
+    static constexpr auto plan_of = []
     {
-      if constexpr (!maps_raws || abs_den(Factor.Den) != 1 || abs_den(Offset.Den) != 1 || !values_fit_int64<L>
-                    || !values_fit_int64<R>)
-        return false;
+      if constexpr (counted)
+        return count_plan_of<grid_of<L>, unit, F, Hooked, units_lo<R, unit>, units_hi<R, unit>>;
       else
-      {
-        // (As grid numbers: Factor times R's steps may pass 64 bits, [0..100] into steps of 1e-18.)
-        const grid_number lo{grid_number{Offset} + grid_number{raw_lo<L>}};
-        const grid_number hi{lo + grid_number{Factor} * grid_number{max_index_of<R>}};
-        return lo >= std::numeric_limits<std::int64_t>::min() && hi <= std::numeric_limits<std::int64_t>::max();
-      }
-    }();
-
-    // L's raw for R's offset 0, which is_integer_mapping proves fits int64 (Offset alone may not).
-    static constexpr std::int64_t map_bias = signed_numerator(Offset + rational{raw_lo<L>});
-
-    // The narrowest type of every mapped raw and L's own: a loop then keeps the lanes of its data.
-    static constexpr std::pair<int, bool> map_bits = [] // the bits, and whether one more for the sign
-    {
-      if constexpr (!is_integer_mapping || point_storage<L>)
-        return std::pair{63, true};
-      else
-      {
-        const grid_int first{map_bias}, last{first + grid_int{signed_numerator(Factor)} * grid_int{max_index_of<R>}};
-        const grid_int least{std::min(first, grid_int{raw_lo<L>})}, most{std::max(last, grid_int{raw_hi<L>})};
-        return std::pair{signed_value_bits(least, most), least.negative()};
-      }
-    }();
-    using map_t = int_for_bits_t<map_bits.first, map_bits.second>;
-
-    // rhs's raw in L's raw space. Every mapped raw fits map_t, so the wrapping multiply-add is exact even
-    // where an intermediate is not. (1u: a product of two uint16_t would be an int.)
-    static constexpr map_t map_raw(auto rhs_raw)
-    {
-      using U = std::make_unsigned_t<map_t>;
-      constexpr auto factor{static_cast<std::uint64_t>(Factor.Num)};
-      constexpr U    bias{static_cast<U>(static_cast<std::uint64_t>(map_bias)
-                                         - factor * static_cast<std::uint64_t>(raw_lo<R>))};
-      if constexpr (factor == 1 && bias == 0 && !point_storage<R>)
-        return static_cast<map_t>(rhs_raw);
-      else
-        return static_cast<map_t>(static_cast<U>(1u * static_cast<U>(rhs_raw) * static_cast<U>(factor) + bias));
-    }
-
-    // Whether R goes onto L as a count of its units (count_slot.hpp): every store but the integer mapping, and that one
-    // too where it clamps or wraps without a branch.
-    template <policy_flag F, typename A>
-    static constexpr bool stores_count = []
-    {
-      if constexpr (!num_count<L, R, F>::ok)
-        return false;
-      else if constexpr (is_integer_mapping)
-        return num_count<L, R, F>::total && no_range_hook<A> && !includes(interval_of<L>, interval_of<R>);
-      else
-        return true;
-    }();
-
-  private:
-    template <typename A>
-    static constexpr void apply_clamp(L& lhs, const R& rhs, A&& action)
-    {
-      const bool low{below_lower(rhs)};
-      lhs = L::from_raw(endpoint_raw<L>(low), unsafe);
-      // The overshoot rhs − clamped on its grid (assign_exact.hpp): R's grid minus the two-point grid of L's limits.
-      if constexpr (clamp_action<plain_t<A>>)
-      {
-        using limits = id<key{limits_grid<L>}>;
-        if constexpr (!wide_valued<R> && !wide_valued<L>
-                      && requires(const R& r, const limits& l)
-                         {
-                           { r - l } -> std::same_as<clamp_overshoot_t<L, R>>;
-                         })
-        {
-          const limits limit{limits::from_raw(raw_of_slot<limits>(low || point_grid<L> ? 0 : 1), unsafe)};
-          action.Fn(lhs, rhs - limit);
-        }
-        else
-          action.Fn(lhs, make_clamp_overshoot<L, R>(exact_of(rhs) + -exact_of(lhs)));
-      }
-    }
-    static constexpr bool below_lower(const R& rhs)
-    {
-      if constexpr (units_cmp_fits<L, R>)
-      {
-        constexpr grid_number  U{gcd(unit_of<L>, unit_of<R>)};
-        constexpr std::int64_t lo{static_cast<std::int64_t>(units_lo<L, U>)};
-        return value_in_units<std::int64_t, U>(rhs) < lo;
-      }
-      else
-        return as_rational(rhs) < lower64<L>;
-    }
-
-    template <typename P, typename A>
-    static constexpr void apply_wrap(L& lhs, const R& rhs, P&& policy, A&& action)
-    {
-      // The integer wrap needs a unit-integer grid (notch 1, integer limits) and integer source values.
-      // Anything else goes through the rational wrap, which rounds first.
-      if constexpr (unit_lattice(grid_of<L>) && integer_lattice<R>)
-      {
-        // Either grid may reach past int64; the span can be 2^64−1.
-        using fold = unit_fold<L, grid_numerator(lower_of<R>), grid_numerator(upper_of<R>)>;
-        using W    = typename fold::W;
-        const auto [excess, w] = fold::fold(static_cast<W>(grid_numerator(as_rational(rhs))));
-        lhs = L::from_raw(raw_of_slot<L>(w), unsafe);
-        if constexpr (wrap_action<plain_t<A>>)
-          action.Fn(lhs, make_wrap_carry<L, R>(excess)); // carry as a num
-      }
-      else if constexpr (wrap_action<plain_t<A>>)
-      {
-        // A fractional destination with a wrap action: the rational wrap,
-        // its carry re-typed for R before the user's action gets it.
-        assignment<L, rational>::apply_wrap(
-          lhs, as_rational(rhs), policy,
-          q::detail::on_wrap([&](auto& self, const auto& q) { action.Fn(self, make_wrap_carry<L, R>(q)); }));
-      }
-      else
-      {
-        assignment<L, rational>::apply_wrap(lhs, as_rational(rhs), policy, action);
-      }
-    }
-
-    template <typename P, typename A>
-    static constexpr bool clamp_or_fail(L& lhs, const R& rhs, P&& policy, A&& action)
-    {
-      return dispatch_out_of_range<true>(
-        lhs,
-        policy,
-        action,
-        [&] { apply_clamp(lhs, rhs, action); },
-        [&] { apply_wrap(lhs, rhs, policy, action); });
-    }
-
-    // R's value outside L's interval: for integer raws a compare of counts in a common unit, else the exact value.
-    static constexpr bool out_of_interval(const R& rhs)
-    {
-      if constexpr (units_cmp_fits<L, R>)
-      {
-        constexpr grid_number  U{gcd(unit_of<L>, unit_of<R>)};
-        constexpr std::int64_t lo{static_cast<std::int64_t>(units_lo<L, U>)},
-                               hi{static_cast<std::int64_t>(units_hi<L, U>)};
-        const std::int64_t     c{value_in_units<std::int64_t, U>(rhs)};
-        return c < lo || c > hi;
-      }
-      else
-        return not includes(interval_of<L>, as_rational(rhs));
-    }
-
-    // (The value is in range here: of the actions only on_error can fire.)
-    template <typename P, typename A>
-    static constexpr void store(L& lhs, const R& rhs, P&& policy, A&& action)
-    {
-      if constexpr (!maps_raws)
-        // A continuous side or no raw mapping: through the rational store.
-        assignment<L, rational>::store_checked(lhs, as_rational(rhs), policy, action);
-      else if constexpr (is_integer_mapping)
-      {
-        // exact: no rounding to do
-        if constexpr (Offset == 0 && Factor == 1 && same_storage<L, R>)
-          lhs = L::from_raw(raw_cast<L>(rhs.raw()), unsafe);
-        else
-          lhs = L::from_raw(raw_cast<L>(map_raw(rhs.raw())), unsafe);
-      }
-      else
-      {
-        // A step past the 64-bit rational takes the exact wide store.
-        const auto r_offset = [&]
-        {
-          if constexpr (point_storage<R>) // a point's raw holds nothing: the mapping is Offset alone
-            return std::expected<rational, error>{rational{0}};
-          else if constexpr (raw_lo<R> == 0)
-            return std::expected<rational, error>{rational{rhs.raw()}};
-          else
-            return try_sub(rational{rhs.raw()}, rational{raw_lo<R>});
-        }();
-        const auto scaled{r_offset ? try_mul(Factor, *r_offset) : r_offset};
-        const auto mapped{scaled ? try_add(Offset, *scaled) : scaled};
-        if (!mapped) [[unlikely]]
-        {
-          assign_exact<R>(lhs, exact_of(rhs), policy, action);
-          return;
-        }
-        const rational rat{*mapped};
-        std::uint64_t  ad{abs_den(rat.Den)};
-        // The offset rounded to a notch index in value space, as the scalar path does.
-        std::uint64_t q{round_quotient<L, P>(rat.Num, ad)};
-        lhs = L::from_raw(
-          (rat.Den < 0) ? raw_from_offset<L>(-static_cast<std::int64_t>(q)) : raw_from_offset<L>(q), unsafe);
-      }
-    }
-
-  public:
-    template <typename P, typename A = no_action>
-    static constexpr L& assign(L& lhs, const R& rhs, P&& policy, A&& action = {})
-    {
-      constexpr policy_flag F{store_flags_of<L, plain_t<P>::Flags>};
-      if constexpr (!stores_count<F, A>)
-        return assign_general(lhs, rhs, policy, std::forward<A>(action));
-      else
-      {
-        static_checks<P, A>();
-        const auto s{num_count<L, R, F>::template store<no_range_hook<A>>(rhs)};
-        if constexpr (num_count<L, R, F>::total && no_range_hook<A>)
-          lhs = L::from_raw(s.Raw, unsafe);
-        else if (s.Status == lattice_status::ok) [[likely]]
-          lhs = L::from_raw(s.Raw, unsafe);
-        else if (s.Status == lattice_status::overflow)
-          report_failure(lhs, policy, action, error::overflow);
-        // Rounded, and folded or checked, there is nothing else. Else a hook, or a value off the notch.
-        else if constexpr (!has_flag(F, snap) || !is_checked(F) || !no_range_hook<A>)
-          return assign_general(lhs, rhs, policy, std::forward<A>(action));
-        return lhs;
-      }
-    }
-
-  private:
-    template <typename P, typename A>
-    static constexpr L& assign_general(L& lhs, const R& rhs, P&& policy, A&& action)
-    {
-      // A wide raw on either side: the exact path.
-      if constexpr (wide_valued<L> || wide_valued<R>)
-      {
-        static_checks<P, A>();
-        if constexpr (same_notch_raws<L, R>)
-        {
-          // Equal notches: the raw maps by a constant shift. Out of range takes the exact path's cascade below.
-          using W = work_int_t<same_notch_bits<L, R>>;
-          const W raw{static_cast<W>(rhs.raw()) + static_cast<W>(same_notch_shift<L, R>)};
-          if (raw >= static_cast<W>(raw_lo_exact<L>) && raw <= static_cast<W>(raw_hi_exact<L>)) [[likely]]
-          {
-            lhs = L::from_raw(static_cast<raw_t<L>>(raw), unsafe);
-            return lhs;
-          }
-          // Past a limit: unsafe keeps the low bits, as the integer stores do;
-          // a clamp without a hook stores the endpoint.
-          if constexpr (!needs_runtime_range_check<L, plain_t<P>, plain_t<A>> && !wide_valued<L>)
-          {
-            lhs = L::from_raw(static_cast<raw_t<L>>(raw), unsafe);
-            return lhs;
-          }
-          else if constexpr ((uses_flag<L, P, clamp>
-                              || (uses_flag<L, P, wrap>
-                                  && max_index_of<L> < std::uint64_t{std::numeric_limits<std::int64_t>::max()}))
-                             && no_range_hook<A> && !wide_valued<L>)
-          {
-            // The endpoint, or the slot raw − raw_lo folded (the period fits int64).
-            const W slot{raw - static_cast<W>(raw_lo_exact<L>)};
-            lhs = L::from_raw(raw_from_offset<L>(past_range_slot<L, uses_flag<L, P, clamp>>(slot)), unsafe);
-            return lhs;
-          }
-        }
-        return assign_exact<R>(lhs, exact_of(rhs), policy, std::forward<A>(action));
-      }
-      else
-        return assign_builtin(lhs, rhs, policy, std::forward<A>(action));
-    }
-
-    // Every mapped raw minus L's raw_lo fits int64 (a wrap folds that slot).
-    static constexpr bool mapped_slots_fit = []
-    {
-      if constexpr (!is_integer_mapping)
-        return false;
-      else
-      {
-        const rational lo{Offset + rational{raw_lo<L>}};
-        const rational hi{lo + Factor * rational{max_index_of<R>}};
-        const rational b{raw_lo<L>};
-        const auto     slo{try_sub(lo, b)}, shi{try_sub(hi, b)};
-        return slo && shi && *slo >= rational{std::numeric_limits<std::int64_t>::min()}
-            && *shi <= rational{std::numeric_limits<std::int64_t>::max()};
-      }
-    }();
-    // The out-of-range store in integers: a clamp or wrap without a hook (a hook needs the exact overshoot or carry)
-    // on a lattice within int64, from an integer mapping.
-    template <typename P, typename A>
-    static constexpr bool integer_out_of_range = []
-    {
-      if constexpr (clamp_action<plain_t<A>> || wrap_action<plain_t<A>> || point_storage<L> || !notched<L>
-                    || !values_fit_int64<L> || !values_fit_int64<R>)
-        return false;
-      else if constexpr (!(max_index_of<L> < (std::uint64_t{1} << 62)))
-        return false;
-      else
-        return mapped_slots_fit;
-    }();
-    // A failure that goes into an error_set, with no hook, clamp or wrap to run: a store that needs no branch.
-    template <typename P, typename A>
-    static constexpr bool branch_free_failure = []
-    {
-      if constexpr (requires { plain_t<P>::records_branch_free; })
-        return plain_t<P>::records_branch_free && !clamp_action<plain_t<A>> && !wrap_action<plain_t<A>>
-            && !error_action<plain_t<A>> && !uses_flag<L, P, clamp> && !uses_flag<L, P, wrap>;
-      else
-        return false;
+        return no_plan;
     }();
 
     // The policy or the hook hears of a value off the notch.
     template <typename P, typename A>
     static constexpr bool has_channel = reports_into_error<P> || error_action<plain_t<A>>;
 
-    // wrap and clamp bring any value into range, so a disjoint interval is fine for them.
-    template <typename P, typename A>
-    static constexpr void static_checks()
+    // Every value of R lies within L's limits.
+    static constexpr bool within = includes(interval_of<L>, interval_of<R>);
+
+  public:
+    // Whether count_onto stores R under F: every store that rounds, and any other that needs no branch,
+    // but for one of L's own values, whose raw is a product and a sum.
+    template <policy_flag F, typename A>
+    static constexpr bool stores_count = []
     {
+      if constexpr (!num_count<L, R, F>::ok || !no_range_hook<A>)
+        return false;
+      else
+      {
+        constexpr bool total{num_count<L, R, F>::total};
+        constexpr bool rounds{!notches_compatible<L, R> && has_flag(F, snap) && is_checked(F)};
+        if constexpr (rounds || (total && (!within || !notches_compatible<L, R>)))
+          return true;
+        else
+          return plan_of<F, false>.S == 0;
+      }
+    }();
+
+    template <typename P, typename A = no_action>
+    static constexpr L& assign(L& lhs, const R& rhs, P&& policy, A&& action = {})
+    {
+      // wrap and clamp bring any value into range, so a disjoint interval is fine for them.
       static_assert(assign_intervals_ok<L, R, plain_t<P>::Flags>,
                     "rhs interval lies entirely outside lhs interval and the policy cannot bring it into range");
       static_assert(notches_compatible<L, R> || uses_flag<L, P, snap> || has_channel<P, A>,
                     "incompatible notches: use x.with(round_toward_zero) or a rounding policy to allow rounding");
-    }
-
-    template <typename P, typename A>
-    static constexpr L& assign_builtin(L& lhs, const R& rhs, P&& policy, A&& action)
-    {
-      static_checks<P, A>();
-      // A source on a finer notch, whose values between L's are reported: a rational, as the store of one does.
-      if constexpr (!notches_compatible<L, R> && !uses_flag<L, P, snap>)
-        return assignment<L, rational>::assign(lhs, as_rational(rhs), policy, std::forward<A>(action));
-
-      if constexpr (not includes(interval_of<L>, interval_of<R>))
+      constexpr policy_flag F{plan_flags<L, P, A>};
+      if constexpr (stores_count<F, A>)
       {
-        if constexpr (needs_runtime_range_check<L, plain_t<P>, plain_t<A>>)
-        {
-          // (A point L maps every raw onto its one raw: only the value tells.)
-          if constexpr (is_integer_mapping && !point_storage<L>)
-          {
-            const map_t mapped{map_raw(rhs.raw())};
-            const bool  out{mapped < static_cast<map_t>(raw_lo<L>) || mapped > static_cast<map_t>(raw_hi<L>)};
-            if constexpr (branch_free_failure<P, A>)
-            {
-              // Into an error_set, with no hook, clamp or wrap: no branch, so an element-wise loop vectorizes.
-              // A failed store leaves lhs, by a select, and its code goes into the set.
-              lhs = L::from_raw(out ? lhs.raw() : static_cast<raw_t<L>>(mapped), unsafe);
-              policy.record(out, error::overflow);
-              return lhs;
-            }
-            else if (out)
-            {
-              if constexpr (integer_out_of_range<P, A> && uses_flag<L, P, clamp>)
-              {
-                lhs = L::from_raw(endpoint_raw<L>(mapped < raw_lo<L>), unsafe);
-                return lhs;
-              }
-              else if constexpr (integer_out_of_range<P, A> && uses_flag<L, P, wrap> && mapped_slots_fit)
-              {
-                lhs = L::from_raw(raw_from_offset<L>(fold_slot<L>(mapped - raw_lo<L>)), unsafe);
-                return lhs;
-              }
-              if (clamp_or_fail(lhs, rhs, policy, action))
-                return lhs;
-            }
-          }
-          else if (out_of_interval(rhs))
-          {
-            // Round first: a value just outside may round onto an endpoint.
-            // (The integer mapping above has nothing to round.)
-            if constexpr (rounds_before_range_check<L, plain_t<P>>)
-              if (const auto rr = raw_if_rounds_inside<L, plain_t<P>>(as_rational(rhs)); rr.Ok)
-              {
-                lhs = L::from_raw(rr.Raw, unsafe);
-                return lhs;
-              }
-            if (clamp_or_fail(lhs, rhs, policy, action))
-              return lhs;
-          }
-        }
+        const auto s{num_count<L, R, F>::template store<true>(rhs)};
+        if constexpr (num_count<L, R, F>::total)
+          lhs = L::from_raw(s.Raw, unsafe);
+        else if (s.Status == store_status::ok) [[likely]]
+          lhs = L::from_raw(s.Raw, unsafe);
+        else if constexpr (is_checked(F))
+          report_failure(lhs, policy, action, error_of(s.Status));
+        else
+          assign_exact<R>(lhs, exact_of(rhs), policy, action);
       }
-
-      store(lhs, rhs, policy, action);
+      else if constexpr (constexpr const auto& plan{plan_of<F, !no_range_hook<A>>}; plan.S != 0)
+        // (No name for the raw: with one, GCC 16 no longer vectorizes a loop that reports into an error set.)
+        finish_store<plan>(lhs, rhs, store_integer(value_in_units<decltype(plan.Least), unit>(rhs), plan),
+                           policy, action,
+                           [&](auto...) { assign_exact<R>(lhs, exact_of(rhs), policy, action); });
+      else if constexpr (wide_valued<L> || wide_valued<R>)
+        assign_wide(lhs, rhs, policy, action);
+      else if constexpr (within)
+        assignment<L, rational>::store_checked(lhs, as_rational(rhs), policy, action);
+      else if constexpr (!no_range_hook<A>)
+        assign_exact<R>(lhs, exact_of(rhs), policy, action);
+      else
+        assignment<L, rational>::assign(lhs, as_rational(rhs), policy, action);
       return lhs;
     }
+
+  private:
+    // A raw past 64 bits on either side.
+    template <typename P, typename A>
+    static constexpr void assign_wide(L& lhs, const R& rhs, P& policy, A& action)
+    {
+      if constexpr (same_notch_raws<L, R>)
+      {
+        // Equal notches: the raw maps by a constant shift. Out of range takes the exact path's cascade below.
+        using W = work_int_t<same_notch_bits<L, R>>;
+        const W raw{static_cast<W>(rhs.raw()) + static_cast<W>(same_notch_shift<L, R>)};
+        if (raw >= static_cast<W>(raw_lo_exact<L>) && raw <= static_cast<W>(raw_hi_exact<L>)) [[likely]]
+        {
+          lhs = L::from_raw(static_cast<raw_t<L>>(raw), unsafe);
+          return;
+        }
+        // Past a limit: unsafe keeps the low bits, as the integer stores do;
+        // a clamp without a hook stores the endpoint.
+        if constexpr (!needs_runtime_range_check<L, plain_t<P>, plain_t<A>> && !wide_valued<L>)
+        {
+          lhs = L::from_raw(static_cast<raw_t<L>>(raw), unsafe);
+          return;
+        }
+        else if constexpr ((uses_flag<L, P, clamp>
+                            || (uses_flag<L, P, wrap>
+                                && max_index_of<L> < std::uint64_t{std::numeric_limits<std::int64_t>::max()}))
+                           && no_range_hook<A> && !wide_valued<L>)
+        {
+          // The endpoint, or the slot raw − raw_lo folded (the period fits int64).
+          const W slot{raw - static_cast<W>(raw_lo_exact<L>)};
+          lhs = L::from_raw(raw_from_offset<L>(past_range_slot<L, uses_flag<L, P, clamp>>(slot)), unsafe);
+          return;
+        }
+      }
+      assign_exact<R>(lhs, exact_of(rhs), policy, action);
+    }
   };
+
+  // Stores n·U, for an n that only its type bounds (the total of a sum): false, and nothing stored, where that takes
+  // the exact store.
+  template <grid_number U, num_like L, typename P>
+  constexpr bool store_total(L& lhs, std::int64_t n, P& policy)
+  {
+    constexpr grid_int    lo{std::numeric_limits<std::int64_t>::min()}, hi{std::numeric_limits<std::int64_t>::max()};
+    constexpr const auto& plan{count_plan_of<grid_of<L>, U, store_flags_of<L, plain_t<P>::Flags>, false, lo, hi>};
+    if constexpr (plan.S == 0)
+      return false;
+    else
+    {
+      const planned_raw r{store_integer(static_cast<decltype(plan.Least)>(n), plan)};
+      if (r.Status == store_status::open) [[unlikely]]
+        return false;
+      no_action none;
+      finish_store<plan>(lhs, n, r, policy, none, [](auto...) {});
+      return true;
+    }
+  }
 
   // Stores a grid number at run time (a constant, N - 1): only forming one is compile-time,
   // its limbs live in static storage. An integer too wide for L's exact type lies far outside L,

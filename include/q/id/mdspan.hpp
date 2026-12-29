@@ -484,7 +484,7 @@ namespace q
       else if constexpr (sizeof(raw_t<P>) <= 4 && lane32_block<P> >= 64)
         return false; // sum_into adds those raws in vectorized 32-bit lanes
       else
-        return units_onto<Target, grid_of<P>.value_unit()> && values_fit_int64<P>
+        return integer_storage<Target> && notched<Target> && !wide_index_storage<Target> && values_fit_int64<P>
             && signed_value_bits({units_lo<P, grid_of<P>.value_unit()>, units_hi<P, grid_of<P>.value_unit()>}) < 62;
     }();
 
@@ -506,24 +506,23 @@ namespace q
           std::int64_t total{0};
           for (I k = 0; k < n; ++k)
             total += value_in_units<std::int64_t, U>(a(k) * b(k));
-          constexpr grid_number  c{U / notch_of<Target>};
-          constexpr std::int64_t cp{static_cast<std::int64_t>(grid_numerator(c))};
-          constexpr std::int64_t cq{static_cast<std::int64_t>(grid_denominator(c))};
-          std::int64_t           num;
-          if (!mul_overflow(total, cp, &num))
+          Target t{};
+          if constexpr (Proven)
           {
-            const auto s{lattice_round_slot<Target, policy_of<Target>>(num, cq)};
-            if (s.Status == lattice_status::ok) [[likely]]
+            auto policy{make_policy<policy_of<Target>>()};
+            if (store_total<U>(t, total, policy)) [[likely]]
+              return t;
+          }
+          else
+          {
+            error code{};
+            auto  policy{make_policy<policy_of<Target>>(code)};
+            if (store_total<U>(t, total, policy)) [[likely]]
             {
-              const Target t{Target::from_raw(raw_from_offset<Target>(s.Slot), unsafe)};
-              if constexpr (Proven)
-                return t;
-              else
+              if (code == error{}) [[likely]]
                 return std::expected<Target, error>{t};
+              return std::expected<Target, error>{std::unexpect, code};
             }
-            if constexpr (!Proven)
-              if (s.Status == lattice_status::overflow)
-                return std::expected<Target, error>{std::unexpect, error::overflow};
           }
         }
       }

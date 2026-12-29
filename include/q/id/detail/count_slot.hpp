@@ -4,6 +4,7 @@
 
 #include <q/id/detail/config.hpp>
 
+#include <q/id/detail/store_plan.hpp> // store_status
 #include <q/id/generic.hpp>
 #include <q/id/detail/wide_value.hpp>
 #include <q/id/grid.hpp>
@@ -19,53 +20,32 @@
 // by a constant: the tier between the int64 formulas of the stores and the exact wide fractions.
 namespace q::detail
 {
-  // (One status byte, not two flags: GCC builds a second flag through the stack.)
-  enum class lattice_status : std::uint8_t
-  {
-    ok,
-    unhandled, // the general store decides (off the grid without a mode)
-    overflow   // rounded, and past the limits of a checked target
-  };
-  struct lattice_slot
-  {
-    std::uint64_t  Slot;
-    lattice_status Status;
-  };
-
-  // A rounded slot on L, or what P makes of one past the limits: its clamp or wrap, an overflow under a checked P.
-  // Fold: P may clamp or wrap here. (A hook has to hear of it, so its store does not fold.)
-  template <num_like L, policy_flag P, bool Fold = true, raw_integer W>
-  [[gnu::always_inline]] constexpr lattice_slot slot_in_range(const W& slot) noexcept
-  {
-    const bool inside = [&]
-    {
-      if constexpr (std::integral<W>)
-        return slot >= 0 && std::cmp_less_equal(slot, max_index_of<L>);
-      else
-        return !slot.negative() && !(W{max_index_of<L>} < slot);
-    }();
-    if (inside) [[likely]]
-      return {static_cast<std::uint64_t>(slot), lattice_status::ok};
-    if constexpr (has_flag(P, clamp) || has_flag(P, wrap))
-    {
-      if constexpr (Fold)
-        return {past_range_slot<L, has_flag(P, clamp)>(slot), lattice_status::ok};
-      else
-        return {0, lattice_status::unhandled};
-    }
-    else if constexpr (is_checked(P))
-      return {0, lattice_status::overflow};
-    else
-      return {0, lattice_status::unhandled};
-  }
-
   // The raw of a store, and how it went. (No slot in 64 bits: a loop then vectorizes in the lanes of its own width.)
   template <num_like L>
   struct stored_raw
   {
-    raw_t<L>       Raw;
-    lattice_status Status;
+    raw_t<L>     Raw;
+    store_status Status;
   };
+
+  // A value between two notches that P does not round, below or above L's limits: past one it clamps or is an overflow,
+  // elsewhere an error. (Unsafe cuts it off, which the exact store does.)
+  template <num_like L, policy_flag P, bool Fold>
+  [[gnu::always_inline]] constexpr stored_raw<L> off_notch(bool below, bool above) noexcept
+  {
+    if constexpr (!is_checked(P))
+      return {raw_t<L>{}, store_status::open};
+    else if constexpr (has_flag(P, wrap))
+      return {raw_t<L>{}, store_status::off_notch};
+    else if (!below && !above)
+      return {raw_t<L>{}, store_status::off_notch};
+    else if constexpr (!has_flag(P, clamp))
+      return {raw_t<L>{}, store_status::overflow};
+    else if constexpr (Fold)
+      return {static_cast<raw_t<L>>(below ? raw_lo_exact<L> : raw_hi_exact<L>), store_status::ok};
+    else
+      return {raw_t<L>{}, store_status::open};
+  }
 
   // The narrowest signed work type for values of Bits bits: a 32-bit lane where they fit, then int64,
   // then a native 128-bit integer (Native128) or limbs.
@@ -297,26 +277,38 @@ namespace q::detail
       const Q     q{d.Quot};
       constexpr Q lo{end_in_work<P, false>}, hi{end_in_work<P, true>};
       if constexpr (total<P> && Fold)
-        return {folded<P>(q), lattice_status::ok};
+        return {folded<P>(q), store_status::ok};
       else
       {
         if constexpr (den != grid_int{1} && !has_flag(P, snap))
-          if (!d.Exact)
-            return {raw_t<L>{}, lattice_status::unhandled};
+          if (!d.Exact) // the value lies between q and q + 1
+            return off_notch<L, P, Fold>(below<P> && q < lo, !below_last<P>(q));
         if ((!below<P> || !(q < lo)) && (!above<P> || !(hi < q))) [[likely]]
-          return {static_cast<raw_t<L>>(q), lattice_status::ok};
+          return {static_cast<raw_t<L>>(q), store_status::ok};
         if constexpr (Fold && has_flag(P, clamp))
-          return {folded<P>(q), lattice_status::ok};
+          return {folded<P>(q), store_status::ok};
         else if constexpr (Fold && has_flag(P, wrap))
-          return {wrapped(static_cast<S>(static_cast<S>(q) - static_cast<S>(raw_lo_exact<L>))), lattice_status::ok};
+          return {wrapped(static_cast<S>(static_cast<S>(q) - static_cast<S>(raw_lo_exact<L>))), store_status::ok};
         else if constexpr (is_checked(P) && !has_any_flag(P, clamp | wrap))
-          return {raw_t<L>{}, lattice_status::overflow};
+          return {raw_t<L>{}, store_status::overflow};
         else
-          return {raw_t<L>{}, lattice_status::unhandled};
+          return {raw_t<L>{}, store_status::open};
       }
     }
 
   private:
+    // Whether the raw q, a floor, lies below the last one.
+    template <policy_flag P>
+    [[gnu::always_inline]] static constexpr bool below_last(const Q& q) noexcept
+    {
+      if constexpr (raw_end<P, true> < raw_hi_exact<L>)
+        return true;
+      else
+      {
+        constexpr Q last{static_cast<Q>(raw_hi_exact<L>)};
+        return q < last;
+      }
+    }
     // An end of L's raws in the work type, where a raw of P passes it. (Else it may not fit, and is not read.)
     template <policy_flag P, bool Upper>
     static constexpr Q end_in_work = []
@@ -594,40 +586,44 @@ namespace q::detail
         }();
         q = q + (up ? W{1} : W{0});
       }
-      else if (r != 0)
-        return {raw_t<L>{}, lattice_status::unhandled};
       // (The value index is the raw, or the raw and the base of an index.)
       constexpr W base{index_storage<L> ? static_cast<W>(slot_base<L>) : W{0}};
       constexpr W lo{static_cast<W>(raw_lo_exact<L>)}, hi{static_cast<W>(raw_hi_exact<L>)};
+      if constexpr (!has_flag(P, snap))
+        if (r != 0)
+        {
+          const W floor{signed_quotient(neg, q) - base - (may_be_negative && neg ? W{1} : W{0})};
+          return off_notch<L, P, true>(floor < lo, !(floor < hi));
+        }
       const W     raw{signed_quotient(neg, q) - base};
       if constexpr (has_flag(P, clamp) || quotients_fit)
       {
         const W r1{may_be_negative && raw < lo ? lo : raw};
-        return {static_cast<raw_t<L>>(!quotients_fit && hi < r1 ? hi : r1), lattice_status::ok};
+        return {static_cast<raw_t<L>>(!quotients_fit && hi < r1 ? hi : r1), store_status::ok};
       }
       else if constexpr (!is_checked(P) && !has_flag(P, wrap))
-        return {static_cast<raw_t<L>>(raw), lattice_status::ok};
+        return {static_cast<raw_t<L>>(raw), store_status::ok};
       else if constexpr (std::integral<W> && has_flag(P, wrap) && is_pow2(steps_of<L>() + grid_int{1}))
       {
         using U = std::make_unsigned_t<W>;
         constexpr U mask{static_cast<U>(steps_of<L>())}, first{static_cast<U>(lo)}; // 2^k − 1
         return {static_cast<raw_t<L>>(static_cast<U>(((static_cast<U>(raw) - first) & mask) + first)),
-                lattice_status::ok};
+                store_status::ok};
       }
       else
       {
         if (!(raw < lo) && !(hi < raw)) [[likely]]
-          return {static_cast<raw_t<L>>(raw), lattice_status::ok};
+          return {static_cast<raw_t<L>>(raw), store_status::ok};
         if constexpr (has_flag(P, wrap))
         {
           if constexpr (std::integral<W>)
             return {raw_from_offset<L>(past_range_slot<L, false>(std::int64_t{raw} - std::int64_t{lo})),
-                    lattice_status::ok};
+                    store_status::ok};
           else
-            return {raw_from_offset<L>(past_range_slot<L, false>(raw - lo)), lattice_status::ok};
+            return {raw_from_offset<L>(past_range_slot<L, false>(raw - lo)), store_status::ok};
         }
         else
-          return {raw_t<L>{}, lattice_status::overflow};
+          return {raw_t<L>{}, store_status::overflow};
       }
     }
   };

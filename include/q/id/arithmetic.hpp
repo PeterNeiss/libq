@@ -204,32 +204,29 @@ namespace q
           return store_into<Out>(*q, policy);
       return div_wide<Out>(a, b, policy);
     }
-    // The same out of line: by value and under the flags F only,
-    // so neither the operands nor a caller's error& leave registers. It returns its failure, which the caller reports.
+    // The exact store of a product or a quotient out of line: by value and under the flags F only, so neither
+    // the operands nor a caller's error& leave registers. It returns its failure, which the caller reports.
     template <num_like Out>
     struct stored_or_error
     {
       Out   Value;
       error Code;
     };
-    template <num_like Out, policy_flag F, num_like A, num_like B>
-    [[gnu::cold]] [[gnu::noinline]] constexpr stored_or_error<Out> div_reduced_cold(A a, B b)
+    template <num_like Out, bool Div, policy_flag F, num_like A, num_like B>
+    [[gnu::cold]] [[gnu::noinline]] constexpr stored_or_error<Out> wide_cold(A a, B b)
     {
-      error     code{};
-      const Out v{div_reduced<Out>(a, b, make_policy<F>(code))};
-      return {v, code};
-    }
-    // The product's general store, likewise.
-    template <num_like Out, policy_flag F, num_like A, num_like B>
-    [[gnu::cold]] [[gnu::noinline]] constexpr stored_or_error<Out> mul_general_cold(A a, B b)
-    {
-      error      code{};
+      error code{};
       const auto policy{make_policy<F>(code)};
-      if constexpr (rational_operands<A, B>)
-        if (const auto p = try_mul(as_rational(a), as_rational(b)))
-          return {store_into<Out>(*p, policy), code};
-      const Out v{mul_wide<Out>(a, b, policy)};
-      return {v, code};
+      if constexpr (Div)
+      {
+        const Out v{div_wide<Out>(a, b, policy)};
+        return {v, code};
+      }
+      else
+      {
+        const Out v{mul_wide<Out>(a, b, policy)};
+        return {v, code};
+      }
     }
     // A cold store's value, its failure reported by the caller's policy.
     template <num_like Out, typename P>
@@ -240,59 +237,20 @@ namespace q
       return r.Value;
     }
 
-    // A lattice of integer raws, its values, slots and value indices within int64.
-    template <num_like X>
-    inline constexpr bool int_lattice = []
-    {
-      if constexpr (!notched<X> || point_storage<X> || !integer_storage<X> || !values_fit_int64<X>)
-        return false;
-      else
-        return anchored<X> && value_indices_fit_int64<X> && lower_index_fits_int64<X>;
-    }();
-    // Out's value index n/d (d ≠ 0) rounded by P onto Out's slots, with P's clamp or wrap past the limits.
-    template <num_like Out, policy_flag P>
-    [[gnu::always_inline]] constexpr lattice_slot lattice_round_slot(std::int64_t n, std::int64_t d) noexcept
-    {
-      constexpr std::int64_t jlo{static_cast<std::int64_t>(grid_numerator(lower_index_of<Out>))};
-      constexpr bool         snp{has_flag(P, snap)};
-      const auto             qr {div_rem_rounded(n, d, snp ? rounding_of(P) : round_mode::trunc)};
-      if (!snp && qr.Remainder != 0)
-        return {0, lattice_status::unhandled};
-      return slot_in_range<Out, P>(qr.Quotient - jlo);
-    }
-    // a·b (Div: a/b) from its raw: stored, or an overflow reported, or off the grid without a mode, where the general
-    // store decides.
+    // a·b (Div: a/b) from its raw: stored, or its failure reported.
+    // Only an unsafe Out leaves anything to the exact store.
     template <num_like Out, bool Div, num_like A, num_like B, typename Pol>
     [[gnu::always_inline]] constexpr Out raw_store(const stored_raw<Out>& s, const A& a, const B& b, Pol& policy)
     {
       constexpr policy_flag P{policy_of<Pol>};
-      if (s.Status == lattice_status::ok) [[likely]]
+      if (s.Status == store_status::ok) [[likely]]
         return Out::from_raw(s.Raw, unsafe);
-      if (s.Status == lattice_status::overflow)
-      {
-        policy.report(error::overflow);
-        return Out{};
-      }
-      if constexpr (Div)
-        return reported(div_reduced_cold<Out, P>(a, b), policy);
-      else
-        return reported(mul_general_cold<Out, P>(a, b), policy);
+      if constexpr (!is_checked(P))
+        if (s.Status == store_status::open)
+          return reported(wide_cold<Out, Div, P>(a, b), policy);
+      policy.report(error_of(s.Status));
+      return Out{};
     }
-    // A count of units U onto Out (sum's total): Out's value index is count·Cp/Cq, C = U/Notch_Out,
-    // while the product fits int64.
-    template <num_like Out, grid_number U>
-    inline constexpr bool units_onto = []
-    {
-      if constexpr (!int_lattice<Out>)
-        return false;
-      else
-      {
-        const grid_number  c{U / notch_of<Out>};
-        constexpr grid_int lim{std::int64_t{1} << 62};
-        return grid_numerator(c) < lim && grid_denominator(c) < lim && max_index_of<Out> < (std::uint64_t{1} << 62);
-      }
-    }();
-
     // The exact result of a op b stores into Out under P with no run-time failure
     // (false where a op b has no result type of its own).
     template <num_like Out, policy_flag P, class A, class B>
@@ -361,7 +319,7 @@ namespace q
         if (const auto q = detail::unreduced_quotient(detail::as_rational(a), detail::as_rational(b)); q.Den != 0)
           [[likely]]
           return detail::store_into<Out>(q, policy);
-        return detail::reported(detail::div_reduced_cold<Out, policy_of<decltype(policy)>>(a, b), policy);
+        return detail::reported(detail::wide_cold<Out, true, policy_of<decltype(policy)>>(a, b), policy);
       }
       else
         return detail::div_reduced<Out>(a, b, policy);
@@ -628,37 +586,10 @@ namespace q
         else
           for (const auto& b : r)
             total += detail::value_in_units<I, U>(b);
-        if constexpr (!detail::wide_valued<B> && detail::units_onto<Target, U>)
-        {
-          // A total within int64 onto a lattice: one rounded division.
-          constexpr std::int64_t lo{std::numeric_limits<std::int64_t>::min()},
-                                 hi{std::numeric_limits<std::int64_t>::max()};
-          constexpr grid_number  c {U / notch_of<Target>};
-          constexpr std::int64_t cp{static_cast<std::int64_t>(detail::grid_numerator(c))};
-          constexpr std::int64_t cq{static_cast<std::int64_t>(detail::grid_denominator(c))};
-          std::int64_t           n;
-          if (!(total < I{lo}) && !(I{hi} < total) && !detail::mul_overflow(static_cast<std::int64_t>(total), cp, &n))
-            if (const auto s =
-                  detail::lattice_round_slot<Target, detail::store_flags_of<Target, policy_of<Pol>>>(n, cq);
-                s.Status == detail::lattice_status::ok)
-            {
-              out = Target::from_raw(detail::raw_from_offset<Target>(s.Slot), unsafe);
-              return;
-            }
-        }
-        if constexpr (!detail::wide_valued<B>)
-        {
-          // A total within int64: the cheaper 64-bit rational store.
-          constexpr std::int64_t lo{std::numeric_limits<std::int64_t>::min()},
-                                 hi{std::numeric_limits<std::int64_t>::max()};
-          if (!(total < I{lo}) && !(I{hi} < total))
-            if (const auto v = detail::try_mul(detail::rational{static_cast<std::int64_t>(total)},
-                                               detail::to_rational(U)))
-            {
-              detail::assignment<Target, detail::rational>::assign(out, *v, policy, detail::no_action{});
-              return;
-            }
-        }
+        if (!(total < I{std::numeric_limits<std::int64_t>::min()})
+            && !(I{std::numeric_limits<std::int64_t>::max()} < total)
+            && detail::store_total<U>(out, static_cast<std::int64_t>(total), policy)) [[likely]]
+          return;
         constexpr std::size_t K{detail::limbs_for_bits(I::bits + detail::exact_value_bits<B>
                                                        + detail::exact_value_bits<Target>)};
         using W = detail::wide_sint<K>;

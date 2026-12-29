@@ -336,8 +336,10 @@ namespace q::detail
       // L holds 64-bit values: narrow through the rational. A value that does not fit may still lie within the limits:
       // a policy that rounds puts it onto the bound first. Past a limit the cascade runs on the wide value;
       // else it is off the grid or does not fit.
-      auto r{try_rational(v)};
-      if (!r) [[unlikely]]
+      // (A range hook gets a number on R's grid, so its cascade runs here too.)
+      constexpr bool hooked{!no_range_hook<A>};
+      auto           r{try_rational(v)};
+      if (hooked || !r) [[unlikely]]
       {
         constexpr std::size_t KK{std::max(K, exact_limbs<L>)};
         wide_rational<KK>     x{v};
@@ -346,13 +348,16 @@ namespace q::detail
           x = round_to_bound<L, plain_t<P>>(x);
           r = try_rational(x);
         }
-        if (!r)
+        if (hooked || !r)
         {
           const wide_rational<KK> lo{exact_of<KK>(lower_of<L>)}, hi{exact_of<KK>(upper_of<L>)};
           const bool              low{x < lo};
           if (!low && !(hi < x))
           {
-            fail(error::rounding_error);
+            if (r)
+              assignment<L, rational>::store_checked(lhs, *r, policy, action);
+            else
+              fail(error::rounding_error);
             return lhs;
           }
           dispatch_out_of_range<true>(
@@ -367,17 +372,19 @@ namespace q::detail
             {
               // Folded into [lo, hi): within 64 bits unless x is off the bound.
               const auto f{wide_fold(x, lo, hi)};
-              const auto r{try_rational(f.Value)};
-              if (!r)
+              const auto within{try_rational(f.Value)};
+              if (!within)
                 return fail(error::rounding_error);
-              assignment<L, rational>::assign(lhs, *r, policy, no_action{});
+              assignment<L, rational>::assign(lhs, *within, policy, no_action{});
               if constexpr (wrap_action<plain_t<A>>)
                 action.Fn(lhs, make_wrap_carry<L, R>(f.Carry));
             });
           return lhs;
         }
       }
-      return assignment<L, rational>::assign(lhs, *r, policy, std::forward<A>(action));
+      if constexpr (!hooked)
+        assignment<L, rational>::assign(lhs, *r, policy, action);
+      return lhs;
     }
     else
     {

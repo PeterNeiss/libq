@@ -64,11 +64,6 @@ namespace q::detail
   template <typename B>
   concept integer_storage = index_storage<B> || integer_value_storage<B> || multiple_storage<B>;
 
-  // The same raw type and encoding: only then does one num's raw mean the same as another's.
-  // ({200, 300} holds an index, {5, 100} the value.)
-  template <num_like L, num_like R>
-  inline constexpr bool same_storage = std::is_same_v<raw_t<L>, raw_t<R>> && index_storage<L> == index_storage<R>;
-
   // Grid shapes:
   //   - notched: Notch != 0 (a point may still have Notch 0).
   //   - point_grid: Lower == Upper.
@@ -124,12 +119,6 @@ namespace q::detail
     notched<B> && fits_rational(lower_index_of<B>) && fits_rational(upper_index_of<B>);
   template <num_like B>
   inline constexpr rational lower_index64 = to_rational(lower_index_of<B>);
-  // Lower/Notch is an integer within int64.
-  template <num_like B>
-  inline constexpr bool lower_index_fits_int64 =
-    notched<B> && grid_denominator(lower_index_of<B>) == grid_int{1}
-    && !(lower_index_of<B> < grid_number{std::numeric_limits<std::int64_t>::min()})
-    && !(grid_number{std::numeric_limits<std::int64_t>::max()} < lower_index_of<B>);
   template <num_like B>
   inline constexpr rational upper_index64 = to_rational(upper_index_of<B>);
   // Every value index of an anchored grid fits int64, so value_index<std::int64_t> is exact.
@@ -419,15 +408,6 @@ namespace q::detail
       return floor_divmod_constant<grid_int{slot_period<L>}>(slot).Remainder;
   }
 
-  // value → raw, integer math only.
-  template <num_like B>
-    requires q_format_fits<B>
-  constexpr raw_t<B> q_format_encode(std::int64_t value) noexcept
-  {
-    constexpr std::int64_t nd{notch_int64<B>.Q};
-    return raw_cast<B>(index_storage<B> ? (value - lower_int64<B>) * nd : value * nd);
-  }
-
   // The value of a num on an integer lattice as int64, which the caller proves holds it.
   template <num_like B>
     requires integer_lattice<B>
@@ -440,7 +420,7 @@ namespace q::detail
                                        + static_cast<std::uint64_t>(raw_int64(b)) * notch64<B>.Num);
   }
 
-  // The raw of L's limits. An index raw starts at 0, any other integer raw at Lower/Notch, which an offset has to add
+  // The raw of L's Lower. An index raw starts at 0, any other integer raw at Lower/Notch, which an offset has to add
   // back.
   // (if constexpr: naming lower_int64 instantiates it, and an index raw's grid may have limits past 64 bits.)
   template <num_like B>
@@ -452,17 +432,6 @@ namespace q::detail
       return static_cast<std::int64_t>(grid_numerator(multiples<grid_of<B>>.Lower));
     else
       return std::int64_t{0};
-  }();
-
-  template <num_like B>
-  inline constexpr std::int64_t raw_hi = []
-  {
-    if constexpr (integer_value_storage<B>)
-      return upper_int64<B>;
-    else if constexpr (multiple_storage<B>)
-      return static_cast<std::int64_t>(grid_numerator(multiples<grid_of<B>>.Upper));
-    else
-      return static_cast<std::int64_t>(max_index_of<B>);
   }();
 
   // The exact raw range, which sizes the work types below.
@@ -578,13 +547,6 @@ namespace q::detail
       return static_cast<double>(as_rational(b)); // exact, even where Raw·Notch passes 64 bits
   }
 
-  // Easy to confuse, both needed:
-  //   - integer_limits<B>: Lower and Upper are integers (the notch may be fractional), so they can be int64 constants.
-  //   - integer_lattice<B>: every value is an integer. It implies integer_limits, not the converse.
-  template <num_like B>
-  inline constexpr bool integer_limits =
-    grid_denominator(lower_of<B>) == grid_int{1} && grid_denominator(upper_of<B>) == grid_int{1};
-
   // Whether a store into B under the call's policy P uses flag F: P's flags over B's own. All bits of F are needed.
   template <num_like B, typename P, policy_flag F>
   inline constexpr bool uses_flag = has_flag(store_flags_of<B, plain_t<P>::Flags>, F);
@@ -606,223 +568,6 @@ namespace q::detail
                                                                         std::uint64_t r, std::uint64_t den) noexcept
   {
     return rounds_up(m, negative, classify_remainder(m, r, den), ((q & 1) != 0) != lower_index_odd<L>);
-  }
-
-  // A double onto a lattice whose values times K stay below 2^51 (2^62 for a power-of-two K):
-  // the value index is J = round(v·K / S), from v·K = p + e exactly (e by an fma, or Dekker's product without one),
-  // so every mode and every tie is decided on the exact value.
-  template <num_like L>
-  inline constexpr bool double_lattice = []
-  {
-    if constexpr (!lattice_codec<L>.Ok || !integer_storage<L>)
-      return false;
-    else
-    {
-      // every in-range |v|·K below 2^51
-      constexpr grid_int mag_g{floor_quotient(abs_bound<L>, grid_number{1}) + grid_int{2}};
-      if constexpr (!(mag_g < grid_int{std::int64_t{1} << 62}))
-        return false;
-      const std::uint64_t mag{static_cast<std::uint64_t>(mag_g)};
-      const std::uint64_t k{static_cast<std::uint64_t>(lattice_codec<L>.K)};
-      std::uint64_t       t;
-      // (A power-of-two K multiplies exactly, and a double past 2^52 is an integer, so int64 is the only bound.)
-      return !mul_overflow(mag, k, &t) && t < (std::uint64_t{1} << (std::has_single_bit(k) ? 62 : 51));
-    }
-  }();
-
-  // The magnitudes that double_slot takes, in range or not: |v|·K below 2^50, 2^61 for a power-of-two K.
-  template <num_like L>
-  inline constexpr double double_slot_reach =
-    (std::has_single_bit(static_cast<std::uint64_t>(lattice_codec<L>.K)) ? 0x1p61 : 0x1p50)
-    / static_cast<double>(lattice_codec<L>.K);
-
-  // The double nearest a limit from inside, so that d ≤ Upper is d ≤ that double (upper), and d ≥ Lower likewise.
-  consteval double double_within(const grid_number& limit, bool upper)
-  {
-    const double d{static_cast<double>(limit)};
-    if (upper ? !(limit < grid_number{d}) : !(grid_number{d} < limit))
-      return d;
-    // One step towards the inside: the magnitude shrinks where upper and positive agree.
-    const auto bits{std::bit_cast<std::int64_t>(d)};
-    return std::bit_cast<double>(upper == (d > 0) ? bits - 1 : bits + 1);
-  }
-
-  // v·k = p + error exactly.
-  constexpr double product_error(double v, double k, double p) noexcept
-  {
-#if LIBQ_HAS_FMA
-    return __builtin_fma(v, k, -p);
-#else
-    constexpr double split{134217729.0}; // 2^27 + 1
-    const double     cv{split * v}, vh{cv - (cv - v)}, vl{v - vh};
-    const double     ck{split * k}, kh{ck - (ck - k)}, kl{k - kh};
-    return ((vh * kh - p) + vh * kl + vl * kh) + vl * kl;
-#endif
-  }
-
-  struct double_slot_t
-  {
-    std::int64_t Slot;
-    bool         Exact;
-  };
-  // The slot of v, within double_slot_reach, rounded by M.
-  // The directed modes need the floor of v·K and whether anything is left;
-  // the nearest ones compare the fraction with 1/2, on the magnitude.
-  template <num_like L, round_mode M>
-  [[gnu::always_inline]] constexpr double_slot_t double_slot(double v) noexcept
-  {
-    constexpr auto c{lattice_codec<L>};
-    const double   k{static_cast<double>(c.K)};
-    const double   p{v * k};
-    const double   e{std::has_single_bit(static_cast<std::uint64_t>(c.K)) ? 0.0 : product_error(v, k, p)};
-    if constexpr (M == round_mode::floor || M == round_mode::ceil || M == round_mode::trunc)
-    {
-      std::int64_t pf{static_cast<std::int64_t>(p)};
-      pf -= static_cast<double>(pf) > p;              // ⌊p⌋
-      const bool whole{static_cast<double>(pf) == p}; // p an integer
-      pf -= whole && e < 0;                           // ⌊v·K⌋
-      const bool         frac{!whole || e != 0};      // v·K not an integer
-      const auto [q, mm] = floor_divmod(pf - c.M, c.S);
-      const bool rest{frac || mm != 0};
-      const bool up{M == round_mode::ceil ? rest : M == round_mode::trunc ? rest && v < 0 : false};
-      return {q + up, !rest};
-    }
-    else
-    {
-      // |v·K| = mag + ea. mag − ⌊mag⌋ is exact, since it keeps mag's own bits; 1 + p for a negative p would not be.
-      const bool      neg{p < 0};
-      const double    mag{neg ? -p : p};
-      const double    ea{neg ? -e : e};
-      std::int64_t    ia{static_cast<std::int64_t>(mag)}; // ⌊mag⌋
-      const double    fa{mag - static_cast<double>(ia)};
-      remainder_class t; // the fraction of |v·K| against 0 and 1/2
-      if (fa == 0)
-      {
-        if (ea < 0)
-        {
-          --ia;
-          t = remainder_class::above_half; // 1 + ea, |ea| < 1/2
-        }
-        else
-          t = ea > 0 ? remainder_class::below_half : remainder_class::zero;
-      }
-      else if (fa == 0.5)
-        t = ea > 0 ? remainder_class::above_half : ea < 0 ? remainder_class::below_half : remainder_class::half;
-      else
-        t = fa < 0.5 ? remainder_class::below_half : remainder_class::above_half;
-      // v·K = pf + t with 0 ≤ t < 1. For a negative value the floor is one further down
-      // and the fraction its complement.
-      std::int64_t pf{neg ? -ia : ia};
-      if (neg && t != remainder_class::zero)
-      {
-        --pf;
-        t = t == remainder_class::below_half ? remainder_class::above_half
-          : t == remainder_class::above_half ? remainder_class::below_half
-          : t;
-      }
-      // The offset (v·K − M)/S: q = ⌊(pf − M)/S⌋, rounded up or not by the remainder r = (pf − M)
-      // mod S + t against S/2, in value space, as round_split does.
-      const auto [q, mm] = floor_divmod(pf - c.M, c.S);
-      const bool      exact{mm == 0 && t == remainder_class::zero};
-      remainder_class r;
-      if (exact)
-        r = remainder_class::zero;
-      else if constexpr (c.S == 1)
-        r = t;
-      else if constexpr (c.S % 2 == 0)
-      {
-        constexpr std::int64_t h{c.S / 2};
-        r = mm < h ? remainder_class::below_half
-                   : (mm == h && t == remainder_class::zero ? remainder_class::half : remainder_class::above_half);
-      }
-      else
-      {
-        constexpr std::int64_t h{(c.S - 1) / 2};
-        r = mm < h ? remainder_class::below_half
-          : mm > h ? remainder_class::above_half
-          : (t == remainder_class::half         ? remainder_class::half
-             : t == remainder_class::above_half ? remainder_class::above_half
-             : remainder_class::below_half);
-      }
-      const bool up{rounds_up(M, v < 0, r, ((q & 1) != 0) != lower_index_odd<L>)};
-      return {q + (up ? 1 : 0), exact};
-    }
-  }
-
-  // The raw of the same, for a v whose slot lies in L's range: v·K itself where every whole number of 1/K is a point
-  // and the raw counts from 0, so that no origin is taken off and added again.
-  template <num_like L, round_mode M>
-  [[gnu::always_inline]] constexpr raw_t<L> double_raw(double v) noexcept
-  {
-    constexpr auto c{lattice_codec<L>};
-    if constexpr (c.S != 1 || (M != round_mode::nearest && M != round_mode::half_even))
-      return raw_from_offset<L>(double_slot<L, M>(v).Slot);
-    else
-    {
-      // The nearest: v·K = p + e with p the product rounded. p ± 1/2 cut off is a candidate j, and p − j is exact.
-      // Below 1/2 it proves j: p and j are multiples of p's last place, so v·K lies at least half of one away from the
-      // tie, and |e| is at most that. A tie, or a sum p ± 1/2 that was itself rounded, takes the general way.
-      // (In 32 bits where the indices fit: a conversion between them and a double is the shorter one.)
-      using J = std::conditional_t<signed_value_bits(lower_index_wide<L>, lower_index_wide<L> + steps_of<L>()) <= 30,
-                                   std::int32_t, std::int64_t>;
-      const double p{v * static_cast<double>(c.K)};
-      const J      j{static_cast<J>(p + __builtin_copysign(0.5, p))};
-      if (__builtin_fabs(p - static_cast<double>(j)) < 0.5) [[likely]]
-        return static_cast<raw_t<L>>(j - static_cast<J>(index_storage<L> ? c.M : std::int64_t{0}));
-      return raw_from_offset<L>(double_slot<L, M>(v).Slot);
-    }
-  }
-
-  // A double onto an anchored lattice of 1/K past double_lattice's reach, its value indices within int64.
-  template <num_like L>
-  inline constexpr bool fine_double_lattice = []
-  {
-    if constexpr (!has_native_int128 || double_lattice<L> || !anchored<L> || !integer_storage<L>
-                  || wide_index_storage<L>)
-      return false;
-    else
-      return value_indices_fit_int64<L> && grid_numerator(notch_of<L>) == grid_int{1}
-          && grid_denominator(notch_of<L>).bit_width() <= 63;
-  }();
-
-  // The slot of an in-range v = ±m·2^e, rounded by M: |v|·K = m·K·2^e, m·K exact in 128 bits.
-  template <num_like L, round_mode M>
-  [[nodiscard]] constexpr double_slot_t fine_double_slot(double v) noexcept
-    requires fine_double_lattice<L>
-  {
-    using wide = conversion_word_t<native_int128>;
-    constexpr wide          K    {static_cast<std::uint64_t>(grid_denominator(notch_of<L>))};
-    constexpr std::uint64_t first{lower_index_wide<L>.template truncate_to<std::uint64_t>()};
-    const std::uint64_t b   {std::bit_cast<std::uint64_t>(v)};
-    const int           exp {static_cast<int>((b >> 52) & 0x7ff)};
-    const std::uint64_t frac{b & ((std::uint64_t{1} << 52) - 1)};
-    const wide          p   {static_cast<wide>(exp == 0 ? frac : frac | std::uint64_t{1} << 52) * K};
-    const int           s   {1075 - (exp == 0 ? 1 : exp)}; // v = ±m·2^-s
-    std::uint64_t       j;                                 // ⌊|v|·K⌋
-    remainder_class     r;
-    if (s <= 0) // an integer
-    {
-      j = static_cast<std::uint64_t>(p << -s);
-      r = remainder_class::zero;
-    }
-    else if (s > 126) // p is below 2^115
-    {
-      j = 0;
-      r = p == 0 ? remainder_class::zero : remainder_class::below_half;
-    }
-    else
-    {
-      const wide rest{p & ((static_cast<wide>(1) << s) - 1)}, half{static_cast<wide>(1) << (s - 1)};
-      j = static_cast<std::uint64_t>(p >> s);
-      r = rest == 0      ? remainder_class::zero
-          : rest < half  ? remainder_class::below_half
-          : rest == half ? remainder_class::half
-                         : remainder_class::above_half;
-    }
-    const bool neg{v < 0};
-    j += rounds_away(M, neg, r, (j & 1) != 0);
-    // (The slot can pass int64: its bits are those of the unsigned one.)
-    return {static_cast<std::int64_t>((neg ? std::uint64_t{0} - j : j) - first), r == remainder_class::zero};
   }
 
   // One rounding step onto L's lattice by rounding_for<L, P>: the exact lattice offset q (v/Notch when anchored, else

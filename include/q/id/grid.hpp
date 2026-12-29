@@ -354,29 +354,6 @@ namespace q
       return g;
     }
 
-    // The value index v/Notch of a double v, rounded onto G by mode M.
-    // G is anchored with a power-of-two notch whose values double holds, so v/Notch is exact and below 2^53.
-    // G and M are template parameters, so each store compiles to its own branch-free rounding.
-    template <grid G, round_mode M>
-    [[nodiscard]] constexpr std::int64_t snap_double_index(double v) noexcept
-    {
-      constexpr double   nd{static_cast<double>(G.Notch)};
-      const double       q{v / nd};
-      const std::int64_t t{static_cast<std::int64_t>(q)}; // toward zero
-      // The rest, exact, of v's sign, |f| < 1. (Past a notch of 1 the least doubles have no quotient: v / nd is 0.)
-      const double f{G.Notch > 1 && q == 0 && v != 0 ? (v < 0 ? -0x1p-54 : 0x1p-54) : q - static_cast<double>(t)};
-      if constexpr (M == round_mode::nearest)
-        return t + (f >= 0.5) - (G.Lower < 0 && f <= -0.5);
-      else if constexpr (M == round_mode::floor)
-        return t - (f < 0);
-      else if constexpr (M == round_mode::ceil)
-        return t + (f > 0);
-      else if constexpr (M == round_mode::half_even)
-        return t + (f > 0.5 || (f == 0.5 && (t & 1))) - (f < -0.5 || (f == -0.5 && (t & 1)));
-      else
-        return t;
-    }
-
     // The raw of a point (Lower == Upper): empty, since the value is in the type.
     // It reads as index 0, so Lower + raw·Notch gives the value without a special case.
     // id marks it [[no_unique_address]]; mark a point member of your own the same, and it takes no space.
@@ -391,12 +368,6 @@ namespace q
       constexpr bool operator==(const point_slot&) const  = default;
       constexpr auto operator<=>(const point_slot&) const = default;
     };
-
-    // Notch 1 from an integer Lower: the values are integers, so a raw can hold the value itself.
-    constexpr bool unit_lattice(const grid& g) noexcept
-    {
-      return g.Notch == 1 && grid_denominator(g.Lower) == grid_int{1};
-    }
 
     // Both limits lie in int64: only then is a signed value raw possible.
     constexpr bool fits_int64(const interval& iv) noexcept
@@ -487,11 +458,6 @@ namespace q
       return grid_int{0} < v && v == (grid_int{1} << (bit_width_of(v) - 1));
     }
 
-    // Dyadic: the notch and Lower have power-of-two denominators, so every value is a binary fraction.
-    template <grid G>
-    inline constexpr bool dyadic_grid =
-      G.Notch != 0 && is_pow2(grid_denominator(G.Notch)) && is_pow2(grid_denominator(G.Lower));
-
     // Bits of |r · 2^f|, an integer on a dyadic grid (0 for r == 0).
     constexpr int scaled_numerator_bits(const grid_number& r, int f) noexcept
     {
@@ -501,25 +467,20 @@ namespace q
       return bit_width_of(abs(n)) + f - (bit_width_of(grid_denominator(r)) - 1);
     }
 
-    // Whether a floating-point type holds every value of a dyadic grid. With v = N·2^(−f), f = log2(den(Notch)):
-    // |N| < 2^Digits (the significand) and f ≤ MaxF (no value is subnormal).
-    template <grid G, int Digits, int MaxF>
-    constexpr bool compute_fp_exact() noexcept
+    // Whether a floating-point type of `digits` significand bits holds every value of the lattice g.
+    // Its notch and Lower need denominators 2^k; then v = N·2^(−f) with 2^(−f) the unit of all values:
+    // |N| < 2^digits and f ≤ max_f (no value is subnormal).
+    consteval bool fp_exact(const grid& g, int digits, int max_f)
     {
-      if constexpr (!dyadic_grid<G>)
+      if (g.Notch == 0 || !is_pow2(grid_denominator(g.Notch)) || !is_pow2(grid_denominator(g.Lower)))
         return false;
-      else
-      {
-        // f: the finest power of two among the values, Lower's on an unanchored grid ({{0.25, 4.25}, 1}: 2^-2).
-        constexpr int f{bit_width_of(grid_denominator(G.value_unit())) - 1};
-        return f <= MaxF && scaled_numerator_bits(G.Lower, f) <= Digits
-            && scaled_numerator_bits(G.Upper, f) <= Digits;
-      }
+      const int f{bit_width_of(grid_denominator(g.value_unit())) - 1};
+      return f <= max_f && scaled_numerator_bits(g.Lower, f) <= digits && scaled_numerator_bits(g.Upper, f) <= digits;
     }
 
     // double: 53-bit significand, notch at least 2^-1022: every value of G is a double.
     template <grid G>
-    inline constexpr bool double_exact = compute_fp_exact<G, 53, 1022>();
+    inline constexpr bool double_exact = fp_exact(G, 53, 1022);
 
     // The notch of a × b. A product (La + i·Na)(Lb + j·Nb) differs from La·Lb by multiples of Na·Nb, Na·Lb and Nb·La;
     // an anchored operand's term is already a multiple of Na·Nb. A point c scales the other lattice: N·|c|.

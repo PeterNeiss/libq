@@ -20,6 +20,7 @@
 //   loop_decimal      — products of 1/1000 onto 1/1000, to the nearest (the same)
 //   loop_quotient     — integer quotients onto 1/1024, down (the same, through double)
 //   loop_saturate     — int16 sums that clamp (the same)
+//   loop_errors       — sums onto a narrower grid, a failure into an error_set (the same)
 //   wide_product      — 52-bit products onto 2^-50, to the nearest (128-bit counts)
 //   double_store      — doubles onto 1/100, to the nearest
 //   math_table        — sin of a 256-slot input (the compile-time table)
@@ -236,6 +237,16 @@ std::int64_t run_loop_saturate() {
     using s16 = id<"[-32768..32767] clamp">;
     return run_loop<s16, s16, s16>([](s16 a, s16 b) { return s16{a + b}; });
 }
+std::int64_t run_loop_errors() {
+    static error_set errors;
+    using wide = id<"[-1000..1000]">;
+    using out  = id<"[0..500]">;
+    return run_loop<out, wide, wide>([](wide a, wide b) {
+        out o;
+        o.on_error(errors) = a + b;
+        return o;
+    }) + !errors.empty();
+}
 std::int64_t run_wide_product() {
     using w50 = id<"[-2..2] 0x1p-50 clamp|round_half_away">;
     return run_loop<w50, w50, w50>([](w50 a, w50 b) { return mul<w50>(a, b); });
@@ -420,6 +431,8 @@ int main(int argc, char** argv) {
         acc = run_loop_quotient();
     else if (std::strcmp(key, "loop_saturate") == 0)
         acc = run_loop_saturate();
+    else if (std::strcmp(key, "loop_errors") == 0)
+        acc = run_loop_errors();
     else if (std::strcmp(key, "wide_product") == 0)
         acc = run_wide_product();
     else if (std::strcmp(key, "double_store") == 0)

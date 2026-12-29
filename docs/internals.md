@@ -95,8 +95,8 @@ a num:
 | `raw_int64(b)` | the **raw**, widened to `std::int64_t` |
 | `to_value(b)` | the **value**, truncated to `std::int64_t`; `from_value` is the inverse |
 
-Two traits describe the grid rather than the storage: `integer_limits<B>` (Lower and
-Upper are integers) and `integer_lattice<B>` (the notch and Lower are).
+One trait describes the grid rather than the storage: `integer_lattice<B>` (the notch
+and Lower are integers, so every value is).
 
 ## 3. Numbers past 64 bits
 
@@ -134,11 +134,31 @@ apply, the rational path does.
 |---|---|
 | `lattice_numerator(b)` | raw → n |
 | `lattice_value(b)` | raw → reduced rational |
-| `q_format_encode<B>(v)` | integer → raw, for S = 1 |
 
-A store from a fraction or a `double` takes the same shortcut (`store_checked` in
+A store from a fraction takes the same shortcut (`store_checked` in
 `id/detail/assignment.hpp`): the offset ((num/den) − Lower)/Notch is
 (num·K − M·den)/(den·S), one division, and `round_quotient` places it.
+
+**A store from a `double`, an integer or another num is planned**
+(`id/detail/store_plan.hpp`). A plain `consteval` function reads the target's grid and
+flags, and returns the plan, a struct: K, S and M, the limits as raws, the rounding mode,
+the kernel, and `Every`, whether that kernel decides every source. The kernels take the
+plan as an argument, so one kernel serves every type, and a constant plan folds into it.
+They return the raw and a `store_status`. `finish_store` in `assignment.hpp` is the thin
+wrapper that knows the types: it writes the raw, reports a failure and calls a hook. The
+exact store is only compiled where the plan does not decide every source.
+
+| Source | Plan | Kernel |
+|---|---|---|
+| `double`, `float` | `plan_double` | `store_double`: `binary`, `lattice` or `fine`, by the size of the numerators |
+| an integer | `plan_integer` | `store_integer`, in 32 bits where everything fits them |
+| a num on a lattice | the same, as a count of its unit onto the target's grid in that unit | `store_integer` |
+| the total of a sum | the same | `store_total` |
+
+A value on the edge - a tie, or one just past a limit - goes to `store_double_exactly` or
+`store_integer_exactly`, one function each for all types, in 128 bits. The predicates
+`conversion_overflows` and `conversion_rounds` ask the same kernels.
+`tests/fast_paths_plans.test.cpp` compares all of it with the exact store.
 
 **Every num on a lattice is a count** of its unit, and so is a product of two.
 `count_onto` in `id/detail/count_slot.hpp` maps such a count n to the target's raw,
@@ -155,9 +175,8 @@ is exact, since one just below an integer lies further from it than a `double` r
 Only what passes these takes the exact wide fractions.
 
 **A `double`** is compared with the outermost doubles within the limits
-(`double_within`), which decides the range for any limits. One past them, but within
-`double_slot_reach`, rounds to its slot like one in range, and the slot is clamped,
-folded or reported.
+(`double_within`), which decides the range for any limits. One past them that wraps
+takes the same kernel up to the plan's `Reach`, and the exact function above it.
 
 ## 5. Stores and policies
 
@@ -379,6 +398,7 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `id/detail/lift.hpp` | `lift`, the combinator behind the lift operators; `is_expected_v`, `unwrap_t` |
 | `id/detail/op_result.hpp` | what the result of `+`, `×` or `÷` needs: `exact_fits`, `exact_path_fits` (an exact wide path where the 64-bit kernels' intermediates could overflow), `point_scale` |
 | `id/detail/rounding.hpp` | `classify_remainder`, `rounds_up`, `rounds_away`: the one rounding decision every integer path shares |
+| `id/detail/store_plan.hpp` | how a store works, as a value: `plan_lattice`, `plan_double`, `plan_integer`, and the kernels that take a plan (§4) |
 | `id/detail/count_slot.hpp` | counts onto a lattice in the narrowest integers, for stores, `mul<Out>` and `div<Out>` |
 | `id/detail/assignment.hpp`, `assign_exact.hpp` | stores for integral, fractional and num sources; the exact and wide store, the out-of-range cascade, the `on_wrap` carry grid |
 | `id/detail/addition.hpp`, `multiplication.hpp`, `division.hpp` | `addition<L, R>`, `multiplication<L, R>`, `division<L, R, F>`, `modulo<L, R, F>`, `divmod_result` |

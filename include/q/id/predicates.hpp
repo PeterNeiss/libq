@@ -7,6 +7,7 @@
 #include <q/id/generic.hpp>
 #include <q/id/grid.hpp>
 #include <q/id/detail/call_policy.hpp>
+#include <q/id/detail/store_plan.hpp>
 #include <q/id/detail/wide_value.hpp>
 
 // Tests before a construction that might fail; nothing is stored:
@@ -101,21 +102,36 @@ namespace q
       return std::nullopt;
     }
 
-    // An integer source on a grid within int64 whose policy cannot round a value past a limit back in:
-    // in range exactly between the limits' integer ceiling and floor, two compares.
-    template <num_like B, typename A>
-    inline constexpr bool integer_range_test = []
+    // How a checked store of value into B goes under the rounding of F: open where B has no plan for an A,
+    // or its kernel leaves the value to the exact path.
+    template <num_like B, policy_flag F, numeric A>
+    constexpr store_status planned_status(A value) noexcept
     {
-      if constexpr (!std::integral<A> || wide_builtin<A> || exact_grid_only<B> || !values_fit_int64<B>)
-        return false;
-      else
-        return !rounds_before_range_check<B, call_policy<>>
-            || (abs_den(lower64<B>.Den) == 1 && abs_den(upper64<B>.Den) == 1);
-    }();
-    template <num_like B>
-    inline constexpr std::int64_t integer_floor_of_upper = floor(upper64<B>);
-    template <num_like B>
-    inline constexpr std::int64_t integer_ceil_of_lower = ceil(lower64<B>);
+      if constexpr (std::same_as<A, double> || std::same_as<A, float>)
+      {
+        constexpr const double_plan& plan{double_plan_of<grid_of<B>, F, false>};
+        if constexpr (plan.Kernel != double_kernel::none)
+        {
+          if (value < plan.Below || value > plan.Above)
+            return store_status::overflow; // (a store leaves such a value to the exact path: there it is rare)
+          return store_double<plan.Kernel>(static_cast<double>(value), plan).Status;
+        }
+      }
+      else if constexpr (std::integral<A> && !wide_builtin<A>)
+      {
+        constexpr const auto& plan{integer_plan_of<grid_of<B>, F, false, A>};
+        if constexpr (plan.S != 0)
+          return store_integer(static_cast<decltype(plan.Least)>(value), plan).Status;
+        else if constexpr (!notched<B> && !exact_grid_only<B>)
+        {
+          // A point, or a continuous grid, which holds every integer within its limits.
+          constexpr std::int64_t least{ceil(lower64<B>)}, most{floor(upper64<B>)};
+          return std::cmp_less(value, least) || std::cmp_greater(value, most) ? store_status::overflow
+                                                                              : store_status::ok;
+        }
+      }
+      return store_status::open;
+    }
 
     // Whether value overflows B (Rounds false) or rounds into it. The two exclude each other: a non-finite double
     // overflows, and a value out of range rounds only when B's rounding brings it in, since rounding comes first.
@@ -125,24 +141,20 @@ namespace q
       if constexpr (std::floating_point<A>)
         if (!is_finite(value))
           return !Rounds; // NaN / ±inf fit no grid (and must not raise here)
-      if constexpr (integer_range_test<B, A> && (!Rounds || lattice_codec<B>.Ok))
+      // B's own rounding decides the range, and a store without rounding whether the value is one of B's.
+      constexpr policy_flag own{store_flags_of<B, checked> & (mode_bits | snap)};
+      const store_status    s{planned_status<B, own>(value)};
+      if (s != store_status::open) [[likely]]
       {
-        // Two compares; an integer in range rounds when the slot offset (v·K − M)/S is not whole
-        // (on a Q format, S = 1, it is).
-        const bool out{std::cmp_less(value, integer_ceil_of_lower<B>)
-                       || std::cmp_greater(value, integer_floor_of_upper<B>)};
         if constexpr (!Rounds)
-          return out;
+          return s == store_status::overflow;
+        else if constexpr (own == checked)
+          return s == store_status::off_notch;
         else
-        {
-          if (out) [[unlikely]]
-            return false;
-          constexpr auto c{lattice_codec<B>};
-          return (static_cast<std::int64_t>(value) * c.K - c.M) % c.S != 0;
-        }
+          return s == store_status::ok && planned_status<B, checked>(value) != store_status::ok;
       }
       // The 64-bit paths below do not compile for a grid (or value) past them.
-      else if constexpr (exact_path_only<B, A>)
+      if constexpr (exact_path_only<B, A>)
       {
         const lossy_result e{*exact_lossy_of<B>(value)};
         return Rounds ? e.Rounds : e.Overflows;

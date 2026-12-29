@@ -135,7 +135,6 @@ TEST(UnanchoredGridTest, storage) {
     static_assert(sizeof(byte) == 1);
     // notch 1 but non-integer values: never value storage
     static_assert(!integer_value_storage<id<key{neg_off}>>);
-    static_assert(!unit_lattice(half_off));
     static_assert(index_storage<id<key{half_off}>>);
     static_assert(!double_exact<third_off>);
 }
