@@ -1185,12 +1185,6 @@ namespace q
 
 namespace q::math::detail
 {
-  // A quantity's rank: 2, or 3 when its unit holds a blade (a part of a multivector, which exp takes:
-  // units/detail/geoalg_exp.hpp).
-  template <class T>
-    requires q::quantity_like<T>
-  inline constexpr int kind_rank<T> = q::detail::has_blade(dimension_of(T::reference.unit())) ? 3 : 2;
-
   // Quantities: the rule of F.
   template <class F, class... Args>
   struct kind<F, 2, Args...>

@@ -429,37 +429,30 @@ namespace q
   LIBQ_UNITS_POINT_CONVERSION_TEST(conversion_loses)
 #undef LIBQ_UNITS_POINT_CONVERSION_TEST
 
-  // cursor<P, Step>, values<P> and end(p) step over the number of P's quantity, as points at P's origin.
+  // A point carries its quantity's number; the distance of two points is a quantity.
   namespace detail
   {
     template <class P>
       requires is_quantity_point_v<P>
-    struct stepping<P>
+    struct carrier<P>
     {
-      using number = typename P::rep;
+      using quantity = carrier<typename P::quantity_type>;
+      using number   = typename P::rep;
       template <class N>
       using rebind = id<point_key<P::reference, P::origin, N>>;
+      static constexpr int math_rank = 0;
+      static constexpr const number& number_of(const P& p) noexcept
+      {
+        return quantity::number_of(p.quantity_from_origin());
+      }
       template <class N>
       static constexpr rebind<N> make(const N& n)
       {
-        return rebind<N>{stepping<typename P::quantity_type>::make(n)};
+        return rebind<N>{quantity::make(n)};
       }
+      static constexpr auto difference(const auto& n) { return quantity::make(n); }
     };
   } // namespace detail
-
-  // The limits of a point type are points at its origin, its notch is a difference:
-  // upper_of<id<"[-40..60] [deg_C] @ice_point">> is the point 60 ℃.
-  template <detail::has_limits P>
-    requires point_like<P>
-  inline constexpr auto lower_of<P> =
-    detail::make_point<std::remove_cvref_t<P>::origin>(lower_of<typename std::remove_cvref_t<P>::quantity_type>);
-  template <detail::has_limits P>
-    requires point_like<P>
-  inline constexpr auto upper_of<P> =
-    detail::make_point<std::remove_cvref_t<P>::origin>(upper_of<typename std::remove_cvref_t<P>::quantity_type>);
-  template <detail::has_limits P>
-    requires point_like<P>
-  inline constexpr auto notch_of<P> = notch_of<typename std::remove_cvref_t<P>::quantity_type>;
 
   // point<si::degree_Celsius>(v): a point at the unit's default origin (the implicit zero for a unit without one).
   template <auto U, num_like V>

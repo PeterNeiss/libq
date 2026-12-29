@@ -822,55 +822,27 @@ namespace q
     constexpr id(from_number, V&& v) : holder(Rep(std::forward<V>(v))) {}
   };
 
-  // A quantity chains through num's expected-lift operators:
-  // a division by a grid holding 0 and the rest of the expression stay one std::expected.
 } // namespace q
 namespace q::detail
 {
+  // A quantity carries one number, in its unit (id/detail/introspection.hpp). So it chains through num's operators on
+  // std::expected too: a division by a grid holding 0 and the rest of the expression stay one std::expected.
   template <class Q>
     requires is_quantity_v<Q>
-  inline constexpr bool lift_operand_v<Q> = true;
-
-  // f on a quantity's number, and Q on its number's twin under a call's flags (id/detail/core.hpp).
-  template <class Q>
-    requires is_quantity_v<Q>
-  struct map_numbers<Q>
-  {
-    template <class F>
-    static constexpr auto apply(const Q& q, F f)
-    {
-      return make_quantity<Q::reference>(f(value_of(q)));
-    }
-  };
-  template <class Q, policy_flag F>
-    requires is_quantity_v<Q>
-  struct store_twin<Q, F>
-  {
-    using number = store_twin<typename Q::rep, F>;
-    using type   = with_rep_t<Q, typename number::type>;
-    template <class V>
-    static constexpr auto back(const V& v)
-    {
-      if constexpr (is_expected_v<V>)
-        return v.transform([](const auto& x) { return back(x); });
-      else
-        return quantity_access::make<Q>(number::back(value_of(v)));
-    }
-  };
-
-  // cursor<Q, Step>, values<Q> and end(t) step over Q's number in Q's unit.
-  template <class Q>
-    requires is_quantity_v<Q>
-  struct stepping<Q>
+  struct carrier<Q>
   {
     using number = typename Q::rep;
     template <class N>
     using rebind = with_rep_t<Q, N>;
+    // (A quantity of a blade is a part of a multivector, which exp takes: units/detail/geoalg_exp.hpp.)
+    static constexpr int math_rank = has_blade(dimension_of(Q::reference.unit())) ? 3 : 2;
+    static constexpr const number& number_of(const Q& q) noexcept { return value_of(q); }
     template <class N>
     static constexpr rebind<N> make(const N& n)
     {
-      return q::detail::quantity_access::make<rebind<N>>(n);
+      return quantity_access::make<rebind<N>>(n);
     }
+    static constexpr auto difference(const auto& n) { return make(n); }
   };
 } // namespace q::detail
 namespace q
@@ -1779,30 +1751,6 @@ namespace q
 #undef LIBQ_UNITS_HOOK_DELETED
 } // namespace q
 
-// The limits and the notch of a quantity type, in its unit: upper_of<id<"[0..100] [m]">> is 100 m,
-// a point quantity (the value in its type, no storage).
-namespace q
-{
-  namespace detail
-  {
-    // The number V in Q's unit, as a quantity.
-    template <class Q, grid_number V>
-    inline constexpr auto quantity_limit = make_quantity<std::remove_cvref_t<Q>::reference>(point_v<V>);
-    template <class Q>
-    using rep_of_t = typename std::remove_cvref_t<Q>::rep;
-  } // namespace detail
-
-  template <detail::has_limits Q>
-    requires quantity_like<Q>
-  inline constexpr auto lower_of<Q> = detail::quantity_limit<Q, lower_of<detail::rep_of_t<Q>>>;
-  template <detail::has_limits Q>
-    requires quantity_like<Q>
-  inline constexpr auto upper_of<Q> = detail::quantity_limit<Q, upper_of<detail::rep_of_t<Q>>>;
-  template <detail::has_limits Q>
-    requires quantity_like<Q>
-  inline constexpr auto notch_of<Q> = detail::quantity_limit<Q, notch_of<detail::rep_of_t<Q>>>;
-} // namespace q
-
 // std::hash and std::numeric_limits of a quantity: its number's, the limits as quantities in its unit.
 template <q::quantity_like Q>
 struct std::hash<Q>
@@ -1839,7 +1787,7 @@ public:
 namespace q::detail
 {
   template <key K>
-  concept unit_cursor_key = !num_key<K> && steppable<id<K>> && has_flag(policy_of<step_number_t<id<K>>>, cursor_marker);
+  concept unit_cursor_key = !num_key<K> && carries_number<id<K>> && has_flag(policy_of<carried_number_t<id<K>>>, cursor_marker);
 } // namespace q::detail
 
 template <q::key K>

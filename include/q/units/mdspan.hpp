@@ -25,13 +25,8 @@ namespace q::detail
   // A quantity's number is its rep. Its total into Q: the exact sum of the numbers in the elements' unit,
   // on Q's range in that unit, then converted to Q (exact, or rounded and checked once by Q's policy).
   template <q::quantity_like Q>
-  struct element_traits<Q>
+  struct element_traits<Q> : carrier<Q>
   {
-    using number = typename Q::rep;
-    template <num_like N>
-    using rebind = q::detail::with_rep_t<Q, N>;
-    static constexpr const number& number_of(const Q& q) noexcept { return q::detail::value_of(q); }
-    static constexpr Q             make(const number& n) { return q::detail::quantity_access::make<Q>(n); }
     // (total: the caller proved the total fits; try_total reports it.)
     template <class Rng>
     static constexpr Q total(Rng&& r)
@@ -67,7 +62,7 @@ namespace q::detail
     // Q's range in the elements' unit, where their numbers add.
     template <class P>
     using numbers_of =
-      std::enable_if_t<q::quantity_like<P>, q::detail::rescaled_t<Q::reference, P::reference, number>>;
+      std::enable_if_t<q::quantity_like<P>, q::detail::rescaled_t<Q::reference, P::reference, typename Q::rep>>;
   };
 } // namespace q::detail
 

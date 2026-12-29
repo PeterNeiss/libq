@@ -878,39 +878,31 @@ namespace q
     template <class Q>
     concept geoalg_included = true;
 
-    // f on each part's number, and a multivector on its parts' twins under a call's flags (id/detail/core.hpp).
+    // A multivector carries a number in each part (id/detail/introspection.hpp).
     template <class... P>
-    struct map_numbers<multivector<P...>>
+    struct carrier<multivector<P...>>
     {
-      template <class F>
-      static constexpr auto on_part(const auto& p, F f)
+      static constexpr int math_rank = is_multivector_v<multivector<P...>> ? 3 : 0;
+      static constexpr auto map(const multivector<P...>& v, auto f)
       {
-        if constexpr (num_like<decltype(p)>)
-          return f(p);
-        else
-          return map_numbers<std::remove_cvref_t<decltype(p)>>::apply(p, f);
+        return std::apply([&](const auto&... p) { return collapse(map_numbers(p, f)...); }, v.parts());
       }
-      template <class F>
-      static constexpr auto apply(const multivector<P...>& v, F f)
+      template <policy_flag F>
+      struct twin
       {
-        return std::apply([&](const auto&... p) { return collapse(on_part(p, f)...); }, v.parts());
-      }
-    };
-    template <class... P, policy_flag F>
-    struct store_twin<multivector<P...>, F>
-    {
-      using type = multivector<typename store_twin<P, F>::type...>;
-      template <class V>
-      static constexpr auto back(const V& v)
-      {
-        if constexpr (is_expected_v<V>)
-          return v.transform([](const auto& x) { return back(x); });
-        else
-          return [&]<std::size_t... I>(std::index_sequence<I...>)
-          {
-            return collapse(store_twin<P, F>::back(std::get<I>(v.parts()))...);
-          }(std::make_index_sequence<sizeof...(P)>{});
-      }
+        using type = multivector<typename store_twin<P, F>::type...>;
+        template <class V>
+        static constexpr auto back(const V& v)
+        {
+          if constexpr (is_expected_v<V>)
+            return v.transform([](const auto& x) { return back(x); });
+          else
+            return [&]<std::size_t... I>(std::index_sequence<I...>)
+            {
+              return collapse(store_twin<P, F>::back(std::get<I>(v.parts()))...);
+            }(std::make_index_sequence<sizeof...(P)>{});
+        }
+      };
     };
   } // namespace detail
 

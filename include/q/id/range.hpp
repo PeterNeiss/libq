@@ -42,7 +42,7 @@ namespace q
       if constexpr (std::same_as<V, number_type>)
         return n;
       else
-        return detail::stepping<V>::make(n);
+        return detail::carrier<V>::make(n);
     }
 
     // The slot and position in 32 bits where the count fits: a loop then vectorizes in 32-bit lanes, twice as many.
@@ -220,10 +220,10 @@ namespace q
 
   // values<T>: every value of T, Lower to Upper; of a quantity type, as quantities. A cursor has none:
   // its grid ends past T's Upper.
-  template <detail::steppable T>
-    requires(notch_of<detail::step_number_t<T>> != 0
-             && !has_flag(policy_of<detail::step_number_t<T>>, detail::cursor_marker))
-  inline constexpr num_range<detail::step_number_t<T>, T> values{};
+  template <detail::carries_number T>
+    requires(notch_of<detail::carried_number_t<T>> != 0
+             && !has_flag(policy_of<detail::carried_number_t<T>>, detail::cursor_marker))
+  inline constexpr num_range<detail::carried_number_t<T>, T> values{};
 
 } // namespace q
 
