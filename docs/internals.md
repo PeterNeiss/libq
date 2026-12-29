@@ -410,3 +410,4 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `units/detail/unit_text.hpp` | a quantity read from text: the unit it names and the exact factor into the quantity's (`units/io.hpp`) |
 | `units/detail/geoalg_exp.hpp`, `geoalg_log.hpp` | `math::exp`, `log` and `sqrt` of a multivector, each part rounded once (`units/math.hpp`) |
 | `units/detail/geoalg_exp_center.hpp`, `geoalg_log_center.hpp` | the same where parts of the argument commute, over the blade that commutes with every part |
+| `units/detail/geoalg_center_num.hpp` | the numbers those two compute with, each with a bound of its error: fixed point at any precision, double-double for the fast path |

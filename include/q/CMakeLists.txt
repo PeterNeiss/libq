@@ -70,6 +70,7 @@ target_sources(
                 units/constants.hpp
                 units/core.hpp
                 units/detail/algebra.hpp
+                units/detail/geoalg_center_num.hpp
                 units/detail/geoalg_exp.hpp
                 units/detail/geoalg_exp_center.hpp
                 units/detail/geoalg_log.hpp
