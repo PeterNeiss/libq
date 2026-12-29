@@ -424,7 +424,7 @@ type: `id/compare.hpp`, `casts.hpp`, `arithmetic.hpp`, `range.hpp`, `cursor.hpp`
 | `id/detail/float_bits.hpp` | floating points from their IEEE-754 bits: `frexp`, `ldexp`, `is_finite`, `abs_fraction` |
 | `id/detail/grid_rational.hpp` | the grid-number vocabulary (§3) |
 | `id/detail/big_rational.hpp` | `big_int`, `big_rational`: the values of grid numbers past 64 bits, interned |
-| `id/detail/limb_algorithms.hpp` | the limb kernels behind `wide_int` and `big_int`: carries, schoolbook multiply, Knuth's division, shifts, `euclid_gcd` |
+| `id/detail/limb_algorithms.hpp` | the limb kernels behind `wide_int` and `big_int`: carries, schoolbook multiply, long division (one function for all widths past four limbs), shifts, `euclid_gcd` |
 | `id/detail/wide_int.hpp`, `wide_value.hpp` | `wide_int<N, Signed>` and the width rule `int_for_bits_t`; exact values and wide value-index arithmetic |
 | `math/detail/adaptive.hpp` | the engine's foundation: the decision step, the Ziv driver, the stores, π / ln 2 / ln 10 at any precision, the series kernels |
 | `math/detail/cores.hpp` | the integer path: one core per function |

@@ -20,6 +20,10 @@
 - Some stores run faster, in cycles: a `double` that wraps onto 1/1000 16 (was 23), one onto steps of 1e-17 33 (45), an
   integer onto steps of 60 8 (24), and a number onto a grid that lacks its value, with the error reported, 6 (164).
   A single `long` that clamps takes 4 (3).
+- Values past 64 bits divide faster. In cycles, optimised with `-O2`: three limbs of 64 bits by two 59 (was 97), four by
+  one 45 (89), eight by four 174 (246). At `-O3`, which unrolled more before, up to 25 % less time, and at worst 5 cycles
+  more. All widths past four limbs share one function: `circuit` and `solar_system` have 9 % less code. A small program
+  that only divides short values has a few KB more.
 - `conversion_overflows` and `conversion_rounds` of a `double` onto a grid with steps take 16 to 34 cycles (were 46 to 275).
 
 ### Fixed
