@@ -792,8 +792,7 @@ u128n to128(const wide_int<2, S>& w) {
 }
 } // namespace
 
-// limb::divmod on 64-bit limbs takes the divisor's reciprocal (div_preinv)
-// where it yields more than one quotient limb: q·v + r == u and r < v for
+// limb::div_1 and limb::div_n take the divisor's reciprocal (div_preinv): q·v + r == u and r < v for
 // dividends and divisors of 1 to 8 limbs, dense, sparse and all-ones.
 TEST(WideIntTest, long_division_with_a_reciprocal) {
     namespace lb = q::detail::limb;
@@ -808,9 +807,13 @@ TEST(WideIntTest, long_division_with_a_reciprocal) {
             x = t % 5 == 0 ? ((next() & 1) ? ~L{0} : L{1} << (next() % 64)) : next();
         if (v[n - 1] == 0)
             v[n - 1] = 1 + (next() >> 40);
-        std::vector<L> un{u}, vn{v}; // (overwritten)
-        un.push_back(0);
-        lb::divmod(un.data(), m, vn.data(), n, q.data(), r.data());
+        if (n == 1)
+            r[0] = lb::div_1(q.data(), u.data(), m, v[0]);
+        else {
+            std::vector<L> un{u}, vn{v}; // (overwritten)
+            un.push_back(0);
+            lb::div_n(un.data(), m, vn.data(), n, q.data(), r.data());
+        }
         bool less = false;
         for (std::size_t i = n; i-- > 0;)
             if (r[i] != v[i]) {

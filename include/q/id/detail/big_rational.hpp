@@ -79,10 +79,16 @@ namespace q::detail
     {
       if (compare(a, b) < 0)
         return {{}, a};
-      mag q(a.size() - b.size() + 1, 0), r(b.size(), 0), u(a.size() + 1, 0), v{b};
-      for (std::size_t i = 0; i < a.size(); ++i) // (a push_back would allocate twice, which constant evaluation feels)
-        u[i] = a[i];
-      limb::divmod(u.data(), a.size(), v.data(), b.size(), q.data(), r.data());
+      mag q(a.size() - b.size() + 1, 0), r(b.size(), 0);
+      if (b.size() == 1)
+        r[0] = limb::div_1(q.data(), a.data(), a.size(), b[0]);
+      else
+      {
+        mag u(a.size() + 1, 0), v{b};
+        for (std::size_t i = 0; i < a.size(); ++i) // (push_back would allocate twice: slower in constant evaluation)
+          u[i] = a[i];
+        limb::div_n(u.data(), a.size(), v.data(), b.size(), q.data(), r.data());
+      }
       trim(q);
       trim(r);
       return {q, r};
