@@ -36,9 +36,9 @@ This is the first of three papers and stands alone. [*A number that knows its ra
 std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md)
 (*the quantity paper*) shows what `std::quantity` of [@P3045R10] gains from such a number.
 [*Correctly rounded math for
-qty*](https://github.com/PeterNeiss/libq/blob/v0.18.0/docs/proposal/math.md)
+qty*](https://github.com/PeterNeiss/libq/blob/v0.19.0/docs/proposal/math.md)
 (*the math paper*) adds the functions of `<cmath>`. All of it is implemented in
-[libq](https://github.com/PeterNeiss/libq/tree/v0.18.0), which this paper calls
+[libq](https://github.com/PeterNeiss/libq/tree/v0.19.0), which this paper calls
 *the implementation*.
 
 # Revision history {- .unlisted}
@@ -531,9 +531,9 @@ types for the usual formats.
 compiles with GCC 16. All its tests also pass with an experimental Clang, a fork of
 the P2996 branch, and libc++.
 
-- **Tests.** About 1350, among them more than 170 programs that must not compile.
-  Four configurations run on each change (sanitizers, warnings as errors, release,
-  no floating point). ARM64, 32-bit x86, the thread sanitizer and Clang run weekly.
+- **Tests.** About 1500, among them more than 170 programs that must not compile.
+  Each change runs in four configurations of GCC (sanitizers, warnings as errors, release,
+  no floating point), on 32-bit x86 and with Clang. ARM64 and the thread sanitizer run weekly.
 - **Speed.** A loop costs what a careful programmer's code for the same promise
   costs. Cycles per element on x86-64 with GCC 16 `-O3`:
 
@@ -549,7 +549,7 @@ the P2996 branch, and libc++.
   promise itself costs time.
 - **Compile time.** The header adds about 0.5 s to a translation unit, most of it
   the standard library's.
-- **Use.** The repository has 46 example programs. The arithmetic of five existing C
+- **Use.** The repository has 47 example programs. The arithmetic of five existing C
   and C++ programs was converted as an experiment, among them an audio resampler, a
   sensor driver and a game's fixed-point geometry. Two of them had integer overflows
   and one gave wrong results at ordinary inputs. `docs/advanced/porting.md` reports
@@ -629,7 +629,7 @@ references:
     author:
       - family: Neiss
         given: Peter
-    URL: https://github.com/PeterNeiss/libq/blob/v0.18.0/docs/int-considered-harmful.tex
+    URL: https://github.com/PeterNeiss/libq/blob/v0.19.0/docs/int-considered-harmful.tex
   - id: BRNO2026
     citation-label: Brno2026
     title: "Report from the Brno 2026 ISO C++ Committee meeting"

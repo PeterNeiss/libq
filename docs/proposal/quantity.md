@@ -18,7 +18,7 @@ toc-depth: 2
 # Abstract
 
 [*qty: a number whose range and step are part of its
-type*](https://github.com/PeterNeiss/libq/blob/v0.18.0/docs/proposal/num.md) (*the
+type*](https://github.com/PeterNeiss/libq/blob/v0.19.0/docs/proposal/num.md) (*the
 number paper*) proposes `std::qty`. This paper asks that `std::quantity` of
 [@P3045R10] can hold such a number:
 
@@ -81,7 +81,7 @@ count of metres*. Only the scale differs, and the scale is in the type.
 
 The listings are regions of programs that run on the fork. There, `quantity` is that of
 mp-units and `qty` an alias of the number type of
-[libq](https://github.com/PeterNeiss/libq/tree/v0.18.0).
+[libq](https://github.com/PeterNeiss/libq/tree/v0.19.0).
 
 **A conversion scales the range. A sum of two units is exact.**
 
@@ -244,7 +244,7 @@ to nine headers, and the adapter for libq is 100 lines, with 200 more for the fu
   takes three instructions, as with `int`.
 - **Compile time.** Four of the larger tests of mp-units take 0 to 3 % more compiler instructions.
 
-**libq** has quantities of its own, with the unit in the type's text. 43 of its 46 example programs use
+**libq** has quantities of its own, with the unit in the type's text. 44 of its 47 example programs use
 them, from a kitchen scale and a PID controller to a flight to the Moon. They are the experience that ranges
 on quantities are practical, and that people can write them down.
 

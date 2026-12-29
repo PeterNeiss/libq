@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.19.0 — 2026-12-29
+
+Stores compile faster and to less code, and values past 64 bits divide 1.3 to 2.6 times as fast at `-O2`. `exp`, `log`
+and `sqrt` take more multivectors: every element of 3-D space, two rotations in 4-D space, screw motions. Units and
+numbers are apart inside the library, and `id` and `dynid` share one set of unit rules.
+
+### Upgrading from 0.18.0
+
+Nothing to change.
+
 ### Added
 
 - `math::exp`, `math::log` and `math::sqrt` of a multivector take parts that commute, where one blade commutes with
@@ -19,7 +29,7 @@
   `sensor_fusion` 72 %.
 - Some stores run faster, in cycles: a `double` that wraps onto 1/1000 16 (was 23), one onto steps of 1e-17 33 (45), an
   integer onto steps of 60 8 (24), and a number onto a grid that lacks its value, with the error reported, 6 (164).
-  A single `long` that clamps takes 4 (3).
+  Slower: a single `long` that clamps, 4 (3), and a `double` that clamps onto steps of 1e-17, 17 (15).
 - Values past 64 bits divide faster. In cycles, optimised with `-O2`: three limbs of 64 bits by two 59 (was 97), four by
   one 45 (89), eight by four 174 (246). At `-O3`, which unrolled more before, up to 25 % less time, and at worst 5 cycles
   more. All widths past four limbs share one function: `circuit` and `solar_system` have 9 % less code. A small program

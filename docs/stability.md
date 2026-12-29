@@ -22,7 +22,7 @@ program with one version.
 ## How a change arrives
 
 - Only a release that raises the middle number changes a public name or rule: 0.15.0 to
-  0.16.0. So far every release has raised it, and all but two needed a change in some
+  0.16.0. So far every release has raised it, and all but three needed a change in some
   programs.
 - The changelog starts each release with **Upgrading from** the one before: what to look
   for, and a table of old and new spellings.
@@ -36,11 +36,11 @@ The last five releases:
 
 | Release | What an upgrade had to change |
 |---|---|
+| 0.19.0 | nothing |
 | 0.18.0 | geometric algebra: a `*` after an `inverse` or a quotient that cannot fail; parts that can only be 0 |
 | 0.17.0 | nothing |
 | 0.16.0 | code that reads `raw()` of a signed grid with a fractional notch; a `*` after a `mul<Out>` that cannot fail |
 | 0.15.0 | flags became arguments: `T::try_make(v, clamp)` for `T::try_make<clamp>(v)` |
-| 0.14.0 | nothing |
 
 ## Writing code that lasts
 

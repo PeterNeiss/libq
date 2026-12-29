@@ -19,7 +19,7 @@ toc-depth: 2
 
 We propose the functions of `<cmath>` for `std::qty`, the number with a range and a step
 of [*qty: a number whose range and step are part of its
-type*](https://github.com/PeterNeiss/libq/blob/v0.18.0/docs/proposal/num.md) (*the number
+type*](https://github.com/PeterNeiss/libq/blob/v0.19.0/docs/proposal/num.md) (*the number
 paper*). They also take a `std::quantity` [@P3045R10] that holds such a number, as proposed in [*A
 number that knows its range, in
 std::quantity*](https://github.com/PeterNeiss/libq/blob/main/docs/proposal/quantity.md) (*the
@@ -35,7 +35,7 @@ using angle = qty<"[-8..8] 1/16384 round_half_away">;
 constexpr auto s = std::math::sin(angle{1});         // 0.84149169921875, everywhere
 ```
 
-The [implementation](https://github.com/PeterNeiss/libq/tree/v0.18.0) covers 39 functions.
+The [implementation](https://github.com/PeterNeiss/libq/tree/v0.19.0) covers 39 functions.
 At the resolution of a `double`, `sin`, `exp` and `atan` cost 1.1 to 1.6 times what the C
 library's functions cost, and Lean proofs cover the fast paths.
 
@@ -305,11 +305,11 @@ more than the fast paths take the integer path, some hundred to a few thousand c
 
 **How we know that it is right.**
 
-- *Proofs.* About 1300 theorems in Lean 4, in 46 000 lines on top of Mathlib, prove the error bounds of
+- *Proofs.* About 1450 theorems in Lean 4, in 54 000 lines on top of Mathlib, prove the error bounds of
   the fast paths of every scalar function, that a fast path only returns what the exact path would, and
   that two builds return the same result whatever the compiler fuses. The repository states the ranges
   they cover. The proofs are about definitions in Lean, and these are compared with the C++ bit by bit on
-  135 000 results. While proving the tangent of degrees we found a case where the integer path stopped
+  156 000 results. While proving the tangent of degrees we found a case where the integer path stopped
   too early, which no test had shown.
 - *Exhaustion.* For 59 pairs of input and output types every input is computed on every path, and
   the hash of the results is checked in CI.
