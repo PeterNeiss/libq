@@ -1139,34 +1139,6 @@ namespace q::math::detail
       return q::detail::gaexp::closed_run<Domain, O, true, Fn>(x);
     }
   };
-  template <class Domain>
-  struct kind<entry::log_fn, 3, Domain> : closed_kind<Domain, q::detail::gaexp::closed_fn::log>
-  {
-  };
-  template <class Domain>
-  struct kind<entry::sqrt_fn, 3, Domain> : closed_kind<Domain, q::detail::gaexp::closed_fn::sqrt>
-  {
-  };
 } // namespace q::math::detail
-
-namespace q::math
-{
-  // exp, log and sqrt (both call forms) when two parts of the argument commute: no closed form.
-#define LIBQ_UNITS_NOT_CLOSED(fn)                                              \
-  template <auto... Spec, class D>                                             \
-    requires(detail::rank_of<D> == 3 && !q::detail::gaexp::domain_closed<D>()) \
-  void fn(const D&) = delete (LIBQ_WHY_not_closed(#fn));                       \
-  template <class C, class D>                                                  \
-    requires(detail::rank_of<D> == 3 && !q::detail::gaexp::domain_closed<D>()) \
-  void fn(const D&) = delete (LIBQ_WHY_not_closed(#fn));
-#define LIBQ_WHY_not_closed(fn)                                                                              \
-  "math::" fn ": no closed form - two parts of the argument commute (e12 and e34 in 4-D), so its square is no " \
-  "scalar"
-  LIBQ_UNITS_NOT_CLOSED(exp)
-  LIBQ_UNITS_NOT_CLOSED(log)
-  LIBQ_UNITS_NOT_CLOSED(sqrt)
-#undef LIBQ_WHY_not_closed
-#undef LIBQ_UNITS_NOT_CLOSED
-} // namespace q::math
 
 #endif // LIBQ_UNITS_DETAIL_GEOALG_LOG_HPP
