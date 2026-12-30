@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- Most stores that 0.19.0 made slower are fast again. In cycles: a `double` to the nearest onto steps of 1e-13 that
+  clamps 8 (was 9) or wraps 9 (12), one that clamps onto steps of 1e-17 15 (17), and `+=` on degrees that wrap 2.0
+  (2.3). An `int` stays in 32 bits where the grid's values fit them.
+
 ## 0.19.0 — 2026-12-29
 
 Stores compile faster and to less code, and values past 64 bits divide 1.3 to 2.6 times as fast at `-O2`. `exp`, `log`

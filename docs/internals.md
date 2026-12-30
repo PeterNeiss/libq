@@ -155,8 +155,11 @@ exact store is only compiled where the plan does not decide every source.
 | a num on a lattice | the same, as a count of its unit onto the target's grid in that unit | `store_integer` |
 | the total of a sum | the same | `store_total` |
 
-A value on the edge - a tie, or one just past a limit - goes to `store_double_exactly` or
-`store_integer_exactly`, one function each for all types, in 128 bits. The predicates
+A value on the edge - a tie, or one just past a limit - goes to `nearest_count`, which asks
+the error of the product v·K, or to `store_double_exactly` or `store_integer_exactly`, in
+128 bits. Each is one function for all types. The kernels test the range without a short
+circuit: after `v < Least || v > Most` GCC expects most values outside, whatever a hint says
+later, and lays the good path out of line. The predicates
 `conversion_overflows` and `conversion_rounds` ask the same kernels.
 `tests/fast_paths_plans.test.cpp` compares all of it with the exact store.
 

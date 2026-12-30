@@ -62,7 +62,12 @@ using halves = id<"[1/2..13/2] 1">;
 static_assert(of_integer<halves, clamp, int>.Least == 1 && of_integer<halves, clamp, int>.Most == 6);
 static_assert(of_integer<id<"[-200..300]">, checked, signed char>.Always && !of_integer<cents, checked, int>.Always);
 static_assert(std::same_as<decltype(of_integer<cents, checked, short>.Least), std::int32_t>
-              && std::same_as<decltype(of_integer<cents, checked, int>.Least), std::int64_t>);
+              && std::same_as<decltype(of_integer<cents, checked, int>.Least), std::int32_t>);
+// An int stays in 32 bits where its raws fit them, every integer is a value, and none needs a division.
+static_assert(std::same_as<decltype(of_integer<tens, round_half_even, int>.Least), std::int64_t>
+              && std::same_as<decltype(of_integer<id<"[0..359]">, wrap, int>.Least), std::int64_t>
+              && std::same_as<decltype(of_integer<id<"[0..255]">, wrap, int>.Least), std::int32_t>
+              && std::same_as<decltype(of_integer<id<"[0..5e9]">, checked, int>.Least), std::int64_t>);
 static_assert(of_integer<whole64, checked, std::uint64_t>.Always && of_integer<whole64, checked, int>.Most > 0);
 static_assert(of_integer<id<"[0..1] <100>">, checked, int>.S == 0);
 
