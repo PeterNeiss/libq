@@ -131,6 +131,9 @@ auto v = 2_q * si::metre * e1 + si::metre * e2;                // 2 m·e₁ + 1 
   element whose blades are among its own (the missing parts are 0), converting
   each part as the part converts, and `{x, clamp}` applies a policy to each
   part's store. It keeps every part you name, also one that holds only 0.
+- `value_cast<M>(x)` stores an element that **may not fit** into the declared type M: a
+  `std::expected`, with the error of the first part that fails, or an M where the grids
+  prove every store. `value_cast<M>(x, clamp)` takes a flag, as for a quantity.
 
 ## Operations
 

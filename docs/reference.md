@@ -266,6 +266,7 @@ that it deduces, `math::sin(x)`, onto a notch, `math::sin<per<1000>>(x)`, or ont
 | Name | Is |
 |---|---|
 | `multivector<…>`, `multivector_like` | a sum of quantities of different blades, and its concept |
+| `value_cast<M>(x)`, `value_cast<M>(x, F)` | **e** x as the multivector type M, each part stored |
 | `m.parts`, `m.in(u)` | its parts, each in unit u |
 | `wedge(a, b)`, `regressive(a, b, I)` | the outer product, and the regressive one |
 | `left_contraction(a, b)`, `right_contraction(a, b)`, `scalar_product(a, b)` | the inner products |

@@ -44,6 +44,7 @@ same raw, inch → mm is ×25.4, and all of it is exact.
 | `value_cast<Rep2>(q)` | another number type, stored by its policy |
 | `value_cast<u, Rep2>(q)` | in unit `u`, on Rep2 |
 | `value_cast<Q>(q)` | the quantity type Q, whose kind must take q's |
+| `value_cast<M>(x)` | the multivector type M, part by part ([Geometric algebra](geometric-algebra.md#multivectors)) |
 | `kind_cast<isq::height>(q)` | another kind: down the tree, or to a sibling |
 | `q.kind` | the kind as a value: `q.kind == isq::length` |
 

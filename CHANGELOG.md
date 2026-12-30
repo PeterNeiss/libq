@@ -2,11 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- `value_cast<M>(x)` stores a whole multivector into the declared type M and reports what does not fit: a `std::expected`
+  with the error of the first part that fails. It takes a flag too, `value_cast<M>(x, clamp)`.
+
 ### Changed
 
 - Most stores that 0.19.0 made slower are fast again. In cycles: a `double` to the nearest onto steps of 1e-13 that
   clamps 8 (was 9) or wraps 9 (12), one that clamps onto steps of 1e-17 15 (17), and `+=` on degrees that wrap 2.0
   (2.3). An `int` stays in 32 bits where the grid's values fit them.
+- `Q::try_make(q)` of a quantity, and `P::try_make(p)` of a point, do not compile as before, but the message now names
+  `value_cast<Q>(q)`. It said that a number alone has no unit.
 
 ## 0.19.0 — 2026-12-29
 
