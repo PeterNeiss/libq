@@ -838,7 +838,16 @@ namespace q
             && (!requires(const V& v, Pol&&... pol) { Rep::try_make(detail::number_from_tag<id, Tag>(v), pol...); })
     static void try_make(const V&, Tag, Pol&&...) = delete (LIBQ_WHY_never);
     template <class V>
+      requires detail::bare_number_for<id, q::detail::unwrap_t<V>>
     static void try_make(const V&) = delete ("units: a number alone has no unit - write Q::try_make(v, si::metre)");
+    // A quantity names its unit itself.
+    template <q::quantity_like QR2, class... Pol>
+    static void try_make(const QR2&, Pol&&...) = delete (
+      "units: try_make takes a number and its unit - store a quantity with value_cast<Q>(q) or value_cast<Q>(q, clamp)");
+    template <q::detail::expected_like E, class... Pol>
+      requires q::quantity_like<typename E::value_type>
+    static void try_make(const E&, Pol&&...) = delete (
+      "units: this quantity is a std::expected - check it first, then store its value with value_cast<Q>(*e)");
     template <policy_flag F, class V, class Tag>
     static void try_make(const V&, Tag) = delete (LIBQ_WHY_flag_argument);
 

@@ -131,6 +131,7 @@ instead (`= delete("…")`):
 | `1_q * si::metre + 1_q * si::second` | `units: adding or comparing quantities of different dimensions` |
 | `42 * si::metre` | `units: a raw number has no grid - write 42_q * unit, or Q{42, unit} into a quantity type Q` |
 | `id<"[0..100] [m]">{42}` | `units: a number alone has no unit - write Q{42, si::metre}, or 42_q * si::metre` |
+| `id<"[0..100] [m]">::try_make(a + b)`, both lengths | `units: try_make takes a number and its unit - store a quantity with value_cast<Q>(q) or value_cast<Q>(q, clamp)` |
 | `q.numerical_value()` | `units: a number alone has no unit - read q.numerical_value_in(si::metre)` |
 | `q * 2` | `units: a raw number has no grid - scale by 2_q, not 2` |
 | `length.in(si::second)` | `units: in() - the unit has another dimension` |

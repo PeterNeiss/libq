@@ -470,6 +470,58 @@ TEST(GeoalgTest, declared_multivectors_convert) {
     EXPECT_EQ(to_string((2_q * km * x + 3_q * km * y).in(si::metre)), "2000 m·x + 3000 m·y");
 }
 
+// value_cast<M>(x): every part is stored as value_cast stores the quantity alone, and the first error counts.
+TEST(GeoalgTest, value_cast_stores_a_whole_multivector) {
+    using along_x  = id<"[-10..10] 1/4 [m*x] round_half_away">;
+    using along_y  = id<"[-5..5] 1/2 [m*y]">;
+    using position = multivector<along_x, along_y>;
+    constexpr auto metre_x = si::metre * x;
+    constexpr auto metre_y = si::metre * y;
+    int            stored = 0, failed = 0;
+    for (int a = -96; a <= 96; ++a)
+        for (int b = -48; b <= 48; ++b) {
+            const auto px = *id<"[-12..12] 1/8">::try_make(a / 8.0) * metre_x;
+            const auto py = *id<"[-6..6] 1/8">::try_make(b / 8.0) * metre_y;
+            const auto vx = value_cast<along_x>(px);
+            const auto vy = value_cast<along_y>(py);
+            const auto v  = value_cast<position>(px + py);
+            static_assert(std::same_as<decltype(v), const std::expected<position, error>>);
+            ASSERT_EQ(v.has_value(), vx && vy);
+            if (v) {
+                ++stored;
+                EXPECT_TRUE(*v == *vx + *vy);
+            } else {
+                ++failed;
+                EXPECT_EQ(v.error(), !vx ? vx.error() : vy.error());
+            }
+            const auto c = value_cast<position>(px + py, clamp | round_floor);
+            static_assert(std::same_as<decltype(c), const position>);
+            EXPECT_TRUE(c == (position{px + py, clamp | round_floor}));
+        }
+    EXPECT_GT(stored, 1000);
+    EXPECT_GT(failed, 1000);
+
+    // Proven parts give the type itself. A missing part is 0, a unit converts, and y x is -x y.
+    const position p{3_q * metre_x + 4_q * metre_y};
+    static_assert(std::same_as<decltype(value_cast<position>(p)), position>);
+    EXPECT_TRUE(value_cast<position>(2_q * metre_y) == 2_q * metre_y);
+    EXPECT_TRUE(value_cast<position>(1_q / 100_q * km * x) == 10_q * metre_x);
+    using complex = multivector<id<"[-10..10]">, id<"[-10..10] [xy]">>;
+    EXPECT_TRUE(value_cast<complex>(2_q) == complex{2_q});
+    EXPECT_TRUE(value_cast<complex>(1_q + 3_q * y * x) == (1_q - 3_q * xy));
+    const complex w{3_q + 4_q * xy};
+    EXPECT_TRUE(value_cast<complex>(w + w) == (6_q + 8_q * xy));
+    EXPECT_EQ(value_cast<complex>(w * w).error(), error::overflow); // -7 + 24 xy
+
+    // No part for a blade, another dimension, no value that fits, no 0 for a missing part: no overload.
+    constexpr auto casts = []<class M>(std::type_identity<M>, const auto& v) { return requires { value_cast<M>(v); }; };
+    static_assert(!casts(std::type_identity<complex>{}, 1_q * z));
+    static_assert(!casts(std::type_identity<position>{}, 1_q * x));
+    static_assert(!casts(std::type_identity<position>{}, 20_q * metre_x));
+    using far = multivector<id<"[1..9] [m*x]">, id<"[1..9] [m*y]">>;
+    static_assert(!casts(std::type_identity<far>{}, 2_q * metre_x));
+}
+
 TEST(GeoalgTest, duals_and_complements) {
     const auto u = x + 2_q * y + 3_q * z;
     const auto v = 4_q * x + 5_q * y + 6_q * z;

@@ -685,6 +685,20 @@ namespace q
       else
         return std::constructible_from<typename number_traits<T>::number, decltype(0_q), const Pol&...>;
     }
+    // Each blade of PX is one of PM's, of the same dimension.
+    template <class PM, class PX>
+    consteval bool blades_among()
+    {
+      for (const dimension& d : dims_of<PX>())
+      {
+        bool found{false};
+        for (const dimension& m : dims_of<PM>())
+          found = found || (blade_equal(d, m) && same_outside_blade(d, m));
+        if (!found)
+          return false;
+      }
+      return true;
+    }
     template <class T, class PX>
     consteval bool part_from_implicitly()
     {
@@ -808,15 +822,7 @@ namespace q
     static consteval bool embeds()
     {
       using PX = detail::parts_t<X>;
-      for (const dimension& d : detail::dims_of<PX>())
-      {
-        bool found{false};
-        for (const dimension& m : {detail::part_dim<Parts>()...})
-          found = found || (detail::blade_equal(d, m) && detail::same_outside_blade(d, m));
-        if (!found)
-          return false;
-      }
-      return (detail::part_from<Parts, PX, Pol...>() && ...);
+      return detail::blades_among<parts_type, PX>() && (detail::part_from<Parts, PX, Pol...>() && ...);
     }
     template <class X>
     static consteval bool embeds_implicitly()
@@ -905,6 +911,83 @@ namespace q
       };
     };
   } // namespace detail
+
+  // value_cast<M>(x): x stored into the multivector type M, each part as value_cast stores a quantity, a missing one
+  // as 0. M where every store is proven, else a std::expected of it, with the error of the first part that fails.
+  // A flag may follow, for each part's store: value_cast<M>(x, clamp).
+  namespace detail
+  {
+    // Whether the part T can be stored from its source in PX (or from 0).
+    template <class T, class PX, class... Pol>
+    consteval bool part_castable()
+    {
+      using Q = as_quantity_t<T>;
+      constexpr std::optional<std::size_t> from{source_of<T, PX>()};
+      if constexpr (from)
+        return requires(const std::tuple_element_t<*from, PX>& p, const Pol&... pol) {
+          value_cast<Q>(as_quantity(p), pol...);
+        };
+      else
+        return requires(const Pol&... pol) { Q::rep::try_make(0_q, pol...); };
+    }
+    template <class M, class PX, class... Pol>
+    inline constexpr bool parts_castable_v = false;
+    template <class... T, class PX, class... Pol>
+    inline constexpr bool parts_castable_v<multivector<T...>, PX, Pol...> = (part_castable<T, PX, Pol...>() && ...);
+
+    // The part T as a quantity, or an expected one.
+    template <class T, class PX, class... Pol>
+    constexpr auto cast_part(const PX& px, const Pol&... pol)
+    {
+      using Q = as_quantity_t<T>;
+      constexpr std::optional<std::size_t> from{source_of<T, PX>()};
+      if constexpr (from)
+        return value_cast<Q>(as_quantity(std::get<*from>(px)), pol...);
+      else
+        return cast_number<Q, typename Q::rep>(0_q, pol...);
+    }
+
+    // The declared types: multivector<> has no part to store into.
+    template <class M>
+    concept declared_multivector = is_multivector_v<M> && !std::same_as<M, multivector<>>;
+  } // namespace detail
+  template <detail::declared_multivector M, multivector_like X, class... Pol>
+    requires detail::optional_flags<Pol...> && (detail::blades_among<typename M::parts_type, detail::parts_t<X>>())
+          && detail::parts_castable_v<M, detail::parts_t<X>, Pol...>
+  [[nodiscard]] constexpr auto value_cast(const X& x, const Pol&... pol)
+  {
+    using PM = typename M::parts_type;
+    const detail::parts_t<X> px = detail::parts_of(x);
+    return [&]<std::size_t... K>(std::index_sequence<K...>)
+    {
+      const auto part = []<class T>(std::type_identity<T>, const auto& v) -> T
+      {
+        if constexpr (quantity_like<T>)
+          return v;
+        else
+          return q::detail::value_of(v);
+      };
+      const std::tuple r{detail::cast_part<std::tuple_element_t<K, PM>>(px, pol...)...};
+      if constexpr ((detail::is_expected_v<decltype(std::get<K>(r))> || ...))
+      {
+        const std::tuple e{detail::as_expected(std::get<K>(r))...};
+        if (const error first{detail::first_error(e)}; first != error{})
+          return std::expected<M, error>{std::unexpect, first};
+        return std::expected<M, error>{M(part(std::type_identity<std::tuple_element_t<K, PM>>{}, *std::get<K>(e))...)};
+      }
+      else
+        return M(part(std::type_identity<std::tuple_element_t<K, PM>>{}, std::get<K>(r))...);
+    }(std::make_index_sequence<std::tuple_size_v<PM>>{});
+  }
+  template <detail::declared_multivector M, multivector_like X, class... Pol>
+    requires detail::optional_flags<Pol...> && (!detail::blades_among<typename M::parts_type, detail::parts_t<X>>())
+  void value_cast(const X&, const Pol&...) = delete (
+    "units: value_cast - this multivector type has no part for one of the blades, or is of another dimension");
+  template <detail::declared_multivector M, multivector_like X, class... Pol>
+    requires detail::optional_flags<Pol...> && (detail::blades_among<typename M::parts_type, detail::parts_t<X>>())
+          && (!detail::parts_castable_v<M, detail::parts_t<X>, Pol...>)
+  void value_cast(const X&, const Pol&...) = delete (
+    "units: value_cast - a part can never fit its part of this multivector type, or is of another kind");
 
   // Sums: the parts of one blade added in their common unit.
   template <class A, class B>

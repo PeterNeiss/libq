@@ -187,7 +187,16 @@ namespace q
     static void try_make(const V&, Tag, Pol&&...) = delete (
       "units: a point from a number takes the point's own unit - write point<u>(v) and check it with exact_cast<P>(p)");
     template <class V>
+      requires detail::bare_number_for<Q, q::detail::unwrap_t<V>>
     static void try_make(const V&) = delete ("units: a number alone has no unit - write P::try_make(v, u)");
+    // A point names its unit and origin itself.
+    template <q::point_like P2, class... Pol>
+    static void try_make(const P2&, Pol&&...) = delete (
+      "units: try_make takes a number and its unit - store a point with value_cast<P>(p) or value_cast<P>(p, clamp)");
+    template <q::detail::expected_like E, class... Pol>
+      requires q::point_like<typename E::value_type>
+    static void try_make(const E&, Pol&&...) = delete (
+      "units: this point is a std::expected - check it first, then store its value with value_cast<P>(*e)");
 
     // The quantity from this point's origin, or from another one.
     [[nodiscard]] constexpr const Q& quantity_from_origin() const noexcept { return Value; }

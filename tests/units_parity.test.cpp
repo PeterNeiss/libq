@@ -414,6 +414,8 @@ TEST(UnitsParityTest, clamp_overshoot_is_a_quantity) {
 template <class T, class X, class U>
 constexpr bool can_try_make = requires(X x, U u) { T::try_make(x, u); };
 template <class T, class X>
+constexpr bool can_try_make_alone = requires(X x) { T::try_make(x); };
+template <class T, class X>
 constexpr bool can_report = requires(T t, X x, error& e) { t.on_error(e) = x; };
 template <class T, class X>
 constexpr bool can_cast_exactly = requires(X x) { exact_cast<T>(x); };
@@ -434,6 +436,9 @@ TEST(UnitsParityTest, a_finer_quantity_or_point_reports) {
     m.on_error(ec) = on * si::metre;
     EXPECT_TRUE(ec == error{} && m == 4_q * si::metre);
     EXPECT_EQ(value_cast<metres>(off * si::metre).error(), error::rounding_error);
+    // A quantity has its unit already: value_cast stores it, try_make takes a number.
+    static_assert(can_value_cast<metres, metres> && !can_try_make_alone<metres, metres>
+                  && !can_try_make<metres, metres, decltype(clamp)>);
 
     static_assert(!can_try_make<metres, odd, decltype(si::metre)>);
     static_assert(!can_try_make<metres, decltype(550_q), decltype(si::centi(si::metre))>);
