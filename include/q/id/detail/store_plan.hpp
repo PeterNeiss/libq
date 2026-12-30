@@ -367,6 +367,18 @@ namespace q::detail
 #endif
   }
 
+  // The nearest integer to v·K, for x the double next to v·K, which lies at a half or just past one. On fine steps that
+  // is no rarity: near 10^15 a double has eighths left. The fraction of x is exact, and so is the sign of its distance
+  // from 1/2 with the product's error added. One function for all types.
+  [[gnu::noinline]] constexpr std::int64_t nearest_count(double v, double x, const double_plan& p) noexcept
+  {
+    const std::int64_t t{static_cast<std::int64_t>(x)}; // toward zero
+    const double       f{x - static_cast<double>(t)}, e{p.Exact ? 0.0 : product_error(v, static_cast<double>(p.K), x)};
+    const double       above{(f - 0.5) + e}, below{(f + 0.5) + e}; // v·K against t + 1/2 and t − 1/2
+    const bool         odd{(((t - p.M) & 1) != 0) != p.Odd}, even{p.Mode == round_mode::half_even};
+    return t + (above > 0 || (above == 0 && (!even || odd))) - (below < 0 || (below == 0 && (!even || odd)));
+  }
+
   // ⌊v·K⌋ and what is left of it: v·K = x + e exactly, by an fma, or Dekker's product without one.
   using double_floor = floored_class<std::int64_t>;
   [[gnu::always_inline]] constexpr double_floor directed_floor(double x, double e) noexcept
@@ -413,7 +425,7 @@ namespace q::detail
     {
       // The nearest: v·K = x + e. x ± 1/2 cut off is a candidate j, and x − j is exact.
       // Below 1/2 it proves j: x and j are multiples of x's last place, so v·K lies at least half of one away from the
-      // tie, and |e| is at most that. A tie, or a sum x ± 1/2 that was itself rounded, is decided exactly.
+      // tie, and |e| is at most that. A tie, or a sum x ± 1/2 that was itself rounded, goes to nearest_count.
       // (In 32 bits where the indices fit: a conversion between them and a double is the shorter one.)
       // (Exact stays false: with a rounding mode nobody asks.)
       const double h{x + __builtin_copysign(0.5, x)};
@@ -429,8 +441,7 @@ namespace q::detail
         if (__builtin_fabs(x - static_cast<double>(j)) < 0.5) [[likely]]
           return {j - p.M, false};
       }
-      if constexpr (has_native_int128)
-        return {store_double_exactly(v, p).Raw, false};
+      return {nearest_count(v, x, p) - p.M, false};
     }
     const double       e{p.Exact ? 0.0 : product_error(v, k, x)};
     const double_floor n{nearest ? nearest_floor(x, e) : directed_floor(x, e)};
@@ -444,20 +455,20 @@ namespace q::detail
     const double_word x{static_cast<double_word>(m) * static_cast<std::uint64_t>(p.K)}; // below 2^116
     std::uint64_t     j;                                                                // ⌊|v|·K⌋
     remainder_class   r;
-    if (e >= 0) // an integer
+    if (e < 0 && e >= -126) [[likely]]
     {
-      j = static_cast<std::uint64_t>(x << e);
-      r = remainder_class::zero;
+      j = static_cast<std::uint64_t>(x >> -e);
+      r = binary_rest(x & ((static_cast<double_word>(1) << -e) - 1), -e);
     }
-    else if (e < -126)
+    else if (e < 0)
     {
       j = 0;
       r = x == 0 ? remainder_class::zero : remainder_class::below_half;
     }
-    else
+    else // an integer
     {
-      j = static_cast<std::uint64_t>(x >> -e);
-      r = binary_rest(x & ((static_cast<double_word>(1) << -e) - 1), -e);
+      j = static_cast<std::uint64_t>(x << e);
+      r = remainder_class::zero;
     }
     const bool neg{v < 0};
     j += rounds_away(p.Mode, neg, r, (j & 1) != 0);
@@ -560,8 +571,15 @@ namespace q::detail
     constexpr bool     zero{raw_counts_from_zero<G>};
     constexpr grid_int lo{std::numeric_limits<R>::min()}, hi{std::numeric_limits<R>::max()};
     constexpr bool     narrow{sizeof(R) < sizeof(std::int32_t) && integer_work_bits(G, zero, lo, hi) <= 31};
+    // An int stays in 32 bits where the raws fit them and are v·K − M, or fold by a mask: outside the limits
+    // nothing is computed from it.
+    constexpr auto     p{plan_lattice(G, F, Hooked, zero)};
+    constexpr grid_int steps{G.step_count()};
+    constexpr bool     folds{p.Wraps && (Hooked || !is_pow2(steps + grid_int{1}))};
+    constexpr bool     own{std::is_signed_v<R> && sizeof(R) == sizeof(std::int32_t) && p.S == 1 && p.Bounded && !folds
+                       && signed_value_bits({grid_int{p.First}, grid_int{p.Last}, grid_int{p.K}, grid_int{p.M}}) <= 31};
     using W = std::conditional_t<!std::is_signed_v<R> && sizeof(R) >= sizeof(std::int64_t), std::uint64_t,
-                                 std::conditional_t<narrow, std::int32_t, std::int64_t>>;
+                                 std::conditional_t<narrow || own, std::int32_t, std::int64_t>>;
     return plan_integer<W>(G, F, Hooked, zero, lo, hi);
   }();
   // … and of a count of U from Lo to Hi: an integer onto G/U, whose raws are G's. (Without a plan past int64.)
@@ -603,27 +621,33 @@ namespace q::detail
     using U = std::make_unsigned_t<W>;
     const U k{static_cast<U>(p.K)}, m{static_cast<U>(p.M)}, first{static_cast<U>(p.First)};
     const U steps{static_cast<U>(static_cast<U>(p.Last) - first)};
-    // The raw where S = 1: every integer is a value. (1u: a product of two uint16_t would be an int.)
-    const U n{static_cast<U>(1u * static_cast<U>(v) * k - m)};
-    const auto raw = [](U r) { return static_cast<std::int64_t>(static_cast<std::make_signed_t<U>>(r)); };
-    const bool outside{v < p.Least || v > p.Most}, inside{!outside || (p.Always && !std::is_constant_evaluated())};
+    // v·K − M, the raw where S = 1: every integer is a value. (1u: a product of two uint16_t would be an int.)
+    // Called after the test of v, whose limits then bound it for the compiler too.
+    const auto count = [&](W i) { return static_cast<U>(1u * static_cast<U>(i) * k - m); };
+    const auto raw   = [](U r) { return static_cast<std::int64_t>(static_cast<std::make_signed_t<U>>(r)); };
+    // Never two branches: after v < Least || v > Most GCC expects most integers outside, whatever a later hint says.
+    // Where a store wraps, one subtraction, as GCC would branch on each limit again.
+    const U    least{static_cast<U>(p.Least)}, span{static_cast<U>(static_cast<U>(p.Most) - least)};
+    const bool outside = p.Wraps && p.Least <= p.Most ? static_cast<U>(static_cast<U>(v) - least) > span
+                                                      : static_cast<bool>((v < p.Least) | (v > p.Most));
+    const bool inside{!outside || (p.Always && !std::is_constant_evaluated())};
     if (p.S == 1)
     {
       // Without a branch: the nearer end, or a mask, as 2^bits is whole periods.
       // (Clamped before the multiplication, a loop stays in the lanes of its source.)
       if (p.Clamps && !p.Hooked && p.Ends)
-        return {{raw(static_cast<U>(1u * static_cast<U>(std::clamp(v, p.Least, p.Most)) * k - m)), store_status::ok}};
+        return {{raw(count(std::clamp(v, p.Least, p.Most))), store_status::ok}};
       if (p.Clamps && !p.Hooked)
-        return {{raw(inside ? n : v < p.Least ? first : static_cast<U>(first + steps)), store_status::ok}};
+        return {{raw(inside ? count(v) : v < p.Least ? first : static_cast<U>(first + steps)), store_status::ok}};
       if (p.Wraps && !p.Hooked && !p.Always && (steps & (steps + 1)) == 0)
-        return {{raw(static_cast<U>(((n - first) & steps) + first)), store_status::ok}};
+        return {{raw(static_cast<U>(((count(v) - first) & steps) + first)), store_status::ok}};
       if (inside) [[likely]]
-        return {{raw(n), store_status::ok}};
+        return {{raw(count(v)), store_status::ok}};
     }
     else if (inside) [[likely]]
     {
       // The offset from Lower, in units of 1/K, fits U.
-      const U s{static_cast<U>(p.S)}, o{static_cast<U>(n - 1u * first * s)};
+      const U s{static_cast<U>(p.S)}, o{static_cast<U>(count(v) - 1u * first * s)};
       const U rest{static_cast<U>(o % s)}, j{static_cast<U>(o / s + first)};
       if (rest != 0 && !p.Rounds && reports(p)) [[unlikely]]
         return {{0, store_status::off_notch}};

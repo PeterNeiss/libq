@@ -155,6 +155,29 @@ TEST(FastPathTest, doubles_next_to_ties_match_the_exact_store) {
         ties_of_doubles<id<"[-600..600] 60">, F>();
     });
 }
+// Steps so fine that a double has only a few bits left below them: one value in eight or more lies on a half as a double,
+// and the error of the product decides.
+template <class L, policy_flag F>
+void near_halves(double most) {
+    const double                           k = 1 / bd::point_v<notch_of<L>>.template to<double>();
+    std::mt19937_64                        gen{9};
+    std::uniform_real_distribution<double> any{-most, most};
+    int                                    halves = 0;
+    for (int i = 0; i < 2000; ++i) {
+        const double v = any(gen), x = v * k;
+        halves += std::fabs(x - std::trunc(x)) == 0.5;
+        expect_same<L, F>(v, "fine steps");
+    }
+    EXPECT_GT(halves, 100);
+}
+TEST(FastPathTest, doubles_that_the_product_puts_on_a_half) {
+    under_every_policy([]<policy_flag F>() {
+        near_halves<id<"[-90..90] 1e-13">, F>(89.9);
+        near_halves<id<"[-180..180) 1e-13">, F>(179.9);
+        near_halves<id<"[-1000..1000] 1/700000000000">, F>(999);
+        near_halves<id<key{grid{{bd::rational{-1801, 20}, 90}, bd::rational{1, 10000000000000}}}>, F>(89.9);
+    });
+}
 // Notches past 2^-51: v·K in 128 bits.
 template <class L, policy_flag F>
 void fine_doubles() {

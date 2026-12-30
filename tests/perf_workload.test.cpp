@@ -23,6 +23,7 @@
 //   loop_errors       — sums onto a narrower grid, a failure into an error_set (the same)
 //   wide_product      — 52-bit products onto 2^-50, to the nearest (128-bit counts)
 //   double_store      — doubles onto 1/100, to the nearest
+//   double_fine       — doubles onto 1e-13, where one in ten is next to a half, and onto 1e-17 (128-bit products)
 //   math_table        — sin of a 256-slot input (the compile-time table)
 //   math_double       — sin onto a 2^-20 grid (the double tier, a sized kernel)
 //   math_double_fine  — sin onto a 2^-40 grid (the double tier near its limit)
@@ -261,6 +262,19 @@ std::int64_t run_double_store() {
     return acc;
 }
 
+std::int64_t run_double_fine() {
+    using degrees     = id<"[-90..90] 1e-13 clamp|round_half_away">;
+    using fine        = id<"[-50..50] 1e-17 clamp|round_half_away">;
+    std::uint64_t acc = 0; // it may wrap
+    std::int64_t  x   = 1;
+    for (long i = 0; i < iters; ++i) {
+        const double v = static_cast<double>(lcg(x) >> 10) * 0x1p-48; // in [-32, 32)
+        acc += static_cast<std::uint64_t>(degrees::try_make(v * 2.75).value_or(degrees{}).raw());
+        acc += static_cast<std::uint64_t>(fine::try_make(v).value_or(fine{}).raw());
+    }
+    return static_cast<std::int64_t>(acc);
+}
+
 // Math: a fixed sweep over the input grid, one call per step.
 constexpr long math_iters = 10000L * LIBQ_PERF_SCALE;
 
@@ -437,6 +451,8 @@ int main(int argc, char** argv) {
         acc = run_wide_product();
     else if (std::strcmp(key, "double_store") == 0)
         acc = run_double_store();
+    else if (std::strcmp(key, "double_fine") == 0)
+        acc = run_double_fine();
     else if (std::strcmp(key, "math_table") == 0)
         acc = run_math_table();
     else if (std::strcmp(key, "math_double") == 0)
